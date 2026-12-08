@@ -7897,7 +7897,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796705789";
+const BUILD_VER = "1796705913";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8564,7 +8564,7 @@ html.lightinv img,html.lightinv video,html.lightinv .itic i,html.lightinv .mobpi
   #moreBuild .bhead > b{width:100%}
   #moreBuild .bcur{font-weight:600;color:var(--accent);font-size:12.5px;margin-left:8px}
   /* footer: always visible at the bottom of the screen, compact */
-  body > .sitefoot{position:sticky;bottom:0;z-index:40;margin-top:16px;padding:6px 10px calc(4px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+  body > .sitefoot{position:sticky!important;bottom:0;z-index:40!important;margin-top:16px;padding:6px 10px calc(4px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
   .sitefoot .sf-row{display:block;margin:0}
   .sitefoot .sf-brand,.sitefoot .sfl{display:none}.sitefoot .sfs{display:inline}
   .sitefoot .sf-links{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:none;justify-content:space-between}
@@ -8600,7 +8600,7 @@ html.lightinv img,html.lightinv video,html.lightinv .itic i,html.lightinv .mobpi
   /* import window: the screen-share card stacks */
   #impLive.implive{flex-wrap:wrap}#impLive.implive .btn{flex:1 1 100%;min-height:46px}#impLive .sctxt{flex:1 1 0;min-width:0}
   /* header: logo, then the page tabs, then the buttons; when scrolling, tabs + buttons stay */
-  body > header{top:calc(-1 * var(--hdrHide, 0px))!important}
+  body > header{position:sticky!important;top:calc(-1 * var(--hdrHide, 0px))!important;z-index:30!important}
   body > header .logo,body > header .title{order:0}
   body > header .nav{order:2!important}
   body > header .hbtns{order:3;flex:1 1 100%;margin-left:0;justify-content:space-between}
