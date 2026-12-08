@@ -1367,7 +1367,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
     <div class="more" id="more">
       <div id="moreBuild" class="morebuild"></div>
       <div class="more-grid">
-        <div class="group"><h4 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Stats <span class="note">(filled automatically by 📷 import)</span><button class="btn small updbtn" data-update="stat" style="margin-left:auto" title="Read your CHARACTER STAT window again (after a level-up, new AP or new buffs)">📷 Update stat window</button></h4>
+        <div class="group mgrp"><h4 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">📊 Stats <span class="note">(filled automatically by 📷 import)</span><button class="btn small updbtn" data-update="stat" style="margin-left:auto" title="Read your CHARACTER STAT window again (after a level-up, new AP or new buffs)">📷 Update stat window</button></h4>
           <div class="statgrid">
             <div><label class="lbl">STR</label><input class="txt mono" data-char="str" inputmode="numeric"></div>
             <div><label class="lbl">DEX</label><input class="txt mono" data-char="dex" inputmode="numeric"></div>
@@ -1380,16 +1380,15 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
             <div><label class="lbl">Crit damage %</label><input class="txt mono" data-char="critDmg" inputmode="numeric"></div>
           </div>
         </div>
-        <div class="group"><h4>Potions</h4>
-          <label class="lbl">Potions &amp; food buffs</label>
-          <select id="inPotion"></select>
-          <div class="chips" id="potChips" style="margin-top:6px"></div>
+        <div class="group mgrp"><h4>🧪 Potions &amp; food <span class="note">tap to use · one per kind</span></h4>
+          <select id="inPotion" hidden></select>
+          <div id="potChips" class="itgrid"></div>
           <label class="lbl" style="margin-top:10px">Extra gear / misc ACC</label>
           <div class="step"><button data-step="extraAcc:-1">−</button><input id="inExtra" inputmode="numeric"><button data-step="extraAcc:1">+</button></div>
         </div>
-        <div class="group"><h4>Buffs</h4>
-          <div class="chips" id="buffChips"></div>
-          <div class="chips" id="dmgBuffs" style="margin-top:8px"></div>
+        <div class="group mgrp"><h4>✨ Buffs <span class="note">tap to switch on</span></h4>
+          <div class="itgrid" id="buffChips"></div>
+          <div class="itgrid" id="dmgBuffs" style="margin-top:8px"></div>
         </div>
       </div>
     </div>
@@ -7328,6 +7327,13 @@ function normSkill(){
 }
 const setVal = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
 
+/* ---------- in-game pictures for potions and buffs (MapleStory icons from maplestory.io; an emoji when there's no known icon) ---------- */
+const POT_ICON = {warrior:2002004, drake:2012000, cider:2022002, magicpot:2002002, sniper:2002005};
+const POT_EMO = {turkey:"🍗", sap:"🌳", cranberry:"🍒", inkwell:"✒️", ricecake:"🍡", ssniper:"🎯", sharp:"🗡️", keeneye:"👁️", destruct:"💥"};
+const BUFF_ICON = {nimble:4000000, focus:3001003, bless:2301004};
+const BUFF_EMO = {precise:"🎯", mastery:"📘", glove:"🧤"};
+const itIcon = (id, emo, kind) => id ? `<span class="itic"><img src="https://maplestory.io/api/GMS/83/${kind}/${id}/icon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${emo}'}))"></span>` : `<span class="itic"><i>${emo}</i></span>`;
+const potEffect = st => Object.entries(st).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v)} ${({watk:"W.ATK", matk:"M.ATK", acc:"ACC", critRate:"crit %", critDamage:"crit dmg %"})[k] || k}`).join(' · ');
 /* ---------- render: character ---------- */
 function renderChar(){
   const ch = S.char, sk = RR.sk, at = RR.at;
@@ -7335,7 +7341,12 @@ function renderChar(){
   { const mine = S.pots || [], magic = RR && RR.type === "magic";
     $("inPotion").innerHTML = `<option value="">＋ Add a potion…</option>` + Object.entries(POT_GROUPS).map(([g, gl]) => `<optgroup label="${gl}">` + POTIONS.filter(p => p[2] === g).map(p => `<option value="${p[0]}" ${mine.includes(p[0]) ? 'disabled' : ''}>${esc(p[1])} (${Object.entries(p[3]).map(([k, v]) => (v > 0 ? '+' : '') + v + ' ' + ({watk:"W.ATK", matk:"M.ATK", acc:"ACC", critRate:"crit %", critDamage:"crit dmg %"})[k]).join(', ')})${(g === "atk" && magic) || (g === "matk" && !magic) ? ' — no effect for you' : ''}</option>`).join("") + `</optgroup>`).join("");
     $("inPotion").value = "";
-    $("potChips").innerHTML = mine.map(id => { const p = POTIONS.find(x => x[0] === id); return p ? `<span class="chip on" data-potdel="${id}" title="Remove">${esc(p[1])} ✕</span>` : ''; }).join(""); } $("cCls").innerHTML = jobOptions(ch.job, statClass());
+    // tiles with the in-game picture: tap to use, tap again to stop
+    $("potChips").innerHTML = Object.entries(POT_GROUPS).filter(([g]) => !(magic && g === "atk") && !(!magic && g === "matk")).map(([g, gl]) => `<div class="itgh">${gl}</div>` + POTIONS.filter(p => p[2] === g).map(p => {
+      const on = mine.includes(p[0]);
+      return `<button type="button" class="ittile ${on ? 'on' : ''} ${/\(event\)/.test(p[1]) && !on ? 'evt' : ''}" ${on ? `data-potdel="${p[0]}"` : `data-potadd="${p[0]}"`} title="${on ? 'Using it — tap to stop' : 'Tap to use'}">${itIcon(POT_ICON[p[0]], POT_EMO[p[0]] || '🧪', 'item')}<span><b>${esc(p[1])}</b><small>${potEffect(p[3])}</small></span>${on ? '<i class="itok">✓</i>' : ''}</button>`; }).join("")).join("") + `<button type="button" class="itmore" data-potev="1">${window.POT_EV ? 'Hide event items ▴' : 'Show event items ▾'}</button>`;
+    $("potChips").classList.toggle("showev", !!window.POT_EV);
+    $("potChips").querySelectorAll(".itgh").forEach(h => { let n = h.nextElementSibling, vis = false; while (n && n.classList.contains("ittile")){ if (!n.classList.contains("evt")) vis = true; n = n.nextElementSibling; } h.classList.toggle("evt", !vis); }); } $("cCls").innerHTML = jobOptions(ch.job, statClass());
   const list = skillsForJob();
   $("cSkill").innerHTML = list.map(s => `<option value="${s.k}" ${s.k===S.skill?'selected':''}>${esc(s.name)} · ${esc(s.job)}</option>`).join("");
   $("skillInfo").innerHTML = `<b>${Math.round(at.S*100)}%</b>${at.hits>1?`×${at.hits}`:''} ${elPill(sk.el)} <span class="note">raw ${fmt(RR.min)}–${fmt(RR.max)}</span>`;
@@ -7349,11 +7360,12 @@ function renderChar(){
   $("accSrc").innerHTML = sw ? tag(S.baseAcc, sw.acc, sw.accSrc, "baseAcc") : "";
   $("accNote").innerHTML = `Total ACC <b class="mono" style="color:var(--accent2)">${totalAcc()}</b>${extra ? ` <span class="note">(${S.baseAcc} + ${extra} from potions/buffs/gear)</span>` : ''}${sk.note ? ` · <span class="note">${sk.note}</span>` : ''}`;
   document.querySelectorAll("[data-char]").forEach(el => { if (document.activeElement !== el) el.value = ch[el.dataset.char]; });
-  $("buffChips").innerHTML = BUFFS.map(([k,n,v]) => `<span class="chip ${S.buffs[k]?'on':''}" data-buff="${k}">${n} +${v}</span>`).join("");
+  $("buffChips").innerHTML = BUFFS.map(([k,n,v]) => `<button type="button" class="ittile ${S.buffs[k]?'on':''}" data-buff="${k}">${itIcon(BUFF_ICON[k], BUFF_EMO[k] || '✨', 'skill')}<span><b>${n}</b><small>+${v} ACC</small></span>${S.buffs[k] ? '<i class="itok">✓</i>' : ''}</button>`).join("");
   $("dmgBuffs").innerHTML = ch.cls === "magician"
     ? (() => { const tg = (JOBS[ch.job] || {}).tags || [], fpil = tg.includes("F/P") || tg.includes("I/L"), third = tg.includes("F/P Mage") || tg.includes("I/L Mage"), alv = +S.dmgBuffs.ampLv || 30;
-        return (fpil ? `<span class="chip ${S.dmgBuffs.meditation?'on':''}" data-dbuff="meditation">Meditation +25 Magic</span>` : '')
-          + (third ? `<span class="chip ${S.dmgBuffs.amp?'on':''}" data-dbuff="amp">Element Amp ×${(ampMul() > 1 ? ampMul() : (alv >= 30 ? 1.35 : (104 + alv) / 100)).toFixed(2)}</span><select class="amplv" data-amplv="1" title="Your Element Amplification skill level">${Array.from({length:30}, (_, i) => `<option value="${i+1}" ${alv === i+1 ? 'selected' : ''}>Lv ${i+1}</option>`).join('')}</select>` : '')
+        const il = tg.includes("I/L") || tg.includes("I/L Mage");
+        return (fpil ? `<button type="button" class="ittile ${S.dmgBuffs.meditation?'on':''}" data-dbuff="meditation">${itIcon(il ? 2201001 : 2101001, '🧘', 'skill')}<span><b>Meditation</b><small>+25 Magic</small></span>${S.dmgBuffs.meditation ? '<i class="itok">✓</i>' : ''}</button>` : '')
+          + (third ? `<button type="button" class="ittile ${S.dmgBuffs.amp?'on':''}" data-dbuff="amp">${itIcon(il ? 2210001 : 2110001, '🔮', 'skill')}<span><b>Element Amp</b><small>×${(ampMul() > 1 ? ampMul() : (alv >= 30 ? 1.35 : (104 + alv) / 100)).toFixed(2)} damage</small></span>${S.dmgBuffs.amp ? '<i class="itok">✓</i>' : ''}</button><select class="amplv" data-amplv="1" title="Your Element Amplification skill level">${Array.from({length:30}, (_, i) => `<option value="${i+1}" ${alv === i+1 ? 'selected' : ''}>Lv ${i+1}</option>`).join('')}</select>` : '')
           || '<span class="note">No damage buffs for this job.</span>'; })() : "";
   $("more").classList.toggle("open", S.moreOpen);
   try { const mb = $("moreBuild"); if (mb){ const bc = S.moreOpen ? buildCard() : ""; mb.innerHTML = bc; mb.style.display = bc ? "" : "none"; } } catch(e){}   // your build, also here in More stats & buffs
@@ -7837,7 +7849,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796704303";
+const BUILD_VER = "1796704804";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -7959,10 +7971,13 @@ document.querySelectorAll("[data-char]").forEach(el => {
 $("cCls").onchange = e => { setJob(e.target.value); renderAll(); };
 $("cSkill").onchange = e => { S.skill = e.target.value; S.skillLv = skillByKey(S.skill).max; renderAll(); };
 $("btnMore").onclick = () => { S.moreOpen = !S.moreOpen; renderAll(); };
-$("inPotion").onchange = e => { const id = e.target.value; if (!id) return; const p = POTIONS.find(x => x[0] === id);
+function addPotion(id){ const p = POTIONS.find(x => x[0] === id); if (!p) return;
   // same group (or a combined attack buff) replaces the old one, like in game
   const clash = q => q[2] === p[2] || (p[2] === "both" && (q[2] === "atk" || q[2] === "matk")) || (q[2] === "both" && (p[2] === "atk" || p[2] === "matk"));
-  S.pots = (S.pots || []).filter(x => { const q = POTIONS.find(y => y[0] === x); return q && !clash(q); }).concat(id); renderAll(); };
+  S.pots = (S.pots || []).filter(x => { const q = POTIONS.find(y => y[0] === x); return q && !clash(q); }).concat(id); renderAll(); }
+$("inPotion").onchange = e => { if (e.target.value) addPotion(e.target.value); };
+document.addEventListener("click", ev => { const a = ev.target.closest("[data-potadd]"); if (a) addPotion(a.dataset.potadd); if (ev.target.closest("[data-potev]")){ window.POT_EV = !window.POT_EV; renderAll(); } });
+document.addEventListener("click", ev => { const n = ev.target.closest("#moreBuild .buildcard .note"); if (n && !ev.target.closest("a,button")) n.classList.toggle("nfull"); });
 document.addEventListener("click", ev => { const d = ev.target.closest("[data-potdel]"); if (d){ S.pots = (S.pots || []).filter(x => x !== d.dataset.potdel); renderAll(); } });
 $("inMode").onchange = e => { S.mode = e.target.value; renderAll(); };
 $("fRegion").onchange = e => { S.region = e.target.value;
@@ -8551,6 +8566,29 @@ renderAll();
   .savetoast .stx{flex:0 0 auto;min-width:36px;min-height:36px}
   body:has(.savetoast.on) #toast{bottom:80px}
 }
+
+/* More stats & buffs: tidy cards and picture tiles */
+#more .mgrp{background:color-mix(in srgb,var(--panel2) 70%,transparent);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+#more .mgrp h4{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+#more .mgrp h4 .note{font-weight:500;text-transform:none;letter-spacing:0}
+.itgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+#potChips:not(.showev) .evt{display:none}
+.itmore{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--accent);font:600 12.5px inherit;cursor:pointer;padding:4px 2px}
+.itgh{grid-column:1/-1;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:6px 0 -2px}
+.itgh:first-child{margin-top:0}
+.ittile{position:relative;display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 10px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);color:var(--text);text-align:left;cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
+.ittile:hover{border-color:var(--accent)}
+.ittile.on{padding-right:26px;border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--panel))}
+.ittile span:not(.itic){display:flex;flex-direction:column;min-width:0}.ittile b{font-size:13px;line-height:1.2}.ittile small{font-size:11.5px;color:var(--muted)}
+.ittile.on small{color:var(--good)}
+.itic{flex:0 0 36px;height:36px;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,#fff 8%,transparent)}
+.itic img{max-width:32px;max-height:32px;image-rendering:pixelated}.itic i{font-style:normal;font-size:20px}
+.itok{position:absolute;top:6px;right:8px;font-style:normal;color:var(--good);font-weight:800;font-size:13px}
+#dmgBuffs:empty{display:none}#dmgBuffs .note{grid-column:1/-1}#dmgBuffs select.amplv{align-self:center}
+#moreBuild .buildcard .note{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+#moreBuild .buildcard .note.nfull{display:block}
+@media (max-width:900px){.itgrid{grid-template-columns:1fr 1fr}.ittile{min-height:56px}}
+@media (max-width:380px){.itgrid{grid-template-columns:1fr}}
 </style>
 </body>
 </html>
