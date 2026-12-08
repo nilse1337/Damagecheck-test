@@ -7904,7 +7904,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796707954";
+const BUILD_VER = "1796708566";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8642,7 +8642,7 @@ body.st4.day .btn:not(.primary):not(.resetbtn){color:#08507f;border-color:#3f86b
 body.st5.day .sechead b{color:#6e430a}body.st5.day a{color:#6e430a}body.st5.day .btn.newscan{color:#24180c}
 body.day #summary .tile .tvname{filter:none!important;color:color-mix(in srgb,var(--tc,var(--accent)) 55%,#120c22)!important;-webkit-text-fill-color:currentColor}
 body.day #summary .tile .v .ok{filter:none!important;color:color-mix(in srgb,var(--tc,var(--good)) 60%,#0b1a14)!important}
-body.st2.day .btn.resetbtn,body.st3.day .btn.resetbtn,body.st4.day .btn.resetbtn{background:var(--panel2)!important;color:#a3201c;border-color:#c0443c}
+
 body.day #summary .tile .th .lbl,body.day #summary .tile .lbl{color:color-mix(in srgb,var(--tc,var(--accent)) 55%,#1a1430)!important;-webkit-text-fill-color:currentColor;text-shadow:none!important}
 body.day #summary .tile .sub,body.day #summary .tile small{color:var(--muted)}
 body.st2.day .btn{color:#1c1a10}body.st2.day::after{opacity:.4}
@@ -8822,6 +8822,11 @@ body.st6.day #summary .tile .lbl,body.st6.day #summary .tile .th{color:#2a0b4d}
 #moreBuild .buildcard .note.nfull{display:block}
 @media (max-width:900px){.itgrid{grid-template-columns:1fr 1fr}.ittile{min-height:56px}}
 @media (max-width:380px){.itgrid{grid-template-columns:1fr}}
+
+/* the coloured header buttons stay fully coloured in every style (and its light version) */
+html body header .btn.newscan{background:linear-gradient(180deg,#22c55e,#16a34a)!important;border-color:#15803d!important;color:#fff!important;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+html body header .btn.resetbtn{background:linear-gradient(180deg,#ef4444,#dc2626)!important;border-color:#b91c1c!important;color:#fff!important;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .btn.resetbtn:hover{filter:brightness(1.08)}
 </style>
 </body>
 </html>
