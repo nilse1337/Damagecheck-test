@@ -1367,7 +1367,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
     <div class="more" id="more">
       <div id="moreBuild" class="morebuild"></div>
       <div class="more-grid">
-        <div class="group mgrp"><h4 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">📊 Stats <span class="note">(filled automatically by 📷 import)</span><button class="btn small updbtn" data-update="stat" style="margin-left:auto" title="Read your CHARACTER STAT window again (after a level-up, new AP or new buffs)">📷 Update stat window</button></h4>
+        <div class="group mgrp mstats"><h4 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">📊 Stats <span class="note">(filled automatically by 📷 import)</span><button class="btn small updbtn" data-update="stat" style="margin-left:auto" title="Read your CHARACTER STAT window again (after a level-up, new AP or new buffs)">📷 Update stat window</button></h4>
           <div class="statgrid">
             <div><label class="lbl">STR</label><input class="txt mono" data-char="str" inputmode="numeric"></div>
             <div><label class="lbl">DEX</label><input class="txt mono" data-char="dex" inputmode="numeric"></div>
@@ -1380,13 +1380,13 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
             <div><label class="lbl">Crit damage %</label><input class="txt mono" data-char="critDmg" inputmode="numeric"></div>
           </div>
         </div>
-        <div class="group mgrp"><h4>🧪 Potions &amp; food <span class="note">tap to use · one per kind</span></h4>
+        <div class="group mgrp mpots mgfold"><h4>🧪 Potions &amp; food <span class="note">tap to use · one per kind</span></h4>
           <select id="inPotion" hidden></select>
           <div id="potChips" class="itgrid"></div>
           <label class="lbl" style="margin-top:10px">Extra gear / misc ACC</label>
           <div class="step"><button data-step="extraAcc:-1">−</button><input id="inExtra" inputmode="numeric"><button data-step="extraAcc:1">+</button></div>
         </div>
-        <div class="group mgrp"><h4>✨ Buffs <span class="note">tap to switch on</span></h4>
+        <div class="group mgrp mbuffs mgfold"><h4>✨ Buffs <span class="note">tap to switch on</span></h4>
           <div class="itgrid" id="buffChips"></div>
           <div class="itgrid" id="dmgBuffs" style="margin-top:8px"></div>
         </div>
@@ -7164,6 +7164,14 @@ window.__syncPayload = syncPayload;
     if (on) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
   });
 
+  /* phone editor: tap a folded section's title to open it */
+  document.addEventListener("click", e => {
+    if (!isM()) return;
+    const h = e.target.closest("#more .mgfold > h4, #moreBuild .bhead > b"); if (!h || e.target.closest("button:not(h4 *), a")) { if (!h) return; }
+    const box = h.closest(".mgfold") || document.getElementById("moreBuild"); box.classList.toggle("gopen");
+    if (box.classList.contains("gopen")) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
+  });
+
   function all(){ LISTS.forEach(watch); LISTS.forEach(page); cbButton(); cbSync(); hdr(); }
   MQ.addEventListener("change", all);
   addEventListener("resize", hdr);
@@ -7859,7 +7867,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796705097";
+const BUILD_VER = "1796705326";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8510,6 +8518,19 @@ renderAll();
 /* ===== phone layout (≤900px) ===== */
 .cbedit,.mmore,.lbl-s,.ttoptbtn,.mfoldbtn{display:none}.ttopts,.mfold{display:contents}
 @media (max-width:900px){
+  /* phone editor: Character, Attack and Stats open one under the other; Build, Potions and Buffs folded (tap the title) */
+  #charbar #more.open{display:flex!important;flex-direction:column;gap:12px}
+  #charbar #more .more-grid{display:contents!important}
+  #more .mstats{order:1}#moreBuild{order:2}#more .mpots{order:3}#more .mbuffs{order:4}
+  #more .mgfold > h4,#moreBuild .bhead > b{cursor:pointer;user-select:none;min-height:30px;display:flex;align-items:center}
+  #more .mgfold > h4::after,#moreBuild .bhead > b::after{content:"▾";margin-left:auto;color:var(--muted);font-size:13px;padding-left:10px}
+  #more .mgfold.gopen > h4::after,#moreBuild.gopen .bhead > b::after{content:"▴"}
+  #more .mgfold:not(.gopen) > :not(h4){display:none!important}
+  #more .mgfold:not(.gopen) > h4{margin:0}
+  #more .mgfold:not(.gopen) > h4 .note{display:none}
+  #moreBuild:not(.gopen) .buildcard > .note,#moreBuild:not(.gopen) .bhead > .seg{display:none!important}
+  #moreBuild .bhead > b{width:100%}
+  #moreBuild .bcur{font-weight:600;color:var(--accent);font-size:12.5px;margin-left:8px}
   /* top-5 options fold into one line that says what's picked */
   .ttoptbtn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin:8px 0 2px;padding:8px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:600 13.5px inherit;text-align:left;cursor:pointer}
   #topTrain .tthead{flex-wrap:wrap}
