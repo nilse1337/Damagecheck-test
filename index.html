@@ -7900,7 +7900,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796707456";
+const BUILD_VER = "1796707520";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8504,7 +8504,16 @@ document.addEventListener("click", ev => {
 });
 $("inName").addEventListener("change", e => { const n = e.target.value.trim(); if (n !== (S.charName || "")){ S.charName = n; S.charLook = null; save(); renderAll(); } });
 $("inName").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
-$("impApply").onclick = () => { setTimeout(() => { try { histSnapshot("Stats imported"); } catch(e){} }, 0);
+/* nothing (or too little) read and not filled in: don't save — empty fields would silently keep the previous character's numbers */
+function impReady(){
+  const need = ["level","str","dex","int","luk"], miss = need.filter(k => { const el = document.querySelector(`[data-imp="${k}"]`); return !el || !Number.isFinite(parseInt(el.value, 10)); });
+  if (!miss.length) return true;
+  miss.forEach(k => { const el = document.querySelector(`[data-imp="${k}"]`); if (el){ el.classList.add("miss"); } });
+  const box = $("impCheck"); if (box) box.innerHTML = `<div class="impwarn"><b>⚠ Not enough to save yet</b><ul><li>Fill in at least your level and STR, DEX, INT and LUK (red fields), or try another picture of your CHARACTER STAT window.</li></ul></div>`;
+  const f = document.querySelector(`[data-imp="${miss[0]}"]`); if (f){ f.scrollIntoView({behavior:"smooth", block:"center"}); setTimeout(() => f.focus(), 250); }
+  return false;
+}
+$("impApply").onclick = () => { if (!impReady()) return; setTimeout(() => { try { histSnapshot("Stats imported"); } catch(e){} }, 0);
   applyImpFields();
   $("impModal").classList.remove("open"); renderAll();
   toast(`✓ Character saved: ${jobOf().label}, Lv ${S.level}. It stays saved for next time.`);
@@ -8519,7 +8528,7 @@ $("impCanvas").onclick = () => {   // the cut-out, full size
   const o = document.createElement("div"); o.className = "zoomov"; const im = new Image(); im.src = $("impCanvas").toDataURL();
   im.style.width = Math.min(innerWidth*0.96, $("impCanvas").width * 1.5) + "px"; o.appendChild(im); o.onclick = () => o.remove(); document.body.appendChild(o);
 };
-$("impNext").onclick = () => { applyImpFields(); if (IMPW.live && LIVE.stream){ impCinfo(); return; } if (IMPW.only === "stat"){ IMPW.step = "done"; LIVE.mode = "idle"; renderAll(); renderLive(); return; } impNextGear(); };
+$("impNext").onclick = () => { if (!impReady()) return; applyImpFields(); if (IMPW.live && LIVE.stream){ impCinfo(); return; } if (IMPW.only === "stat"){ IMPW.step = "done"; LIVE.mode = "idle"; renderAll(); renderLive(); return; } impNextGear(); };
 function toast(html){ const t = $("toast"); t.innerHTML = html; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), 4000); }
 
 renderAll();
