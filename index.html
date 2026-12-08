@@ -5689,18 +5689,38 @@ window.__mf = {histSnapshot, renderHistory, findCharInfo, charInfoPic, readCharI
     if (tip && tip.classList.contains("live") && tip.classList.contains("on") && !el){ clearTimeout(grace); grace = setTimeout(hide, 300); return; }   // give time to move into it
     clearTimeout(grace); hide(); if (!el || !el.dataset.tip) return;
     cur = el;
-    timer = setTimeout(() => {
+    timer = setTimeout(() => showNow(el), 550);
+  });
+  function showNow(el, html){
+    {
       if (!tip){ tip = document.createElement("div"); tip.className = "ftip"; document.body.appendChild(tip); }
-      tip.innerHTML = el.dataset.tip; tip.style.display = "block"; tip.classList.toggle("live", !!tip.querySelector("[data-spawntog]"));
+      tip.innerHTML = html || el.dataset.tip; tip.style.display = "block"; tip.classList.toggle("live", !!tip.querySelector("[data-spawntog]"));
       const r = el.getBoundingClientRect(), w = Math.min(340, window.innerWidth - 20);
       tip.style.width = w + "px";
       tip.style.left = Math.max(10, Math.min(window.innerWidth - w - 10, r.left + r.width/2 - w/2)) + "px";
       const place = () => { const top = r.bottom + 8, h = tip.offsetHeight; tip.style.top = (top + h > window.innerHeight - 10 ? r.top - h - 8 : top) + "px"; };
       place(); tip.querySelectorAll("img").forEach(im => im.addEventListener("load", place, {once:true}));   // pictures (map previews) change the height
       requestAnimationFrame(() => tip.classList.add("on"));
-    }, 550);
-  });
-  document.addEventListener("scroll", hide, true);
+    }
+  }
+  // phones: press and hold something with an explanation to see it (same pop-up as hovering with a mouse)
+  let lp = null, lpXY = null, lpShown = false;
+  document.addEventListener("touchstart", ev => {
+    if (tip && tip.contains(ev.target)) return;
+    const el = ev.target.closest && ev.target.closest("[data-tip],[title]"); clearTimeout(lp);
+    if (lpShown){ hide(); lpShown = false; }
+    if (!el) return;
+    const t = ev.touches[0]; lpXY = [t.clientX, t.clientY];
+    lp = setTimeout(() => {
+      const html = el.dataset.tip || (el.getAttribute("title") ? esc(el.getAttribute("title")) : ""); if (!html) return;
+      cur = el; showNow(el, html); lpShown = true;
+      try { navigator.vibrate && navigator.vibrate(12); } catch(e){}
+    }, 480);
+  }, {passive:true});
+  document.addEventListener("touchmove", ev => { if (!lpXY) return; const t = ev.touches[0]; if (Math.abs(t.clientX - lpXY[0]) > 10 || Math.abs(t.clientY - lpXY[1]) > 10) clearTimeout(lp); }, {passive:true});
+  document.addEventListener("touchend", ev => { clearTimeout(lp); if (lpShown){ ev.preventDefault(); } }, {passive:false});   // a long press opens the pop-up, it doesn't also tap the button
+  document.addEventListener("contextmenu", ev => { if (lpShown || (ev.target.closest && ev.target.closest("[data-tip]") && matchMedia("(hover:none)").matches)) ev.preventDefault(); });
+  document.addEventListener("scroll", () => { hide(); lpShown = false; }, true);
 })();
 
 /* "Select a different monster": a pop-up with the monster list; clicking one picks it and closes the pop-up */
@@ -7904,7 +7924,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796708566";
+const BUILD_VER = "1796708635";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
