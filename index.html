@@ -7135,7 +7135,7 @@ window.__syncPayload = syncPayload;
 
   /* long lists: show the first few, then a "Show more" button (phones only) */
   const LISTS = [
-    {box:"tbody", item:"tr[data-id]", first:15, step:25, what:"monsters", table:true, auto:true, half:true},
+    {box:"tbody", item:"tr[data-id]", first:15, step:25, what:"monsters", table:true, auto:true, half:true, all:true},
     {box:"scrollList", item:".urow", first:5, step:50, what:"upgrades"},
   ];
   const shown = {};
@@ -7145,9 +7145,9 @@ window.__syncPayload = syncPayload;
     const items = [...box.querySelectorAll(":scope > " + L.item)];
     const first = L.half ? Math.max(L.first, Math.ceil(items.length / 2)) : L.first;
     const lim = shown[L.box] || first;
-    items.forEach((e, i) => e.classList.toggle("mhid", isM() && i >= lim));
+    const on = isM() || L.all; items.forEach((e, i) => e.classList.toggle("mhid", on && i >= lim));
     const rest = items.length - lim;
-    if (!isM() || rest <= 0) return;
+    if (!on || rest <= 0) return;
     const n = Math.min(rest, L.step), lbl = `Show ${n === rest ? "all " : ""}${n} more ${L.what} ▾`;
     const btn = `<button type="button" class="btn mmorebtn" data-mmore="${L.box}">${lbl}<small>${items.length - rest} of ${items.length} shown</small></button>`;
     box.insertAdjacentHTML("beforeend", L.table ? `<tr class="mmore"><td colspan="99">${btn}</td></tr>` : `<div class="mmore">${btn}</div>`);
@@ -7836,7 +7836,7 @@ function renderInspector(){
     <div class="ihead2">
       <div class="ipic" data-zoompic="1" title="Click to enlarge">${mobPic(e)}<span class="izoom">🔍</span></div>
       <div class="iwho"><h2>${(() => { const n = String(e.id).replace(/^m/, ""); return /^\d+$/.test(n) && !e.isCustom ? `<a class="mlink" href="https://meowdb.com/msclassic/monsters/${n}" target="_blank" rel="noopener" title="Open ${esc(e.name)} on MeowDB">${esc(e.name)}<span class="mext">↗</span></a>` : esc(e.name); })()} ${elIcons(e)}</h2><div class="itags">${typeTags(e)}</div><div class="note">${esc(e.region)}</div></div>
-      <div class="iact"><button class="btn small inav" data-mnav="-1" title="Previous monster in the list (↑)">‹</button><button class="btn small inav" data-mnav="1" title="Next monster in the list (↓)">›</button><button class="btn small" data-pin="${esc(e.id)}" title="Pin">${S.pinned[e.id]?'★':'☆'}</button><button class="btn small" id="btnEdit" title="Edit">✎</button><button class="btn small iclose" data-mclose="1" title="Close (Esc)">✕</button></div>
+      <div class="iact"><button class="btn small" data-pin="${esc(e.id)}" title="Pin to the top of the list">${S.pinned[e.id]?'★':'☆'}</button><button class="btn small iclose" data-mclose="1" title="Close (Esc)">✕</button></div>
     </div>
     <div class="kgrid">
       ${kst("Hit chance", pct(e.hit), e.raw >= 1 ? `+${e.spare} ACC spare` : `need +${e.missing} ACC`, hc)}
@@ -7865,7 +7865,7 @@ function renderInspector(){
 }
 
 function bindInspector(e){
-  $("btnEdit").onclick = () => $("editBox").classList.toggle("open");
+  if ($("btnEdit")) $("btnEdit").onclick = () => $("editBox").classList.toggle("open");
   $("eCancel").onclick = () => $("editBox").classList.remove("open");
   $("eSave").onclick = () => {
     const v = {level:clamp($("eLevel").value,1,200,e.level), avoid:clamp($("eAvoid").value,0,999,e.avoid), hp:clamp($("eHp").value,1,1e9,e.hp),
@@ -7931,7 +7931,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796743994";
+const BUILD_VER = "1796756294";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8712,7 +8712,12 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 .cvreset[hidden]{display:none}
 @media (max-width:900px){.cvreset{min-height:36px;padding:6px 14px;font-size:13px}}
 /* ===== phone layout (≤900px) ===== */
-.cbedit,.mmore,.lbl-s,.ttoptbtn,.mfoldbtn,.sfs{display:none}.ttopts,.mfold{display:contents}
+/* monster list (all screens): first half, the rest loads while scrolling */
+.mhid{display:none!important}
+tr.mmore{display:table-row}tr.mmore td{padding:10px 8px!important;text-align:center;border:0!important;background:none!important}
+tr.mmore .mmorebtn{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:260px;min-height:46px;font-weight:700;border-radius:12px}
+tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
+.cbedit,.mmore:not(tr),.lbl-s,.ttoptbtn,.mfoldbtn,.sfs{display:none}.ttopts,.mfold{display:contents}
 @media (max-width:900px){
   /* phone editor: Character, Attack and Stats open one under the other; Build, Potions and Buffs folded (tap the title) */
   #charbar #more.open{display:flex!important;flex-direction:column;gap:12px}
