@@ -7904,7 +7904,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796707711";
+const BUILD_VER = "1796707954";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8076,7 +8076,11 @@ function tourShow(i){
   if ($("impModal").classList.contains("open")) return;   // never during the import window
   tourAt = i; const st = TOUR[i], want = {calc:"#calc", gear:"#gear", hist:"#history"}[st.page || "calc"];
   if ((location.hash || "#calc") !== want){ location.hash = want; setTimeout(() => tourAt === i && tourShow(i), 180); return; }   // switch page first, then point at it
-  const el = document.querySelector(st.sel); if (!el){ tourEnd(true); return; }
+  const el0 = document.querySelector(st.sel); if (!el0){ tourEnd(true); return; }
+  // point at the part together with its section title above it (YOUR CHARACTER, AT A GLANCE, MONSTERS), so you see what it is
+  let head = null; { let x = el0; for (let k = 0; k < 3 && x && !head; k++){ const p = x.previousElementSibling; if (p && p.classList.contains("sechead")) head = p; x = x.parentElement; } }
+  const el = {offsetHeight: el0.offsetHeight + (head ? head.offsetHeight + 12 : 0), scrollIntoView: o => (head || el0).scrollIntoView(o),
+    getBoundingClientRect: () => { const a = el0.getBoundingClientRect(); if (!head) return a; const b = head.getBoundingClientRect(); const top = Math.min(a.top, b.top), left = Math.min(a.left, b.left), right = Math.max(a.right, b.right), bottom = Math.max(a.bottom, b.bottom); return {top, left, right, bottom, width: right - left, height: bottom - top}; }};
   $("tour").classList.add("on"); $("welcome").classList.remove("on"); document.documentElement.classList.add("touring");
   const big = el.offsetHeight > window.innerHeight * 0.6;
   if (big){ const hh = (document.querySelector("header") || {offsetHeight:70}).offsetHeight; window.scrollTo({top: el.getBoundingClientRect().top + window.scrollY - hh - 50}); }
@@ -8350,7 +8354,7 @@ function statShow(res, pic, sc, djIn){
     impLast = v;
     const dj = djIn || detectJob(res.job, v);
     $("impStatus").innerHTML = n ? `<span class="ok">Read ${n} of ${IMP_FIELDS.length} values.</span>${sc && sc < 0.93 ? ' <span class="near">Your stat window looks smaller than normal size, so some numbers may be off — please check.</span>' : ''}` : `<span class="bad">Couldn't find the stat window.</span> Use an uncropped screenshot with the CHARACTER STAT window and DETAIL panel fully visible.`;
-    $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}</label><input class="txt" id="impName" value="${esc(res.name || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${jobOptions(dj.job)}</select></div>` +
+    $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}</label><input class="txt" id="impName" value="${esc(res.name || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${!n || !(res.job || djIn) ? '<option value="" selected>— pick your job —</option>' + jobOptions("") : jobOptions(dj.job)}</select></div>` +
       IMP_FIELDS.map(([k,l]) => { const ph = k === "level" && v.level === undefined ? (levelFromStats(v) ? "≈" + levelFromStats(v) + " (from stats)" : "") : k === "accuracy" && v.accuracy === undefined ? "auto from stats" : "";
         return `<div><label>${l}</label><input class="txt mono ${v[k]===undefined && !ph?'miss':''}" data-imp="${k}" value="${v[k] ?? ''}" placeholder="${ph}" inputmode="numeric"></div>`; }).join("");
     $("impResult").style.display = "";
@@ -8519,6 +8523,8 @@ $("inName").addEventListener("keydown", e => { if (e.key === "Enter") e.target.b
 /* nothing (or too little) read and not filled in: don't save — empty fields would silently keep the previous character's numbers */
 function impReady(){
   const need = ["level","str","dex","int","luk"], miss = need.filter(k => { const el = document.querySelector(`[data-imp="${k}"]`); return !el || !Number.isFinite(parseInt(el.value, 10)); });
+  const jobEl = $("impCls"), noJob = jobEl && !jobEl.value; if (jobEl) jobEl.classList.toggle("miss", noJob);
+  if (noJob && !miss.length){ const box = $("impCheck"); if (box) box.innerHTML = `<div class="impwarn"><b>⚠ Pick your job first</b></div>`; jobEl.scrollIntoView({behavior:"smooth", block:"center"}); return false; }
   if (!miss.length) return true;
   miss.forEach(k => { const el = document.querySelector(`[data-imp="${k}"]`); if (el){ el.classList.add("miss"); } });
   const box = $("impCheck"); if (box) box.innerHTML = `<div class="impwarn"><b>⚠ Not enough to save yet</b><ul><li>Fill in at least your level and STR, DEX, INT and LUK (red fields), or try another picture of your CHARACTER STAT window.</li></ul></div>`;
