@@ -7897,7 +7897,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796705913";
+const BUILD_VER = "1796705980";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8576,6 +8576,12 @@ html.lightinv img,html.lightinv video,html.lightinv .itic i,html.lightinv .mobpi
   .savetoast{bottom:calc(var(--footH, 70px) + 8px)!important}
   body:has(.savetoast.on) #toast{bottom:calc(var(--footH, 70px) + 76px)}
   #toast{bottom:calc(var(--footH, 70px) + 10px)}
+  /* monster page header: no previous/next buttons on phones; the name wraps instead of running under the buttons */
+  .iact .inav{display:none!important}
+  .ihead2{align-items:flex-start}
+  .iwho{min-width:0}
+  .iwho h2{overflow-wrap:anywhere;line-height:1.15;font-size:clamp(17px,5.4vw,22px)!important}
+  .iact{flex-wrap:nowrap!important;flex:0 0 auto}
   /* top-5 options fold into one line that says what's picked */
   .ttoptbtn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin:8px 0 2px;padding:8px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:600 13.5px inherit;text-align:left;cursor:pointer}
   #topTrain .tthead{flex-wrap:wrap}
@@ -8601,6 +8607,7 @@ html.lightinv img,html.lightinv video,html.lightinv .itic i,html.lightinv .mobpi
   #impLive.implive{flex-wrap:wrap}#impLive.implive .btn{flex:1 1 100%;min-height:46px}#impLive .sctxt{flex:1 1 0;min-width:0}
   /* header: logo, then the page tabs, then the buttons; when scrolling, tabs + buttons stay */
   body > header{position:sticky!important;top:calc(-1 * var(--hdrHide, 0px))!important;z-index:30!important}
+  body.mdrawer > header,body.mdrawer > .sitefoot{z-index:0!important}
   body > header .logo,body > header .title{order:0}
   body > header .nav{order:2!important}
   body > header .hbtns{order:3;flex:1 1 100%;margin-left:0;justify-content:space-between}
