@@ -7931,7 +7931,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796756294";
+const BUILD_VER = "1796756503";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8703,7 +8703,8 @@ body.st6.day .v .ok,body.st6.day .tvname,body.st6.day .wkchip,body.st6.day .lvpi
 body.st6.day #summary .tile{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 32%,#efc2e2) 0%,#efc2e2 100%)!important;color:#2a0b4d}
 body.st6.day #summary .tile .lbl,body.st6.day #summary .tile .th{color:#2a0b4d}
 h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
-.seoabout{max-width:900px;margin:28px auto 12px;padding:0 18px;color:var(--muted);font-size:12.5px;line-height:1.6}
+@media (min-width:901px){main,#pageCalc.page{padding-bottom:16px!important}}
+.seoabout{position:relative;z-index:2;max-width:1100px;margin:6px auto 0;padding:0 18px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .seoabout h2{font-size:13px;margin:0 0 6px;color:var(--text);letter-spacing:.02em}
 .seoabout b{color:var(--text);font-weight:600}
 /* ACC chart: preview reset button */
