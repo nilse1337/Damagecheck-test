@@ -7084,6 +7084,91 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-phonesyn
 })();
 window.__syncPayload = syncPayload;
 
+/* ---------- phone layout helpers: shorter lists with "show more", a foldable character editor, a slim sticky header ---------- */
+(function(){
+  const MQ = matchMedia("(max-width:900px)");
+  const isM = () => MQ.matches;
+
+  /* long lists: show the first few, then a "Show more" button (phones only) */
+  const LISTS = [
+    {box:"tbody", item:"tr[data-id]", first:15, step:25, what:"monsters", table:true},
+    {box:"scrollList", item:".urow", first:5, step:50, what:"upgrades"},
+  ];
+  const shown = {};
+  function page(L){
+    const box = document.getElementById(L.box); if (!box) return;
+    box.querySelectorAll(":scope > .mmore").forEach(e => e.remove());
+    const items = [...box.querySelectorAll(":scope > " + L.item)];
+    const lim = shown[L.box] || L.first;
+    items.forEach((e, i) => e.classList.toggle("mhid", isM() && i >= lim));
+    const rest = items.length - lim;
+    if (!isM() || rest <= 0) return;
+    const n = Math.min(rest, L.step), lbl = `Show ${n === rest ? "all " : ""}${n} more ${L.what} ▾`;
+    const btn = `<button type="button" class="btn mmorebtn" data-mmore="${L.box}">${lbl}<small>${items.length - rest} of ${items.length} shown</small></button>`;
+    box.insertAdjacentHTML("beforeend", L.table ? `<tr class="mmore"><td colspan="99">${btn}</td></tr>` : `<div class="mmore">${btn}</div>`);
+  }
+  const busy = new Set();
+  function watch(L){
+    const box = document.getElementById(L.box); if (!box || box.__mw) return; box.__mw = true;
+    new MutationObserver(() => { if (busy.has(L.box)) return; busy.add(L.box); try { page(L); } finally { setTimeout(() => busy.delete(L.box), 0); } }).observe(box, {childList:true});
+    page(L);
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-mmore]"); if (!b) return;
+    const L = LISTS.find(x => x.box === b.dataset.mmore); if (!L) return;
+    shown[L.box] = (shown[L.box] || L.first) + L.step; busy.add(L.box); page(L); setTimeout(() => busy.delete(L.box), 0);
+  });
+  // a new search / filter starts the monster list short again
+  document.addEventListener("input", e => { if (e.target.closest("#inSearch, .toolbar, #filterPanel")) delete shown.tbody; }, true);
+
+  /* character editor folds away on phones once a character is loaded: the card on top already shows level, job and ACC */
+  function cbButton(){
+    const a = document.querySelector("#charbar .cb-actions"); if (!a || a.querySelector(".cbedit")) return;
+    a.insertAdjacentHTML("afterbegin", `<button type="button" class="btn small cbedit" aria-expanded="false">✎ Edit stats <span>▾</span></button>`);
+  }
+  function cbSync(){ const b = document.querySelector("#charbar .cbedit"); if (!b) return; const on = document.body.classList.contains("cbopen"); b.setAttribute("aria-expanded", on); b.querySelector("span").textContent = on ? "▴" : "▾"; b.firstChild.textContent = on ? "✎ Close editor " : "✎ Edit stats "; }
+  document.addEventListener("click", e => {
+    if (!e.target.closest("#charbar .cbedit")) return;
+    document.body.classList.toggle("cbopen"); cbSync();
+    if (document.body.classList.contains("cbopen")){ const g = document.querySelector("#charbar .cb-groups"); if (g) setTimeout(() => g.scrollIntoView({behavior:"smooth", block:"start"}), 30); }
+  });
+
+  /* sticky header: on phones only the page tabs stay on screen, the rest scrolls away */
+  function hdr(){
+    const h = document.querySelector("body > header, header"), n = h && h.querySelector(".nav"); if (!h || !n) return;
+    document.documentElement.style.setProperty("--hdrHide", isM() ? Math.max(0, n.offsetTop - 6) + "px" : "0px");
+    document.documentElement.style.setProperty("--navH", isM() ? (n.offsetHeight + 12) + "px" : "0px");
+  }
+
+  /* an opened top-5 list (and other fold-outs) scrolls into view below the sticky tabs */
+  document.addEventListener("click", e => {
+    const f = e.target.closest("[data-ttfold]"); if (!f || !isM() || f.closest("#topTrain")) return;
+    setTimeout(() => { const t = document.getElementById("topTrain"); if (t && t.style.display !== "none" && t.offsetHeight > 40 && t.closest("#summary")){ const r = t.getBoundingClientRect(); if (r.top > innerHeight * 0.4 || r.top < 0) t.scrollIntoView({behavior:"smooth", block:"start"}); } }, 150);
+  }, true);
+
+  /* top-5 options (damage range, hits to kill, priority) */
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-ttopts]"); if (!b) return;
+    window.TTOPTS = !window.TTOPTS; const o = b.parentElement.querySelector(".ttopts"); if (o) o.classList.toggle("open", window.TTOPTS);
+    const sp = b.querySelector("span"); if (sp) sp.textContent = window.TTOPTS ? "▴" : "▾";
+  });
+
+  /* fold-outs in the monster page */
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-mfold]"); if (!b) return;
+    const k = b.dataset.mfold, box = b.parentElement.querySelector(`[data-mfoldbox="${k}"]`); if (!box) return;
+    const on = !box.classList.contains("open"); box.classList.toggle("open", on); if (k === "acc") window.MFOLD_ACC = on;
+    b.firstChild.textContent = on ? "Fewer accuracy numbers ▴" : "More accuracy numbers ▾";
+    if (on) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
+  });
+
+  function all(){ LISTS.forEach(watch); LISTS.forEach(page); cbButton(); cbSync(); hdr(); }
+  MQ.addEventListener("change", all);
+  addEventListener("resize", hdr);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(all, 0)); else setTimeout(all, 0);
+  setTimeout(all, 800);
+})();
+
 
 const TIP_EXPH = `<b>EXP / Mob — how it's ranked</b><ul><li>Only the monster's <b>EXP per kill</b> counts: the most EXP first.</li><li>Ties: the one you kill in fewer hits wins.</li><li>Pick <b>EXP / Hit</b> to also weigh how fast you kill it.</li></ul>`;
 const TIP_EXP = `<b>EXP — how it's ranked</b><ul><li><b>EXP / hit</b> = the monster's EXP ÷ the hits you need to kill it (using the damage range you picked: lowest, average or highest hit).</li><li>Hits to kill include your skill, the monster's defense (M.DEF / P.DEF), element and level difference.</li><li><b>EXP</b> is the base EXP per kill from MeowDB — no party bonus, EXP coupons or events.</li><li><b>Without potions</b> (unless you switched some on under Settings → Potions): attack/magic potions would lower your hits to kill and raise EXP / hit.</li></ul>`;
@@ -7408,7 +7493,8 @@ function renderSummary(){
   }
   $("topTrain").style.display = tc ? "none" : "";
   $("topTrain").innerHTML = tc ? "" : `<div class="tthead"><button class="ttfold" data-ttfold="1" title="Hide the list">▴</button><b data-ttfold="1" style="cursor:pointer">🏆 ${{exp:"Best EXP per mob", exph:"Best EXP per hit", mesos:"Best mesos per hour"}[tg]}</b>
-    ${trCtrls}
+    <button type="button" class="ttoptbtn" data-ttopts="1">⚙ ${{low:"Lowest hit", avg:"Average hit", high:"Highest hit"}[km] || "Lowest hit"} · ${[,"1 hit","2 hits","3+ hits"][S.hitsKill || 0] || "Any hits"} · ${{exph:"EXP / Hit", exp:"EXP / Mob", mesos:"Mesos"}[tg] || ""} <span>${window.TTOPTS ? "▴" : "▾"}</span></button>
+    <div class="ttopts ${window.TTOPTS ? "open" : ""}">${trCtrls}</div>
     </div>
     ${tc ? '' : top.length ? `<div class="ttlist">${top.map(trRow).join("")}</div>`
     : `<div class="note">No monster within 15 levels that you can hit every time${(S.hitsKill||0) ? ` and kill in ${S.hitsKill}${S.hitsKill>=3?'+':''} hit${S.hitsKill>1?'s':''} (try another hits-to-kill option)` : ''}${bl.size ? ' (some are hidden — see Settings)' : ''}.</div>`}`;
@@ -7521,8 +7607,10 @@ function accTab(e){
     </div>
     <div class="sec"><h3>Hit rate vs. total ACC</h3>${curveSvg(e)}
       <div class="legend"><span><b style="color:var(--accent2)">●</b> you (${acc})</span><span style="color:var(--bad)">┊ min ${e.accMin}</span><span style="color:var(--good)">┊ 100% ${e.acc100}</span><span class="draghint">⇆ drag the dot (or click) to try another ACC</span></div></div>
+    <button type="button" class="mfoldbtn" data-mfold="acc">${window.MFOLD_ACC ? "Fewer accuracy numbers ▴" : "More accuracy numbers ▾"}<small>ACC per hit rate · ACC as you level</small></button>
+    <div class="mfold ${window.MFOLD_ACC ? "open" : ""}" data-mfoldbox="acc">
     <div class="sec"><h3>ACC needed per hit rate</h3><div class="mile">${miles}</div></div>
-    <div class="sec"><h3>ACC for 100% as you level</h3><table class="mini">${lvRows}</table></div>`;
+    <div class="sec"><h3>ACC for 100% as you level</h3><table class="mini">${lvRows}</table></div></div>`;
 }
 
 /* damage tab: how the (reliable) hits to kill drop as your damage grows — where you are and what the next step needs */
@@ -7742,7 +7830,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796699677";
+const BUILD_VER = "1796703915";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8012,7 +8100,7 @@ function renderSaveSlot(){
   let sig = ""; try { sig = st ? snapSig(snapNow("")) : ""; } catch(e){}
   const tt = $("saveToast");
   if (st && hasChar() && sig !== SAVE_DISMISS){
-    tt.innerHTML = `<span class="sti">💾</span><div><b>${st === 'new' ? `${esc(S.charName || 'This character')} isn't in your history yet` : `${esc(S.charName || 'Your character')} changed`}</b><small>${st === 'new' ? 'Save it to get a slot in your character history.' : 'Save it to keep this version in your character history.'}</small></div><button class="btn savechar" data-savechar="1">💾 Save current character to history</button><button class="stx" data-savedismiss="1" title="Not now" aria-label="Close">✕</button>`;
+    tt.innerHTML = `<span class="sti">💾</span><div><b>${st === 'new' ? `${esc(S.charName || 'This character')} isn't in your history yet` : `${esc(S.charName || 'Your character')} changed`}</b><small>${st === 'new' ? 'Save it to get a slot in your character history.' : 'Save it to keep this version in your character history.'}</small></div><button class="btn savechar" data-savechar="1">💾 <span class="lbl-l">Save current character to history</span><span class="lbl-s">Save</span></button><button class="stx" data-savedismiss="1" title="Not now" aria-label="Close">✕</button>`;
     tt.dataset.sig = sig; if (!tt.classList.contains("on")) requestAnimationFrame(() => tt.classList.add("on"));
   } else tt.classList.remove("on");
   box.innerHTML = (st ? `<button class="btn small savechar" data-savechar="1" title="${st === 'new' ? 'This character has no slot in your history yet' : 'Your character changed since it was last saved'}">💾 ${st === 'new' ? 'Save new character' : 'Save current character'}</button>` : '') + (hasChar() ? `<button class="btn small" data-phonesync="1" title="Open this site on your phone with everything you loaded here">📱 To phone</button>` : '');
@@ -8381,6 +8469,72 @@ renderAll();
 .eqcell.seenc{animation:eqSeen .45s cubic-bezier(.2,.9,.3,1.3) both;box-shadow:0 0 0 2px rgba(34,197,94,.8),0 0 10px rgba(34,197,94,.5)}
 .eqcell.seenc img{opacity:.92}
 @keyframes eqSeen{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+
+/* ===== phone layout (≤900px) ===== */
+.cbedit,.mmore,.lbl-s,.ttoptbtn,.mfoldbtn{display:none}.ttopts,.mfold{display:contents}
+@media (max-width:900px){
+  /* top-5 options fold into one line that says what's picked */
+  .ttoptbtn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin:8px 0 2px;padding:8px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:600 13.5px inherit;text-align:left;cursor:pointer}
+  #topTrain .tthead{flex-wrap:wrap}
+  .ttopts{display:none}.ttopts.open{display:flex;flex-direction:column;gap:6px;width:100%;padding:4px 0 6px}
+  .ttopts.open .seg{width:100%}.ttopts.open .seg button{flex:1 1 0}
+  /* top-5 rows: one line of map info; the rest is in the monster's page (tap the row) */
+  #topTrain .ttplan .tpl + .tpl{display:none}
+  #topTrain .ttplan .pchip{font-size:11px;padding:2px 7px}
+  /* extra numbers in the monster page fold away */
+  .mfoldbtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:50px;margin:10px 0;padding:8px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:700 14px inherit;cursor:pointer}
+  .mfoldbtn small{font-weight:500;font-size:11.5px;color:var(--muted)}
+  .mfold{display:none}.mfold.open{display:block}
+  /* import window: the screen-share card stacks */
+  #impLive.implive{flex-wrap:wrap}#impLive.implive .btn{flex:1 1 100%;min-height:46px}#impLive .sctxt{flex:1 1 0;min-width:0}
+  /* slim sticky header: only the page tabs stay */
+  body > header{top:calc(-1 * var(--hdrHide, 0px))!important}
+  #topTrain,#charbar .cb-groups,.mmore{scroll-margin-top:var(--navH, 60px)}
+  /* character editor folds away */
+  .cbedit{display:inline-flex}
+  body:not(.cbopen) #charbar .cb-groups{display:none}
+  #charbar .cb-actions{display:flex;flex-wrap:wrap;gap:8px}
+  #charbar .cb-actions .btn{min-height:42px;padding:8px 14px;font-size:14px}
+  /* bigger tap targets */
+  .btn{min-height:40px}
+  .seg button,.seg a{min-height:38px}
+  /* rows of tabs and buttons never push the page sideways: they wrap or scroll inside themselves */
+  .seg{max-width:100%;flex-wrap:wrap;height:auto}
+  .seg > *{flex:1 1 auto}
+  .colhead,.colhead > div{min-width:0;max-width:100%}.colhead .note{white-space:normal}
+  .hmain{min-width:0}.hchips{max-width:100%}
+  /* history rows: picture + name + level on top, stats below, buttons at the bottom */
+  #pageHist .hmain{grid-template-columns:28px 52px minmax(0,1fr) auto!important;row-gap:10px}
+  #pageHist .hmain > .hchips,#pageHist .hmain > .hgsum{grid-column:1/-1}
+  #pageHist .hmain > .huse{grid-column:1/4;justify-content:flex-start}
+  #pageHist .hmain > .hdel{grid-column:4}
+  #pageHist .hmain > .hcaret{grid-column:1/-1;justify-self:center}
+  #pageHist .hmain .hchip{font-size:12px}
+  #pageHist .seg{flex-wrap:nowrap;flex:1 1 100%;width:100%}
+  #pageHist :has(> .seg){flex-wrap:wrap}
+  #btnShotGear{white-space:nowrap}
+  #btnShotGear,#gearClear{flex:0 0 auto}
+  :has(> #btnShotGear){display:flex;flex-wrap:wrap;gap:8px}
+  .hchips{flex-wrap:wrap;max-width:100%}
+  #pageHist .panel, #pageHist .hrow{max-width:100%;overflow:hidden}
+  #pageHist .hrow{margin-left:0!important}
+  /* monster list: no box-in-a-box scrolling, the page scrolls; "show more" below */
+  #pageCalc .tablewrap{max-height:none!important;overflow:visible!important}
+  .mhid{display:none!important}
+  .mmore{display:block;text-align:center;padding:10px 0 4px}
+  tr.mmore{display:table-row}tr.mmore td{padding:10px 8px!important;text-align:center;border:0!important;background:none!important}
+  .mmorebtn{width:100%;min-height:52px;font-size:15px;font-weight:800;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:14px;background:color-mix(in srgb,var(--accent) 14%,var(--panel2));border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line2))}
+  .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
+  /* "save to history" bar: one compact line */
+  .savetoast{left:10px!important;right:10px!important;bottom:12px;max-width:none!important;transform:translate(0,0)!important;padding:8px 8px 8px 12px;gap:8px}
+  .savetoast:not(.on){transform:translate(0,140%)!important}
+  .savetoast small,.savetoast .lbl-l{display:none!important}.savetoast .lbl-s{display:inline}
+  .savetoast b{font-size:13px;line-height:1.25}
+  .savetoast > *:not(.btn):not(.stx):not(.sti){flex:1 1 auto;min-width:0}
+  .savetoast .btn{min-height:40px;padding:8px 12px}
+  .savetoast .stx{flex:0 0 auto;min-width:36px;min-height:36px}
+  body:has(.savetoast.on) #toast{bottom:80px}
+}
 </style>
 </body>
 </html>
