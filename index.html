@@ -7929,7 +7929,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796767945";
+const BUILD_VER = "1796769652";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8028,7 +8028,10 @@ document.addEventListener("click", ev => {
     if (box){ box.classList.toggle("dmg", to === "dmg"); box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === to)); }
     setTimeout(() => { S.tab = to; renderAll(); }, 220); return; }
   else if (t.dataset.pin){ ev.stopPropagation(); if (S.pinned[t.dataset.pin]) delete S.pinned[t.dataset.pin]; else S.pinned[t.dataset.pin] = true; }
-  else if (t.dataset.quick){ if (t.dataset.quick === "100") S.status = S.status === "100" ? "all" : "100"; else S.elFilter = S.elFilter === t.dataset.quick ? "all" : t.dataset.quick; }
+  else if (t.dataset.quick){ if (t.dataset.quick === "100") S.status = S.status === "100" ? "all" : "100"; else S.elFilter = S.elFilter === t.dataset.quick ? "all" : t.dataset.quick;
+    // go to the top of the monster list to see the result (below the sticky header)
+    setTimeout(() => { const L = document.querySelector("#pageCalc .panel.list") || $("tbody"); if (!L) return; const h = document.querySelector("body > header"), off = (h ? h.getBoundingClientRect().bottom : 0) + 10;
+      window.scrollTo({top: L.getBoundingClientRect().top + window.scrollY - off, behavior: "smooth"}); }, 60); }
   else if (t.dataset.jump !== undefined){ if (!t.dataset.jump) return; S.selectedId = t.dataset.jump; renderAll(); setDrawer(true); return; }   // At a glance / top 5: open the monster page right away, no scrolling
   else if (t.dataset.sort){ const [k, d] = S.sort.split(":"); const defDir = {hit:-1}[t.dataset.sort] || 1; S.sort = t.dataset.sort + ":" + (k === t.dataset.sort ? -d : defDir); }
   else if (t.dataset.id){ S.selectedId = t.dataset.id; renderAll(); setDrawer(true); return; }
