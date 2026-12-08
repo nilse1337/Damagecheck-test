@@ -7225,7 +7225,18 @@ window.__syncPayload = syncPayload;
     if (box.classList.contains("gopen")) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
   });
 
-  function all(){ LISTS.forEach(watch); LISTS.forEach(page); cbButton(); cbSync(); hdr(); }
+  /* pc: Potions & food box height follows the Stats / Buffs boxes (+ a bit), the rest scrolls */
+  function potH(){
+    const m = document.getElementById("more"); if (!m) return;
+    if (isM()){ m.style.removeProperty("--potH"); return; }
+    const a = m.querySelector(".mstats"), b = m.querySelector(".mbuffs"); if (!a || !a.offsetParent) return;
+    const nat = el => { if (!el) return 0; const a0 = el.style.alignSelf; el.style.alignSelf = "start"; const v = el.offsetHeight; el.style.alignSelf = a0; return v; };
+    m.style.setProperty("--potH", Math.max(nat(a), nat(b)) + 60 + "px");
+  }
+  new MutationObserver(() => requestAnimationFrame(potH)).observe(document.body, {attributes:true, attributeFilter:["class"]});
+  addEventListener("resize", potH); document.addEventListener("click", () => setTimeout(potH, 30));
+
+  function all(){ potH(); LISTS.forEach(watch); LISTS.forEach(page); cbButton(); cbSync(); hdr(); }
   MQ.addEventListener("change", all);
   addEventListener("resize", hdr);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(all, 0)); else setTimeout(all, 0);
@@ -7929,7 +7940,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796769652";
+const BUILD_VER = "1796770026";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8722,6 +8733,13 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
   .savetoast{bottom:calc(var(--footH, 64px) + 10px)!important}
   #toast{bottom:calc(var(--footH, 64px) + 12px)}
   body:has(.savetoast.on) #toast{bottom:calc(var(--footH, 64px) + 86px)}
+}
+/* pc: Potions & food as tall as Stats / Buffs (plus a little), scrolling inside */
+@media (min-width:901px){
+  #more .more-grid{align-items:stretch}
+  #more .mpots{height:var(--potH, auto);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent) 50%,transparent) transparent}
+  #more .mpots > h4{position:sticky;top:-12px;z-index:2;margin:-12px -14px 10px!important;padding:12px 14px 8px;background:inherit;background-color:var(--panel2);border-radius:14px 14px 0 0}
+  #more .mpots::-webkit-scrollbar{width:8px}#more .mpots::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 45%,transparent);border-radius:8px}
 }
 /* monster list: no scroll box — it unrolls with the page; a fade at the bottom while more is coming */
 #pageCalc .tablewrap{max-height:none!important;overflow:visible!important}
