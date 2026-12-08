@@ -7605,8 +7605,8 @@ function accTab(e){
       <div style="--kc:#3b82f6"><span class="lbl">ACC for 100%</span><b>${e.acc100}</b><small>you have ${acc}</small></div>
       <div style="--kc:${e.raw>=1?'#10b981':'#ef4444'}"><span class="lbl">${e.raw>=1?'Spare ACC':'Missing ACC'}</span><b class="${e.raw>=1?'ok':'bad'}">${e.raw>=1?'+'+e.spare:e.missing}</b><small>${e.level>S.level?`level penalty: +${e.level-S.level} Lv`:'no level penalty'}</small></div>
     </div>
-    <div class="sec"><h3>Hit rate vs. total ACC</h3>${curveSvg(e)}
-      <div class="legend"><span><b style="color:var(--accent2)">●</b> you (${acc})</span><span style="color:var(--bad)">┊ min ${e.accMin}</span><span style="color:var(--good)">┊ 100% ${e.acc100}</span><span class="draghint">⇆ drag the dot (or click) to try another ACC</span></div></div>
+    <div class="sec cvsec"><h3>Hit rate vs. total ACC <button type="button" class="cvreset" id="cvReset" hidden title="Back to your own ACC">↺ Reset</button></h3>${curveSvg(e)}
+      <div class="legend"><span><b style="color:var(--accent2)">●</b> you (${acc})</span><span style="color:var(--bad)">┊ min ${e.accMin}</span><span style="color:var(--good)">┊ 100% ${e.acc100}</span><span class="draghint" id="cvHint">⇆ drag the dot (or tap) to try another ACC — just a preview, your character stays the same</span></div></div>
     <button type="button" class="mfoldbtn" data-mfold="acc">${window.MFOLD_ACC ? "Fewer accuracy numbers ▴" : "More accuracy numbers ▾"}<small>ACC per hit rate · ACC as you level</small></button>
     <div class="mfold ${window.MFOLD_ACC ? "open" : ""}" data-mfoldbox="acc">
     <div class="sec"><h3>ACC needed per hit rate</h3><div class="mile">${miles}</div></div>
@@ -7807,9 +7807,21 @@ function bindInspector(e){
   svg.addEventListener("pointerenter", measure);
   svg.addEventListener("pointermove", queue);
   svg.addEventListener("pointerleave", () => { if (rafId) cancelAnimationFrame(rafId), rafId = 0; if (hov && !drag) hov.style.display = "none"; });
-  const commit = a => { S.baseAcc = Math.max(0, a - (totalAcc() - S.baseAcc)); renderAll(); };
-  svg.addEventListener("pointerdown", ev => { drag = true; measure(); svg.setPointerCapture(ev.pointerId); queue(ev); });
-  svg.addEventListener("pointerup", ev => { if (!drag) return; drag = false; commit(Math.min(toAcc(ev.clientX), xmax)); });
+  // trying another ACC is only a preview: it moves the dot and shows the hit chance, it never changes your character
+  const home = knob ? knob.getAttribute("transform") : "", homeTxt = kt ? kt.textContent : "", rb = $("cvReset"), hint = $("cvHint");
+  const show = a => {
+    if (a == null){ if (knob){ knob.setAttribute("transform", home); kt.textContent = homeTxt; } if (rb) rb.hidden = true; if (hint) hint.textContent = "⇆ drag the dot (or tap) to try another ACC — just a preview, your character stays the same"; return; }
+    const p = hitAt(a), x = 36 + (Math.min(a, xmax) / xmax) * (390 - 46);
+    if (knob){ knob.setAttribute("transform", `translate(${x},${12 + (1 - p) * (180 - 12 - 24)})`); kt.textContent = `${a} → ${pct(p)}`; }
+    if (rb) rb.hidden = false; if (hint) hint.innerHTML = `Trying <b>ACC ${a}</b> → <b>${pct(p)}</b> hit chance · your own ACC is ${totalAcc()}`;
+  };
+  const tryAcc = a => { window.CV_TRY = a == null ? null : {id:e.id, a}; show(a); };
+  if (window.CV_TRY && window.CV_TRY.id === e.id) show(window.CV_TRY.a); else window.CV_TRY = null;
+  if (rb) rb.onclick = () => tryAcc(null);
+  svg.style.touchAction = "pan-y";   // scrolling over the chart on a phone scrolls the page, it doesn't pick an ACC
+  svg.addEventListener("pointerdown", ev => { drag = true; measure(); try { svg.setPointerCapture(ev.pointerId); } catch(x){} queue(ev); });
+  svg.addEventListener("pointercancel", () => { drag = false; if (hov) hov.style.display = "none"; show(window.CV_TRY && window.CV_TRY.id === e.id ? window.CV_TRY.a : null); });
+  svg.addEventListener("pointerup", ev => { if (!drag) return; drag = false; tryAcc(Math.min(toAcc(ev.clientX), xmax)); if (hov && ev.pointerType !== "mouse") hov.style.display = "none"; });
 }
 
 /* ---------- render: settings ---------- */
@@ -7831,7 +7843,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796703992";
+const BUILD_VER = "1796704215";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8471,6 +8483,11 @@ renderAll();
 .eqcell.seenc img{opacity:.92}
 @keyframes eqSeen{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 
+/* ACC chart: preview reset button */
+.cvsec h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cvreset{font:700 11.5px inherit;letter-spacing:0;text-transform:none;padding:5px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line2));background:color-mix(in srgb,var(--accent) 16%,var(--panel2));color:var(--text);cursor:pointer}
+.cvreset[hidden]{display:none}
+@media (max-width:900px){.cvreset{min-height:36px;padding:6px 14px;font-size:13px}}
 /* ===== phone layout (≤900px) ===== */
 .cbedit,.mmore,.lbl-s,.ttoptbtn,.mfoldbtn{display:none}.ttopts,.mfold{display:contents}
 @media (max-width:900px){
