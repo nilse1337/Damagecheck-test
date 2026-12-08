@@ -7900,7 +7900,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796707076";
+const BUILD_VER = "1796707456";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8328,7 +8328,8 @@ function statDoubleCheck(got, dj){
     let dj2 = dj || undefined;   // the job as Tesseract read it, if it fits your level
     if (tv.job && JOBS[tv.job]){ const J = JOBS[tv.job], lv = m.values.level || S.level; if (!(J.third && lv < 70) && !(J.sub && !J.third && lv < 30)) dj2 = {job:tv.job, conf:0.95}; }
     statShow(m, got.c, got.sc, dj2);
-    const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ' <span class="ok">· double-checked ✓</span>');
+    const nv = IMP_FIELDS.filter(([k]) => m.values[k] !== undefined).length;   // only when something was actually read
+    const s2 = $("impStatus"); if (s2 && nv) s2.insertAdjacentHTML("beforeend", ' <span class="ok">· double-checked ✓</span>');
   }).catch(() => { const d = $("impDbl"); if (d) d.remove(); });
 }
 function statShow(res, pic, sc, djIn){
@@ -8337,7 +8338,7 @@ function statShow(res, pic, sc, djIn){
     impLast = v;
     const dj = djIn || detectJob(res.job, v);
     $("impStatus").innerHTML = n ? `<span class="ok">Read ${n} of ${IMP_FIELDS.length} values.</span>${sc && sc < 0.93 ? ' <span class="near">Your stat window looks smaller than normal size, so some numbers may be off — please check.</span>' : ''}` : `<span class="bad">Couldn't find the stat window.</span> Use an uncropped screenshot with the CHARACTER STAT window and DETAIL panel fully visible.`;
-    $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}</label><input class="txt" id="impName" value="${esc(res.name || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${jobOptions(dj.job)}</select></div>` +
+    $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}</label><input class="txt" id="impName" value="${esc(res.name || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${jobOptions(dj.job)}</select></div>` +
       IMP_FIELDS.map(([k,l]) => { const ph = k === "level" && v.level === undefined ? (levelFromStats(v) ? "≈" + levelFromStats(v) + " (from stats)" : "") : k === "accuracy" && v.accuracy === undefined ? "auto from stats" : "";
         return `<div><label>${l}</label><input class="txt mono ${v[k]===undefined && !ph?'miss':''}" data-imp="${k}" value="${v[k] ?? ''}" placeholder="${ph}" inputmode="numeric"></div>`; }).join("");
     $("impResult").style.display = "";
@@ -8378,6 +8379,9 @@ function renderImpCheck(){
   const v = {}; ["str","dex","int","luk"].forEach(k => { if (impLast && impLast[k + "Base"] !== undefined) v[k + "Base"] = impLast[k + "Base"]; });
   document.querySelectorAll("[data-imp]").forEach(el => { const n = parseInt(el.value, 10); if (Number.isFinite(n)) v[el.dataset.imp] = n; });
   ["str","dex","int","luk"].forEach(k => { if (impLast && v[k] !== impLast[k]) delete v[k + "Base"]; });
+  // the check needs something to check: a level and at least two of STR / DEX / INT / LUK
+  const have = ["str","dex","int","luk"].filter(k => v[k] !== undefined).length;
+  if (v.level === undefined || have < 2){ box.innerHTML = ""; document.querySelectorAll("[data-imp]").forEach(el => el.classList.remove("warnfld")); return; }
   const w = statSanity(v, $("impCls") ? $("impCls").value : "");
   document.querySelectorAll("[data-imp]").forEach(el => el.classList.toggle("warnfld", w.some(x => x.k === el.dataset.imp)));
   box.innerHTML = w.length ? `<div class="impwarn"><b>⚠ Please double-check ${w.length > 1 ? "these" : "this"}</b><ul>${w.map(x => `<li>${esc(x.msg)}</li>`).join("")}</ul><small>Just a sanity check against your level, job and other stats. If the numbers are right, you can save anyway.</small></div>` : `<div class="impok">✓ These numbers fit your level and job.</div>`;
