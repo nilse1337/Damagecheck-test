@@ -7224,18 +7224,6 @@ window.__syncPayload = syncPayload;
     if (box.classList.contains("gopen")) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
   });
 
-  /* pc: at the bottom of the page, scrolling further down keeps going inside the monster list */
-  addEventListener("wheel", e => {
-    if (isM() || e.deltaY <= 0 || e.ctrlKey || document.body.classList.contains("mdrawer")) return;
-    const pg = document.getElementById("pageCalc"); if (!pg || !pg.classList.contains("on")) return;
-    const w = pg.querySelector(".tablewrap"); if (!w || w.contains(e.target)) return;   // over the list it scrolls by itself
-    if (e.target.closest && e.target.closest(".modal.open, .rcol, .ftip")) return;
-    const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-    if (!atBottom || w.scrollTop + w.clientHeight >= w.scrollHeight - 1) return;
-    e.preventDefault();
-    w.scrollTop += e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * w.clientHeight : e.deltaY;
-  }, {passive:false});
-
   function all(){ LISTS.forEach(watch); LISTS.forEach(page); cbButton(); cbSync(); hdr(); }
   MQ.addEventListener("change", all);
   addEventListener("resize", hdr);
@@ -7940,7 +7928,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796758084";
+const BUILD_VER = "1796759283";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
