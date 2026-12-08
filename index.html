@@ -7928,7 +7928,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796759702";
+const BUILD_VER = "1796759861";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8705,7 +8705,7 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 .seoabout h2{font-size:13px;margin:0 0 6px;color:var(--text);letter-spacing:.02em}
 .seoabout b{color:var(--text);font-weight:600}
 /* big screens (e.g. 1920×1080): a taller monster list */
-@media (min-width:1500px) and (min-height:800px){#pageCalc .tablewrap{max-height:calc(100vh - 230px)!important}}
+@media (min-width:1500px) and (min-height:800px){#pageCalc .tablewrap{max-height:600px!important}}
 /* ACC chart: preview reset button */
 .cvsec h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .cvreset{font:700 11.5px inherit;letter-spacing:0;text-transform:none;padding:5px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line2));background:color-mix(in srgb,var(--accent) 16%,var(--panel2));color:var(--text);cursor:pointer}
