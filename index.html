@@ -7601,10 +7601,6 @@ function accTab(e){
   return `
     <div class="hero" style="--hc:${e.raw >= 1 ? '#10b981' : e.missing <= 10 ? '#eab308' : '#ef4444'}"><div><span class="lbl">Your hit chance${S.darkness?` (darkness ${S.darkness}%)`:''}</span><div class="big" style="color:${col}">${pct(e.hit)}</div></div>
       <div style="margin-left:auto;text-align:right"><span class="lbl">100% when</span><b class="mono ${e.when.cls}" style="font-size:16px">${e.when.txt}</b></div></div>
-    <div class="kv">
-      <div style="--kc:#3b82f6"><span class="lbl">ACC for 100%</span><b>${e.acc100}</b><small>you have ${acc}</small></div>
-      <div style="--kc:${e.raw>=1?'#10b981':'#ef4444'}"><span class="lbl">${e.raw>=1?'Spare ACC':'Missing ACC'}</span><b class="${e.raw>=1?'ok':'bad'}">${e.raw>=1?'+'+e.spare:e.missing}</b><small>${e.level>S.level?`level penalty: +${e.level-S.level} Lv`:'no level penalty'}</small></div>
-    </div>
     <div class="sec cvsec"><h3>Hit rate vs. total ACC <button type="button" class="cvreset" id="cvReset" hidden title="Back to your own ACC">↺ Reset</button></h3>${curveSvg(e)}
       <div class="legend"><span><b style="color:var(--accent2)">●</b> you (${acc})</span><span style="color:var(--bad)">┊ min ${e.accMin}</span><span style="color:var(--good)">┊ 100% ${e.acc100}</span><span class="draghint" id="cvHint">⇆ drag the dot (or tap) to try another ACC — just a preview, your character stays the same</span></div></div>
     <button type="button" class="mfoldbtn" data-mfold="acc">${window.MFOLD_ACC ? "Fewer accuracy numbers ▴" : "More accuracy numbers ▾"}<small>ACC per hit rate · ACC as you level</small></button>
@@ -7702,9 +7698,7 @@ function dmgTab(e){
     <table class="mini" style="margin-top:12px">
       <tr><td>Your damage per hit on ${esc(e.name)}</td><td>${fmt(d.lo)} – ${fmt(d.hi)}</td></tr>
       <tr><td>Your highest crit on ${esc(e.name)}</td><td>${fmt(d.critHi)}</td></tr>
-      <tr><td>Your average per ${at.hits>1?`cast (${at.hits} hits)`:'hit'} on ${esc(e.name)}${RR.type==='phys'?' incl. misses':''}</td><td>${fmt(d.perCast)}</td></tr>
-      <tr><td>${esc(e.name)}'s HP</td><td>${fmt(e.hp)}</td></tr>
-      <tr><td>EXP from one ${esc(e.name)}</td><td>${e.exp?fmt(e.exp):'—'}</td></tr>
+      ${at.hits>1 ? `<tr><td>Your average per cast (${at.hits} hits) on ${esc(e.name)}${RR.type==='phys'?' incl. misses':''}</td><td>${fmt(d.perCast)}</td></tr>` : ''}
     </table>
     <div class="note" style="margin-top:6px">${RR.type==='magic'?'M.DEF':'P.DEF'} ${d.def} (×${d.defF.toFixed(2)}) · element ×${d.em} · level gap ×${d.ls.toFixed(2)}${sk.note?` · ${sk.note}`:''}</div>
     ${d.em === 0 ? '<div class="note bad" style="margin-top:6px">Immune to this skill\'s element.</div>' : ''}
@@ -7843,7 +7837,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796704215";
+const BUILD_VER = "1796704303";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
