@@ -7104,7 +7104,7 @@ window.__syncPayload = syncPayload;
 
   /* long lists: show the first few, then a "Show more" button (phones only) */
   const LISTS = [
-    {box:"tbody", item:"tr[data-id]", first:15, step:25, what:"monsters", table:true, auto:true},
+    {box:"tbody", item:"tr[data-id]", first:15, step:25, what:"monsters", table:true, auto:true, half:true},
     {box:"scrollList", item:".urow", first:5, step:50, what:"upgrades"},
   ];
   const shown = {};
@@ -7112,7 +7112,8 @@ window.__syncPayload = syncPayload;
     const box = document.getElementById(L.box); if (!box) return;
     box.querySelectorAll(":scope > .mmore").forEach(e => e.remove());
     const items = [...box.querySelectorAll(":scope > " + L.item)];
-    const lim = shown[L.box] || L.first;
+    const first = L.half ? Math.max(L.first, Math.ceil(items.length / 2)) : L.first;
+    const lim = shown[L.box] || first;
     items.forEach((e, i) => e.classList.toggle("mhid", isM() && i >= lim));
     const rest = items.length - lim;
     if (!isM() || rest <= 0) return;
@@ -7126,7 +7127,8 @@ window.__syncPayload = syncPayload;
       L.io.disconnect(); L.io.observe(m);
     }
   }
-  function more(L){ shown[L.box] = (shown[L.box] || L.first) + L.step; busy.add(L.box); page(L); setTimeout(() => busy.delete(L.box), 0); }
+  function more(L){ const box = document.getElementById(L.box), n = box ? box.querySelectorAll(":scope > " + L.item).length : 0;
+    const first = L.half ? Math.max(L.first, Math.ceil(n / 2)) : L.first; shown[L.box] = (shown[L.box] || first) + L.step; busy.add(L.box); page(L); setTimeout(() => busy.delete(L.box), 0); }
   const busy = new Set();
   function watch(L){
     const box = document.getElementById(L.box); if (!box || box.__mw) return; box.__mw = true;
@@ -7897,7 +7899,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796705980";
+const BUILD_VER = "1796706011";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
