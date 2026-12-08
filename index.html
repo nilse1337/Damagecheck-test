@@ -7929,7 +7929,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796763369";
+const BUILD_VER = "1796767945";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8713,7 +8713,9 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
   body > .sitefoot .sf-legal{margin-top:2px}
   body.mdrawer > .sitefoot{z-index:0!important}
   .totop{bottom:calc(var(--footH, 64px) + 12px)!important}
-  #kofiTab{bottom:var(--footH, 64px)!important}
+  #kofiTab{bottom:0!important}
+}
+@media (min-width:901px) and (max-width:1500px){body > .sitefoot{padding-left:135px!important}
   .savetoast{bottom:calc(var(--footH, 64px) + 10px)!important}
   #toast{bottom:calc(var(--footH, 64px) + 12px)}
   body:has(.savetoast.on) #toast{bottom:calc(var(--footH, 64px) + 86px)}
