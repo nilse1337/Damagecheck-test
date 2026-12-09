@@ -8705,7 +8705,10 @@ function renderBlacklist(){
 document.addEventListener("click", ev => { const t = ev.target.closest("[data-tgoal]"); if (t){ ev.stopPropagation(); S.trainGoal = t.dataset.tgoal; renderAll(); } }, true);
 document.addEventListener("click", ev => { const h = ev.target.closest("[data-hk]"); if (h){ ev.stopPropagation(); S.hitsKill = +h.dataset.hk; renderAll(); } }, true);
 document.addEventListener("click", ev => { const k = ev.target.closest("[data-kmode]"); if (k){ ev.stopPropagation(); S.koMode = k.dataset.kmode; renderAll(); } }, true);
-document.addEventListener("click", ev => { if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll(); } }, true);
+document.addEventListener("click", ev => { if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
+  // opened: scroll the list into view, just under the site's header
+  if (S.topList) requestAnimationFrame(() => { const l = [...document.querySelectorAll(".ttlist")].find(x => x.offsetParent); if (!l) return; const box = l.parentElement || l, hd = document.querySelector("body > header"), off = (hd ? hd.getBoundingClientRect().height : 0) + 14;
+    window.scrollTo({top:box.getBoundingClientRect().top + scrollY - off, behavior:"smooth"}); }); } }, true);
 document.addEventListener("click", ev => { if (ev.target.closest("[data-unbl-all]")){ S.blacklist = []; renderAll(); renderBlacklist(); } });
 const isSpecialMob = e => /\(alt\d*\)|job test/i.test(e.name);   // "(alt)" copies and 2nd job test monsters
 function passFilters(e){
@@ -9299,7 +9302,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796853976";
+const BUILD_VER = "1796854108";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
