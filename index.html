@@ -2898,6 +2898,7 @@ function tessPrep(c, scale, invert){
 }
 async function tessText(c, {scale = 3, invert = true, psm = 6, wl = ""} = {}){
   if (TESS.state !== "ready") return null;
+  scale = scale / (c.__u || 1);   // the picture was already blown up
   scale = Math.min(scale, Math.sqrt(1.6e6 / Math.max(1, c.width * c.height)));   // keep it quick: at most ~1.6 MP
   const u = tessPrep(c, scale, invert);
   const png = new Uint8Array(await (await new Promise(ok => u.toBlob(ok, "image/png"))).arrayBuffer());
@@ -3116,7 +3117,7 @@ function photoCells(c0){
     else if (g > 130 && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45) cls[p] = 2;
     else if (b > r + 12 && b > g && r < 175 && b - r < 90) cls[p] = 3;
   }
-  const minW = Math.max(30, W * 0.06), out = [];
+  const minW = Math.max(16, W * 0.025), out = [];
   for (const k of [1, 2, 3]){
     const runs = [];
     for (let y = 0; y < H; y++){
@@ -3124,7 +3125,7 @@ function photoCells(c0){
       for (let x = 0; x <= W; x++){
         const on = x < W && cls[y * W + x] === k;
         if (on){ if (st < 0) st = x; gap = 0; }
-        else if (st >= 0 && ++gap > Math.max(4, W * 0.006)){ const len = x - gap - st; if (len >= minW && (!best || len > best[1] - best[0])) best = [st, x - gap]; st = -1; gap = 0; }
+        else if (st >= 0 && ++gap > Math.max(7, W * 0.01)){ const len = x - gap - st; if (len >= minW && (!best || len > best[1] - best[0])) best = [st, x - gap]; st = -1; gap = 0; }
       }
       runs.push(best);
     }
@@ -3144,6 +3145,7 @@ function photoCells(c0){
     }
   }
   // labels of one kind line up in a column: keep the biggest group with the same left edge
+  if (window.__cellsDbg){ window.__cellsDbg.out = out.map(b => [b.k, b.x0, b.x1, b.y0, b.y1]); const n = [0,0,0,0]; cls.forEach(v => n[v]++); window.__cellsDbg.n = n; window.__cellsDbg.WH = [W, H, dk.ang]; const mc = document.createElement('canvas'); mc.width = W; mc.height = H; const mx = mc.getContext('2d'), id = mx.createImageData(W, H); const col4 = [[255,255,255],[255,0,150],[200,200,0],[0,90,255]]; cls.forEach((v, i) => { const cc = col4[v]; id.data[i*4] = cc[0]; id.data[i*4+1] = cc[1]; id.data[i*4+2] = cc[2]; id.data[i*4+3] = 255; }); mx.putImageData(id, 0, 0); window.__cellsDbg.mask = mc.toDataURL(); }
   const col = k => { const L = out.filter(b => b.k === k); if (!L.length) return [];
     const ref = L.map(b => b.x0).sort((a, b) => a - b)[L.length >> 1], w = L.map(b => b.x1 - b.x0).sort((a, b) => a - b)[L.length >> 1];
     return L.filter(b => Math.abs(b.x0 - ref) < w * 0.25).sort((a, b) => a.y0 - b.y0); };
@@ -3184,7 +3186,24 @@ function photoCells(c0){
     if (rP){ const want = rP.s + 7.95 * rP.pp; if (Math.abs(rK.s - rK.pp - want) < Math.abs(rK.s - want) * 0.6){ rK = Object.assign({}, rK, {s:rK.s - rK.pp}); } }
     K = lab(xK, 2, mk(rK, oK));
   }
-  return {pink:P, kh:K, kh2:null, blue:B, pitch:(rB || rK || rP || {pp:pitch}).pp, canvas:c, ang:dk.ang};
+  return {pink:P, kh:K, kh2:null, blue:B, pitch:(rB || rK || rP || {pp:pitch}).pp, canvas:c, ang:dk.ang, q:{b:rB ? rB.sc / 10 : 0, k:rK ? rK.sc / 4 : 0, p:rP ? rP.sc / 7 : 0}};
+}
+/* the stat window's outline on the (straightened) photo, from the label columns: a little margin around the labels,
+   the values right of the blue column included */
+function photoBox(L){
+  const c = L.canvas, all = [...L.pink, ...L.kh, ...L.blue]; if (!all.length) return {x:0, y:0, w:c.width, h:c.height};
+  const bl = L.blue.length ? L.blue[0] : null, x0 = Math.max(0, Math.min(...all.map(b => b.x0)) - L.pitch * 0.4), y0 = Math.max(0, Math.min(...all.map(b => b.y0)) - L.pitch * 1.3);
+  const x1 = Math.min(c.width, (bl ? bl.x1 + (bl.x1 - bl.x0) * 1.5 : Math.max(...all.map(b => b.x1)) + L.pitch * 4)), y1 = Math.min(c.height, Math.max(...all.map(b => b.y1)) + L.pitch * 1.2);
+  return {x:x0, y:y0, w:x1 - x0, h:y1 - y0};
+}
+function photoBoxCut(c, r){ const o = document.createElement("canvas"); o.width = Math.max(1, Math.round(r.w)); o.height = Math.max(1, Math.round(r.h)); o.getContext("2d").drawImage(c, r.x, r.y, r.w, r.h, 0, 0, o.width, o.height); return o; }
+/* is a whole stat window in this camera frame? all three label columns found clearly (pink, khaki, blue) and not cut off at an edge */
+function photoWindow(c){
+  const L = photoCells(c), q = L.q || {};
+  const good = q.b > 0.5 && q.k > 0.6 && q.p > 0.55 && L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
+  const box = good ? photoBox(L) : null, cv = L.canvas || c;
+  const edge = good && (Math.min(...L.blue.map(b => b.y0)) < 2 || Math.max(...L.kh.map(b => b.y1), ...L.blue.map(b => b.y1)) > cv.height - 3 || Math.min(...L.pink.map(b => b.x0)) < 2);
+  return {good:good && !edge, near:good, canvas:cv, box, ang:L.ang};
 }
 /* several reads of one name → one answer: the most common length, then per position the most common letter */
 function voteName(reads){
@@ -3212,11 +3231,13 @@ async function photoStat(c){
   const cut = (b, k, blurPx, thAdj) => {
     const lw = b.x1 - b.x0, h = b.y1 - b.y0 + 1, x0 = b.x1 + Math.round(lw * 0.06), lim = b.k === 3 ? c.width : right;
     const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (k === "name" || k === "job" || k === "exp" ? 1.9 : ["str","dex","int","luk"].includes(k) ? 1.72 : 1.55)));
-    const yy0 = b.y0 + 2, hh = h - 4;
-    const w = Math.max(10, x1 - x0);
+    const yy0 = b.y0 + 2, hh0 = h - 4, w0 = Math.max(10, x1 - x0);
+    // a small window in the picture: blow the strip up smoothly first, so the black/white step below doesn't make blocky digits
+    const U = hh0 < 36 ? Math.min(3, 40 / Math.max(8, hh0)) : 1, w = Math.round(w0 * U), hh = Math.round(hh0 * U);
     // soften first: a photo of a screen has a fine dot pattern (the screen's pixels) that would turn into noise
     const bl = document.createElement("canvas"); bl.width = w; bl.height = hh; const bx = bl.getContext("2d", {willReadFrequently:true});
-    bx.filter = `blur(${blurPx !== undefined ? blurPx : k === "name" || k === "job" ? 1 : L.ang ? 1 : Math.max(1, Math.round(h / 28))}px)`; bx.drawImage(c, x0, yy0, w, hh, 0, 0, w, hh);   // a turned photo is already a bit soft
+    const bp0 = blurPx !== undefined ? blurPx : k === "name" || k === "job" ? 1 : L.ang ? 1 : Math.max(1, Math.round(h / 28));   // a turned photo is already a bit soft
+    bx.imageSmoothingQuality = "high"; bx.filter = `blur(${U > 1 ? Math.round(bp0 * U * 0.6 * 10) / 10 : bp0}px)`; bx.drawImage(c, x0, yy0, w0, hh0, 0, 0, w, hh);
     const id = bx.getImageData(0, 0, w, hh), dd = id.data;
     // Otsu threshold on brightness: text is the darker part
     const hist = new Array(256).fill(0), lum = new Uint8Array(w * hh);
@@ -3228,7 +3249,7 @@ async function photoStat(c){
     const od = ox.createImageData(w, hh);
     if (thAdj) th += thAdj;
     for (let p = 0; p < w * hh; p++){ const v = lum[p] < th ? 0 : 255; od.data[p * 4] = od.data[p * 4 + 1] = od.data[p * 4 + 2] = v; od.data[p * 4 + 3] = 255; }
-    ox.putImageData(od, pad, pad); if (window.__tessDbg) window.__tessDbg[k] = o.toDataURL(); return o;
+    ox.putImageData(od, pad, pad); o.__u = U; if (window.__tessDbg) window.__tessDbg[k] = o.toDataURL(); return o;
   };
   const out = {}, txt = {}, NUMWL = "0123456789()+-/%";
   const sc = Math.max(0.6, Math.min(3, 52 / Math.max(10, L.pitch * 0.83)));
@@ -3265,7 +3286,8 @@ async function photoStat(c){
           if (d0.length <= 2) alts.push(await rd(undefined, 0, 7, 1.7), await rd(undefined, 0, 13, 1.3));   // short numbers: a narrow 1 or 7 gets dropped easily
           // a read that only adds digits at the end (or anything when the first read had none) wins; more agreeing reads first
           const cands = alts.filter(r => Object.keys(r.o).length && (!Object.keys(r0.o).length || (dg(r).length === d0.length + 1 && dg(r).startsWith(d0))));
-          if (cands.length){ const n = {}; cands.forEach(r => n[dg(r)] = (n[dg(r)] || 0) + 1); pick = cands.sort((a, b) => n[dg(b)] - n[dg(a)])[0]; }
+          if (cands.length){ const n = {}; cands.forEach(r => n[dg(r)] = (n[dg(r)] || 0) + 1); const best = cands.sort((a, b) => n[dg(b)] - n[dg(a)])[0];
+            if (!Object.keys(r0.o).length || n[dg(best)] >= 2) pick = best; }   // an extra digit only when two other reads agree on it
         }
         txt[k] = pick.t; Object.assign(out, pick.o); (txt.reads = txt.reads || {})[k] = reads.map(r => r.t);
       }
@@ -3287,15 +3309,13 @@ async function photoStat(c){
   if (out.attackMin > out.attackMax) delete out.attackMin, delete out.attackMax;
   if (out.maxHp !== undefined && out.hp > out.maxHp) out.hp = out.maxHp;
   if (out.maxMp !== undefined && out.mp > out.maxMp) out.mp = out.maxMp;
-  const rng = {level:[1,200], magic:[0,2000], wdef:[0,3000], mdef:[0,3000], accuracy:[0,999], evasion:[0,999], critRate:[0,100], critDamage:[100,400]};
+  // a "%" read as a 5 ("100%" → 1005): too big for that field, and without the last digit it fits
+  for (const [k, z] of [["speed", 140], ["jump", 123], ["critRate", 100], ["critDamage", 400]]){ const v = out[k]; if (v > z && v % 10 === 5 && Math.floor(v / 10) <= z) out[k] = Math.floor(v / 10); }
+  const rng = {level:[1,200], magic:[0,2000], wdef:[0,3000], mdef:[0,3000], accuracy:[0,999], evasion:[0,999], critRate:[0,100], critDamage:[100,400], speed:[100,140], jump:[100,123]};
   for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
-  return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:L.ang ? (() => {   // the straightened photo, cut to the stat window for the preview
-    const all = [...L.pink, ...L.kh, ...L.blue]; if (!all.length) return c;
-    const bl = L.blue.length ? L.blue[0] : null, x0 = Math.max(0, Math.min(...all.map(b => b.x0)) - L.pitch * 0.4), y0 = Math.max(0, Math.min(...all.map(b => b.y0)) - L.pitch * 1.3);
-    const x1 = Math.min(c.width, (bl ? bl.x1 + (bl.x1 - bl.x0) * 1.5 : Math.max(...all.map(b => b.x1)) + L.pitch * 4)), y1 = Math.min(c.height, Math.max(...all.map(b => b.y1)) + L.pitch * 1.2);
-    const o = document.createElement("canvas"); o.width = Math.max(1, Math.round(x1 - x0)); o.height = Math.max(1, Math.round(y1 - y0)); o.getContext("2d").drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o; })() : null, ang:L.ang};
+  return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:L.ang ? photoBoxCut(c, photoBox(L)) : null, ang:L.ang};
 }
-window.__tess = {tip: c => photoTip(c), photo: c => photoStat(c), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
+window.__tess = {win: c => photoWindow(c), tip: c => photoTip(c), photo: c => photoStat(c), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
 
 /* ---------- CHARACTER INFO window (double-click your character): level, job, fame, name and a cut-out of your character ---------- */
 // at the game's own size the LEVEL / JOB / FAME / GUILD labels are 67×14 px, 19 px apart; everything else is measured from the LEVEL label
@@ -4220,7 +4240,8 @@ function phoneShot(kind){
   const what = kind === "gear" ? "an item tooltip (hover the item in game)" : "your CHARACTER STAT window (with DETAIL open)";
   return `<div class="mphoto"><b>📸 Scan with your phone</b><small>Take a photo of ${what} on your computer screen, or pick a screenshot.</small>
     ${kind === "gear" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-gearcam="1">🎥 Scan items with the camera<small>live: hover item after item, no going back and forth</small></button>` : ""}
-    <div class="mpbtns"><button type="button" class="btn ${kind === "gear" ? "" : "go"}" data-mphelp="${kind}">📷 Take a photo</button>
+    ${kind !== "gear" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-statcam="1">🎥 Scan with the camera<small>point at your stat window — the picture is taken by itself</small></button>` : ""}
+    <div class="mpbtns"><button type="button" class="btn" data-mphelp="${kind}">📷 Take a photo</button>
     <label class="btn">🖼 Choose a picture<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label></div>
     <small class="mptip">After the photo you put a box tightly around the window — that's important: only what's inside the box is read.</small></div>`;
 }
@@ -4253,10 +4274,15 @@ function photoHelp(kind){
 }
 /* phone photos are big (often 4000×3000) and show much more than the window: let the person drag a box around it,
    then cut that part out and bring it to a size the reader handles well */
-function photoCrop(img, done, kind){
-  const W = img.naturalWidth, H = img.naturalHeight;
-  const ov = document.createElement("div"); ov.className = "mpcrop";
-  ov.innerHTML = `<div class="mpctop"><b>✂ Put the box tightly around the window</b><small>Fit the box to the ${kind === "gear" ? "item tooltip" : "CHARACTER STAT window and its DETAIL panel"}: all labels and numbers inside, as little else as possible. Drag the corners to resize, drag the middle to move.</small></div>
+function photoCrop(img, done, kind, opt){
+  opt = opt || {};
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  const ov = document.createElement("div"); ov.className = "mpcrop" + (opt.check ? " check" : "");
+  ov.innerHTML = opt.check
+    ? `<div class="mpctop"><b>👀 Is the window fully and sharply in view?</b><small>Only check the picture here — the numbers are read after this. The whole CHARACTER STAT window with DETAIL should be inside the box, sharp, without glare. The box was placed automatically: drag the corners or the middle if it's off.</small></div>
+    <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
+    <div class="mpcbtns"><button type="button" class="btn bad" data-mpc="cancel">✕ Reject — take a new one</button><button type="button" class="btn primary" data-mpc="ok">✓ Accept</button></div>`
+    : `<div class="mpctop"><b>✂ Put the box tightly around the window</b><small>Fit the box to the ${kind === "gear" ? "item tooltip" : "CHARACTER STAT window and its DETAIL panel"}: all labels and numbers inside, as little else as possible. Drag the corners to resize, drag the middle to move.</small></div>
     <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
     <div class="mpcbtns"><button type="button" class="btn" data-mpc="cancel">Cancel</button><button type="button" class="btn" data-mpc="all">Whole picture</button><button type="button" class="btn go" data-mpc="ok">✓ Read this part</button></div>`;
   document.body.appendChild(ov);
@@ -4264,7 +4290,7 @@ function photoCrop(img, done, kind){
   const maxW = Math.min(innerWidth - 24, 900), maxH = innerHeight - 190, k = Math.min(maxW / W, maxH / H);
   cv.width = Math.round(W * k); cv.height = Math.round(H * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
   st.style.width = cv.width + "px"; st.style.height = cv.height + "px";
-  let r = {x: cv.width * .15, y: cv.height * .15, w: cv.width * .7, h: cv.height * .7};
+  let r = opt.box ? {x: opt.box.x * k, y: opt.box.y * k, w: opt.box.w * k, h: opt.box.h * k} : {x: cv.width * .15, y: cv.height * .15, w: cv.width * .7, h: cv.height * .7};
   const draw = () => { bx.style.left = r.x + "px"; bx.style.top = r.y + "px"; bx.style.width = r.w + "px"; bx.style.height = r.h + "px"; };
   draw();
   let drag = null;
@@ -4288,7 +4314,7 @@ function photoCrop(img, done, kind){
   st.addEventListener("pointerup", () => drag = null); st.addEventListener("pointercancel", () => drag = null);
   ov.addEventListener("click", e => {
     const b = e.target.closest("[data-mpc]"); if (!b) return; const a = b.dataset.mpc; ov.remove();
-    if (a === "cancel") return;
+    if (a === "cancel"){ if (opt.check) done(null); return; }
     const sx = a === "all" ? 0 : r.x / k, sy = a === "all" ? 0 : r.y / k, sw = a === "all" ? W : r.w / k, sh = a === "all" ? H : r.h / k;
     done(shrinkCanvas(img, sx, sy, sw, sh, a === "all" ? 2200 : 1600));
   });
@@ -4306,6 +4332,84 @@ function shrinkCanvas(img, sx, sy, sw, sh, maxSide){
 }
 
 /* ---------- camera scanner for gear: live (reads every second) or photo-by-photo, all in one go ---------- */
+/* the stat window with the camera: it looks for the window by itself (the coloured label columns), takes the picture
+   when the whole window is in view and the phone is still, then you check the picture (and the box around it) */
+function statCam(){
+  const ov = document.createElement("div"); ov.className = "gcam scam";
+  ov.innerHTML = `<video playsinline autoplay muted></video>
+    <div class="gcframe"><span>Put the CHARACTER STAT window (with DETAIL) in this box</span></div>
+    <div class="gctop"><button type="button" class="btn small" data-sc="close">✕</button><b class="gcstate">Looking for your stat window…</b></div>
+    <div class="gchint">Open the stat window with <b>DETAIL</b> in MapleStory and hold the phone still — the picture is taken by itself. Turning the phone sideways makes the window bigger.</div>
+    <div class="gcbot"><button type="button" class="gcshut" data-sc="shot" aria-label="Take the picture yourself"></button></div>`;
+  document.body.appendChild(ov);
+  const v = ov.querySelector("video"), frame = ov.querySelector(".gcframe"), state = ov.querySelector(".gcstate");
+  let stream = null, timer = 0, busy = false, paused = false, steady = 0, lastBox = null;
+  const stop = () => { clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); };
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
+    .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 650); })
+    .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "Choose a picture".`; });
+  const grab = max => {
+    if (!v.videoWidth) return null;
+    const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect();
+    const k = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * k) / 2, oy = (vr.height - v.videoHeight * k) / 2;
+    const sx = Math.max(0, (fr.left - vr.left - ox) / k), sy = Math.max(0, (fr.top - vr.top - oy) / k), sw = Math.min(v.videoWidth - sx, fr.width / k), sh = Math.min(v.videoHeight - sy, fr.height / k);
+    return shrinkCanvas(v, sx, sy, sw, sh, max);
+  };
+  // the sharpest picture we can get: a real photo at the camera's full resolution (where the browser allows it),
+  // the part under the box; if the window isn't found in it, the video frame instead
+  const sharp = async () => {
+    const vid = grab(2400);
+    try {
+      const tr = stream && stream.getVideoTracks()[0];
+      if (window.ImageCapture && tr && v.videoWidth){
+        const bm = await createImageBitmap(await new ImageCapture(tr).takePhoto());
+        // the video is the middle of the photo at the video's shape
+        const va = v.videoWidth / v.videoHeight, pa = bm.width / bm.height;
+        const cw = pa > va ? bm.height * va : bm.width, ch = pa > va ? bm.height : bm.width / va, cx = (bm.width - cw) / 2, cy = (bm.height - ch) / 2, k = cw / v.videoWidth;
+        const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect(), kk = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * kk) / 2, oy = (vr.height - v.videoHeight * kk) / 2;
+        const sx = Math.max(0, (fr.left - vr.left - ox) / kk), sy = Math.max(0, (fr.top - vr.top - oy) / kk), sw = Math.min(v.videoWidth - sx, fr.width / kk), sh = Math.min(v.videoHeight - sy, fr.height / kk);
+        const ph = shrinkCanvas(bm, cx + sx * k, cy + sy * k, sw * k, sh * k, 2400);
+        if (photoWindow(shrinkCanvas(ph, 0, 0, ph.width, ph.height, 720)).good) return ph;
+      }
+    } catch(e){}
+    return vid;
+  };
+  const check = full => {   // the picture: straightened and cut by the lines, then you check it
+    paused = true; frame.classList.add("hit");
+    let w = null; try { w = photoWindow(full); } catch(e){}
+    // show the window big: the straightened picture with some room around the box (to drag it bigger if needed)
+    let pic = full, box = null;
+    if (w && w.box){ const b = w.box, m = Math.max(b.w, b.h) * 0.22, x0 = Math.max(0, b.x - m), y0 = Math.max(0, b.y - m), x1 = Math.min(w.canvas.width, b.x + b.w + m), y1 = Math.min(w.canvas.height, b.y + b.h + m);
+      pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}); box = {x:b.x - x0, y:b.y - y0, w:b.w, h:b.h}; }
+    setTimeout(() => { frame.classList.remove("hit");
+      photoCrop(pic, cc => {
+        if (!cc){ paused = false; steady = 0; state.textContent = "Looking for your stat window…"; return; }   // rejected: look again
+        stop(); statFromImage(cc, cc.width, cc.height);
+      }, "stat", {check:true, box}); }, 250);
+  };
+  async function tick(){
+    if (busy || paused || !stream) return; busy = true;
+    try {
+      const small = grab(720); if (!small) return;
+      const w = photoWindow(small);
+      // too small in the picture = blurry digits: ask to come closer first
+      const far = w.good && w.box.w < small.width * 0.5;
+      if (far){ w.good = false; w.near = true; w.far = true; }
+      // the same place twice in a row = the phone is still enough for a sharp picture
+      const still = w.good && lastBox && Math.abs(w.box.x - lastBox.x) < small.width * 0.04 && Math.abs(w.box.y - lastBox.y) < small.height * 0.04 && Math.abs(w.box.w - lastBox.w) < small.width * 0.05;
+      lastBox = w.good ? w.box : null; steady = still ? steady + 1 : 0;
+      state.textContent = w.good ? (steady ? "Got it — hold still…" : "Found it — hold still…") : w.far ? "Come a bit closer — let the window fill the box" : w.near ? "Almost — the whole window must be inside the box" : "Looking for your stat window…";
+      frame.classList.toggle("near", !!w.good);
+      if (steady >= 1){ try { navigator.vibrate && navigator.vibrate(40); } catch(e){} paused = true; const full = await sharp(); if (full) check(full); else paused = false; }
+    } catch(e){} finally { busy = false; }
+  }
+  ov.addEventListener("click", e => {
+    const b = e.target.closest("[data-sc]"); if (!b) return;
+    if (b.dataset.sc === "close") return stop();
+    if (b.dataset.sc === "shot"){ paused = true; sharp().then(full => { if (full) check(full); else paused = false; }); }
+  });
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-statcam]")) statCam(); });
 function gearCam(){
   const ov = document.createElement("div"); ov.className = "gcam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
@@ -8417,7 +8521,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796793029";
+const BUILD_VER = "1796793756";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9451,6 +9555,9 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcth small{display:block;font:600 10.5px/1.25 system-ui;margin-top:4px;overflow:hidden}.gcth small b{display:block;font-size:11px;color:#86efac}
 .gcth .gcico{width:26px;height:26px;object-fit:contain;image-rendering:pixelated;float:left;margin:0 3px 0 0}
 .gcth.ok{border-color:#22c55e}.gcth.bad{border-color:#ef4444}.gcth.wait{border-color:#f5b400}
+.scam .gcframe{top:100px;bottom:168px;left:3%;right:3%}.scam .gcshut{display:block}.scam .gchint{top:auto;bottom:98px}
+.gcframe.near{border-color:#facc15}.gcstate{flex:1;background:rgba(0,0,0,.55);padding:9px 12px;border-radius:999px;font-size:13px;text-align:center}
+.mpcrop.check .mpctop b{font-size:17px}.mpcrop.check .mpcbtns{justify-content:space-between}.mpcrop.check .btn.bad{border-color:#ef4444;color:#fecaca}
 .gcbot{position:absolute;left:0;right:0;bottom:18px;display:flex;align-items:center;justify-content:center;gap:24px}
 .gcbot .btn{min-height:50px;padding:10px 20px;font-size:16px}
 .gcshut{width:68px;height:68px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);display:none}
