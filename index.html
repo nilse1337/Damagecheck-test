@@ -1491,7 +1491,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 </footer>
 <button type="button" id="kofiTab" title="Support Damage Check on Ko-fi"><img src="https://storage.ko-fi.com/cdn/cup-border.png" alt="" onerror="this.remove()"><span>Support me</span></button>
 <div class="modal" id="syncModal"><div class="panel" style="max-width:420px">
-  <div class="mhead"><h3>📱 Open on your phone</h3><button class="btn small" data-close="syncModal" style="margin-left:auto">✕</button></div>
+  <div class="mhead"><h3 id="syncTitle">📱 Open on your phone</h3><button class="btn small" data-close="syncModal" style="margin-left:auto">✕</button></div>
   <div id="syncBody"></div>
 </div></div>
 <div class="modal" id="kofiModal"><div class="panel" style="max-width:440px;padding:14px">
@@ -4966,7 +4966,8 @@ function renderImp(){
   if (!live && (IMPW.only || IMPW.step === "stat" || IMPW.step === "check")){   // plain screenshot import (with the option to share the screen)
     im.className = "implive"; im.style.display = "";
     const phone = matchMedia("(max-width:900px)").matches;
-    im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Easiest: share your Maple screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`;
+    im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Easiest: share your Maple screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`
+      + (shotFull && !IMPW.only && typeof openRemote === "function" ? `<div class="remopt"><span class="scico">📱</span><span class="sctxt"><b>Or scan everything with your phone</b><small>Scan with your phone's camera, check it there — the result comes back to this computer.</small></span><button class="btn small" data-remotescan="1">Scan with your phone</button></div>` : "");
     ["impIntro","drop"].forEach(i => show(i, !phone)); show("impApply", !shotFull); show("impNext", shotFull);
     ["impSumStat","impSumGear","impGear","impBuild","impSumBuild","impDone"].forEach(i => set(i, ""));
     set("impSteps", shotFull ? `<span class="cur">1 · Stats</span><span>2 · Character</span><span>3 · Equipment</span><span>4 · Build</span><span>5 · All set</span>` : "");
@@ -8125,6 +8126,7 @@ function qrSvg(text){
   return `<svg viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" class="qrsvg"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
 async function openSync(){
+  { const t = $("syncTitle"); if (t) t.textContent = "📱 Open on your phone"; }
   const box = $("syncBody"); $("syncModal").classList.add("open"); box.innerHTML = `<p class="note">Making your code…</p>`;
   try {
     const p = await syncPayload();
@@ -8166,6 +8168,112 @@ window.__syncPayload = syncPayload; window.__tinyPic = tinyPic;
   const place = () => { const h = document.querySelector("body > header"); b.style.top = ((h ? Math.max(0, h.getBoundingClientRect().bottom) : 0) + 12) + "px"; };
   place(); addEventListener("scroll", place, {passive:true}); addEventListener("resize", place);
 })();
+
+/* ---------- scan on your phone, get the result on the computer ----------
+   The computer shows a QR code with a random code in it. The phone opens the site with that code, you do the whole
+   scan there, and after the last check (Apply) only the data (no pictures) is sent back through ntfy.sh — a free relay —
+   encrypted with a key that is only in the QR code, so the relay can't read it. The computer listens and loads it. */
+const REMOTE_KEY = "mf_remote_v1", RELAY = "https://ntfy.sh/";
+const rnd = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
+async function remoteKeys(code){
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("dmgchk:" + code)));
+  const key = await crypto.subtle.importKey("raw", h, "AES-GCM", false, ["encrypt", "decrypt"]);
+  return {topic:"dmgchk_" + b64u(h.slice(0, 12)), key};   // the topic is derived from the code, the code itself never goes to the relay
+}
+async function remoteSeal(code, obj){
+  const {key} = await remoteKeys(code), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, new Uint8Array(await zipStr(JSON.stringify(obj)))));
+  const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12); return b64u(all);
+}
+async function remoteOpen(code, txt){
+  const {key} = await remoteKeys(code), all = ub64u(txt.trim());
+  const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:all.slice(0, 12)}, key, all.slice(12));
+  return JSON.parse(await unzipStr(new Uint8Array(pt)));
+}
+/* the data that goes back: your character, stats, gear and builds — no pictures */
+function remoteData(){
+  const slim = (o, d) => { if (!o || typeof o !== "object" || d > 6) return o; if (Array.isArray(o)) return o.map(x => slim(x, d + 1)); const r = {};
+    for (const k in o){ const x = o[k]; if (typeof x === "string" && (x.length > 600 || /^data:|^blob:/.test(x))) continue; r[k] = slim(x, d + 1); } return r; };
+  const st = slim(JSON.parse(JSON.stringify(S)), 0); ["histFav", "charPic", "theme", "style", "pinned", "tour", "welcomeSeen"].forEach(k => delete st[k]);
+  return {v:1, scan:true, S:st};
+}
+// computer: show the code and wait for the phone
+function openRemote(){
+  const code = rnd(18), url = location.origin + location.pathname + "#remote=" + code;
+  const box = $("syncBody"); $("syncModal").classList.add("open");
+  { const t = $("syncTitle"); if (t) t.textContent = "📱 Scan with your phone"; }
+  box.innerHTML = `<div class="qrwrap">${qrSvg(url)}</div>
+    <ol class="syncsteps"><li>Point your phone's camera at the code and open the link.</li><li>Do the whole scan on your phone: stats, character, equipment and build — and check everything there.</li><li>When you press <b>Apply</b> on your phone, the result appears here by itself.</li></ol>
+    <div class="remwait"><span class="livedot"></span> <span id="remState">Waiting for your phone…</span></div>
+    <p class="note">Only data comes back (no pictures). It goes through ntfy.sh, a free relay, encrypted with a key that is only inside this code — the relay can't read it.</p>
+    <div class="syncact"><button class="btn small" id="remCopy">🔗 Copy link instead</button><button class="btn small" data-close="syncModal">Close</button></div>`;
+  $("remCopy").onclick = async () => { try { await navigator.clipboard.writeText(url); $("remState").textContent = "Link copied — open it on your phone. Waiting…"; } catch(e){} };
+  remoteListen(code);
+}
+let REM_ES = null;
+async function remoteListen(code){
+  try { if (REM_ES) REM_ES.close(); } catch(e){}
+  const {topic} = await remoteKeys(code);
+  const es = new EventSource(RELAY + topic + "/sse?since=30m"); REM_ES = es;
+  es.onmessage = async ev => {
+    let msg = null; try { msg = JSON.parse(ev.data); } catch(e){ return; }
+    if (!msg || msg.event !== "message" || !msg.message) return;
+    if (msg.message === "hello"){ const s = $("remState"); if (s) s.textContent = "✓ Your phone is connected — scanning there…"; return; }
+    let data = null; try { data = await remoteOpen(code, msg.message); } catch(e){ return; }
+    if (!data || !data.S) return;
+    es.close(); REM_ES = null; remoteArrived(data);
+  };
+  es.onerror = () => { const s = $("remState"); if (s && !/connected/.test(s.textContent)) s.textContent = "Waiting for your phone… (reconnecting)"; };
+}
+function remoteArrived(data){
+  const name = data.S.charName || "your character", box = $("syncBody"); $("syncModal").classList.add("open"); { const t = $("syncTitle"); if (t) t.textContent = "📱 From your phone"; }
+  const gear = Object.keys(data.S.gear || {}).length;
+  box.innerHTML = `<p><b>✓ Your phone sent ${esc(name)}</b></p><p class="note">Lv ${esc(String(data.S.level || "?"))}${gear ? ` · ${gear} item${gear > 1 ? "s" : ""}` : ""}. Load it on this computer? Your current character is saved to your history first.</p>
+    <div class="syncact"><button class="btn primary" id="remYes">Load it</button><button class="btn" data-close="syncModal">Not now</button></div>`;
+  $("remYes").onclick = () => {
+    try { if (typeof histDirty === "function" && histDirty()) histSnapshot("Saved before loading from your phone"); } catch(e){}
+    const keep = {}; ["theme", "style", "pinned", "tour", "welcomeSeen", "histFav", "charPic"].forEach(k => { if (S[k] !== undefined) keep[k] = S[k]; });
+    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, data.S, keep, {importDone:Date.now(), fromPhone:Date.now()}))); } catch(e){}
+    location.reload();
+  };
+}
+document.addEventListener("click", ev => { if (ev.target.closest("[data-remotescan]")){ ev.preventDefault(); $("impModal").classList.remove("open"); openRemote(); } });
+// phone: opened through the code → scan here, send the result at the end
+let REMOTE = null; try { const r = JSON.parse(localStorage.getItem(REMOTE_KEY) || "null"); if (r && Date.now() - r.t < 6 * 3600e3) REMOTE = r; else localStorage.removeItem(REMOTE_KEY); } catch(e){}
+(async () => {
+  const m = location.hash.match(/^#remote=([A-Za-z0-9_-]{16,})/);
+  if (m){ REMOTE = {code:m[1], t:Date.now()}; try { localStorage.setItem(REMOTE_KEY, JSON.stringify(REMOTE)); localStorage.removeItem("mf_scan_v1"); } catch(e){}
+    history.replaceState(null, "", location.pathname + location.search);
+    try { const {topic} = await remoteKeys(REMOTE.code); fetch(RELAY + topic, {method:"POST", body:"hello"}).catch(() => {}); } catch(e){}
+    setTimeout(() => { const w = $("welcomeModal"); if (w) w.classList.remove("open"); const b = $("btnNewScan"); if (b) b.click(); remoteBanner(); }, 700);
+  } else if (REMOTE) setTimeout(remoteBanner, 700);
+})();
+function remoteBanner(){
+  if (!REMOTE || document.querySelector(".rembanner")) return;
+  const d = document.createElement("div"); d.className = "rembanner";
+  d.innerHTML = `<span>🖥 Scanning for your computer — when you press <b>Apply</b> at the end, it's sent there.</span><button type="button" data-remcancel="1" aria-label="Stop">✕</button>`;
+  document.body.appendChild(d);
+}
+document.addEventListener("click", ev => {
+  if (ev.target.closest("[data-remcancel]")){ REMOTE = null; try { localStorage.removeItem(REMOTE_KEY); } catch(e){} const b = document.querySelector(".rembanner"); if (b) b.remove(); return; }
+  if (REMOTE && ev.target.closest("#impFinish")) setTimeout(remoteSend, 700);   // the import is applied first, then its data goes
+}, true);
+async function remoteSend(tries){
+  if (!REMOTE) return;
+  const box = $("syncBody"); $("syncModal").classList.add("open"); { const t = $("syncTitle"); if (t) t.textContent = "🖥 To your computer"; } box.innerHTML = `<p class="note">📤 Sending to your computer…</p>`;
+  try {
+    const {topic} = await remoteKeys(REMOTE.code), body = await remoteSeal(REMOTE.code, remoteData());
+    if (body.length > 4000) throw new Error("too big");
+    const r = await fetch(RELAY + topic, {method:"POST", body});
+    if (!r.ok) throw new Error("relay " + r.status);
+    box.innerHTML = `<p><b>✓ Sent to your computer</b></p><p class="note">Press <b>Load it</b> on your computer. You can close this page now.</p><div class="syncact"><button class="btn" data-close="syncModal">OK</button></div>`;
+    REMOTE = null; try { localStorage.removeItem(REMOTE_KEY); } catch(e){} const b = document.querySelector(".rembanner"); if (b) b.remove();
+  } catch(e){
+    box.innerHTML = `<p><b>Couldn't send it yet</b></p><p class="note">${esc(e && e.message || "no connection")}. Check your internet and try again.</p><div class="syncact"><button class="btn primary" id="remRetry">↻ Try again</button><button class="btn" data-close="syncModal">Later</button></div>`;
+    $("remRetry").onclick = () => remoteSend((tries || 0) + 1);
+  }
+}
+window.__remote = {seal:remoteSeal, open:remoteOpen, keys:remoteKeys, data:remoteData, openRemote, arrived:remoteArrived};
 
 /* ---------- phone layout helpers: shorter lists with "show more", a foldable character editor, a slim sticky header ---------- */
 (function(){
@@ -8982,7 +9090,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796799342";
+const BUILD_VER = "1796799482";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10056,7 +10164,11 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcritem.locked .gcrwarn{display:none}.gcritem.locked input,.gcritem.locked select{opacity:.75;border-color:rgba(34,197,94,.35)}
 .gcritem.justlocked{animation:gclock .6s ease-out}@keyframes gclock{0%{box-shadow:0 0 0 0 rgba(34,197,94,.8);transform:scale(1)}40%{transform:scale(1.02)}100%{box-shadow:0 0 0 16px rgba(34,197,94,0);transform:scale(1)}}
 .gcrbtns .btn[disabled]{opacity:.55}
-.gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}body > header .logo,body > header .title{cursor:pointer}.mpcam small{white-space:normal;display:block;line-height:1.3}.mpcam .beta{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);vertical-align:2px;margin-left:4px;letter-spacing:.04em}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
+.gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}body > header .logo,body > header .title{cursor:pointer}
+#impLive.implive:has(.remopt){flex-wrap:wrap}.remopt{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}.remopt .sctxt{flex:1;min-width:0}
+.remwait{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line2);font-weight:700}
+.rembanner{position:fixed;left:10px;right:10px;top:10px;z-index:2147482000;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0b3b2a;color:#d1fae5;border:1px solid #10b981;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px}.rembanner span{flex:1}.rembanner button{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer}
+.gcam ~ .rembanner,body:has(.gcam) .rembanner{display:none}.mpcam small{white-space:normal;display:block;line-height:1.3}.mpcam .beta{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);vertical-align:2px;margin-left:4px;letter-spacing:.04em}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
 </style>
 </body>
 </html>
