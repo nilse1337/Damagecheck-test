@@ -7103,7 +7103,7 @@ document.addEventListener("click", ev => {
       const c = KCLOUDS[(rnd() * KCLOUDS.length) | 0], sc = sc0 * (.6 + rnd() * .6), y = Math.pow(rnd(), 1.5) * kL * .62 - 60;
       html += `<b class="cl" style="left:calc(${(rnd() * 100).toFixed(1)}% - ${(c[2] * sc / 2) | 0}px);top:${y | 0}px;width:${c[2]}px;height:${c[3]}px;background-position:-${c[0]}px -${c[1]}px;transform:scale(${sc.toFixed(2)});opacity:${(.6 + rnd() * .4).toFixed(2)};animation-duration:${(50 + rnd() * 70) | 0}s;animation-delay:-${(rnd() * 50) | 0}s"></b>`;
     }
-    for (let k = 0, y = vh * .45; y < kL - 1544 * KSC / .85 - 200; k++, y += vh * .8 + rnd() * 200){   // floating brick islands, alternating sides
+    for (let k = 0, y = vh * .45; y < kL - 1544 * KSC / .85 - 720; k++, y += vh * .8 + rnd() * 200){   // floating brick islands, alternating sides
       html += kpiece(k % 2 ? "hoof" : "mart", KSC, k % 2 ? "right" : "left", -((narrow ? 120 : 60 + rnd() * 120) | 0), y | 0);   // same scale as the street at the bottom
     }
     el.querySelector(".deco").innerHTML = html; kerningScroll(el);
@@ -9444,7 +9444,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796859453";
+const BUILD_VER = "1796859461";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
