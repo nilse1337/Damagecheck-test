@@ -3961,14 +3961,109 @@ function impNextGear(){
 function phoneShot(kind){
   const what = kind === "gear" ? "an item tooltip (hover the item in game)" : "your CHARACTER STAT window (with DETAIL open)";
   return `<div class="mphoto"><b>📸 Scan with your phone</b><small>Take a photo of ${what} on your computer screen, or pick a screenshot.</small>
-    <div class="mpbtns"><label class="btn go">📷 Take a photo<input type="file" accept="image/*" capture="environment" hidden data-mphoto="${kind}"></label>
+    <div class="mpbtns"><button type="button" class="btn go" data-mphelp="${kind}">📷 Take a photo</button>
     <label class="btn">🖼 Choose a picture<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label></div>
-    <small class="mptip">Tip: hold the phone straight in front of the screen, let the window fill most of the photo, avoid glare. A screenshot always reads best.</small></div>`;
+    <small class="mptip">After taking the photo you drag a box around the window, so only that part is read.</small></div>`;
 }
+/* "Take a photo": first a short example of a good photo, then the camera */
+function photoHelp(kind){
+  const gear = kind === "gear";
+  const box = document.createElement("div"); box.className = "mphelp"; box.setAttribute("role", "dialog");
+  const scene = (good) => `<svg viewBox="0 0 160 120" aria-hidden="true">
+    <rect x="6" y="10" width="148" height="88" rx="6" fill="#1b1f2a" stroke="#555c70" stroke-width="3"/><rect x="72" y="98" width="16" height="10" fill="#555c70"/><rect x="52" y="106" width="56" height="5" rx="2" fill="#555c70"/>
+    <rect x="12" y="16" width="136" height="76" fill="#3d6b4f"/><circle cx="34" cy="70" r="7" fill="#f2c94c"/><rect x="26" y="77" width="16" height="10" fill="#7a5cff"/>
+    <g transform="translate(${good ? 66 : 70},22)"><rect width="62" height="62" rx="3" fill="#f4ecd8" stroke="#8a6d3b"/>
+      ${gear ? '<rect x="5" y="5" width="20" height="20" fill="#c9b27a"/><rect x="30" y="7" width="26" height="4" fill="#3b2f1c"/><rect x="5" y="31" width="40" height="3" fill="#7a6a4a"/><rect x="5" y="38" width="34" height="3" fill="#7a6a4a"/><rect x="5" y="45" width="44" height="3" fill="#7a6a4a"/>'
+             : '<rect x="5" y="5" width="52" height="5" fill="#3b2f1c"/>' + [0,1,2,3,4,5,6].map(i => `<rect x="5" y="${15 + i * 6.5}" width="18" height="3.5" fill="#d9a441"/><rect x="27" y="${15 + i * 6.5}" width="${18 + (i * 7) % 14}" height="3.5" fill="#5c4a2a"/>`).join("")}</g>
+    ${good ? '<rect x="58" y="16" width="78" height="76" rx="4" fill="none" stroke="#22c55e" stroke-width="3" stroke-dasharray="6 4"/>'
+           : '<rect x="10" y="2" width="146" height="114" rx="6" fill="none" stroke="#ef4444" stroke-width="3" stroke-dasharray="6 4" transform="rotate(-9 80 60)"/><path d="M24 30 l26 -14" stroke="#fff" stroke-width="6" opacity=".55" stroke-linecap="round"/>'}
+  </svg>`;
+  box.innerHTML = `<div class="mphcard">
+    <h3>📷 How to take the photo</h3>
+    <div class="mphex"><figure class="ok">${scene(true)}<figcaption>✓ Close, straight, the ${gear ? "tooltip" : "stat window"} fills the photo</figcaption></figure>
+      <figure class="bad">${scene(false)}<figcaption>✗ Far away, tilted, glare</figcaption></figure></div>
+    <ol><li>Open ${gear ? "the item tooltip (hover the item)" : "the <b>CHARACTER STAT</b> window with <b>DETAIL</b> open"} in MapleStory.</li>
+      <li>Hold your phone <b>straight in front</b> of the screen, close enough that the window fills most of the photo.</li>
+      <li>Avoid glare: dim the room light or tilt the screen a bit. Keep still so it's sharp.</li>
+      <li>After the photo, <b>drag the box</b> around the window so only that part is read.</li></ol>
+    <div class="mphbtns"><button type="button" class="btn" data-mphclose="1">Cancel</button>
+      <label class="btn go">📷 Open camera<input type="file" accept="image/*" capture="environment" hidden data-mphoto="${kind}"></label></div></div>`;
+  document.body.appendChild(box);
+  box.addEventListener("click", e => { if (e.target === box || e.target.closest("[data-mphclose]")) box.remove(); });
+  box.querySelector("input").addEventListener("change", () => setTimeout(() => box.remove(), 0));
+}
+/* phone photos are big (often 4000×3000) and show much more than the window: let the person drag a box around it,
+   then cut that part out and bring it to a size the reader handles well */
+function photoCrop(img, done){
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const ov = document.createElement("div"); ov.className = "mpcrop";
+  ov.innerHTML = `<div class="mpctop"><b>✂ Drag the box around the window</b><small>Only the part inside the box is read. Drag the corners to resize.</small></div>
+    <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
+    <div class="mpcbtns"><button type="button" class="btn" data-mpc="cancel">Cancel</button><button type="button" class="btn" data-mpc="all">Whole picture</button><button type="button" class="btn go" data-mpc="ok">✓ Read this part</button></div>`;
+  document.body.appendChild(ov);
+  const st = ov.querySelector(".mpcstage"), cv = ov.querySelector("canvas"), bx = ov.querySelector(".mpcbox");
+  const maxW = Math.min(innerWidth - 24, 900), maxH = innerHeight - 190, k = Math.min(maxW / W, maxH / H);
+  cv.width = Math.round(W * k); cv.height = Math.round(H * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  st.style.width = cv.width + "px"; st.style.height = cv.height + "px";
+  let r = {x: cv.width * .15, y: cv.height * .15, w: cv.width * .7, h: cv.height * .7};
+  const draw = () => { bx.style.left = r.x + "px"; bx.style.top = r.y + "px"; bx.style.width = r.w + "px"; bx.style.height = r.h + "px"; };
+  draw();
+  let drag = null;
+  st.addEventListener("pointerdown", e => {
+    const p = st.getBoundingClientRect(), x = e.clientX - p.left, y = e.clientY - p.top, c = e.target.dataset && e.target.dataset.c;
+    drag = {c: c || (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h ? "move" : "new"), x, y, r0: {...r}};
+    if (drag.c === "new") r = {x, y, w: 1, h: 1}, drag.r0 = {...r}, drag.c = "se";
+    st.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  st.addEventListener("pointermove", e => {
+    if (!drag) return; const p = st.getBoundingClientRect(), x = e.clientX - p.left, y = e.clientY - p.top, dx = x - drag.x, dy = y - drag.y, o = drag.r0, M = 24;
+    if (drag.c === "move"){ r.x = Math.max(0, Math.min(cv.width - o.w, o.x + dx)); r.y = Math.max(0, Math.min(cv.height - o.h, o.y + dy)); }
+    else {
+      let x0 = o.x, y0 = o.y, x1 = o.x + o.w, y1 = o.y + o.h;
+      if (drag.c.includes("w")) x0 = Math.min(x1 - M, Math.max(0, o.x + dx)); if (drag.c.includes("e")) x1 = Math.max(x0 + M, Math.min(cv.width, o.x + o.w + dx));
+      if (drag.c.includes("n")) y0 = Math.min(y1 - M, Math.max(0, o.y + dy)); if (drag.c.includes("s")) y1 = Math.max(y0 + M, Math.min(cv.height, o.y + o.h + dy));
+      r = {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
+    }
+    draw();
+  });
+  st.addEventListener("pointerup", () => drag = null); st.addEventListener("pointercancel", () => drag = null);
+  ov.addEventListener("click", e => {
+    const b = e.target.closest("[data-mpc]"); if (!b) return; const a = b.dataset.mpc; ov.remove();
+    if (a === "cancel") return;
+    const sx = a === "all" ? 0 : r.x / k, sy = a === "all" ? 0 : r.y / k, sw = a === "all" ? W : r.w / k, sh = a === "all" ? H : r.h / k;
+    done(shrinkCanvas(img, sx, sy, sw, sh, a === "all" ? 2200 : 1600));
+  });
+}
+/* cut out (sx,sy,sw,sh) and scale it down in halving steps (sharper than one big jump) until the long side fits */
+function shrinkCanvas(img, sx, sy, sw, sh, maxSide){
+  let c = document.createElement("canvas"); c.width = Math.round(sw); c.height = Math.round(sh);
+  c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  while (Math.max(c.width, c.height) > maxSide){
+    const f = Math.max(.5, maxSide / Math.max(c.width, c.height)), n = document.createElement("canvas");
+    n.width = Math.round(c.width * f); n.height = Math.round(c.height * f);
+    const x = n.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0, n.width, n.height); c = n;
+  }
+  return c;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-mphelp]"); if (b) photoHelp(b.dataset.mphelp); });
 document.addEventListener("change", e => {
   const inp = e.target.closest && e.target.closest("[data-mphoto]"); if (!inp) return;
-  const fs = [...inp.files]; inp.value = ""; if (!fs.length) return;
-  if (inp.dataset.mphoto === "gear") handleGearFiles(fs, null); else loadImage(fs[0]);
+  const fs = [...inp.files], kind = inp.dataset.mphoto, cam = inp.hasAttribute("capture"); inp.value = ""; if (!fs.length) return;
+  const one = f => new Promise(res => { const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); res(null); }; im.src = u; });
+  (async () => {
+    const out = [];
+    for (const f of fs){
+      const im = await one(f); if (!im){ continue; }
+      const big = Math.max(im.naturalWidth, im.naturalHeight) > 2200;
+      // camera photos and big pictures: crop first; normal screenshots go straight in
+      const c = (cam || big) ? await new Promise(res => photoCrop(im, res)) : null;
+      if ((cam || big) && !c) continue;
+      if (kind === "gear"){ const cc = c || shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200);
+        out.push(await new Promise(res => cc.toBlob(b => res(new File([b], f.name || "photo.png", {type:"image/png"})), "image/png"))); }
+      else { const cc = c || im; statFromImage(cc, cc.width || cc.naturalWidth, cc.height || cc.naturalHeight); return; }
+    }
+    if (kind === "gear" && out.length) handleGearFiles(out, null);
+  })();
 });
 function renderImp(){
   const im = $("impLive"); if (!im) return;
@@ -7940,7 +8035,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796778793";
+const BUILD_VER = "1796786169";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8906,6 +9001,25 @@ html body header .btn.resetbtn{background:linear-gradient(180deg,#ef4444,#dc2626
 html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .btn.resetbtn:hover{filter:brightness(1.08)}
 
 
+
+/* phone photo: example + crop */
+.mphelp,.mpcrop{position:fixed;inset:0;z-index:2147483000;background:rgba(5,6,12,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;backdrop-filter:blur(4px)}
+.mphcard{background:var(--panel);border:1px solid var(--line2);border-radius:18px;padding:16px;max-width:520px;width:100%;max-height:calc(100vh - 24px);overflow:auto;color:var(--text)}
+.mphcard h3{margin:0 0 10px;font-size:18px}
+.mphex{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.mphex figure{margin:0;border-radius:12px;padding:8px;border:2px solid}.mphex figure.ok{border-color:#22c55e;background:rgba(34,197,94,.08)}.mphex figure.bad{border-color:#ef4444;background:rgba(239,68,68,.08)}
+.mphex svg{width:100%;height:auto;display:block}.mphex figcaption{font-size:12px;margin-top:6px;line-height:1.35}
+.mphex .ok figcaption{color:#22c55e}.mphex .bad figcaption{color:#ef4444}
+.mphcard ol{margin:0 0 12px;padding-left:20px;font-size:13.5px;line-height:1.5;color:var(--muted)}.mphcard ol b{color:var(--text)}
+.mphbtns{display:flex;gap:8px;justify-content:flex-end}.mphbtns .btn{min-height:48px;padding:10px 18px;font-size:15px;cursor:pointer}
+.mpctop{color:#fff;text-align:center;margin-bottom:10px;max-width:600px}.mpctop b{display:block;font-size:16px}.mpctop small{color:#c7cad6}
+.mpcstage{position:relative;touch-action:none;user-select:none;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+.mpcstage canvas{display:block}
+.mpcbox{position:absolute;border:2px solid #22c55e;box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move}
+.mpcbox i{position:absolute;width:26px;height:26px;background:#22c55e;border:3px solid #fff;border-radius:50%}
+.mpcbox i[data-c=nw]{left:-14px;top:-14px;cursor:nwse-resize}.mpcbox i[data-c=ne]{right:-14px;top:-14px;cursor:nesw-resize}.mpcbox i[data-c=sw]{left:-14px;bottom:-14px;cursor:nesw-resize}.mpcbox i[data-c=se]{right:-14px;bottom:-14px;cursor:nwse-resize}
+.mpcstage{overflow:hidden}
+.mpcbtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;justify-content:center}.mpcbtns .btn{min-height:48px;padding:10px 16px;font-size:15px}
 </style>
 </body>
 </html>
