@@ -2964,6 +2964,7 @@ async function tessTip(c, pitch){
 /* the CHARACTER STAT window: every value cell read on its own (dark text on light) */
 const STAT_NUMS = ["level","fame","wdef","magic","mdef","accuracy","evasion","critRate","critDamage","speed","jump"];
 function statCellVals(k, t, out){
+  { const tk = (t || "").trim().split(/\s+/); if (tk.length > 1 && tk.slice(1).every(x => x.replace(/\D/g, "").length <= 1) && tk[0].replace(/\D/g, "").length >= 2) t = tk[0]; }   // "161 1": a stray speck after the number
   t = (t || "").replace(/\s+/g, ""); const nums = (t.match(/\d+/g) || []).map(Number);
   if (STAT_NUMS.includes(k)){ if (nums[0] !== undefined) out[k] = nums[0]; return; }
   if (["str","dex","int","luk"].includes(k)){ const m = t.match(/^(\d+)(?:\((\d+)[+\-](\d+)\)?)?/); if (m){ out[k] = +m[1]; if (m[2] !== undefined){ out[k+"Base"] = +m[2]; out[k+"Bonus"] = +m[3]; } } return; }
@@ -3054,10 +3055,10 @@ function mergeStat(res, tv){
 function photoDeskew(c){
   const sc = Math.min(1, 420 / Math.max(c.width, c.height)), w = Math.max(1, Math.round(c.width * sc)), h = Math.max(1, Math.round(c.height * sc));
   const t = document.createElement("canvas"); t.width = w; t.height = h; const tx = t.getContext("2d", {willReadFrequently:true}); tx.drawImage(c, 0, 0, w, h);
-  const d = tx.getImageData(0, 0, w, h).data, pts = [];
+  const d = tx.getImageData(0, 0, w, h).data, pts = []; let seed = 12345; const jit = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) - 0.5;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4){
     const r = d[i], g = d[i + 1], b = d[i + 2];
-    if ((r > 150 && r - g > 70 && r - b > 40) || (b > r + 12 && b > g && r < 175 && b - r < 90) || (g > 130 && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45)) pts.push(x - w / 2, y - h / 2);
+    if ((r > 150 && r - g > 70 && r - b > 40) || (b > r + 12 && b > g && r < 175 && b - r < 90) || (g > 130 && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45)) pts.push(x - w / 2 + jit(), y - h / 2 + jit());   // a little jitter: on a 45° angle the pixel grid would line up and fake a sharp row
   }
   if (pts.length < 400) return {c, ang:0};
   const L = Math.ceil(Math.hypot(w, h)) + 2, by = new Float32Array(L), bx = new Float32Array(L);
@@ -3065,7 +3066,7 @@ function photoDeskew(c){
     for (let i = 0; i < pts.length; i += 2){ const x = pts[i], y = pts[i + 1]; by[(y * cs - x * sn + L / 2) | 0]++; bx[(x * cs + y * sn + L / 2) | 0]++; }
     let s = 0; for (let i = 1; i < L; i++){ const dy = by[i] - by[i - 1], dx = bx[i] - bx[i - 1]; s += dy * dy + dx * dx; } return s; };
   let best = 0, bs = -1;
-  for (let deg = -30; deg <= 30; deg += 1){ const s = score(deg * Math.PI / 180); if (s > bs){ bs = s; best = deg; } }
+  for (let deg = -48; deg <= 48; deg += 1){ const s = score(deg * Math.PI / 180); if (s > bs){ bs = s; best = deg; } }
   for (let deg = best - 1; deg <= best + 1; deg += 0.1){ const s = score(deg * Math.PI / 180); if (s > bs){ bs = s; best = deg; } }
   if (Math.abs(best) < 0.4) return {c, ang:0};
   const a = best * Math.PI / 180, cs = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
@@ -3184,7 +3185,7 @@ async function photoStat(c){
     const w = Math.max(10, x1 - x0);
     // soften first: a photo of a screen has a fine dot pattern (the screen's pixels) that would turn into noise
     const bl = document.createElement("canvas"); bl.width = w; bl.height = hh; const bx = bl.getContext("2d", {willReadFrequently:true});
-    bx.filter = `blur(${blurPx !== undefined ? blurPx : k === "name" || k === "job" ? 1 : Math.max(1, Math.round(h / 28))}px)`; bx.drawImage(c, x0, yy0, w, hh, 0, 0, w, hh);
+    bx.filter = `blur(${blurPx !== undefined ? blurPx : k === "name" || k === "job" ? 1 : L.ang ? 1 : Math.max(1, Math.round(h / 28))}px)`; bx.drawImage(c, x0, yy0, w, hh, 0, 0, w, hh);   // a turned photo is already a bit soft
     const id = bx.getImageData(0, 0, w, hh), dd = id.data;
     // Otsu threshold on brightness: text is the darker part
     const hist = new Array(256).fill(0), lum = new Uint8Array(w * hh);
@@ -3211,7 +3212,32 @@ async function photoStat(c){
         }
         txt.nameReads = reads; txt.name = voteName(reads);
       }
-      else { txt[k] = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:7, wl:NUMWL})) || "").trim(); statCellVals(k, txt[k], out); }
+      else {
+        // read it normally; a photo makes digits bold (5 looks like 6), so STR…LUK whose total doesn't match its
+        // (base+bonus) get more reads: without softening and slightly bolder. A fully read bracket then sets the total.
+        const four = ["str","dex","int","luk"].includes(k), reads = [];
+        const okFour = o => o[k] !== undefined && o[k + "Base"] !== undefined && o[k + "Base"] + o[k + "Bonus"] === o[k];
+        const rd = async (bp, ta, psm, sm) => { let t = ""; try { t = ((await tessText(cut(b, k, bp, ta), {scale:sc * (sm || 1), invert:false, psm:psm || 7, wl:NUMWL})) || "").trim(); } catch(e){}
+          const o = {}; statCellVals(k, t, o); const r = {t, o}; reads.push(r); return r; };
+        const r0 = await rd();
+        let pick = r0;
+        if (four && !okFour(r0.o)){
+          for (const [bp, ta] of [[0, 0], [0, -12], [undefined, 18]]){ const r = await rd(bp, ta); if (okFour(r.o)){ pick = r; break; } }
+          if (!okFour(pick.o)){   // nothing adds up: a complete "(a+b)" in any read decides
+            const full = reads.map(r => (r.t.match(/\((\d{1,3})\+(\d{1,3})\)/) || null)).find(Boolean);
+            if (full){ const bs = +full[1], bo = +full[2]; pick = {t:`${bs + bo}(${bs}+${bo})`, o:{[k]:bs + bo, [k + "Base"]:bs, [k + "Bonus"]:bo}}; }
+          }
+        } else if (!four){
+          // a dropped digit ("21" read as "2"): a read without softening that only adds digits at the end wins
+          const dg = r => r.t.replace(/\D/g, ""), d0 = dg(r0);
+          const alts = [await rd(0, 0)];
+          if (d0.length <= 2) alts.push(await rd(undefined, 0, 7, 1.7), await rd(undefined, 0, 13, 1.3));   // short numbers: a narrow 1 or 7 gets dropped easily
+          // a read that only adds digits at the end (or anything when the first read had none) wins; more agreeing reads first
+          const cands = alts.filter(r => Object.keys(r.o).length && (!Object.keys(r0.o).length || (dg(r).length === d0.length + 1 && dg(r).startsWith(d0))));
+          if (cands.length){ const n = {}; cands.forEach(r => n[dg(r)] = (n[dg(r)] || 0) + 1); pick = cands.sort((a, b) => n[dg(b)] - n[dg(a)])[0]; }
+        }
+        txt[k] = pick.t; Object.assign(out, pick.o); (txt.reads = txt.reads || {})[k] = reads.map(r => r.t);
+      }
     } catch(e){}
   }
   // the STR…LUK column counted from its bottom instead (a washed-out top label): keep whichever reads more consistent values
@@ -3232,7 +3258,11 @@ async function photoStat(c){
   if (out.maxMp !== undefined && out.mp > out.maxMp) out.mp = out.maxMp;
   const rng = {level:[1,200], magic:[0,2000], wdef:[0,3000], mdef:[0,3000], accuracy:[0,999], evasion:[0,999], critRate:[0,100], critDamage:[100,400]};
   for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
-  return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells};
+  return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:L.ang ? (() => {   // the straightened photo, cut to the stat window for the preview
+    const all = [...L.pink, ...L.kh, ...L.blue]; if (!all.length) return c;
+    const bl = L.blue.length ? L.blue[0] : null, x0 = Math.max(0, Math.min(...all.map(b => b.x0)) - L.pitch * 0.4), y0 = Math.max(0, Math.min(...all.map(b => b.y0)) - L.pitch * 1.3);
+    const x1 = Math.min(c.width, (bl ? bl.x1 + (bl.x1 - bl.x0) * 1.5 : Math.max(...all.map(b => b.x1)) + L.pitch * 4)), y1 = Math.min(c.height, Math.max(...all.map(b => b.y1)) + L.pitch * 1.2);
+    const o = document.createElement("canvas"); o.width = Math.max(1, Math.round(x1 - x0)); o.height = Math.max(1, Math.round(y1 - y0)); o.getContext("2d").drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o; })() : null, ang:L.ang};
 }
 window.__tess = {photo: c => photoStat(c), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
 
@@ -8340,7 +8370,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796791085";
+const BUILD_VER = "1796791965";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8789,8 +8819,8 @@ function statFromImage(src, W, H){
       for (const k of known){ const sc = simil(nm.toLowerCase(), k.toLowerCase()); if (sc >= 0.7 && (!best || sc > best.sc)) best = {k, sc}; } if (best) nm = best.k; } catch(e){}
     const res = Object.assign({}, r.res, {values:photoOnly ? Object.assign({}, pv.values) : Object.assign({}, r.res.values, pv.values), name:nm, job:photoOnly ? null : r.res.job});
     let dj; if (pv.job && JOBS[pv.job]) dj = {job:pv.job, conf:0.9};
-    statShow(res, c, 1, dj);
-    const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ' <span class="note">· read as a photo — please check every value</span>');
+    statShow(res, pv.canvas || c, 1, dj);
+    const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· read as a photo${pv.ang ? ` (turned ${Math.abs(Math.round(pv.ang))}° straight)` : ''} — please check every value</span>`);
   }).catch(() => { const d = $("impPh"); if (d) d.remove(); statDoubleCheck(r, null); });
   return ok;
 }
