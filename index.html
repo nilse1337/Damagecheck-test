@@ -6655,7 +6655,18 @@ function usefulColumn(R){
   const R2 = Object.assign({}, R, {mob:dummy, base:valueWith({}, R.model, dummy)});
   const onSet = S.gearView === "set", goal = S.usefulGoal || "damage";
   let L = [];
-  try { L = onSet ? usefulOnSet(R2) : usefulList(R2); } catch(e){ console.error(e); return `<div class="empty">Something went wrong working out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
+  try { L = onSet ? usefulOnSet(R2) : usefulList(R2);
+    // a row whose picked scroll % has nothing for this goal mustn't vanish: show it with the % that does work, and say why
+    const keepRG = S.usefulRowGrade || {};
+    for (const [slot, g] of Object.entries(keepRG)){
+      if (L.some(x => x.slot === slot)) continue;
+      for (const alt of [60, 10, 100].filter(v => v !== g)){
+        S.usefulRowGrade = Object.assign({}, keepRG, {[slot]: alt});
+        let L2 = []; try { L2 = onSet ? usefulOnSet(R2) : usefulList(R2); } finally { S.usefulRowGrade = keepRG; }
+        const rows = L2.filter(x => x.slot === slot); if (rows.length){ rows.forEach(x => { x.noGrade = g; x.altGrade = alt; }); L = L.concat(rows).sort((a, b) => b.m - a.m); break; }
+      }
+    }
+  } catch(e){ console.error(e); return `<div class="empty">Something went wrong working out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
   return usefulColumn0(R2, L, goal, onSet);
 }
 function usefulColumn0(R, L, goal, onSet){
@@ -6693,7 +6704,8 @@ function rowGrades(x){
   const g = (S.usefulRowGrade || {})[x.slot] || 60, sub = it ? it.sub : cur && cur.sub;
   const have = [100, 60, 10].filter(r => sub !== undefined && scrollsFor(SCROLL_TARGET[sub], r).length);
   if (!have.length) return "";
-  return `<div class="urgrade"><span class="note">Scroll %:</span>${have.map(r => `<button type="button" class="rg r${r} ${r === g ? 'on' : ''}" data-rgrade="${x.slot}:${r}">${r}%</button>`).join("")}${x.sc ? `<span class="rgsc">${scrollImg(x.sc.sc, "rgimg")}<i class="r${x.sc.rate}">${x.sc.rate}%</i></span>` : ''}</div>`;
+  const warn = x.noGrade ? `<div class="note" style="flex:1 1 100%;color:var(--warn,#f59e0b)">No ${x.noGrade}% scroll adds this for your ${esc(SLOTS.find(s2 => s2[0] === x.slot)[1].toLowerCase())} — shown with ${x.altGrade}%.</div>` : "";
+  return `<div class="urgrade">${warn}<span class="note">Scroll %:</span>${have.map(r => `<button type="button" class="rg r${r} ${r === g ? 'on' : ''}" data-rgrade="${x.slot}:${r}">${r}%</button>`).join("")}${x.sc ? `<span class="rgsc">${scrollImg(x.sc.sc, "rgimg")}<i class="r${x.sc.rate}">${x.sc.rate}%</i></span>` : ''}</div>`;
 }
 const altOpen = slot => !!(S.altOpen && S.altOpen[slot]);
 function altRow(a, goal, R, max){
@@ -9287,7 +9299,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796853926";
+const BUILD_VER = "1796853976";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
