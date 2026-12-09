@@ -1466,7 +1466,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
         <div id="liveBox" hidden></div>
       </div>
       <div class="note" style="margin-top:6px">Your choice: type an item's stats yourself, or add screenshots of item tooltips (pick files, or paste one with Ctrl+V). Screenshots are read in your browser and never uploaded.</div></div>
-    <div class="panel col"><div id="colScrHead"></div><div id="scrollList"></div><div id="scrTotals" class="ctot"></div></div>
+    <div class="panel col" id="scrColP"><div id="colScrHead"></div><div id="scrollList"></div><div id="scrTotals" class="ctot"></div></div>
     <div class="panel col" id="setCol"><div id="setFold"></div><div id="colSetHead"></div><div id="setList"></div><div id="setTotals" class="ctot"></div></div>
   </section>
 </main>
@@ -6670,7 +6670,7 @@ function usefulColumn(R){
   return usefulColumn0(R2, L, goal, onSet);
 }
 function usefulColumn0(R, L, goal, onSet){
-  if (!L.length && onSet) return `<div class="empty">Nothing beats the best possible set for this goal — try another goal or scroll % above.</div>`;
+  if (!L.length && onSet) return `<div class="empty">Nothing beats the best possible upgrades for this goal — try another goal or scroll % above.</div>`;
   if (!L.length) return `<div class="empty">${(S.usefulScroll === false) ? "Without scrolls no item beats what you wear now. Turn Scrolls on above to see what scrolling adds." : goal === "crit" ? "No item or scroll you can use adds Crit right now — Crit mostly comes from gloves and earrings for other classes." : "Nothing left to add for this goal with the items and scrolls you can use at your level."}</div>`;
   const max = Math.max(...L.map(x => x.g)) || 1;
   const rowErr = [];
@@ -6753,23 +6753,38 @@ function renderHeaderGear(){
   box.style.display = S.charImported && !HDR_OFF ? "" : "none";
   if (HDR_OFF && S.gearView !== "current"){ S.gearView = "current"; }
   if (!S.charImported || HDR_OFF) return;
-  $("viewSwitch").innerHTML = [["current","Current gear"],["set","Best possible set"]].map(([k,l]) => `<button data-gview="${k}" class="${S.gearView===k?'on':''}">${l}</button>`).join("");
+  $("viewSwitch").innerHTML = [["current","Current gear"],["set","Best possible upgrades"]].map(([k,l]) => `<button data-gview="${k}" class="${S.gearView===k?'on':''}">${l}</button>`).join("");
   const gd = S.gender || detectGender() || "m";
   $("genderSwitch").innerHTML = [["m","♂ Male"],["f","♀ Female"]].map(([k,l]) => `<button data-gender="${k}" class="${gd===k?'on':''}" title="${S.gender ? '' : 'Picked automatically'}">${l}</button>`).join("");
 }
 function setFoldUi(){
   const open = !!S.setOpen; $("sets3").classList.toggle("setclosed", !open);
-  $("setFold").innerHTML = `<div class="setfold"><h3>✨ Best possible set</h3><div class="note">Curious what your best possible item set looks like for your level and build?</div><button class="btn primary small" data-setfold="1">▾ Show my best set</button></div>`;
+  $("setFold").innerHTML = `<div class="setfold"><h3>✨ Best possible upgrades</h3><div class="note">Curious what your best possible item set looks like for your level and build?</div><button class="btn primary small" data-setfold="1">▾ Show my best set</button></div>`;
   const h = $("colSetHead").querySelector(".colhead"); if (open && h && !h.querySelector("[data-setfold]")) h.insertAdjacentHTML("beforeend", `<button class="btn ghost small setfoldbtn" data-setfold="0" title="Fold the best set away">▴ Hide</button>`);
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-setfold]"); if (!b) return; S.setOpen = b.dataset.setfold === "1"; save(); renderAll(); });
-function renderSets(){ const r = renderSets0(); setFoldUi(); return r; }
+/* what to show next to your gear: you pick one of the two, only that one is worked out */
+function gearPickUi(){
+  const sec = $("sets3"), m = S.gearShow || "";
+  sec.classList.toggle("pick-none", !m); sec.classList.toggle("pick-useful", m === "useful"); sec.classList.toggle("pick-set", m === "set");
+  let gp = $("gearPick");
+  if (!gp){ gp = document.createElement("div"); gp.id = "gearPick"; gp.className = "panel col gearpick"; $("setCol").insertAdjacentElement("afterend", gp); }
+  gp.innerHTML = `<h3>What do you want to see?</h3>
+    <button type="button" class="gpbig" data-gearshow="useful"><b>📈 Most useful upgrades</b><small>The changes that add the most to the goal you pick — scrolls, new items, re-scrolls. Keeps going as far as you want.</small></button>
+    <button type="button" class="gpbig" data-gearshow="set"><b>✨ Best possible upgrades</b><small>The best item for every slot at your level and build, with the scrolls you pick.</small></button>`;
+  const sw = (other, lbl) => `<button type="button" class="btn ghost small gpswap" data-gearshow="${other}" title="Show the other one">⇄ ${lbl}</button>`;
+  const h1 = $("colScrHead").querySelector(".colhead"); if (m === "useful" && h1 && !h1.querySelector(".gpswap")) h1.insertAdjacentHTML("beforeend", sw("set", "Best possible upgrades"));
+  const h2 = $("colSetHead").querySelector(".colhead"); if (m === "set" && h2 && !h2.querySelector(".gpswap")) h2.insertAdjacentHTML("beforeend", sw("useful", "Most useful upgrades"));
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-gearshow]"); if (!b) return; S.gearShow = b.dataset.gearshow; if (S.gearShow === "set") S.setOpen = true; save(); renderAll();
+  requestAnimationFrame(() => { const c = S.gearShow === "set" ? $("setCol") : $("scrollList"); if (c && c.getBoundingClientRect().top > innerHeight * 0.7) c.scrollIntoView({behavior:"smooth", block:"start"}); }); });
+function renderSets(){ const r = renderSets0(); setFoldUi(); gearPickUi(); return r; }
 function renderSets0(){
   for (const [k, g] of Object.entries(S.gear || {})){ if (!g || typeof g !== "object"){ delete S.gear[k]; continue; } if (!g.st) g.st = {}; if (g.sub === undefined && g.name){ const it = ITEMS.find(i => i.name.toLowerCase() === g.name.toLowerCase()); if (it) g.sub = it.sub; } }
   if (!S.charImported && !S.charTemplate && !Object.keys(S.gear || {}).length){   // nothing to work with yet: no made-up advice
     const m = (t) => `<div class="gempty"><b>${t}</b><div class="note">Import your stats or scan your items to fill this in.</div><button class="btn" data-randomchar="1">🎲 Use random template</button></div>`;
     $("colCurHead").innerHTML = colHead("Current gear", "what you pasted", 0, 0, 0, "current");
-    $("colSetHead").innerHTML = `<div class="colhead"><div><h3>Best possible set</h3></div></div>`;
+    $("colSetHead").innerHTML = `<div class="colhead"><div><h3>Best possible upgrades</h3></div></div>`;
     $("colScrHead").innerHTML = `<div class="colhead"><div><h3>Most useful upgrades</h3></div></div>`;
     $("setList").innerHTML = m("No stats or items yet"); $("scrollList").innerHTML = m("No stats or items yet");
     $("setTotals").innerHTML = ""; $("scrTotals").innerHTML = "";
@@ -6777,10 +6792,10 @@ function renderSets0(){
   }
   const R = computeSets();
   $("colCurHead").innerHTML = colHead("Current gear", "what you pasted", 0, R.base.ko, R.base.ko, "current");
-  $("colSetHead").innerHTML = colHead("Best possible set", "best item per slot for your level and build, all slots free, with the scrolls you pick", R.withScrolls.pct, R.withScrolls.ko, R.base.ko, "set");
+  $("colSetHead").innerHTML = colHead("Best possible upgrades", "best item per slot for your level and build, all slots free, with the scrolls you pick", R.withScrolls.pct, R.withScrolls.ko, R.base.ko, "set");
   const ug = S.usefulGrade === undefined ? 60 : S.usefulGrade;
   const segs = (attr, opts, cur, tipf) => `<div class="seg">${opts.map(([v, l]) => `<button data-${attr}="${v}" class="${cur === v ? 'on' : ''}"${tipf ? ` data-tip="${esc(tipf(v))}"` : ''}>${l}</button>`).join("")}</div>`;
-  $("colScrHead").innerHTML = `<div class="colhead uhead"><div><h3>Most useful upgrades</h3><div class="note">${S.gearView === "set" ? '<b style="color:var(--accent)">on top of the Best possible set</b> · ' : ''}for the goal you pick — keeps going as far as you want</div>
+  $("colScrHead").innerHTML = `<div class="colhead uhead"><div><h3>Most useful upgrades</h3><div class="note">${S.gearView === "set" ? '<b style="color:var(--accent)">on top of the Best possible upgrades</b> · ' : ''}for the goal you pick — keeps going as far as you want</div>
     <div class="utool">
       <div class="uopt" id="goalRow"><span class="ulbl">Goal</span>${segs("ugoal", GOALS.map(([k, l]) => [k, goalLabel(k, l) + (k === adviceGoal(R) ? '<span class="gadv">Advice</span>' : '')]), (LAST_EG = {R, eg:{goal:S.usefulGoal || "damage"}}).eg.goal, goalTip)}</div>
       <div class="uopt"><span class="ulbl">Scrolls</span>${segs("uscroll", [[1,"Yes"],[0,"No"]], S.usefulScroll === false ? 0 : 1, v => v ? 'Count scrolls (pick 100 / 60 / 10% per item below)' : 'Leave scrolls out')}</div>
@@ -6788,7 +6803,7 @@ function renderSets0(){
     </div>
     <div class="ufoot">${priceBar()}<span class="ulegend"><i class="ui"></i> item <i class="us"></i> scrolls</span></div></div></div>`;
   $("setList").innerHTML = setColumn(R);
-  try { $("scrollList").innerHTML = usefulColumn(R); } catch(e){ console.error(e); $("scrollList").innerHTML = `<div class="empty">Couldn't work out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
+  try { $("scrollList").innerHTML = S.gearShow === "useful" ? usefulColumn(R) : ""; } catch(e){ console.error(e); $("scrollList").innerHTML = `<div class="empty">Couldn't work out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
   $("setTotals").innerHTML = `<div class="note">Total change: ${deltaLine(R.withScrolls.d) || 'none'}</div>`;
   $("scrTotals").innerHTML = "";
   return R;
@@ -6830,8 +6845,8 @@ function renderKillGoals(){
       S.char = prev.char; S.baseAcc = prev.acc; S.gear = g;
       RR = rawRange(); EVAL = monsters().map(m => evaluate(m, RR)); BYID = new Map(EVAL.map(e => [e.id, e]));
       renderKillGoals.busy = true; renderKillGoals();
-      const h = $("killPanel").querySelector("h3"); if (h) h.insertAdjacentHTML("beforeend", ` <span class="tag t-ok" style="vertical-align:middle">BEST POSSIBLE SET</span>`);
-      const n = $("killPanel").querySelector(".note:last-child"); if (n) n.innerHTML = n.innerHTML.replace("on top of your current gear", "on top of the best possible set (with the scrolls you picked)");
+      const h = $("killPanel").querySelector("h3"); if (h) h.insertAdjacentHTML("beforeend", ` <span class="tag t-ok" style="vertical-align:middle">BEST POSSIBLE UPGRADES</span>`);
+      const n = $("killPanel").querySelector(".note:last-child"); if (n) n.innerHTML = n.innerHTML.replace("on top of your current gear", "on top of the best possible upgrades (with the scrolls you picked)");
     } finally {
       renderKillGoals.busy = false;
       S.char = saved.char; S.baseAcc = saved.acc; S.gear = saved.gear; RR = saved.rr; EVAL = saved.ev; BYID = saved.by;
@@ -6863,7 +6878,7 @@ function renderKillGoals(){
         <li>You need <b>+${need} ${P}</b> on top of what you have now — that's <b>+${v} levels</b> of AP.</li>
         <li>${esc(jobOf().label)}${bl ? ` · ${esc(bl)} build` : ''}: 5 AP per level, ≈ ${apPer} into ${P}${apPer < 5 && sec ? ` and the rest into ${sec} so gear (also weapons that come out later) stays wearable` : ''}.</li>
         <li>Starting from your stat window: ${magic ? `INT ${S.char.int} · LUK ${S.char.luk} · Magic ${S.char.magic}` : `${P} ${S.char[prim]} · Attack ${S.char.atkMin}–${S.char.atkMax}`}, ${esc(sk.name)} Lv ${RR.at.lv}${hits > 1 ? ` (${hits} hits per cast)` : ''}.</li>
-        <li>Gear: ${S.gearView === "set" ? "your <b>best possible set</b> (with the scrolls you picked)" : "your <b>current gear</b>"} — switch it at the top under "Monsters page uses".</li>
+        <li>Gear: ${S.gearView === "set" ? "your <b>best possible upgrades</b> (with the scrolls you picked)" : "your <b>current gear</b>"} — switch it at the top under "Monsters page uses".</li>
         <li>Only AP counts here: no new gear, scrolls or skill levels on the way. Leveling also shrinks the level gap with ${esc(mob.name)}, so it can be a bit sooner.</li></ul>`;
       return v === null || S.level + v > 200 ? `<div class="klv">⬆ <span class="bad">Not reachable by leveling up</span> ${w} <span class="qmark" data-tip="${esc(tip.replace(/<li>You need[^]*?<\/li>/, `<li>You need +${need === null ? '?' : need} ${P}: more than leveling to 200 gives.</li>`))}">?</span></div>`
         : `<div class="klv">⬆ Level up to <b>Lv ${S.level + v}</b> to ${n}-hit ${w} <span class="qmark" data-tip="${esc(tip)}">?</span></div>`; };
@@ -8492,7 +8507,6 @@ window.__remote = {seal:remoteSeal, open:remoteOpen, keys:remoteKeys, data:remot
   /* long lists: show the first few, then a "Show more" button (phones only) */
   const LISTS = [
     {box:"tbody", item:"tr[data-id]", first:15, step:15, what:"monsters", table:true, auto:true, half:true, all:true},
-    {box:"scrollList", item:".urow", first:5, step:50, what:"upgrades"},
   ];
   const shown = {};
   function page(L){
@@ -9303,7 +9317,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796854295";
+const BUILD_VER = "1796854492";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9363,7 +9377,7 @@ function renderAll(){
   const bar = $("previewBar");
   if (prev){
     bar.style.display = "";
-    bar.innerHTML = `🛡 <b>Preview: best possible set (with the scrolls you picked)</b> — stats below include ${deltaLine(prev.d) || 'no changes'}${prev.acc !== saved.acc ? ` · ACC ${saved.acc} → ${prev.acc}` : ''}. <a href="#gear">See the set</a> · <a href="#" id="previewOff">Back to current gear</a>`;
+    bar.innerHTML = `🛡 <b>Preview: best possible upgrades (with the scrolls you picked)</b> — stats below include ${deltaLine(prev.d) || 'no changes'}${prev.acc !== saved.acc ? ` · ACC ${saved.acc} → ${prev.acc}` : ''}. <a href="#gear">See the set</a> · <a href="#" id="previewOff">Back to current gear</a>`;
   } else bar.style.display = "none";
   if (saved){ S.char = saved.char; S.baseAcc = saved.acc; }
   try { renderKillGoals(); } catch(e){ console.error(e); }
@@ -10030,7 +10044,7 @@ $("impCanvas").onclick = () => {   // the cut-out, full size
 };
 /* About: the maker's character. A tap makes it bounce; 10 quick taps open a full-screen surprise.
    EGG_VIDEO: a video link to play instead (YouTube or a video file) — empty = the built-in party. Closing it stops and removes it. */
-const EGG_VIDEO = "https://www.youtube.com/watch?v=AJvsk7NsZe4", EGG_FROM = 12, EGG_TO = 41;
+const EGG_VIDEO = "", EGG_FROM = 0, EGG_TO = 0;
 (() => {
   const btn = $("makerPic"); if (!btn) return;
   let taps = [];
@@ -10489,6 +10503,11 @@ html.camopen,html.camopen body{overflow:hidden!important;overscroll-behavior:non
 main.page{min-height:calc(100vh - 230px);align-content:start}
 .gtool2{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:stretch}.gtool2>.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;line-height:1.2;white-space:normal;text-align:center;min-width:0}
 .impgrid input.off{opacity:.45}
+.sets3.pick-none #scrColP,.sets3.pick-none #setCol,.sets3.pick-useful #setCol,.sets3.pick-set #scrColP,.sets3:not(.pick-none) #gearPick{display:none!important}
+@media (min-width:1181px){.sets3.pick-none,.sets3.pick-useful,.sets3.pick-set,.sets3.pick-none.setclosed,.sets3.pick-useful.setclosed,.sets3.pick-set.setclosed{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}}
+.sets3.pick-set #setFold{display:none}.sets3.pick-set #colSetHead,.sets3.pick-set #setList,.sets3.pick-set #setTotals{display:block!important}
+.gearpick h3{margin:0 0 12px}.gpbig{display:block;width:100%;text-align:left;margin:0 0 12px;padding:18px 20px;border-radius:16px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:pointer;transition:border-color .15s,transform .15s}
+.gpbig:hover{border-color:var(--accent);transform:translateY(-1px)}.gpbig b{display:block;font-size:18px;margin-bottom:4px}.gpbig small{display:block;color:var(--muted);font-size:13px;line-height:1.4}.gpswap{margin-left:auto;white-space:nowrap}
 .blreset{display:inline-flex;align-items:center;gap:3px;margin-left:8px;min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:800 15px system-ui;cursor:pointer}.blreset small{font-size:11px;color:var(--muted)}.blreset:hover{border-color:var(--accent)}
 .uhead .utool{display:flex;flex-direction:column;gap:8px;align-items:stretch}.uhead .utool .uopt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.uhead .utool .seg{flex-wrap:wrap;max-width:100%}.uhead .utool .seg button{white-space:nowrap}
 .uhead .ufoot{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between}.uhead{min-width:0;overflow:hidden}#colScrHead,#scrollList{min-width:0}
