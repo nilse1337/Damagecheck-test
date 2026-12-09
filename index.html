@@ -5810,7 +5810,9 @@ document.addEventListener("click", ev => {
   // while scrolling, freeze the synthwave grid so the page itself gets every frame
   let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
   box.addEventListener("click", ev => { if (ev.target.tagName === "SPAN") box.classList.toggle("open"); });
-  box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
+  box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (!b) return; const was = cur; apply(b.dataset.st);
+    // style 4 (marketplace look) starts in its light version; ☾ still gives the dark one
+    if (b.dataset.st === "4" && was !== "4"){ try { if (window.__mf.getS().theme !== "light") document.getElementById("btnTheme").click(); } catch(e){} } });
   apply(cur);
 })();
 
@@ -7940,7 +7942,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796777276";
+const BUILD_VER = "1796777471";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8646,20 +8648,20 @@ body.st3.day .kst,body.st3.day .heq,body.st3.day .hgi,body.st3.day .heqi{backgro
 body.st3.day .ftip,body.st3.day #toast,body.st3.day .savetoast,body.st3.day .updtoast{background:#d7c9aa!important;color:#1e1833!important}
 body.st3.day .sitefoot{background:#cec09e}
 body.st3.day .sechead b,body.st3.day .v .ok,body.st3.day .tvname,body.st3.day .wkchip,body.st3.day .lvpill,body.st3.day td.num,body.st3.day .tag,body.st3.day .mname,body.st3.day .kneed,body.st3.day .klv b,body.st3.day .pchip,body.st3.day .ttstat b,body.st3.day .hchip b,body.st3.day .kst b,body.st3.day .elpill{filter:brightness(.55) saturate(1.4)}
-body.st4.day{--bg:#dfe3e8;--panel:#eef1f4;--panel2:#e5e9ee;--line:#c9d0d9;--line2:#aeb8c4;--text:#1f2c3c;--muted:#4f5e70;--dim:#7a8899;background:#dfe3e8;color:#1f2c3c}
-body.st4.day header{background:rgba(238,241,244,.98);border-bottom-color:#aeb8c4}
+body.st4.day{--bg:#eceef1;--panel:#ffffff;--panel2:#f4f5f7;--line:#dcdfe4;--line2:#c3c8cf;--text:#2d3c4d;--muted:#5c6b7c;--dim:#8a96a3;background:#eceef1;color:#2d3c4d}
+body.st4.day header{background:#ffffff;border-bottom-color:#c3c8cf}
 body.st4.day main{background:none}
-body.st4.day .panel,body.st4.day .hrow,body.st4.day .gcard,body.st4.day .tablewrap,body.st4.day .fpanel,body.st4.day .modal .panel{background:#eef1f4!important;border-color:#c9d0d9!important;box-shadow:0 4px 18px rgba(40,25,10,.10)!important}
-body.st4.day #summary .tile{background:linear-gradient(180deg,color-mix(in srgb,var(--tc,var(--accent)) 30%,#eef1f4),#eef1f4 80%)!important;border-color:color-mix(in srgb,var(--tc,var(--accent)) 45%,#c9d0d9)!important;color:#1f2c3c}
+body.st4.day .panel,body.st4.day .hrow,body.st4.day .gcard,body.st4.day .tablewrap,body.st4.day .fpanel,body.st4.day .modal .panel{background:#ffffff!important;border-color:#dcdfe4!important;box-shadow:0 4px 18px rgba(40,25,10,.10)!important}
+body.st4.day #summary .tile{background:linear-gradient(180deg,color-mix(in srgb,var(--tc,var(--accent)) 30%,#ffffff),#ffffff 80%)!important;border-color:color-mix(in srgb,var(--tc,var(--accent)) 45%,#dcdfe4)!important;color:#2d3c4d}
 body.st4.day #summary .tile .v,body.st4.day .tvname{text-shadow:none}
-body.st4.day .btn:not(.primary):not(.resetbtn){background:#e5e9ee;border-color:#aeb8c4;color:#1f2c3c}
-body.st4.day .seg{background:#e5e9ee;border-color:#aeb8c4}
-body.st4.day input.txt,body.st4.day select{background:#f4f6f8;color:#1f2c3c;border-color:#aeb8c4}
-body.st4.day #tbody tr{background:#eef1f4!important;border-color:#c9d0d9!important}
-body.st4.day #tbody tr:hover{background:#e5e9ee!important}
-body.st4.day .kst,body.st4.day .heq,body.st4.day .hgi,body.st4.day .heqi{background:#e5e9ee;border-color:#c9d0d9}
-body.st4.day .ftip,body.st4.day #toast,body.st4.day .savetoast,body.st4.day .updtoast{background:#eef1f4!important;color:#1f2c3c!important}
-body.st4.day .sitefoot{background:#e5e9ee}
+body.st4.day .btn:not(.primary):not(.resetbtn){background:#f4f5f7;border-color:#c3c8cf;color:#2d3c4d}
+body.st4.day .seg{background:#f4f5f7;border-color:#c3c8cf}
+body.st4.day input.txt,body.st4.day select{background:#ffffff;color:#2d3c4d;border-color:#c3c8cf}
+body.st4.day #tbody tr{background:#ffffff!important;border-color:#dcdfe4!important}
+body.st4.day #tbody tr:hover{background:#f4f5f7!important}
+body.st4.day .kst,body.st4.day .heq,body.st4.day .hgi,body.st4.day .heqi{background:#f4f5f7;border-color:#dcdfe4}
+body.st4.day .ftip,body.st4.day #toast,body.st4.day .savetoast,body.st4.day .updtoast{background:#ffffff!important;color:#2d3c4d!important}
+body.st4.day .sitefoot{background:#f4f5f7}
 body.st4.day .sechead b,body.st4.day .v .ok,body.st4.day .tvname,body.st4.day .wkchip,body.st4.day .lvpill,body.st4.day td.num,body.st4.day .tag,body.st4.day .mname,body.st4.day .kneed,body.st4.day .klv b,body.st4.day .pchip,body.st4.day .ttstat b,body.st4.day .hchip b,body.st4.day .kst b,body.st4.day .elpill{filter:brightness(.55) saturate(1.4)}
 body.st5.day{--bg:#c8ab7a;--panel:#d7bf91;--panel2:#ceb483;--line:#ae8f59;--line2:#92733d;--text:#24180c;--muted:#58401f;--dim:#7d6340;background:#c8ab7a;color:#24180c}
 body.st5.day header{background:linear-gradient(180deg,#d3ba8b,#c6a873);border-bottom-color:#92733d}
@@ -8684,6 +8686,25 @@ body.day #summary .tile .sub,body.day #summary .tile small{color:var(--muted)}
 body.st2.day .btn{color:#1c1a10}body.st2.day::after{opacity:.4}
 body.st4.day .btn{background:#fff}body.st4.day .nav a{color:#16191f}body.st4.day .seg button{color:#0073bb}body.st4.day .seg button.on{color:#fff!important}body.st4.day a{color:#0073bb}
 body.st5.day .btn{color:#2b1d10}body.st5.day .sechead b{color:#8a5a12}body.st5.day a{color:#8a5a12}
+
+/* style 4 light = the full marketplace look: white cards, flat tiles with a coloured top edge, orange buttons, blue links */
+body.st4.day #summary .tile{background:#fff!important;border:1px solid #dcdfe4!important;border-top:4px solid var(--tc,#e07b12)!important;box-shadow:0 1px 3px rgba(45,60,77,.12)!important}
+body.st4.day #summary .tile .lbl,body.st4.day #summary .tile .th .lbl{color:#2d3c4d!important}
+body.st4.day #summary .tile .tmore{background:#e07b12!important;color:#fff!important;border:0!important}
+body.st4.day #summary .tile.t-acc .tmore{background:#0a63a8!important}body.st4.day #summary .tile.t-hit .tmore{background:#2f9e4f!important}
+body.st4.day .sechead b{font-size:21px}
+body.st4.day .btn:not(.primary):not(.resetbtn):not(.newscan){background:#fff;border:1px solid #c3c8cf;color:#2d3c4d}
+body.st4.day .btn:not(.primary):not(.resetbtn):not(.newscan):hover{border-color:#0a63a8;color:#0a63a8}
+body.st4.day .seg{background:#fff}
+body.st4.day #tbody tr{background:#fff!important;box-shadow:0 1px 2px rgba(45,60,77,.08)}
+body.st4.day #tbody tr:hover{border-color:#0a63a8!important;background:#fff!important}
+body.st4.day .panel,body.st4.day .tablewrap{box-shadow:0 1px 3px rgba(45,60,77,.10)!important}
+body.st4.day .lvpill,body.st4.day td.num{filter:none!important;color:#0a63a8}
+body.st4.day .dbgstyle{background:#fff;border-color:#dcdfe4}
+html body.st4.day #summary .tile .v,html body.st4.day #summary .tile .v *:not(.ok){filter:none!important;color:#0a63a8!important;-webkit-text-fill-color:currentColor}
+html body.st4.day #summary .tile .tvname{filter:none!important;color:#0a63a8!important}
+body.st4.day #tbody td{color:#2d3c4d}body.st4.day #tbody td.exp,body.st4.day #tbody td:last-child{color:#2d3c4d!important;filter:none!important}
+body.st4.day .mname{filter:none!important;color:#2d3c4d}
 /* ===== style 6 by day: same synthwave look, bright sky and a full sun ===== */
 body.st6.day{--bg:#e2a6cf;--panel:rgba(240,196,227,.88);--panel2:rgba(233,182,218,.92);--line:#d48dbf;--line2:#c06fa8;--text:#2a0b4d;--muted:#7a4f95;--dim:#a787bd;
   --accent:#e0168f;--accent2:#ff4fb8;--good:#0aa886;--warn:#d98200;--bad:#e3264a;--c-char:#0aa886;--c-glance:#e0168f;--c-mobs:#d98200;background:#e2a6cf}
