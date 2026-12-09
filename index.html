@@ -439,6 +439,7 @@ span.iicon.iemo{width:auto;height:auto;margin:0 2px 0 0;font-size:14px}
 .impsum{display:flex;align-items:center;gap:10px;padding:9px 14px;margin:0 0 10px;border:1px solid color-mix(in srgb,var(--good) 45%,transparent);border-radius:10px;background:#10261a;font-size:13px}.impsum:empty{display:none}
 .impsum .btn{margin-left:auto}
 .impgearwrap{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:16px;align-items:start;margin:0 0 12px}
+@media (max-width:700px){.impgearwrap{grid-template-columns:minmax(0,1fr);gap:12px}.impgearwrap .impeq{max-width:330px;width:100%;margin:0 auto}.impgearwrap>div{min-width:0}}
 .impeq{position:relative}.impeq .eqgrid{pointer-events:none}
 .impov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:18px;border-radius:10px;background:rgba(10,14,22,.82);border:2px solid var(--accent);animation:impPulse 1.8s ease-in-out infinite}
 .impov b{display:block;font-size:16px;margin-bottom:6px}.impov .note{font-size:13px}
@@ -3049,7 +3050,32 @@ function mergeStat(res, tv){
 }
 /* ---------- photos of a screen (phone camera): the pixel reader can't match its exact pixels there, so find the
    coloured label boxes by colour, then read the value next to each label with Tesseract on a cleaned-up black/white cut ---------- */
-function photoCells(c){
+/* a photo is often a bit tilted: find the angle where the coloured label boxes make the sharpest rows and columns, and turn it straight */
+function photoDeskew(c){
+  const sc = Math.min(1, 420 / Math.max(c.width, c.height)), w = Math.max(1, Math.round(c.width * sc)), h = Math.max(1, Math.round(c.height * sc));
+  const t = document.createElement("canvas"); t.width = w; t.height = h; const tx = t.getContext("2d", {willReadFrequently:true}); tx.drawImage(c, 0, 0, w, h);
+  const d = tx.getImageData(0, 0, w, h).data, pts = [];
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4){
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    if ((r > 150 && r - g > 70 && r - b > 40) || (b > r + 12 && b > g && r < 175 && b - r < 90) || (g > 130 && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45)) pts.push(x - w / 2, y - h / 2);
+  }
+  if (pts.length < 400) return {c, ang:0};
+  const L = Math.ceil(Math.hypot(w, h)) + 2, by = new Float32Array(L), bx = new Float32Array(L);
+  const score = a => { const cs = Math.cos(a), sn = Math.sin(a); by.fill(0); bx.fill(0);
+    for (let i = 0; i < pts.length; i += 2){ const x = pts[i], y = pts[i + 1]; by[(y * cs - x * sn + L / 2) | 0]++; bx[(x * cs + y * sn + L / 2) | 0]++; }
+    let s = 0; for (let i = 1; i < L; i++){ const dy = by[i] - by[i - 1], dx = bx[i] - bx[i - 1]; s += dy * dy + dx * dx; } return s; };
+  let best = 0, bs = -1;
+  for (let deg = -30; deg <= 30; deg += 1){ const s = score(deg * Math.PI / 180); if (s > bs){ bs = s; best = deg; } }
+  for (let deg = best - 1; deg <= best + 1; deg += 0.1){ const s = score(deg * Math.PI / 180); if (s > bs){ bs = s; best = deg; } }
+  if (Math.abs(best) < 0.4) return {c, ang:0};
+  const a = best * Math.PI / 180, cs = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+  const o = document.createElement("canvas"); o.width = Math.round(c.width * cs + c.height * sn); o.height = Math.round(c.width * sn + c.height * cs);
+  const ox = o.getContext("2d", {willReadFrequently:true}); ox.fillStyle = "#777"; ox.fillRect(0, 0, o.width, o.height);
+  ox.imageSmoothingQuality = "high"; ox.translate(o.width / 2, o.height / 2); ox.rotate(-a); ox.drawImage(c, -c.width / 2, -c.height / 2);
+  return {c:o, ang:best};
+}
+function photoCells(c0){
+  const dk = photoDeskew(c0), c = dk.c;
   const W = c.width, H = c.height, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, H).data;
   const cls = new Uint8Array(W * H);   // 1 pink, 2 khaki, 3 blue
   for (let i = 0, p = 0; p < W * H; p++, i += 4){
@@ -3060,7 +3086,6 @@ function photoCells(c){
   }
   const minW = Math.max(30, W * 0.06), out = [];
   for (const k of [1, 2, 3]){
-    // rows that have a long run of this colour
     const runs = [];
     for (let y = 0; y < H; y++){
       let best = null, st = -1, gap = 0;
@@ -3071,14 +3096,13 @@ function photoCells(c){
       }
       runs.push(best);
     }
-    // group consecutive rows into boxes (one per label), split on gaps
     let y0 = -1;
     for (let y = 0; y <= H; y++){
       const on = y < H && runs[y];
       if (on && y0 < 0) y0 = y;
       if (!on && y0 >= 0){
         const h = y - y0;
-        if (h >= Math.max(10, H * 0.015)){
+        if (h >= Math.max(8, H * 0.01)){
           const xs0 = [], xs1 = []; for (let q = y0; q < y; q++){ xs0.push(runs[q][0]); xs1.push(runs[q][1]); }
           xs0.sort((a, b) => a - b); xs1.sort((a, b) => a - b);
           out.push({k, x0:xs0[xs0.length >> 1], x1:xs1[xs1.length >> 1], y0, y1:y - 1});
@@ -3091,25 +3115,44 @@ function photoCells(c){
   const col = k => { const L = out.filter(b => b.k === k); if (!L.length) return [];
     const ref = L.map(b => b.x0).sort((a, b) => a - b)[L.length >> 1], w = L.map(b => b.x1 - b.x0).sort((a, b) => a - b)[L.length >> 1];
     return L.filter(b => Math.abs(b.x0 - ref) < w * 0.25).sort((a, b) => a.y0 - b.y0); };
-  const pink = col(1), kh = col(2), blue = col(3);
-  // label boxes touch each other and their white text splits them, so don't trust single boxes:
-  // take each column's full height and cut it into equal slots (the rows all have the same pitch)
-  const ext = L => L.length ? {x0:L.map(b => b.x0).sort((a, b) => a - b)[L.length >> 1], x1:L.map(b => b.x1).sort((a, b) => a - b)[L.length >> 1], y0:Math.min(...L.map(b => b.y0)), y1:Math.max(...L.map(b => b.y1))} : null;
-  const eB = ext(blue), eK = ext(kh), eP = ext(pink);
-  let pitch = 0;
-  if (eB) pitch = (eB.y1 - eB.y0) / 9.83; else if (eK) pitch = (eK.y1 - eK.y0) / 3.83;
-  if (!pitch) return {pink:[], kh:[], blue:[]};
-  const lh = pitch * 0.83, slots = (e, n, k, from) => e ? Array.from({length:n}, (_, i) => { const y0 = Math.round(from === "bottom" ? e.y1 - lh - (n - 1 - i) * pitch : e.y0 + i * pitch); return {k, x0:e.x0, x1:e.x1, y0, y1:Math.round(y0 + lh)}; }) : [];
-  // a washed-out top label can be missed: if a column is shorter than it should be, count its rows from the bottom
-  const B = slots(eB, 10, 3, "top");
-  let K = slots(eK, 4, 2, "top"), K2 = eK && (eK.y1 - eK.y0) < pitch * 3.7 ? slots(eK, 4, 2, "bottom") : null;
-  // STR sits about 1.42 rows under FAME: pick the counting that lands there
-  if (K2 && eP){ const want = eP.y0 + 6.6 * pitch + 1.42 * pitch; if (Math.abs(K2[0].y0 - want) < Math.abs(K[0].y0 - want)) K = K2; K2 = null; }
-  let P = [];
-  if (eP){   // from the top: NAME, then JOB (1.4 rows high), then LEVEL, HP, MP, EXP, FAME
-    const at = (f, h) => ({k:1, x0:eP.x0, x1:eP.x1, y0:Math.round(eP.y0 + f * pitch), y1:Math.round(eP.y0 + f * pitch + h)});
-    P = [at(0, lh), at(1, pitch * 1.4 - pitch * 0.17), at(2.6, lh), at(3.6, lh), at(4.6, lh), at(5.6, lh), at(6.6, lh)]; }
-  return {pink:P, kh:K, kh2:K2, blue:B, pitch};
+  const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+  const colX = L => L.length ? {x0:med(L.map(b => b.x0)), x1:med(L.map(b => b.x1))} : null;
+  const xP = colX(col(1)), xK = colX(col(2)), xB = colX(col(3));
+  // how much of each row is this colour (inside the column) → prefix sums
+  const prof = (k, X) => { if (!X) return null; const a = Math.round(X.x0 + (X.x1 - X.x0) * 0.08), z = Math.round(X.x1 - (X.x1 - X.x0) * 0.08), n = Math.max(1, z - a), f = new Float64Array(H + 1);
+    for (let y = 0; y < H; y++){ let s = 0; for (let x = a; x < z; x++) if (cls[y * W + x] === k) s++; f[y + 1] = f[y] + s / n; } return f; };
+  const fP = prof(1, xP), fK = prof(2, xK), fB = prof(3, xB);
+  // fit a comb of label boxes onto the profile: inside the boxes much colour, in the thin gaps between them little.
+  // the row pitch is whatever comb fits best over all three columns together (a half or double pitch puts gaps inside boxes)
+  const mean = (F, a, z) => { a = Math.max(0, Math.min(H, Math.round(a))); z = Math.max(0, Math.min(H, Math.round(z))); return z > a ? (F[z] - F[a]) / (z - a) : 0; };
+  const fitAt = (F, offs, pp) => { let best = null; const g = pp * 0.17, st = Math.max(1, pp / 60);
+    for (let s = -pp; s < H; s += st){
+      let sc = 0;
+      for (const [o, hf] of offs){ const y0 = s + o * pp, y1 = y0 + hf * pp - g; if (y1 > H + 2 || y0 < -2){ sc -= 1; continue; }
+        sc += mean(F, y0 + g * 0.3, y1 - g * 0.3) - 0.6 * (mean(F, y0 - g * 0.9, y0 - g * 0.15) + mean(F, y1 + g * 0.15, y1 + g * 0.9)) / 2; }
+      if (!best || sc > best.sc) best = {sc, s, pp};
+    }
+    return best; };
+  const fit = (F, offs, p0) => { let best = null; for (let pp = p0 * 0.94; pp <= p0 * 1.06; pp += Math.max(0.25, p0 * 0.004)){ const r = fitAt(F, offs, pp); if (!best || r.sc > best.sc) best = r; } return best; };
+  const oB = Array.from({length:10}, (_, i) => [i, 1]), oK = Array.from({length:4}, (_, i) => [i, 1]);
+  const oP = [[0, 1], [1, 1.6], [2.6, 1], [3.6, 1], [4.6, 1], [5.6, 1], [6.6, 1]];
+  let pitch = 0, bestT = -1e9;
+  for (let pp = Math.max(8, H * 0.02); pp <= H * 0.12; pp *= 1.015){
+    let t = 0; if (fB) t += fitAt(fB, oB, pp).sc; if (fK) t += fitAt(fK, oK, pp).sc; if (fP) t += fitAt(fP, oP, pp).sc;
+    if (t > bestT){ bestT = t; pitch = pp; } }
+  if (!pitch) return {pink:[], kh:[], blue:[], canvas:c, ang:dk.ang};
+  const lab = (X, k, list) => list.map(([y0, y1]) => ({k, x0:X.x0, x1:X.x1, y0:Math.round(y0), y1:Math.round(y1)}));
+  let B = [], K = [], P = [];
+  const mk = (r, offs) => offs.map(([o, hf]) => [r.s + o * r.pp, r.s + o * r.pp + hf * r.pp - r.pp * 0.17]);
+  let rB = fB && fit(fB, oB, pitch), rK = fK && fit(fK, oK, pitch), rP = fP && fit(fP, oP, pitch);
+  if (rB) B = lab(xB, 3, mk(rB, oB));
+  if (rP) P = lab(xP, 1, mk(rP, oP));
+  if (rK){
+    // a washed-out STR label can make the comb slip one row down: STR sits about 8 rows under NAME
+    if (rP){ const want = rP.s + 7.95 * rP.pp; if (Math.abs(rK.s - rK.pp - want) < Math.abs(rK.s - want) * 0.6){ rK = Object.assign({}, rK, {s:rK.s - rK.pp}); } }
+    K = lab(xK, 2, mk(rK, oK));
+  }
+  return {pink:P, kh:K, kh2:null, blue:B, pitch:(rB || rK || rP || {pp:pitch}).pp, canvas:c, ang:dk.ang};
 }
 /* several reads of one name → one answer: the most common length, then per position the most common letter */
 function voteName(reads){
@@ -3123,6 +3166,7 @@ function voteName(reads){
 async function photoStat(c){
   if (TESS.state !== "ready"){ try { await tessStart(); } catch(e){ return null; } }
   const L = photoCells(c); if (L.pink.length + L.kh.length + L.blue.length < 6) return null;
+  c = L.canvas || c;   // the straightened photo
   const right = L.blue.length ? Math.min(...L.blue.map(b => b.x0)) : c.width;
   const names = {pink:["name","job","level","hp","mp","exp","fame"], kh:["str","dex","int","luk"], blue:["attack","wdef","magic","mdef","accuracy","evasion","critRate","critDamage","speed","jump"]};
   // the JOB label is two lines high: the tallest pink box after NAME
@@ -4214,7 +4258,7 @@ function gearCam(){
   document.body.appendChild(ov);
   const v = ov.querySelector("video"), strip = ov.querySelector(".gcstrip"), frame = ov.querySelector(".gcframe");
   let stream = null, mode = "live", busy = false, timer = 0, queue = [], got = new Set(), last = "";
-  const stop = () => { clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); S.gearEdit = null; renderAll(); };
+  const stop = () => { clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); S.gearEdit = null; renderAll(); try { if ($("impModal").classList.contains("open")) renderLive(); } catch(e){} };
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 1100); })
     .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "Choose a picture".`; });
@@ -4291,12 +4335,14 @@ function renderImp(){
     ["impSteps","impSumStat","impSumGear","impGear","impBuild","impSumBuild","impDone"].forEach(i => set(i, ""));
     return;
   }
-  if (!live){   // plain screenshot import (with the option to share the screen)
+  const shotFull = !live && !IMPW.only;   // a full new scan from screenshots / phone photos: stats → equipment → build → all set
+  if (!live && (IMPW.only || IMPW.step === "stat" || IMPW.step === "check")){   // plain screenshot import (with the option to share the screen)
     im.className = "implive"; im.style.display = "";
     const phone = matchMedia("(max-width:900px)").matches;
     im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Easiest: share your Maple screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`;
-    ["impIntro","drop"].forEach(i => show(i, !phone)); show("impApply", true); show("impNext", false);
-    ["impSteps","impSumStat","impSumGear","impGear","impDone"].forEach(i => set(i, ""));
+    ["impIntro","drop"].forEach(i => show(i, !phone)); show("impApply", !shotFull); show("impNext", shotFull);
+    ["impSumStat","impSumGear","impGear","impBuild","impSumBuild","impDone"].forEach(i => set(i, ""));
+    set("impSteps", shotFull ? `<span class="cur">1 · Stats</span><span>2 · Equipment</span><span>3 · Build</span><span>4 · All set</span>` : "");
     return;
   }
   const st = IMPW.step, order = ["stat","check","cinfo","gear","build","done"], at = order.indexOf(st === "cinfocheck" ? "cinfo" : st);
@@ -4304,10 +4350,17 @@ function renderImp(){
   const badge = TESS.state === "ready" ? `<span class="tbadge ok" title="Text is read with Tesseract${TESS.mode === 'page' ? ' (on the page)' : ''}">🔬 Precise scanner on</span>`
     : TESS.state === "fail" ? `<span class="tbadge bad" title="${esc(TESS.err)}">⚠ Precise scanner couldn't start — basic reader</span>` : `<span class="tbadge">⏳ Loading precise scanner…</span>`;
   set("impSteps", badge + (IMPW.only === "gear" ? chip("1 · Equipment", 3, 3) + chip("2 · All set", 5, 5) : IMPW.only === "stat" ? chip("1 · Stats", 0, 1) + chip("2 · Character", 2, 2) + chip("3 · All set", 5, 5)
+    : shotFull ? chip("1 · Stats", 0, 2) + chip("2 · Equipment", 3, 3) + chip("3 · Build", 4, 4) + chip("4 · All set", 5, 5)
     : chip("1 · Stats", 0, 1) + chip("2 · Character", 2, 2) + chip("3 · Equipment", 3, 3) + chip("4 · Build", 4, 4) + chip("5 · All set", 5, 5)));
   ["impIntro","drop"].forEach(i => show(i, false)); show("impApply", false); show("impNext", st === "check");
   show("impResult", st === "check");
-  im.className = ""; im.style.display = st === "stat" || st === "check" || st === "cinfo" || st === "cinfocheck" ? "" : "none";
+  im.className = ""; im.style.display = st === "stat" || st === "check" || st === "cinfo" || st === "cinfocheck" || (shotFull && st === "gear") ? "" : "none";
+  if (shotFull && st === "gear"){   // equipment from photos / screenshots of the item tooltips (or switch to sharing the screen)
+    const phone = matchMedia("(max-width:900px)").matches;
+    im.className = "implive";
+    set("impLive", phone ? phoneShot("gear") : `<span class="scico">🛡</span><span class="sctxt"><b>Add your items</b><small>Hover an item in MapleStory, take a screenshot and paste it here (Ctrl+V) — or pick several tooltip screenshots at once. Sharing your Maple screen is faster: then you just hover.</small></span>
+      <label class="btn small">🖼 Pick screenshots<input type="file" accept="image/*" multiple hidden data-mphoto="gear"></label><button class="btn small go" data-liveupdgear="1">Share Maple screen</button>`);
+  }
   if (st === "cinfo") set("impLive", `<div class="impbig"><div style="flex:1"><h4>👉 Now open your CHARACTER INFO window</h4>
       <ol><li>In MapleStory, <b>double-click your character</b> (or press the character info key).</li><li>Keep the CHARACTER INFO window in view — your level, job and fame are checked and a picture of your character is cut out.</li></ol>
       <div class="look"><span class="livedot"></span> Looking for your character info… <button class="btn small" data-impgo="${IMPW.only === "stat" ? "done" : "gear"}" style="margin-left:8px">Skip this step</button></div></div>
@@ -4331,7 +4384,8 @@ function renderImp(){
   if (st === "check") set("impLive", `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>Stats read — please check</b><div class="note">Compare them with your game. Fix anything that's off, then press <b>Looks good</b>.</div></div></div>`);
   const c = S.char;
   set("impSumStat", at >= 2 && IMPW.only !== "gear" ? `<span>✓</span><span><b>Stats</b> · ${esc(jobOf().label)} · Lv ${S.level} · STR ${c.str} · DEX ${c.dex} · INT ${c.int} · LUK ${c.luk} · ACC ${S.baseAcc}</span><button class="btn small" data-impgo="check">Change</button>` : "");
-  const got = Object.keys(IMPW.slots || {}).filter(k => k === "stars" || S.gear[k]);
+  const got = shotFull ? Object.keys(S.gear || {}).filter(k => S.gear[k]).concat(IMPW.slots && IMPW.slots.stars ? ["stars"] : [])
+    : Object.keys(IMPW.slots || {}).filter(k => k === "stars" || S.gear[k]);
   if (st === "gear"){
     const itemRow = k => { const g = S.gear[k];
       const alts = (g.alts || []).filter(n => n !== g.name);
@@ -4351,12 +4405,12 @@ function renderImp(){
           return `<button class="chopt" data-impname="${ch}|${esc(n)}">${id ? `<img src="https://cdn.meowdb.com/icons/${id}.png" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">` : ''}<span><b>${esc(n)}</b><small>Lv ${it.lv} · ${esc(statLine(it.st))} · ${it.slots} slots</small></span></button>`; }).join("")}
         <button class="chopt none" data-impname="${ch}|">None of these — keep it without a name</button></div></div>`; })() : '';
     const head = !got.length
-      ? `<div class="impcheck" style="border-color:var(--accent)"><span class="livedot"></span><div><b>${seen.length ? `Found your equipment window — ${seen.length} item${seen.length > 1 ? 's' : ''} recognised` : 'Waiting for your items…'}</b><div class="note">${seen.length ? 'Now hover each item in MapleStory so its exact stats (scrolls included) are read.' : 'Hover each item in your EQUIPMENT inventory in MapleStory.'}</div></div></div>`
-      : `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>${got.length} item${got.length > 1 ? 's' : ''} read — please check</b><div class="note">Hover more items to add them, or the same item again to fix it.${LIVE.msg ? '<br>' + esc(LIVE.msg) : ''}</div></div></div>`;
+      ? `<div class="impcheck" style="border-color:var(--accent)"><span class="livedot"></span><div><b>${seen.length ? `Found your equipment window — ${seen.length} item${seen.length > 1 ? 's' : ''} recognised` : 'Waiting for your items…'}</b><div class="note">${shotFull ? 'Add a photo or screenshot of each item tooltip (hover the item in game first). Each item shows up here.' : seen.length ? 'Now hover each item in MapleStory so its exact stats (scrolls included) are read.' : 'Hover each item in your EQUIPMENT inventory in MapleStory.'}</div></div></div>`
+      : `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>${got.length} item${got.length > 1 ? 's' : ''} read — please check</b><div class="note">${shotFull ? 'Add more items, or the same item again to fix it.' : 'Hover more items to add them, or the same item again to fix it.'}${LIVE.msg ? '<br>' + esc(LIVE.msg) : ''}</div></div></div>`;
     set("impGear", `<div class="impgearwrap"><div class="impeq ${seen.length ? 'lit' : ''}">${(() => {
         // items recognised in the game's EQUIPMENT window light up here with their own pictures; before that: example starter gear
         const sg = {}; seen.forEach(([k, v]) => { const it = ITEMS.find(i => i.name === v.name); sg[k] = {name:v.name, sub:it ? it.sub : 0, st:{}, pic:v.pic}; });
-        return got.length ? equipWindow(null, sg) : seen.length ? equipWindow(sg) : equipWindow(IMPW.noob || (IMPW.noob = noobGear())); })()}${!got.length && !seen.length ? `<div class="impov"><div><b>${seen.length ? "✓ Equipment window found — now hover your items" : "👉 Open your EQUIPMENT inventory in MapleStory"}</b><div class="note">Press <kbd>E</kbd> in game, then hover your mouse over your items one by one${usesStars() ? ` (and your ${ammoName().toLowerCase()})` : ''}.<br>Each one is read and shows up here.</div></div></div>` : ''}</div>
+        return got.length ? equipWindow(null, sg) : seen.length ? equipWindow(sg) : equipWindow(IMPW.noob || (IMPW.noob = noobGear())); })()}${!got.length && !seen.length && !shotFull ? `<div class="impov"><div><b>${seen.length ? "✓ Equipment window found — now hover your items" : "👉 Open your EQUIPMENT inventory in MapleStory"}</b><div class="note">Press <kbd>E</kbd> in game, then hover your mouse over your items one by one${usesStars() ? ` (and your ${ammoName().toLowerCase()})` : ''}.<br>Each one is read and shows up here.</div></div></div>` : ''}</div>
       <div>${choosePanel || head}${TESS.state === 'loading' ? '<div class="note" style="margin:6px 2px">⏳ Loading the precise scanner (7 MB, only the first time)…</div>' : ''}<div class="impitems">${items}${seenRows}</div>${got.length ? (() => {   // everything your equipment adds up to
         const gs = Object.values(S.gear).filter(Boolean), tot = {}, ex = {};
         gs.forEach(g => { Object.entries(g.st || {}).forEach(([k, v]) => tot[k] = (tot[k] || 0) + v); Object.entries(g.ex || {}).forEach(([k, v]) => ex[k] = (ex[k] || 0) + v); });
@@ -4574,6 +4628,7 @@ async function handleGearFiles(files, forceSlot){
   $("gearMsg").innerHTML = msgs.join("<br>");
   clearTimeout(window.__gmT); window.__gmT = setTimeout(() => { const m = $("gearMsg"); if (m) m.innerHTML = ""; }, 6000);   // confirmation fades after a few seconds
   S.gearEdit = null; renderAll();
+  try { if ($("impModal").classList.contains("open")) renderLive(); } catch(e){}
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("#ccImport")){ $("impModal").classList.add("open"); renderLive(); return; }
@@ -8285,7 +8340,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796790029";
+const BUILD_VER = "1796791085";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8625,7 +8680,8 @@ drop.addEventListener("drop", e => { const f = [...e.dataTransfer.files].find(f 
 document.addEventListener("paste", e => {
   const items = [...((e.clipboardData || {}).items || [])].filter(i => i.type && i.type.startsWith("image/"));
   if (!items.length) return; e.preventDefault();
-  if ($("impModal").classList.contains("open")){ loadImage(items[0].getAsFile()); return; }
+  if ($("impModal").classList.contains("open") && !(IMPW.step === "gear" && !IMPW.only && !(IMPW.live && LIVE.stream))){ loadImage(items[0].getAsFile()); return; }
+  if ($("impModal").classList.contains("open")){ handleGearFiles(items.map(i => i.getAsFile()), null); return; }   // equipment step of a screenshot scan: the tooltip goes into the gear
   handleGearFiles(items.map(i => i.getAsFile()), null).then(() => {
     const m = $("gearMsg").textContent;
     if (/Character updated/.test(m)) toast(`✓ Character updated from your stat window: ${esc(jobOf().label)}, Lv ${S.level}`);
@@ -8726,10 +8782,12 @@ function statFromImage(src, W, H){
     const n = pv ? Object.keys(pv.values).length : 0;
     if (!pv || n < 4){ statDoubleCheck(r, null); return; }
     // a blurry name ("Tiigertiel23") that looks like a character you saved before: use the saved spelling
-    let nm = pv.name || r.res.name || "";
+    // enough read the photo way: the pixel reader's numbers from a photo are guesses, so leave them out
+    const photoOnly = n >= 8;
+    let nm = pv.name || (photoOnly ? "" : r.res.name) || "";
     try { const known = [...new Set([S.charName, ...HIST.snaps.map(x => x.name)].filter(Boolean))]; let best = null;
       for (const k of known){ const sc = simil(nm.toLowerCase(), k.toLowerCase()); if (sc >= 0.7 && (!best || sc > best.sc)) best = {k, sc}; } if (best) nm = best.k; } catch(e){}
-    const res = Object.assign({}, r.res, {values:Object.assign({}, r.res.values, pv.values), name:nm});
+    const res = Object.assign({}, r.res, {values:photoOnly ? Object.assign({}, pv.values) : Object.assign({}, r.res.values, pv.values), name:nm, job:photoOnly ? null : r.res.job});
     let dj; if (pv.job && JOBS[pv.job]) dj = {job:pv.job, conf:0.9};
     statShow(res, c, 1, dj);
     const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ' <span class="note">· read as a photo — please check every value</span>');
