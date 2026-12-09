@@ -4114,7 +4114,8 @@ function impNextGear(){
 function phoneShot(kind){
   const what = kind === "gear" ? "an item tooltip (hover the item in game)" : "your CHARACTER STAT window (with DETAIL open)";
   return `<div class="mphoto"><b>📸 Scan with your phone</b><small>Take a photo of ${what} on your computer screen, or pick a screenshot.</small>
-    <div class="mpbtns"><button type="button" class="btn go" data-mphelp="${kind}">📷 Take a photo</button>
+    ${kind === "gear" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-gearcam="1">🎥 Scan items with the camera<small>live: hover item after item, no going back and forth</small></button>` : ""}
+    <div class="mpbtns"><button type="button" class="btn ${kind === "gear" ? "" : "go"}" data-mphelp="${kind}">📷 Take a photo</button>
     <label class="btn">🖼 Choose a picture<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label></div>
     <small class="mptip">After the photo you put a box tightly around the window — that's important: only what's inside the box is read.</small></div>`;
 }
@@ -4198,6 +4199,64 @@ function shrinkCanvas(img, sx, sy, sw, sh, maxSide){
   }
   return c;
 }
+
+/* ---------- camera scanner for gear: live (reads every second) or photo-by-photo, all in one go ---------- */
+function gearCam(){
+  const ov = document.createElement("div"); ov.className = "gcam";
+  ov.innerHTML = `<video playsinline autoplay muted></video>
+    <div class="gcframe"><span>Put the item tooltip in this box</span></div>
+    <div class="gctop"><button type="button" class="btn small" data-gc="close">✕</button>
+      <div class="seg gcmode"><button type="button" class="on" data-gcm="live">⚡ Live</button><button type="button" data-gcm="photo">📸 Photos</button></div>
+      <b class="gccount">0 items</b></div>
+    <div class="gchint">Live: hover an item in game and hold the phone still — it's added by itself. Then hover the next one.</div>
+    <div class="gcstrip"></div>
+    <div class="gcbot"><button type="button" class="gcshut" data-gc="shot" aria-label="Take photo"></button><button type="button" class="btn go" data-gc="done">✓ Done</button></div>`;
+  document.body.appendChild(ov);
+  const v = ov.querySelector("video"), strip = ov.querySelector(".gcstrip"), frame = ov.querySelector(".gcframe");
+  let stream = null, mode = "live", busy = false, timer = 0, queue = [], got = new Set(), last = "";
+  const stop = () => { clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); S.gearEdit = null; renderAll(); };
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
+    .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 1100); })
+    .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "Choose a picture".`; });
+  // the part of the video under the guide box, at full camera resolution
+  const grab = () => {
+    if (!v.videoWidth) return null;
+    const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect();
+    const k = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * k) / 2, oy = (vr.height - v.videoHeight * k) / 2;   // object-fit: cover
+    const sx = Math.max(0, (fr.left - vr.left - ox) / k), sy = Math.max(0, (fr.top - vr.top - oy) / k), sw = Math.min(v.videoWidth - sx, fr.width / k), sh = Math.min(v.videoHeight - sy, fr.height / k);
+    return shrinkCanvas(v, sx, sy, sw, sh, 1400);
+  };
+  const thumb = (c, txt, cls) => { const d = document.createElement("div"); d.className = "gcth " + (cls || ""); const t = document.createElement("canvas"); t.width = 72; t.height = Math.round(72 * c.height / c.width); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height); d.appendChild(t); d.insertAdjacentHTML("beforeend", `<small>${txt}</small>`); strip.prepend(d); return d; };
+  const read = c => new Promise(res => { try { readTipCanvas(c, null, res); } catch(e){ res({ok:false}); } });
+  async function work(c, manual){
+    const th = manual ? thumb(c, "reading…", "wait") : null;
+    const r = await read(c);
+    if (r.ok && r.slot && !r.stat && !r.stars){
+      try { await nameFromIcon(r.slot); } catch(e){}
+      const g = S.gear[r.slot] || {}, key = r.slot + "|" + JSON.stringify(g.st || {}) + "|" + (g.slots || 0);
+      if (key === last && !manual) return;   // same item still in view
+      last = key; got.add(r.slot);
+      const label = `${esc(g.name || SLOTS.find(x => x[0] === r.slot)[1])}<br>${statLine(g.st || {})}`;
+      if (th){ th.className = "gcth ok"; th.querySelector("small").innerHTML = label; } else thumb(c, label, "ok");
+      ov.querySelector(".gccount").textContent = got.size + (got.size === 1 ? " item" : " items");
+      try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
+      frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 500);
+    } else if (th){ th.className = "gcth bad"; th.querySelector("small").textContent = "couldn't read — try closer / straighter"; }
+  }
+  async function tick(){
+    if (busy || !stream) return;
+    if (mode === "live" || queue.length){ busy = true; try { const c = queue.length ? queue.shift() : grab(); if (c) await work(c, !!c.__manual); } finally { busy = false; } }
+  }
+  ov.addEventListener("click", e => {
+    const b = e.target.closest("[data-gc],[data-gcm]"); if (!b) return;
+    if (b.dataset.gcm){ mode = b.dataset.gcm; ov.querySelectorAll("[data-gcm]").forEach(x => x.classList.toggle("on", x === b)); ov.classList.toggle("photo", mode === "photo");
+      ov.querySelector(".gchint").textContent = mode === "live" ? "Live: hover an item in game and hold the phone still — it's added by itself. Then hover the next one." : "Photos: hover an item, tap the round button, hover the next one, tap again… they're read in the background."; return; }
+    const a = b.dataset.gc;
+    if (a === "close" || a === "done") return stop();
+    if (a === "shot"){ const c = grab(); if (!c) return; c.__manual = true; queue.push(c); frame.classList.add("flash"); setTimeout(() => frame.classList.remove("flash"), 180); tick(); }
+  });
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-gearcam]")) gearCam(); });
 document.addEventListener("click", e => { const b = e.target.closest("[data-mphelp]"); if (b) photoHelp(b.dataset.mphelp); });
 document.addEventListener("change", e => {
   const inp = e.target.closest && e.target.closest("[data-mphoto]"); if (!inp) return;
@@ -8226,7 +8285,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796787845";
+const BUILD_VER = "1796790029";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9235,6 +9294,29 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .mpcbox i[data-c=nw]{left:-14px;top:-14px;cursor:nwse-resize}.mpcbox i[data-c=ne]{right:-14px;top:-14px;cursor:nesw-resize}.mpcbox i[data-c=sw]{left:-14px;bottom:-14px;cursor:nesw-resize}.mpcbox i[data-c=se]{right:-14px;bottom:-14px;cursor:nwse-resize}
 .mpcstage{overflow:hidden}
 .mpcbtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;justify-content:center}.mpcbtns .btn{min-height:48px;padding:10px 16px;font-size:15px}
+
+/* gear camera scanner */
+#impLive .mpcam{width:100%;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:15.5px;margin:4px 0 2px}
+#impLive .mpcam small{font-weight:500;font-size:11.5px;opacity:.85}
+.gcam{position:fixed;inset:0;z-index:2147483000;background:#000;color:#fff;overflow:hidden}
+.gcam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gcframe{position:absolute;left:5%;right:5%;top:14%;bottom:32%;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:border-color .2s}
+.gcframe span{position:absolute;top:-30px;left:0;right:0;text-align:center;font:700 13px system-ui;text-shadow:0 1px 3px #000}
+.gcframe.hit{border-color:#22c55e;box-shadow:0 0 0 9999px rgba(0,0,0,.45),0 0 24px #22c55e}
+.gcframe.flash{background:rgba(255,255,255,.35)}
+.gctop{position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:10px}
+.gctop .btn{min-height:40px;min-width:40px;background:rgba(0,0,0,.55);color:#fff;border-color:rgba(255,255,255,.4)}
+.gctop .gcmode{flex:1;background:rgba(0,0,0,.55);border-color:rgba(255,255,255,.35)}.gctop .gcmode button{color:#fff;min-height:38px}
+.gccount{background:rgba(0,0,0,.55);padding:8px 12px;border-radius:999px;font-size:13px;white-space:nowrap}
+.gchint{position:absolute;left:12px;right:12px;top:calc(68% + 8px);font:500 12.5px/1.4 system-ui;text-align:center;text-shadow:0 1px 3px #000}
+.gcstrip{position:absolute;left:0;right:0;bottom:96px;display:flex;gap:8px;overflow-x:auto;padding:0 12px}
+.gcth{flex:0 0 auto;width:92px;background:rgba(0,0,0,.7);border-radius:10px;padding:5px;border:2px solid #666;text-align:center}
+.gcth canvas{width:100%;border-radius:6px;display:block}.gcth small{display:block;font:600 10px/1.25 system-ui;margin-top:4px}
+.gcth.ok{border-color:#22c55e}.gcth.bad{border-color:#ef4444}.gcth.wait{border-color:#f5b400}
+.gcbot{position:absolute;left:0;right:0;bottom:18px;display:flex;align-items:center;justify-content:center;gap:24px}
+.gcbot .btn{min-height:50px;padding:10px 20px;font-size:16px}
+.gcshut{width:68px;height:68px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);display:none}
+.gcam.photo .gcshut{display:block}.gcshut:active{background:#fff}
 </style>
 </body>
 </html>
