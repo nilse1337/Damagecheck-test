@@ -1295,7 +1295,14 @@ body.st8 #st8bg .clouds{position:absolute;inset:0;opacity:.55;background:
   radial-gradient(38% 5% at 82% 84%,rgba(140,60,120,.5),transparent 70%)}
 body.st8 #st8bg .sky{position:absolute;left:50%;bottom:0;width:max(100%,1131px);aspect-ratio:1131/707;transform:translateX(-50%);background:url("kerning.webp?v=1") center bottom/100% auto no-repeat;
   -webkit-mask:linear-gradient(180deg,transparent 0,#000 22%);mask:linear-gradient(180deg,transparent 0,#000 22%)}
-body.st8 #st8bg .street{position:absolute;left:50%;bottom:0;width:min(1900px,max(1000px,100vw));aspect-ratio:5414/1817;transform:translateX(-50%);background:var(--street) center bottom/100% auto no-repeat;filter:brightness(.8) saturate(.9) drop-shadow(0 -8px 20px rgba(0,0,0,.6))}
+body.st8 #st8bg .street{position:absolute;left:50%;bottom:0;width:4600px;aspect-ratio:5414/1817;transform:translateX(-50%);background:var(--street) center bottom/100% auto no-repeat;filter:brightness(.8) saturate(.9) drop-shadow(0 -8px 20px rgba(0,0,0,.6))}
+@media (max-width:900px){body.st8 #st8bg .street{width:2700px}}
+body.st8 #st8bg .deco{position:absolute;inset:0}
+body.st8 #st8bg .p{position:absolute;background-image:var(--site);background-repeat:no-repeat;filter:brightness(.82) saturate(.9) drop-shadow(0 14px 16px rgba(20,0,20,.55))}
+body.st8 #st8bg .cl{position:absolute;display:block;aspect-ratio:3/1;filter:blur(6px);animation:st8drift linear infinite alternate;
+  background:radial-gradient(30% 45% at 30% 60%,rgba(var(--c),.95),transparent 70%),radial-gradient(28% 55% at 52% 45%,rgba(var(--c),.95),transparent 72%),radial-gradient(26% 42% at 72% 62%,rgba(var(--c),.9),transparent 70%),radial-gradient(48% 30% at 50% 78%,rgba(var(--c),.85),transparent 75%)}
+@keyframes st8drift{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
+@media (prefers-reduced-motion:reduce){body.st8 #st8bg .cl{animation:none}}
 body.st8 main,body.st8 header,body.st8 footer{position:relative;z-index:1}
 body.st8 main{background:none}
 body.st8 h1,body.st8 h2,body.st8 h3,body.st8 .sechead b,body.st8 .title b,body.st8 .tile .v{font-family:Bungee,Nunito,sans-serif!important;font-weight:400;letter-spacing:.02em}
@@ -7084,13 +7091,35 @@ document.addEventListener("click", ev => {
   }
   // style 8: Kerning City at dusk — Niels's skyline picture at the very bottom, its sky running up the page; the Kerning street (maplestory.io) in front
   let kro = null, kraf = 0;
+  const SITE = MSIO + "103010000/render/plain";   // Kerning City Construction Site: floating brick islands
+  const KPIECES = {hoof:[3472,0,1068,580], mart:[2888,396,796,792]};
+  function kpiece(k, sc, side, x, y){ const [px,py,w,h] = KPIECES[k]; return `<i class="p" style="${side}:${x}px;top:${y}px;width:${w}px;height:${h}px;background-position:-${px}px -${py}px;transform:scale(${sc});transform-origin:${side} top"></i>`; }
+  function kerningLayout(el){
+    el.style.height = "0px"; const H = Math.max(document.documentElement.scrollHeight, innerHeight); el.style.height = H + "px";
+    let html = "", r = 7;
+    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    // clouds: thick near the top of the page, thinning out further down
+    const top = Math.min(H * .7, 2600);
+    for (let i = 0; i < 26; i++){
+      const y = Math.pow(rnd(), 1.6) * top, w = 220 + rnd() * 420, x = rnd() * 100, hue = rnd();
+      const col = hue < .45 ? "255,196,160" : hue < .75 ? "236,150,150" : "150,80,140";
+      html += `<b class="cl" style="left:calc(${x.toFixed(1)}% - ${(w / 2) | 0}px);top:${y | 0}px;width:${w | 0}px;--c:${col};opacity:${(.35 + rnd() * .45).toFixed(2)};animation-duration:${(60 + rnd() * 80) | 0}s;animation-delay:-${(rnd() * 60) | 0}s"></b>`;
+    }
+    // now and then a floating brick island from the construction site, on alternating sides
+    const narrow = innerWidth < 900;
+    for (let k = 0, y = 420; y < H - 900; k++, y += 950 + ((rnd() * 350) | 0)){
+      const side = k % 2 ? "right" : "left", which = k % 2 ? "hoof" : "mart";
+      html += kpiece(which, narrow ? .22 : .42, side, (narrow ? -30 : 4 + rnd() * 40) | 0, y);
+    }
+    el.querySelector(".deco").innerHTML = html;
+  }
   function kerning(on){
     let el = document.getElementById("st8bg");
     if (on && !el){
-      el = document.createElement("div"); el.id = "st8bg"; el.innerHTML = '<div class="clouds"></div><div class="sky"></div><div class="street"></div>';
-      el.style.setProperty("--street", `url("${MSIO}103000000/render/plain")`);
+      el = document.createElement("div"); el.id = "st8bg"; el.innerHTML = '<div class="clouds"></div><div class="deco"></div><div class="sky"></div><div class="street"></div>';
+      el.style.setProperty("--street", `url("${MSIO}103000000/render/plain")`); el.style.setProperty("--site", `url("${SITE}")`);
       document.body.prepend(el);
-      const re = () => { cancelAnimationFrame(kraf); kraf = requestAnimationFrame(() => { el.style.height = "0px"; el.style.height = Math.max(document.documentElement.scrollHeight, innerHeight) + "px"; }); };
+      const re = () => { cancelAnimationFrame(kraf); kraf = requestAnimationFrame(() => kerningLayout(el)); };
       kro = new ResizeObserver(re); kro.observe(document.body); re();
     } else if (!on && el){ if (kro) kro.disconnect(); kro = null; el.remove(); }
   }
@@ -9416,7 +9445,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796858426";
+const BUILD_VER = "1796858829";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
