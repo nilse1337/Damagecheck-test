@@ -1309,6 +1309,7 @@ body.st8 main{background:none}
 body.st8 h1,body.st8 h2,body.st8 h3,body.st8 .sechead b,body.st8 .title b,body.st8 .tile .v{font-family:Bungee,Nunito,sans-serif!important;font-weight:400;letter-spacing:.02em}
 body.st8 header{background:linear-gradient(180deg,rgba(26,14,30,.96),rgba(36,18,40,.94));border-bottom:2px solid #ff8a4a;box-shadow:0 2px 14px rgba(255,120,80,.25)}
 body.st8 .sechead{background:none!important}
+body.st8 .sechead,body.st8 .sechead *{text-shadow:0 1px 2px #1a0a1e,0 0 8px rgba(26,10,30,.9)}
 body.st8 .sechead b{color:#ffd9a8;text-shadow:0 2px 0 #3a1430,0 0 14px rgba(255,140,90,.45)}
 body.st8 .panel,body.st8 .tile,body.st8 .hrow,body.st8 .gcard,body.st8 .tablewrap,body.st8 .fpanel,body.st8 .modal .panel{background:linear-gradient(180deg,rgba(255,150,100,.08),transparent 20px),rgba(28,16,32,.88);border:1px solid #6e3d5e!important;border-top:3px solid #ff8a4a!important;box-shadow:0 8px 22px rgba(10,0,15,.5)!important}
 body.st8 .btn{background:linear-gradient(180deg,#4a2a4c,#33193a);border:1px solid #7a4670;color:#fbeee6;font-weight:700}
@@ -7106,7 +7107,7 @@ document.addEventListener("click", ev => {
     for (let i = 0; i < 34; i++){
       const y = Math.pow(rnd(), 1.6) * top, w = 140 + rnd() * 320, x = rnd() * 100, hue = rnd();
       const col = hue < .45 ? "255,206,172" : hue < .75 ? "240,160,150" : "160,90,150";
-      html += `<b class="cl" style="left:calc(${x.toFixed(1)}% - ${(w / 2) | 0}px);top:${y | 0}px;width:${w | 0}px;--c:${col};opacity:${(.55 + rnd() * .4).toFixed(2)};animation-duration:${(60 + rnd() * 80) | 0}s;animation-delay:-${(rnd() * 60) | 0}s"></b>`;
+      html += `<b class="cl" style="left:calc(${x.toFixed(1)}% - ${(w / 2) | 0}px);top:${y | 0}px;width:${w | 0}px;--c:${col};opacity:${(.4 + rnd() * .4).toFixed(2)};animation-duration:${(60 + rnd() * 80) | 0}s;animation-delay:-${(rnd() * 60) | 0}s"></b>`;
     }
     // now and then a floating brick island from the construction site, on alternating sides
     const narrow = innerWidth < 900;
@@ -9448,7 +9449,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796858932";
+const BUILD_VER = "1796858992";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
