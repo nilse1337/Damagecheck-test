@@ -4508,7 +4508,7 @@ function renderLive(){
 }
 /* update only the stats or only the gear, with the same import window */
 function openUpdate(what){
-  IMPW.only = what; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null;
+  IMPW.only = what; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null;
   if (what === "gear"){ IMPW.live = true; IMPW.step = "gear"; if (LIVE.stream){ impNextGear(); } }
   else { IMPW.step = "stat"; IMPW.noob = null; IMPW.gearStash = null; if (LIVE.stream){ liveStart("stat"); } else IMPW.live = false; }
   $("impModal").classList.add("open"); try { renderLive(); } catch(e){}
@@ -5104,7 +5104,7 @@ function renderImp(){
   const badge = TESS.state === "ready" ? `<span class="tbadge ok" title="Text is read with Tesseract${TESS.mode === 'page' ? ' (on the page)' : ''}">🔬 Precise scanner on</span>`
     : TESS.state === "fail" ? `<span class="tbadge bad" title="${esc(TESS.err)}">⚠ Precise scanner couldn't start — basic reader</span>` : `<span class="tbadge">⏳ Loading precise scanner…</span>`;
   set("impSteps", badge + (IMPW.only === "gear" ? chip("1 · Equipment", 3, 3) + chip("2 · All set", 5, 5) : IMPW.only === "stat" ? chip("1 · Stats", 0, 1) + chip("2 · Character", 2, 2) + chip("3 · All set", 5, 5)
-    : chip("1 · Stats", 0, 1) + chip("2 · Character", 2, 2) + chip("3 · Equipment", 3, 3) + chip("4 · Build", 4, 4) + chip("5 · All set", 5, 5)));
+    : chip("1 · Stats", 0, 1) + chip(IMPW.crUsed ? "2 · Picture from ClassicRank" : "2 · Character", 2, 2) + chip("3 · Equipment", 3, 3) + chip("4 · Build", 4, 4) + chip("5 · All set", 5, 5)));
   ["impIntro","drop"].forEach(i => show(i, false)); show("impApply", false); show("impNext", st === "check");
   show("impResult", st === "check");
   im.className = ""; im.style.display = st === "stat" || st === "check" || st === "cinfo" || st === "cinfocheck" || (shotFull && st === "gear") ? "" : "none";
@@ -6631,13 +6631,19 @@ function effectiveGoal(R){
   return {goal:want, note:""};
 }
 function usefulColumn(R){
-  const onSet = S.gearView === "set", eg = effectiveGoal(R), keep = S.usefulGoal;
-  S.usefulGoal = eg.goal; let L; try { L = onSet ? usefulOnSet(R) : usefulList(R); } finally { S.usefulGoal = keep; }
-  return usefulColumn0(R, L, eg.goal, onSet);
+  // the upgrades don't depend on one monster: they're ranked against a plain target at your level (no defense, no avoid,
+  // no element, endless HP) so there is always something that adds to the goal you picked — even when you already
+  // 1-hit everything with 100% hit
+  const m0 = R.mob, dummy = Object.assign({}, m0, {name:"", level:S.level, avoid:0, pdef:0, mdef:0, hp:1e12, accMin:0, el:{}});
+  const R2 = Object.assign({}, R, {mob:dummy, base:valueWith({}, R.model, dummy)});
+  const onSet = S.gearView === "set", goal = S.usefulGoal || "damage";
+  let L = [];
+  try { L = onSet ? usefulOnSet(R2) : usefulList(R2); } catch(e){ console.error(e); return `<div class="empty">Something went wrong working out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
+  return usefulColumn0(R2, L, goal, onSet);
 }
 function usefulColumn0(R, L, goal, onSet){
   if (!L.length && onSet) return `<div class="empty">Nothing beats the best possible set for this goal — try another goal or scroll % above.</div>`;
-  if (!L.length) return `<div class="empty">${(S.usefulGrade === 0) ? "Without scrolls no item beats what you wear now. Pick a scroll % above to see what scrolling adds." : "Nothing found that adds damage right now."}</div>`;
+  if (!L.length) return `<div class="empty">${(S.usefulGrade === 0) ? "Without scrolls no item beats what you wear now. Pick a scroll % above to see what scrolling adds." : goal === "crit" ? "No item or scroll you can use adds Crit right now — Crit mostly comes from gloves and earrings for other classes." : "Nothing left to add for this goal with the items and scrolls you can use at your level."}</div>`;
   const max = Math.max(...L.map(x => x.g));
   return L.map((x, i) => {
     const title = x.kind === "scroll" ? `Scroll your ${meowName(x.name, esc(x.name))}` : x.rebuy ? `Buy a new ${meowName(x.name, esc(x.name))}` : meowName(x.name, esc(x.name));
@@ -6729,9 +6735,9 @@ function renderSets0(){
   $("colSetHead").innerHTML = colHead("Best possible set", "best item per slot for your level and build, all slots free, with the scrolls you pick", R.withScrolls.pct, R.withScrolls.ko, R.base.ko, "set");
   const ug = S.usefulGrade === undefined ? 60 : S.usefulGrade;
   const segs = (attr, opts, cur, tipf) => `<div class="seg">${opts.map(([v, l]) => `<button data-${attr}="${v}" class="${cur === v ? 'on' : ''}"${tipf ? ` data-tip="${esc(tipf(v))}"` : ''}>${l}</button>`).join("")}</div>`;
-  $("colScrHead").innerHTML = `<div class="colhead uhead"><div><h3>Most useful upgrades</h3><div class="note">${S.gearView === "set" ? '<b style="color:var(--accent)">on top of the Best possible set</b> · ' : ''}vs <b>${esc(R.mob.name)}</b>${R.base.hitP != null && R.base.hitP < 0.05 ? ` · <b style="color:var(--bad)">you can't hit it yet (${(R.base.hitP*100).toFixed(R.base.hitP > 0 ? 1 : 0)}%)</b>` : R.base.hitP != null && R.base.hitP < 0.999 ? ` · you hit it ${(R.base.hitP*100).toFixed(0)}%` : ''} <button type="button" class="pickmob" data-pickmob="1" title="Pick another monster for these upgrades">🎯 Select a different monster</button></div>
+  $("colScrHead").innerHTML = `<div class="colhead uhead"><div><h3>Most useful upgrades</h3><div class="note">${S.gearView === "set" ? '<b style="color:var(--accent)">on top of the Best possible set</b> · ' : ''}for the goal you pick — keeps going as far as you want</div>
     <div class="utool">
-      <div class="uopt" id="goalRow"><span class="ulbl">Goal</span>${segs("ugoal", GOALS.map(([k, l]) => [k, goalLabel(k, l) + (k === adviceGoal(R) ? '<span class="gadv">Advice</span>' : '')]), (LAST_EG = {R, eg:effectiveGoal(R)}).eg.goal, goalTip)}</div>
+      <div class="uopt" id="goalRow"><span class="ulbl">Goal</span>${segs("ugoal", GOALS.map(([k, l]) => [k, goalLabel(k, l) + (k === adviceGoal(R) ? '<span class="gadv">Advice</span>' : '')]), (LAST_EG = {R, eg:{goal:S.usefulGoal || "damage"}}).eg.goal, goalTip)}</div>
       <div class="uopt"><span class="ulbl">Scrolls</span>${segs("ugrade", [[0,"None"],[100,"100%"],[60,"60%"],[10,"10%"]], ug, g => g ? `Count ${g}% scrolls, as if every one works` : 'Leave scrolls out')}</div>
       <div class="uopt"><span class="ulbl">New items</span>${segs("unew", [[1,"Yes"],[0,"No"]], S.usefulNew === false ? 0 : 1)}</div>
     </div>
@@ -6749,7 +6755,7 @@ document.addEventListener("click", ev => {
   const ugo = ev.target.closest("[data-ugoal]"); if (ugo){
     const k = ugo.dataset.ugoal, keep = S.usefulGoal; S.usefulGoal = k;
     const eg = LAST_EG ? effectiveGoal(LAST_EG.R) : {goal:k};
-    if (eg.goal !== k){ S.usefulGoal = keep; goalBlocked(k, LAST_EG.R); return; }   // this goal can't help against this monster
+
     renderAll(); return; }
   const ugb = ev.target.closest("[data-ugrade]"); if (ugb){ S.usefulGrade = +ugb.dataset.ugrade; renderAll(); return; }
   const gd = ev.target.closest("[data-gender]"); if (gd){ S.gender = gd.dataset.gender; renderAll(); return; }
@@ -6828,7 +6834,7 @@ function renderKillGoals(){
     <div class="note" style="margin-top:8px">Extra stats on top of your current gear (one stat on its own). "Every time" uses your lowest damage roll, so the kill is guaranteed${magic ? '' : ' when you hit'}.</div>`;
 }
 document.addEventListener("change", ev => { if (ev.target.id === "killMob"){ S.selectedId = ev.target.value; renderAll(); } });
-window.__mf = {histSnapshot, renderHistory, findCharInfo, charInfoPic, readCharInfo, mergeStat, tessStat, tessStart, tessTip, tessText, TESS, scanEquipWin, findEquipWin, LIVE, IMPW, trimTip, fitPenalty, IMGS, loadIconFeat, nameFromIcon, itemIconIdF: itemIconId, tipBest: typeof tipBest === "function" ? tipBest : null, gearFromTip: typeof gearFromTip === "function" ? gearFromTip : null, setJob, renderAll, JOBS, applyStatValues, itemIconId, iconFeat, featDist, findTooltip, readTipCanvas, computeSets, getS:()=>S, syncStatsToGear, gearSums, ITEMS, SCROLLS, gearModel, valueWith, evalLoadout};
+window.__mf = {computeSets, usefulColumn, usefulList, setJob, histSnapshot, renderHistory, findCharInfo, charInfoPic, readCharInfo, mergeStat, tessStat, tessStart, tessTip, tessText, TESS, scanEquipWin, findEquipWin, LIVE, IMPW, trimTip, fitPenalty, IMGS, loadIconFeat, nameFromIcon, itemIconIdF: itemIconId, tipBest: typeof tipBest === "function" ? tipBest : null, gearFromTip: typeof gearFromTip === "function" ? gearFromTip : null, setJob, renderAll, JOBS, applyStatValues, itemIconId, iconFeat, featDist, findTooltip, readTipCanvas, computeSets, getS:()=>S, syncStatsToGear, gearSums, ITEMS, SCROLLS, gearModel, valueWith, evalLoadout};
 
 /* slow hover tooltips: [data-tip] shows after a short hover, fades out when you leave */
 (() => {
@@ -9246,7 +9252,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796851187";
+const BUILD_VER = "1796852868";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10003,7 +10009,13 @@ document.querySelectorAll("body > header .logo, body > header .title").forEach(e
   const go = () => { location.href = location.pathname + location.search; };
   el.addEventListener("click", go); el.addEventListener("keydown", e => { if (e.key === "Enter") go(); }); });
 $("impNext").onclick = () => { if (!impReady()) return; applyImpFields(); if (IMPW.live && LIVE.stream){ impCinfo(); return; } if (IMPW.only === "stat"){ IMPW.step = "done"; LIVE.mode = "idle"; renderAll(); renderLive(); return; }
-  if (!IMPW.only){ IMPW.step = "cinfo"; IMPW.cinfo = null; $("impResult").style.display = "none"; renderAll(); renderLive(); return; }   // screenshots / phone: the character info next
+  if (!IMPW.only){   // screenshots / phone: your picture next — from ClassicRank when it has you (then that step is skipped)
+    const nx = $("impNext"); nx.disabled = true; const t0 = nx.textContent; nx.textContent = "Looking you up on ClassicRank…";
+    crAvatar(S.charName).then(pic => {
+      nx.disabled = false; nx.textContent = t0;
+      if (pic){ applyCinfo({pic, level:S.level, job:S.char.job, fame:S.fame, name:S.charName}); IMPW.crUsed = true; $("impResult").style.display = "none"; impNextGear(); return; }
+      IMPW.step = "cinfo"; IMPW.cinfo = null; $("impResult").style.display = "none"; renderAll(); renderLive(); });
+    return; }
   impNextGear(); };
 function toast(html){ const t = $("toast"); t.innerHTML = html; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), 4000); }
 
