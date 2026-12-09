@@ -5108,7 +5108,7 @@ function renderImp(){
     im.className = "implive"; im.style.display = "";
     const phone = matchMedia("(max-width:900px)").matches;
     im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Easiest: share your Maple screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`
-      + (shotFull && !IMPW.only && typeof openRemote === "function" ? `<div class="remopt"><span class="scico">📱</span><span class="sctxt"><b>Or scan everything with your phone</b><small>Scan with your phone's camera, check it there — the result comes back to this computer.</small></span><button class="btn small" data-remotescan="1">Scan with your phone</button></div>` : "");
+      + (shotFull && !IMPW.only && typeof openRemote === "function" ? `<div class="remopt"><span class="scico">📱</span><span class="sctxt"><b>Or scan everything with your phone <span class="betatag">béta</span></b><small>Scan with your phone's camera, check it there — the result comes back to this computer. Still in testing: not everything is read well yet, so check every value.</small></span><button class="btn small" data-remotescan="1">Scan with your phone</button></div>` : "");
     ["impIntro","drop"].forEach(i => show(i, !phone)); show("impApply", !shotFull); show("impNext", shotFull);
     ["impSumStat","impSumGear","impGear","impBuild","impSumBuild","impDone"].forEach(i => set(i, ""));
     set("impSteps", shotFull ? `<span class="cur">1 · Stats</span><span>2 · Character</span><span>3 · Equipment</span><span>4 · Build</span><span>5 · All set</span>` : "");
@@ -8422,7 +8422,7 @@ function openRemote(){
   const box = $("syncBody"); $("syncModal").classList.add("open");
   { const t = $("syncTitle"); if (t) t.textContent = "📱 Scan with your phone"; }
   box.innerHTML = `<div class="qrwrap">${qrSvg(url)}</div>
-    <ol class="syncsteps"><li>Point your phone's camera at the code and open the link.</li><li>Do the whole scan on your phone: stats, character, equipment and build — and check everything there.</li><li>When you press <b>Apply</b> on your phone, the result appears here by itself.</li></ol>
+    <p class="note betanote"><span class="betatag">béta</span> Scanning with your phone is still being tested — not everything is read well yet. Check every value on your phone before you press Apply.</p><ol class="syncsteps"><li>Point your phone's camera at the code and open the link.</li><li>Do the whole scan on your phone: stats, character, equipment and build — and check everything there.</li><li>When you press <b>Apply</b> on your phone, the result appears here by itself.</li></ol>
     <div class="remwait"><span class="livedot"></span> <span id="remState">Waiting for your phone…</span></div>
     <p class="note">Only data comes back (no pictures). It goes through ntfy.sh, a free relay, encrypted with a key that is only inside this code — the relay can't read it.</p>
     <div class="syncact"><button class="btn small" id="remCopy">🔗 Copy link instead</button><button class="btn small" data-close="syncModal">Close</button></div>`;
@@ -9317,7 +9317,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796854680";
+const BUILD_VER = "1796854714";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10503,6 +10503,7 @@ html.camopen,html.camopen body{overflow:hidden!important;overscroll-behavior:non
 main.page{min-height:calc(100vh - 230px);align-content:start}
 .gtool2{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:stretch}.gtool2>.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;line-height:1.2;white-space:normal;text-align:center;min-width:0}
 .impgrid input.off{opacity:.45}
+.betatag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#f59e0b;color:#1b1203;font:800 10.5px/1.6 system-ui;letter-spacing:.04em;vertical-align:2px}.betanote{padding:8px 10px;border-radius:10px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.08)}
 .pzdots{display:inline-flex;gap:3px;vertical-align:middle;font-style:normal}.pzdots b{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.3;animation:pzd 1s infinite}.pzdots b:nth-child(2){animation-delay:.2s}.pzdots b:nth-child(3){animation-delay:.4s}@keyframes pzd{40%{opacity:1}}
 .sets3.pick-none #scrColP,.sets3.pick-none #setCol,.sets3.pick-useful #setCol,.sets3.pick-set #scrColP,.sets3:not(.pick-none) #gearPick{display:none!important}
 @media (min-width:1181px){.sets3.pick-none,.sets3.pick-useful,.sets3.pick-set,.sets3.pick-none.setclosed,.sets3.pick-useful.setclosed,.sets3.pick-set.setclosed{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}}
