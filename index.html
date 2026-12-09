@@ -4505,101 +4505,152 @@ function gearCam(){
   const ov = document.createElement("div"); ov.className = "gcam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
     <div class="gcframe"><span>Put the item tooltip in this box</span></div>
-    <div class="gctop"><button type="button" class="btn small" data-gc="close">✕</button>
+    <div class="gctop"><button type="button" class="btn small" data-gc="close" aria-label="Close">✕</button>
       <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
     <div class="gchint">Hover an item in game and hold the phone still — it's added by itself. Or tap the round button to take a photo of it.</div>
     <div class="gcstrip"></div>
-    <div class="gcbot"><button type="button" class="gcshut on" data-gc="shot" aria-label="Take photo"></button><button type="button" class="btn go" data-gc="done">✓ Done</button></div>`;
+    <div class="gcbot"><button type="button" class="gcshut on" data-gc="shot" aria-label="Take photo"></button><button type="button" class="btn go" data-gc="check">✓ Check items</button></div>
+    <div class="gcrev" hidden></div>`;
   document.body.appendChild(ov);
-  const v = ov.querySelector("video"), strip = ov.querySelector(".gcstrip"), frame = ov.querySelector(".gcframe");
-  let stream = null, mode = "live", busy = false, timer = 0, queue = [], got = new Set(), last = "", votes = {};
-  const stop = (fly) => {
-    clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop());
-    // Done: every scanned item flies from its card to its place in the EQUIPMENT INVENTORY window
-    const cards = fly ? [...strip.querySelectorAll(".gcth.ok[data-slot]")].map(el => { const ic = el.querySelector(".gcico"), cv = el.querySelector("canvas");
-      return {slot:el.dataset.slot, r:(ic || cv).getBoundingClientRect(), src:ic ? ic.src : cv.toDataURL()}; }) : [];
-    ov.remove(); S.gearEdit = null; renderAll();
-    try { if ($("impModal").classList.contains("open")) renderLive(); } catch(e){}
-    if (!cards.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const eq = document.querySelector("#impGear .impeq"); if (!eq) return;
-    eq.scrollIntoView({block:"center"});
-    requestAnimationFrame(() => cards.reverse().forEach((c, i) => {
-      const cell = eq.querySelector(`[data-gslot="${c.slot === "overall" ? "top" : c.slot}"]`) || eq.querySelector(`[data-gslot="${c.slot}"]`); if (!cell) return;
-      const t = cell.getBoundingClientRect(); cell.classList.add("flyhide");
-      const im = document.createElement("img"); im.className = "gcfly"; im.src = c.src; im.referrerPolicy = "no-referrer";
-      const sz = Math.max(36, Math.min(64, c.r.width)); Object.assign(im.style, {left:(c.r.left + c.r.width / 2 - sz / 2) + "px", top:(c.r.top + c.r.height / 2 - sz / 2) + "px", width:sz + "px", height:sz + "px"});
-      document.body.appendChild(im);
-      const dx = t.left + t.width / 2 - (c.r.left + c.r.width / 2), dy = t.top + t.height / 2 - (c.r.top + c.r.height / 2), k = Math.min(t.width, t.height) * 0.78 / sz;
-      const a = im.animate([{transform:"translate(0,0) scale(1) rotate(0)", opacity:1},
-        {transform:`translate(${dx * 0.55}px,${dy * 0.55 - 70}px) scale(${(1 + k) / 2 * 1.25}) rotate(${i % 2 ? 12 : -12}deg)`, opacity:1, offset:0.55},
-        {transform:`translate(${dx}px,${dy}px) scale(${k}) rotate(0)`, opacity:1}], {duration:820, delay:120 + i * 110, easing:"cubic-bezier(.45,.05,.3,1)", fill:"forwards"});
-      a.onfinish = () => { im.remove(); cell.classList.remove("flyhide"); cell.classList.add("land"); setTimeout(() => cell.classList.remove("land"), 600); };
-    }));
-  };
+  const v = ov.querySelector("video"), strip = ov.querySelector(".gcstrip"), frame = ov.querySelector(".gcframe"), rev = ov.querySelector(".gcrev");
+  // what this scan found, per slot — nothing is saved until you check the items at the end
+  const found = {};   // slot → {g, pic (data URL of the photo), rank, reads:[st…]}
+  let stream = null, busy = false, timer = 0, queue = [], last = "", paused = false;
+  const slotName = k => (SLOTS.find(x => x[0] === k) || [k, k])[1];
+  const icon = g => { const id = g.name && itemIconId(g.name); return id ? `https://cdn.meowdb.com/icons/${id}.png` : ""; };
+  const count = () => { const n = Object.keys(found).length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " item" : " items"); };
+  const close = () => { clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); };
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 1100); })
-    .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "Choose a picture".`; });
-  // the part of the video under the guide box, at full camera resolution
-  const grab = () => {
+    .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "From gallery".`; });
+  const grab = () => {   // the part of the video under the guide box
     if (!v.videoWidth) return null;
     const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect();
     const k = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * k) / 2, oy = (vr.height - v.videoHeight * k) / 2;   // object-fit: cover
     const sx = Math.max(0, (fr.left - vr.left - ox) / k), sy = Math.max(0, (fr.top - vr.top - oy) / k), sw = Math.min(v.videoWidth - sx, fr.width / k), sh = Math.min(v.videoHeight - sy, fr.height / k);
     return shrinkCanvas(v, sx, sy, sw, sh, 1400);
   };
-  const thumb = (c, txt, cls) => { const d = document.createElement("div"); d.className = "gcth " + (cls || ""); const t = document.createElement("canvas"); t.width = 72; t.height = Math.round(72 * c.height / c.width); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height); d.appendChild(t); d.insertAdjacentHTML("beforeend", `<small>${txt}</small>`); strip.prepend(d); return d; };
-  // a camera picture: first the photo reader (text only, Tesseract); if it finds an equipment tooltip its words decide,
-  // otherwise the normal tooltip reader has a go
+  const thumb = (c, cls) => { const d = document.createElement("div"); d.className = "gcth " + (cls || ""); const t = document.createElement("canvas"); t.width = 72; t.height = Math.round(72 * c.height / c.width); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height); d.appendChild(t);
+    d.insertAdjacentHTML("beforeend", `<small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`); strip.prepend(d); return d; };
+  // read one picture → a candidate item, WITHOUT touching your saved gear
   const read = async c => {
     let tv = null; try { if (TESS.state !== "ready") await tessStart(); tv = await photoTip(c); } catch(e){}
-    // the item list decides: name, type, requirements and stats together
-    const pi = photoItem(tv);
-    if (pi){ const prev = S.gear[SUB_TO_SLOT(pi.g.sub)];
-      // the same item seen again: keep the stats you already fixed by hand
-      if (prev && prev.name === pi.g.name && prev.edited) return {ok:true, slot:SUB_TO_SLOT(pi.g.sub), g:prev, same:true};
-      const slot = placeGear(pi.g, null); IMGS[slot] = {src:snapshot(c), t:Date.now()}; saveImgs(); save(); return {ok:true, slot, g:pi.g}; }
-    return new Promise(res => { try { if (tv && tv.values.type && TYPE_TO_SUB[tv.values.type] !== undefined) readTipCanvas0(c, null, res, true, tv); else readTipCanvas(c, null, res); } catch(e){ res({ok:false}); } });
+    const pi = photoItem(tv);   // the item list decides: name, type, requirements and stats together
+    if (pi) return {ok:true, slot:SUB_TO_SLOT(pi.g.sub), g:pi.g, sure:pi.sure};
+    // otherwise the screenshot reader, on a copy: whatever it writes into your gear is put back right after
+    const keepG = JSON.parse(JSON.stringify(S.gear || {})), keepI = Object.assign({}, IMGS);
+    const r = await new Promise(res => { try { if (tv && tv.values.type && TYPE_TO_SUB[tv.values.type] !== undefined) readTipCanvas0(c, null, res, true, tv); else readTipCanvas(c, null, res); } catch(e){ res({ok:false}); } });
+    const g = r.ok && r.slot && S.gear[r.slot] ? JSON.parse(JSON.stringify(S.gear[r.slot])) : null;
+    S.gear = keepG; Object.keys(IMGS).forEach(k => { if (!(k in keepI)) delete IMGS[k]; }); Object.assign(IMGS, keepI);
+    return g && !r.stat && !r.stars ? {ok:true, slot:r.slot, g, sure:!!g.nameSure, weak:true} : {ok:false};
   };
+  // how sure a read is: a named item beats a guess; all stats caught beats "standard stats filled in"
+  const rankOf = r => (r.sure ? 4 : r.g.name ? 2 : 0) + (r.g.unsure ? 0 : 1) - (r.weak ? 1 : 0);
+  const label = g => { const exl = EXSTATS.filter(([q]) => g.ex && g.ex[q]).map(([q, l]) => `${l} +${g.ex[q]}`).join(" · "), ic = icon(g);
+    return `${ic ? `<img class="gcico" src="${ic}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ''}<b>${esc(g.name || "Unknown " + slotName(SUB_TO_SLOT(g.sub)).toLowerCase())}</b>${[statLine(g.st || {}), exl].filter(Boolean).join(" · ") || 'no stats'}${g.unsure ? '<i class="gcwarn">⚠ stats not quite caught</i>' : ''}`; };
   async function work(c, manual){
-    const th = manual ? thumb(c, "reading…", "wait") : null;
+    const th = manual ? thumb(c, "wait") : null; if (th) th.querySelector("small").textContent = "reading…";
     const r = await read(c);
-    if (r.ok && r.slot && !r.stat && !r.stars){
-      try { await nameFromIcon(r.slot); } catch(e){}
-      // the same item read several times (live keeps reading while you hold still): every stat goes by majority, so one
-      // blurry read (a 4 seen as a 3) doesn't win
-      { const g0 = S.gear[r.slot]; if (g0){ const h = votes[r.slot] && votes[r.slot].name === (g0.name || "") ? votes[r.slot] : (votes[r.slot] = {name:g0.name || "", reads:[]});
-          h.reads.push(Object.assign({}, g0.st || {})); if (h.reads.length > 7) h.reads.shift();
-          if (h.reads.length >= 2){ const keys = new Set(h.reads.flatMap(o => Object.keys(o))), st = {};
-            for (const q of keys){ const cnt = {}; h.reads.forEach((o, i) => { const v = o[q]; if (v !== undefined) cnt[v] = (cnt[v] || 0) + 1 + i * 0.01; });   // a tie: the newest read
-              const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; const seen = h.reads.filter(o => o[q] !== undefined).length;
-              if (top && seen * 2 >= h.reads.length) st[q] = +top[0]; }
-            g0.st = st; save(); } } }
-      const g = S.gear[r.slot] || {}, key = r.slot + "|" + JSON.stringify(g.st || {}) + "|" + (g.slots || 0);
-      if (key === last && !manual) return;   // same item still in view
-      last = key; got.add(r.slot);
-      const id = g.name && itemIconId(g.name);
-      const exl = EXSTATS.filter(([q]) => g.ex && g.ex[q]).map(([q, l]) => `${l} +${g.ex[q]}`).join(" · ");
-      const label = `${id ? `<img class="gcico" src="https://cdn.meowdb.com/icons/${id}.png" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ''}<b>${esc(g.name || SLOTS.find(x => x[0] === r.slot)[1])}</b>${[statLine(g.st || {}), exl].filter(Boolean).join(" · ") || 'no stats'}${g.unsure ? '<i class="gcwarn">⚠ stats not quite caught — check after</i>' : ''}`;
-      const old = strip.querySelector(`.gcth[data-slot="${r.slot}"]`); if (old && old !== th) old.remove();   // the same slot read again: replace it
-      const el = th || thumb(c, "", "ok"); el.className = "gcth ok"; el.dataset.slot = r.slot; el.querySelector("small").innerHTML = label; strip.prepend(el);
-      ov.querySelector(".gccount").textContent = got.size + (got.size === 1 ? " item" : " items");
-      try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
-      frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 500);
-    } else if (th){ th.className = "gcth bad"; th.querySelector("small").textContent = "couldn't read — try closer / straighter"; }
+    if (!r.ok){ if (th){ th.className = "gcth bad"; th.querySelector("small").textContent = "couldn't read — try closer / straighter"; } return; }
+    const slot = r.slot, f = found[slot], rk = rankOf(r);
+    if (f && f.g.name && r.g.name !== f.g.name && rk < f.rank){   // a worse read of another item never replaces a good one
+      if (th){ th.className = "gcth bad"; th.querySelector("small").innerHTML = `kept your <b>${esc(f.g.name)}</b> — this read wasn't clear`; setTimeout(() => th.remove(), 3500); }
+      return; }
+    // the same item read again (live keeps reading while you hold still): every stat goes by majority
+    let g = r.g;
+    if (f && f.g.name === g.name){
+      f.reads.push(Object.assign({}, g.st)); if (f.reads.length > 7) f.reads.shift();
+      const keys = new Set(f.reads.flatMap(o => Object.keys(o))), st = {};
+      for (const q of keys){ const cnt = {}; f.reads.forEach((o, i) => { if (o[q] !== undefined) cnt[o[q]] = (cnt[o[q]] || 0) + 1 + i * 0.01; });
+        const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (top && f.reads.filter(o => o[q] !== undefined).length * 2 >= f.reads.length) st[q] = +top[0]; }
+      g = Object.assign({}, g, {st}); if (!r.g.unsure) delete g.unsure; else if (!f.g.unsure) delete g.unsure;
+    }
+    const key = slot + "|" + g.name + "|" + JSON.stringify(g.st);
+    if (key === last && !manual && f) return;   // same item still in view
+    last = key;
+    found[slot] = {g, pic:snapshot(c), rank:Math.max(rk, f && f.g.name === g.name ? f.rank : -9), reads:f && f.g.name === g.name ? f.reads : [Object.assign({}, g.st)]};
+    const old = strip.querySelector(`.gcth[data-slot="${slot}"]`); if (old && old !== th) old.remove();
+    const el = th || thumb(c, "ok"); el.className = "gcth ok"; el.dataset.slot = slot; el.querySelector("small").innerHTML = label(g); strip.prepend(el);
+    count(); try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
+    frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 500);
   }
   async function tick(){
-    if (busy || !stream) return;
-    { busy = true; try { const c = queue.length ? queue.shift() : grab(); if (c) await work(c, !!c.__manual); } finally { busy = false; } }
+    if (busy || paused || !stream) return;
+    busy = true; try { const c = queue.length ? queue.shift() : grab(); if (c) await work(c, !!c.__manual); } finally { busy = false; }
   }
+  // the check at the end: every item with its stats, editable right here, then they go into your equipment
+  const statRow = (slot, g) => { const it = ITEMS.find(i => i.name === g.name), keys = [...GSTATS, ...EXSTATS].filter(([k]) => (g.st && g.st[k]) || (g.ex && g.ex[k]) || (it && it.st[k]));
+    return keys.map(([k, l]) => `<label><span>${l}</span><input type="number" inputmode="numeric" data-rv="${slot}|${k}" value="${(g.st && g.st[k]) || (g.ex && g.ex[k]) || ''}"></label>`).join("")
+      + `<label><span>Slots left</span><input type="number" inputmode="numeric" data-rv="${slot}|slots" value="${g.slots || 0}"></label>`; };
+  const showReview = () => {
+    paused = true; ov.classList.add("reviewing");
+    const slots = Object.keys(found);
+    rev.hidden = false;
+    rev.innerHTML = `<div class="gcrhead"><b>✓ Check your items</b><small>Is every item right? Fix a name or number here if needed — then they go into your equipment.</small></div>
+      <div class="gcrlist">${slots.length ? slots.map(slot => { const f = found[slot], g = f.g, ic = icon(g);
+        const opts = ITEMS.filter(i => i.sub === g.sub).sort((a, b) => a.lv - b.lv || a.name.localeCompare(b.name));
+        return `<div class="gcritem" data-rslot="${slot}"><div class="gcrtop">${ic ? `<img class="gcrico" src="${ic}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">` : `<span class="gcrico">${(SLOTS.find(x => x[0] === slot) || [0, 0, "?"])[2]}</span>`}
+          <div class="gcrname"><small>${esc(slotName(slot))}</small><select data-rname="${slot}"><option value="">— unknown item —</option>${opts.map(i => `<option ${i.name === g.name ? 'selected' : ''}>${esc(i.name)}</option>`).join("")}</select></div>
+          <button type="button" class="gcrdel" data-rdel="${slot}" aria-label="Remove">✕</button></div>
+          ${g.unsure ? `<div class="gcrwarn">🤔 I couldn't quite catch all the stats of this one — I filled in its standard stats. Please check them.</div>` : ''}
+          <div class="gcrstats">${statRow(slot, g)}</div></div>`; }).join("") : '<div class="note">No items scanned yet.</div>'}</div>
+      <div class="gcrbtns"><button type="button" class="btn" data-gc="back">← Scan more</button><button type="button" class="btn primary" data-gc="apply" ${slots.length ? '' : 'disabled'}>✓ Looks good — add them</button></div>`;
+  };
+  const readReview = () => {
+    rev.querySelectorAll("[data-rv]").forEach(inp => { const [slot, k] = inp.dataset.rv.split("|"), f = found[slot]; if (!f) return; const n = parseInt(inp.value, 10);
+      if (k === "slots"){ f.g.slots = Number.isFinite(n) ? Math.max(0, n) : 0; return; }
+      const into = GSTATS.some(([q]) => q === k) ? (f.g.st = f.g.st || {}) : (f.g.ex = f.g.ex || {});
+      if (Number.isFinite(n) && n) into[k] = n; else delete into[k]; });
+  };
+  const apply = () => {
+    readReview();
+    // fly from the check list into the EQUIPMENT INVENTORY, then save
+    const cards = [...rev.querySelectorAll("[data-rslot]")].map(el => { const ic = el.querySelector("img.gcrico"); return {slot:el.dataset.rslot, r:(ic || el).getBoundingClientRect(), src:ic ? ic.src : found[el.dataset.rslot].pic}; });
+    Object.entries(found).forEach(([slot, f]) => { const g = Object.assign({}, f.g); if (g.unsure && rev.querySelector(`[data-rslot="${slot}"]`)) { delete g.unsure; delete g.unsureKeys; g.edited = true; }
+      const at = placeGear(g, null); IMGS[at] = {src:f.pic, t:Date.now()}; });
+    saveImgs(); save(); close(); S.gearEdit = null; renderAll();
+    try { if ($("impModal").classList.contains("open")) renderLive(); } catch(e){}
+    flyIn(cards);
+  };
+  ov.addEventListener("change", e => {
+    const sel = e.target.closest("[data-rname]"); if (!sel) return;
+    readReview(); const slot = sel.dataset.rname, f = found[slot], it = ITEMS.find(i => i.name === sel.value);
+    f.g.name = sel.value; f.g.nameSure = !!it;
+    if (it){ GSTATS.forEach(([k]) => { if (it.st[k] && !(f.g.st && f.g.st[k])) (f.g.st = f.g.st || {})[k] = it.st[k]; }); }   // another item picked: its standard stats where nothing was read
+    showReview();
+  });
   ov.addEventListener("click", e => {
-    const b = e.target.closest("[data-gc],[data-gcm]"); if (!b) return;
-    if (b.dataset.gcm){ mode = b.dataset.gcm; ov.querySelectorAll("[data-gcm]").forEach(x => x.classList.toggle("on", x === b)); ov.classList.toggle("photo", mode === "photo");
-      ov.querySelector(".gchint").textContent = mode === "live" ? "Live: hover an item in game and hold the phone still — it's added by itself. Then hover the next one." : "Photos: hover an item, tap the round button, hover the next one, tap again… they're read in the background."; return; }
+    const x = e.target.closest("[data-gcx]");
+    if (x){ const el = x.closest(".gcth"); if (el.dataset.slot && found[el.dataset.slot]) delete found[el.dataset.slot]; el.remove(); count(); last = ""; return; }
+    const d = e.target.closest("[data-rdel]"); if (d){ readReview(); delete found[d.dataset.rdel]; const t = strip.querySelector(`.gcth[data-slot="${d.dataset.rdel}"]`); if (t) t.remove(); count(); showReview(); return; }
+    const b = e.target.closest("[data-gc]"); if (!b) return;
     const a = b.dataset.gc;
-    if (a === "close" || a === "done") return stop(a === "done");
+    if (a === "close") return close();
+    if (a === "check") return showReview();
+    if (a === "back"){ readReview(); rev.hidden = true; ov.classList.remove("reviewing"); paused = false; Object.entries(found).forEach(([slot, f]) => { const t = strip.querySelector(`.gcth[data-slot="${slot}"] small`); if (t) t.innerHTML = label(f.g); }); return; }
+    if (a === "apply") return apply();
     if (a === "shot"){ const c = grab(); if (!c) return; c.__manual = true; queue.push(c); frame.classList.add("flash"); setTimeout(() => frame.classList.remove("flash"), 180); tick(); }
   });
+}
+/* the checked items fly from their cards into their places in the EQUIPMENT INVENTORY window */
+function flyIn(cards){
+  if (!cards.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const eq = document.querySelector("#impGear .impeq") || document.querySelector(".eqwin"); if (!eq) return;
+  eq.scrollIntoView({block:"center"});
+  requestAnimationFrame(() => cards.forEach((c, i) => {
+    const cell = eq.querySelector(`[data-gslot="${c.slot}"]`) || (c.slot === "overall" ? eq.querySelector(`[data-gslot="top"]`) : null); if (!cell) return;
+    const t = cell.getBoundingClientRect(); cell.classList.add("flyhide");
+    const im = document.createElement("img"); im.className = "gcfly"; im.src = c.src; im.referrerPolicy = "no-referrer";
+    const sz = Math.max(36, Math.min(64, c.r.width)), sx = c.r.left + c.r.width / 2, sy = Math.min(innerHeight - 40, Math.max(40, c.r.top + c.r.height / 2));
+    Object.assign(im.style, {left:(sx - sz / 2) + "px", top:(sy - sz / 2) + "px", width:sz + "px", height:sz + "px"});
+    document.body.appendChild(im);
+    const dx = t.left + t.width / 2 - sx, dy = t.top + t.height / 2 - sy, k = Math.min(t.width, t.height) * 0.78 / sz;
+    const a = im.animate([{transform:"translate(0,0) scale(1) rotate(0)"},
+      {transform:`translate(${dx * 0.55}px,${dy * 0.55 - 70}px) scale(${(1 + k) / 2 * 1.25}) rotate(${i % 2 ? 12 : -12}deg)`, offset:0.55},
+      {transform:`translate(${dx}px,${dy}px) scale(${k}) rotate(0)`}], {duration:820, delay:150 + i * 110, easing:"cubic-bezier(.45,.05,.3,1)", fill:"forwards"});
+    a.onfinish = () => { im.remove(); cell.classList.remove("flyhide"); cell.classList.add("land"); setTimeout(() => cell.classList.remove("land"), 600); };
+  }));
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-gearcam]")) gearCam(); });
 document.addEventListener("click", e => { const b = e.target.closest("[data-mphelp]"); if (b) photoHelp(b.dataset.mphelp); });
@@ -6348,17 +6399,18 @@ window.__mf = {histSnapshot, renderHistory, findCharInfo, charInfoPic, readCharI
 
 /* slow hover tooltips: [data-tip] shows after a short hover, fades out when you leave */
 (() => {
-  let tip = null, timer = null, cur = null;
+  let tip = null, timer = null, cur = null, lastTouch = 0;
   const hide = () => { clearTimeout(timer); timer = null; cur = null; if (tip){ const t = tip; t.classList.remove("on"); setTimeout(() => { if (!t.classList.contains("on")) t.style.display = "none"; }, 350); } };
   let grace = null;
   document.addEventListener("mouseover", ev => {
+    if (matchMedia("(hover: none)").matches || Date.now() - lastTouch < 900) return;   // phones: a tap is not a hover (press and hold shows it, below)
     if (tip && tip.contains(ev.target)){ clearTimeout(grace); return; }   // inside an interactive tooltip: keep it open
     const el = ev.target.closest && ev.target.closest("[data-tip]");
     if (el === cur){ clearTimeout(grace); return; }
     if (tip && tip.classList.contains("live") && tip.classList.contains("on") && !el){ clearTimeout(grace); grace = setTimeout(hide, 300); return; }   // give time to move into it
     clearTimeout(grace); hide(); if (!el || !el.dataset.tip) return;
     cur = el;
-    timer = setTimeout(() => showNow(el), 550);
+    timer = setTimeout(() => showNow(el), 850);   // not too eager: only when you really rest on it
   });
   function showNow(el, html){
     {
@@ -6367,7 +6419,12 @@ window.__mf = {histSnapshot, renderHistory, findCharInfo, charInfoPic, readCharI
       const r = el.getBoundingClientRect(), w = Math.min(340, window.innerWidth - 20);
       tip.style.width = w + "px";
       tip.style.left = Math.max(10, Math.min(window.innerWidth - w - 10, r.left + r.width/2 - w/2)) + "px";
-      const place = () => { const top = r.bottom + 8, h = tip.offsetHeight; tip.style.top = (top + h > window.innerHeight - 10 ? r.top - h - 8 : top) + "px"; };
+      // below the thing it explains; above it only when there's no room below AND that doesn't cover the site's header
+      // (title, tabs, buttons). It never takes clicks (pointer-events: none), so it can't block a button.
+      const place = () => { const h = tip.offsetHeight, hd = document.querySelector("body > header"), hb = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0, inHd = hd && hd.contains(el);
+        let top = r.bottom + 8;
+        if (top + h > window.innerHeight - 10 && !inHd && r.top - h - 8 >= hb + 6) top = r.top - h - 8;
+        tip.style.top = Math.max(inHd ? r.bottom + 8 : hb + 6, Math.min(top, window.innerHeight - h - 10)) + "px"; };
       place(); tip.querySelectorAll("img").forEach(im => im.addEventListener("load", place, {once:true}));   // pictures (map previews) change the height
       requestAnimationFrame(() => tip.classList.add("on"));
     }
@@ -6375,6 +6432,7 @@ window.__mf = {histSnapshot, renderHistory, findCharInfo, charInfoPic, readCharI
   // phones: press and hold something with an explanation to see it (same pop-up as hovering with a mouse)
   let lp = null, lpXY = null, lpShown = false;
   document.addEventListener("touchstart", ev => {
+    lastTouch = Date.now();
     if (tip && tip.contains(ev.target)) return;
     const el = ev.target.closest && ev.target.closest("[data-tip],[title]"); clearTimeout(lp);
     if (lpShown){ hide(); lpShown = false; }
@@ -6384,7 +6442,7 @@ window.__mf = {histSnapshot, renderHistory, findCharInfo, charInfoPic, readCharI
       const html = el.dataset.tip || (el.getAttribute("title") ? esc(el.getAttribute("title")) : ""); if (!html) return;
       cur = el; showNow(el, html); lpShown = true;
       try { navigator.vibrate && navigator.vibrate(12); } catch(e){}
-    }, 480);
+    }, 600);
   }, {passive:true});
   document.addEventListener("touchmove", ev => { if (!lpXY) return; const t = ev.touches[0]; if (Math.abs(t.clientX - lpXY[0]) > 10 || Math.abs(t.clientY - lpXY[1]) > 10) clearTimeout(lp); }, {passive:true});
   document.addEventListener("touchend", ev => { clearTimeout(lp); if (lpShown){ ev.preventDefault(); } }, {passive:false});   // a long press opens the pop-up, it doesn't also tap the button
@@ -8643,7 +8701,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796794944";
+const BUILD_VER = "1796795184";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9230,7 +9288,7 @@ function syncStatsToGear(){
   const ch = [["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],["magic","M.ATK"],["critRate","Crit %"],["critDmg","Crit dmg"]].filter(([k]) => before[k] !== c[k]).map(([k, l]) => `${l} ${before[k]} → ${c[k]}`);
   if (before.acc !== S.baseAcc) ch.push(`ACC ${before.acc} → ${S.baseAcc}`);
   if (before.atkMax !== c.atkMax) ch.push(`Attack ${before.atkMin}~${before.atkMax} → ${c.atkMin}~${c.atkMax}`);
-  if (ch.length){ save(); try { toast(`${first ? "Stats checked against your items" : "Your gear changed"}: ${ch.join(" · ")}`); } catch(e){} }
+  if (ch.length){ save(); try { if (!$("impModal").classList.contains("open")) toast(`${first ? "Stats checked against your items" : "Your gear changed"}: ${ch.join(" · ")}`); } catch(e){} }   // not over the import window
 }
 function applyStat(res){ applyStatValues(res.values, detectJob(res.job, res.values).job); }
 /* a scan of a different character must not keep the previous character's equipment */
@@ -9555,7 +9613,7 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   body > header .logo,body > header .title{order:0}
   body > header .nav{order:2!important}
   body > header .hbtns{order:3;flex:1 1 100%;margin-left:0;justify-content:space-between}
-  body > header .hbtns .worldsel{flex:1 1 auto}
+  body > header .hbtns .worldsel{flex:0 0 auto;margin-right:auto}
   #topTrain,#charbar .cb-groups,.mmore{scroll-margin-top:var(--navH, 60px)}
   /* character editor folds away */
   .cbedit{display:inline-flex}
@@ -9683,7 +9741,19 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcbot{position:absolute;left:0;right:0;bottom:18px;display:flex;align-items:center;justify-content:center;gap:24px}
 .gcbot .btn{min-height:50px;padding:10px 20px;font-size:16px}
 .gcshut{width:68px;height:68px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);display:none}
-.gcam.photo .gcshut,.gcshut.on{display:block}.gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}.mpcam .beta{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);vertical-align:2px;margin-left:4px;letter-spacing:.04em}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
+.gcam.photo .gcshut,.gcshut.on{display:block}.gcth{position:relative}.gcx{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.75);color:#fff;font-size:12px;line-height:24px;padding:0;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.gcam.reviewing .gcframe,.gcam.reviewing .gcstrip,.gcam.reviewing .gcbot,.gcam.reviewing .gchint{visibility:hidden}
+.gcrev{position:absolute;inset:60px 0 0;background:rgba(10,12,20,.94);display:flex;flex-direction:column;padding:12px 12px 14px;overflow:hidden}
+.gcrhead b{display:block;font-size:18px}.gcrhead small{display:block;opacity:.8;font-size:12.5px;margin:2px 0 10px}
+.gcrlist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+.gcritem{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px}
+.gcrtop{display:flex;align-items:center;gap:10px}.gcrico{width:40px;height:40px;object-fit:contain;image-rendering:pixelated;display:grid;place-items:center;font-size:24px;flex:0 0 auto}
+.gcrname{flex:1;min-width:0}.gcrname small{display:block;font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:.05em}.gcrname select{width:100%;margin-top:2px;padding:6px 8px;border-radius:8px;background:#151a28;color:#fff;border:1px solid rgba(255,255,255,.25);font:inherit;font-weight:700}
+.gcrdel{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;flex:0 0 auto}
+.gcrwarn{margin:8px 0 0;padding:7px 9px;border-radius:9px;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.45);font-size:12px;line-height:1.4}
+.gcrstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-top:8px}.gcrstats label{display:flex;flex-direction:column;font-size:10.5px;opacity:.9}.gcrstats input{margin-top:2px;padding:6px 8px;border-radius:8px;background:#151a28;color:#fff;border:1px solid rgba(255,255,255,.22);font:inherit;font-size:14px;width:100%}
+.gcrbtns{display:flex;gap:10px;justify-content:space-between;padding-top:10px}.gcrbtns .btn{min-height:46px;flex:1}
+.gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}.mpcam .beta{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);vertical-align:2px;margin-left:4px;letter-spacing:.04em}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
 </style>
 </body>
 </html>
