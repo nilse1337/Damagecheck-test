@@ -8209,7 +8209,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796787445";
+const BUILD_VER = "1796787509";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8649,7 +8649,11 @@ function statFromImage(src, W, H){
     const d = $("impPh"); if (d) d.remove();
     const n = pv ? Object.keys(pv.values).length : 0;
     if (!pv || n < 4){ statDoubleCheck(r, null); return; }
-    const res = Object.assign({}, r.res, {values:Object.assign({}, r.res.values, pv.values), name:pv.name || r.res.name});
+    // a blurry name ("Tiigertiel23") that looks like a character you saved before: use the saved spelling
+    let nm = pv.name || r.res.name || "";
+    try { const known = [...new Set([S.charName, ...HIST.snaps.map(x => x.name)].filter(Boolean))]; let best = null;
+      for (const k of known){ const sc = simil(nm.toLowerCase(), k.toLowerCase()); if (sc >= 0.7 && (!best || sc > best.sc)) best = {k, sc}; } if (best) nm = best.k; } catch(e){}
+    const res = Object.assign({}, r.res, {values:Object.assign({}, r.res.values, pv.values), name:nm});
     let dj; if (pv.job && JOBS[pv.job]) dj = {job:pv.job, conf:0.9};
     statShow(res, c, 1, dj);
     const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ' <span class="note">· read as a photo — please check every value</span>');
