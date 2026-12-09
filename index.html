@@ -3111,6 +3111,15 @@ function photoCells(c){
     P = [at(0, lh), at(1, pitch * 1.4 - pitch * 0.17), at(2.6, lh), at(3.6, lh), at(4.6, lh), at(5.6, lh), at(6.6, lh)]; }
   return {pink:P, kh:K, kh2:K2, blue:B, pitch};
 }
+/* several reads of one name → one answer: the most common length, then per position the most common letter */
+function voteName(reads){
+  if (!reads.length) return "";
+  const lc = {}; reads.forEach(r => lc[r.length] = (lc[r.length] || 0) + 1);
+  const len = +Object.entries(lc).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0], same = reads.filter(r => r.length === len);
+  let out = "";
+  for (let i = 0; i < len; i++){ const c = {}; same.forEach(r => c[r[i]] = (c[r[i]] || 0) + 1); out += Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
+  return out;
+}
 async function photoStat(c){
   if (TESS.state !== "ready"){ try { await tessStart(); } catch(e){ return null; } }
   const L = photoCells(c); if (L.pink.length + L.kh.length + L.blue.length < 6) return null;
@@ -3124,14 +3133,14 @@ async function photoStat(c){
   }
   const g = c.getContext("2d", {willReadFrequently:true});
   // value strip: right of the label; stop before the other window / the +/- buttons
-  const cut = (b, k) => {
+  const cut = (b, k, blurPx, thAdj) => {
     const lw = b.x1 - b.x0, h = b.y1 - b.y0 + 1, x0 = b.x1 + Math.round(lw * 0.06), lim = b.k === 3 ? c.width : right;
     const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (k === "name" || k === "job" || k === "exp" ? 1.9 : ["str","dex","int","luk"].includes(k) ? 1.72 : 1.55)));
     const yy0 = b.y0 + 2, hh = h - 4;
     const w = Math.max(10, x1 - x0);
     // soften first: a photo of a screen has a fine dot pattern (the screen's pixels) that would turn into noise
     const bl = document.createElement("canvas"); bl.width = w; bl.height = hh; const bx = bl.getContext("2d", {willReadFrequently:true});
-    bx.filter = `blur(${k === "name" || k === "job" ? 1 : Math.max(1, Math.round(h / 28))}px)`; bx.drawImage(c, x0, yy0, w, hh, 0, 0, w, hh);
+    bx.filter = `blur(${blurPx !== undefined ? blurPx : k === "name" || k === "job" ? 1 : Math.max(1, Math.round(h / 28))}px)`; bx.drawImage(c, x0, yy0, w, hh, 0, 0, w, hh);
     const id = bx.getImageData(0, 0, w, hh), dd = id.data;
     // Otsu threshold on brightness: text is the darker part
     const hist = new Array(256).fill(0), lum = new Uint8Array(w * hh);
@@ -3141,6 +3150,7 @@ async function photoStat(c){
     const o = document.createElement("canvas"), pad = 12; o.width = w + pad * 2; o.height = hh + pad * 2;
     const ox = o.getContext("2d"); ox.fillStyle = "#fff"; ox.fillRect(0, 0, o.width, o.height);
     const od = ox.createImageData(w, hh);
+    if (thAdj) th += thAdj;
     for (let p = 0; p < w * hh; p++){ const v = lum[p] < th ? 0 : 255; od.data[p * 4] = od.data[p * 4 + 1] = od.data[p * 4 + 2] = v; od.data[p * 4 + 3] = 255; }
     ox.putImageData(od, pad, pad); if (window.__tessDbg) window.__tessDbg[k] = o.toDataURL(); return o;
   };
@@ -3149,7 +3159,14 @@ async function photoStat(c){
   for (const [k, b] of Object.entries(cells)){
     try {
       if (k === "job") txt.job = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:6, wl:"ABCDEFGHIJKLMNOPQRSTUVWXYZ/- "})) || "").trim();
-      else if (k === "name") txt.name = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:7, wl:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"})) || "").trim();
+      else if (k === "name"){
+        // names are the hardest (small letters like j/i/l blur together): read it several ways and let them vote per letter
+        const NWL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", reads = [];
+        for (const [bp, ta, s2] of [[1, 0, 1], [0, 0, 1], [2, 0, 1], [1, -15, 1], [1, 15, 1], [1, 0, 1.4], [0, -10, 0.8]]){
+          try { const t = ((await tessText(cut(b, k, bp, ta), {scale:sc * s2, invert:false, psm:7, wl:NWL})) || "").replace(/[^A-Za-z0-9]/g, ""); if (t.length >= 2) reads.push(t); } catch(e){}
+        }
+        txt.nameReads = reads; txt.name = voteName(reads);
+      }
       else { txt[k] = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:7, wl:NUMWL})) || "").trim(); statCellVals(k, txt[k], out); }
     } catch(e){}
   }
@@ -8209,7 +8226,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796787509";
+const BUILD_VER = "1796787845";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
