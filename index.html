@@ -1283,6 +1283,37 @@ body.st7 #summary .tile.t-hit{--tc:#9bcf4a!important}body.st7 #summary .tile.t-a
 body.st7 .ftip,body.st7 #toast,body.st7 .savetoast,body.st7 .updtoast{background:rgba(20,22,11,.96)!important;border-color:#6f9a34!important}
 body.st7.day #st7bg::after{background:linear-gradient(180deg,rgba(255,250,220,.18),rgba(255,250,220,.08))}
 body.st7.day #st7bg{filter:brightness(1.35) saturate(1.1)}
+/* style 8 (button 6): Kerning City at dusk — skyline picture at the bottom, its sky fading up the page, Kerning street in front */
+body.st8{--bg:#1d1220;--panel:rgba(30,18,34,.86);--panel2:rgba(44,26,46,.9);--line:#4c2c4a;--line2:#6e3d5e;--text:#fbeee6;--muted:#e0b9b0;--dim:#a07d86;
+  --accent:#ff9a4a;--accent2:#ffd08a;--good:#8fd16a;--warn:#ffc24a;--bad:#ff5a5a;--c-char:#ffb35a;--c-glance:#ff6f61;--c-mobs:#c58cff;
+  font-family:Nunito,system-ui,sans-serif;background:#2b1838}
+body.st8 #st8bg{position:absolute;top:0;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;
+  background:linear-gradient(180deg,#24142f 0%,#3d1d4c 18%,#6e2d5c 40%,#b4465a 62%,#e27a5e 80%,#f7c492 100%)}
+body.st8 #st8bg .clouds{position:absolute;inset:0;opacity:.55;background:
+  radial-gradient(40% 5% at 18% 30%,rgba(255,170,140,.45),transparent 70%),radial-gradient(30% 4% at 78% 22%,rgba(255,190,150,.35),transparent 70%),
+  radial-gradient(45% 6% at 60% 55%,rgba(120,50,110,.55),transparent 70%),radial-gradient(35% 5% at 25% 72%,rgba(255,200,150,.45),transparent 70%),
+  radial-gradient(38% 5% at 82% 84%,rgba(140,60,120,.5),transparent 70%)}
+body.st8 #st8bg .sky{position:absolute;left:50%;bottom:0;width:max(100%,1131px);aspect-ratio:1131/707;transform:translateX(-50%);background:url("kerning.webp?v=1") center bottom/100% auto no-repeat;
+  -webkit-mask:linear-gradient(180deg,transparent 0,#000 22%);mask:linear-gradient(180deg,transparent 0,#000 22%)}
+body.st8 #st8bg .street{position:absolute;left:50%;bottom:0;width:min(1900px,max(1000px,100vw));aspect-ratio:5414/1817;transform:translateX(-50%);background:var(--street) center bottom/100% auto no-repeat;filter:brightness(.8) saturate(.9) drop-shadow(0 -8px 20px rgba(0,0,0,.6))}
+body.st8 main,body.st8 header,body.st8 footer{position:relative;z-index:1}
+body.st8 main{background:none}
+body.st8 h1,body.st8 h2,body.st8 h3,body.st8 .sechead b,body.st8 .title b,body.st8 .tile .v{font-family:Bungee,Nunito,sans-serif!important;font-weight:400;letter-spacing:.02em}
+body.st8 header{background:linear-gradient(180deg,rgba(26,14,30,.96),rgba(36,18,40,.94));border-bottom:2px solid #ff8a4a;box-shadow:0 2px 14px rgba(255,120,80,.25)}
+body.st8 .sechead{background:none!important}
+body.st8 .sechead b{color:#ffd9a8;text-shadow:0 2px 0 #3a1430,0 0 14px rgba(255,140,90,.45)}
+body.st8 .panel,body.st8 .tile,body.st8 .hrow,body.st8 .gcard,body.st8 .tablewrap,body.st8 .fpanel,body.st8 .modal .panel{background:linear-gradient(180deg,rgba(255,150,100,.08),transparent 20px),rgba(28,16,32,.88);border:1px solid #6e3d5e!important;border-top:3px solid #ff8a4a!important;box-shadow:0 8px 22px rgba(10,0,15,.5)!important}
+body.st8 .btn{background:linear-gradient(180deg,#4a2a4c,#33193a);border:1px solid #7a4670;color:#fbeee6;font-weight:700}
+body.st8 .btn:hover{border-color:#ffb35a;box-shadow:0 0 10px rgba(255,160,90,.4)}
+body.st8 .btn.primary,body.st8 .seg button.on{background:linear-gradient(180deg,#ffb35a,#ff6f4a)!important;color:#2a0f1c!important;border-color:#ffd08a!important}
+body.st8 .seg{background:rgba(20,10,24,.85);border-color:#6e3d5e}
+body.st8 input.txt,body.st8 select{background:rgba(18,9,22,.9);border-color:#6e3d5e;color:#fbeee6}
+body.st8 #tbody tr{background:rgba(30,17,34,.84)!important;border-color:#55304f!important}
+body.st8 #tbody tr:hover{border-color:#ffb35a!important}
+body.st8 #summary .tile.t-hit{--tc:#8fd16a!important}body.st8 #summary .tile.t-acc{--tc:#c58cff!important}body.st8 #summary .tile.t-exp{--tc:#ff8a4a!important}
+body.st8 .ftip,body.st8 #toast,body.st8 .savetoast,body.st8 .updtoast{background:rgba(28,14,32,.96)!important;border-color:#ff8a4a!important}
+body.st8 footer{background:rgba(16,8,18,.6)}
+body.st8.day #st8bg{filter:brightness(1.2) saturate(1.05)}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -7010,15 +7041,15 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-gppick]")){ pop.remove(); const b = document.querySelector("[data-pickmob]"); if (b) b.click(); return; }
   if (ev.target.closest("[data-gpclose]") || (!ev.target.closest("#goalPop") && !ev.target.closest("[data-ugoal]"))) pop.remove();
 });
-/* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest) ---------- */
+/* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest, 8 = Kerning dusk) ---------- */
 (() => {
   const KEY = "msacc-style";
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
-  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button>`;
+  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button>`;
   document.body.appendChild(box);
   let cv = null, raf = 0;
-  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
+  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
   function fonts(v){ if (!FONTS[v] || document.getElementById("stfonts" + v)) return; const l = document.createElement("link"); l.id = "stfonts" + v; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + FONTS[v] + "&display=swap"; document.head.appendChild(l); }
   // style 6: a sunset sun and a moving neon grid floor behind the page
   function synth(on){ let el = document.getElementById("st6bg"); if (on && !el){ el = document.createElement("div"); el.id = "st6bg"; el.innerHTML = '<div class="sun"></div><div class="grid"></div>'; document.body.prepend(el); } else if (!on && el) el.remove(); }
@@ -7051,6 +7082,18 @@ document.addEventListener("click", ev => {
       fro = new ResizeObserver(re); fro.observe(document.body); re();
     } else if (!on && el){ if (fro) fro.disconnect(); fro = null; el.remove(); }
   }
+  // style 8: Kerning City at dusk — Niels's skyline picture at the very bottom, its sky running up the page; the Kerning street (maplestory.io) in front
+  let kro = null, kraf = 0;
+  function kerning(on){
+    let el = document.getElementById("st8bg");
+    if (on && !el){
+      el = document.createElement("div"); el.id = "st8bg"; el.innerHTML = '<div class="clouds"></div><div class="sky"></div><div class="street"></div>';
+      el.style.setProperty("--street", `url("${MSIO}103000000/render/plain")`);
+      document.body.prepend(el);
+      const re = () => { cancelAnimationFrame(kraf); kraf = requestAnimationFrame(() => { el.style.height = "0px"; el.style.height = Math.max(document.documentElement.scrollHeight, innerHeight) + "px"; }); };
+      kro = new ResizeObserver(re); kro.observe(document.body); re();
+    } else if (!on && el){ if (kro) kro.disconnect(); kro = null; el.remove(); }
+  }
   function startCloud(){
     if (cv) return; cv = document.createElement("canvas"); cv.className = "st2cloud"; document.body.prepend(cv);
     const ctx = cv.getContext("2d"), N = 4200, pts = [], pal = ["#ffe04a", "#ffe04a", "#fff6b0", "#ffd12a", "#3ef2ff", "#ff4fd8"];
@@ -7082,9 +7125,9 @@ document.addEventListener("click", ev => {
   function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
   function apply(v){
     cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
-    document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7");
+    document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8");
     box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
-    fonts(v); if (v === "2") startCloud(); else stopCloud(); synth(v === "6"); forest(v === "7");
+    fonts(v); if (v === "2") startCloud(); else stopCloud(); synth(v === "6"); forest(v === "7"); kerning(v === "8");
   }
   // while scrolling, freeze the synthwave grid so the page itself gets every frame
   let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
@@ -9373,7 +9416,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796857743";
+const BUILD_VER = "1796858426";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
