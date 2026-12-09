@@ -4285,7 +4285,7 @@ function findTooltip(c){
   while (y1 - y > 80 && frac(x, y1, x1, y1) < 0.45) y1--;
   return {x, y, w: x1 - x + 1, h: y1 - y + 1, n: best.n};
 }
-window.__mfGear = {photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), trimTip: c => trimTip(c), tipBest: c => tipBest(c)};
+window.__mfGear = {crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), trimTip: c => trimTip(c), tipBest: c => tipBest(c)};
 /* ---------- EQUIPMENT INVENTORY window: find it on the shared screen and name every worn item from its picture.
    Stats are NOT taken from here — only from the tooltip when you hover an item. ---------- */
 // cell (row, column) of each slot in the 5-wide grid; 33 px per cell at the game's own size
@@ -4773,9 +4773,24 @@ function crAvatar(name, world){
     im.src = `https://classicrank.com/api/avatar/${encodeURIComponent(world)}/${encodeURIComponent(name)}`;
   });
 }
+/* find you on ClassicRank even when the name was misread: the pixel font mixes up i/j/l/1/I and o/0, so a few
+   look-alike spellings are tried too. Resolves to {pic, name} with the name as ClassicRank knows it, or null. */
+async function crFind(name){
+  name = (name || "").trim(); if (!name) return null;
+  const sw = {i:["j","l","1","I"], j:["i"], l:["I","1","i"], I:["l","1"], "1":["l","I"], o:["0"], O:["0"], "0":["o","O"], e:["c"], c:["e"], rn:["m"], m:["rn"]};
+  const tries = [name];
+  for (let p = 0; p < name.length && tries.length < 14; p++) for (const [a, bs] of Object.entries(sw)) if (name.startsWith(a, p)) for (const b of bs){ const v = name.slice(0, p) + b + name.slice(p + a.length); if (!tries.includes(v) && /^[A-Za-z0-9]{3,12}$/.test(v)) tries.push(v); }
+  for (const t of tries.slice(0, 14)){ const pic = await crAvatar(t); if (pic) return {pic, name:t}; }
+  return null;
+}
+async function crApply(){   // after the stats: your picture (and right name) from ClassicRank, so the character info step can be skipped
+  const f = await crFind(S.charName); if (!f) return false;
+  if (f.name !== S.charName){ S.charName = f.name; const nm = $("impName"); if (nm) nm.value = f.name; }
+  applyCinfo({pic:f.pic, level:S.level, job:S.char.job, fame:S.fame, name:f.name}); IMPW.crUsed = true; save(); return true;
+}
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-usecr]"); if (!b) return;
-  const pic = await crAvatar(S.charName); if (!pic) return;
+  const f = await crFind(S.charName); if (!f) return; const pic = f.pic; if (f.name !== S.charName) S.charName = f.name;
   IMPW.cinfo = {pic, level:S.level, job:S.char.job, jobText:(JOBS[S.char.job] || {}).label || "", fame:S.fame, name:S.charName, cr:true}; IMPW.step = "cinfocheck"; LIVE.mode = "idle";
   try { renderAll(); renderLive(); } catch(e){}
 });
@@ -5125,7 +5140,7 @@ function renderImp(){
       ${phone ? phoneShot("cinfo") : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><label class="btn small">🖼 Pick a screenshot<input type="file" accept="image/*" hidden data-mphoto="cinfo"></label></div>`}
       <button class="btn small" data-impgo="gear" style="margin-top:8px">Skip this step</button></div></div>`);
     // your picture from ClassicRank, when it has your character: one tap instead of a photo
-    if (S.charName && !IMPW.crTried){ IMPW.crTried = S.charName; crAvatar(S.charName).then(pic => { IMPW.crPic = pic; if (IMPW.step === "cinfo") renderLive(); }); }
+    if (S.charName && !IMPW.crTried){ IMPW.crTried = S.charName; crFind(S.charName).then(f => { IMPW.crPic = f && f.pic; if (IMPW.step === "cinfo") renderLive(); }); }
     if (IMPW.crPic && IMPW.crTried === S.charName) im.insertAdjacentHTML("afterbegin", `<div class="crfound"><img src="${IMPW.crPic}" alt=""><div><b>Found ${esc(S.charName)} on ClassicRank</b><small>Use this picture — no photo needed.</small></div><button class="btn primary small" data-usecr="1">✓ Use this</button></div>`);
   }
   if (st === "cinfocheck"){
@@ -9252,7 +9267,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796852868";
+const BUILD_VER = "1796853220";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10008,12 +10023,17 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=AJvsk7NsZe4", EGG_FROM = 12, 
 document.querySelectorAll("body > header .logo, body > header .title").forEach(el => { el.setAttribute("role", "link"); el.setAttribute("tabindex", "0"); el.setAttribute("aria-label", "damagecheck.it — home");
   const go = () => { location.href = location.pathname + location.search; };
   el.addEventListener("click", go); el.addEventListener("keydown", e => { if (e.key === "Enter") go(); }); });
-$("impNext").onclick = () => { if (!impReady()) return; applyImpFields(); if (IMPW.live && LIVE.stream){ impCinfo(); return; } if (IMPW.only === "stat"){ IMPW.step = "done"; LIVE.mode = "idle"; renderAll(); renderLive(); return; }
+$("impNext").onclick = () => { if (!impReady()) return; applyImpFields();
+  if (IMPW.live && LIVE.stream && !IMPW.only){   // sharing the screen: ClassicRank first, the CHARACTER INFO window only when it doesn't know you
+    const nx = $("impNext"); nx.disabled = true; const t0 = nx.textContent; nx.textContent = "Looking you up on ClassicRank…";
+    crApply().then(ok => { nx.disabled = false; nx.textContent = t0; if (ok){ $("impResult").style.display = "none"; impNextGear(); } else impCinfo(); });
+    return; }
+  if (IMPW.live && LIVE.stream){ impCinfo(); return; } if (IMPW.only === "stat"){ IMPW.step = "done"; LIVE.mode = "idle"; renderAll(); renderLive(); return; }
   if (!IMPW.only){   // screenshots / phone: your picture next — from ClassicRank when it has you (then that step is skipped)
     const nx = $("impNext"); nx.disabled = true; const t0 = nx.textContent; nx.textContent = "Looking you up on ClassicRank…";
-    crAvatar(S.charName).then(pic => {
+    crApply().then(ok => {
       nx.disabled = false; nx.textContent = t0;
-      if (pic){ applyCinfo({pic, level:S.level, job:S.char.job, fame:S.fame, name:S.charName}); IMPW.crUsed = true; $("impResult").style.display = "none"; impNextGear(); return; }
+      if (ok){ $("impResult").style.display = "none"; impNextGear(); return; }
       IMPW.step = "cinfo"; IMPW.cinfo = null; $("impResult").style.display = "none"; renderAll(); renderLive(); });
     return; }
   impNextGear(); };
