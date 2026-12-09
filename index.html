@@ -2982,6 +2982,15 @@ function jobFromText(t){   // "MAGICIAN / WIZARD-FIRE/POISON" → fpwizard
     for (const ln of lines){ const s = simil(norm(ln), norm(j.sub)); if (s >= 0.7 && (!best || s > best.s)) best = {k, s}; }
   }
   if (best) return best.k;
+  // blurry photo: the class line (MAGICIAN, WARRIOR…) narrows it down, then the closest sub-job line wins at a lower bar
+  const clsW = {BEGINNER:"beginner", WARRIOR:"warrior", MAGICIAN:"magician", BOWMAN:"bowman", THIEF:"thief"};
+  let cls = null; for (const ln of lines) for (const [w, k] of Object.entries(clsW)) if (simil(norm(ln), w) >= 0.75) cls = k;
+  if (cls){
+    let b2 = null;
+    for (const [k, j] of Object.entries(JOBS)){ if (!j.sub || j.cls !== cls) continue;
+      for (const ln of lines){ if (simil(norm(ln), Object.keys(clsW).find(w => clsW[w] === cls)) >= 0.75) continue; const s2 = simil(norm(ln), norm(j.sub)); if (s2 >= 0.45 && (!b2 || s2 > b2.s)) b2 = {k, s:s2}; } }
+    if (b2) return b2.k;
+  }
   // only the class line (1st job / beginner)
   const cl = {BEGINNER:"beginner", WARRIOR:"warrior", MAGICIAN:"magician", BOWMAN:"bowman", THIEF:"thief"};
   if (lines.length === 1) for (const [w, k] of Object.entries(cl)) if (simil(norm(lines[0]), w) >= 0.75) return k;
@@ -3038,6 +3047,129 @@ function mergeStat(res, tv){
   const name = (res.nameD === undefined || res.nameD > 0.25) && tv.name && tv.name.length >= 2 ? tv.name : (res.name || tv.name || "");
   return Object.assign({}, res, {values:v, name, tess:true, tessJob:tv.job || null});
 }
+/* ---------- photos of a screen (phone camera): the pixel reader can't match its exact pixels there, so find the
+   coloured label boxes by colour, then read the value next to each label with Tesseract on a cleaned-up black/white cut ---------- */
+function photoCells(c){
+  const W = c.width, H = c.height, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, H).data;
+  const cls = new Uint8Array(W * H);   // 1 pink, 2 khaki, 3 blue
+  for (let i = 0, p = 0; p < W * H; p++, i += 4){
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    if (r > 150 && r - g > 70 && r - b > 40) cls[p] = 1;
+    else if (g > 130 && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45) cls[p] = 2;
+    else if (b > r + 12 && b > g && r < 175 && b - r < 90) cls[p] = 3;
+  }
+  const minW = Math.max(30, W * 0.06), out = [];
+  for (const k of [1, 2, 3]){
+    // rows that have a long run of this colour
+    const runs = [];
+    for (let y = 0; y < H; y++){
+      let best = null, st = -1, gap = 0;
+      for (let x = 0; x <= W; x++){
+        const on = x < W && cls[y * W + x] === k;
+        if (on){ if (st < 0) st = x; gap = 0; }
+        else if (st >= 0 && ++gap > Math.max(4, W * 0.006)){ const len = x - gap - st; if (len >= minW && (!best || len > best[1] - best[0])) best = [st, x - gap]; st = -1; gap = 0; }
+      }
+      runs.push(best);
+    }
+    // group consecutive rows into boxes (one per label), split on gaps
+    let y0 = -1;
+    for (let y = 0; y <= H; y++){
+      const on = y < H && runs[y];
+      if (on && y0 < 0) y0 = y;
+      if (!on && y0 >= 0){
+        const h = y - y0;
+        if (h >= Math.max(10, H * 0.015)){
+          const xs0 = [], xs1 = []; for (let q = y0; q < y; q++){ xs0.push(runs[q][0]); xs1.push(runs[q][1]); }
+          xs0.sort((a, b) => a - b); xs1.sort((a, b) => a - b);
+          out.push({k, x0:xs0[xs0.length >> 1], x1:xs1[xs1.length >> 1], y0, y1:y - 1});
+        }
+        y0 = -1;
+      }
+    }
+  }
+  // labels of one kind line up in a column: keep the biggest group with the same left edge
+  const col = k => { const L = out.filter(b => b.k === k); if (!L.length) return [];
+    const ref = L.map(b => b.x0).sort((a, b) => a - b)[L.length >> 1], w = L.map(b => b.x1 - b.x0).sort((a, b) => a - b)[L.length >> 1];
+    return L.filter(b => Math.abs(b.x0 - ref) < w * 0.25).sort((a, b) => a.y0 - b.y0); };
+  const pink = col(1), kh = col(2), blue = col(3);
+  // label boxes touch each other and their white text splits them, so don't trust single boxes:
+  // take each column's full height and cut it into equal slots (the rows all have the same pitch)
+  const ext = L => L.length ? {x0:L.map(b => b.x0).sort((a, b) => a - b)[L.length >> 1], x1:L.map(b => b.x1).sort((a, b) => a - b)[L.length >> 1], y0:Math.min(...L.map(b => b.y0)), y1:Math.max(...L.map(b => b.y1))} : null;
+  const eB = ext(blue), eK = ext(kh), eP = ext(pink);
+  let pitch = 0;
+  if (eB) pitch = (eB.y1 - eB.y0) / 9.83; else if (eK) pitch = (eK.y1 - eK.y0) / 3.83;
+  if (!pitch) return {pink:[], kh:[], blue:[]};
+  const lh = pitch * 0.83, slots = (e, n, k, from) => e ? Array.from({length:n}, (_, i) => { const y0 = Math.round(from === "bottom" ? e.y1 - lh - (n - 1 - i) * pitch : e.y0 + i * pitch); return {k, x0:e.x0, x1:e.x1, y0, y1:Math.round(y0 + lh)}; }) : [];
+  // a washed-out top label can be missed: if a column is shorter than it should be, count its rows from the bottom
+  const B = slots(eB, 10, 3, "top");
+  let K = slots(eK, 4, 2, "top"), K2 = eK && (eK.y1 - eK.y0) < pitch * 3.7 ? slots(eK, 4, 2, "bottom") : null;
+  // STR sits about 1.42 rows under FAME: pick the counting that lands there
+  if (K2 && eP){ const want = eP.y0 + 6.6 * pitch + 1.42 * pitch; if (Math.abs(K2[0].y0 - want) < Math.abs(K[0].y0 - want)) K = K2; K2 = null; }
+  let P = [];
+  if (eP){   // from the top: NAME, then JOB (1.4 rows high), then LEVEL, HP, MP, EXP, FAME
+    const at = (f, h) => ({k:1, x0:eP.x0, x1:eP.x1, y0:Math.round(eP.y0 + f * pitch), y1:Math.round(eP.y0 + f * pitch + h)});
+    P = [at(0, lh), at(1, pitch * 1.4 - pitch * 0.17), at(2.6, lh), at(3.6, lh), at(4.6, lh), at(5.6, lh), at(6.6, lh)]; }
+  return {pink:P, kh:K, kh2:K2, blue:B, pitch};
+}
+async function photoStat(c){
+  if (TESS.state !== "ready"){ try { await tessStart(); } catch(e){ return null; } }
+  const L = photoCells(c); if (L.pink.length + L.kh.length + L.blue.length < 6) return null;
+  const right = L.blue.length ? Math.min(...L.blue.map(b => b.x0)) : c.width;
+  const names = {pink:["name","job","level","hp","mp","exp","fame"], kh:["str","dex","int","luk"], blue:["attack","wdef","magic","mdef","accuracy","evasion","critRate","critDamage","speed","jump"]};
+  // the JOB label is two lines high: the tallest pink box after NAME
+  const cells = {};
+  for (const grp of ["pink", "kh", "blue"]){
+    const boxes = L[grp], nm = names[grp].slice(0, boxes.length);
+    boxes.forEach((b, i) => { if (nm[i]) cells[nm[i]] = b; });
+  }
+  const g = c.getContext("2d", {willReadFrequently:true});
+  // value strip: right of the label; stop before the other window / the +/- buttons
+  const cut = (b, k) => {
+    const lw = b.x1 - b.x0, h = b.y1 - b.y0 + 1, x0 = b.x1 + Math.round(lw * 0.06), lim = b.k === 3 ? c.width : right;
+    const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (k === "name" || k === "job" || k === "exp" ? 1.9 : 1.55)));
+    const yy0 = b.y0 + 2, hh = h - 4;
+    const w = Math.max(10, x1 - x0);
+    // soften first: a photo of a screen has a fine dot pattern (the screen's pixels) that would turn into noise
+    const bl = document.createElement("canvas"); bl.width = w; bl.height = hh; const bx = bl.getContext("2d", {willReadFrequently:true});
+    bx.filter = `blur(${k === "name" || k === "job" ? 1 : Math.max(1, Math.round(h / 28))}px)`; bx.drawImage(c, x0, yy0, w, hh, 0, 0, w, hh);
+    const id = bx.getImageData(0, 0, w, hh), dd = id.data;
+    // Otsu threshold on brightness: text is the darker part
+    const hist = new Array(256).fill(0), lum = new Uint8Array(w * hh);
+    for (let i = 0, p = 0; p < w * hh; p++, i += 4){ const l = (0.3 * dd[i] + 0.59 * dd[i + 1] + 0.11 * dd[i + 2]) | 0; lum[p] = l; hist[l]++; }
+    let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+    let sB = 0, wB = 0, best = 0, th = 128; for (let t = 0; t < 256; t++){ wB += hist[t]; if (!wB) continue; const wF = w * hh - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best){ best = v; th = t; } }
+    const o = document.createElement("canvas"), pad = 12; o.width = w + pad * 2; o.height = hh + pad * 2;
+    const ox = o.getContext("2d"); ox.fillStyle = "#fff"; ox.fillRect(0, 0, o.width, o.height);
+    const od = ox.createImageData(w, hh);
+    for (let p = 0; p < w * hh; p++){ const v = lum[p] < th ? 0 : 255; od.data[p * 4] = od.data[p * 4 + 1] = od.data[p * 4 + 2] = v; od.data[p * 4 + 3] = 255; }
+    ox.putImageData(od, pad, pad); if (window.__tessDbg) window.__tessDbg[k] = o.toDataURL(); return o;
+  };
+  const out = {}, txt = {}, NUMWL = "0123456789()+-/%";
+  const sc = Math.max(0.6, Math.min(3, 52 / Math.max(10, L.pitch * 0.83)));
+  for (const [k, b] of Object.entries(cells)){
+    try {
+      if (k === "job") txt.job = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:6, wl:"ABCDEFGHIJKLMNOPQRSTUVWXYZ/- "})) || "").trim();
+      else if (k === "name") txt.name = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:7, wl:"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"})) || "").trim();
+      else { txt[k] = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:7, wl:NUMWL})) || "").trim(); statCellVals(k, txt[k], out); }
+    } catch(e){}
+  }
+  // the STR…LUK column counted from its bottom instead (a washed-out top label): keep whichever reads more consistent values
+  if (L.kh2){
+    const good = o => ["str","dex","int","luk"].filter(k => o[k] !== undefined && o[k+"Base"] !== undefined && o[k+"Base"] + o[k+"Bonus"] === o[k]).length;
+    const alt = {};
+    for (const [i, k] of ["str","dex","int","luk"].entries()){ try { statCellVals(k, ((await tessText(cut(L.kh2[i], k), {scale:sc, invert:false, psm:7, wl:NUMWL})) || "").trim(), alt); } catch(e){} }
+    if (good(alt) > good(out)) for (const k of ["str","dex","int","luk"]){ for (const q of [k, k+"Base", k+"Bonus"]) { if (alt[q] !== undefined) out[q] = alt[q]; else delete out[q]; } }
+  }
+  // sanity: str/dex/int/luk must equal base + bonus when both were read
+  for (const k of ["str","dex","int","luk"]){ const bs = out[k+"Base"], bo = out[k+"Bonus"]; if (bs !== undefined && bo !== undefined && out[k] !== bs + bo){ if (bs + bo >= 4) out[k] = bs + bo; } }
+  if (out.attackMin > out.attackMax) delete out.attackMin, delete out.attackMax;
+  if (out.maxHp !== undefined && out.hp > out.maxHp) out.hp = out.maxHp;
+  if (out.maxMp !== undefined && out.mp > out.maxMp) out.mp = out.maxMp;
+  const rng = {level:[1,200], magic:[0,2000], wdef:[0,3000], mdef:[0,3000], accuracy:[0,999], evasion:[0,999], critRate:[0,100], critDamage:[100,400]};
+  for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
+  return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells};
+}
+window.__tess = {photo: c => photoStat(c), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
 
 /* ---------- CHARACTER INFO window (double-click your character): level, job, fame, name and a cut-out of your character ---------- */
 // at the game's own size the LEVEL / JOB / FAME / GUILD labels are 67×14 px, 19 px apart; everything else is measured from the LEVEL label
@@ -3963,7 +4095,7 @@ function phoneShot(kind){
   return `<div class="mphoto"><b>📸 Scan with your phone</b><small>Take a photo of ${what} on your computer screen, or pick a screenshot.</small>
     <div class="mpbtns"><button type="button" class="btn go" data-mphelp="${kind}">📷 Take a photo</button>
     <label class="btn">🖼 Choose a picture<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label></div>
-    <small class="mptip">After taking the photo you drag a box around the window, so only that part is read.</small></div>`;
+    <small class="mptip">After the photo you put a box tightly around the window — that's important: only what's inside the box is read.</small></div>`;
 }
 /* "Take a photo": first a short example of a good photo, then the camera */
 function photoHelp(kind){
@@ -3985,7 +4117,7 @@ function photoHelp(kind){
     <ol><li>Open ${gear ? "the item tooltip (hover the item)" : "the <b>CHARACTER STAT</b> window with <b>DETAIL</b> open"} in MapleStory.</li>
       <li>Hold your phone <b>straight in front</b> of the screen, close enough that the window fills most of the photo.</li>
       <li>Avoid glare: dim the room light or tilt the screen a bit. Keep still so it's sharp.</li>
-      <li>After the photo, <b>drag the box</b> around the window so only that part is read.</li></ol>
+      <li>After the photo, put the box <b>tightly around the window</b>: every label and number inside, as little else as possible. Only what's in the box is read.</li></ol>
     <div class="mphbtns"><button type="button" class="btn" data-mphclose="1">Cancel</button>
       <label class="btn go">📷 Open camera<input type="file" accept="image/*" capture="environment" hidden data-mphoto="${kind}"></label></div></div>`;
   document.body.appendChild(box);
@@ -3994,10 +4126,10 @@ function photoHelp(kind){
 }
 /* phone photos are big (often 4000×3000) and show much more than the window: let the person drag a box around it,
    then cut that part out and bring it to a size the reader handles well */
-function photoCrop(img, done){
+function photoCrop(img, done, kind){
   const W = img.naturalWidth, H = img.naturalHeight;
   const ov = document.createElement("div"); ov.className = "mpcrop";
-  ov.innerHTML = `<div class="mpctop"><b>✂ Drag the box around the window</b><small>Only the part inside the box is read. Drag the corners to resize.</small></div>
+  ov.innerHTML = `<div class="mpctop"><b>✂ Put the box tightly around the window</b><small>Fit the box to the ${kind === "gear" ? "item tooltip" : "CHARACTER STAT window and its DETAIL panel"}: all labels and numbers inside, as little else as possible. Drag the corners to resize, drag the middle to move.</small></div>
     <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
     <div class="mpcbtns"><button type="button" class="btn" data-mpc="cancel">Cancel</button><button type="button" class="btn" data-mpc="all">Whole picture</button><button type="button" class="btn go" data-mpc="ok">✓ Read this part</button></div>`;
   document.body.appendChild(ov);
@@ -4056,7 +4188,7 @@ document.addEventListener("change", e => {
       const im = await one(f); if (!im){ continue; }
       const big = Math.max(im.naturalWidth, im.naturalHeight) > 2200;
       // camera photos and big pictures: crop first; normal screenshots go straight in
-      const c = (cam || big) ? await new Promise(res => photoCrop(im, res)) : null;
+      const c = (cam || big) ? await new Promise(res => photoCrop(im, res, kind)) : null;
       if ((cam || big) && !c) continue;
       if (kind === "gear"){ const cc = c || shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200);
         out.push(await new Promise(res => cc.toBlob(b => res(new File([b], f.name || "photo.png", {type:"image/png"})), "image/png"))); }
@@ -5857,9 +5989,9 @@ document.addEventListener("click", ev => {
 /* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade) ---------- */
 (() => {
   const KEY = "msacc-style";
-  let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){}
+  let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
-  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button><button data-st="4">4</button><button data-st="5">5</button><button data-st="6">6</button>`;
+  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button>`;
   document.body.appendChild(box);
   let cv = null, raf = 0;
   const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
@@ -8073,7 +8205,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796786536";
+const BUILD_VER = "1796787023";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8503,7 +8635,23 @@ function statRead(src, W, H, mode){
     return {res, c, sc};
 }
 window.__mfStat = {get statRead(){ return statRead; }, get statCrop(){ return statCrop; }, get detectJob(){ return detectJob; }};
-function statFromImage(src, W, H){ const r = statRead(src, W, H); const ok = statShow(r.res, r.c, r.sc); statDoubleCheck(r, null); return ok; }
+function statFromImage(src, W, H){
+  const r = statRead(src, W, H); const ok = statShow(r.res, r.c, r.sc);
+  if (ok >= 8){ statDoubleCheck(r, null); return ok; }
+  // few values: probably a photo of a screen → read it the photo way (label colours + text recognition)
+  const st = $("impStatus"); if (st) st.insertAdjacentHTML("beforeend", ' <span class="note" id="impPh">· reading it as a photo…</span>');
+  let c = src; if (!(src instanceof HTMLCanvasElement)){ c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(src, 0, 0, W, H); }
+  photoStat(c).then(pv => {
+    const d = $("impPh"); if (d) d.remove();
+    const n = pv ? Object.keys(pv.values).length : 0;
+    if (!pv || n < 4){ statDoubleCheck(r, null); return; }
+    const res = Object.assign({}, r.res, {values:Object.assign({}, r.res.values, pv.values), name:pv.name || r.res.name});
+    let dj; if (pv.job && JOBS[pv.job]) dj = {job:pv.job, conf:0.9};
+    statShow(res, c, 1, dj);
+    const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ' <span class="note">· read as a photo — please check every value</span>');
+  }).catch(() => { const d = $("impPh"); if (d) d.remove(); statDoubleCheck(r, null); });
+  return ok;
+}
 /* second opinion from the precise scanner: fills in / fixes values the pixel reader got wrong, then shows the window again */
 function statDoubleCheck(got, dj){
   if (!got || !got.res || TESS.state !== "ready") return;
