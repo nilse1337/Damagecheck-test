@@ -3251,7 +3251,10 @@ function photoCells(c0){
       const sc2 = p.n + k.n + (bl ? bl.n : 0) - Math.abs(p.x0 - k.x0) / pw * 3;
       if (!pick || sc2 > pick.sc) pick = {sc:sc2, p, k, bl}; } }
   if (window.__cellsDbg) window.__cellsDbg.pick = pick;
-  const xP = pick ? {x0:pick.p.x0, x1:pick.p.x1} : colX(col(1)), xB = pick && pick.bl ? {x0:pick.bl.x0, x1:pick.bl.x1} : colX(col(3));
+  const xP = pick ? {x0:pick.p.x0, x1:pick.p.x1} : colX(col(1));
+  let xB = pick && pick.bl ? {x0:pick.bl.x0, x1:pick.bl.x1} : colX(col(3));
+  // a blue label is about 1.36× as wide as a pink one: a bluish screen pattern next to it mustn't stretch the column
+  if (xB && xP){ const pw = xP.x1 - xP.x0; if (xB.x1 - xB.x0 > pw * 1.6) xB = {x0:xB.x0, x1:xB.x0 + Math.round(pw * 1.38)}; }
   // the STR…LUK labels sit straight under NAME…FAME, same left edge: with a warm-tinted screen the light background can look
   // "khaki" too, so take the khaki boxes that line up with the pink column (and are narrow like a label)
   let xK = pick ? {x0:pick.k.x0, x1:Math.min(pick.k.x1, pick.p.x0 + (pick.p.x1 - pick.p.x0) * 1.15)} : null;
@@ -3337,23 +3340,29 @@ async function photoStat(c){
   }
   const g = c.getContext("2d", {willReadFrequently:true});
   // value strip: right of the label; stop before the other window / the +/- buttons
-  const cut = (b, k, blurPx, thAdj) => {
-    const lw = b.x1 - b.x0, h = b.y1 - b.y0 + 1, x0 = b.x1 + Math.round(lw * 0.06), lim = b.k === 3 ? c.width : right;
+  const cut = (b, k, blurPx, thAdj, down) => {
+    // label width: at least what the row pitch says (a label cut off by the picture's edge measures too short)
+    const lw = Math.max(b.x1 - b.x0, Math.round(L.pitch * (b.k === 3 ? 3.3 : 2.45))), h = b.y1 - b.y0 + 1, x0 = b.x1 + Math.round(lw * 0.06), lim = b.k === 3 ? c.width : right;
     // the DETAIL panel is empty to the right of its values: a wide strip there (a pale label can look narrower than it is)
-    const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (b.k === 3 ? 2.3 : k === "name" || k === "job" || k === "exp" ? 1.9 : ["str","dex","int","luk"].includes(k) ? 1.72 : 1.55)));
+    const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (b.k === 3 ? 1.6 : k === "name" || k === "job" || k === "exp" ? 1.9 : ["str","dex","int","luk"].includes(k) ? 1.72 : 1.55)));
     const yy0 = b.y0 + 2, hh0 = h - 4;
     // a pale label can reach further than it was measured: start the strip where the label's colour really stops
     let xs = x0;
     if (b.k === 3 || b.k === 2){ const g0 = c.getContext("2d", {willReadFrequently:true}), dd0 = g0.getImageData(x0, yy0, Math.max(1, Math.min(lw, x1 - x0)), Math.max(1, hh0)).data, cw0 = Math.max(1, Math.min(lw, x1 - x0));
       const lab = (r, g, bb) => b.k === 3 ? bb - r > 10 && bb >= g : (g - bb > 25 && r - bb > 25);
       for (let x = 0; x < cw0; x++){ let n = 0; for (let y = 0; y < hh0; y++){ const o = (y * cw0 + x) * 4; if (lab(dd0[o], dd0[o + 1], dd0[o + 2])) n++; } if (n < hh0 * 0.45) break; xs = x0 + x + 2; } }
-    const w0 = Math.max(10, x1 - xs);
+    let w0 = Math.max(10, x1 - xs);
+    // stop where the window ends: a run of mostly dark columns (the photo's background past the window's edge)
+    { const g1 = c.getContext("2d", {willReadFrequently:true}), dd1 = g1.getImageData(xs, yy0, w0, Math.max(1, hh0)).data; let dark = 0;
+      for (let x = 0; x < w0; x++){ let n = 0; for (let y = 0; y < hh0; y++){ const o = (y * w0 + x) * 4; if (dd1[o] + dd1[o + 1] + dd1[o + 2] < 200) n++; }
+        if (n > hh0 * 0.7){ if (++dark > Math.max(6, hh0 * 1.5)){ w0 = Math.max(10, x - dark); break; } } else dark = 0; } }
     // a small window in the picture: blow the strip up smoothly first, so the black/white step below doesn't make blocky digits
-    const U = hh0 < 36 ? Math.min(3, 40 / Math.max(8, hh0)) : 1, w = Math.round(w0 * U), hh = Math.round(hh0 * U);
+    // and a very big one (a close-up photo) smoothly down: the screen's dot pattern melts away at that size
+    const U = hh0 < 36 ? Math.min(3, 40 / Math.max(8, hh0)) : down && hh0 > 44 ? 36 / hh0 : 1, w = Math.round(w0 * U), hh = Math.round(hh0 * U);
     // soften first: a photo of a screen has a fine dot pattern (the screen's pixels) that would turn into noise
     const bl = document.createElement("canvas"); bl.width = w; bl.height = hh; const bx = bl.getContext("2d", {willReadFrequently:true});
     const bp0 = blurPx !== undefined ? blurPx : k === "name" || k === "job" ? 1 : L.ang ? 1 : Math.max(1, Math.round(h / 28));   // a turned photo is already a bit soft
-    bx.imageSmoothingQuality = "high"; bx.filter = `blur(${U > 1 ? Math.round(bp0 * U * 0.6 * 10) / 10 : bp0}px)`; bx.drawImage(c, xs, yy0, w0, hh0, 0, 0, w, hh);
+    bx.imageSmoothingQuality = "high"; bx.filter = `blur(${U > 1 ? Math.round(bp0 * U * 0.6 * 10) / 10 : U < 1 ? Math.max(0.6, Math.round(bp0 * U * 10) / 10) : bp0}px)`; bx.drawImage(c, xs, yy0, w0, hh0, 0, 0, w, hh);
     const id = bx.getImageData(0, 0, w, hh), dd = id.data;
     // Otsu threshold on brightness: text is the darker part
     const hist = new Array(256).fill(0), lum = new Uint8Array(w * hh);
@@ -3385,7 +3394,9 @@ async function photoStat(c){
         // (base+bonus) get more reads: without softening and slightly bolder. A fully read bracket then sets the total.
         const four = ["str","dex","int","luk"].includes(k), reads = [];
         const okFour = o => o[k] !== undefined && o[k + "Base"] !== undefined && o[k + "Base"] + o[k + "Bonus"] === o[k];
-        const rd = async (bp, ta, psm, sm) => { let t = ""; try { t = ((await tessText(cut(b, k, bp, ta), {scale:sc * (sm || 1), invert:false, psm:psm || 7, wl:NUMWL})) || "").trim(); } catch(e){}
+        // only the characters this field can have: a slanted pixel 7 is no longer read as "/" where no "/" can be
+        const WLK = k === "hp" || k === "mp" ? "0123456789/" : k === "attack" ? "0123456789-" : ["critRate","critDamage","speed","jump"].includes(k) ? "0123456789%" : k === "exp" ? "0123456789()%." : ["str","dex","int","luk"].includes(k) ? "0123456789()+" : "0123456789";
+        const rd = async (bp, ta, psm, sm, dn) => { let t = ""; try { t = ((await tessText(cut(b, k, bp, ta, dn), {scale:sc * (sm || 1), invert:false, psm:psm || 7, wl:WLK})) || "").trim(); } catch(e){}
           const o = {}; statCellVals(k, t, o); const r = {t, o}; reads.push(r); return r; };
         const r0 = await rd();
         let pick = r0;
@@ -3403,6 +3414,9 @@ async function photoStat(c){
           const dg = r => r.t.replace(/\D/g, ""), d0 = dg(r0);
           const alts = [await rd(0, 0)];
           if (d0.length <= 2) alts.push(await rd(undefined, 0, 7, 1.7), await rd(undefined, 0, 13, 1.3));   // short numbers: a narrow 1 or 7 gets dropped easily
+          // a close-up photo: also read it shrunk (the screen's dots melt away); a clean read there replaces a short one
+          if (b.y1 - b.y0 > 48) for (const [bp, ta] of [[undefined, 0], [0, -30], [1, -45]]){ const rs = await rd(bp, ta, 7, 1, true); const ds = dg(rs);
+            if (Object.keys(rs.o).length && ds.length >= d0.length && ds !== d0 && !/[^0-9%\-\s()+\/]/.test(rs.t) && !/\/$|-$/.test(rs.t.trim())){ alts.push(rs, rs); break; } }
           // a read that only adds digits at the end (or anything when the first read had none) wins; more agreeing reads first
           const cands = alts.filter(r => Object.keys(r.o).length && (!Object.keys(r0.o).length || (dg(r).length === d0.length + 1 && dg(r).startsWith(d0))));
           if (cands.length){ const n = {}; cands.forEach(r => n[dg(r)] = (n[dg(r)] || 0) + 1); const best = cands.sort((a, b) => n[dg(b)] - n[dg(a)])[0];
@@ -3584,7 +3598,9 @@ function photoCharInfoFind(c0){
     let light = 0, tot = 0; const scv = s / 19;
     for (const [dx, dy] of [[-100, 10], [-100, 40], [-20, 40], [-20, 60], [-110, 70], [-60, 0]]){ const x = Math.round(b.a + dx * scv), y = Math.round(b.y0 + dy * scv); if (x < 0 || y < 0 || x >= W || y >= H) continue; tot++;
       const o = (y * W + x) * 4, r0 = px[o], g0 = px[o + 1], b0 = px[o + 2]; if (Math.min(r0, g0, b0) > 150 && Math.max(r0, g0, b0) - Math.min(r0, g0, b0) < 55) light++; }
-    if (btns < 2 && !(tot >= 4 && light >= 3)) continue;
+    // the right way up: the CITIZENSHIP / ITEM buttons sit ABOVE the labels (upside down they'd be under them)
+    const btnsBelow = good.filter(o => o.y0 > b.y0 + s * 3.5 && o.y0 < b.y0 + s * 6.5 && o.w > b.w * 1.05).length;
+    if (btns < 2 && (!(tot >= 4 && light >= 3) || btnsBelow >= 2)) continue;
     const sc = s / 19;
     if (Math.abs(b.w / sc - 67) > 14 || b.h / sc < 8 || b.h / sc > 19) continue;   // LEVEL label: 67×14 at the game's own size
     if (!best || n > best.n) best = {n, lx:b.a, ly:b.y0, sc, cells:col.slice(0, n).map(o => [1, o.a, o.y0, o.z, o.y1])};
@@ -4564,10 +4580,10 @@ function photoCrop(img, done, kind, opt){
   ov.innerHTML = opt.check
     ? `<div class="mpctop"><b>Is the whole window sharp and inside the green box?</b><small>Drag the corners if not. Then Accept — the numbers are read after this.</small></div>
     <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
-    <div class="mpcbtns"><button type="button" class="btn bad" data-mpc="cancel">✕ Reject — take a new one</button><button type="button" class="btn primary" data-mpc="ok">✓ Accept</button></div>`
+    <div class="mpcbtns"><button type="button" class="btn bad" data-mpc="cancel">✕ Reject</button><button type="button" class="btn" data-mpc="rot" aria-label="Turn 90°">⟳ Turn</button><button type="button" class="btn primary" data-mpc="ok">✓ Accept</button></div>`
     : `<div class="mpctop"><b>✂ Drag the box around the ${kind === "gear" ? "item tooltip" : "stat window"}</b><small>Only what's inside the box is read.</small></div>
     <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
-    <div class="mpcbtns"><button type="button" class="btn" data-mpc="cancel">Cancel</button><button type="button" class="btn" data-mpc="all">Whole picture</button><button type="button" class="btn go" data-mpc="ok">✓ Read this part</button></div>`;
+    <div class="mpcbtns"><button type="button" class="btn" data-mpc="cancel">Cancel</button><button type="button" class="btn" data-mpc="rot" aria-label="Turn 90°">⟳ Turn</button><button type="button" class="btn" data-mpc="all">Whole picture</button><button type="button" class="btn go" data-mpc="ok">✓ Read this part</button></div>`;
   document.body.appendChild(ov);
   const st = ov.querySelector(".mpcstage"), cv = ov.querySelector("canvas"), bx = ov.querySelector(".mpcbox");
   const maxW = Math.min(innerWidth - 24, 900), maxH = innerHeight - 190, k = Math.min(maxW / W, maxH / H);
@@ -4596,7 +4612,15 @@ function photoCrop(img, done, kind, opt){
   });
   st.addEventListener("pointerup", () => drag = null); st.addEventListener("pointercancel", () => drag = null);
   ov.addEventListener("click", e => {
-    const b = e.target.closest("[data-mpc]"); if (!b) return; const a = b.dataset.mpc; ov.remove();
+    const b = e.target.closest("[data-mpc]"); if (!b) return; const a = b.dataset.mpc;
+    if (a === "rot"){   // turn the picture a quarter and start the box over
+      const src = img.naturalWidth ? (() => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(img, 0, 0); return c; })() : img;
+      ov.remove(); let box = null;
+      const t = turnCanvas(src, 90);
+      try { const det = kind === "cinfo" ? photoCharInfoFind(t) : kind === "gear" ? null : photoWindow(t); if (det && det.good && det.box && det.canvas === t) box = det.box; } catch(err){}
+      if (!box && kind === "gear"){ try { box = tipRegion(t); } catch(err){} }
+      return photoCrop(t, done, kind, Object.assign({}, opt, {box})); }
+    ov.remove();
     if (a === "cancel"){ if (opt.check) done(null); return; }
     const sx = a === "all" ? 0 : r.x / k, sy = a === "all" ? 0 : r.y / k, sw = a === "all" ? W : r.w / k, sh = a === "all" ? H : r.h / k;
     done(shrinkCanvas(img, sx, sy, sw, sh, a === "all" ? 2200 : 1600));
@@ -4683,7 +4707,7 @@ function statCam(kind){
     const x = dbg.getContext("2d"); x.clearRect(0, 0, dbg.width, dbg.height);
     if (shown.length !== target.length) shown = target.map(t => t.map(p => p.slice ? p.slice() : p));
     shown.forEach((q, i) => { const t = target[i]; for (let j = 1; j < 5; j++){ q[j][0] += (t[j][0] - q[j][0]) * 0.25; q[j][1] += (t[j][1] - q[j][1]) * 0.25; }
-      x.strokeStyle = q[0] === 1 ? "rgba(255,105,180,.95)" : q[0] === 2 ? "rgba(220,210,90,.95)" : "rgba(90,170,255,.95)"; x.lineWidth = 3; x.beginPath(); x.moveTo(q[1][0], q[1][1]); for (let j = 2; j < 5; j++) x.lineTo(q[j][0], q[j][1]); x.closePath(); x.stroke(); });
+      x.strokeStyle = q[0] === 9 ? "rgba(255,255,255,.95)" : q[0] === 1 ? "rgba(255,105,180,.55)" : q[0] === 2 ? "rgba(220,210,90,.55)" : "rgba(90,170,255,.55)"; x.lineWidth = q[0] === 9 ? 4 : 1.5; if (q[0] === 9) x.setLineDash([10, 6]); else x.setLineDash([]); x.beginPath(); x.moveTo(q[1][0], q[1][1]); for (let j = 2; j < 5; j++) x.lineTo(q[j][0], q[j][1]); x.closePath(); x.stroke(); });
   };
   raf = requestAnimationFrame(draw);
   // label boxes (on the straightened, quarter-turned picture) back onto the camera view
@@ -4692,7 +4716,9 @@ function statCam(kind){
     const r = -rot * Math.PI / 180, cr2 = Math.cos(r), sr2 = Math.sin(r);
     const back = (px, py) => { let X = px - cr.width / 2, Y = py - cr.height / 2; let x1 = X * cs - Y * sn + turnedW / 2, y1 = X * sn + Y * cs + turnedH / 2;   // undo the straightening
       X = x1 - turnedW / 2; Y = y1 - turnedH / 2; return [(X * cr2 - Y * sr2 + small.width / 2) * k, (X * sr2 + Y * cr2 + small.height / 2) * k]; };   // undo the quarter turn
-    return (w.cells || []).map(([kk, x0, y0, x1, y1]) => [kk, back(x0, y0), back(x1, y0), back(x1, y1), back(x0, y1)]);
+    const cells = (w.cells || []).map(([kk, x0, y0, x1, y1]) => [kk, back(x0, y0), back(x1, y0), back(x1, y1), back(x0, y1)]);
+    if (w.box){ const b = w.box; cells.unshift([9, back(b.x, b.y), back(b.x + b.w, b.y), back(b.x + b.w, b.y + b.h), back(b.x, b.y + b.h)]); }   // the window's outline
+    return cells;
   };
   async function tick(){
     if (busy || paused || !stream) return; busy = true;
@@ -4717,7 +4743,8 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-stat
 /* a picture of the CHARACTER INFO window (photo, screenshot or camera) → the check step with your picture, level, job and fame */
 async function handleCinfoPhoto(c){
   const im = $("impLive"); if (im) im.insertAdjacentHTML("beforeend", '<div class="note" id="ciRead" style="flex:1 1 100%;margin-top:8px">⏳ Reading your character info…</div>');
-  let r = null; try { if (TESS.state !== "ready") await tessStart(); r = await photoCharInfo(c); } catch(e){}
+  let r = null; try { if (TESS.state !== "ready") await tessStart();
+    for (const deg of [0, 180, 90, 270]){ const t = turnCanvas(c, deg), f = photoCharInfoFind(t); if (f && f.lx){ r = await photoCharInfo(t); break; } } } catch(e){}
   const d = $("ciRead"); if (d) d.remove();
   if (!r || !r.pic){ if (im) im.insertAdjacentHTML("beforeend", '<div class="note bad" style="flex:1 1 100%;margin-top:8px">Couldn\'t find the CHARACTER INFO window in that picture. Keep the whole window in view (with its pink LEVEL / JOB / FAME labels) and try again — or skip this step.</div>'); return; }
   // the name plate in a photo is hard to read: the name from the stat window wins (it was read and checked already)
@@ -4731,6 +4758,27 @@ async function handleCinfoPhoto(c){
   IMPW.cinfo = {pic:r.pic, level, job, jobText:JOBS[job] ? JOBS[job].label : "", fame, name:nm}; IMPW.step = "cinfocheck"; LIVE.mode = "idle";
   try { renderAll(); renderLive(); } catch(e){}
 }
+/* ClassicRank keeps a picture of every Classic World character: classicrank.com/api/avatar/{world}/{name} (96×96, open to other sites).
+   Used for your character picture instead of cutting one out of a photo. Resolves to a data URL, or null when it isn't there. */
+const CR_CACHE = {};
+function crAvatar(name, world){
+  name = (name || "").trim(); world = (world || (typeof cozyWorld === "function" ? cozyWorld() : "windia")).toLowerCase();
+  if (!/^[A-Za-z0-9]{3,12}$/.test(name)) return Promise.resolve(null);
+  const key = world + "/" + name.toLowerCase(); if (CR_CACHE[key]) return CR_CACHE[key];
+  return CR_CACHE[key] = new Promise(res => {
+    const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer";
+    const to = setTimeout(() => res(null), 7000);
+    im.onload = () => { clearTimeout(to); try { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(c.toDataURL("image/png")); } catch(e){ res(null); } };
+    im.onerror = () => { clearTimeout(to); delete CR_CACHE[key]; res(null); };
+    im.src = `https://classicrank.com/api/avatar/${encodeURIComponent(world)}/${encodeURIComponent(name)}`;
+  });
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-usecr]"); if (!b) return;
+  const pic = await crAvatar(S.charName); if (!pic) return;
+  IMPW.cinfo = {pic, level:S.level, job:S.char.job, jobText:(JOBS[S.char.job] || {}).label || "", fame:S.fame, name:S.charName, cr:true}; IMPW.step = "cinfocheck"; LIVE.mode = "idle";
+  try { renderAll(); renderLive(); } catch(e){}
+});
 function gearCam(resume){
   const ov = document.createElement("div"); ov.className = "gcam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
@@ -5076,6 +5124,9 @@ function renderImp(){
       <ol><li>In MapleStory, <b>double-click your character</b>.</li><li>${phone ? "Scan it with your phone below" : "Take a screenshot and paste it here (Ctrl+V), or pick it"} — your picture, level, job and fame are read from it.</li></ol>
       ${phone ? phoneShot("cinfo") : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><label class="btn small">🖼 Pick a screenshot<input type="file" accept="image/*" hidden data-mphoto="cinfo"></label></div>`}
       <button class="btn small" data-impgo="gear" style="margin-top:8px">Skip this step</button></div></div>`);
+    // your picture from ClassicRank, when it has your character: one tap instead of a photo
+    if (S.charName && !IMPW.crTried){ IMPW.crTried = S.charName; crAvatar(S.charName).then(pic => { IMPW.crPic = pic; if (IMPW.step === "cinfo") renderLive(); }); }
+    if (IMPW.crPic && IMPW.crTried === S.charName) im.insertAdjacentHTML("afterbegin", `<div class="crfound"><img src="${IMPW.crPic}" alt=""><div><b>Found ${esc(S.charName)} on ClassicRank</b><small>Use this picture — no photo needed.</small></div><button class="btn primary small" data-usecr="1">✓ Use this</button></div>`);
   }
   if (st === "cinfocheck"){
     const ci = IMPW.cinfo || {}, J = ci.job && JOBS[ci.job], same = ci.job && ci.job === S.char.job, lvOk = !ci.level || ci.level === S.level;
@@ -8331,9 +8382,14 @@ function remoteArrived(data){
   box.innerHTML = `<p><b>✓ Your phone sent ${esc(name)}</b></p><p class="note">Lv ${esc(String(data.S.level || "?"))}${gear ? ` · ${gear} item${gear > 1 ? "s" : ""}` : ""}. Load it on this computer? Your current character is saved to your history first.</p>
     <div class="syncact"><button class="btn primary" id="remYes">Load it</button><button class="btn" data-close="syncModal">Not now</button></div>`;
   $("remYes").onclick = () => {
-    try { if (typeof histDirty === "function" && histDirty()) histSnapshot("Saved before loading from your phone"); } catch(e){}
-    const keep = {}; ["theme", "style", "pinned", "tour", "welcomeSeen", "histFav", "charPic"].forEach(k => { if (S[k] !== undefined) keep[k] = S[k]; });
-    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, data.S, keep, {importDone:Date.now(), fromPhone:Date.now()}))); } catch(e){}
+    // your current character always keeps its own place in the history (also when it didn't change)
+    try { if (typeof hasChar === "function" && hasChar()) histSnapshot("Saved before loading from your phone", true); } catch(e){}
+    const keep = {}; ["theme", "style", "pinned", "tour", "welcomeSeen", "histFav"].forEach(k => { if (S[k] !== undefined) keep[k] = S[k]; });
+    // the old character's picture and item screenshots don't belong to this one: the items show their own MeowDB pictures
+    const norm = x => (x || "").toLowerCase(); if (S.charPic && norm(S.charName) === norm(data.S.charName)) keep.charPic = S.charPic;
+    try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){}
+    try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, data.S, keep, {importDone:Date.now(), fromPhone:Date.now(), histChar:null}))); } catch(e){}
+    try { sessionStorage.setItem("mf_newsnap", "From your phone"); } catch(e){}
     location.reload();
   };
 }
@@ -9190,7 +9246,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796804909";
+const BUILD_VER = "1796851187";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9472,6 +9528,23 @@ document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (documen
 /* "Save current character" / "Save new character" appears in Your character whenever something changed */
 let SAVE_DISMISS = null;
 document.addEventListener("click", ev => { if (!ev.target.closest("[data-savedismiss]")) return; SAVE_DISMISS = $("saveToast").dataset.sig || null; $("saveToast").classList.remove("on"); });
+let AUTOSAVE_T = 0;
+function autoSave(){
+  if (!hasChar() || $("impModal").classList.contains("open") || document.querySelector(".gcam")) return;
+  let st = null; try { st = histDirty(); } catch(e){} if (!st) return;
+  const ind = $("autoSave") || (() => { const d = document.createElement("div"); d.id = "autoSave"; d.className = "autosave"; d.setAttribute("aria-live", "polite"); document.body.appendChild(d); return d; })();
+  ind.innerHTML = `<span class="asspin"></span><span>Saving ${esc(S.charName || "character")}…</span>`; ind.classList.remove("done"); ind.classList.add("on");
+  try {
+    // small changes close together update the same history entry instead of making a new one each time
+    const snap = snapNow("Saved automatically"), prev = [...HIST.snaps].reverse().find(x => skey(x) === skey(snap));
+    if (prev && prev.auto && Date.now() - prev.t < 15 * 60e3){ Object.assign(prev, snap, {id:prev.id, auto:true}); histSave(); S.curSlot = skey(snap); S.curSnap = prev.id; }
+    else { const sn = histSnapshot("Saved automatically", true); if (sn) sn.auto = true; histSave(); }
+    save();
+  } catch(e){}
+  setTimeout(() => { ind.innerHTML = `<span class="asok">✓</span><span>Saved</span>`; ind.classList.add("done"); }, 700);
+  setTimeout(() => ind.classList.remove("on"), 1900);
+  setTimeout(() => { try { renderSaveSlot(); renderHistory(); } catch(e){} }, 750);
+}
 function renderSaveSlot(){
   const box = $("saveSlotBox"); if (!box) return; let st = null; try { st = histDirty(); } catch(e){}
   const hb = $("histSaveBar"); if (hb) hb.innerHTML = hasChar() ? `<button class="btn small" data-phonesync="1" title="Show a QR code that opens this site on your phone with everything you loaded here">📱 Open on your phone</button>` : "";
@@ -9479,7 +9552,10 @@ function renderSaveSlot(){
   let sig = ""; try { sig = st ? snapSig(snapNow("")) : ""; } catch(e){}
   const tt = $("saveToast");
   const scanning = $("impModal").classList.contains("open") || !!document.querySelector(".gcam");   // not while you're scanning: the import saves it at the end anyway
-  if (st && hasChar() && sig !== SAVE_DISMISS && !scanning){
+  // saved by itself: a moment after a change (not while scanning) your character goes into its history slot,
+  // with a small spinner bottom-left instead of a pop-up
+  if (st && hasChar() && !scanning){ clearTimeout(AUTOSAVE_T); AUTOSAVE_T = setTimeout(autoSave, 1800); }
+  if (false){
     tt.innerHTML = `<span class="sti">💾</span><div><b>${st === 'new' ? `${esc(S.charName || 'This character')} isn't in your history yet` : `${esc(S.charName || 'Your character')} changed`}</b><small>${st === 'new' ? 'Save it to get a slot in your character history.' : 'Save it to keep this version in your character history.'}</small></div><button class="btn savechar" data-savechar="1">💾 <span class="lbl-l">Save current character to history</span><span class="lbl-s">Save</span></button><button class="stx" data-savedismiss="1" title="Not now" aria-label="Close">✕</button>`;
     tt.dataset.sig = sig; if (!tt.classList.contains("on")) requestAnimationFrame(() => tt.classList.add("on"));
   } else tt.classList.remove("on");
@@ -9647,6 +9723,7 @@ function statFromImage(src, W, H){
     // a blurry name ("Tiigertiel23") that looks like a character you saved before: use the saved spelling
     // enough read the photo way: the pixel reader's numbers from a photo are guesses, so leave them out
     const photoOnly = n >= 8 || !statSane(r.res.values);
+    if (pv.job && JOBS[pv.job] && JOBS[pv.job].cls === "magician" && pv.values.magic !== undefined && pv.values.int && pv.values.magic < pv.values.int * 0.5) delete pv.values.magic;
     let nm = pv.name || (photoOnly ? "" : r.res.name) || "";
     try { const known = [...new Set([S.charName, ...HIST.snaps.map(x => x.name)].filter(Boolean))]; let best = null;
       for (const k of known){ const sc = simil(nm.toLowerCase(), k.toLowerCase()); if (sc >= 0.7 && (!best || sc > best.sc)) best = {k, sc}; } if (best) nm = best.k; } catch(e){}
@@ -9678,6 +9755,12 @@ function statDoubleCheck(got, dj){
     const s2 = $("impStatus"); if (s2 && nv) s2.insertAdjacentHTML("beforeend", ' <span class="ok">· double-checked ✓</span>');
   }).catch(() => { const d = $("impDbl"); if (d) d.remove(); });
 }
+/* accuracy from your stats alone, when the window's ACCURACY wasn't read */
+function accFromStatsV(v, job){ try { const cls = (JOBS[job] || {}).cls, lv = v.level; if (!cls || !CLASSES[cls] || !lv) return null; const prim = cls === "magician" ? v.int : v.dex; if (prim == null || v.luk == null) return null; return classAcc(cls, lv, prim, v.luk); } catch(e){ return null; } }
+/* mages don't use the attack range: those fields are switched off when the job is a magician */
+function impMageFields(){ const j = JOBS[($("impCls") || {}).value], mage = j && j.cls === "magician";
+  document.querySelectorAll('[data-imp="attackMin"],[data-imp="attackMax"]').forEach(el => { el.disabled = !!mage; el.classList.toggle("off", !!mage); if (mage) el.classList.remove("miss"); el.placeholder = mage ? "not used for mages" : ""; }); }
+document.addEventListener("change", e => { if (e.target.id === "impCls") impMageFields(); });
 function statShow(res, pic, sc, djIn){
     const c = $("impCanvas"); c.width = pic.width; c.height = pic.height; c.getContext("2d").drawImage(pic, 0, 0);
     const v = res.values, n = IMP_FIELDS.filter(([k]) => v[k] !== undefined).length;
@@ -9685,9 +9768,11 @@ function statShow(res, pic, sc, djIn){
     const dj = djIn || detectJob(res.job, v);
     $("impStatus").innerHTML = n ? `<span class="ok">Read ${n} of ${IMP_FIELDS.length} values.</span>${sc && sc < 0.93 ? ' <span class="near">Your stat window looks smaller than normal size, so some numbers may be off — please check.</span>' : ''}` : `<span class="bad">Couldn't find the stat window.</span> Use an uncropped screenshot with the CHARACTER STAT window and DETAIL panel fully visible.`;
     $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}</label><input class="txt" id="impName" value="${esc(res.name || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${!n || !(res.job || djIn) ? '<option value="" selected>— pick your job —</option>' + jobOptions("") : jobOptions(dj.job)}</select></div>` +
-      IMP_FIELDS.map(([k,l]) => { const ph = k === "level" && v.level === undefined ? (levelFromStats(v) ? "≈" + levelFromStats(v) + " (from stats)" : "") : k === "accuracy" && v.accuracy === undefined ? "auto from stats" : "";
+      IMP_FIELDS.map(([k,l]) => { const ph = k === "level" && v.level === undefined ? (levelFromStats(v) ? "≈" + levelFromStats(v) + " (from stats)" : "") : k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) === null ? "auto from stats" : "";
+        if (k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) !== null) return `<div><label>${l} <span class="note">(from your stats)</span></label><input class="txt mono" data-imp="accuracy" value="${accFromStatsV(v, dj.job)}" inputmode="numeric"></div>`;
         return `<div><label>${l}</label><input class="txt mono ${v[k]===undefined && !ph?'miss':''}" data-imp="${k}" value="${v[k] ?? ''}" placeholder="${ph}" inputmode="numeric"></div>`; }).join("");
     $("impResult").style.display = "";
+    try { impMageFields(); } catch(e){}
     try { renderImpCheck(); } catch(e){}
     return n;
 }
@@ -9834,7 +9919,7 @@ function renderCharHead(){
     const pc = Number.isFinite(S.expPct) ? Math.max(0, Math.min(99.99, S.expPct)) : null;
     eb.hidden = pc === null;
     if (pc !== null){ const t = `EXP ${pc % 1 ? pc.toFixed(2) : pc}%${Number.isFinite(S.exp) ? ` · ${S.exp.toLocaleString("en-US")}` : ""}`;
-      if (eb.dataset.v !== t){ eb.dataset.v = t; eb.innerHTML = `<i style="width:${pc}%"></i><span>${t}</span>`; eb.title = "Experience to the next level"; } } }
+      if (eb.dataset.v !== t){ eb.dataset.v = t; eb.innerHTML = `<b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i><span>[${pc % 1 ? pc.toFixed(2) : pc}%]</span></span>${Number.isFinite(S.exp) ? `<small>${S.exp.toLocaleString("en-US")}</small>` : ""}`; eb.title = "Experience to the next level"; } } }
   const a = $("cbAva"); if (!a) return;
   { const rw = $("resetWho"); if (rw) rw.textContent = S.charName || "this character"; }
   const L = S.charLook, want = S.charPic ? `<img src="${S.charPic}" alt="" title="From your CHARACTER INFO window">` : L && L.img ? `<img src="${esc(L.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : (JOB_EMO[j.cls] || "🍁");
@@ -9888,7 +9973,7 @@ $("impCanvas").onclick = () => {   // the cut-out, full size
 };
 /* About: the maker's character. A tap makes it bounce; 10 quick taps open a full-screen surprise.
    EGG_VIDEO: a video link to play instead (YouTube or a video file) — empty = the built-in party. Closing it stops and removes it. */
-const EGG_VIDEO = "";
+const EGG_VIDEO = "https://www.youtube.com/watch?v=AJvsk7NsZe4", EGG_FROM = 12, EGG_TO = 41;
 (() => {
   const btn = $("makerPic"); if (!btn) return;
   let taps = [];
@@ -9900,7 +9985,7 @@ const EGG_VIDEO = "";
   function eggOpen(){
     const ov = document.createElement("div"); ov.className = "eggov";
     const yt = EGG_VIDEO.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
-    ov.innerHTML = (yt ? `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&playsinline=1&rel=0" allow="autoplay; fullscreen" allowfullscreen></iframe>`
+    ov.innerHTML = (yt ? `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&playsinline=1&rel=0&start=${EGG_FROM}&end=${EGG_TO}" allow="autoplay; fullscreen" allowfullscreen></iframe>`
       : EGG_VIDEO ? `<video src="${esc(EGG_VIDEO)}" autoplay playsinline></video>`
       : `<div class="eggparty"><b>🎉 You found it!</b>${Array.from({length:60}, (_, i) => `<i style="left:${(i * 37) % 100}%;background:hsl(${(i * 47) % 360} 90% 60%);animation-duration:${2 + (i % 7) * 0.45}s;animation-delay:${-(i % 11) * 0.3}s"></i>`).join("")}<img src="${btn.querySelector("img").src}" alt=""></div>`)
       + `<button type="button" class="eggx" aria-label="Close">✕</button>`;
@@ -9910,6 +9995,9 @@ const EGG_VIDEO = "";
     ov.querySelector(".eggx").onclick = close; document.addEventListener("keydown", key);
   }
 })();
+(() => { let why = null; try { why = sessionStorage.getItem("mf_newsnap"); sessionStorage.removeItem("mf_newsnap"); } catch(e){}
+  if (!why) return;
+  setTimeout(async () => { try { if (!S.charPic && typeof crAvatar === "function"){ const pic = await crAvatar(S.charName); if (pic){ S.charPic = pic; save(); } } histSnapshot(why, true); renderAll(); } catch(e){} }, 800); })();
 /* the logo and the site's name lead home: damagecheck.it itself, without a page behind the # */
 document.querySelectorAll("body > header .logo, body > header .title").forEach(el => { el.setAttribute("role", "link"); el.setAttribute("tabindex", "0"); el.setAttribute("aria-label", "damagecheck.it — home");
   const go = () => { location.href = location.pathname + location.search; };
@@ -10331,10 +10419,18 @@ html.camopen,html.camopen body{overflow:hidden!important;overscroll-behavior:non
 .eggparty b{position:absolute;left:0;right:0;top:12%;text-align:center;color:#fff;font:900 clamp(26px,6vw,54px)/1.1 system-ui;text-shadow:0 4px 18px rgba(255,105,180,.7)}
 #histSaveBar{display:none!important}.hview .hphone{margin-right:auto}
 main.page{min-height:calc(100vh - 230px);align-content:start}
-.gtool2{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}.gtool2>#gearClear{grid-column:1 / -1}.gtool2>.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;line-height:1.2;white-space:normal;text-align:center;min-width:0}
-.expbar{position:relative;height:18px;margin:6px 0 2px;max-width:280px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(34,197,94,.55);overflow:hidden}.expbar[hidden]{display:none}
-.expbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#4ade80,#16a34a);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);border-radius:999px;transition:width .6s ease}
-.expbar span{position:relative;display:block;text-align:center;font:800 11px/18px system-ui;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8);letter-spacing:.02em}
+.gtool2{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:stretch}.gtool2>.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;line-height:1.2;white-space:normal;text-align:center;min-width:0}
+.impgrid input.off{opacity:.45}
+.autosave{position:fixed;left:14px;bottom:14px;z-index:9000;display:flex;align-items:center;gap:8px;padding:7px 12px 7px 9px;border-radius:999px;background:rgba(10,12,20,.82);color:#fff;font:600 12.5px system-ui;border:1px solid rgba(255,255,255,.14);opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s;pointer-events:none}
+.autosave.on{opacity:1;transform:none}.asspin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:#4ade80;animation:asrot .8s linear infinite}.asok{color:#4ade80;font-weight:900;width:14px;text-align:center}@keyframes asrot{to{transform:rotate(360deg)}}
+@media (min-width:901px) and (max-width:1500px){.autosave{left:150px}}
+#saveToast{display:none!important}
+.crfound{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--good,#22c55e);background:rgba(34,197,94,.08)}.crfound img{width:64px;height:64px;image-rendering:pixelated}.crfound div{flex:1;min-width:0}.crfound b{display:block}.crfound small{color:var(--muted)}
+.eqcell img{background:#fff}
+.expbar{display:flex;align-items:center;gap:5px;margin:5px 0 1px;font:800 11px/1 system-ui}.expbar[hidden]{display:none}
+.expbar b{color:#fde047;letter-spacing:.04em;text-shadow:0 1px 0 #000}.expbar .ebx{position:relative;width:150px;height:11px;border-radius:2px;background:#2b2b2b;border:1px solid #111;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(255,255,255,.18);overflow:hidden}
+.expbar .ebx i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#e8ff8a 0%,#b6e62d 45%,#7fb514 100%);transition:width .6s ease}
+.expbar .ebx span{position:relative;display:block;text-align:center;font:800 9.5px/11px system-ui;color:#fff;text-shadow:0 0 2px #000,0 1px 1px #000}.expbar small{color:var(--muted);font-weight:600;font-size:11px}
 #impLive.implive:has(.remopt){flex-wrap:wrap}.remopt{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}.remopt .sctxt{flex:1;min-width:0}
 .remwait{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line2);font-weight:700}
 .rembanner{position:fixed;left:10px;right:10px;top:10px;z-index:2147482000;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0b3b2a;color:#d1fae5;border:1px solid #10b981;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px}.rembanner span{flex:1}.rembanner button{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer}
