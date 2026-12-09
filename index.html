@@ -4763,6 +4763,7 @@ function scanResumeOffer(){
   let sv = null; try { sv = JSON.parse(localStorage.getItem(SCAN_KEY) || "null"); } catch(e){}
   if (!sv || !sv.t || Date.now() - sv.t > 24 * 3600e3){ scanClear(); return; }
   const n = sv.cam && sv.cam.found ? Object.keys(sv.cam.found).length : 0, step = sv.imp && sv.imp.step;
+  if (!n && (!step || step === "stat" || step === "check" || step === "done")){ scanClear(); return; }   // nothing worth coming back for yet
   const where = sv.cam ? (sv.cam.review ? "checking your items" : "scanning your items") : step === "gear" ? "the equipment step" : step === "build" ? "the build step" : step === "done" ? "the last step" : "the stats step";
   const box = document.createElement("div"); box.className = "gcresume"; box.setAttribute("role", "dialog");
   box.innerHTML = `<div class="gcresc"><b>📷 Continue your scan?</b><small>You were busy with ${where}${n ? ` — ${n} item${n > 1 ? "s" : ""} scanned` : ""}. Pick up right where you left off.</small>
@@ -8849,7 +8850,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796798428";
+const BUILD_VER = "1796798563";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9003,7 +9004,8 @@ $("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPr
   $("dataTip").dataset.tip = `<b>Data &amp; formulas</b><ul><li>Monsters (level, avoid, HP, defense, elements) come from MeowDB, only monsters with a known MSCW location.</li><li>Damage uses MeowDB's MSCW formula: defense, element, level gap and crit.</li><li>Magic never misses in MSCW, so accuracy only matters for physical attacks.</li></ul>`;
   $("blTip").dataset.tip = `<b>Hidden suggestions</b><ul><li>Monsters you removed with the ✕ (clicked twice) in "Best EXP per hit".</li><li>They still show in the monster list — only the top 5 suggestions skip them.</li><li>Click a name here to bring it back into the suggestions.</li></ul>`; }
 $("btnResetAll").addEventListener("click", ev => { ev.stopImmediatePropagation(); $("setModal").classList.remove("open"); $("resetModal").classList.add("open"); }, true);
-function resetEverything(){ window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
+function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch(e){}   // a reset also forgets an unfinished scan
+ window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
 var NEWSCAN_NOTOUR = false, FROM_WELCOME = false;
 $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false; try { if (histDirty()){ histSnapshot("Saved before a new scan"); toast(`💾 ${S.charName || "Your character"} saved to your history`); } } catch(e){} $("resetNew").onclick(); };
 $("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.only = null; IMPW.step = "stat"; IMPW.live = false; IMPW.slots = {}; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
