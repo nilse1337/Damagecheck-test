@@ -7158,7 +7158,7 @@ module.exports = QRCode;
 return module.exports;})();
 return M["index"];})();
 /* ---------- open on your phone: everything goes into the link itself (no server), shown as a QR code ---------- */
-const SYNC_MAX = 1900;   // bytes after compression, so the QR stays easy to scan from a screen
+const SYNC_MAX = 2100;   // bytes after compression: still fits one QR code (largest size, low error correction)
 const b64u = buf => { let s = ""; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const ub64u = str => { const s = atob(str.replace(/-/g, "+").replace(/_/g, "/")); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
 async function zipStr(txt){ const cs = new CompressionStream("deflate-raw"); const w = cs.writable.getWriter(); w.write(new TextEncoder().encode(txt)); w.close(); return new Response(cs.readable).arrayBuffer(); }
@@ -7171,15 +7171,43 @@ async function syncPayload(){
     for (const k in o){ const x = o[k]; if (typeof x === "string" && (x.length > 600 || /^data:|^blob:/.test(x))) continue; r[k] = slim(x, d + 1); } return r; };
   const st = slim(JSON.parse(JSON.stringify(S)), 0); delete st.histFav;
   const snaps = (typeof HIST !== "undefined" ? HIST.snaps : []).slice().reverse().map(s => slim(s, 0));
+  // the character picture goes along as a tiny copy (it's pixel art, so it still looks right blown up)
+  let pic = S.charPic ? await tinyPic(S.charPic, 1100).catch(() => "") : "";
   let take = snaps.length, buf, total = snaps.length;
   for (;;){
-    const body = JSON.stringify({v:1, S:st, H:snaps.slice(0, take).reverse(), fav:S.histFav || []});
+    const body = JSON.stringify(Object.assign({v:1, S:st, H:snaps.slice(0, take).reverse(), fav:S.histFav || []}, pic ? {pic} : {}));
     buf = await zipStr(body);
-    if (buf.byteLength <= SYNC_MAX || take === 0) break;
+    if (buf.byteLength <= SYNC_MAX) break;
+    if (take === 0){ if (pic){ pic = ""; take = snaps.length; continue; } break; }
     take = take > 8 ? Math.floor(take * .7) : take - 1;
   }
   if (buf.byteLength > 2900) throw new Error("your data is too big for one QR code");
-  return {url: location.origin + location.pathname + "#sync=" + b64u(buf), snaps:take, total, bytes:buf.byteLength};
+  return {url: location.origin + location.pathname + "#sync=" + b64u(buf), snaps:take, total, bytes:buf.byteLength, pic:!!pic};
+}
+/* shrink a picture (data URL) until its data URL is at most maxLen characters: trim empty edges, then smaller and smaller */
+function tinyPic(src, maxLen){
+  return new Promise((res, rej) => {
+    const im = new Image(); im.onerror = rej;
+    im.onload = () => {
+      const W = im.naturalWidth, H = im.naturalHeight, c0 = document.createElement("canvas"); c0.width = W; c0.height = H;
+      const x0 = c0.getContext("2d", {willReadFrequently:true}); x0.drawImage(im, 0, 0);
+      // trim: transparent edges, or edges the colour of the corner (the window background)
+      const d = x0.getImageData(0, 0, W, H).data, bg = [d[0], d[1], d[2], d[3]], same = i => d[i + 3] < 20 || (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) < 30);
+      let t = H, b = 0, l = W, r = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!same((y * W + x) * 4)){ if (y < t) t = y; if (y > b) b = y; if (x < l) l = x; if (x > r) r = x; }
+      if (r <= l || b <= t){ t = 0; l = 0; r = W - 1; b = H - 1; }
+      const cw = r - l + 1, ch = b - t + 1;
+      for (const h of [64, 52, 44, 36, 30, 24, 20]){
+        const k = Math.min(1, h / ch), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(cw * k)); c.height = Math.max(1, Math.round(ch * k));
+        const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(c0, l, t, cw, ch, 0, 0, c.width, c.height);
+        for (const [type, q] of [["image/webp", .6], ["image/webp", .4], ["image/png"], ["image/jpeg", .5]]){
+          const u = c.toDataURL(type, q); if (u.startsWith("data:" + type) && u.length <= maxLen) return res(u);
+        }
+      }
+      res("");
+    };
+    im.src = src;
+  });
 }
 function qrSvg(text){
   const q = new QRLib(-1, 1); q.addData(text); q.make();
@@ -7193,7 +7221,7 @@ async function openSync(){
     const p = await syncPayload();
     box.innerHTML = `<div class="qrwrap">${qrSvg(p.url)}</div>
       <ol class="syncsteps"><li>Open the camera on your phone and point it at the code.</li><li>Tap the link that pops up. damagecheck.it opens with ${esc(S.charName || "your character")} loaded.</li></ol>
-      <p class="note">Comes along: your character, stats, gear and settings${p.total ? `, and ${p.snaps === p.total ? `all ${p.total}` : `the latest ${p.snaps} of ${p.total}`} history snapshot${p.total > 1 ? "s" : ""}` : ""}. Screenshots and character pictures stay on this computer. Nothing is uploaded: everything is inside the code itself.</p>
+      <p class="note">Comes along: your character, stats, gear and settings${p.total ? `, and ${p.snaps === p.total ? `all ${p.total}` : `the latest ${p.snaps} of ${p.total}`} history snapshot${p.total > 1 ? "s" : ""}` : ""}. ${p.pic ? "Your character picture comes along as a small copy. Screenshots stay on this computer." : "Screenshots and character pictures stay on this computer."} Nothing is uploaded: everything is inside the code itself.</p>
       <div class="syncact"><button class="btn small" id="syncCopy">🔗 Copy link instead</button><span class="note" id="syncMsg"></span></div>`;
     $("syncCopy").onclick = async () => { try { await navigator.clipboard.writeText(p.url); $("syncMsg").textContent = "✓ Copied. Send it to yourself to open it on your phone."; } catch(e){ $("syncMsg").textContent = "Couldn't copy here."; } };
   } catch(e){ box.innerHTML = typeof CompressionStream === "undefined" ? `<p class="note">This browser can't make the code. Try Chrome, Edge, Firefox or Safari.</p>` : `<p class="note">Couldn't make the code (${esc(e && e.message || "unknown error")}).</p>`; }
@@ -7212,13 +7240,13 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-phonesyn
     <div class="syncact"><button class="btn primary" id="syncYes">Load it</button><button class="btn" data-close="syncModal">Not now</button></div>`;
   $("syncYes").onclick = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(Object.assign({}, data.S, {histFav:data.fav || data.S.histFav || []})));
+      localStorage.setItem(KEY, JSON.stringify(Object.assign({}, data.S, {histFav:data.fav || data.S.histFav || []}, data.pic ? {charPic:data.pic} : {})));
       if (data.H && data.H.length && typeof HIST !== "undefined"){ const have = new Set(HIST.snaps.map(s => s.id)); data.H.forEach(s => { if (!have.has(s.id)) HIST.snaps.push(s); }); HIST.snaps.sort((a, b) => (a.t || 0) - (b.t || 0)); histSave(); }
     } catch(e){}
     location.reload();
   };
 })();
-window.__syncPayload = syncPayload;
+window.__syncPayload = syncPayload; window.__tinyPic = tinyPic;
 
 /* pc: a floating "To phone" button at the top right, always there */
 (() => {
@@ -8045,7 +8073,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796786352";
+const BUILD_VER = "1796786536";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
