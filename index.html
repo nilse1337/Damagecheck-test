@@ -7109,7 +7109,14 @@ document.addEventListener("click", ev => {
     el.querySelector(".deco").innerHTML = html; kerningScroll(el);
   }
   // the scene is one tall picture that slides by as you scroll: top of the page = night sky, end of the page = the skyline
-  function kerningScroll(el){ const max = Math.max(1, document.documentElement.scrollHeight - innerHeight), p = Math.min(1, scrollY / max); el.style.transform = `translate3d(0,${-(p * (kL - innerHeight)) | 0}px,0)`; }
+  // progress follows the scroll movement itself, so when the monster list grows below you the picture never snaps back
+  let kP = -1, kY = 0;
+  function kerningScroll(el){
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight), y = scrollY;
+    if (kP < 0) kP = Math.min(1, y / max); else kP = Math.max(0, Math.min(1, kP + (y - kY) / max));
+    if (y <= 0) kP = 0; else if (y >= max - 2) kP = 1;
+    kY = y; el.style.transform = `translate3d(0,${-(kP * (kL - innerHeight)) | 0}px,0)`;
+  }
   let kTick = 0; const kOnScroll = () => { if (kTick) return; kTick = requestAnimationFrame(() => { kTick = 0; const el = document.getElementById("st8bg"); if (el) kerningScroll(el); }); };
   function kerning(on){
     let el = document.getElementById("st8bg");
@@ -7120,7 +7127,7 @@ document.addEventListener("click", ev => {
       const re = () => { cancelAnimationFrame(kraf); kraf = requestAnimationFrame(() => kerningLayout(el)); };
       addEventListener("resize", re); addEventListener("scroll", kOnScroll, {passive:true});
       kro = new ResizeObserver(kOnScroll); kro.observe(document.body); el._re = re; re();
-    } else if (!on && el){ if (kro) kro.disconnect(); kro = null; removeEventListener("resize", el._re); removeEventListener("scroll", kOnScroll); el.remove(); }
+    } else if (!on && el){ kP = -1; if (kro) kro.disconnect(); kro = null; removeEventListener("resize", el._re); removeEventListener("scroll", kOnScroll); el.remove(); }
   }
   function startCloud(){
     if (cv) return; cv = document.createElement("canvas"); cv.className = "st2cloud"; document.body.prepend(cv);
@@ -9444,7 +9451,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796859531";
+const BUILD_VER = "1796860315";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
