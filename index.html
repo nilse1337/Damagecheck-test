@@ -2627,14 +2627,17 @@ function statClass(){
   if (m < 20) return null;
   return m === c.int ? "magician" : m === c.luk ? "thief" : m === c.dex ? "bowman" : "warrior";
 }
+/* 3rd job isn't out yet in MapleStory Classic World: those jobs stay hidden everywhere (only a random example character may use one) */
+const THIRD_OUT = false;
+const jobLive = (j, k) => THIRD_OUT || !j.third || (typeof S !== "undefined" && S.char && S.char.job === k && S.charTemplate);
 function defaultJobFor(cls){
   if (S.statWin && S.statWin.job && JOBS[S.statWin.job] && JOBS[S.statWin.job].cls === cls) return S.statWin.job;
   const list = Object.entries(JOBS).filter(([,x]) => x.cls === cls);
-  const want = S.level >= 70 ? list.find(([,x]) => x.third) : S.level >= 30 ? list.find(([,x]) => x.sub && !x.third) : null;
+  const want = S.level >= 70 && THIRD_OUT ? list.find(([,x]) => x.third) : S.level >= 30 ? list.find(([,x]) => x.sub && !x.third) : null;
   return (want || list[0])[0];
 }
 function jobOptions(sel, onlyCls){
-  return Object.keys(CLASS_LABEL).filter(c => !onlyCls || c === onlyCls).map(c => `<optgroup label="${CLASS_LABEL[c]}">${Object.entries(JOBS).filter(([,j]) => j.cls === c).map(([k,j]) => `<option value="${k}" ${k===sel?'selected':''}>${j.label}</option>`).join("")}</optgroup>`).join("");
+  return Object.keys(CLASS_LABEL).filter(c => !onlyCls || c === onlyCls).map(c => `<optgroup label="${CLASS_LABEL[c]}">${Object.entries(JOBS).filter(([k,j]) => j.cls === c && (jobLive(j, k) || k === sel)).map(([k,j]) => `<option value="${k}" ${k===sel?'selected':''}>${j.label}</option>`).join("")}</optgroup>`).join("");
 }
 function letterCost(g, ch){
   const ts = JOB_TPL.filter(t => t.ch === ch);
@@ -2659,7 +2662,7 @@ function detectJob(info, v){
   const sub = info ? info.sub : [];
   const lv = v.level || 0;
   // which jobs are possible at this level (MSCW: 2nd job from 30, 3rd job from 70)
-  const ok = j => !(j.third && lv && lv < 70) && !(j.sub && !j.third && lv && lv < 30);
+  const ok = j => (THIRD_OUT || !j.third) && !(j.third && lv && lv < 70) && !(j.sub && !j.third && lv && lv < 30);
   if (!sub.length || (lv && lv < 30)) return {job:cls, conf: n1 ? 0.9 : 0.6};
   // shape of each red letter: narrow (I), wide (W/M), dash, or normal — the order of these tells the jobs apart well
   const kind = g => g.hr < 0.45 ? "-" : g.ar < 0.3 ? "i" : g.ar > 0.95 && g.ar < 1.3 ? "w" : g.ar >= 1.3 ? "2" : "n";
@@ -3092,8 +3095,11 @@ function jobFromText(t){   // "MAGICIAN / WIZARD-FIRE/POISON" → fpwizard
   if (!lines.length) return null;
   const all = lines.join(" "), norm = x => x.replace(/[^A-Z]/g, "");
   let best = null;
+  // 1st job: the second line is the class's own beginner name (THIEF / ROGUE, WARRIOR / SWORDSMAN, BOWMAN / ARCHER)
+  const first = {ROGUE:"thief", SWORDSMAN:"warrior", ARCHER:"bowman"};
+  for (const ln of lines) for (const [w, k] of Object.entries(first)) if (simil(norm(ln), w) >= 0.75) return k;
   for (const [k, j] of Object.entries(JOBS)){
-    if (!j.sub) continue;
+    if (!j.sub || (j.third && !THIRD_OUT)) continue;
     for (const ln of lines){ const s = simil(norm(ln), norm(j.sub)); if (s >= 0.7 && (!best || s > best.s)) best = {k, s}; }
   }
   if (best) return best.k;
@@ -3102,7 +3108,7 @@ function jobFromText(t){   // "MAGICIAN / WIZARD-FIRE/POISON" → fpwizard
   let cls = null; for (const ln of lines) for (const [w, k] of Object.entries(clsW)) if (simil(norm(ln), w) >= 0.75) cls = k;
   if (cls){
     let b2 = null;
-    for (const [k, j] of Object.entries(JOBS)){ if (!j.sub || j.cls !== cls) continue;
+    for (const [k, j] of Object.entries(JOBS)){ if (!j.sub || j.cls !== cls || (j.third && !THIRD_OUT)) continue;
       for (const ln of lines){ if (simil(norm(ln), Object.keys(clsW).find(w => clsW[w] === cls)) >= 0.75) continue; const s2 = simil(norm(ln), norm(j.sub)); if (s2 >= 0.45 && (!b2 || s2 > b2.s)) b2 = {k, s:s2}; } }
     if (b2) return b2.k;
   }
@@ -3232,11 +3238,23 @@ function photoCells(c0){
     return L.filter(b => Math.abs(b.x0 - ref) < w * 0.25).sort((a, b) => a.y0 - b.y0); };
   const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
   const colX = L => L.length ? {x0:med(L.map(b => b.x0)), x1:med(L.map(b => b.x1))} : null;
-  const xP = colX(col(1)), xB = colX(col(3));
+  // the columns by how they sit together: the pink NAME…FAME column straight above the khaki STR…LUK one (same left edge),
+  // the blue column to the right at the same height. Pink-looking specks elsewhere (a photo tints things) can't win that way.
+  const clusters = k => { const L = out.filter(b => b.k === k).sort((a, b) => a.x0 - b.x0), C = [];
+    for (const b of L){ const w = b.x1 - b.x0, c = C.find(c => Math.abs(c.ref - b.x0) < Math.max(6, w * 0.25) && Math.abs(c.w - w) < Math.max(8, w * 0.35)); if (c){ c.b.push(b); } else C.push({ref:b.x0, w, b:[b]}); }
+    return C.map(c => ({x0:med(c.b.map(b => b.x0)), x1:med(c.b.map(b => b.x1)), y0:Math.min(...c.b.map(b => b.y0)), y1:Math.max(...c.b.map(b => b.y1)), n:c.b.length})); };
+  let pick = null;
+  { const P = clusters(1).filter(c => c.n >= 2), K = clusters(2).filter(c => c.n >= 2), Bc = clusters(3).filter(c => c.n >= 3);
+    for (const p of P) for (const k of K){ const pw = p.x1 - p.x0; if (Math.abs(p.x0 - k.x0) > pw * 0.4 || k.y0 < p.y1 - pw * 0.1 || k.y0 - p.y1 > pw * 0.6) continue;
+      const bl = Bc.filter(b => b.x0 > p.x0 + pw * 0.8 && b.y1 > p.y0 && b.y0 < k.y1).sort((a, b) => b.n - a.n)[0];
+      const sc2 = p.n + k.n + (bl ? bl.n : 0) - Math.abs(p.x0 - k.x0) / pw * 3;
+      if (!pick || sc2 > pick.sc) pick = {sc:sc2, p, k, bl}; } }
+  if (window.__cellsDbg) window.__cellsDbg.pick = pick;
+  const xP = pick ? {x0:pick.p.x0, x1:pick.p.x1} : colX(col(1)), xB = pick && pick.bl ? {x0:pick.bl.x0, x1:pick.bl.x1} : colX(col(3));
   // the STR…LUK labels sit straight under NAME…FAME, same left edge: with a warm-tinted screen the light background can look
   // "khaki" too, so take the khaki boxes that line up with the pink column (and are narrow like a label)
-  let xK = null;
-  if (xP){ const pw = xP.x1 - xP.x0, Kb = out.filter(b => b.k === 2 && Math.abs(b.x0 - xP.x0) < pw * 0.35);
+  let xK = pick ? {x0:pick.k.x0, x1:Math.min(pick.k.x1, pick.p.x0 + (pick.p.x1 - pick.p.x0) * 1.15)} : null;
+  if (!xK && xP){ const pw = xP.x1 - xP.x0, Kb = out.filter(b => b.k === 2 && Math.abs(b.x0 - xP.x0) < pw * 0.35);
     if (Kb.length >= 2) xK = {x0:med(Kb.map(b => b.x0)), x1:Math.min(med(Kb.map(b => b.x1)), xP.x0 + pw * 1.15)}; }
   if (!xK) xK = colX(col(2));
   // how much of each row is this colour (inside the column) → prefix sums
@@ -3266,6 +3284,9 @@ function photoCells(c0){
   let B = [], K = [], P = [];
   const mk = (r, offs) => offs.map(([o, hf]) => [r.s + o * r.pp, r.s + o * r.pp + hf * r.pp - r.pp * 0.17]);
   let rB = fB && fit(fB, oB, pitch), rK = fK && fit(fK, oK, pitch), rP = fP && fit(fP, oP, pitch);
+  // the DETAIL panel hangs at a fixed place next to the stat window: ATTACK starts about 1.9 rows under NAME,
+  // and JUMP lines up with LUK. A pale blue column can slip a row: put it back where the layout says
+  if (rB && rP){ const want = rP.s + 1.9 * rP.pp, off = Math.round((want - rB.s) / rB.pp); if (off && Math.abs(want - (rB.s + off * rB.pp)) < rB.pp * 0.35) rB = Object.assign({}, rB, {s:rB.s + off * rB.pp}); }
   if (rB) B = lab(xB, 3, mk(rB, oB));
   if (rP) P = lab(xP, 1, mk(rP, oP));
   if (rK){
@@ -3287,10 +3308,10 @@ function photoBoxCut(c, r){ const o = document.createElement("canvas"); o.width 
 /* is a whole stat window in this camera frame? all three label columns found clearly (pink, khaki, blue) and not cut off at an edge */
 function photoWindow(c){
   const L = photoCells(c), q = L.q || {};
-  const good = q.b > 0.5 && q.k > 0.6 && q.p > 0.55 && L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
+  const good = q.b > 0.3 && q.k > 0.45 && q.p > 0.45 && q.b + q.k + q.p > 1.55 && L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
   const box = good ? photoBox(L) : null, cv = L.canvas || c;
   const edge = good && (Math.min(...L.blue.map(b => b.y0)) < 2 || Math.max(...L.kh.map(b => b.y1), ...L.blue.map(b => b.y1)) > cv.height - 3 || Math.min(...L.pink.map(b => b.x0)) < 2);
-  return {good:good && !edge, near:good, canvas:cv, box, ang:L.ang};
+  return {good:good && !edge, near:good, edge, canvas:cv, box, ang:L.ang, cells:[...L.pink, ...L.kh, ...L.blue].map(b => [b.k, b.x0, b.y0, b.x1, b.y1])};
 }
 /* several reads of one name → one answer: the most common length, then per position the most common letter */
 function voteName(reads){
@@ -3317,14 +3338,21 @@ async function photoStat(c){
   // value strip: right of the label; stop before the other window / the +/- buttons
   const cut = (b, k, blurPx, thAdj) => {
     const lw = b.x1 - b.x0, h = b.y1 - b.y0 + 1, x0 = b.x1 + Math.round(lw * 0.06), lim = b.k === 3 ? c.width : right;
-    const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (k === "name" || k === "job" || k === "exp" ? 1.9 : ["str","dex","int","luk"].includes(k) ? 1.72 : 1.55)));
-    const yy0 = b.y0 + 2, hh0 = h - 4, w0 = Math.max(10, x1 - x0);
+    // the DETAIL panel is empty to the right of its values: a wide strip there (a pale label can look narrower than it is)
+    const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (b.k === 3 ? 2.3 : k === "name" || k === "job" || k === "exp" ? 1.9 : ["str","dex","int","luk"].includes(k) ? 1.72 : 1.55)));
+    const yy0 = b.y0 + 2, hh0 = h - 4;
+    // a pale label can reach further than it was measured: start the strip where the label's colour really stops
+    let xs = x0;
+    if (b.k === 3 || b.k === 2){ const g0 = c.getContext("2d", {willReadFrequently:true}), dd0 = g0.getImageData(x0, yy0, Math.max(1, Math.min(lw, x1 - x0)), Math.max(1, hh0)).data, cw0 = Math.max(1, Math.min(lw, x1 - x0));
+      const lab = (r, g, bb) => b.k === 3 ? bb - r > 10 && bb >= g : (g - bb > 25 && r - bb > 25);
+      for (let x = 0; x < cw0; x++){ let n = 0; for (let y = 0; y < hh0; y++){ const o = (y * cw0 + x) * 4; if (lab(dd0[o], dd0[o + 1], dd0[o + 2])) n++; } if (n < hh0 * 0.45) break; xs = x0 + x + 2; } }
+    const w0 = Math.max(10, x1 - xs);
     // a small window in the picture: blow the strip up smoothly first, so the black/white step below doesn't make blocky digits
     const U = hh0 < 36 ? Math.min(3, 40 / Math.max(8, hh0)) : 1, w = Math.round(w0 * U), hh = Math.round(hh0 * U);
     // soften first: a photo of a screen has a fine dot pattern (the screen's pixels) that would turn into noise
     const bl = document.createElement("canvas"); bl.width = w; bl.height = hh; const bx = bl.getContext("2d", {willReadFrequently:true});
     const bp0 = blurPx !== undefined ? blurPx : k === "name" || k === "job" ? 1 : L.ang ? 1 : Math.max(1, Math.round(h / 28));   // a turned photo is already a bit soft
-    bx.imageSmoothingQuality = "high"; bx.filter = `blur(${U > 1 ? Math.round(bp0 * U * 0.6 * 10) / 10 : bp0}px)`; bx.drawImage(c, x0, yy0, w0, hh0, 0, 0, w, hh);
+    bx.imageSmoothingQuality = "high"; bx.filter = `blur(${U > 1 ? Math.round(bp0 * U * 0.6 * 10) / 10 : bp0}px)`; bx.drawImage(c, xs, yy0, w0, hh0, 0, 0, w, hh);
     const id = bx.getImageData(0, 0, w, hh), dd = id.data;
     // Otsu threshold on brightness: text is the darker part
     const hist = new Array(256).fill(0), lum = new Uint8Array(w * hh);
@@ -3547,18 +3575,25 @@ function photoCharInfoFind(c0){
     const col = good.filter(o => Math.abs(o.a - b.a) < b.w * 0.15 && Math.abs(o.w - b.w) < b.w * 0.15 && o.y0 >= b.y0).sort((p, q) => p.y0 - q.y0);
     if (col.length < 3 || col[0] !== b) continue;
     const s = col[1].y0 - col[0].y0; if (s < 8) continue;
-    let n = 1; for (let i = 1; i < col.length && i < 4; i++){ if (Math.abs(col[i].y0 - col[0].y0 - i * s) < s * 0.15) n++; else break; }
-    if (n < 3) continue;
+    let n = 1; for (let i = 1; i < col.length && i < 8; i++){ if (Math.abs(col[i].y0 - col[0].y0 - i * s) < s * 0.15) n++; else break; }
+    if (n < 3 || n > 4) continue;   // the CHARACTER STAT window has a longer stack (LEVEL, HP, MP, EXP, FAME): not this one
+    if (good.some(o => o !== b && Math.abs(o.a - b.a) < b.w * 0.15 && Math.abs(o.y0 - (b.y0 - s)) < s * 0.2 && Math.abs(o.w - b.w) < b.w * 0.15)) continue;   // must be the top of its stack
+    // anchor: the two wide pink buttons (CITIZENSHIP, ITEM) right above, or the light picture panel to the left
+    const btns = good.filter(o => o.y1 < b.y0 && o.y0 > b.y0 - s * 2.6 && o.w > b.w * 1.05 && o.a > b.a - b.w * 0.2 && o.a < b.a + b.w * 2.6).length;
+    let light = 0, tot = 0; const scv = s / 19;
+    for (const [dx, dy] of [[-100, 10], [-100, 40], [-20, 40], [-20, 60], [-110, 70], [-60, 0]]){ const x = Math.round(b.a + dx * scv), y = Math.round(b.y0 + dy * scv); if (x < 0 || y < 0 || x >= W || y >= H) continue; tot++;
+      const o = (y * W + x) * 4, r0 = px[o], g0 = px[o + 1], b0 = px[o + 2]; if (Math.min(r0, g0, b0) > 150 && Math.max(r0, g0, b0) - Math.min(r0, g0, b0) < 55) light++; }
+    if (btns < 2 && !(tot >= 4 && light >= 3)) continue;
     const sc = s / 19;
     if (Math.abs(b.w / sc - 67) > 14 || b.h / sc < 8 || b.h / sc > 19) continue;   // LEVEL label: 67×14 at the game's own size
-    if (!best || n > best.n) best = {n, lx:b.a, ly:b.y0, sc};
+    if (!best || n > best.n) best = {n, lx:b.a, ly:b.y0, sc, cells:col.slice(0, n).map(o => [1, o.a, o.y0, o.z, o.y1])};
   }
   if (!best) return {good:false, canvas:c, ang:dk.ang};
   const {lx, ly, sc} = best;
   const box = {x:Math.max(0, lx - 135 * sc), y:Math.max(0, ly - 48 * sc), w:0, h:0};
   box.w = Math.min(W, lx + 190 * sc) - box.x; box.h = Math.min(H, ly + 100 * sc) - box.y;
   const edge = lx - 122 * sc < 0 || ly - 30 * sc < 0 || ly + 90 * sc > H;
-  return {good:!edge, near:true, canvas:c, ang:dk.ang, lx, ly, sc, box, W, H};
+  return {good:!edge, near:true, edge, canvas:c, ang:dk.ang, lx, ly, sc, box, W, H, cells:best.cells};
 }
 // the character, cut out of the picture panel. The panel's own background colour is measured at its edges (a photo
 // tints it), lines from the screen are softened first, and everything that looks like that background is taken away
@@ -4490,7 +4525,7 @@ function phoneShot(kind){
     ${kind !== "gear" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-statcam="${kind === "cinfo" ? "cinfo" : "stat"}">🎥 Live scan <span class="beta">béta</span><small>point at your ${kind === "cinfo" ? "character info" : "stat"} window — the picture is taken by itself</small></button>` : ""}
     <div class="mpbtns"><button type="button" class="btn" data-mphelp="${kind}">📷 Take a photo</button>
     <label class="btn">🖼 From gallery<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label></div>
-    ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the photo.</small>' : `<small class="mptip">After the photo you put a box tightly around the window — that's important: only what's inside the box is read.</small>`}</div>`;
+    ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the photo.</small>' : `<small class="mptip">After the photo you drag a box around the window.</small>`}</div>`;
 }
 /* "Take a photo": first a short example of a good photo, then the camera */
 function photoHelp(kind){
@@ -4526,10 +4561,10 @@ function photoCrop(img, done, kind, opt){
   const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
   const ov = document.createElement("div"); ov.className = "mpcrop" + (opt.check ? " check" : "");
   ov.innerHTML = opt.check
-    ? `<div class="mpctop"><b>👀 Is the window fully and sharply in view?</b><small>Only check the picture here — the numbers are read after this. The whole ${kind === "cinfo" ? "CHARACTER INFO window" : "CHARACTER STAT window with DETAIL"} should be inside the box, sharp, without glare. The box was placed automatically: drag the corners or the middle if it's off.</small></div>
+    ? `<div class="mpctop"><b>Is the whole window sharp and inside the green box?</b><small>Drag the corners if not. Then Accept — the numbers are read after this.</small></div>
     <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
     <div class="mpcbtns"><button type="button" class="btn bad" data-mpc="cancel">✕ Reject — take a new one</button><button type="button" class="btn primary" data-mpc="ok">✓ Accept</button></div>`
-    : `<div class="mpctop"><b>✂ Put the box tightly around the window</b><small>Fit the box to the ${kind === "gear" ? "item tooltip" : "CHARACTER STAT window and its DETAIL panel"}: all labels and numbers inside, as little else as possible. Drag the corners to resize, drag the middle to move.</small></div>
+    : `<div class="mpctop"><b>✂ Drag the box around the ${kind === "gear" ? "item tooltip" : "stat window"}</b><small>Only what's inside the box is read.</small></div>
     <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
     <div class="mpcbtns"><button type="button" class="btn" data-mpc="cancel">Cancel</button><button type="button" class="btn" data-mpc="all">Whole picture</button><button type="button" class="btn go" data-mpc="ok">✓ Read this part</button></div>`;
   document.body.appendChild(ov);
@@ -4581,21 +4616,28 @@ function shrinkCanvas(img, sx, sy, sw, sh, maxSide){
 /* ---------- camera scanner for gear: live (reads every second) or photo-by-photo, all in one go ---------- */
 /* the stat window with the camera: it looks for the window by itself (the coloured label columns), takes the picture
    when the whole window is in view and the phone is still, then you check the picture (and the box around it) */
+/* turn a canvas by a quarter turn (90/180/270): a phone held sideways or upside down */
+function turnCanvas(c, deg){
+  if (!deg) return c; const o = document.createElement("canvas"), q = deg % 180 !== 0; o.width = q ? c.height : c.width; o.height = q ? c.width : c.height;
+  const x = o.getContext("2d", {willReadFrequently:true}); x.translate(o.width / 2, o.height / 2); x.rotate(deg * Math.PI / 180); x.drawImage(c, -c.width / 2, -c.height / 2); return o;
+}
 function statCam(kind){
-  const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, wname = ci ? "character info window" : "stat window";
+  const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
-    <div class="gcframe"><span>${ci ? "Put the CHARACTER INFO window in this box" : "Put the CHARACTER STAT window (with DETAIL) in this box"}</span></div>
-    <div class="gctop"><button type="button" class="btn small" data-sc="close">✕</button><b class="gcstate">Looking for your ${wname}…</b></div>
-    <div class="gchint">${ci ? "Double-click your character in MapleStory and hold the phone still" : "Open the stat window with <b>DETAIL</b> in MapleStory and hold the phone still"} — the picture is taken by itself. Turning the phone sideways makes the window bigger.</div>
-    <div class="gcbot"><button type="button" class="gcshut" data-sc="shot" aria-label="Take the picture yourself"></button></div>`;
+    <div class="gcframe"><canvas class="gcdbg"></canvas></div>
+    <div class="gctop"><button type="button" class="btn small" data-sc="close" aria-label="Close">✕</button></div>
+    <div class="gcguide"><b>Point at your ${WN} window</b><small>${ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory"}</small></div>
+    <div class="gchint">Hold your phone steady — the photo is taken by itself.</div>`;
   document.body.appendChild(ov);
-  const v = ov.querySelector("video"), frame = ov.querySelector(".gcframe"), state = ov.querySelector(".gcstate");
-  let stream = null, timer = 0, busy = false, paused = false, steady = 0, lastBox = null;
-  const stop = () => { clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); };
+  const v = ov.querySelector("video"), frame = ov.querySelector(".gcframe"), guide = ov.querySelector(".gcguide"), dbg = ov.querySelector(".gcdbg");
+  let stream = null, timer = 0, busy = false, paused = false, steady = 0, lastBox = null, rot = 0, miss = 0, raf = 0;
+  const say = (state, big, small) => { frame.classList.toggle("good", state === "good"); frame.classList.toggle("bad", state === "bad");
+    guide.className = "gcguide " + state; guide.innerHTML = `<b>${big}</b>${small ? `<small>${small}</small>` : ""}`; };
+  const stop = () => { clearInterval(timer); cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); };
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
-    .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 650); })
-    .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "Choose a picture".`; });
+    .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 420); })
+    .catch(e => say("bad", "Couldn't open the camera", `${esc(e && e.name || "blocked")} — allow camera access for this site, or use "From gallery".`));
   const grab = max => {
     if (!v.videoWidth) return null;
     const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect();
@@ -4603,59 +4645,72 @@ function statCam(kind){
     const sx = Math.max(0, (fr.left - vr.left - ox) / k), sy = Math.max(0, (fr.top - vr.top - oy) / k), sw = Math.min(v.videoWidth - sx, fr.width / k), sh = Math.min(v.videoHeight - sy, fr.height / k);
     return shrinkCanvas(v, sx, sy, sw, sh, max);
   };
-  // the sharpest picture we can get: a real photo at the camera's full resolution (where the browser allows it),
-  // the part under the box; if the window isn't found in it, the video frame instead
+  // the sharpest picture we can get: a real photo at full resolution where the browser allows it, else the video frame
   const sharp = async () => {
     const vid = grab(2400);
     try {
       const tr = stream && stream.getVideoTracks()[0];
       if (window.ImageCapture && tr && v.videoWidth){
         const bm = await createImageBitmap(await new ImageCapture(tr).takePhoto());
-        // the video is the middle of the photo at the video's shape
         const va = v.videoWidth / v.videoHeight, pa = bm.width / bm.height;
         const cw = pa > va ? bm.height * va : bm.width, ch = pa > va ? bm.height : bm.width / va, cx = (bm.width - cw) / 2, cy = (bm.height - ch) / 2, k = cw / v.videoWidth;
         const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect(), kk = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * kk) / 2, oy = (vr.height - v.videoHeight * kk) / 2;
         const sx = Math.max(0, (fr.left - vr.left - ox) / kk), sy = Math.max(0, (fr.top - vr.top - oy) / kk), sw = Math.min(v.videoWidth - sx, fr.width / kk), sh = Math.min(v.videoHeight - sy, fr.height / kk);
         const ph = shrinkCanvas(bm, cx + sx * k, cy + sy * k, sw * k, sh * k, 2400);
-        if (detect(shrinkCanvas(ph, 0, 0, ph.width, ph.height, 720)).good) return ph;
+        if (detect(shrinkCanvas(turnCanvas(ph, rot), 0, 0, (rot % 180 ? ph.height : ph.width), (rot % 180 ? ph.width : ph.height), 720)).good) return ph;
       }
     } catch(e){}
     return vid;
   };
-  const check = full => {   // the picture: straightened and cut by the lines, then you check it
-    paused = true; frame.classList.add("hit");
-    let w = null; try { w = detect(full); } catch(e){}
-    // show the window big: the straightened picture with some room around the box (to drag it bigger if needed)
-    let pic = full, box = null;
+  const check = full => {
+    paused = true; say("good", "📸 Got it!", "");
+    const turned = turnCanvas(full, rot);
+    let w = null; try { w = detect(turned); } catch(e){}
+    let pic = turned, box = null;
     if (w && w.box){ const b = w.box, m = Math.max(b.w, b.h) * 0.22, x0 = Math.max(0, b.x - m), y0 = Math.max(0, b.y - m), x1 = Math.min(w.canvas.width, b.x + b.w + m), y1 = Math.min(w.canvas.height, b.y + b.h + m);
       pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}); box = {x:b.x - x0, y:b.y - y0, w:b.w, h:b.h}; }
-    setTimeout(() => { frame.classList.remove("hit");
-      photoCrop(pic, cc => {
-        if (!cc){ paused = false; steady = 0; state.textContent = `Looking for your ${wname}…`; return; }   // rejected: look again
+    setTimeout(() => photoCrop(pic, cc => {
+        if (!cc){ paused = false; steady = 0; lastBox = null; say("", `Point at your ${WN} window`, ""); return; }   // rejected: look again
         stop(); if (ci) handleCinfoPhoto(cc); else statFromImage(cc, cc.width, cc.height);
-      }, ci ? "cinfo" : "stat", {check:true, box}); }, 250);
+      }, ci ? "cinfo" : "stat", {check:true, box}), 200);
+  };
+  // debug lines: the labels it sees, drawn over the camera and eased from place to place so they don't jump around
+  let shown = [], target = [];
+  const draw = () => {
+    raf = requestAnimationFrame(draw);
+    const fr = frame.getBoundingClientRect(); if (dbg.width !== Math.round(fr.width)) { dbg.width = Math.round(fr.width); dbg.height = Math.round(fr.height); }
+    const x = dbg.getContext("2d"); x.clearRect(0, 0, dbg.width, dbg.height);
+    if (shown.length !== target.length) shown = target.map(t => t.map(p => p.slice ? p.slice() : p));
+    shown.forEach((q, i) => { const t = target[i]; for (let j = 1; j < 5; j++){ q[j][0] += (t[j][0] - q[j][0]) * 0.25; q[j][1] += (t[j][1] - q[j][1]) * 0.25; }
+      x.strokeStyle = q[0] === 1 ? "rgba(255,105,180,.95)" : q[0] === 2 ? "rgba(220,210,90,.95)" : "rgba(90,170,255,.95)"; x.lineWidth = 3; x.beginPath(); x.moveTo(q[1][0], q[1][1]); for (let j = 2; j < 5; j++) x.lineTo(q[j][0], q[j][1]); x.closePath(); x.stroke(); });
+  };
+  raf = requestAnimationFrame(draw);
+  // label boxes (on the straightened, quarter-turned picture) back onto the camera view
+  const toView = (w, small, turnedW, turnedH) => {
+    const fr = frame.getBoundingClientRect(), k = fr.width / small.width, a = (w.ang || 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), cr = w.canvas;
+    const r = -rot * Math.PI / 180, cr2 = Math.cos(r), sr2 = Math.sin(r);
+    const back = (px, py) => { let X = px - cr.width / 2, Y = py - cr.height / 2; let x1 = X * cs - Y * sn + turnedW / 2, y1 = X * sn + Y * cs + turnedH / 2;   // undo the straightening
+      X = x1 - turnedW / 2; Y = y1 - turnedH / 2; return [(X * cr2 - Y * sr2 + small.width / 2) * k, (X * sr2 + Y * cr2 + small.height / 2) * k]; };   // undo the quarter turn
+    return (w.cells || []).map(([kk, x0, y0, x1, y1]) => [kk, back(x0, y0), back(x1, y0), back(x1, y1), back(x0, y1)]);
   };
   async function tick(){
     if (busy || paused || !stream) return; busy = true;
     try {
       const small = grab(720); if (!small) return;
-      const w = detect(small);
-      // too small in the picture = blurry digits: ask to come closer first
-      const far = w.good && w.box.w < small.width * 0.5;
-      if (far){ w.good = false; w.near = true; w.far = true; }
-      // the same place twice in a row = the phone is still enough for a sharp picture
-      const still = w.good && lastBox && Math.abs(w.box.x - lastBox.x) < small.width * 0.04 && Math.abs(w.box.y - lastBox.y) < small.height * 0.04 && Math.abs(w.box.w - lastBox.w) < small.width * 0.05;
-      lastBox = w.good ? w.box : null; steady = still ? steady + 1 : 0;
-      state.textContent = w.good ? (steady ? "Got it — hold still…" : "Found it — hold still…") : w.far ? "Come a bit closer — let the window fill the box" : w.near ? "Almost — the whole window must be inside the box" : `Looking for your ${wname}…`;
-      frame.classList.toggle("near", !!w.good);
+      const turned = turnCanvas(small, rot), w = detect(turned);
+      target = w.cells && (w.good || w.near) ? toView(w, small, turned.width, turned.height) : [];
+      const far = w.good && w.box && w.box.w < turned.width * 0.5;
+      const still = w.good && !far && lastBox && Math.abs(w.box.x - lastBox.x) < turned.width * 0.04 && Math.abs(w.box.y - lastBox.y) < turned.height * 0.04 && Math.abs(w.box.w - lastBox.w) < turned.width * 0.05;
+      lastBox = w.good && !far ? w.box : null; steady = still ? steady + 1 : 0;
+      if (w.good || w.near) miss = 0; else if (++miss >= 2){ miss = 0; rot = [0, 90, 270, 180][([0, 90, 270, 180].indexOf(rot) + 1) % 4]; }   // nothing: maybe the phone is sideways / upside down
+      if (w.good && !far) say("good", steady ? "Hold still…" : "Found it — hold still", rot ? `Your phone is ${rot === 180 ? "upside down" : "sideways"} — that's fine, I turn the picture.` : "");
+      else if (far) say("bad", "Come closer", "Let the window fill most of the box.");
+      else if (w.near) say("bad", "Keep the whole window inside the box", "Part of it is outside the box.");
+      else say("", `Point at your ${WN} window`, ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory");
       if (steady >= 1){ try { navigator.vibrate && navigator.vibrate(40); } catch(e){} paused = true; const full = await sharp(); if (full) check(full); else paused = false; }
     } catch(e){} finally { busy = false; }
   }
-  ov.addEventListener("click", e => {
-    const b = e.target.closest("[data-sc]"); if (!b) return;
-    if (b.dataset.sc === "close") return stop();
-    if (b.dataset.sc === "shot"){ paused = true; sharp().then(full => { if (full) check(full); else paused = false; }); }
-  });
+  ov.addEventListener("click", e => { const b = e.target.closest("[data-sc]"); if (b && b.dataset.sc === "close") stop(); });
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-statcam]"); if (b) statCam(b.dataset.statcam); });
 /* a picture of the CHARACTER INFO window (photo, screenshot or camera) → the check step with your picture, level, job and fame */
@@ -4666,7 +4721,13 @@ async function handleCinfoPhoto(c){
   if (!r || !r.pic){ if (im) im.insertAdjacentHTML("beforeend", '<div class="note bad" style="flex:1 1 100%;margin-top:8px">Couldn\'t find the CHARACTER INFO window in that picture. Keep the whole window in view (with its pink LEVEL / JOB / FAME labels) and try again — or skip this step.</div>'); return; }
   // the name plate in a photo is hard to read: the name from the stat window wins (it was read and checked already)
   const nm = S.charName || (r.name && r.name.length >= 3 ? r.name : "");
-  IMPW.cinfo = {pic:r.pic, level:r.level, job:r.job, jobText:r.jobText, fame:r.fame, name:nm}; IMPW.step = "cinfocheck"; LIVE.mode = "idle";
+  // everything checked against the stats you just scanned: a job of another class (or one that isn't out yet), a level far
+  // off or nothing read → what the stat window said
+  const sj = JOBS[S.char.job], rj = r.job && JOBS[r.job];
+  const job = rj && !(rj.third && typeof THIRD_OUT !== "undefined" && !THIRD_OUT) && (!sj || rj.cls === sj.cls) ? r.job : S.char.job;
+  const level = Number.isFinite(r.level) && Math.abs(r.level - S.level) <= 2 ? r.level : S.level;
+  const fame = Number.isFinite(r.fame) && r.fame >= -999 && r.fame <= 9999 ? r.fame : S.fame;
+  IMPW.cinfo = {pic:r.pic, level, job, jobText:JOBS[job] ? JOBS[job].label : "", fame, name:nm}; IMPW.step = "cinfocheck"; LIVE.mode = "idle";
   try { renderAll(); renderLive(); } catch(e){}
 }
 function gearCam(resume){
@@ -4772,10 +4833,10 @@ function gearCam(resume){
           <button type="button" class="gcrdel" data-rdel="${slot}" aria-label="Remove">✕</button></div>
           ${unsureNote(g, f)}
           <div class="gcrstats">${statRow(slot, g)}${f.ok ? '' : `<button type="button" class="gcradd" data-radd="${slot}">＋<small>Add stat</small></button>`}</div>
-          ${f.ok ? '' : `<button type="button" class="gcragain" data-ragain="${slot}">↻ Scan again</button>`}
-          <button type="button" class="gcrok" data-rok="${slot}" aria-pressed="${f.ok ? 'true' : 'false'}">${f.ok ? '✓ Locked in <small>tap to change</small>' : '✓ Lock in this item'}</button></div>`; }).join("") : '<div class="note">No items scanned yet.</div>'}</div>
+          <div class="gcract">${f.ok ? '' : `<button type="button" class="gcrsm" data-ragain="${slot}">↻ Scan again</button>`}${f.fb ? '<span class="gcrsm done">✓ Feedback sent</span>' : `<button type="button" class="gcrsm" data-rfb="${slot}">💬 Something's off? Send feedback</button>`}</div>
+          <button type="button" class="gcrok" data-rok="${slot}" aria-pressed="${f.ok ? 'true' : 'false'}">${f.ok ? '✓ Confirmed <small>tap to edit</small>' : '👍 This is right'}</button></div>`; }).join("") : '<div class="note">No items scanned yet.</div>'}</div>
       <div class="gcrbtns"><button type="button" class="btn" data-gc="back">← Scan more</button>${(() => { const n = slots.filter(k => found[k].ok).length;
-        return n === slots.length && n ? `<button type="button" class="btn primary" data-gc="apply">✓ Add ${n} item${n > 1 ? 's' : ''}</button>` : `<button type="button" class="btn primary" disabled>Lock in every item (${n} of ${slots.length})</button>`; })()}</div>`;
+        return n === slots.length && n ? `<button type="button" class="btn primary" data-gc="apply">✓ Add ${n} item${n > 1 ? 's' : ''}</button>` : `<button type="button" class="btn primary" disabled>Confirm every item (${n} of ${slots.length})</button>`; })()}</div>`;
   };
   const readReview = () => {
     rev.querySelectorAll("[data-rv]").forEach(inp => { const [slot, k] = inp.dataset.rv.split("|"), f = found[slot]; if (!f) return; const n = parseInt(inp.value, 10);
@@ -4850,9 +4911,9 @@ function unsureNote(g, f){
   const nm = k => (GSTATS.concat(EXSTATS).find(x => x[0] === k) || [k, k])[1];
   if (g.unsureKeys && g.unsureKeys.length){ const L = g.unsureKeys.map(nm), it = ITEMS.find(i => i.name === g.name);
     const vals = it ? g.unsureKeys.map(k => it.st[k]).filter(v => v !== undefined) : [];
-    return defNote(g) + `<div class="gcrwarn">🤔 I couldn't read ${L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0]} — so I filled in the item's standard value${L.length > 1 ? "s" : ""}${vals.length === L.length ? ` (${vals.join(", ")})` : ""}. Please check ${L.length > 1 ? "them" : "it"}.</div>`; }
+    return `<div class="gcrwarn">🤔 I couldn't read ${L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0]} — so I filled in the item's standard value${L.length > 1 ? "s" : ""}${vals.length === L.length ? ` (${vals.join(", ")})` : ""}. Please check ${L.length > 1 ? "them" : "it"}.</div>`; }
   if (f && (f.rank < 4 || !g.name)) return `<div class="gcrwarn">🤔 I'm not too sure about the stats — please fill in the gaps where I couldn't see. Tap <b>＋</b> to add a stat.</div>`;
-  return defNote(g);
+  return "";
 }
 function defNote(g){
   const md = (g.missDef || []).filter(k => !(g.ex && g.ex[k])); if (!md.length) return "";
@@ -4867,7 +4928,6 @@ function ensureBase(g){
 }
 /* the stat you'd most likely add to an item: what scrolls for your class give on that slot in Classic World */
 function likelyStat(slot, g){
-  const md = g && (g.missDef || []).filter(k => !(g.ex && g.ex[k])); if (md && md.length) return md[0];
   const cls = (jobOf() || {}).cls || "";
   if (slot === "gloves" || slot === "weapon") return cls === "magician" ? "matk" : "watk";
   return {magician:"int", warrior:"str", bowman:"dex", thief:"luk"}[cls] || "str";
@@ -5354,6 +5414,9 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-randomchar]")) randomTemplate();
   if (ev.target.closest("[data-openimport]")) $("btnNewScan").click();
 });
+
+/* while the camera / check screens are open the page behind them must not scroll */
+new MutationObserver(() => document.documentElement.classList.toggle("camopen", !!document.querySelector(".gcam,.mpcrop,.gcadd,.gcresume"))).observe(document.body, {childList:true});
 
 /* ---------- Character history: a snapshot after every import / update, kept apart from the character so a reset can keep it ---------- */
 const HIST_KEY = "msacc-history-v1";
@@ -9090,7 +9153,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796799482";
+const BUILD_VER = "1796804570";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9524,9 +9587,19 @@ function statRead(src, W, H, mode){
     return {res, c, sc};
 }
 window.__mfStat = {get statRead(){ return statRead; }, get statCrop(){ return statCrop; }, get detectJob(){ return detectJob; }};
+/* do the numbers make sense together? (a photo can fool the pixel reader into reading nonsense like ACC 5171) */
+function statSane(v){
+  const lv = v.level; if (!(lv >= 1 && lv <= 200)) return false;
+  const st = ["str","dex","int","luk"].map(k => v[k]); if (st.some(x => x !== undefined && (x < 4 || x > 999))) return false;
+  if (st.every(x => x !== undefined) && st.reduce((a, b) => a + b, 0) > lv * 5 + 25 + 400) return false;
+  if (v.accuracy !== undefined && v.accuracy > 999) return false;
+  if (v.attackMax !== undefined && (v.attackMax > 9999 || (v.attackMin !== undefined && v.attackMin > v.attackMax))) return false;
+  if (v.critDamage !== undefined && (v.critDamage < 100 || v.critDamage > 400)) return false;
+  return true;
+}
 function statFromImage(src, W, H){
   const r = statRead(src, W, H); const ok = statShow(r.res, r.c, r.sc);
-  if (ok >= 8){ statDoubleCheck(r, null); return ok; }
+  if (ok >= 8 && statSane(r.res.values)){ statDoubleCheck(r, null); return ok; }
   // few values: probably a photo of a screen → read it the photo way (label colours + text recognition)
   const st = $("impStatus"); if (st) st.insertAdjacentHTML("beforeend", ' <span class="note" id="impPh">· reading it as a photo…</span>');
   let c = src; if (!(src instanceof HTMLCanvasElement)){ c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(src, 0, 0, W, H); }
@@ -9536,12 +9609,17 @@ function statFromImage(src, W, H){
     if (!pv || n < 4){ statDoubleCheck(r, null); return; }
     // a blurry name ("Tiigertiel23") that looks like a character you saved before: use the saved spelling
     // enough read the photo way: the pixel reader's numbers from a photo are guesses, so leave them out
-    const photoOnly = n >= 8;
+    const photoOnly = n >= 8 || !statSane(r.res.values);
     let nm = pv.name || (photoOnly ? "" : r.res.name) || "";
     try { const known = [...new Set([S.charName, ...HIST.snaps.map(x => x.name)].filter(Boolean))]; let best = null;
       for (const k of known){ const sc = simil(nm.toLowerCase(), k.toLowerCase()); if (sc >= 0.7 && (!best || sc > best.sc)) best = {k, sc}; } if (best) nm = best.k; } catch(e){}
     const res = Object.assign({}, r.res, {values:photoOnly ? Object.assign({}, pv.values) : Object.assign({}, r.res.values, pv.values), name:nm, job:photoOnly ? null : r.res.job});
-    let dj; if (pv.job && JOBS[pv.job]) dj = {job:pv.job, conf:0.9};
+    // the job checked against the stats: a mage has the most INT, a thief the most LUK… Below Lv 30 it's always the 1st job
+    let dj; const vv = Object.assign({}, r.res.values, pv.values), lvj = vv.level || 0;
+    const prim = ["str","dex","int","luk"].filter(k => vv[k] !== undefined).sort((a, b) => vv[b] - vv[a])[0], clsS = prim ? {str:"warrior", dex:"bowman", int:"magician", luk:"thief"}[prim] : null;
+    if (pv.job && JOBS[pv.job] && (!clsS || JOBS[pv.job].cls === clsS || lvj < 10)) dj = {job:pv.job, conf:0.9};
+    else if (clsS && lvj >= 10 && lvj < 30) dj = {job:clsS, conf:0.8};
+    else if (clsS && lvj >= 30){ const firstSub = Object.entries(JOBS).filter(([k, j]) => j.cls === clsS && j.sub && !j.third); if (firstSub.length === 1) dj = {job:firstSub[0][0], conf:0.7}; }
     statShow(res, pv.canvas || c, 1, dj);
     const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· read as a photo${pv.ang ? ` (turned ${Math.abs(Math.round(pv.ang))}° straight)` : ''} — please check every value</span>`);
   }).catch(() => { const d = $("impPh"); if (d) d.remove(); statDoubleCheck(r, null); });
@@ -10133,7 +10211,11 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcth small{display:block;font:600 10.5px/1.25 system-ui;margin-top:4px;overflow:hidden}.gcth small b{display:block;font-size:11px;color:#86efac}
 .gcth .gcico{width:26px;height:26px;object-fit:contain;image-rendering:pixelated;float:left;margin:0 3px 0 0}
 .gcth.ok{border-color:#22c55e}.gcth.bad{border-color:#ef4444}.gcth.wait{border-color:#f5b400}
-.scam .gcframe{top:100px;bottom:168px;left:3%;right:3%}.scam .gcshut{display:block}.scam .gchint{top:auto;bottom:98px}
+.scam .gcframe{top:128px;bottom:70px;left:3%;right:3%;border-color:#fff}.scam .gchint{top:auto;bottom:18px;font-size:13px}
+.gcframe.good{border-color:#22c55e!important;box-shadow:0 0 0 9999px rgba(0,0,0,.45),0 0 22px rgba(34,197,94,.8)}.gcframe.bad{border-color:#ef4444!important;box-shadow:0 0 0 9999px rgba(0,0,0,.45),0 0 18px rgba(239,68,68,.7)}
+.gcdbg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gcguide{position:absolute;left:12px;right:12px;top:62px;text-align:center;text-shadow:0 2px 6px #000;color:#fff}.gcguide b{display:block;font:900 21px/1.2 system-ui}.gcguide small{display:block;font:600 13px/1.3 system-ui;opacity:.9;margin-top:2px}
+.gcguide.good b{color:#4ade80}.gcguide.bad b{color:#f87171}
 .gcframe.near{border-color:#facc15}.gcstate{flex:1;background:rgba(0,0,0,.55);padding:9px 12px;border-radius:999px;font-size:13px;text-align:center}
 .mpcrop.check .mpctop b{font-size:17px}.mpcrop.check .mpcbtns{justify-content:space-between}.mpcrop.check .btn.bad{border-color:#ef4444;color:#fecaca}
 .gcbot{position:absolute;left:0;right:0;bottom:18px;display:flex;align-items:center;justify-content:center;gap:24px}
@@ -10158,6 +10240,8 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcaddc label{display:flex;flex-direction:column;font-size:12px;opacity:.95;margin-bottom:10px}.gcaddc select,.gcaddc input{margin-top:4px;padding:10px;border-radius:10px;background:#0d111c;color:#fff;border:1px solid rgba(255,255,255,.25);font:inherit;font-size:16px}
 .gcaddc .gcaddhas{margin:-4px 0 10px;color:#fcd34d}.gcaddc .gcaddhas:empty{display:none}.gcaddb{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}.gcaddb .btn{min-height:44px;flex:1}
 .gcth .gcpic{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block}
+.gcract{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.gcrsm{flex:1 1 auto;min-height:38px;padding:6px 12px;border-radius:10px;border:1px solid var(--line2,rgba(255,255,255,.25));background:var(--panel2,rgba(255,255,255,.06));color:var(--text,#fff);font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-align:center}.gcrsm:hover{border-color:var(--accent)}.gcrsm.done{display:inline-flex;align-items:center;justify-content:center;color:#86efac;border-color:rgba(34,197,94,.45);cursor:default}
+html.camopen,html.camopen body{overflow:hidden!important;overscroll-behavior:none;touch-action:none}.gcam,.mpcrop,.gcadd{overscroll-behavior:contain;touch-action:none}.gcrev .gcrlist{touch-action:pan-y;overscroll-behavior:contain}.gcrev input,.gcrev select{touch-action:manipulation}
 .gcrok{display:block;width:100%;margin-top:10px;min-height:44px;border-radius:10px;border:1.5px solid #22c55e;background:transparent;color:#86efac;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
 .gcrok small{font-weight:600;font-size:11px;opacity:.85;margin-left:6px}
 .gcritem.locked{border-color:#22c55e;background:rgba(34,197,94,.1)}.gcritem.locked .gcrok{background:#16a34a;color:#fff;border-color:#16a34a}
