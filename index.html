@@ -6390,7 +6390,9 @@ function couldBe(it, cur){
   return extra <= (it.slots - (cur.slots || 0)) * 6 + 3;
 }
 function usefulList(R){
-  const model = R.model, mob = R.mob, base = R.base, out = [], grade = S.usefulGrade === undefined ? 60 : S.usefulGrade;
+  const model = R.model, mob = R.mob, base = R.base, out = [];
+  // scrolls on or off for the whole list, and per row which scroll % (100 / 60 / 10) is counted
+  const gradeFor = slot => S.usefulScroll === false ? 0 : ((S.usefulRowGrade || {})[slot] || 60), grade = S.usefulScroll === false ? 0 : 60;
   const goal = S.usefulGoal || "damage", magic = RR.sk.type === "magic";
   let lastHit = null;
   // every goal except Accuracy: damage per hit only, so accuracy upgrades only show up under the Accuracy goal
@@ -6422,10 +6424,10 @@ function usefulList(R){
     if (k === "critRate" || k === "critDamage") return "Crit";
     return {str:"STR", dex:"DEX", int:"INT", luk:"LUK"}[k] || "Damage";
   };
-  const opts = (sub) => grade ? scrollsFor(SCROLL_TARGET[sub], grade) : [];
+  const opts = (sub, slot) => { const g = gradeFor(slot); return g ? scrollsFor(SCROLL_TARGET[sub], g) : []; };
   const bestFor = (slot, st, sub, free, fromSt, extra) => {     // best scroll (or none) for the goal
     let best = {m: metric(slot, fromSt, st, sub, extra), sc:null, to:st};
-    if (free > 0) for (const sc of opts(sub)){ const to = addSt(st, sc.st, free), m = metric(slot, fromSt, to, sub, extra); if (m > best.m + 1e-9) best = {m, sc, to}; }
+    if (free > 0) for (const sc of opts(sub, slot)){ const to = addSt(st, sc.st, free), m = metric(slot, fromSt, to, sub, extra); if (m > best.m + 1e-9) best = {m, sc, to}; }
     return best;
   };
   for (const slot of SET_SLOTS){
@@ -6468,7 +6470,7 @@ function usefulList(R){
       const empty = slot === "weapon" ? gainOf({weapon: {st:{}, sub:it.sub}}) : gainOf(Object.assign({}, extra, {[slot]: null}));
       const fromItem = Math.max(0, raw - empty), fromScroll = Math.max(0, g - raw);
       return {kind:"item", slot, g, raw, m:b.m, share: fromItem + fromScroll > 0 ? fromItem / (fromItem + fromScroll) : 1, hit, it, from:fromSt, to:b.to,
-        goal: goalWord(fromSt, b.to, slot, it.sub, extra), name:it.name, id:itemIconId(it.name), lv:it.lv, d:diff(b.to, fromSt), sc: b.sc ? {n:it.slots, sc:b.sc, rate:grade} : null};
+        goal: goalWord(fromSt, b.to, slot, it.sub, extra), name:it.name, id:itemIconId(it.name), lv:it.lv, d:diff(b.to, fromSt), sc: b.sc ? {n:it.slots, sc:b.sc, rate:gradeFor(slot)} : null};
     };
     let bestItem = null;
     for (const it of cands){ const b = bestFor(slot, it.st, it.sub, it.slots, fromSt, extra); if (bestItem && b.m <= bestItem.b.m) continue;
@@ -6488,7 +6490,7 @@ function usefulList(R){
     // failed scrolls on what you wear: a fresh copy of the same item, scrolled with all its slots, can beat it
     { const base = cur && cur.name ? ITEMS.find(it => it.name.toLowerCase() === cur.name.toLowerCase()) : null;
       const used = base ? base.slots - (cur.slots || 0) : 0;
-      if (base && grade && used > 0){
+      if (base && gradeFor(slot) && used > 0){
         const fresh = bestFor(slot, base.st, base.sub, base.slots, fromSt, extra);
         const gF = gainOf(Object.assign({}, extra, {[slot]: {st:fresh.to, sub:base.sub}})), hit = lastHit;
         const gC = cur.slots > 0 && curBest ? gainOf(Object.assign({}, extra, {[slot]: {st:curBest.to, sub:cur.sub}})) : 0;
@@ -6502,14 +6504,14 @@ function usefulList(R){
         const failed = Math.max(0, used - Math.min(used, succ));
         if (gF > gC + 0.0005 && failed > 0 && fresh.m > (curBest ? curBest.m : 0) + 1e-9){
           const raw = gainOf(Object.assign({}, extra, {[slot]: {st:base.st, sub:base.sub}}));
-          out.push({kind:"item", rebuy:true, failed, used, slot, g:gF, raw, m:fresh.m, share: 0, hit, goal: goalWord(fromSt, fresh.to, slot, base.sub, extra), name:base.name, id:itemIconId(base.name), lv:base.lv, d:diff(fresh.to, fromSt), sc: fresh.sc ? {n:base.slots, sc:fresh.sc, rate:grade} : null});
+          out.push({kind:"item", rebuy:true, failed, used, slot, g:gF, raw, m:fresh.m, share: 0, hit, goal: goalWord(fromSt, fresh.to, slot, base.sub, extra), name:base.name, id:itemIconId(base.name), lv:base.lv, d:diff(fresh.to, fromSt), sc: fresh.sc ? {n:base.slots, sc:fresh.sc, rate:gradeFor(slot)} : null});
         }
       } }
-    if (cur && cur.slots > 0 && grade){
+    if (cur && cur.slots > 0 && gradeFor(slot)){
       const b = bestFor(slot, cur.st, cur.sub, cur.slots, cur.st, {});
       if (b.sc && b.m > 1e-6){
         const g = gainOf({[slot]: {st:b.to, sub:cur.sub}}), hit = lastHit;
-        if (goal !== "damage" || g > 0.0005) out.push({kind:"scroll", slot, g, raw:0, m:b.m, share:0, hit, goal: goalWord(cur.st, b.to, slot, cur.sub, {}), name:cur.name || SUBTYPES[cur.sub], d:diff(b.to, cur.st), sc:{n:cur.slots, sc:b.sc, rate:grade}});
+        if (goal !== "damage" || g > 0.0005) out.push({kind:"scroll", slot, g, raw:0, m:b.m, share:0, hit, goal: goalWord(cur.st, b.to, slot, cur.sub, {}), name:cur.name || SUBTYPES[cur.sub], d:diff(b.to, cur.st), sc:{n:cur.slots, sc:b.sc, rate:gradeFor(slot)}});
       }
     }
   }
@@ -6658,7 +6660,7 @@ function usefulColumn(R){
 }
 function usefulColumn0(R, L, goal, onSet){
   if (!L.length && onSet) return `<div class="empty">Nothing beats the best possible set for this goal — try another goal or scroll % above.</div>`;
-  if (!L.length) return `<div class="empty">${(S.usefulGrade === 0) ? "Without scrolls no item beats what you wear now. Pick a scroll % above to see what scrolling adds." : goal === "crit" ? "No item or scroll you can use adds Crit right now — Crit mostly comes from gloves and earrings for other classes." : "Nothing left to add for this goal with the items and scrolls you can use at your level."}</div>`;
+  if (!L.length) return `<div class="empty">${(S.usefulScroll === false) ? "Without scrolls no item beats what you wear now. Turn Scrolls on above to see what scrolling adds." : goal === "crit" ? "No item or scroll you can use adds Crit right now — Crit mostly comes from gloves and earrings for other classes." : "Nothing left to add for this goal with the items and scrolls you can use at your level."}</div>`;
   const max = Math.max(...L.map(x => x.g));
   return L.map((x, i) => {
     const title = x.kind === "scroll" ? `Scroll your ${meowName(x.name, esc(x.name))}` : x.rebuy ? `Buy a new ${meowName(x.name, esc(x.name))}` : meowName(x.name, esc(x.name));
@@ -6672,11 +6674,22 @@ function usefulColumn0(R, L, goal, onSet){
     return `<div class="urow"><div class="urank">${i+1}</div><div class="uic">${x.kind === "scroll" ? scrollImg(x.sc.sc) : iconImg(x.id, "")}</div>
       <div class="umain"><div class="utitle"><b${why ? ' class="whytip"' + why : ''}>${title}</b><span class="ugoal g-${x.goal.toLowerCase()}" title="What this upgrade mainly improves">${x.goal}</span></div>
         <div class="ufacts">${facts}</div>
+        ${rowGrades(x)}
         ${splitLine(x) || hitUp ? `<div class="ufacts">${[splitLine(x), hitUp].filter(Boolean).join(' · ')}</div>` : ''}
         <div class="ubar">${it > 0 ? `<i class="ui" style="width:${it/max*100}%" title="item share"></i>` : ''}${scp > 0 ? `<i class="us" style="width:${Math.max(2, scp/max*100)}%" title="scroll share"></i>` : ''}</div></div>
       <div class="uside"><div class="upct ${x.g < -0.0005 ? 'neg' : ''}">${x.g >= 0 ? '+' : '−'}${Math.abs(x.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(x, goal)}</small>` : ''}</div>${costChip(x, extra)}${x.alts && x.alts.length ? `<button class="ualtbtn ${altOpen(x.slot) ? 'on' : ''}" data-ualt="${x.slot}" data-tip="${x.alts.length} smaller upgrade${x.alts.length > 1 ? 's' : ''} for this slot">${altOpen(x.slot) ? '︽' : '︾'}</button>` : ''}</div>
       ${x.alts && x.alts.length && altOpen(x.slot) ? `<div class="ualts"><div class="note ualthead">Smaller upgrades for your ${SLOTS.find(s => s[0] === x.slot)[1].toLowerCase()} — still better than what you wear for <b>${esc(goalLabel(goal, (GOALS.find(gl => gl[0] === goal) || [0, goal])[1]))}</b>, and you can wear them now</div>${x.alts.map(a => altRow(a, goal, R, max)).join("")}</div>` : ''}</div>`;
   }).join("");
+}
+/* per row: which scroll % to count for this item (100 / 60 / 10 — the rates Classic World has), with the scroll's own picture */
+function rowGrades(x){
+  if (S.usefulScroll === false || !x.slot || x.kind === "stars") return "";
+  const it = x.it || (x.name ? ITEMS.find(i => i.name === x.name) : null), cur = S.gear[x.slot];
+  const free = x.kind === "scroll" ? (cur && cur.slots) || 0 : it ? it.slots : 0; if (!free) return "";
+  const g = (S.usefulRowGrade || {})[x.slot] || 60, sub = it ? it.sub : cur && cur.sub;
+  const have = [100, 60, 10].filter(r => sub !== undefined && scrollsFor(SCROLL_TARGET[sub], r).length);
+  if (!have.length) return "";
+  return `<div class="urgrade"><span class="note">Scroll %:</span>${have.map(r => `<button type="button" class="rg r${r} ${r === g ? 'on' : ''}" data-rgrade="${x.slot}:${r}">${r}%</button>`).join("")}${x.sc ? `<span class="rgsc">${scrollImg(x.sc.sc, "rgimg")}<i class="r${x.sc.rate}">${x.sc.rate}%</i></span>` : ''}</div>`;
 }
 const altOpen = slot => !!(S.altOpen && S.altOpen[slot]);
 function altRow(a, goal, R, max){
@@ -6753,7 +6766,7 @@ function renderSets0(){
   $("colScrHead").innerHTML = `<div class="colhead uhead"><div><h3>Most useful upgrades</h3><div class="note">${S.gearView === "set" ? '<b style="color:var(--accent)">on top of the Best possible set</b> · ' : ''}for the goal you pick — keeps going as far as you want</div>
     <div class="utool">
       <div class="uopt" id="goalRow"><span class="ulbl">Goal</span>${segs("ugoal", GOALS.map(([k, l]) => [k, goalLabel(k, l) + (k === adviceGoal(R) ? '<span class="gadv">Advice</span>' : '')]), (LAST_EG = {R, eg:{goal:S.usefulGoal || "damage"}}).eg.goal, goalTip)}</div>
-      <div class="uopt"><span class="ulbl">Scrolls</span>${segs("ugrade", [[0,"None"],[100,"100%"],[60,"60%"],[10,"10%"]], ug, g => g ? `Count ${g}% scrolls, as if every one works` : 'Leave scrolls out')}</div>
+      <div class="uopt"><span class="ulbl">Scrolls</span>${segs("uscroll", [[1,"Yes"],[0,"No"]], S.usefulScroll === false ? 0 : 1, v => v ? 'Count scrolls (pick 100 / 60 / 10% per item below)' : 'Leave scrolls out')}</div>
       <div class="uopt"><span class="ulbl">New items</span>${segs("unew", [[1,"Yes"],[0,"No"]], S.usefulNew === false ? 0 : 1)}</div>
     </div>
     <div class="ufoot">${priceBar()}<span class="ulegend"><i class="ui"></i> item <i class="us"></i> scrolls</span></div></div></div>`;
@@ -6773,6 +6786,8 @@ document.addEventListener("click", ev => {
 
     renderAll(); return; }
   const ugb = ev.target.closest("[data-ugrade]"); if (ugb){ S.usefulGrade = +ugb.dataset.ugrade; renderAll(); return; }
+  const usc = ev.target.closest("[data-uscroll]"); if (usc){ S.usefulScroll = usc.dataset.uscroll === "1"; save(); renderAll(); return; }
+  const rg = ev.target.closest("[data-rgrade]"); if (rg){ ev.stopPropagation(); const [slot, v] = rg.dataset.rgrade.split(":"); S.usefulRowGrade = Object.assign({}, S.usefulRowGrade, {[slot]: +v}); save(); renderAll(); return; }
   const gd = ev.target.closest("[data-gender]"); if (gd){ S.gender = gd.dataset.gender; renderAll(); return; }
   const sg = ev.target.closest("[data-sgrade]"); if (sg){ const [slot, v] = sg.dataset.sgrade.split(":"); if (+v === S.scrollGrade) delete S.slotGrade[slot]; else S.slotGrade[slot] = +v; renderAll(); return; }
   if (ev.target.closest("#previewOff")){ ev.preventDefault(); S.gearView = "current"; renderAll(); }
@@ -9267,7 +9282,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796853220";
+const BUILD_VER = "1796853773";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10453,6 +10468,11 @@ html.camopen,html.camopen body{overflow:hidden!important;overscroll-behavior:non
 main.page{min-height:calc(100vh - 230px);align-content:start}
 .gtool2{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:stretch}.gtool2>.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;line-height:1.2;white-space:normal;text-align:center;min-width:0}
 .impgrid input.off{opacity:.45}
+.uhead .utool{display:flex;flex-direction:column;gap:8px;align-items:stretch}.uhead .utool .uopt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.uhead .utool .seg{flex-wrap:wrap;max-width:100%}.uhead .utool .seg button{white-space:nowrap}
+.uhead .ufoot{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between}.uhead{min-width:0;overflow:hidden}#colScrHead,#scrollList{min-width:0}
+.urgrade{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 2px}.urgrade .note{margin-right:2px}.urgrade .rg{padding:2px 8px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--muted);font:700 11px system-ui;cursor:pointer}
+.urgrade .rg.on.r100,.rgsc i.r100{background:#16a34a;border-color:#16a34a;color:#fff}.urgrade .rg.on.r60,.rgsc i.r60{background:#d97706;border-color:#d97706;color:#fff}.urgrade .rg.on.r10,.rgsc i.r10{background:#dc2626;border-color:#dc2626;color:#fff}
+.rgsc{display:inline-flex;align-items:center;gap:4px;margin-left:6px}.rgsc .rgimg{width:22px;height:22px;image-rendering:pixelated}.rgsc i{font:800 10px system-ui;font-style:normal;padding:1px 6px;border-radius:999px}
 .autosave{position:fixed;left:14px;bottom:14px;z-index:9000;display:flex;align-items:center;gap:8px;padding:7px 12px 7px 9px;border-radius:999px;background:rgba(10,12,20,.82);color:#fff;font:600 12.5px system-ui;border:1px solid rgba(255,255,255,.14);opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s;pointer-events:none}
 .autosave.on{opacity:1;transform:none}.asspin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:#4ade80;animation:asrot .8s linear infinite}.asok{color:#4ade80;font-weight:900;width:14px;text-align:center}@keyframes asrot{to{transform:rotate(360deg)}}
 @media (min-width:901px) and (max-width:1500px){.autosave{left:150px}}
