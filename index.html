@@ -1299,8 +1299,9 @@ body.st8 #st8bg .street{position:absolute;left:50%;bottom:0;width:4600px;aspect-
 @media (max-width:900px){body.st8 #st8bg .street{width:2700px}}
 body.st8 #st8bg .deco{position:absolute;inset:0}
 body.st8 #st8bg .p{position:absolute;background-image:var(--site);background-repeat:no-repeat;filter:brightness(.82) saturate(.9) drop-shadow(0 14px 16px rgba(20,0,20,.55))}
-body.st8 #st8bg .cl{position:absolute;display:block;aspect-ratio:3/1;filter:blur(6px);animation:st8drift linear infinite alternate;
-  background:radial-gradient(30% 45% at 30% 60%,rgba(var(--c),.95),transparent 70%),radial-gradient(28% 55% at 52% 45%,rgba(var(--c),.95),transparent 72%),radial-gradient(26% 42% at 72% 62%,rgba(var(--c),.9),transparent 70%),radial-gradient(48% 30% at 50% 78%,rgba(var(--c),.85),transparent 75%)}
+body.st8 #st8bg .cl{position:absolute;display:block;aspect-ratio:3/1.1;filter:blur(1.5px) drop-shadow(0 6px 8px rgba(60,10,50,.25));animation:st8drift linear infinite alternate;
+  background:radial-gradient(18% 34% at 24% 62%,rgba(var(--c),1) 60%,transparent 64%),radial-gradient(22% 46% at 42% 46%,rgba(var(--c),1) 60%,transparent 64%),radial-gradient(17% 36% at 58% 40%,rgba(var(--c),1) 60%,transparent 64%),radial-gradient(16% 32% at 74% 58%,rgba(var(--c),1) 60%,transparent 64%),
+  linear-gradient(rgba(var(--c),1),rgba(var(--c),1)) 50% 74%/62% 26% no-repeat;-webkit-mask:linear-gradient(180deg,#000 55%,rgba(0,0,0,.55));mask:linear-gradient(180deg,#000 55%,rgba(0,0,0,.55))}
 @keyframes st8drift{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
 @media (prefers-reduced-motion:reduce){body.st8 #st8bg .cl{animation:none}}
 body.st8 main,body.st8 header,body.st8 footer{position:relative;z-index:1}
@@ -7102,10 +7103,10 @@ document.addEventListener("click", ev => {
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     // clouds: thick near the top of the page, thinning out further down
     const top = Math.min(H * .7, 2600);
-    for (let i = 0; i < 26; i++){
-      const y = Math.pow(rnd(), 1.6) * top, w = 220 + rnd() * 420, x = rnd() * 100, hue = rnd();
-      const col = hue < .45 ? "255,196,160" : hue < .75 ? "236,150,150" : "150,80,140";
-      html += `<b class="cl" style="left:calc(${x.toFixed(1)}% - ${(w / 2) | 0}px);top:${y | 0}px;width:${w | 0}px;--c:${col};opacity:${(.35 + rnd() * .45).toFixed(2)};animation-duration:${(60 + rnd() * 80) | 0}s;animation-delay:-${(rnd() * 60) | 0}s"></b>`;
+    for (let i = 0; i < 34; i++){
+      const y = Math.pow(rnd(), 1.6) * top, w = 140 + rnd() * 320, x = rnd() * 100, hue = rnd();
+      const col = hue < .45 ? "255,206,172" : hue < .75 ? "240,160,150" : "160,90,150";
+      html += `<b class="cl" style="left:calc(${x.toFixed(1)}% - ${(w / 2) | 0}px);top:${y | 0}px;width:${w | 0}px;--c:${col};opacity:${(.55 + rnd() * .4).toFixed(2)};animation-duration:${(60 + rnd() * 80) | 0}s;animation-delay:-${(rnd() * 60) | 0}s"></b>`;
     }
     // now and then a floating brick island from the construction site, on alternating sides
     const narrow = innerWidth < 900;
@@ -9447,7 +9448,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796858841";
+const BUILD_VER = "1796858932";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
