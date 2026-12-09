@@ -5764,10 +5764,10 @@ document.addEventListener("click", ev => {
   const KEY = "msacc-style";
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){}
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
-  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button><button data-st="4">4</button><button data-st="5">5</button><button data-st="6">6</button>`;
+  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button><button data-st="4">4</button><button data-st="5">5</button><button data-st="6">6</button><button data-st="7">7</button>`;
   document.body.appendChild(box);
   let cv = null, raf = 0;
-  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
+  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700", "7":"family=Mochiy+Pop+One&family=M+PLUS+Rounded+1c:wght@500;700;800"};
   function fonts(v){ if (!FONTS[v] || document.getElementById("stfonts" + v)) return; const l = document.createElement("link"); l.id = "stfonts" + v; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + FONTS[v] + "&display=swap"; document.head.appendChild(l); }
   // style 6: a sunset sun and a moving neon grid floor behind the page
   function synth(on){ let el = document.getElementById("st6bg"); if (on && !el){ el = document.createElement("div"); el.id = "st6bg"; el.innerHTML = '<div class="sun"></div><div class="grid"></div>'; document.body.prepend(el); } else if (!on && el) el.remove(); }
@@ -5803,17 +5803,72 @@ document.addEventListener("click", ev => {
   function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
   function apply(v){
     cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
-    document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6");
+    document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7");
     box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
-    fonts(v); if (v === "2") startCloud(); else stopCloud(); synth(v === "6");
+    fonts(v); if (v === "2") startCloud(); else stopCloud(); synth(v === "6"); if (window.__st7) window.__st7(v === "7");
   }
   // while scrolling, freeze the synthwave grid so the page itself gets every frame
   let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
   box.addEventListener("click", ev => { if (ev.target.tagName === "SPAN") box.classList.toggle("open"); });
   box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (!b) return; const was = cur; apply(b.dataset.st);
     // style 4 (marketplace look) starts in its light version; ☾ still gives the dark one
-    if (b.dataset.st === "4" && was !== "4"){ try { if (window.__mf.getS().theme !== "light") document.getElementById("btnTheme").click(); } catch(e){} } });
+    if ((b.dataset.st === "4" || b.dataset.st === "7") && was !== b.dataset.st){ try { if (window.__mf.getS().theme !== "light") document.getElementById("btnTheme").click(); } catch(e){} } });
   apply(cur);
+})();
+
+/* ---------- style 7: kawaii anime — falling sakura petals and two original dancing chibi mascots with dog ears ---------- */
+(() => {
+  // original mascot drawn here (not from any show): chibi girl, dog ears, sailor-style school uniform
+  const girl = (hair, hair2, bow, flip) => `<svg viewBox="0 0 120 170" width="120" height="170" aria-hidden="true" style="${flip ? "transform:scaleX(-1)" : ""}">
+  <g class="k7body">
+    <!-- legs + shoes -->
+    <g class="k7legL"><rect x="47" y="122" width="9" height="30" rx="4" fill="#ffe1cf"/><rect x="45" y="146" width="13" height="9" rx="4" fill="#3a2a4a"/><rect x="47" y="132" width="9" height="12" rx="3" fill="#fff"/></g>
+    <g class="k7legR"><rect x="64" y="122" width="9" height="30" rx="4" fill="#ffe1cf"/><rect x="62" y="146" width="13" height="9" rx="4" fill="#3a2a4a"/><rect x="64" y="132" width="9" height="12" rx="3" fill="#fff"/></g>
+    <!-- pleated skirt -->
+    <path d="M38 104 L82 104 L90 128 L30 128 Z" fill="#2c3e7a"/><path d="M44 104 L40 128 M52 104 L50 128 M60 104 L60 128 M68 104 L70 128 M76 104 L80 128" stroke="#1d2b5c" stroke-width="2"/>
+    <!-- tail -->
+    <path class="k7tail" d="M84 110 q16 -6 14 -22 q-2 8 -14 12 z" fill="${hair}"/>
+    <!-- arms -->
+    <g class="k7armL"><rect x="28" y="78" width="9" height="28" rx="4.5" fill="#fff"/><circle cx="32.5" cy="108" r="5" fill="#ffe1cf"/></g>
+    <g class="k7armR"><rect x="83" y="78" width="9" height="28" rx="4.5" fill="#fff"/><circle cx="87.5" cy="108" r="5" fill="#ffe1cf"/></g>
+    <!-- sailor top -->
+    <path d="M36 76 Q60 70 84 76 L86 106 L34 106 Z" fill="#fff"/>
+    <path d="M40 76 L60 92 L80 76 L84 82 L60 100 L36 82 Z" fill="#2c3e7a"/><path d="M41 80 L60 95 L79 80" stroke="#fff" stroke-width="1.5" fill="none"/>
+    <path d="M52 92 L60 99 L68 92 L66 104 L60 100 L54 104 Z" fill="${bow}"/><circle cx="60" cy="96" r="3" fill="${bow}"/>
+    <!-- head -->
+    <g class="k7head">
+      <path d="M22 44 Q20 8 60 6 Q100 8 98 44 L98 66 Q90 58 86 70 L34 70 Q30 58 22 66 Z" fill="${hair}"/>
+      <ellipse cx="60" cy="46" rx="30" ry="28" fill="#ffe8d8"/>
+      <path d="M30 34 Q40 12 60 14 Q80 12 90 34 Q82 26 74 30 Q68 20 60 28 Q52 20 46 30 Q38 26 30 34 Z" fill="${hair}"/>
+      <!-- dog ears -->
+      <g class="k7earL"><path d="M28 22 Q10 18 8 42 Q14 52 24 44 Q30 32 28 22 Z" fill="${hair2}"/><path d="M24 26 Q14 26 13 41 Q18 45 23 40 Z" fill="#ffc9d6"/></g>
+      <g class="k7earR"><path d="M92 22 Q110 18 112 42 Q106 52 96 44 Q90 32 92 22 Z" fill="${hair2}"/><path d="M96 26 Q106 26 107 41 Q102 45 97 40 Z" fill="#ffc9d6"/></g>
+      <!-- face -->
+      <g class="k7eyes"><ellipse cx="47" cy="48" rx="5.5" ry="7" fill="#3a2a4a"/><ellipse cx="73" cy="48" rx="5.5" ry="7" fill="#3a2a4a"/><circle cx="49" cy="45" r="2.2" fill="#fff"/><circle cx="75" cy="45" r="2.2" fill="#fff"/><circle cx="46" cy="51" r="1.1" fill="#fff"/><circle cx="72" cy="51" r="1.1" fill="#fff"/></g>
+      <ellipse cx="40" cy="58" rx="5" ry="3" fill="#ff9fb8" opacity=".7"/><ellipse cx="80" cy="58" rx="5" ry="3" fill="#ff9fb8" opacity=".7"/>
+      <path d="M55 59 Q60 64 65 59" stroke="#3a2a4a" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M58 54 l2 1.5 l2 -1.5" stroke="#3a2a4a" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+      <circle cx="84" cy="22" r="5" fill="${bow}"/><path d="M80 18 l8 8 M88 18 l-8 8" stroke="#fff" stroke-width="1.2"/>
+    </g>
+  </g></svg>`;
+  function on(v){
+    let el = document.getElementById("st7bg");
+    if (!v){ if (el) el.remove(); const d = document.getElementById("st7dance"); if (d) d.remove(); return; }
+    if (el) return;
+    el = document.createElement("div"); el.id = "st7bg"; el.setAttribute("aria-hidden", "true");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, n = reduce ? 0 : (innerWidth < 900 ? 10 : 22);
+    let petals = "";
+    for (let i = 0; i < n; i++){
+      const x = Math.random() * 100, d = 9 + Math.random() * 10, dl = -Math.random() * 18, s = .6 + Math.random() * .8, sw = 20 + Math.random() * 60;
+      petals += `<i class="k7p" style="left:${x}vw;--d:${d}s;--dl:${dl}s;--s:${s};--sw:${sw}px"></i>`;
+    }
+    const sparks = Array.from({length: 10}, () => `<b class="k7s" style="left:${Math.random() * 100}vw;top:${Math.random() * 100}vh;--dl:${-Math.random() * 4}s">✦</b>`).join("");
+    el.innerHTML = petals + sparks;
+    const dn = document.createElement("div"); dn.id = "st7dance"; dn.setAttribute("aria-hidden", "true");
+    dn.innerHTML = `<div class="k7dance"><div class="k7g k7g1">${girl("#ffb3d1", "#ff8fbf", "#ff4f8b", false)}</div><div class="k7g k7g2">${girl("#c9b2ff", "#a98cff", "#5b8cff", true)}</div><div class="k7notes"><span>♪</span><span>♫</span><span>♪</span></div></div>`;
+    document.body.prepend(el); document.body.appendChild(dn);
+  }
+  window.__st7 = on; if (document.body.classList.contains("st7")) on(true);
 })();
 
 /* QR code generator — QRCode for JavaScript (c) 2009 Kazuhiko Arase, MIT license; bundled from qrcode-terminal (Apache-2.0) */
@@ -7406,7 +7461,7 @@ const setVal = (id, v) => { const el = $(id); if (document.activeElement !== el)
 
 /* styles 2–6 have their own dark colours: the sun/moon button flips them to a light version of the same style */
 function syncLightInv(){
-  const b = document.body, st26 = /\bst[2-6]\b/.test(b.className), light = S.theme === "light";
+  const b = document.body, st26 = /\bst[2-7]\b/.test(b.className), light = S.theme === "light";
   // style 1 has its own light colours; styles 2–6 get theirs flipped (their pictures stay as they are)
   if (b.classList.contains("light") !== (light && !st26)) b.classList.toggle("light", light && !st26);
   if (b.classList.contains("day") !== (light && st26)) b.classList.toggle("day", light && st26);   // styles 2–6: their own daytime version
@@ -7942,7 +7997,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796777630";
+const BUILD_VER = "1796777847";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8942,6 +8997,79 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
 html body header .btn.newscan{background:linear-gradient(180deg,#22c55e,#16a34a)!important;border-color:#15803d!important;color:#fff!important;text-shadow:0 1px 0 rgba(0,0,0,.25)}
 html body header .btn.resetbtn{background:linear-gradient(180deg,#ef4444,#dc2626)!important;border-color:#b91c1c!important;color:#fff!important;text-shadow:0 1px 0 rgba(0,0,0,.25)}
 html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .btn.resetbtn:hover{filter:brightness(1.08)}
+
+/* ===== style 7: kawaii anime (night = deep violet sky, ☀ = pastel sakura day) ===== */
+body.st7{--bg:#1d1433;--panel:rgba(43,30,74,.88);--panel2:rgba(55,38,92,.9);--line:#4b3680;--line2:#6a4fb0;--text:#fff3fb;--muted:#d4c2f0;--dim:#a592cc;
+  --accent:#ff6fae;--accent2:#ffa3cf;--good:#5ce0b8;--warn:#ffc65c;--bad:#ff6b8b;--c-char:#ff6fae;--c-glance:#a98cff;--c-mobs:#5ce0b8;--r:18px;--rb:22px;--rc:12px;
+  font-family:"M PLUS Rounded 1c","Nunito",system-ui,sans-serif;background:radial-gradient(1200px 700px at 80% 10%,#3b2470 0%,transparent 60%),linear-gradient(180deg,#1d1433,#2a1846);background-attachment:fixed}
+body.st7 header{background:rgba(35,22,62,.92);border-bottom:2px dashed #ff6fae;backdrop-filter:blur(6px)}
+body.st7 .title b{font-family:"Mochiy Pop One",sans-serif;color:#ffa3cf;text-shadow:2px 2px 0 #6a4fb0}
+body.st7 .title b i{color:#5ce0b8}
+body.st7 .sechead b{font-family:"Mochiy Pop One",sans-serif;font-size:22px;text-transform:none;letter-spacing:.02em;color:#ffd1e8;text-shadow:2px 2px 0 #6a4fb0}
+body.st7 .sechead b::after{content:" ✿";color:#ffc65c}
+body.st7 .panel,body.st7 .tile,body.st7 .hrow,body.st7 .gcard,body.st7 .tablewrap{background:var(--panel);border:2px solid #6a4fb0;border-radius:18px;box-shadow:0 6px 0 rgba(255,111,174,.35),0 10px 28px rgba(0,0,0,.35)}
+body.st7 .btn{background:#37265c;border:2px solid #ff8fbf;color:#ffd1e8;border-radius:999px;font-weight:800}
+body.st7 .btn:hover{background:#4a2f78;transform:translateY(-1px)}
+body.st7 .btn.primary,body.st7 .seg button.on{background:linear-gradient(180deg,#ff8fbf,#ff5c9e)!important;color:#fff!important;border-color:#ff5c9e!important}
+body.st7 .seg{background:#2b1e4a;border:2px solid #6a4fb0;border-radius:999px}
+body.st7 .seg button{border-radius:999px;color:#d4c2f0}
+body.st7 input.txt,body.st7 select{background:#2b1e4a;border:2px solid #6a4fb0;border-radius:14px}
+body.st7 .nav a{color:#d4c2f0;border-radius:999px}body.st7 .nav a.on{background:#ff6fae;color:#fff}
+body.st7 #tbody tr{background:rgba(43,30,74,.85);border:2px solid #4b3680;border-radius:16px}
+body.st7 #tbody tr:hover{border-color:#ff8fbf;transform:translateY(-1px)}
+body.st7 #summary .tile.t-hit{--tc:#5ce0b8!important}body.st7 #summary .tile.t-acc{--tc:#a98cff!important}body.st7 #summary .tile.t-exp{--tc:#ff6fae!important}body.st7 #summary .tile.neutral{--tc:#ffc65c!important}
+body.st7 #summary .tile .tmore{border-radius:999px!important}
+body.st7 .ftip,body.st7 #toast,body.st7 .savetoast,body.st7 .updtoast{background:#2b1e4a;border:2px solid #ff8fbf;border-radius:16px}
+body.st7 a{color:#ffa3cf}
+body.st7 main,body.st7 .page,body.st7 header,body.st7 .sitefoot,body.st7 .modal{position:relative;z-index:1}
+/* falling petals, sparkles, dancing mascots */
+#st7bg{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+#st7bg .k7p{position:absolute;top:-30px;width:14px;height:11px;background:linear-gradient(135deg,#ffd6e8,#ff9fc8);border-radius:14px 0 14px 0;opacity:.85;transform:scale(var(--s));animation:k7fall var(--d) linear var(--dl) infinite}
+@keyframes k7fall{0%{transform:translate(0,-30px) rotate(0) scale(var(--s))}25%{transform:translate(var(--sw),25vh) rotate(90deg) scale(var(--s))}50%{transform:translate(0,50vh) rotate(180deg) scale(var(--s))}75%{transform:translate(calc(var(--sw) * -1),75vh) rotate(270deg) scale(var(--s))}100%{transform:translate(0,105vh) rotate(360deg) scale(var(--s))}}
+#st7bg .k7s{position:absolute;color:#ffe9a8;font-size:14px;opacity:.0;animation:k7tw 4s ease-in-out var(--dl) infinite}
+@keyframes k7tw{50%{opacity:.8;transform:scale(1.3)}}
+#st7dance{position:fixed;right:84px;bottom:calc(var(--footH,64px) - 4px);z-index:45;pointer-events:none}
+#st7dance .k7dance{position:relative;display:flex;align-items:flex-end;gap:0;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+#st7dance .k7g{animation:k7bounce .62s ease-in-out infinite alternate}
+#st7dance .k7g2{animation-delay:-.31s;margin-left:-26px}
+@keyframes k7bounce{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-12px) rotate(4deg)}}
+#st7dance .k7armL{transform-origin:32px 80px;animation:k7armL .62s ease-in-out infinite alternate}
+#st7dance .k7armR{transform-origin:88px 80px;animation:k7armR .62s ease-in-out infinite alternate}
+@keyframes k7armL{from{transform:rotate(20deg)}to{transform:rotate(150deg)}}
+@keyframes k7armR{from{transform:rotate(-150deg)}to{transform:rotate(-20deg)}}
+#st7dance .k7legL{transform-origin:51px 122px;animation:k7leg .62s ease-in-out infinite alternate}
+#st7dance .k7legR{transform-origin:68px 122px;animation:k7leg .62s ease-in-out infinite alternate-reverse}
+@keyframes k7leg{from{transform:rotate(-8deg)}to{transform:rotate(10deg)}}
+#st7dance .k7earL{transform-origin:26px 24px;animation:k7ear .31s ease-in-out infinite alternate}
+#st7dance .k7earR{transform-origin:94px 24px;animation:k7ear .31s ease-in-out infinite alternate-reverse}
+@keyframes k7ear{from{transform:rotate(-8deg)}to{transform:rotate(10deg)}}
+#st7dance .k7tail{transform-origin:84px 110px;animation:k7ear .2s ease-in-out infinite alternate}
+#st7dance .k7head{transform-origin:60px 70px;animation:k7head 1.24s ease-in-out infinite}
+@keyframes k7head{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+#st7dance .k7notes{position:absolute;left:30%;top:-10px;color:#ff8fbf;font-size:20px}
+#st7dance .k7notes span{position:absolute;animation:k7note 2.4s ease-out infinite;opacity:0}
+#st7dance .k7notes span:nth-child(2){left:40px;animation-delay:.8s;color:#a98cff}#st7dance .k7notes span:nth-child(3){left:80px;animation-delay:1.6s;color:#5ce0b8}
+@keyframes k7note{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translateY(-60px) rotate(20deg)}}
+body.mdrawer #st7dance,html.touring #st7dance{display:none}
+@media (max-width:900px){#st7dance{right:auto;left:2px}#st7dance .k7dance{transform:scale(.42);transform-origin:left bottom}}
+@media (prefers-reduced-motion:reduce){#st7bg *{animation:none!important}}
+/* style 7 by day: pastel sakura */
+body.st7.day{--bg:#ffe9f3;--panel:rgba(255,246,251,.9);--panel2:rgba(255,236,246,.92);--line:#f5bcd8;--line2:#e99bc4;--text:#4a2b5e;--muted:#8a5f9e;--dim:#b190c2;
+  --accent:#ff4f99;--accent2:#ff86bb;background:radial-gradient(900px 600px at 85% 5%,#e8dbff 0%,transparent 60%),linear-gradient(180deg,#ffeaf4,#fff2e6);background-attachment:fixed}
+body.st7.day header{background:rgba(255,240,248,.94);border-bottom-color:#ff4f99}
+body.st7.day .title b{color:#ff4f99;text-shadow:2px 2px 0 #e3d4ff}
+body.st7.day .sechead b{color:#6a3d8a;text-shadow:2px 2px 0 #ffd1e8;filter:none}
+body.st7.day .panel,body.st7.day .tile,body.st7.day .hrow,body.st7.day .gcard,body.st7.day .tablewrap{background:var(--panel)!important;border:2px solid #f5bcd8!important;box-shadow:0 6px 0 rgba(255,79,153,.18),0 10px 24px rgba(160,80,140,.12)!important}
+body.st7.day .btn:not(.newscan):not(.resetbtn){background:#fff4fa;border-color:#ff86bb;color:#8a2f66}
+body.st7.day .seg{background:#fff4fa;border-color:#f5bcd8}body.st7.day .seg button{color:#8a5f9e}
+body.st7.day input.txt,body.st7.day select{background:#fff;border-color:#f5bcd8;color:#4a2b5e}
+body.st7.day .nav a{color:#6a3d8a}
+body.st7.day #tbody tr{background:rgba(255,246,251,.92)!important;border-color:#f5bcd8!important}
+body.st7.day #summary .tile{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 28%,#fff6fb),#fff6fb 80%)!important;color:#4a2b5e}
+body.st7.day .ftip,body.st7.day #toast,body.st7.day .savetoast,body.st7.day .updtoast{background:#fff4fa!important;color:#4a2b5e!important}
+body.st7.day .sitefoot{background:rgba(255,240,248,.94)!important}
+body.st7.day .v .ok,body.st7.day .tvname,body.st7.day .lvpill,body.st7.day td.num,body.st7.day .tag,body.st7.day .mname,body.st7.day .pchip,body.st7.day .ttstat b,body.st7.day .hchip b,body.st7.day .kst b{filter:brightness(.6) saturate(1.3)}
+body.st7.day #st7bg .k7s{color:#ff86bb}
 </style>
 </body>
 </html>
