@@ -207,7 +207,9 @@ svg text{font-family:var(--mono)}
 .formula{font:12px var(--mono);color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;line-height:1.6}
 .drop{display:block;border:2px dashed var(--line2);border-radius:12px;padding:26px;text-align:center;cursor:pointer;color:var(--muted)}
 .drop.over,.drop:hover{border-color:var(--accent);color:var(--text)}
-.imp{display:grid;grid-template-columns:380px 1fr;gap:16px;margin-top:14px}
+.imp{display:grid;grid-template-columns:380px 1fr;gap:16px;margin-top:14px}.imp>div{min-width:0}#impCanvas{max-width:100%;height:auto}
+@media (max-width:760px){.impgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}.impgrid input.txt,.impgrid select.txt{width:100%;min-width:0;box-sizing:border-box}
+  #impResult .impbtns{flex-wrap:wrap}#impResult .impbtns #impNext,#impResult .impbtns #impApply{flex:1 1 100%;order:3;min-height:48px}#impResult .impbtns [data-close]{margin-left:auto}}
 .imp canvas{width:100%;border-radius:8px;border:1px solid var(--line);image-rendering:auto;cursor:zoom-in}
 .zoomov{position:fixed;inset:0;z-index:300;background:rgba(5,8,14,.82);display:grid;place-items:center;cursor:zoom-out}.zoomov img{max-width:96vw;max-height:92vh;image-rendering:pixelated;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 .impgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
@@ -350,7 +352,7 @@ svg text{font-family:var(--mono)}
 .eqcell{position:relative;display:grid;place-items:center;border-radius:5px;background:rgba(150,175,205,.45);cursor:pointer;border:2px solid transparent;overflow:hidden}
 .eqcell:hover{border-color:#5b86b8}
 .eqcell.has{background:rgba(255,255,255,.75)}
-.eqcell.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(245,158,11,.35)}
+.eqcell.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(245,158,11,.35)}#impGear .eqcell.sel:not(:hover){border-color:transparent;box-shadow:none}
 .eqcell.over{border-color:var(--good)}
 .eqcell.blocked{background:rgba(230,120,120,.55)}
 .eqcell img{width:86%;height:86%;object-fit:contain;image-rendering:pixelated}
@@ -1634,7 +1636,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
         <div class="impgrid" id="impGrid"></div>
         <div id="impCheck"></div>
         <div class="note" style="margin-top:10px">Check the values (red = not found). If ACC buffs were active in the screenshot, they're already inside ACCURACY.</div>
-        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="impRetry" title="Not right? Read the CHARACTER STAT window again">↻ Read again</button><button class="btn" data-close="impModal" style="margin-left:auto">Cancel</button><button class="btn primary" id="impApply">Apply</button><button class="btn primary" id="impNext" style="display:none">Looks good — next: equipment ▸</button></div>
+        <div class="impbtns" style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="impRetry" title="Not right? Read the CHARACTER STAT window again">↻ Read again</button><button class="btn" data-close="impModal" style="margin-left:auto">Cancel</button><button class="btn primary" id="impApply">Apply</button><button class="btn primary" id="impNext" style="display:none">Looks good — next: equipment ▸</button></div>
       </div>
     </div>
     <div id="impGear"></div>
@@ -2965,10 +2967,44 @@ async function tessTip(c, pitch){
   if ((!r || !r.values.type) && pitch && Math.abs(pitch - est) / est > 0.25){ const r2 = await one(est); if (score(r2) > score(r)) r = r2; }   // the line spacing was misread: try the other size
   return r;
 }
+/* the tooltip's see-through navy box in a photo: dark, and more blue than green whatever shows through it. The biggest
+   connected patch of that (text and the item picture inside it bridged over) is the tooltip → its outline */
+function tipRegion(src){
+  const W0 = src.width || src.naturalWidth, H0 = src.height || src.naturalHeight; if (!W0 || !H0) return null;
+  const gw = 160, k = gw / W0, gh = Math.max(8, Math.round(H0 * k));
+  const c = document.createElement("canvas"); c.width = gw; c.height = gh; const x = c.getContext("2d", {willReadFrequently:true});
+  x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, gw, gh);
+  const d = x.getImageData(0, 0, gw, gh).data, m = new Uint8Array(gw * gh), wt = new Uint8Array(gw * gh);
+  for (let i = 0, p = 0; p < gw * gh; p++, i += 4){ const r = d[i], g = d[i + 1], b = d[i + 2], l = 0.3 * r + 0.59 * g + 0.11 * b;
+    if (l < 125 && b >= g + 8 && b >= r - 15) m[p] = 1; else if (Math.min(r, g, b) > 170 && Math.max(r, g, b) - Math.min(r, g, b) < 60) wt[p] = 1; }
+  // bridge text lines and the picture: a cell counts when it has navy within 2 cells
+  const dl = new Uint8Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let X = 0; X < gw; X++){ let on = 0; for (let dy = -2; dy <= 2 && !on; dy++) for (let dx = -2; dx <= 2; dx++){ const yy = y + dy, xx = X + dx; if (yy >= 0 && yy < gh && xx >= 0 && xx < gw && m[yy * gw + xx]){ on = 1; break; } } dl[y * gw + X] = on; }
+  const seen = new Uint8Array(gw * gh); let best = null;
+  for (let i = 0; i < gw * gh; i++){
+    if (!dl[i] || seen[i]) continue;
+    const st = [i]; seen[i] = 1; let n = 0, raw = 0, ax = gw, ay = gh, bx = 0, by = 0;
+    while (st.length){ const p = st.pop(), X = p % gw, y = (p / gw) | 0; n++; raw += m[p] + wt[p] * 0.6; if (X < ax) ax = X; if (X > bx) bx = X; if (y < ay) ay = y; if (y > by) by = y;
+      for (const q of [p - 1, p + 1, p - gw, p + gw]) if (q >= 0 && q < gw * gh && dl[q] && !seen[q] && !(q === p - 1 && X === 0) && !(q === p + 1 && X === gw - 1)){ seen[q] = 1; st.push(q); } }
+    const bw = bx - ax + 1, bh = by - ay + 1;
+    if (bw < gw * 0.18 || bh < gh * 0.12) continue;
+    const fill = raw / (bw * bh); if (fill < 0.4) continue;
+    if (!best || n * fill > best.n * best.fill) best = {n, fill, ax, ay, bx, by};
+  }
+  if (!best) return null;
+  // trim edges that are mostly not the box
+  const fr = (x0, y0, x1, y1) => { let a = 0, t = 0; for (let y = y0; y <= y1; y++) for (let X = x0; X <= x1; X++){ t++; a += m[y * gw + X] || wt[y * gw + X]; } return t ? a / t : 0; };
+  let {ax, ay, bx, by} = best;
+  while (bx - ax > 10 && fr(ax, ay, ax, by) < 0.3) ax++; while (bx - ax > 10 && fr(bx, ay, bx, by) < 0.3) bx--;
+  while (by - ay > 8 && fr(ax, ay, bx, ay) < 0.3) ay++; while (by - ay > 8 && fr(ax, by, bx, by) < 0.3) by--;
+  const mg = 1.5;
+  return {x:Math.max(0, (ax - mg) / k), y:Math.max(0, (ay - mg) / k), w:Math.min(W0, (bx - ax + 1 + 2 * mg) / k), h:Math.min(H0, (by - ay + 1 + 2 * mg) / k)};
+}
 /* an item tooltip in a phone-camera picture: the tooltip is see-through, so instead of finding its box, keep only its
    text — white letters clearly brighter than what's right around them, and the orange item name — as black on white */
 function photoTipMask(src){
-  const k = Math.min(1, 900 / src.width), W = Math.max(1, Math.round(src.width * k)), H = Math.max(1, Math.round(src.height * k));
+  // a small tooltip is blown up, a big photo shrunk: the text ends up about the same size
+  const k = Math.max(0.4, Math.min(3, 900 / src.width)), W = Math.max(1, Math.round(src.width * k)), H = Math.max(1, Math.round(src.height * k));
   const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", {willReadFrequently:true});
   x.filter = "blur(1px)"; x.drawImage(src, 0, 0, W, H); x.filter = "none";
   const d = x.getImageData(0, 0, W, H), D = d.data, L = new Float32Array(W * H);
@@ -3023,8 +3059,12 @@ function photoTipLines(lines){
   }
   return out;
 }
-async function photoTip(src){
+async function photoTip(src0){
   if (TESS.state !== "ready") return null;
+  // only what's inside the blue see-through box counts: cut the photo to it first
+  let src = src0, box = null; try { box = tipRegion(src0); } catch(e){}
+  if (box && box.w * box.h < (src0.width || src0.naturalWidth) * (src0.height || src0.naturalHeight) * 0.92){
+    const c = document.createElement("canvas"); c.width = Math.round(box.w); c.height = Math.round(box.h); c.getContext("2d").drawImage(src0, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height); src = c; }
   const m = photoTipMask(src); if (window.__tessDbg) window.__tessDbg.tip = m.toDataURL();
   const t = await tessText(m, {scale:0.8, invert:false, psm:6});
   if (t == null) return null;
@@ -3032,7 +3072,7 @@ async function photoTip(src){
   { const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined) r.values[k] = val; }
   // the name was read but not the "Type:" line: the item list knows the type
   if (r.name && !r.values.type){ const it = ITEMS.find(i => i.name === r.name); const ty = it && Object.keys(TYPE_TO_SUB).find(k => TYPE_TO_SUB[k] === it.sub); if (ty) r.values.type = ty; }
-  r.raw = t; return r;
+  r.raw = t; r.crop = src !== src0 ? src : null; r.box = box; return r;
 }
 /* the CHARACTER STAT window: every value cell read on its own (dark text on light) */
 const STAT_NUMS = ["level","fame","wdef","magic","mdef","accuracy","evasion","critRate","critDamage","speed","jump"];
@@ -3365,7 +3405,7 @@ async function photoStat(c){
   for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
   return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:L.ang ? photoBoxCut(c, photoBox(L)) : null, ang:L.ang};
 }
-window.__tess = {win: c => photoWindow(c), tip: c => photoTip(c), photo: c => photoStat(c), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
+window.__tess = {region: c => tipRegion(c), win: c => photoWindow(c), tip: c => photoTip(c), photo: c => photoStat(c), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
 
 /* ---------- CHARACTER INFO window (double-click your character): level, job, fame, name and a cut-out of your character ---------- */
 // at the game's own size the LEVEL / JOB / FAME / GUILD labels are 67×14 px, 19 px apart; everything else is measured from the LEVEL label
@@ -3897,6 +3937,8 @@ function photoItem(tv){
   const g = {sub:it.sub, name:it.name, nameSure:sure, st, ex, slots};
   if (plus !== null) g.plus = plus;
   if (miss.length){ g.unsure = true; g.unsureKeys = miss; }
+  // armour always has defense, but MeowDB has no numbers for this one: say which one wasn't read (it can't be filled in)
+  if (it.sub <= 8 && !it.st.wdef && !it.st.mdef){ const md = ["wdef", "mdef"].filter(k => !ex[k]); if (md.length) g.missDef = md; }
   if (!sure) g.alts = [it.name, ...(second && second.it.sub === it.sub ? [second.it.name] : [])];
   return {g, score:best.s, sure};
 }
@@ -4560,7 +4602,8 @@ function gearCam(resume){
     const th = manual ? thumb(c, "wait") : null; if (th) th.querySelector("small").textContent = "reading…";
     const r = await read(c);
     if (!r.ok){ if (th){ th.className = "gcth bad"; th.querySelector("small").textContent = "couldn't read — try closer / straighter"; } return; }
-    const slot = r.slot, f = found[slot], rk = rankOf(r);
+    const slot = r.slot, rk = rankOf(r); let f = found[slot];
+    if (f && f.rescan){ delete found[slot]; f = undefined; ov.querySelector(".gcstate").textContent = "⚡ Live scanning"; }   // asked to scan this one again: the new read replaces it
     if (f && f.g.name && r.g.name !== f.g.name && rk < f.rank){   // a worse read of another item never replaces a good one
       if (th){ th.className = "gcth bad"; th.querySelector("small").innerHTML = `kept your <b>${esc(f.g.name)}</b> — this read wasn't clear`; setTimeout(() => th.remove(), 3500); }
       return; }
@@ -4592,6 +4635,7 @@ function gearCam(resume){
     return keys.map(([k, l]) => `<label><span>${l}</span><input type="number" inputmode="numeric" ${ro} data-rv="${slot}|${k}" value="${(g.st && g.st[k]) || (g.ex && g.ex[k]) || ''}"></label>`).join("")
       + `<label><span>Slots left</span><input type="number" inputmode="numeric" ${ro} data-rv="${slot}|slots" value="${g.slots || 0}"></label>`; };
   const showReview = () => {
+    Object.values(found).forEach(f => { if (!f.ok) ensureBase(f.g); });   // all standard stats on every item, also when the scan felt sure
     paused = true; ov.classList.add("reviewing"); scanSave({cam:{found, review:true}});
     const slots = Object.keys(found);
     rev.hidden = false;
@@ -4603,6 +4647,7 @@ function gearCam(resume){
           <button type="button" class="gcrdel" data-rdel="${slot}" aria-label="Remove">✕</button></div>
           ${unsureNote(g, f)}
           <div class="gcrstats">${statRow(slot, g)}${f.ok ? '' : `<button type="button" class="gcradd" data-radd="${slot}">＋<small>Add stat</small></button>`}</div>
+          ${f.ok ? '' : `<button type="button" class="gcragain" data-ragain="${slot}">↻ Scan again</button>`}
           <button type="button" class="gcrok" data-rok="${slot}" aria-pressed="${f.ok ? 'true' : 'false'}">${f.ok ? '✓ Locked in <small>tap to change</small>' : '✓ Lock in this item'}</button></div>`; }).join("") : '<div class="note">No items scanned yet.</div>'}</div>
       <div class="gcrbtns"><button type="button" class="btn" data-gc="back">← Scan more</button>${(() => { const n = slots.filter(k => found[k].ok).length;
         return n === slots.length && n ? `<button type="button" class="btn primary" data-gc="apply">✓ Add ${n} item${n > 1 ? 's' : ''}</button>` : `<button type="button" class="btn primary" disabled>Lock in every item (${n} of ${slots.length})</button>`; })()}</div>`;
@@ -4626,7 +4671,7 @@ function gearCam(resume){
   // ＋ Add stat: a small pop-up — which stat (the likely one already picked) and how much
   const addPop = slot => {
     readReview(); const f = found[slot]; if (!f) return;
-    const pick = likelyStat(slot), all = [...GSTATS, ...EXSTATS];
+    const pick = likelyStat(slot, f.g), all = [...GSTATS, ...EXSTATS];
     const pop = document.createElement("div"); pop.className = "gcadd";
     pop.innerHTML = `<div class="gcaddc"><b>What do you want to add?</b><small>A stat the scan missed on your ${esc(slotName(slot).toLowerCase())}${f.g.name ? ` (${esc(f.g.name)})` : ''} — for example from a scroll.</small>
       <label>Stat<select data-addk>${all.map(([k, l]) => `<option value="${k}" ${k === pick ? 'selected' : ''}>${l}</option>`).join("")}</select></label>
@@ -4660,6 +4705,10 @@ function gearCam(resume){
     if (ok){ readReview(); const f = found[ok.dataset.rok]; if (!f) return; f.ok = !f.ok; persist(); const y = rev.querySelector(".gcrlist").scrollTop; showReview(); rev.querySelector(".gcrlist").scrollTop = y;
       if (f.ok){ const card = rev.querySelector(`[data-rslot="${ok.dataset.rok}"]`); if (card){ card.classList.add("justlocked"); setTimeout(() => card.classList.remove("justlocked"), 700); } try { navigator.vibrate && navigator.vibrate(25); } catch(e){} }
       return; }
+    const ag = e.target.closest("[data-ragain]");
+    if (ag){ readReview(); const slot = ag.dataset.ragain, f = found[slot]; if (f){ f.rescan = true; f.ok = false; } persist();
+      rev.hidden = true; ov.classList.remove("reviewing"); paused = false; last = "";
+      ov.querySelector(".gcstate").textContent = `↻ Scan your ${slotName(slot).toLowerCase()} again`; return; }
     const ad = e.target.closest("[data-radd]"); if (ad) return addPop(ad.dataset.radd);
     const d = e.target.closest("[data-rdel]"); if (d){ readReview(); delete found[d.dataset.rdel]; persist(); const t = strip.querySelector(`.gcth[data-slot="${d.dataset.rdel}"]`); if (t) t.remove(); count(); showReview(); return; }
     const b = e.target.closest("[data-gc]"); if (!b) return;
@@ -4676,12 +4725,24 @@ function unsureNote(g, f){
   const nm = k => (GSTATS.concat(EXSTATS).find(x => x[0] === k) || [k, k])[1];
   if (g.unsureKeys && g.unsureKeys.length){ const L = g.unsureKeys.map(nm), it = ITEMS.find(i => i.name === g.name);
     const vals = it ? g.unsureKeys.map(k => it.st[k]).filter(v => v !== undefined) : [];
-    return `<div class="gcrwarn">🤔 I couldn't read ${L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0]} — so I filled in the item's standard value${L.length > 1 ? "s" : ""}${vals.length === L.length ? ` (${vals.join(", ")})` : ""}. Please check ${L.length > 1 ? "them" : "it"}.</div>`; }
+    return defNote(g) + `<div class="gcrwarn">🤔 I couldn't read ${L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0]} — so I filled in the item's standard value${L.length > 1 ? "s" : ""}${vals.length === L.length ? ` (${vals.join(", ")})` : ""}. Please check ${L.length > 1 ? "them" : "it"}.</div>`; }
   if (f && (f.rank < 4 || !g.name)) return `<div class="gcrwarn">🤔 I'm not too sure about the stats — please fill in the gaps where I couldn't see. Tap <b>＋</b> to add a stat.</div>`;
-  return "";
+  return defNote(g);
+}
+function defNote(g){
+  const md = (g.missDef || []).filter(k => !(g.ex && g.ex[k])); if (!md.length) return "";
+  const L = md.map(k => k === "wdef" ? "W.DEF" : "M.DEF").join(" and ");
+  return `<div class="gcrwarn">🛡 I couldn't see the ${L} of this item, and the item list has no standard value for it. Tap <b>＋</b> to add it.</div>`;
+}
+/* every standard stat of the item (MeowDB) must be on it: anything missing gets its standard value, and is listed */
+function ensureBase(g){
+  const it = ITEMS.find(i => i.name === g.name); if (!it) return;
+  [...GSTATS, ...EXSTATS].forEach(([k]) => { const b = it.st[k] || 0; if (!b) return; const into = GSTATS.some(([q]) => q === k) ? (g.st = g.st || {}) : (g.ex = g.ex || {});
+    if (!into[k]){ into[k] = b; g.unsure = true; g.unsureKeys = [...new Set([...(g.unsureKeys || []), k])]; } });
 }
 /* the stat you'd most likely add to an item: what scrolls for your class give on that slot in Classic World */
-function likelyStat(slot){
+function likelyStat(slot, g){
+  const md = g && (g.missDef || []).filter(k => !(g.ex && g.ex[k])); if (md && md.length) return md[0];
   const cls = (jobOf() || {}).cls || "";
   if (slot === "gloves" || slot === "weapon") return cls === "magician" ? "matk" : "watk";
   return {magician:"int", warrior:"str", bowman:"dex", thief:"luk"}[cls] || "str";
@@ -4748,7 +4809,9 @@ document.addEventListener("change", e => {
       const im = await one(f); if (!im){ continue; }
       const big = Math.max(im.naturalWidth, im.naturalHeight) > 2200;
       // camera photos and big pictures: crop first; normal screenshots go straight in
-      const c = (cam || big) ? await new Promise(res => photoCrop(im, res, kind)) : null;
+      // a tooltip photo: the box starts around the blue see-through tooltip (you can still move it)
+      let box0 = null; if (kind === "gear"){ try { box0 = tipRegion(im); } catch(e){} }
+      const c = (cam || big) ? await new Promise(res => photoCrop(im, res, kind, box0 ? {box:box0} : undefined)) : null;
       if ((cam || big) && !c) continue;
       if (kind === "gear"){ const cc = c || shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200);
         out.push(await new Promise(res => cc.toBlob(b => res(new File([b], f.name || "photo.png", {type:"image/png"})), "image/png"))); }
@@ -8786,7 +8849,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796797402";
+const BUILD_VER = "1796798428";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
