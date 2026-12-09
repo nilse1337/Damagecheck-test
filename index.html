@@ -1295,8 +1295,9 @@ body.st8 #st8bg .clouds{position:absolute;inset:0;opacity:.55;background:
   radial-gradient(38% 5% at 82% 84%,rgba(140,60,120,.5),transparent 70%)}
 body.st8 #st8bg .sky{position:absolute;left:50%;bottom:0;width:max(100%,1131px);aspect-ratio:1131/707;transform:translateX(-50%);background:url("kerning.webp?v=1") center bottom/100% auto no-repeat;
   -webkit-mask:linear-gradient(180deg,transparent 0,#000 22%);mask:linear-gradient(180deg,transparent 0,#000 22%)}
-body.st8 #st8bg .street{position:absolute;left:50%;bottom:0;width:4600px;aspect-ratio:5414/1817;transform:translateX(-50%);background:var(--street) center bottom/100% auto no-repeat;filter:brightness(.8) saturate(.9) drop-shadow(0 -8px 20px rgba(0,0,0,.6))}
-@media (max-width:900px){body.st8 #st8bg .street{width:2700px}}
+body.st8 #st8bg .street{position:absolute;left:0;right:0;bottom:0;height:560px;background:var(--street) center bottom/4600px auto no-repeat;filter:brightness(.8) saturate(.9);
+  -webkit-mask:linear-gradient(180deg,transparent 0,rgba(0,0,0,.6) 22%,#000 42%);mask:linear-gradient(180deg,transparent 0,rgba(0,0,0,.6) 22%,#000 42%)}
+@media (max-width:900px){body.st8 #st8bg .street{height:330px;background-size:2700px auto}}
 body.st8 #st8bg .deco{position:absolute;inset:0}
 body.st8 #st8bg .p{position:absolute;background-image:var(--site);background-repeat:no-repeat;filter:brightness(.82) saturate(.9) drop-shadow(0 14px 16px rgba(20,0,20,.55))}
 body.st8 #st8bg .cl{position:absolute;display:block;aspect-ratio:3/1.1;filter:blur(1.5px) drop-shadow(0 6px 8px rgba(60,10,50,.25));animation:st8drift linear infinite alternate;
@@ -9449,7 +9450,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796858992";
+const BUILD_VER = "1796859067";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
