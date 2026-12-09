@@ -1624,10 +1624,10 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   <div class="panel wide">
     <div class="mhead"><h3 id="impTitle">📷 Import your character stats</h3><button class="btn small" data-close="impModal" style="margin-left:auto">✕</button></div>
     <div class="impsteps" id="impSteps"></div>
+    <div class="impsum" id="impSumStat"></div>
     <p class="note" id="impIntro" style="margin:0 0 12px">Screenshot your in-game <b>CHARACTER STAT</b> window with the DETAIL panel open, then drop it here, choose a file, or paste with Ctrl+V. It's read in your browser — nothing is uploaded.</p>
     <div class="implive" id="impLive"></div>
     <label class="drop" id="drop">Drop screenshot here · click to choose · or Ctrl+V (tip: Ctrl+V anywhere on the site works too)<input type="file" id="impFile" accept="image/*" hidden></label>
-    <div class="impsum" id="impSumStat"></div>
     <div class="imp" id="impResult" style="display:none">
       <div><canvas id="impCanvas"></canvas><div class="status" id="impStatus"></div></div>
       <div>
@@ -2923,6 +2923,8 @@ function parseTipText(text){
   for (const raw of L){
     const line = raw.replace(/^[^A-Za-z0-9]+/, "");
     const ns = line.replace(/\s/g, "");
+    { const rq = ns.match(/RE[QG@O0]?.?(LEV|LE|STR|DEX|INT|LUK|FAM)[^0-9]{0,4}(\d{1,3})/i);   // REQ LEV : 50 → out.req.lv = 50
+      if (rq){ const kk = {LEV:"lv", LE:"lv", STR:"str", DEX:"dex", INT:"int", LUK:"luk", FAM:"fam"}[rq[1].toUpperCase()]; out.req = out.req || {}; if (kk && out.req[kk] === undefined) out.req[kk] = +rq[2]; } }
     if (/^RE.?(LE|ST|DE|IN|LU|FA|PO)/i.test(ns) || (best && /RE[QG@O0](LEV|STR|DEX|INT|LUK|FAM)/i.test(ns))){ reqSeen = true; continue; }   // REQ LEV / REQ STR … (often read as REG, RE@; in a photo with junk in front)
     if (/^(Type|Typ|Tyoe|Tyne|Tvpe|Tyge)[:;.]/i.test(ns)) reqSeen = true;
     // the item's name (above the REQ lines): "Blue Arten (+3)"
@@ -2983,12 +2985,51 @@ function photoTipMask(src){
   }
   x.putImageData(d, 0, 0); return c;
 }
+/* the stat lines of a tooltip in a photo: there's junk around every line ("oe } «Weapon Dat: #20"), so the label is
+   looked for anywhere in the line (fuzzy), then the first number after it is the value */
+const PHOTO_LABELS = [["weapondef","wdef"],["magicdef","mdef"],["weaponattack","watk"],["magicattack","matk"],["accuracy","acc"],["avoidability","avoid"],
+  ["criticalrate","critRate"],["criticaldamage","critDamage"],["damage","critDamage"],["remainingenhancements","slots"],["enhancements","slots"],["numberofupgradesavailable","slots"],
+  ["speed","speed"],["jump","jump"]];
+const PHOTO_SHORT = {STR:"str", DEX:"dex", INT:"int", LUK:"luk", HP:"hp", MP:"mp"};
+function photoTipLines(lines){
+  const out = {};
+  // the stats come after the "Type:" line; never from the REQ lines above it
+  const ti = lines.findIndex(l => /T[yv][pnoge]e?\W{0,3}\s*[A-Za-z]{3}/.test(l));
+  for (const raw of ti >= 0 ? lines.slice(ti) : lines){
+    if (/RE[QG@O0]?\s*\.?\s*(LEV|STR|DEX|INT|LUK|FAM)/i.test(raw)) continue;
+    if (!/\d/.test(raw) && !/t[yv]p/i.test(raw)) continue;
+    // the type: "Type: Shietd" → Shield
+    const tm = raw.match(/T[yv][pnoge]e?\W{0,3}\s*([A-Za-z][A-Za-z\- ]{2,30})/);
+    if (tm && out.type === undefined){ const t = normTxt(tm[1]); let tb = null, ts = 0;
+      for (const ty of Object.keys(TYPE_TO_SUB)){ const n = normTxt(ty); const s2 = Math.max(simil(t, n), simil(t.slice(0, n.length), n)); if (s2 > ts){ ts = s2; tb = ty; } }
+      if (tb && ts >= 0.66){ out.type = tb; continue; } }
+    let best = null;
+    // short labels must be a word of their own in capitals: "+ + INT #8 (0 +3)"
+    for (const m of raw.matchAll(/\b(STR|DEX|INT|LUK|HP|MP)\b/g)){ const k = PHOTO_SHORT[m[1]]; best = {k, sim:1, at:m.index + m[0].length}; break; }
+    if (!best){
+      const letters = [], pos = []; for (let i = 0; i < raw.length; i++) if (/[A-Za-z]/.test(raw[i])){ letters.push(raw[i].toLowerCase()); pos.push(i); }
+      const L = letters.join("");
+      for (const [n, k] of PHOTO_LABELS){
+        for (let len = n.length - 1; len <= n.length + 1; len++) for (let i = 0; i + len <= L.length; i++){
+          const sc = simil(L.substr(i, len), n); if (sc >= 0.72 && (!best || sc > best.sim)) best = {k, sim:sc, at:pos[i + len - 1] + 1}; } }
+    }
+    if (!best || out[best.k] !== undefined) continue;
+    const rest = raw.slice(best.at).replace(/[Oo](?=\d)/g, "0"), nm = rest.match(/^[^0-9(]*?([+#*\-])?\s*(\d{1,4})/);
+    if (!nm) continue;
+    let v = +nm[2]; if (nm[1] === "-") v = -v;
+    // "+19 (10 +9)": the bracket is base + scrolls; when the total doesn't add up, the bracket is right
+    const br = rest.match(/\(\s*(\d{1,3})\s*[+]\s*(\d{1,3})\s*\)?/); if (br && +br[1] + +br[2] !== v && +br[1] + +br[2] > 0) v = +br[1] + +br[2];
+    out[best.k] = v;
+  }
+  return out;
+}
 async function photoTip(src){
   if (TESS.state !== "ready") return null;
   const m = photoTipMask(src); if (window.__tessDbg) window.__tessDbg.tip = m.toDataURL();
   const t = await tessText(m, {scale:0.8, invert:false, psm:6});
   if (t == null) return null;
   const r = parseTipText(t);
+  { const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined) r.values[k] = val; }
   // the name was read but not the "Type:" line: the item list knows the type
   if (r.name && !r.values.type){ const it = ITEMS.find(i => i.name === r.name); const ty = it && Object.keys(TYPE_TO_SUB).find(k => TYPE_TO_SUB[k] === it.sub); if (ty) r.values.type = ty; }
   r.raw = t; return r;
@@ -3151,7 +3192,13 @@ function photoCells(c0){
     return L.filter(b => Math.abs(b.x0 - ref) < w * 0.25).sort((a, b) => a.y0 - b.y0); };
   const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
   const colX = L => L.length ? {x0:med(L.map(b => b.x0)), x1:med(L.map(b => b.x1))} : null;
-  const xP = colX(col(1)), xK = colX(col(2)), xB = colX(col(3));
+  const xP = colX(col(1)), xB = colX(col(3));
+  // the STR…LUK labels sit straight under NAME…FAME, same left edge: with a warm-tinted screen the light background can look
+  // "khaki" too, so take the khaki boxes that line up with the pink column (and are narrow like a label)
+  let xK = null;
+  if (xP){ const pw = xP.x1 - xP.x0, Kb = out.filter(b => b.k === 2 && Math.abs(b.x0 - xP.x0) < pw * 0.35);
+    if (Kb.length >= 2) xK = {x0:med(Kb.map(b => b.x0)), x1:Math.min(med(Kb.map(b => b.x1)), xP.x0 + pw * 1.15)}; }
+  if (!xK) xK = colX(col(2));
   // how much of each row is this colour (inside the column) → prefix sums
   const prof = (k, X) => { if (!X) return null; const a = Math.round(X.x0 + (X.x1 - X.x0) * 0.08), z = Math.round(X.x1 - (X.x1 - X.x0) * 0.08), n = Math.max(1, z - a), f = new Float64Array(H + 1);
     for (let y = 0; y < H; y++){ let s = 0; for (let x = a; x < z; x++) if (cls[y * W + x] === k) s++; f[y + 1] = f[y] + s / n; } return f; };
@@ -3278,6 +3325,9 @@ async function photoStat(c){
           if (!okFour(pick.o)){   // nothing adds up: a complete "(a+b)" in any read decides
             const full = reads.map(r => (r.t.match(/\((\d{1,3})\+(\d{1,3})\)/) || null)).find(Boolean);
             if (full){ const bs = +full[1], bo = +full[2]; pick = {t:`${bs + bo}(${bs}+${bo})`, o:{[k]:bs + bo, [k + "Base"]:bs, [k + "Bonus"]:bo}}; }
+            else {   // no bracket complete either: the total most reads agree on
+              const n = {}; reads.forEach(r => { if (r.o[k] !== undefined) n[r.o[k]] = (n[r.o[k]] || 0) + 1; });
+              const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; if (top && top[1] >= 2) pick = reads.find(r => r.o[k] === +top[0]); }
           }
         } else if (!four){
           // a dropped digit ("21" read as "2"): a read without softening that only adds digits at the end wins
@@ -3809,6 +3859,47 @@ function tessNameInto(g, r){   // the name Tesseract read from the tooltip, when
   if (!r.tessName) return; const it = ITEMS.find(i => i.name === r.tessName);
   if (it && it.sub === g.sub){ g.name = it.name; g.nameSure = true; delete g.alts; if (r.values.slots === undefined) g.slots = it.slots; }
 }
+/* an item tooltip read from a photo → the item from the item list (MeowDB). The see-through tooltip shows a different
+   background every time, so single words and numbers are often off. Every item gets a score from everything that was read:
+   the name, the type, REQ LEV and REQ STR/DEX/INT/LUK, and whether the stats fit that item (base stats + scrolls).
+   Stats that were read and fit are kept; missing or impossible ones get the item's standard value, and the item is
+   marked "unsure" so you're asked to check it. */
+const NAME_NORM = () => (NAME_NORM.v = NAME_NORM.v || ITEMS.map(it => normTxt(it.name)));
+function photoItem(tv){
+  if (!tv) return null;
+  const lines = (tv.lines || []).slice(0, 14).map(l => normTxt(l.replace(/\(\s*\+\s*\d+\s*\)?/g, "").replace(/^[^A-Za-z]+/, ""))).filter(l => l.length >= 3);
+  const req = tv.req || {}, v = tv.values || {}, sub = v.type !== undefined ? TYPE_TO_SUB[v.type] : undefined, plus = Number.isFinite(tv.plus) ? tv.plus : null;
+  const keys = [...GSTATS.map(([k]) => k), ...EXSTATS.map(([k]) => k)];
+  const allow = (k, base) => { const up = (plus || 0) * (k === "watk" || k === "matk" ? 5 : k === "wdef" || k === "mdef" ? 6 : k === "hp" || k === "mp" ? 60 : 4) + Math.max(2, Math.round(base * 0.12));
+    return [Math.max(0, base - Math.max(2, Math.round(base * 0.15))), base + up]; };   // base stats vary a little per drop; scrolls add on top
+  const NN = NAME_NORM(); let best = null, second = null;
+  ITEMS.forEach((it, i) => {
+    const nn = NN[i]; let ns = 0;
+    for (const l of lines){ const sc = l.includes(nn) && nn.length >= 5 ? 1 : (Math.abs(l.length - nn.length) <= 6 ? simil(l, nn) : 0); if (sc > ns) ns = sc; }
+    let s = ns >= 0.6 ? (ns - 0.6) * 25 : 0;
+    if (sub !== undefined) s += it.sub === sub ? 4 : -5;
+    if (req.lv !== undefined){ const d = Math.abs(it.lv - req.lv); s += d === 0 ? 4 : d <= 2 ? 1.5 : -Math.min(4, d / 4); }
+    ["str","dex","int","luk"].forEach((k, j) => { if (req[k] === undefined) return; const b = it.req[j] || 0; s += req[k] === b ? (b ? 1.5 : 0.3) : -1; });
+    keys.forEach(k => { if (v[k] === undefined) return; if ((k === "wdef" || k === "mdef") && !it.st.wdef && !it.st.mdef) return; const [lo, hi] = allow(k, it.st[k] || 0); s += v[k] >= lo && v[k] <= hi ? 0.7 : -0.7; });
+    if (!best || s > best.s){ second = best; best = {it, s, ns}; } else if (!second || s > second.s) second = {it, s, ns};
+  });
+  if (!best) return null;
+  const sure = (best.s >= 7 && (!second || best.s - second.s >= 1.5)) || best.ns >= 0.86;
+  if (!sure && !(sub !== undefined && best.it.sub === sub && best.s >= 4)) return null;   // nothing fits well enough
+  const it = best.it, st = {}, ex = {}, miss = [];
+  keys.forEach(k => {
+    const base = it.st[k] || 0, got = v[k], [lo, hi] = allow(k, base), into = GSTATS.some(([q]) => q === k) ? st : ex;
+    const noDef = (k === "wdef" || k === "mdef") && !it.st.wdef && !it.st.mdef;   // MeowDB has no defense numbers for this item: take what was read
+    if (got !== undefined && got > 0 && (noDef ? got <= 300 : got >= lo && got <= hi)) into[k] = got;
+    else if (base > 0){ into[k] = base; miss.push(k); }
+  });
+  const slots = Number.isFinite(v.slots) && v.slots <= it.slots ? v.slots : Math.max(0, it.slots - (plus || 0));
+  const g = {sub:it.sub, name:it.name, nameSure:sure, st, ex, slots};
+  if (plus !== null) g.plus = plus;
+  if (miss.length){ g.unsure = true; g.unsureKeys = miss; }
+  if (!sure) g.alts = [it.name, ...(second && second.it.sub === it.sub ? [second.it.name] : [])];
+  return {g, score:best.s, sure};
+}
 function gearFromTip(res){
   const v = res.values; const sub = TYPE_TO_SUB[v.type];
   if (sub === undefined) return null;
@@ -3987,7 +4078,7 @@ function findTooltip(c){
   while (y1 - y > 80 && frac(x, y1, x1, y1) < 0.45) y1--;
   return {x, y, w: x1 - x + 1, h: y1 - y + 1, n: best.n};
 }
-window.__mfGear = {imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), trimTip: c => trimTip(c), tipBest: c => tipBest(c)};
+window.__mfGear = {photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), trimTip: c => trimTip(c), tipBest: c => tipBest(c)};
 /* ---------- EQUIPMENT INVENTORY window: find it on the shared screen and name every worn item from its picture.
    Stats are NOT taken from here — only from the tooltip when you hover an item. ---------- */
 // cell (row, column) of each slot in the 5-wide grid; 33 px per cell at the game's own size
@@ -4239,10 +4330,10 @@ function impNextGear(){
 function phoneShot(kind){
   const what = kind === "gear" ? "an item tooltip (hover the item in game)" : "your CHARACTER STAT window (with DETAIL open)";
   return `<div class="mphoto"><b>📸 Scan with your phone</b><small>Take a photo of ${what} on your computer screen, or pick a screenshot.</small>
-    ${kind === "gear" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-gearcam="1">🎥 Scan items with the camera<small>live: hover item after item, no going back and forth</small></button>` : ""}
-    ${kind !== "gear" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-statcam="1">🎥 Scan with the camera<small>point at your stat window — the picture is taken by itself</small></button>` : ""}
+    ${kind === "gear" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-gearcam="1">🎥 Live scan <span class="beta">béta</span><small>hover item after item, no going back and forth</small></button>` : ""}
+    ${kind !== "gear" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-statcam="1">🎥 Live scan <span class="beta">béta</span><small>point at your stat window — the picture is taken by itself</small></button>` : ""}
     <div class="mpbtns"><button type="button" class="btn" data-mphelp="${kind}">📷 Take a photo</button>
-    <label class="btn">🖼 Choose a picture<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label></div>
+    <label class="btn">🖼 From gallery<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label></div>
     <small class="mptip">After the photo you put a box tightly around the window — that's important: only what's inside the box is read.</small></div>`;
 }
 /* "Take a photo": first a short example of a good photo, then the camera */
@@ -4415,15 +4506,37 @@ function gearCam(){
   ov.innerHTML = `<video playsinline autoplay muted></video>
     <div class="gcframe"><span>Put the item tooltip in this box</span></div>
     <div class="gctop"><button type="button" class="btn small" data-gc="close">✕</button>
-      <div class="seg gcmode"><button type="button" class="on" data-gcm="live">⚡ Live</button><button type="button" data-gcm="photo">📸 Photos</button></div>
+      <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
-    <div class="gchint">Live: hover an item in game and hold the phone still — it's added by itself. Then hover the next one.</div>
+    <div class="gchint">Hover an item in game and hold the phone still — it's added by itself. Or tap the round button to take a photo of it.</div>
     <div class="gcstrip"></div>
-    <div class="gcbot"><button type="button" class="gcshut" data-gc="shot" aria-label="Take photo"></button><button type="button" class="btn go" data-gc="done">✓ Done</button></div>`;
+    <div class="gcbot"><button type="button" class="gcshut on" data-gc="shot" aria-label="Take photo"></button><button type="button" class="btn go" data-gc="done">✓ Done</button></div>`;
   document.body.appendChild(ov);
   const v = ov.querySelector("video"), strip = ov.querySelector(".gcstrip"), frame = ov.querySelector(".gcframe");
   let stream = null, mode = "live", busy = false, timer = 0, queue = [], got = new Set(), last = "", votes = {};
-  const stop = () => { clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); S.gearEdit = null; renderAll(); try { if ($("impModal").classList.contains("open")) renderLive(); } catch(e){} };
+  const stop = (fly) => {
+    clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop());
+    // Done: every scanned item flies from its card to its place in the EQUIPMENT INVENTORY window
+    const cards = fly ? [...strip.querySelectorAll(".gcth.ok[data-slot]")].map(el => { const ic = el.querySelector(".gcico"), cv = el.querySelector("canvas");
+      return {slot:el.dataset.slot, r:(ic || cv).getBoundingClientRect(), src:ic ? ic.src : cv.toDataURL()}; }) : [];
+    ov.remove(); S.gearEdit = null; renderAll();
+    try { if ($("impModal").classList.contains("open")) renderLive(); } catch(e){}
+    if (!cards.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const eq = document.querySelector("#impGear .impeq"); if (!eq) return;
+    eq.scrollIntoView({block:"center"});
+    requestAnimationFrame(() => cards.reverse().forEach((c, i) => {
+      const cell = eq.querySelector(`[data-gslot="${c.slot === "overall" ? "top" : c.slot}"]`) || eq.querySelector(`[data-gslot="${c.slot}"]`); if (!cell) return;
+      const t = cell.getBoundingClientRect(); cell.classList.add("flyhide");
+      const im = document.createElement("img"); im.className = "gcfly"; im.src = c.src; im.referrerPolicy = "no-referrer";
+      const sz = Math.max(36, Math.min(64, c.r.width)); Object.assign(im.style, {left:(c.r.left + c.r.width / 2 - sz / 2) + "px", top:(c.r.top + c.r.height / 2 - sz / 2) + "px", width:sz + "px", height:sz + "px"});
+      document.body.appendChild(im);
+      const dx = t.left + t.width / 2 - (c.r.left + c.r.width / 2), dy = t.top + t.height / 2 - (c.r.top + c.r.height / 2), k = Math.min(t.width, t.height) * 0.78 / sz;
+      const a = im.animate([{transform:"translate(0,0) scale(1) rotate(0)", opacity:1},
+        {transform:`translate(${dx * 0.55}px,${dy * 0.55 - 70}px) scale(${(1 + k) / 2 * 1.25}) rotate(${i % 2 ? 12 : -12}deg)`, opacity:1, offset:0.55},
+        {transform:`translate(${dx}px,${dy}px) scale(${k}) rotate(0)`, opacity:1}], {duration:820, delay:120 + i * 110, easing:"cubic-bezier(.45,.05,.3,1)", fill:"forwards"});
+      a.onfinish = () => { im.remove(); cell.classList.remove("flyhide"); cell.classList.add("land"); setTimeout(() => cell.classList.remove("land"), 600); };
+    }));
+  };
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 1100); })
     .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "Choose a picture".`; });
@@ -4440,6 +4553,12 @@ function gearCam(){
   // otherwise the normal tooltip reader has a go
   const read = async c => {
     let tv = null; try { if (TESS.state !== "ready") await tessStart(); tv = await photoTip(c); } catch(e){}
+    // the item list decides: name, type, requirements and stats together
+    const pi = photoItem(tv);
+    if (pi){ const prev = S.gear[SUB_TO_SLOT(pi.g.sub)];
+      // the same item seen again: keep the stats you already fixed by hand
+      if (prev && prev.name === pi.g.name && prev.edited) return {ok:true, slot:SUB_TO_SLOT(pi.g.sub), g:prev, same:true};
+      const slot = placeGear(pi.g, null); IMGS[slot] = {src:snapshot(c), t:Date.now()}; saveImgs(); save(); return {ok:true, slot, g:pi.g}; }
     return new Promise(res => { try { if (tv && tv.values.type && TYPE_TO_SUB[tv.values.type] !== undefined) readTipCanvas0(c, null, res, true, tv); else readTipCanvas(c, null, res); } catch(e){ res({ok:false}); } });
   };
   async function work(c, manual){
@@ -4460,7 +4579,8 @@ function gearCam(){
       if (key === last && !manual) return;   // same item still in view
       last = key; got.add(r.slot);
       const id = g.name && itemIconId(g.name);
-      const label = `${id ? `<img class="gcico" src="https://cdn.meowdb.com/icons/${id}.png" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ''}<b>${esc(g.name || SLOTS.find(x => x[0] === r.slot)[1])}</b>${statLine(g.st || {}) || 'no attack stats'}`;
+      const exl = EXSTATS.filter(([q]) => g.ex && g.ex[q]).map(([q, l]) => `${l} +${g.ex[q]}`).join(" · ");
+      const label = `${id ? `<img class="gcico" src="https://cdn.meowdb.com/icons/${id}.png" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ''}<b>${esc(g.name || SLOTS.find(x => x[0] === r.slot)[1])}</b>${[statLine(g.st || {}), exl].filter(Boolean).join(" · ") || 'no stats'}${g.unsure ? '<i class="gcwarn">⚠ stats not quite caught — check after</i>' : ''}`;
       const old = strip.querySelector(`.gcth[data-slot="${r.slot}"]`); if (old && old !== th) old.remove();   // the same slot read again: replace it
       const el = th || thumb(c, "", "ok"); el.className = "gcth ok"; el.dataset.slot = r.slot; el.querySelector("small").innerHTML = label; strip.prepend(el);
       ov.querySelector(".gccount").textContent = got.size + (got.size === 1 ? " item" : " items");
@@ -4470,14 +4590,14 @@ function gearCam(){
   }
   async function tick(){
     if (busy || !stream) return;
-    if (mode === "live" || queue.length){ busy = true; try { const c = queue.length ? queue.shift() : grab(); if (c) await work(c, !!c.__manual); } finally { busy = false; } }
+    { busy = true; try { const c = queue.length ? queue.shift() : grab(); if (c) await work(c, !!c.__manual); } finally { busy = false; } }
   }
   ov.addEventListener("click", e => {
     const b = e.target.closest("[data-gc],[data-gcm]"); if (!b) return;
     if (b.dataset.gcm){ mode = b.dataset.gcm; ov.querySelectorAll("[data-gcm]").forEach(x => x.classList.toggle("on", x === b)); ov.classList.toggle("photo", mode === "photo");
       ov.querySelector(".gchint").textContent = mode === "live" ? "Live: hover an item in game and hold the phone still — it's added by itself. Then hover the next one." : "Photos: hover an item, tap the round button, hover the next one, tap again… they're read in the background."; return; }
     const a = b.dataset.gc;
-    if (a === "close" || a === "done") return stop();
+    if (a === "close" || a === "done") return stop(a === "done");
     if (a === "shot"){ const c = grab(); if (!c) return; c.__manual = true; queue.push(c); frame.classList.add("flash"); setTimeout(() => frame.classList.remove("flash"), 180); tick(); }
   });
 }
@@ -4572,6 +4692,7 @@ function renderImp(){
       const alts = (g.alts || []).filter(n => n !== g.name);
       return `<div><b>${esc(SLOTS.find(x => x[0] === k)[1])}</b>${g.name ? ' · ' + esc(g.name) : ' · <i class="near">name unknown</i>'} <span class="s">${esc([GSTATS.filter(([q]) => g.st[q]).map(([q,l]) => `${l} ${g.st[q] > 0 ? '+' : ''}${g.st[q]}`).join(' · '), EXSTATS.filter(([q]) => g.ex && g.ex[q]).map(([q,l]) => `${l} +${g.ex[q]}`).join(' · ')].filter(Boolean).join(' · ') || 'no stats')}${g.slots ? ' · ' + g.slots + ' slots' : ''}</span>
         <button class="btn ghost small impedit" data-impedit="${k}" title="Change the name or stats">✎ Edit</button>
+        ${g.unsure ? `<div class="impunsure">🤔 I couldn't quite catch all the stats of this ${esc(SLOTS.find(x => x[0] === k)[1].toLowerCase())} — I filled in its standard stats${g.unsureKeys ? ` (${esc(g.unsureKeys.map(q => (GSTATS.concat(EXSTATS).find(x => x[0] === q) || [q, q])[1]).join(', '))})` : ''}. Could you check them? Tap <b>✎ Edit</b> to fix them, or scan it again.</div>` : ''}
         ${alts.length && (!g.name || g.alts.length > 1) && !(LIVE.mode === "choose" && IMPW.choose === k) ? `<div class="impalts"><span class="near">Not sure which item this is — pick it:</span> ${(g.name ? [g.name] : []).concat(alts).map(n => `<button class="altpick ${n === g.name ? 'on' : ''}" data-impname="${k}|${esc(n)}">${itemIconId(n) ? `<img src="https://cdn.meowdb.com/icons/${itemIconId(n)}.png" referrerpolicy="no-referrer" alt="" onerror="this.style.display='none'">` : ''}${esc(n)}</button>`).join('')}</div>` : ''}
         ${IMPW.edit === k ? `<div class="impform">${slotCard(k, SLOTS.find(x => x[0] === k)[1], SLOTS.find(x => x[0] === k)[2])}</div>` : ''}</div>`; };
     const items = got.map(k => k === "stars" ? `<div><b>${ammoName()}</b> · ${esc(curStar()[0])} <span class="s">W.ATK +${curStar()[1]}</span></div>`
@@ -4588,10 +4709,10 @@ function renderImp(){
     const head = !got.length
       ? `<div class="impcheck" style="border-color:var(--accent)"><span class="livedot"></span><div><b>${seen.length ? `Found your equipment window — ${seen.length} item${seen.length > 1 ? 's' : ''} recognised` : 'Waiting for your items…'}</b><div class="note">${shotFull ? 'Add a photo or screenshot of each item tooltip (hover the item in game first). Each item shows up here.' : seen.length ? 'Now hover each item in MapleStory so its exact stats (scrolls included) are read.' : 'Hover each item in your EQUIPMENT inventory in MapleStory.'}</div></div></div>`
       : `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>${got.length} item${got.length > 1 ? 's' : ''} read — please check</b><div class="note">${shotFull ? 'Add more items, or the same item again to fix it.' : 'Hover more items to add them, or the same item again to fix it.'}${LIVE.msg ? '<br>' + esc(LIVE.msg) : ''}</div></div></div>`;
-    set("impGear", `<div class="impgearwrap"><div class="impeq ${seen.length ? 'lit' : ''}">${(() => {
+    set("impGear", `<div class="impgearwrap ${shotFull && !got.length ? 'noeq' : ''}">${shotFull && !got.length ? '' : `<div class="impeq ${seen.length ? 'lit' : ''}">${(() => {
         // items recognised in the game's EQUIPMENT window light up here with their own pictures; before that: example starter gear
         const sg = {}; seen.forEach(([k, v]) => { const it = ITEMS.find(i => i.name === v.name); sg[k] = {name:v.name, sub:it ? it.sub : 0, st:{}, pic:v.pic}; });
-        return got.length ? equipWindow(null, sg) : seen.length ? equipWindow(sg) : equipWindow(IMPW.noob || (IMPW.noob = noobGear())); })()}${!got.length && !seen.length && !shotFull ? `<div class="impov"><div><b>${seen.length ? "✓ Equipment window found — now hover your items" : "👉 Open your EQUIPMENT inventory in MapleStory"}</b><div class="note">Press <kbd>E</kbd> in game, then hover your mouse over your items one by one${usesStars() ? ` (and your ${ammoName().toLowerCase()})` : ''}.<br>Each one is read and shows up here.</div></div></div>` : ''}</div>
+        return got.length ? equipWindow(null, sg) : seen.length ? equipWindow(sg) : equipWindow(IMPW.noob || (IMPW.noob = noobGear())); })()}${!got.length && !seen.length && !shotFull ? `<div class="impov"><div><b>${seen.length ? "✓ Equipment window found — now hover your items" : "👉 Open your EQUIPMENT inventory in MapleStory"}</b><div class="note">Press <kbd>E</kbd> in game, then hover your mouse over your items one by one${usesStars() ? ` (and your ${ammoName().toLowerCase()})` : ''}.<br>Each one is read and shows up here.</div></div></div>` : ''}</div>`}
       <div>${choosePanel || head}${TESS.state === 'loading' ? '<div class="note" style="margin:6px 2px">⏳ Loading the precise scanner (7 MB, only the first time)…</div>' : ''}<div class="impitems">${items}${seenRows}</div>${got.length ? (() => {   // everything your equipment adds up to
         const gs = Object.values(S.gear).filter(Boolean), tot = {}, ex = {};
         gs.forEach(g => { Object.entries(g.st || {}).forEach(([k, v]) => tot[k] = (tot[k] || 0) + v); Object.entries(g.ex || {}).forEach(([k, v]) => ex[k] = (ex[k] || 0) + v); });
@@ -4828,7 +4949,8 @@ document.addEventListener("click", ev => {
     const slot = t.dataset.gsave, st = {};
     document.querySelectorAll("[data-gf]").forEach(el => { const v = parseInt(el.value, 10); if (Number.isFinite(v) && v) st[el.dataset.gf] = v; });
     const sub = $("gfSub") ? +$("gfSub").value : SLOT_SUBS[slot][0];
-    const g = {sub, st, slots: Math.max(0, parseInt($("gfSlots").value, 10) || 0), name: $("gfName").value.trim()};
+    const g = {sub, st, slots: Math.max(0, parseInt($("gfSlots").value, 10) || 0), name: $("gfName").value.trim(), edited:true};   // checked by hand: no longer "unsure"
+    const old = S.gear[slot]; if (old && old.ex) g.ex = old.ex; if (old && Number.isFinite(old.plus)) g.plus = old.plus;
     S.gearEdit = null; placeGear(g, slot); renderAll();
   }
 });
@@ -8521,7 +8643,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796793756";
+const BUILD_VER = "1796794944";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9561,7 +9683,7 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcbot{position:absolute;left:0;right:0;bottom:18px;display:flex;align-items:center;justify-content:center;gap:24px}
 .gcbot .btn{min-height:50px;padding:10px 20px;font-size:16px}
 .gcshut{width:68px;height:68px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);display:none}
-.gcam.photo .gcshut{display:block}.gcshut:active{background:#fff}
+.gcam.photo .gcshut,.gcshut.on{display:block}.gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}.mpcam .beta{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);vertical-align:2px;margin-left:4px;letter-spacing:.04em}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
 </style>
 </body>
 </html>
