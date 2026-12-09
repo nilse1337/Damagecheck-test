@@ -1256,6 +1256,30 @@ body.st5 .ftip,body.st5 #toast,body.st5 .savetoast,body.st5 .updtoast{background
 body.st5 .ftip li,body.st5 .ftip .note,body.st5 .savetoast small,body.st5 .updtoast small{color:#5a4228!important}body.st5 .ftip b,body.st5 .savetoast b{color:#2b1d10!important}
 body.st5 a{color:#f0c869}
 /* ---- style 6: synthwave arcade — sunset sun, moving neon grid, chrome-pink headings ---- */
+/* style 7 (button 5): deep forest — Niels's forest picture fixed behind everything, mossy wood panels */
+body.st7{--bg:#0d1208;--panel:rgba(22,26,14,.86);--panel2:rgba(32,36,20,.9);--line:#3e4424;--line2:#5c5f33;--text:#efe8cf;--muted:#c2b88f;--dim:#8a8360;
+  --accent:#9bcf4a;--accent2:#d8c06a;--good:#9bcf4a;--warn:#e0b84e;--bad:#d9603f;--c-char:#d8c06a;--c-glance:#c98a3e;--c-mobs:#9bcf4a;
+  font-family:Nunito,system-ui,sans-serif;background:#0d1208}
+body.st7 #st7bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:#0d1208 url("forest.webp") center/cover no-repeat;transform:translateZ(0)}
+body.st7 #st7bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,3,.35),rgba(5,8,3,.15) 30%,rgba(5,8,3,.55))}
+body.st7 main,body.st7 header,body.st7 footer{position:relative;z-index:1}
+body.st7 main{background:none}
+body.st7 h1,body.st7 h2,body.st7 h3,body.st7 .sechead b,body.st7 .title b,body.st7 .tile .v{font-family:Cinzel,Georgia,serif!important;letter-spacing:.03em}
+body.st7 header{background:linear-gradient(180deg,rgba(30,24,12,.95),rgba(20,18,9,.93));border-bottom:2px solid #6b5a2c;box-shadow:0 3px 0 rgba(120,160,50,.25)}
+body.st7 .sechead{background:none!important}
+body.st7 .sechead b{color:#e9d98c;text-shadow:0 2px 0 #1a1408,0 0 12px rgba(155,207,74,.35)}
+body.st7 .panel,body.st7 .tile,body.st7 .hrow,body.st7 .gcard,body.st7 .tablewrap,body.st7 .fpanel,body.st7 .modal .panel{background:linear-gradient(180deg,rgba(120,170,60,.10),transparent 18px),rgba(20,22,11,.88);border:1px solid #5c5f33!important;border-top:3px solid #6f9a34!important;box-shadow:0 6px 18px rgba(0,0,0,.45)!important}
+body.st7 .btn{background:linear-gradient(180deg,#5a4a28,#3f331b);border:1px solid #7d6a39;color:#f3ead0;font-weight:700}
+body.st7 .btn:hover{border-color:#9bcf4a;box-shadow:0 0 10px rgba(155,207,74,.35)}
+body.st7 .btn.primary,body.st7 .seg button.on{background:linear-gradient(180deg,#a6d454,#6f9a34)!important;color:#142006!important;border-color:#c4e47c!important}
+body.st7 .seg{background:rgba(14,16,8,.85);border-color:#5c5f33}
+body.st7 input.txt,body.st7 select{background:rgba(12,14,7,.9);border-color:#5c5f33;color:#efe8cf}
+body.st7 #tbody tr{background:rgba(24,26,13,.82)!important;border-color:#4a4d28!important}
+body.st7 #tbody tr:hover{border-color:#9bcf4a!important}
+body.st7 #summary .tile.t-hit{--tc:#9bcf4a!important}body.st7 #summary .tile.t-acc{--tc:#d8c06a!important}body.st7 #summary .tile.t-exp{--tc:#e08a3c!important}
+body.st7 .ftip,body.st7 #toast,body.st7 .savetoast,body.st7 .updtoast{background:rgba(20,22,11,.96)!important;border-color:#6f9a34!important}
+body.st7.day #st7bg::after{background:linear-gradient(180deg,rgba(255,250,220,.18),rgba(255,250,220,.08))}
+body.st7.day #st7bg{filter:brightness(1.35) saturate(1.1)}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -6983,19 +7007,21 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-gppick]")){ pop.remove(); const b = document.querySelector("[data-pickmob]"); if (b) b.click(); return; }
   if (ev.target.closest("[data-gpclose]") || (!ev.target.closest("#goalPop") && !ev.target.closest("[data-ugoal]"))) pop.remove();
 });
-/* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade) ---------- */
+/* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest) ---------- */
 (() => {
   const KEY = "msacc-style";
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
-  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button>`;
+  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button>`;
   document.body.appendChild(box);
   let cv = null, raf = 0;
-  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
+  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
   function fonts(v){ if (!FONTS[v] || document.getElementById("stfonts" + v)) return; const l = document.createElement("link"); l.id = "stfonts" + v; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + FONTS[v] + "&display=swap"; document.head.appendChild(l); }
   // style 6: a sunset sun and a moving neon grid floor behind the page
   function synth(on){ let el = document.getElementById("st6bg"); if (on && !el){ el = document.createElement("div"); el.id = "st6bg"; el.innerHTML = '<div class="sun"></div><div class="grid"></div>'; document.body.prepend(el); } else if (!on && el) el.remove(); }
   // the spinning point silhouette in the background: an egg shape of glowing dots, drawn without perspective
+  // style 7: the forest picture fixed behind the page (it never scrolls, so no repeat seam)
+  function forest(on){ let el = document.getElementById("st7bg"); if (on && !el){ el = document.createElement("div"); el.id = "st7bg"; document.body.prepend(el); } else if (!on && el) el.remove(); }
   function startCloud(){
     if (cv) return; cv = document.createElement("canvas"); cv.className = "st2cloud"; document.body.prepend(cv);
     const ctx = cv.getContext("2d"), N = 4200, pts = [], pal = ["#ffe04a", "#ffe04a", "#fff6b0", "#ffd12a", "#3ef2ff", "#ff4fd8"];
@@ -7027,9 +7053,9 @@ document.addEventListener("click", ev => {
   function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
   function apply(v){
     cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
-    document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6");
+    document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7");
     box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
-    fonts(v); if (v === "2") startCloud(); else stopCloud(); synth(v === "6");
+    fonts(v); if (v === "2") startCloud(); else stopCloud(); synth(v === "6"); forest(v === "7");
   }
   // while scrolling, freeze the synthwave grid so the page itself gets every frame
   let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
@@ -9318,7 +9344,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796854917";
+const BUILD_VER = "1796857059";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
