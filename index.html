@@ -3126,7 +3126,7 @@ async function photoStat(c){
   // value strip: right of the label; stop before the other window / the +/- buttons
   const cut = (b, k) => {
     const lw = b.x1 - b.x0, h = b.y1 - b.y0 + 1, x0 = b.x1 + Math.round(lw * 0.06), lim = b.k === 3 ? c.width : right;
-    const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (k === "name" || k === "job" || k === "exp" ? 1.9 : 1.55)));
+    const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (k === "name" || k === "job" || k === "exp" ? 1.9 : ["str","dex","int","luk"].includes(k) ? 1.72 : 1.55)));
     const yy0 = b.y0 + 2, hh = h - 4;
     const w = Math.max(10, x1 - x0);
     // soften first: a photo of a screen has a fine dot pattern (the screen's pixels) that would turn into noise
@@ -3161,7 +3161,11 @@ async function photoStat(c){
     if (good(alt) > good(out)) for (const k of ["str","dex","int","luk"]){ for (const q of [k, k+"Base", k+"Bonus"]) { if (alt[q] !== undefined) out[q] = alt[q]; else delete out[q]; } }
   }
   // sanity: str/dex/int/luk must equal base + bonus when both were read
-  for (const k of ["str","dex","int","luk"]){ const bs = out[k+"Base"], bo = out[k+"Bonus"]; if (bs !== undefined && bo !== undefined && out[k] !== bs + bo){ if (bs + bo >= 4) out[k] = bs + bo; } }
+  // (the bracket is often cut off at the end, e.g. "385(343+4": then the total in front is right and the bonus is the rest)
+  for (const k of ["str","dex","int","luk"]){ const bs = out[k+"Base"], bo = out[k+"Bonus"];
+    if (bs !== undefined && bo !== undefined && out[k] !== bs + bo){
+      if (out[k] >= 4 && out[k] <= 999 && out[k] >= bs) out[k+"Bonus"] = out[k] - bs;
+      else if (bs + bo >= 4) out[k] = bs + bo; } }
   if (out.attackMin > out.attackMax) delete out.attackMin, delete out.attackMax;
   if (out.maxHp !== undefined && out.hp > out.maxHp) out.hp = out.maxHp;
   if (out.maxMp !== undefined && out.mp > out.maxMp) out.mp = out.maxMp;
@@ -8205,7 +8209,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796787023";
+const BUILD_VER = "1796787445";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
