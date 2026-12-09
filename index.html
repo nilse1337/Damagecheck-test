@@ -8378,8 +8378,9 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-phonesyn
 })();
 window.__syncPayload = syncPayload; window.__tinyPic = tinyPic;
 
-/* pc: a floating "To phone" button at the top right, always there */
+/* pc: a floating "To phone" button at the top right — only on the test site, never on damagecheck.it */
 (() => {
+  if (/(^|\.)damagecheck\.it$/i.test(location.hostname)) return;
   const b = document.createElement("button"); b.type = "button"; b.className = "phonefab"; b.dataset.phonesync = "1";
   b.title = "Open this site on your phone with your character, history and favourites (QR code)";
   b.innerHTML = '<span class="pfi">📱</span><span class="pft">To phone</span>';
@@ -9317,7 +9318,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796854714";
+const BUILD_VER = "1796854917";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
