@@ -8667,6 +8667,7 @@ document.addEventListener("click", ev => {
   document.getElementById("btnResetFilters").click(); S.showSpecial = true; renderAll();
 });
 document.addEventListener("click", ev => {
+  if (ev.target.closest("[data-blreset]")){ ev.preventDefault(); ev.stopPropagation(); S.blacklist = []; renderAll(); renderBlacklist(); return; }
   const b = ev.target.closest("[data-bl]");
   if (b){ ev.preventDefault(); ev.stopPropagation();
     // first click asks, second click hides
@@ -8932,7 +8933,7 @@ function renderSummary(){
       <button class="blbtn" data-bl="${esc(e.id)}" title="Don't suggest ${esc(e.name)} any more (undo in Settings)">✕</button></div>`;
   const trCtrls = `    <span class="kmlbl">Damage range:</span><div class="seg kmode" title="Which part of your damage range to use for hits to kill">${[["low","Lowest hit"],["avg","Average hit"],["high","Highest hit"]].map(([k,l]) => `<button data-kmode="${k}" class="${km===k?'on':''}">${l}</button>`).join("")}</div>
     <span class="kmlbl">Hits to kill:</span><div class="seg kmode" title="Only suggest monsters you kill in this many hits">${[[0,"Any"],[1,"1 hit"],[2,"2 hits"],[3,"3+ hits"]].map(([k,l]) => `<button data-hk="${k}" class="${(S.hitsKill||0)===k?'on':''}">${l}</button>`).join("")}</div>
-    <span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${[["exph","EXP / Hit"],["exp","EXP / Mob"],["mesos","Mesos"]].map(([k,l]) => `<button data-tgoal="${k}" data-tip="${esc(k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : TIP_MESOS)}" class="${tg===k?'on':''}">${l}</button>`).join("")}</div>`;
+    <span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${[["exph","EXP / Hit"],["exp","EXP / Mob"],["mesos","Mesos"]].map(([k,l]) => `<button data-tgoal="${k}" data-tip="${esc(k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : TIP_MESOS)}" class="${tg===k?'on':''}">${l}</button>`).join("")}</div>${(S.blacklist || []).length ? `<button type="button" class="blreset" data-blreset="1" data-tip="${esc(`Show the ${(S.blacklist || []).length} monster${(S.blacklist || []).length > 1 ? 's' : ''} you hid with ✕ again`)}" aria-label="Show hidden monsters again">↺<small>${(S.blacklist || []).length}</small></button>` : ''}`;
   const tc = S.topList !== "train";   // closed by default; opens from the "Best EXP per hit" tile
   if (S.topList === "acc" || S.topList === "weak"){   // the other two tiles: a simple top 5 about their own subject
     const isAcc = S.topList === "acc";
@@ -9302,7 +9303,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796854108";
+const BUILD_VER = "1796854295";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10488,6 +10489,7 @@ html.camopen,html.camopen body{overflow:hidden!important;overscroll-behavior:non
 main.page{min-height:calc(100vh - 230px);align-content:start}
 .gtool2{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:stretch}.gtool2>.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;line-height:1.2;white-space:normal;text-align:center;min-width:0}
 .impgrid input.off{opacity:.45}
+.blreset{display:inline-flex;align-items:center;gap:3px;margin-left:8px;min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:800 15px system-ui;cursor:pointer}.blreset small{font-size:11px;color:var(--muted)}.blreset:hover{border-color:var(--accent)}
 .uhead .utool{display:flex;flex-direction:column;gap:8px;align-items:stretch}.uhead .utool .uopt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.uhead .utool .seg{flex-wrap:wrap;max-width:100%}.uhead .utool .seg button{white-space:nowrap}
 .uhead .ufoot{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between}.uhead{min-width:0;overflow:hidden}#colScrHead,#scrollList{min-width:0}
 .urgrade{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 2px}.urgrade .note{margin-right:2px}.urgrade .rg{padding:2px 8px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--muted);font:700 11px system-ui;cursor:pointer}
