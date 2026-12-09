@@ -6661,8 +6661,12 @@ function usefulColumn(R){
 function usefulColumn0(R, L, goal, onSet){
   if (!L.length && onSet) return `<div class="empty">Nothing beats the best possible set for this goal — try another goal or scroll % above.</div>`;
   if (!L.length) return `<div class="empty">${(S.usefulScroll === false) ? "Without scrolls no item beats what you wear now. Turn Scrolls on above to see what scrolling adds." : goal === "crit" ? "No item or scroll you can use adds Crit right now — Crit mostly comes from gloves and earrings for other classes." : "Nothing left to add for this goal with the items and scrolls you can use at your level."}</div>`;
-  const max = Math.max(...L.map(x => x.g));
-  return L.map((x, i) => {
+  const max = Math.max(...L.map(x => x.g)) || 1;
+  const rowErr = [];
+  const html = L.map((x, i) => { try { return urowHtml(x, i); } catch(e){ rowErr.push((x && x.name || "?") + ": " + (e && e.message)); console.error(e); return ""; } }).join("");
+  return html + (rowErr.length ? `<div class="note" style="margin-top:6px">⚠ ${rowErr.length} upgrade${rowErr.length > 1 ? 's' : ''} couldn't be shown (${esc(rowErr.slice(0, 2).join(" · "))}). Please send feedback.</div>` : "")
+    || `<div class="empty">Nothing left to add for this goal.</div>`;
+  function urowHtml(x, i){
     const title = x.kind === "scroll" ? `Scroll your ${meowName(x.name, esc(x.name))}` : x.rebuy ? `Buy a new ${meowName(x.name, esc(x.name))}` : meowName(x.name, esc(x.name));
     const why = x.rebuy ? ` data-tip="${esc(`<b>Why buy a new one?</b><br>Yours is +${x.used - x.failed} with ${x.failed} failed scroll${x.failed > 1 ? 's' : ''} (${x.used} slots used) — a fresh one with every scroll working beats it.`)}"` : '';
     const facts = x.kind === "stars" ? `${ammoName()} · W.ATK +${x.d.watk} vs ${esc(curStar()[0])}`
@@ -6679,7 +6683,7 @@ function usefulColumn0(R, L, goal, onSet){
         <div class="ubar">${it > 0 ? `<i class="ui" style="width:${it/max*100}%" title="item share"></i>` : ''}${scp > 0 ? `<i class="us" style="width:${Math.max(2, scp/max*100)}%" title="scroll share"></i>` : ''}</div></div>
       <div class="uside"><div class="upct ${x.g < -0.0005 ? 'neg' : ''}">${x.g >= 0 ? '+' : '−'}${Math.abs(x.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(x, goal)}</small>` : ''}</div>${costChip(x, extra)}${x.alts && x.alts.length ? `<button class="ualtbtn ${altOpen(x.slot) ? 'on' : ''}" data-ualt="${x.slot}" data-tip="${x.alts.length} smaller upgrade${x.alts.length > 1 ? 's' : ''} for this slot">${altOpen(x.slot) ? '︽' : '︾'}</button>` : ''}</div>
       ${x.alts && x.alts.length && altOpen(x.slot) ? `<div class="ualts"><div class="note ualthead">Smaller upgrades for your ${SLOTS.find(s => s[0] === x.slot)[1].toLowerCase()} — still better than what you wear for <b>${esc(goalLabel(goal, (GOALS.find(gl => gl[0] === goal) || [0, goal])[1]))}</b>, and you can wear them now</div>${x.alts.map(a => altRow(a, goal, R, max)).join("")}</div>` : ''}</div>`;
-  }).join("");
+  }
 }
 /* per row: which scroll % to count for this item (100 / 60 / 10 — the rates Classic World has), with the scroll's own picture */
 function rowGrades(x){
@@ -6749,6 +6753,7 @@ function setFoldUi(){
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-setfold]"); if (!b) return; S.setOpen = b.dataset.setfold === "1"; save(); renderAll(); });
 function renderSets(){ const r = renderSets0(); setFoldUi(); return r; }
 function renderSets0(){
+  for (const [k, g] of Object.entries(S.gear || {})){ if (!g || typeof g !== "object"){ delete S.gear[k]; continue; } if (!g.st) g.st = {}; if (g.sub === undefined && g.name){ const it = ITEMS.find(i => i.name.toLowerCase() === g.name.toLowerCase()); if (it) g.sub = it.sub; } }
   if (!S.charImported && !S.charTemplate && !Object.keys(S.gear || {}).length){   // nothing to work with yet: no made-up advice
     const m = (t) => `<div class="gempty"><b>${t}</b><div class="note">Import your stats or scan your items to fill this in.</div><button class="btn" data-randomchar="1">🎲 Use random template</button></div>`;
     $("colCurHead").innerHTML = colHead("Current gear", "what you pasted", 0, 0, 0, "current");
@@ -6771,7 +6776,7 @@ function renderSets0(){
     </div>
     <div class="ufoot">${priceBar()}<span class="ulegend"><i class="ui"></i> item <i class="us"></i> scrolls</span></div></div></div>`;
   $("setList").innerHTML = setColumn(R);
-  $("scrollList").innerHTML = usefulColumn(R);
+  try { $("scrollList").innerHTML = usefulColumn(R); } catch(e){ console.error(e); $("scrollList").innerHTML = `<div class="empty">Couldn't work out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
   $("setTotals").innerHTML = `<div class="note">Total change: ${deltaLine(R.withScrolls.d) || 'none'}</div>`;
   $("scrTotals").innerHTML = "";
   return R;
@@ -9282,7 +9287,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796853773";
+const BUILD_VER = "1796853926";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
