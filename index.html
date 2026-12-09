@@ -2343,9 +2343,9 @@ const SKILLS = [
   {k:"magic-claw", cls:"magician", job:"1st", name:"Magic Claw", type:"magic", hits:2, v:R(45,20,1,65), ms:[1,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10]},
   {k:"fire-arrow", cls:"magician", job:"F/P", name:"Fire Arrow", type:"magic", el:"fire", v:R(120,30,2,180), ms:"A", note:"burn DoT not included"},
   {k:"poison-breath", cls:"magician", job:"F/P", name:"Poison Breath", type:"magic", el:"poison", v:R(60,30,1,90), ms:"A", note:"poison DoT not included"},
-  {k:"cold-beam", cls:"magician", job:"I/L", name:"Cold Beam", type:"magic", el:"ice", v:R(110,30,2,170), ms:"A"},
+  {k:"cold-beam", cls:"magician", job:"I/L", name:"Cold Beam", type:"magic", el:"ice", v:R(120,30,2,180), ms:"A"},
   {k:"thunder-bolt", cls:"magician", job:"I/L", name:"Thunder Bolt", type:"magic", el:"lightning", tg:6, v:R(50,30,1,80), ms:"A"},
-  {k:"holy-arrow", cls:"magician", job:"Cleric", name:"Holy Arrow", type:"magic", el:"holy", v:R(100,30,2,160), ms:[1,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10]},
+  {k:"holy-arrow", cls:"magician", job:"Cleric", name:"Holy Arrow", type:"magic", el:"holy", v:R(110,30,2,170), ms:[1,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10]},
   {k:"explosion", cls:"magician", job:"F/P Mage", name:"Explosion", type:"magic", el:"fire", tg:4, v:R(90,30,3,180), ms:"B"},
   {k:"ice-strike", cls:"magician", job:"I/L Mage", name:"Ice Strike", type:"magic", el:"ice", tg:6, v:R(60,30,2,120), ms:"B"},
   {k:"thunder-spear", cls:"magician", job:"I/L Mage", name:"Thunder Spear", type:"magic", el:"lightning", v:R(150,30,3,240), ms:"B"},
@@ -2368,7 +2368,7 @@ const SKILLS = [
   {k:"blizzard", cls:"bowman", job:"Sniper", name:"Blizzard", type:"phys", el:"ice", tg:6, v:R(130,30,2,190)},
   // Thief
   {k:"double-stab", cls:"thief", job:"1st", name:"Double Stab", type:"phys", hits:2, v:R(80,20,4,160)},
-  {k:"lucky-seven", cls:"thief", job:"1st", name:"Lucky Seven", type:"l7", hits:2, v:R(60,20,4,140)},
+  {k:"lucky-seven", cls:"thief", job:"1st", name:"Lucky Seven", type:"l7", hits:2, v:R(50,20,4,130)},
   {k:"drain", cls:"thief", job:"Assassin", name:"Drain", type:"phys", v:R(180,30,2,240)},
   {k:"savage-blow", cls:"thief", job:"Bandit", name:"Savage Blow", type:"phys", v:[65,66,67,68,69,70,71,72,73,75,65,66,67,68,69,70,71,72,73,75,65,66,67,68,69,70,71,72,73,75], hitsAt:lv => lv <= 10 ? 4 : lv <= 20 ? 5 : 6},
   {k:"steal", cls:"thief", job:"Bandit", name:"Steal", type:"phys", tg:2, v:R(120,30,2,180)},
@@ -6593,7 +6593,7 @@ function costLine(x){
 }
 function priceBar(){
   loadPrices(); try { renderWorldSel(); } catch(e){}
-  if (PRICES.st === "loading" || PRICES.st === "idle") return `<div class="pzbar note">💰 Loading prices…</div>`;
+  if (PRICES.st === "loading" || PRICES.st === "idle") return `<div class="pzbar note">💰 Loading prices <i class="pzdots"><b></b><b></b><b></b></i></div>`;
   if (!PRICES.d) return `<div class="pzbar note">💰 Prices aren't available right now.</div>`;
   const ago = PRICES.d.updated_at ? Math.max(0, Math.round((Date.now() - Date.parse(PRICES.d.updated_at)) / 3600e3)) : null;
   return `<div class="pzbar note" data-tip="${esc(`Usual Free Market prices on <b>${worldName()}</b> from Cozy Markets. Change the world at the top right.`)}">💰 Prices updated ${ago == null ? 'recently' : ago < 1 ? 'less than an hour ago' : ago + ' h ago'}</div>`;
@@ -6614,7 +6614,7 @@ function meowName(name, label){
 }
 /* one money chip per row: the total cost, the breakdown in its tooltip */
 function costChip(x, extra){
-  if (!PRICES.d) return "";
+  if (!PRICES.d) return PRICES.st === "loading" || PRICES.st === "idle" ? `<span class="pzchip pzload" title="Loading prices…">💰 <i class="pzdots"><b></b><b></b><b></b></i></span>` : "";
   const c = upgradeCost(x), p = x.kind === "scroll" ? c.sp : (c.ip || c.sp);
   if (!c.ip && !c.sp) return `<span class="pzchip none" data-tip="${esc(`No usual price on ${worldName()} yet.`)}">💰 ?</span>`;
   const lines = [];
@@ -9317,7 +9317,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796854492";
+const BUILD_VER = "1796854680";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10503,6 +10503,7 @@ html.camopen,html.camopen body{overflow:hidden!important;overscroll-behavior:non
 main.page{min-height:calc(100vh - 230px);align-content:start}
 .gtool2{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:stretch}.gtool2>.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;line-height:1.2;white-space:normal;text-align:center;min-width:0}
 .impgrid input.off{opacity:.45}
+.pzdots{display:inline-flex;gap:3px;vertical-align:middle;font-style:normal}.pzdots b{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.3;animation:pzd 1s infinite}.pzdots b:nth-child(2){animation-delay:.2s}.pzdots b:nth-child(3){animation-delay:.4s}@keyframes pzd{40%{opacity:1}}
 .sets3.pick-none #scrColP,.sets3.pick-none #setCol,.sets3.pick-useful #setCol,.sets3.pick-set #scrColP,.sets3:not(.pick-none) #gearPick{display:none!important}
 @media (min-width:1181px){.sets3.pick-none,.sets3.pick-useful,.sets3.pick-set,.sets3.pick-none.setclosed,.sets3.pick-useful.setclosed,.sets3.pick-set.setclosed{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}}
 .sets3.pick-set #setFold{display:none}.sets3.pick-set #colSetHead,.sets3.pick-set #setList,.sets3.pick-set #setTotals{display:block!important}
