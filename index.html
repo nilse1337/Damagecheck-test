@@ -1260,7 +1260,7 @@ body.st5 a{color:#f0c869}
 body.st7{--bg:#0d1208;--panel:rgba(22,26,14,.86);--panel2:rgba(32,36,20,.9);--line:#3e4424;--line2:#5c5f33;--text:#efe8cf;--muted:#c2b88f;--dim:#8a8360;
   --accent:#9bcf4a;--accent2:#d8c06a;--good:#9bcf4a;--warn:#e0b84e;--bad:#d9603f;--c-char:#d8c06a;--c-glance:#c98a3e;--c-mobs:#9bcf4a;
   font-family:Nunito,system-ui,sans-serif;background:#0d1208}
-body.st7 #st7bg{position:absolute;top:0;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;background:#0d1208 url("forest.webp") center top/auto 600px repeat}
+body.st7 #st7bg{position:absolute;top:0;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;background:#0d1208 url("forest.webp?v=2") center top/auto 600px repeat}
 body.st7 #st7bg::after{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(5,8,3,.30),rgba(5,8,3,.10) 30%,rgba(5,8,3,.40))}
 body.st7 #st7bg .p{position:absolute;background-image:var(--pat);background-repeat:no-repeat;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55))}
 body.st7 #st7bg .town{position:absolute;left:50%;bottom:0;width:min(1700px,max(900px,110vw));aspect-ratio:3073/1435;transform:translateX(-50%);background:var(--town) center bottom/100% auto no-repeat;filter:drop-shadow(0 -6px 18px rgba(0,0,0,.5))}
@@ -9373,7 +9373,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796857627";
+const BUILD_VER = "1796857743";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
