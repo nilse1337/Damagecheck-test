@@ -7096,7 +7096,7 @@ document.addEventListener("click", ev => {
   const KCLOUDS = [[12,12,791,273],[41,352,367,82],[27,463,326,86],[30,595,575,198],[27,830,417,272],[470,977,241,116],[324,1133,498,262],[21,1153,291,160],[20,1435,682,550]];
   let kL = 0;
   function kerningLayout(el){
-    const vh = innerHeight, narrow = innerWidth < 900, KSC = (narrow ? 2700 : 4600) / 5414; kL = Math.max(2600, vh * 3); el.style.height = kL + "px";
+    const vh = innerHeight, narrow = innerWidth < 900, KSC = (narrow ? 2700 : 4600) / 5414; kL = Math.max(3800, vh * 4.2); el.style.height = kL + "px";
     let html = "", r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     const sc0 = narrow ? .45 : .8;
     for (let i = 0; i < 22; i++){   // clouds: thick at the top, thinning out towards the skyline
@@ -9444,7 +9444,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796859461";
+const BUILD_VER = "1796859531";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
