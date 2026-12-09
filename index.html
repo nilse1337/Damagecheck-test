@@ -7220,6 +7220,16 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-phonesyn
 })();
 window.__syncPayload = syncPayload;
 
+/* pc: a floating "To phone" button at the top right, always there */
+(() => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "phonefab"; b.dataset.phonesync = "1";
+  b.title = "Open this site on your phone with your character, history and favourites (QR code)";
+  b.innerHTML = '<span class="pfi">📱</span><span class="pft">To phone</span>';
+  document.body.appendChild(b);
+  const place = () => { const h = document.querySelector("body > header"); b.style.top = ((h ? Math.max(0, h.getBoundingClientRect().bottom) : 0) + 12) + "px"; };
+  place(); addEventListener("scroll", place, {passive:true}); addEventListener("resize", place);
+})();
+
 /* ---------- phone layout helpers: shorter lists with "show more", a foldable character editor, a slim sticky header ---------- */
 (function(){
   const MQ = matchMedia("(max-width:900px)");
@@ -8035,7 +8045,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796786169";
+const BUILD_VER = "1796786352";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8699,6 +8709,10 @@ renderAll();
 }
 
 @media (max-width:900px){[data-phonesync]{display:none!important}}
+.phonefab{position:fixed;right:16px;top:80px;z-index:60;display:flex;align-items:center;gap:7px;padding:9px 14px 9px 11px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 60%,var(--line2));background:color-mix(in srgb,var(--panel) 88%,transparent);color:var(--text);font:700 13px inherit;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.3);transition:transform .15s,box-shadow .15s}
+.phonefab:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.35);border-color:var(--accent)}
+.phonefab .pfi{font-size:17px}
+body.mdrawer .phonefab,html.touring .phonefab,body:has(.modal.open) .phonefab{display:none}
 @media (max-width:700px){.ttrow.ttrow2{grid-template-columns:18px 40px minmax(0,1fr) auto!important;gap:8px}.ttrow2 .ttstat ~ .ttstat{display:none!important}}
 @media (max-width:900px){html body #summary .tile.tile .tf{position:static!important;margin:12px 0 0!important;display:flex;justify-content:flex-end;padding:0!important}html body #summary .tile.tile .tmore.tmore{font-size:16px!important;padding:13px 20px!important;min-height:50px;min-width:160px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:14px!important;touch-action:manipulation}}
 #summary > #topTrain{grid-column:1/-1;margin:0;min-width:0;max-width:100%;overflow:hidden}
