@@ -4319,6 +4319,7 @@ function applyCinfo(ci){   // picture, fame and (when it differs) level and job 
   save();
 }
 document.addEventListener("click", ev => {   // closing the import mid-way with no items read: keep the old gear
+  if (ev.target.closest('[data-close="impModal"]')){ scanClear(); setTimeout(() => { try { renderSaveSlot(); } catch(e){} }, 60); }
   if (ev.target.closest('[data-close="impModal"]') && IMPW.gearStash){ if (!Object.keys(S.gear || {}).length) S.gear = IMPW.gearStash; IMPW.gearStash = null; }
 }, true);
 function impNextGear(){
@@ -4501,7 +4502,7 @@ function statCam(){
   });
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-statcam]")) statCam(); });
-function gearCam(){
+function gearCam(resume){
   const ov = document.createElement("div"); ov.className = "gcam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
     <div class="gcframe"><span>Put the item tooltip in this box</span></div>
@@ -4517,10 +4518,16 @@ function gearCam(){
   // what this scan found, per slot — nothing is saved until you check the items at the end
   const found = {};   // slot → {g, pic (data URL of the photo), rank, reads:[st…]}
   let stream = null, busy = false, timer = 0, queue = [], last = "", paused = false;
+  // the phone can put the page to sleep (another app, screen off): keep the scan so far, to come back to the same point
+  const persist = () => scanSave({cam:{found, review:!rev.hidden}});
   const slotName = k => (SLOTS.find(x => x[0] === k) || [k, k])[1];
   const icon = g => { const id = g.name && itemIconId(g.name); return id ? `https://cdn.meowdb.com/icons/${id}.png` : ""; };
   const count = () => { const n = Object.keys(found).length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " item" : " items"); };
-  const close = () => { clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); };
+  // back after the phone slept: the items scanned before, with their pictures
+  if (resume && resume.found) setTimeout(() => { Object.entries(resume.found).forEach(([slot, f]) => { found[slot] = f;
+      const d = document.createElement("div"); d.className = "gcth ok"; d.dataset.slot = slot; d.innerHTML = `<img class="gcpic" src="${f.pic}" alt=""><small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`;
+      d.querySelector("small").innerHTML = label(f.g); strip.appendChild(d); }); count(); if (resume.review) showReview(); }, 0);
+  const close = (keep) => { clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); if (!keep) scanSave({cam:null}); };
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 1100); })
     .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "From gallery".`; });
@@ -4572,7 +4579,7 @@ function gearCam(){
     found[slot] = {g, pic:snapshot(c), rank:Math.max(rk, f && f.g.name === g.name ? f.rank : -9), reads:f && f.g.name === g.name ? f.reads : [Object.assign({}, g.st)]};
     const old = strip.querySelector(`.gcth[data-slot="${slot}"]`); if (old && old !== th) old.remove();
     const el = th || thumb(c, "ok"); el.className = "gcth ok"; el.dataset.slot = slot; el.querySelector("small").innerHTML = label(g); strip.prepend(el);
-    count(); try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
+    count(); persist(); try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
     frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 500);
   }
   async function tick(){
@@ -4584,7 +4591,7 @@ function gearCam(){
     return keys.map(([k, l]) => `<label><span>${l}</span><input type="number" inputmode="numeric" data-rv="${slot}|${k}" value="${(g.st && g.st[k]) || (g.ex && g.ex[k]) || ''}"></label>`).join("")
       + `<label><span>Slots left</span><input type="number" inputmode="numeric" data-rv="${slot}|slots" value="${g.slots || 0}"></label>`; };
   const showReview = () => {
-    paused = true; ov.classList.add("reviewing");
+    paused = true; ov.classList.add("reviewing"); scanSave({cam:{found, review:true}});
     const slots = Object.keys(found);
     rev.hidden = false;
     rev.innerHTML = `<div class="gcrhead"><b>✓ Check your items</b><small>Is every item right? Fix a name or number here if needed — then they go into your equipment.</small></div>
@@ -4593,8 +4600,8 @@ function gearCam(){
         return `<div class="gcritem" data-rslot="${slot}"><div class="gcrtop">${ic ? `<img class="gcrico" src="${ic}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">` : `<span class="gcrico">${(SLOTS.find(x => x[0] === slot) || [0, 0, "?"])[2]}</span>`}
           <div class="gcrname"><small>${esc(slotName(slot))}</small><select data-rname="${slot}"><option value="">— unknown item —</option>${opts.map(i => `<option ${i.name === g.name ? 'selected' : ''}>${esc(i.name)}</option>`).join("")}</select></div>
           <button type="button" class="gcrdel" data-rdel="${slot}" aria-label="Remove">✕</button></div>
-          ${g.unsure ? `<div class="gcrwarn">🤔 I couldn't quite catch all the stats of this one — I filled in its standard stats. Please check them.</div>` : ''}
-          <div class="gcrstats">${statRow(slot, g)}</div></div>`; }).join("") : '<div class="note">No items scanned yet.</div>'}</div>
+          ${unsureNote(g, f)}
+          <div class="gcrstats">${statRow(slot, g)}<button type="button" class="gcradd" data-radd="${slot}">＋<small>Add stat</small></button></div></div>`; }).join("") : '<div class="note">No items scanned yet.</div>'}</div>
       <div class="gcrbtns"><button type="button" class="btn" data-gc="back">← Scan more</button><button type="button" class="btn primary" data-gc="apply" ${slots.length ? '' : 'disabled'}>✓ Looks good — add them</button></div>`;
   };
   const readReview = () => {
@@ -4609,10 +4616,33 @@ function gearCam(){
     const cards = [...rev.querySelectorAll("[data-rslot]")].map(el => { const ic = el.querySelector("img.gcrico"); return {slot:el.dataset.rslot, r:(ic || el).getBoundingClientRect(), src:ic ? ic.src : found[el.dataset.rslot].pic}; });
     Object.entries(found).forEach(([slot, f]) => { const g = Object.assign({}, f.g); if (g.unsure && rev.querySelector(`[data-rslot="${slot}"]`)) { delete g.unsure; delete g.unsureKeys; g.edited = true; }
       const at = placeGear(g, null); IMGS[at] = {src:f.pic, t:Date.now()}; });
-    saveImgs(); save(); close(); S.gearEdit = null; renderAll();
+    saveImgs(); save(); close(); S.gearEdit = null; renderAll();   // close() also forgets the saved scan
     try { if ($("impModal").classList.contains("open")) renderLive(); } catch(e){}
     flyIn(cards);
   };
+  // ＋ Add stat: a small pop-up — which stat (the likely one already picked) and how much
+  const addPop = slot => {
+    readReview(); const f = found[slot]; if (!f) return;
+    const pick = likelyStat(slot), all = [...GSTATS, ...EXSTATS];
+    const pop = document.createElement("div"); pop.className = "gcadd";
+    pop.innerHTML = `<div class="gcaddc"><b>What do you want to add?</b><small>A stat the scan missed on your ${esc(slotName(slot).toLowerCase())}${f.g.name ? ` (${esc(f.g.name)})` : ''} — for example from a scroll.</small>
+      <label>Stat<select data-addk>${all.map(([k, l]) => `<option value="${k}" ${k === pick ? 'selected' : ''}>${l}</option>`).join("")}</select></label>
+      <label>Amount<input type="number" inputmode="numeric" data-addv placeholder="e.g. 5"></label><small class="gcaddhas" data-addhas></small>
+      <div class="gcaddb"><button type="button" class="btn" data-addno>Cancel</button><button type="button" class="btn primary" data-addok>＋ Add</button></div></div>`;
+    ov.appendChild(pop); setTimeout(() => pop.querySelector("[data-addv]").focus(), 50);
+    const cur = k => (f.g.st && f.g.st[k]) || (f.g.ex && f.g.ex[k]) || 0;
+    const has = () => { const k = pop.querySelector("[data-addk]").value, c = cur(k); pop.querySelector("[data-addhas]").textContent = c ? `Already +${c} — what you type here comes on top (+${c} + your number).` : ""; };
+    has(); pop.querySelector("[data-addk]").addEventListener("change", has);
+    pop.addEventListener("click", ev => {
+      if (ev.target === pop || ev.target.closest("[data-addno]")) return pop.remove();
+      if (!ev.target.closest("[data-addok]")) return;
+      const k = pop.querySelector("[data-addk]").value, n = parseInt(pop.querySelector("[data-addv]").value, 10);
+      if (!Number.isFinite(n) || !n){ pop.querySelector("[data-addv]").focus(); return; }
+      const into = GSTATS.some(([q]) => q === k) ? (f.g.st = f.g.st || {}) : (f.g.ex = f.g.ex || {}); into[k] = (into[k] || 0) + n;
+      pop.remove(); persist(); showReview();
+    });
+  };
+  ov.addEventListener("input", e => { if (e.target.closest("[data-rv]")){ readReview(); persist(); } });
   ov.addEventListener("change", e => {
     const sel = e.target.closest("[data-rname]"); if (!sel) return;
     readReview(); const slot = sel.dataset.rname, f = found[slot], it = ITEMS.find(i => i.name === sel.value);
@@ -4622,17 +4652,64 @@ function gearCam(){
   });
   ov.addEventListener("click", e => {
     const x = e.target.closest("[data-gcx]");
-    if (x){ const el = x.closest(".gcth"); if (el.dataset.slot && found[el.dataset.slot]) delete found[el.dataset.slot]; el.remove(); count(); last = ""; return; }
-    const d = e.target.closest("[data-rdel]"); if (d){ readReview(); delete found[d.dataset.rdel]; const t = strip.querySelector(`.gcth[data-slot="${d.dataset.rdel}"]`); if (t) t.remove(); count(); showReview(); return; }
+    if (x){ const el = x.closest(".gcth"); if (el.dataset.slot && found[el.dataset.slot]) delete found[el.dataset.slot]; el.remove(); count(); persist(); last = ""; return; }
+    const ad = e.target.closest("[data-radd]"); if (ad) return addPop(ad.dataset.radd);
+    const d = e.target.closest("[data-rdel]"); if (d){ readReview(); delete found[d.dataset.rdel]; persist(); const t = strip.querySelector(`.gcth[data-slot="${d.dataset.rdel}"]`); if (t) t.remove(); count(); showReview(); return; }
     const b = e.target.closest("[data-gc]"); if (!b) return;
     const a = b.dataset.gc;
     if (a === "close") return close();
     if (a === "check") return showReview();
-    if (a === "back"){ readReview(); rev.hidden = true; ov.classList.remove("reviewing"); paused = false; Object.entries(found).forEach(([slot, f]) => { const t = strip.querySelector(`.gcth[data-slot="${slot}"] small`); if (t) t.innerHTML = label(f.g); }); return; }
+    if (a === "back"){ readReview(); scanSave({cam:{found}}); rev.hidden = true; ov.classList.remove("reviewing"); paused = false; Object.entries(found).forEach(([slot, f]) => { const t = strip.querySelector(`.gcth[data-slot="${slot}"] small`); if (t) t.innerHTML = label(f.g); }); return; }
     if (a === "apply") return apply();
     if (a === "shot"){ const c = grab(); if (!c) return; c.__manual = true; queue.push(c); frame.classList.add("flash"); setTimeout(() => frame.classList.remove("flash"), 180); tick(); }
   });
 }
+/* the note on an item in the check list — only say what really happened */
+function unsureNote(g, f){
+  const nm = k => (GSTATS.concat(EXSTATS).find(x => x[0] === k) || [k, k])[1];
+  if (g.unsureKeys && g.unsureKeys.length){ const L = g.unsureKeys.map(nm), it = ITEMS.find(i => i.name === g.name);
+    const vals = it ? g.unsureKeys.map(k => it.st[k]).filter(v => v !== undefined) : [];
+    return `<div class="gcrwarn">🤔 I couldn't read ${L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0]} — so I filled in the item's standard value${L.length > 1 ? "s" : ""}${vals.length === L.length ? ` (${vals.join(", ")})` : ""}. Please check ${L.length > 1 ? "them" : "it"}.</div>`; }
+  if (f && (f.rank < 4 || !g.name)) return `<div class="gcrwarn">🤔 I'm not too sure about the stats — please fill in the gaps where I couldn't see. Tap <b>＋</b> to add a stat.</div>`;
+  return "";
+}
+/* the stat you'd most likely add to an item: what scrolls for your class give on that slot in Classic World */
+function likelyStat(slot){
+  const cls = (jobOf() || {}).cls || "";
+  if (slot === "gloves" || slot === "weapon") return cls === "magician" ? "matk" : "watk";
+  return {magician:"int", warrior:"str", bowman:"dex", thief:"luk"}[cls] || "str";
+}
+/* the scan in progress, kept in the browser so a sleeping / closed phone can come back to the same point */
+const SCAN_KEY = "mf_scan_v1";
+function scanSave(part){
+  try {
+    const cur = JSON.parse(localStorage.getItem(SCAN_KEY) || "null") || {};
+    const nx = Object.assign(cur, part, {t:Date.now(), imp:{step:IMPW.step, only:IMPW.only || null, gearStash:IMPW.gearStash || null}});
+    if (!nx.cam && !$("impModal").classList.contains("open")) localStorage.removeItem(SCAN_KEY);
+    else localStorage.setItem(SCAN_KEY, JSON.stringify(nx));
+  } catch(e){ try { if (part.cam && part.cam.found){ const lean = {}; Object.entries(part.cam.found).forEach(([k, f]) => lean[k] = Object.assign({}, f, {pic:""})); localStorage.setItem(SCAN_KEY, JSON.stringify({t:Date.now(), cam:{found:lean, review:part.cam.review}, imp:{step:IMPW.step, only:IMPW.only || null}})); } } catch(e2){} }
+}
+function scanClear(){ try { localStorage.removeItem(SCAN_KEY); } catch(e){} }
+/* on opening the site: a scan that was interrupted less than a day ago → offer to go on with it */
+function scanResumeOffer(){
+  let sv = null; try { sv = JSON.parse(localStorage.getItem(SCAN_KEY) || "null"); } catch(e){}
+  if (!sv || !sv.t || Date.now() - sv.t > 24 * 3600e3){ scanClear(); return; }
+  const n = sv.cam && sv.cam.found ? Object.keys(sv.cam.found).length : 0, step = sv.imp && sv.imp.step;
+  const where = sv.cam ? (sv.cam.review ? "checking your items" : "scanning your items") : step === "gear" ? "the equipment step" : step === "build" ? "the build step" : step === "done" ? "the last step" : "the stats step";
+  const box = document.createElement("div"); box.className = "gcresume"; box.setAttribute("role", "dialog");
+  box.innerHTML = `<div class="gcresc"><b>📷 Continue your scan?</b><small>You were busy with ${where}${n ? ` — ${n} item${n > 1 ? "s" : ""} scanned` : ""}. Pick up right where you left off.</small>
+    <div class="gcaddb"><button type="button" class="btn" data-res="no">Start over</button><button type="button" class="btn primary" data-res="yes">▶ Continue</button></div></div>`;
+  document.body.appendChild(box);
+  box.addEventListener("click", e => {
+    const b = e.target.closest("[data-res]"); if (!b) return; box.remove();
+    if (b.dataset.res === "no"){ if (sv.imp && sv.imp.gearStash && !Object.keys(S.gear || {}).length){ S.gear = sv.imp.gearStash; save(); renderAll(); } scanClear(); return; }
+    IMPW.only = sv.imp ? sv.imp.only : null; IMPW.step = (sv.imp && sv.imp.step) || "stat"; IMPW.live = false; IMPW.slots = {}; IMPW.gearStash = sv.imp ? sv.imp.gearStash : null;
+    if (IMPW.step === "check" || IMPW.step === "cinfo" || IMPW.step === "cinfocheck") IMPW.step = "stat";
+    $("impModal").classList.add("open"); try { renderAll(); renderLive(); } catch(e){}
+    if (sv.cam) gearCam(sv.cam);
+  });
+}
+setTimeout(scanResumeOffer, 900);
 /* the checked items fly from their cards into their places in the EQUIPMENT INVENTORY window */
 function flyIn(cards){
   if (!cards.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -4675,6 +4752,7 @@ document.addEventListener("change", e => {
 });
 function renderImp(){
   const im = $("impLive"); if (!im) return;
+  if ($("impModal").classList.contains("open") && !IMPW.live) scanSave({});   // where you are in the import, for after a sleeping phone
   const show = (id, on) => { const e = $(id); if (e) e.style.display = on ? "" : "none"; };
   const set = (id, h) => { const e = $(id); if (e && e.innerHTML !== h) e.innerHTML = h; };
   const live = IMPW.live && !!LIVE.stream;
@@ -4743,7 +4821,7 @@ function renderImp(){
       const alts = (g.alts || []).filter(n => n !== g.name);
       return `<div><b>${esc(SLOTS.find(x => x[0] === k)[1])}</b>${g.name ? ' · ' + esc(g.name) : ' · <i class="near">name unknown</i>'} <span class="s">${esc([GSTATS.filter(([q]) => g.st[q]).map(([q,l]) => `${l} ${g.st[q] > 0 ? '+' : ''}${g.st[q]}`).join(' · '), EXSTATS.filter(([q]) => g.ex && g.ex[q]).map(([q,l]) => `${l} +${g.ex[q]}`).join(' · ')].filter(Boolean).join(' · ') || 'no stats')}${g.slots ? ' · ' + g.slots + ' slots' : ''}</span>
         <button class="btn ghost small impedit" data-impedit="${k}" title="Change the name or stats">✎ Edit</button>
-        ${g.unsure ? `<div class="impunsure">🤔 I couldn't quite catch all the stats of this ${esc(SLOTS.find(x => x[0] === k)[1].toLowerCase())} — I filled in its standard stats${g.unsureKeys ? ` (${esc(g.unsureKeys.map(q => (GSTATS.concat(EXSTATS).find(x => x[0] === q) || [q, q])[1]).join(', '))})` : ''}. Could you check them? Tap <b>✎ Edit</b> to fix them, or scan it again.</div>` : ''}
+        ${g.unsure && g.unsureKeys && g.unsureKeys.length ? `<div class="impunsure">🤔 I couldn't read ${esc(g.unsureKeys.map(q => (GSTATS.concat(EXSTATS).find(x => x[0] === q) || [q, q])[1]).join(', '))} on this ${esc(SLOTS.find(x => x[0] === k)[1].toLowerCase())}, so I filled in the item's standard value. Could you check it? Tap <b>✎ Edit</b> to fix it, or scan it again.</div>` : ''}
         ${alts.length && (!g.name || g.alts.length > 1) && !(LIVE.mode === "choose" && IMPW.choose === k) ? `<div class="impalts"><span class="near">Not sure which item this is — pick it:</span> ${(g.name ? [g.name] : []).concat(alts).map(n => `<button class="altpick ${n === g.name ? 'on' : ''}" data-impname="${k}|${esc(n)}">${itemIconId(n) ? `<img src="https://cdn.meowdb.com/icons/${itemIconId(n)}.png" referrerpolicy="no-referrer" alt="" onerror="this.style.display='none'">` : ''}${esc(n)}</button>`).join('')}</div>` : ''}
         ${IMPW.edit === k ? `<div class="impform">${slotCard(k, SLOTS.find(x => x[0] === k)[1], SLOTS.find(x => x[0] === k)[2])}</div>` : ''}</div>`; };
     const items = got.map(k => k === "stars" ? `<div><b>${ammoName()}</b> · ${esc(curStar()[0])} <span class="s">W.ATK +${curStar()[1]}</span></div>`
@@ -4820,7 +4898,7 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-cinforetry]")){ IMPW.step = "cinfo"; IMPW.cinfo = null; LIVE.mode = "cinfo"; renderLive(); return; }
   if (ev.target.closest("[data-cinfook]")){ applyCinfo(IMPW.cinfo); if (IMPW.only === "stat"){ IMPW.step = "done"; LIVE.mode = "idle"; renderAll(); renderLive(); } else impNextGear(); return; }
   if (ev.target.closest("[data-liveupdgear]")){ IMPW.live = true; IMPW.step = "gear"; LIVE.mode = "gear"; liveStart("gear"); return; }
-  if (ev.target.closest("#impFinish")){ const upd = IMPW.only; IMPW.only = null; IMPW.live = false; liveStop();
+  if (ev.target.closest("#impFinish")){ scanClear(); const upd = IMPW.only; IMPW.only = null; IMPW.live = false; liveStop();
     setTimeout(() => { try { histSnapshot(upd === "gear" ? "Gear updated" : upd === "stat" ? "Stats updated" : "Character imported"); } catch(e){} }, 0);
     if (upd){ $("impModal").classList.remove("open"); save(); renderAll(); toast(upd === "gear" ? "✓ Gear updated" : `✓ Stats updated: ${jobOf().label}, Lv ${S.level}`); return; } $("impModal").classList.remove("open"); renderAll(); if (!(typeof tourAfterImport === "function" && tourAfterImport())) gearNotice(); return; }
   if (ev.target.closest("[data-opengear]")){ location.hash = "#gear"; const n = $("setNotice"); if (n) n.remove(); return; }
@@ -8701,7 +8779,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796795531";
+const BUILD_VER = "1796796840";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -8988,7 +9066,8 @@ function renderSaveSlot(){
   // something changed: a toast at the bottom that stays until you save or close it (closing hides it until the next change)
   let sig = ""; try { sig = st ? snapSig(snapNow("")) : ""; } catch(e){}
   const tt = $("saveToast");
-  if (st && hasChar() && sig !== SAVE_DISMISS){
+  const scanning = $("impModal").classList.contains("open") || !!document.querySelector(".gcam");   // not while you're scanning: the import saves it at the end anyway
+  if (st && hasChar() && sig !== SAVE_DISMISS && !scanning){
     tt.innerHTML = `<span class="sti">💾</span><div><b>${st === 'new' ? `${esc(S.charName || 'This character')} isn't in your history yet` : `${esc(S.charName || 'Your character')} changed`}</b><small>${st === 'new' ? 'Save it to get a slot in your character history.' : 'Save it to keep this version in your character history.'}</small></div><button class="btn savechar" data-savechar="1">💾 <span class="lbl-l">Save current character to history</span><span class="lbl-s">Save</span></button><button class="stx" data-savedismiss="1" title="Not now" aria-label="Close">✕</button>`;
     tt.dataset.sig = sig; if (!tt.classList.contains("on")) requestAnimationFrame(() => tt.classList.add("on"));
   } else tt.classList.remove("on");
@@ -9753,6 +9832,13 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcrwarn{margin:8px 0 0;padding:7px 9px;border-radius:9px;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.45);font-size:12px;line-height:1.4}
 .gcrstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-top:8px}.gcrstats label{display:flex;flex-direction:column;font-size:10.5px;opacity:.9}.gcrstats input{margin-top:2px;padding:6px 8px;border-radius:8px;background:#151a28;color:#fff;border:1px solid rgba(255,255,255,.22);font:inherit;font-size:14px;width:100%}
 .gcrbtns{display:flex;gap:10px;justify-content:space-between;padding-top:10px}.gcrbtns .btn{min-height:46px;flex:1}
+.gcradd{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;border-radius:8px;border:1.5px dashed rgba(255,255,255,.4);background:transparent;color:#fff;font-size:18px;font-weight:800;line-height:1;cursor:pointer;align-self:end}.gcradd small{font-size:10.5px;font-weight:600;opacity:.8;margin-top:3px}
+.gcadd,.gcresume{position:fixed;inset:0;z-index:2147483500;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.gcaddc,.gcresc{width:min(380px,100%);background:#141927;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.gcaddc b,.gcresc b{display:block;font-size:17px}.gcaddc small,.gcresc small{display:block;opacity:.8;font-size:12.5px;margin:4px 0 12px;line-height:1.4}
+.gcaddc label{display:flex;flex-direction:column;font-size:12px;opacity:.95;margin-bottom:10px}.gcaddc select,.gcaddc input{margin-top:4px;padding:10px;border-radius:10px;background:#0d111c;color:#fff;border:1px solid rgba(255,255,255,.25);font:inherit;font-size:16px}
+.gcaddc .gcaddhas{margin:-4px 0 10px;color:#fcd34d}.gcaddc .gcaddhas:empty{display:none}.gcaddb{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}.gcaddb .btn{min-height:44px;flex:1}
+.gcth .gcpic{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block}
 .gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}.mpcam .beta{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);vertical-align:2px;margin-left:4px;letter-spacing:.04em}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
 </style>
 </body>
