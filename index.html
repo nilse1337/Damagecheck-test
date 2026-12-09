@@ -4576,7 +4576,7 @@ function gearCam(resume){
     const key = slot + "|" + g.name + "|" + JSON.stringify(g.st);
     if (key === last && !manual && f) return;   // same item still in view
     last = key;
-    found[slot] = {g, pic:snapshot(c), rank:Math.max(rk, f && f.g.name === g.name ? f.rank : -9), reads:f && f.g.name === g.name ? f.reads : [Object.assign({}, g.st)]};
+    found[slot] = {ok:false, g, pic:snapshot(c), rank:Math.max(rk, f && f.g.name === g.name ? f.rank : -9), reads:f && f.g.name === g.name ? f.reads : [Object.assign({}, g.st)]};
     const old = strip.querySelector(`.gcth[data-slot="${slot}"]`); if (old && old !== th) old.remove();
     const el = th || thumb(c, "ok"); el.className = "gcth ok"; el.dataset.slot = slot; el.querySelector("small").innerHTML = label(g); strip.prepend(el);
     count(); persist(); try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
@@ -4588,8 +4588,9 @@ function gearCam(resume){
   }
   // the check at the end: every item with its stats, editable right here, then they go into your equipment
   const statRow = (slot, g) => { const it = ITEMS.find(i => i.name === g.name), keys = [...GSTATS, ...EXSTATS].filter(([k]) => (g.st && g.st[k]) || (g.ex && g.ex[k]) || (it && it.st[k]));
-    return keys.map(([k, l]) => `<label><span>${l}</span><input type="number" inputmode="numeric" data-rv="${slot}|${k}" value="${(g.st && g.st[k]) || (g.ex && g.ex[k]) || ''}"></label>`).join("")
-      + `<label><span>Slots left</span><input type="number" inputmode="numeric" data-rv="${slot}|slots" value="${g.slots || 0}"></label>`; };
+    const ro = found[slot] && found[slot].ok ? "readonly" : "";
+    return keys.map(([k, l]) => `<label><span>${l}</span><input type="number" inputmode="numeric" ${ro} data-rv="${slot}|${k}" value="${(g.st && g.st[k]) || (g.ex && g.ex[k]) || ''}"></label>`).join("")
+      + `<label><span>Slots left</span><input type="number" inputmode="numeric" ${ro} data-rv="${slot}|slots" value="${g.slots || 0}"></label>`; };
   const showReview = () => {
     paused = true; ov.classList.add("reviewing"); scanSave({cam:{found, review:true}});
     const slots = Object.keys(found);
@@ -4597,12 +4598,14 @@ function gearCam(resume){
     rev.innerHTML = `<div class="gcrhead"><b>✓ Check your items</b><small>Is every item right? Fix a name or number here if needed — then they go into your equipment.</small></div>
       <div class="gcrlist">${slots.length ? slots.map(slot => { const f = found[slot], g = f.g, ic = icon(g);
         const opts = ITEMS.filter(i => i.sub === g.sub).sort((a, b) => a.lv - b.lv || a.name.localeCompare(b.name));
-        return `<div class="gcritem" data-rslot="${slot}"><div class="gcrtop">${ic ? `<img class="gcrico" src="${ic}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">` : `<span class="gcrico">${(SLOTS.find(x => x[0] === slot) || [0, 0, "?"])[2]}</span>`}
-          <div class="gcrname"><small>${esc(slotName(slot))}</small><select data-rname="${slot}"><option value="">— unknown item —</option>${opts.map(i => `<option ${i.name === g.name ? 'selected' : ''}>${esc(i.name)}</option>`).join("")}</select></div>
+        return `<div class="gcritem ${f.ok ? 'locked' : ''}" data-rslot="${slot}"><div class="gcrtop">${ic ? `<img class="gcrico" src="${ic}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">` : `<span class="gcrico">${(SLOTS.find(x => x[0] === slot) || [0, 0, "?"])[2]}</span>`}
+          <div class="gcrname"><small>${esc(slotName(slot))}</small><select data-rname="${slot}" ${f.ok ? 'disabled' : ''}><option value="">— unknown item —</option>${opts.map(i => `<option ${i.name === g.name ? 'selected' : ''}>${esc(i.name)}</option>`).join("")}</select></div>
           <button type="button" class="gcrdel" data-rdel="${slot}" aria-label="Remove">✕</button></div>
           ${unsureNote(g, f)}
-          <div class="gcrstats">${statRow(slot, g)}<button type="button" class="gcradd" data-radd="${slot}">＋<small>Add stat</small></button></div></div>`; }).join("") : '<div class="note">No items scanned yet.</div>'}</div>
-      <div class="gcrbtns"><button type="button" class="btn" data-gc="back">← Scan more</button><button type="button" class="btn primary" data-gc="apply" ${slots.length ? '' : 'disabled'}>✓ Looks good — add them</button></div>`;
+          <div class="gcrstats">${statRow(slot, g)}${f.ok ? '' : `<button type="button" class="gcradd" data-radd="${slot}">＋<small>Add stat</small></button>`}</div>
+          <button type="button" class="gcrok" data-rok="${slot}" aria-pressed="${f.ok ? 'true' : 'false'}">${f.ok ? '✓ Locked in <small>tap to change</small>' : '✓ Lock in this item'}</button></div>`; }).join("") : '<div class="note">No items scanned yet.</div>'}</div>
+      <div class="gcrbtns"><button type="button" class="btn" data-gc="back">← Scan more</button>${(() => { const n = slots.filter(k => found[k].ok).length;
+        return n === slots.length && n ? `<button type="button" class="btn primary" data-gc="apply">✓ Add ${n} item${n > 1 ? 's' : ''}</button>` : `<button type="button" class="btn primary" disabled>Lock in every item (${n} of ${slots.length})</button>`; })()}</div>`;
   };
   const readReview = () => {
     rev.querySelectorAll("[data-rv]").forEach(inp => { const [slot, k] = inp.dataset.rv.split("|"), f = found[slot]; if (!f) return; const n = parseInt(inp.value, 10);
@@ -4653,6 +4656,10 @@ function gearCam(resume){
   ov.addEventListener("click", e => {
     const x = e.target.closest("[data-gcx]");
     if (x){ const el = x.closest(".gcth"); if (el.dataset.slot && found[el.dataset.slot]) delete found[el.dataset.slot]; el.remove(); count(); persist(); last = ""; return; }
+    const ok = e.target.closest("[data-rok]");
+    if (ok){ readReview(); const f = found[ok.dataset.rok]; if (!f) return; f.ok = !f.ok; persist(); const y = rev.querySelector(".gcrlist").scrollTop; showReview(); rev.querySelector(".gcrlist").scrollTop = y;
+      if (f.ok){ const card = rev.querySelector(`[data-rslot="${ok.dataset.rok}"]`); if (card){ card.classList.add("justlocked"); setTimeout(() => card.classList.remove("justlocked"), 700); } try { navigator.vibrate && navigator.vibrate(25); } catch(e){} }
+      return; }
     const ad = e.target.closest("[data-radd]"); if (ad) return addPop(ad.dataset.radd);
     const d = e.target.closest("[data-rdel]"); if (d){ readReview(); delete found[d.dataset.rdel]; persist(); const t = strip.querySelector(`.gcth[data-slot="${d.dataset.rdel}"]`); if (t) t.remove(); count(); showReview(); return; }
     const b = e.target.closest("[data-gc]"); if (!b) return;
@@ -8779,7 +8786,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796796840";
+const BUILD_VER = "1796797402";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9839,6 +9846,12 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcaddc label{display:flex;flex-direction:column;font-size:12px;opacity:.95;margin-bottom:10px}.gcaddc select,.gcaddc input{margin-top:4px;padding:10px;border-radius:10px;background:#0d111c;color:#fff;border:1px solid rgba(255,255,255,.25);font:inherit;font-size:16px}
 .gcaddc .gcaddhas{margin:-4px 0 10px;color:#fcd34d}.gcaddc .gcaddhas:empty{display:none}.gcaddb{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}.gcaddb .btn{min-height:44px;flex:1}
 .gcth .gcpic{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block}
+.gcrok{display:block;width:100%;margin-top:10px;min-height:44px;border-radius:10px;border:1.5px solid #22c55e;background:transparent;color:#86efac;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.gcrok small{font-weight:600;font-size:11px;opacity:.85;margin-left:6px}
+.gcritem.locked{border-color:#22c55e;background:rgba(34,197,94,.1)}.gcritem.locked .gcrok{background:#16a34a;color:#fff;border-color:#16a34a}
+.gcritem.locked .gcrwarn{display:none}.gcritem.locked input,.gcritem.locked select{opacity:.75;border-color:rgba(34,197,94,.35)}
+.gcritem.justlocked{animation:gclock .6s ease-out}@keyframes gclock{0%{box-shadow:0 0 0 0 rgba(34,197,94,.8);transform:scale(1)}40%{transform:scale(1.02)}100%{box-shadow:0 0 0 16px rgba(34,197,94,0);transform:scale(1)}}
+.gcrbtns .btn[disabled]{opacity:.55}
 .gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}.mpcam .beta{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);vertical-align:2px;margin-left:4px;letter-spacing:.04em}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
 </style>
 </body>
