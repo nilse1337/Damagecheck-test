@@ -1478,8 +1478,19 @@ body.st9 #st9bg .stars{position:absolute;inset:0 0 40% 0;opacity:.8;background:
   radial-gradient(1.2px 1.2px at 58% 27%,#fff6cf,transparent),radial-gradient(1.5px 1.5px at 76% 15%,#fff,transparent),radial-gradient(1.2px 1.2px at 91% 40%,#dfe8ff,transparent),
   radial-gradient(1.3px 1.3px at 13% 61%,#fff,transparent),radial-gradient(1.1px 1.1px at 67% 55%,#fff,transparent),radial-gradient(1.4px 1.4px at 86% 72%,#fff6cf,transparent);background-size:620px 520px}
 body.st9 #st9bg .deco{position:absolute;inset:0}
-body.st9 #st9bg .p{position:absolute;background-image:var(--snowzone);background-repeat:no-repeat;filter:drop-shadow(0 16px 18px rgba(0,0,20,.55))}
-body.st9 #st9bg .p.ginger{-webkit-mask:linear-gradient(90deg,#000 80%,transparent);mask:linear-gradient(90deg,#000 80%,transparent)}
+body.st9 #st9bg .isl{position:absolute;display:flex;filter:drop-shadow(0 18px 20px rgba(0,0,20,.55));
+  -webkit-mask:linear-gradient(180deg,#000 0,#000 78%,rgba(0,0,0,.55) 90%,transparent 100%);mask:linear-gradient(180deg,#000 0,#000 78%,rgba(0,0,0,.55) 90%,transparent 100%)}
+body.st9 #st9bg .isl b{display:block;height:100%;flex:none;background-image:var(--snowzone);background-repeat:no-repeat}
+body.st9 #st9bg .pines{position:absolute;left:0;right:0;bottom:250px;height:260px;background:var(--snowzone) -627px -278px/auto repeat-x;background-size:3007px 722px;
+  -webkit-mask:linear-gradient(180deg,#000 70%,transparent);mask:linear-gradient(180deg,#000 70%,transparent);filter:brightness(.42) saturate(.7) blur(.6px);opacity:.9}
+@media (max-width:900px){body.st9 #st9bg .pines{bottom:150px;transform:scale(.6);transform-origin:bottom}}
+#st9snow .aurora{position:absolute;left:-10%;right:-10%;top:0;height:60vh;filter:blur(38px);opacity:.55;mix-blend-mode:screen}
+#st9snow .aurora span{position:absolute;inset:0;border-radius:50%;animation:st9aur 18s ease-in-out infinite alternate}
+#st9snow .aurora span:nth-child(1){background:radial-gradient(40% 22% at 30% 35%,rgba(64,255,170,.75),transparent 70%)}
+#st9snow .aurora span:nth-child(2){background:radial-gradient(35% 18% at 62% 28%,rgba(70,210,255,.6),transparent 70%);animation-duration:24s;animation-delay:-6s}
+#st9snow .aurora span:nth-child(3){background:radial-gradient(30% 16% at 82% 40%,rgba(180,110,255,.55),transparent 70%);animation-duration:30s;animation-delay:-12s}
+@keyframes st9aur{0%{transform:translateX(-4%) skewX(-8deg) scaleY(.9)}50%{transform:translateX(3%) skewX(6deg) scaleY(1.15)}100%{transform:translateX(-2%) skewX(-3deg) scaleY(.95)}}
+@media (prefers-reduced-motion:reduce){#st9snow .aurora span{animation:none}}
 body.st9 #st9bg .town{position:absolute;left:50%;bottom:0;width:4271px;height:681px;transform:translateX(-50%);background:var(--town) center bottom/100% auto no-repeat}
 @media (max-width:900px){body.st9 #st9bg .town{width:2512px;height:400px}}
 #st9snow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
@@ -7491,28 +7502,30 @@ document.addEventListener("click", ev => {
   }
   // style 9: Happyville at Christmas — snow falling, snowy islands from "Extra Frosty Snow Zone" and the town of Happyville at the bottom (maplestory.io)
   const XSNOW = MSIO + "209080000/render/plain", XTOWN = MSIO + "209000000/render/plain";
-  const XP = {left:[0,220,540,502], right:[2580,220,427,502], ginger:[900,40,640,682]};
+  // islands are built from the snow zone's ground: its natural left end with N px of what stands on it, then its natural right end
+  const XISL = [540, 1000, 1560, 760, 1240];
   let xro = null, xraf = 0;
-  function xpiece(k, sc, side, x, y){ const [px,py,w,h] = XP[k]; return `<i class="p ${k}" style="${side}:${x}px;top:${y}px;width:${w}px;height:${h}px;background-position:-${px}px -${py}px;transform:scale(${sc});transform-origin:${side} top"></i>`; }
+  function xisland(n, sc, side, x, y){
+    const w = n + 427;
+    return `<i class="isl" style="${side}:${x}px;top:${y}px;width:${w}px;height:502px;transform:scale(${sc});transform-origin:${side} top"><b style="width:${n}px;background-position:0 -220px"></b><b style="width:427px;background-position:-2580px -220px"></b></i>`;
+  }
   function xmasLayout(el){
     el.style.height = "0px"; const H = Math.max(document.documentElement.scrollHeight, innerHeight); el.style.height = H + "px";
     const narrow = innerWidth < 900, sc = narrow ? .5 : .85, town = narrow ? 400 : 681; let html = "", r = 11;
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-    // the island with its natural end shows in the margin, its cut end runs off the screen
-    const kinds = [["right", "left"], ["left", "right"], ["ginger", "left"], ["left", "right"]];
-    for (let k = 0, y = 520; y < H - town - 520; k++, y += 980 + ((rnd() * 300) | 0)){
-      const [kind, side] = kinds[k % kinds.length], [,, w] = XP[kind];
-      const vis = narrow ? 150 : 250 + ((rnd() * 60) | 0);   // how much of it shows in the margin
-      html += xpiece(kind, sc, side, -Math.round(w * sc - vis), y);
+    for (let k = 0, y = 480; y < H - town - 560; k++, y += 900 + ((rnd() * 320) | 0)){
+      const n = XISL[k % XISL.length], side = k % 2 ? "right" : "left", w = (n + 427) * sc;
+      const vis = narrow ? 170 : 300 + ((rnd() * 120) | 0);   // how far it reaches into view from its side; the rest runs on behind the page
+      html += xisland(n, sc, side, -Math.round(w - vis), y);
     }
     el.querySelector(".deco").innerHTML = html;
   }
   function xmas(on){
     let el = document.getElementById("st9bg");
     if (on && !el){
-      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="town"></div>';
+      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="pines"></div><div class="town"></div>';
       el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--town", `url("${XTOWN}")`);
-      const sn = document.createElement("div"); sn.id = "st9snow"; sn.innerHTML = "<i></i><i></i><i></i>";
+      const sn = document.createElement("div"); sn.id = "st9snow"; sn.innerHTML = '<div class="aurora"><span></span><span></span><span></span></div><i></i><i></i><i></i>';
       document.body.prepend(sn); document.body.prepend(el);
       const re = () => { cancelAnimationFrame(xraf); xraf = requestAnimationFrame(() => xmasLayout(el)); };
       xro = new ResizeObserver(re); xro.observe(document.body); re();
@@ -9843,7 +9856,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796906131";
+const BUILD_VER = "1796908385";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
