@@ -720,7 +720,14 @@ body.mdrawer #pageCalc .rcol{transform:none;opacity:1;visibility:visible;pointer
 
 /* ---- monster toolbar: one search bar + Filters panel ---- */
 .toolbar.mtool{flex-wrap:nowrap;gap:8px;margin-bottom:6px}
-.mtool .msearch{flex:1;position:relative;min-width:0}
+.mtool .msearch{flex:0 1 300px;position:relative;min-width:150px}
+/* quick filters next to the search box */
+.qchips{flex:1;display:flex;gap:8px;min-width:0;flex-wrap:wrap}
+.qchip{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--muted);font:inherit;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s,color .15s}
+.qchip:hover{border-color:var(--accent);color:var(--text)}
+.qchip.on{background:var(--accent);border-color:var(--accent);color:#1a1206;box-shadow:0 0 12px color-mix(in srgb,var(--accent) 45%,transparent)}
+.qchip.on::after{content:"✕";font-size:11px;opacity:.8;margin-left:2px}
+@media (max-width:760px){.toolbar.mtool{flex-wrap:wrap}.mtool .msearch{flex:1 1 0}.qchips{order:3;flex:1 1 100%}.qchip{height:32px;padding:0 11px;font-size:12px}}
 .mtool .msearch::before{content:"🔍";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.7;pointer-events:none}
 .mtool #inSearch{width:100%;height:42px;padding-left:40px;border-radius:12px;font-size:14px;max-width:none}
 .mtool .btn{height:42px;border-radius:12px;padding:0 16px;font-weight:700;white-space:nowrap}
@@ -1678,6 +1685,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
     <div class="panel list">
       <div class="toolbar mtool">
         <div class="msearch"><input class="txt" id="inSearch" placeholder="Search monster…" autocomplete="off"><button type="button" class="sclear" id="btnSearchClear" title="Clear search (Esc)" aria-label="Clear search">✕</button></div>
+        <div class="qchips" id="qChips"></div>
         <div class="fwrap"><button class="btn fbtn" id="btnFilters" type="button" title="Filters and columns">⚙ <span>Filters</span><b id="fCount"></b></button>
           <div class="fpanel" id="fPanel">
             <div class="fsec"><h4>Filter</h4>
@@ -9595,7 +9603,10 @@ function renderList(){
   { const dup = {fire:"fw", ice:"iw", holy:"hw"}[sk.el];   // "weak to my skill" and "weak to fire" are the same list for a fire skill: show it once
     if (dup && S.elFilter === dup) S.elFilter = "mine";
     const icon = {fire:"🔥", ice:"❄", holy:"✨", lightning:"⚡", poison:"☠"}[sk.el] || "✔";
-    $("fElement").innerHTML = ELEMENT_FILTERS.filter(([k]) => (k !== "mine" || sk.el) && k !== dup).map(([k,l]) => `<option value="${k}" ${S.elFilter===k?'selected':''}>${k==="mine"?`${icon} Weak to ${sk.el}`:l}</option>`).join(""); }
+    $("fElement").innerHTML = ELEMENT_FILTERS.filter(([k]) => (k !== "mine" || sk.el) && k !== dup).map(([k,l]) => `<option value="${k}" ${S.elFilter===k?'selected':''}>${k==="mine"?`${icon} Weak to ${sk.el}`:l}</option>`).join("");
+    // quick filters: the three most used filters as one-click toggles
+    $("qChips").innerHTML = [["status", "100", "🎯 100% hit"], sk.el ? ["elFilter", "mine", `${icon} Weak to ${sk.el}`] : null, ["region", "boss", "👑 Bosses"]].filter(Boolean)
+      .map(([k, v, l]) => `<button type="button" class="qchip ${S[k] === v ? "on" : ""}" data-qf="${k}" data-qv="${v}" aria-pressed="${S[k] === v}">${l}</button>`).join(""); }
   const [sKey, sDir] = S.sort.split(":");
   const cols = mobCols();
   $("mobTable").style.setProperty("--mcols", [window.innerWidth < 760 ? "minmax(110px,1fr)" : "minmax(200px,1fr)", ...cols.map(c => window.innerWidth < 760 ? "auto" : c[2])].join(" "));
@@ -9913,7 +9924,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796911126";
+const BUILD_VER = "1796913553";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10055,6 +10066,9 @@ $("fRegion").onchange = e => { S.region = e.target.value;
   if (clash.length && (S.exclude || []).some(k => clash.includes(k))){ S.exclude = S.exclude.filter(k => !clash.includes(k)); toast(`Turned "${clash.map(k => (EXCLUDES.find(x => x[0] === k) || [k, k])[1]).join(", ")}" back on so these monsters show.`); }
   renderAll(); };
 $("fStatus").onchange = e => { S.status = e.target.value; renderAll(); };
+$("qChips").onclick = e => { const b = e.target.closest("[data-qf]"); if (!b) return; const k = b.dataset.qf, v = b.dataset.qv;
+  if (k === "region"){ $("fRegion").value = S.region === v ? "all" : v; $("fRegion").onchange({target: $("fRegion")}); return; }
+  S[k] = S[k] === v ? "all" : v; renderAll(); };
 $("fElement").onchange = e => { S.elFilter = e.target.value; renderAll(); };
 $("inSearch").addEventListener("input", e => { S.search = e.target.value; renderAll(); });
 const clearSearch = () => { S.search = ""; $("inSearch").value = ""; renderAll(); $("inSearch").focus(); };
