@@ -1442,15 +1442,12 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .gearbox.split.gpage .gpcheck{width:42px;height:42px;font-size:22px}
 /* the switch to the other upgrade list: a tab cut out of the panel's top-right corner */
 #scrColP,#setCol{position:relative}
-.gpswap.gpswap{position:absolute;top:-1px;right:-1px;width:300px;height:47px;margin:0!important;padding:7px 14px 0!important;border:0!important;background:transparent!important;color:var(--text)!important;font-weight:800;font-size:13.5px;z-index:2;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:none!important;clip-path:none!important;transition:color .15s}
-/* the tab is cut out of the panel: a see-through S-shaped gap (the page shows through, whatever the style), with a thin edge on both sides.
-   The gap leaves the panel through its top edge and through its right edge */
-#scrColP:has(.gpswap),#setCol:has(.gpswap){
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='56'%3E%3Cpath d='M0 2 C22 2 22 51 44 51' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") right 300px top -4px/44px 56px no-repeat,linear-gradient(#000 0 0) right 0 top 44.5px/300px 5px no-repeat,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='56'%3E%3Cpath d='M0 2 C22 2 22 51 44 51' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") right 300px top -4px/44px 56px no-repeat,linear-gradient(#000 0 0) right 0 top 44.5px/300px 5px no-repeat,linear-gradient(#000 0 0);mask-composite:exclude}
-.gpswap.gpswap::before{content:"";position:absolute;left:-44px;right:0;top:-4px;height:56px;pointer-events:none;background:var(--line2);
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='56'%3E%3Cpath d='M0 2 C22 2 22 51 44 51' fill='none' stroke='white' stroke-width='8'/%3E%3C/svg%3E") 0 0/44px 56px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='56'%3E%3Cpath d='M0 2 C22 2 22 51 44 51' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") 0 0/44px 56px no-repeat,linear-gradient(#000 0 0) right 0 top 47px/300px 8px no-repeat,linear-gradient(#000 0 0) right 0 top 48.5px/300px 5px no-repeat;-webkit-mask-composite:xor;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='56'%3E%3Cpath d='M0 2 C22 2 22 51 44 51' fill='none' stroke='white' stroke-width='8'/%3E%3C/svg%3E") 0 0/44px 56px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='56'%3E%3Cpath d='M0 2 C22 2 22 51 44 51' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") 0 0/44px 56px no-repeat,linear-gradient(#000 0 0) right 0 top 47px/300px 8px no-repeat,linear-gradient(#000 0 0) right 0 top 48.5px/300px 5px no-repeat;mask-composite:exclude}
+.gpswap.gpswap{position:absolute;top:calc(-1px * var(--tew,1));right:calc(-1px * var(--sew,1));width:300px;height:47px;margin:0!important;padding:0 14px!important;border:0!important;background:transparent!important;color:var(--text)!important;font-weight:800;font-size:13.5px;z-index:2;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:none!important;clip-path:none!important;transition:color .15s}
+/* the tab is cut out of the panel: a see-through S-shaped gap. The window's own top edge bends down along the gap
+   (same colour and thickness as that edge), the tab gets a thin edge on its side. Masks are made in sets.js (tabCut) */
+#scrColP:has(.gpswap),#setCol:has(.gpswap){-webkit-mask:var(--gapmask);-webkit-mask-composite:xor;mask:var(--gapmask);mask-composite:exclude}
+.gpswap.gpswap::before,.gpswap.gpswap::after{content:"";position:absolute;left:-44px;right:0;top:-4px;height:60px;pointer-events:none}
+.gpswap.gpswap::before{display:none}
 .gpswap.gpswap::after{display:none}
 .gpswap.gpswap:hover{color:var(--accent)!important}
 /* the title on the left, the total improvement as its own row under it: label left, % right */
@@ -7106,6 +7103,35 @@ function setFoldUi(){
   $("setFold").innerHTML = `<div class="setfold"><h3>✨ Best possible upgrades</h3><div class="note">Curious what your best possible item set looks like for your level and build?</div><button class="btn primary small" data-setfold="1">▾ Show my best set</button></div>`;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-setfold]"); if (!b) return; S.setOpen = b.dataset.setfold === "1"; save(); renderAll(); });
+/* the switch tab cut out of the panel's corner: the gap, the window's edge bending along it and the tab's edge.
+   Colours and thicknesses come from the panel's own borders, so it fits every style */
+function tabCut(btn){
+  const P = btn && btn.closest(".panel"); if (!P) return;
+  const cs = getComputedStyle(P), tw = parseFloat(cs.borderTopWidth) || 1, sw = parseFloat(cs.borderRightWidth) || 1;
+  const tc = cs.borderTopColor, sc = cs.borderRightColor, g = 5, r = 12, L = 20, TABW = 300, CW = 44, W = L + CW + TABW, H = 84;
+  // local coordinates: the panel's top edge is at y = 4, its right edge at x = W. The gap's centre is an S from just above the top edge down to y = 51
+  const c0 = 1.5, c1 = 51, B = t => { const u = 1 - t; return [u*u*u*L + 3*u*u*t*(L + CW/2) + 3*u*t*t*(L + CW/2) + t*t*t*(L + CW), (u*u*u + 3*u*u*t)*c0 + (3*u*t*t + t*t*t)*c1]; };
+  const D = t => { const u = 1 - t, dx = 3*u*u*(CW*0.5) + 6*u*t*0 + 3*t*t*(CW*0.5), dy = 6*u*t*(c1 - c0); const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  const off = k => { const pts = []; for (let i = 0; i <= 48; i++){ const t = i / 48, [x, y] = B(t), [tx, ty] = D(t); pts.push([x - ty * k, y + tx * k]); } return pts; };   // + k = window side (below)
+  const f = n => Math.round(n * 100) / 100, pl = pts => pts.map(([x, y]) => f(x) + " " + f(y)).join(" L");
+  const up = off(-g / 2), lo = off(g / 2), yU = c1 - g / 2, yL = c1 + g / 2;
+  // the see-through gap; its lower side rounds down into the right edge like a window corner
+  const gap = `M${pl(up)} L${W} ${yU} L${W} ${yL + r} A${r} ${r} 0 0 0 ${W - r} ${yL} L${pl(lo.slice().reverse())} Z`;
+  const svgUrl = inner => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'>${inner}</svg>`)}")`;
+  P.style.setProperty("--gapmask", `${svgUrl(`<path d='${gap}' fill='#000'/>`)} right 0 top -4px/${W}px ${H}px no-repeat, linear-gradient(#000 0 0)`);
+  // the edges: the window's top edge bends down along the gap (its own colour and thickness) and rounds into the right edge, tapering
+  // to the side border like a real corner; the tab gets a thin edge in the side colour
+  const win = off(g / 2 + tw / 2), tab = off(-g / 2 - sw / 2);
+  const corner = `M${L + CW} ${yL} L${W - r} ${yL} A${r} ${r} 0 0 1 ${W} ${yL + r} L${W} ${yL + r + 3} L${W - sw} ${yL + r + 3} L${W - sw} ${yL + r} A${r - sw} ${r - tw} 0 0 0 ${W - r} ${yL + tw} L${L + CW} ${yL + tw} Z`;
+  let ov = P.querySelector(":scope > svg.tabcut"); if (!ov){ ov = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ov.setAttribute("class", "tabcut"); P.appendChild(ov); }
+  ov.setAttribute("width", W); ov.setAttribute("height", H); ov.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  ov.style.cssText = `position:absolute;top:${-tw - 4}px;right:${-sw}px;pointer-events:none;z-index:3;overflow:visible`;
+  ov.innerHTML = `<defs><clipPath id="tcClip${P.id}"><rect x="0" y="4" width="${W}" height="${H}"/></clipPath></defs>
+    <g clip-path="url(#tcClip${P.id})"><path d="M0 ${4 + tw / 2} L${pl(win)} L${L + CW + 0.5} ${yL + tw / 2}" fill="none" stroke="${tc}" stroke-width="${tw}"/>
+    <path d="${corner}" fill="${tc}"/>
+    <path d="M${pl(tab)} L${W} ${yU - sw / 2}" fill="none" stroke="${sc}" stroke-width="${sw}"/></g>`;
+  btn.style.setProperty("--tew", tw); btn.style.setProperty("--sew", sw);
+}
 /* what to show next to your gear: you pick one of the two, only that one is worked out */
 function gearPickUi(){
   const sec = $("sets3"), m = S.gearShow || "";
@@ -7118,6 +7144,7 @@ function gearPickUi(){
   const sw = (other, lbl) => `<button type="button" class="btn ghost small gpswap" data-gearshow="${other}" title="Show the other one">⇄ ${lbl}</button>`;
   const h1 = $("colScrHead").querySelector(".colhead"); if (m === "useful" && h1 && !h1.querySelector(".gpswap")) h1.insertAdjacentHTML("beforeend", sw("set", "Switch to Best possible upgrades"));
   const h2 = $("colSetHead").querySelector(".colhead"); if (m === "set" && h2 && !h2.querySelector(".gpswap")) h2.insertAdjacentHTML("beforeend", sw("useful", "Switch to Most useful upgrades"));
+  document.querySelectorAll("#sets3 .gpswap").forEach(tabCut);
   // the title folds the list back to the two choices
   [[h1, m === "useful"], [h2, m === "set"]].forEach(([h, on]) => { const t = h && on && h.querySelector("h3"); if (t && !t.dataset.gearshow){ t.dataset.gearshow = ""; t.classList.add("foldtitle"); t.title = "Back to the two choices"; } });
 }
@@ -9736,7 +9763,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796871385";
+const BUILD_VER = "1796871755";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
