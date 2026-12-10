@@ -1428,6 +1428,24 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .exsw{position:relative;width:38px;height:20px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);cursor:pointer;flex:none}
 .exsw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--accent);transition:left .18s}
 .exsw.r i{left:20px}
+/* gear page: the same paste box as in the scan window */
+#btnShotGear{display:none!important}
+.gearbox.split.gpage{display:grid;grid-template-columns:3fr 2fr;margin:12px 0 10px;border:2px dashed var(--line2);border-radius:12px;background:var(--panel);min-height:112px;overflow:hidden}
+.gearbox.split.gpage > *{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:12px 10px;cursor:pointer;transition:background .15s}
+.gearbox.split.gpage > *:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.gearbox.split.gpage .gpright{border-left:2px dashed var(--line2)}
+.gearbox.split.gpage .qico{font-size:24px}.gearbox.split.gpage b{font-size:14px}.gearbox.split.gpage small{font-size:11.5px;color:var(--muted);line-height:1.4}
+.gearbox.split.gpage kbd{display:inline-block;padding:0 4px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;font:700 10.5px/1.4 system-ui;background:var(--panel2);color:var(--text)}
+.gearbox.split.gpage .gpleft.sel{position:relative;box-shadow:inset 0 0 0 2px var(--accent)}
+.gearbox.split.gpage .gpleft.sel::after{content:"Ctrl+V to paste here";position:absolute;top:6px;left:50%;transform:translateX(-50%);padding:0 7px;border-radius:999px;background:var(--accent);color:#111;font:800 10px/1.6 system-ui;white-space:nowrap}
+.gearbox.split.gpage.ok{border-style:solid;border-color:#2fbf71}.gearbox.split.gpage.ok .gpleft{background:rgba(47,191,113,.12)}
+.gearbox.split.gpage .gpcheck{width:42px;height:42px;font-size:22px}
+/* the switch to the other upgrade list: a tab cut out of the panel's top-right corner */
+#scrColP,#setCol{position:relative}
+.colhead:has(.gpswap){padding-right:250px}
+.gpswap.gpswap{position:absolute;top:0;right:0;margin:0!important;padding:11px 18px 11px 30px;border:0!important;border-radius:0 var(--r,14px) 0 0;background:var(--accent)!important;color:#141006!important;font-weight:800;font-size:13.5px;letter-spacing:.01em;clip-path:polygon(18px 0,100% 0,100% 100%,0 100%);box-shadow:none;transition:filter .15s,padding .15s}
+.gpswap.gpswap:hover{filter:brightness(1.1);padding-left:34px}
+@media (max-width:900px){.colhead:has(.gpswap){padding-right:0;padding-top:44px}}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -1624,15 +1642,19 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <main class="page" id="pageGear">
   <div class="sechead" id="buildHead"><b>Your build</b><span class="sh-sub">detected from your base stats — pick another one if it's wrong</span></div>
   <section class="panel gpanel" id="charCard"></section>
-  <div class="sechead"><b>Equipment &amp; upgrades</b><span class="sh-sub">what you wear, the best set for your level and build, and the upgrades that add the most</span><button class="btn small updbtn" data-update="gear" style="margin-left:auto;align-self:center">🛡 Update gear</button></div>
+  <div class="sechead"><b>Equipment &amp; upgrades</b><span class="sh-sub">what you wear, the best set for your level and build, and the upgrades that add the most</span></div>
   <div id="remindGear" class="remind-slot wide"></div>
   <section class="sets3" id="sets3">
     <div class="panel col"><div id="colCurHead"></div>
       <div class="gslots one" id="gearSlots"></div>
       <div id="gearMsg"></div>
+      <div class="gearbox split gpage" id="gpPaste">
+        <div class="gpleft" tabindex="0" data-gsel3="1"><span class="qico">🛡</span><b>Paste an item tooltip</b><small>Click here, then <kbd>Ctrl</kbd>+<kbd>V</kbd> — screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></small></div>
+        <label class="gpright" for="gearFile"><span class="qico">📁</span><b>Select files</b><small>Pick one or more screenshots</small></label>
+      </div>
       <div class="gtool2">
         <button class="btn small" id="btnManualGear">✏️ Manual input equipment</button>
-        <button class="btn small" id="btnShotGear" title="Pick one or more screenshots of item tooltips (hover an item in game, screenshot the tooltip)">📷 Add from screenshots</button>
+        <button class="btn small" id="btnShotGear" hidden>📷 Add from screenshots</button>
         <button class="btn ghost small" id="gearClear">Clear all gear</button>
         <label id="gearDrop" hidden><input type="file" id="gearFile" accept="image/*" multiple hidden></label>
         <div id="liveBox" hidden></div>
@@ -5290,6 +5312,16 @@ function statWarn(on){
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-swclose]")) statWarn(false); });
 document.addEventListener("click", ev => { if (ev.target.closest("[data-gsel2]")){ const q = qState(); q.gsel = true; renderLive(); return; } const g = ev.target.closest("[data-gpick]"); if (!g || ev.target.closest("input")) return; const i = g.querySelector("input[type=file]"); if (i) i.click(); });
+/* the paste box on the gear page: green with what was added, then back */
+function gpBoxFlash(rs){
+  const box = $("gpPaste"); if (!box) return; const L = box.querySelector(".gpleft"); if (L) L.classList.remove("sel");
+  const r = (rs || []).filter(x => x && x.ok && x.slot).pop(); if (!r || !L) return;
+  const slot = (SLOTS.find(z => z[0] === r.slot) || [, r.slot])[1], nm = (S.gear[r.slot] || {}).name || "";
+  if (!L.dataset.html) L.dataset.html = L.innerHTML;
+  box.classList.add("ok"); L.innerHTML = `<span class="gpcheck">✓</span><b style="color:#4ade80">Item added!</b><small style="color:var(--text)">${esc(slot)}${nm ? " · " + esc(nm) : ""}</small>`;
+  clearTimeout(box._t); box._t = setTimeout(() => { box.classList.remove("ok"); L.innerHTML = L.dataset.html; }, 1600);
+}
+document.addEventListener("click", ev => { const l = ev.target.closest("[data-gsel3]"); if (l) l.classList.add("sel"); else if (!ev.target.closest("#gpPaste")){ const s0 = document.querySelector("#gpPaste .gpleft.sel"); if (s0) s0.classList.remove("sel"); } });
 function gearFlash(rs){ const q = qState(); q.gflash = Date.now(); q.gsel = false;
   const r = (rs || []).filter(x => x && x.ok && x.slot).pop(); q.glast = r ? {slot:(SLOTS.find(z => z[0] === r.slot) || [, r.slot])[1], name:(S.gear[r.slot] || {}).name || ""} : null; renderLive(); setTimeout(() => { try { renderLive(); } catch(e){} }, 1700); }
 function qState(){ return IMPW.q || (IMPW.q = {sel:null, stat:{}, cinfo:{}, gear:{n:0}}); }
@@ -7060,8 +7092,8 @@ function gearPickUi(){
     <button type="button" class="gpbig" data-gearshow="useful"><b>📈 Most useful upgrades</b><small>The changes that add the most to the goal you pick — scrolls, new items, re-scrolls. Keeps going as far as you want.</small></button>
     <button type="button" class="gpbig" data-gearshow="set"><b>✨ Best possible upgrades</b><small>The best item for every slot at your level and build, with the scrolls you pick.</small></button>`;
   const sw = (other, lbl) => `<button type="button" class="btn ghost small gpswap" data-gearshow="${other}" title="Show the other one">⇄ ${lbl}</button>`;
-  const h1 = $("colScrHead").querySelector(".colhead"); if (m === "useful" && h1 && !h1.querySelector(".gpswap")) h1.insertAdjacentHTML("beforeend", sw("set", "Best possible upgrades"));
-  const h2 = $("colSetHead").querySelector(".colhead"); if (m === "set" && h2 && !h2.querySelector(".gpswap")) h2.insertAdjacentHTML("beforeend", sw("useful", "Most useful upgrades"));
+  const h1 = $("colScrHead").querySelector(".colhead"); if (m === "useful" && h1 && !h1.querySelector(".gpswap")) h1.insertAdjacentHTML("beforeend", sw("set", "Switch to Best possible upgrades"));
+  const h2 = $("colSetHead").querySelector(".colhead"); if (m === "set" && h2 && !h2.querySelector(".gpswap")) h2.insertAdjacentHTML("beforeend", sw("useful", "Switch to Most useful upgrades"));
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-gearshow]"); if (!b) return; S.gearShow = b.dataset.gearshow; if (S.gearShow === "set") S.setOpen = true; save(); renderAll();
   requestAnimationFrame(() => { const c = S.gearShow === "set" ? $("setCol") : $("scrollList"); if (c && c.getBoundingClientRect().top > innerHeight * 0.7) c.scrollIntoView({behavior:"smooth", block:"start"}); }); });
@@ -9678,7 +9710,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796865426";
+const BUILD_VER = "1796865808";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10056,7 +10088,7 @@ document.addEventListener("paste", e => {
   if ($("impModal").classList.contains("open") && !IMPW.only && !(IMPW.live && LIVE.stream) && IMPW.step === "cinfo"){ const f = items[0].getAsFile(), u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); handleCinfoPhoto(shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200)); }; im.src = u; return; }
   if ($("impModal").classList.contains("open") && !(IMPW.step === "gear" && !IMPW.only && !(IMPW.live && LIVE.stream))){ loadImage(items[0].getAsFile()); return; }
   if ($("impModal").classList.contains("open")){ handleGearFiles(items.map(i => i.getAsFile()), null).then(rs => { if ((rs || []).some(r => r && r.ok) && typeof gearFlash === "function") gearFlash(rs); }); return; }   // equipment step of a screenshot scan: the tooltip goes into the gear
-  handleGearFiles(items.map(i => i.getAsFile()), null).then(() => {
+  handleGearFiles(items.map(i => i.getAsFile()), null).then(rs => { try { gpBoxFlash(rs); } catch(e){}
     const m = $("gearMsg").textContent;
     if (/Character updated/.test(m)) toast(`✓ Character updated from your stat window: ${esc(jobOf().label)}, Lv ${S.level}`);
     else if (location.hash !== "#gear" && /✓/.test(m)) { location.hash = "#gear"; toast("✓ Item added to your gear"); }
@@ -10072,7 +10104,7 @@ $("btnManualGear").onclick = () => {   // open the fill-in form on the selected 
   setTimeout(() => { const f = document.querySelector("#gearSlots input, #gearSlots select"); if (f){ f.scrollIntoView({block:"center", behavior:"smooth"}); f.focus(); } }, 50);
 };
 $("btnShotGear").onclick = () => $("gearFile").click();
-$("gearFile").addEventListener("change", e => { const fs = [...e.target.files]; if (fs.length) handleGearFiles(fs, null); e.target.value = ""; });
+$("gearFile").addEventListener("change", e => { const fs = [...e.target.files]; if (fs.length) handleGearFiles(fs, null).then(rs => { try { gpBoxFlash(rs); } catch(e){} }); e.target.value = ""; });
 const gdrop = $("gearDrop");
 ["dragenter","dragover"].forEach(t => gdrop.addEventListener(t, e => { e.preventDefault(); gdrop.classList.add("over"); }));
 ["dragleave","drop"].forEach(t => gdrop.addEventListener(t, e => { e.preventDefault(); gdrop.classList.remove("over"); }));
