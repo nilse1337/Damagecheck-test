@@ -1369,7 +1369,7 @@ html body.st7 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in
 @media (max-width:1000px) and (min-width:901px){#impLive.scopts{grid-template-columns:1fr}}
 html.modalopen,html.modalopen body{overflow:hidden!important}
 .modal{overscroll-behavior:contain}
-#impLive.gearopts{display:block!important;padding:14px!important}
+#impLive.gearopts{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:14px;padding:14px!important;align-items:stretch}
 #impLive.gearopts .gearbox{min-height:130px;justify-content:center;padding:16px 14px;cursor:default}
 #impLive.gearopts .gearbox b{font-size:17px}#impLive.gearopts .gearbox small{font-size:12.5px}#impLive.gearopts .gearbox .qico{font-size:30px}
 #impLive.gearopts .gearbox kbd{display:inline-block;padding:0 5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;font:700 11px/1.5 system-ui;background:var(--panel2);color:var(--text)}
@@ -1396,6 +1396,17 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 /* monster pictures in the list at (about) their own size again */
 #tbody .mobpic{width:64px!important;height:52px!important}#tbody .mobpic img{max-height:52px!important;max-width:64px!important}
 @media (max-width:900px){#tbody .mobpic{width:44px!important;height:40px!important}#tbody .mobpic img{max-height:40px!important;max-width:44px!important}}
+#impLive.gearopts .gearpaste{min-height:170px;transition:background .3s,border-color .3s}
+.gearpaste .gpcount{margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);font-size:11.5px;color:var(--text)}
+.otheropts{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line2);border-radius:12px;background:var(--panel)}
+.otheropts h5{margin:0 0 2px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.oorow{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.oorow .sctxt{flex:1;min-width:0}.oorow .sctxt b{font-size:13px}.oorow .sctxt small{font-size:11.5px}
+.oorow .ooico{font-size:20px;width:30px;text-align:center;flex:none}
+.oorow .btn{flex:none;margin:0!important}
+.oorow.beta{border:1px dashed rgba(56,189,248,.6);background:repeating-linear-gradient(135deg,rgba(56,189,248,.07) 0 10px,rgba(56,189,248,.02) 10px 20px)}
+.oorow.beta .betatag{background:#38bdf8;color:#04202e}.oorow .remwarn{color:#7dd3fc}
+@media (max-width:1000px){#impLive.gearopts{grid-template-columns:1fr}}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -5257,6 +5268,7 @@ function statWarn(on){
   wrap.appendChild(w);
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-swclose]")) statWarn(false); });
+function gearFlash(){ const q = qState(); q.gflash = Date.now(); renderLive(); setTimeout(() => { try { renderLive(); } catch(e){} }, 1700); }
 function qState(){ return IMPW.q || (IMPW.q = {sel:null, stat:{}, cinfo:{}, gear:{n:0}}); }
 function qslotsHtml(){
   const q = qState();
@@ -5362,17 +5374,18 @@ function renderImp(){
   show("impResult", st === "check");
   im.className = ""; im.style.display = st === "stat" || st === "check" || st === "cinfo" || st === "cinfocheck" || (shotFull && st === "gear") ? "" : "none";
   if (shotFull && st === "gear"){   // equipment from photos / screenshots of the item tooltips (or switch to sharing the screen)
-    { const q = qState(); if (q.pendingGear && q.pendingGear.length){ const fs = q.pendingGear; q.pendingGear = null; setTimeout(() => handleGearFiles(fs, null).then(rs => { if ((rs || []).some(r => r && r.ok)) q.gstep = true; renderLive(); }), 30); } }
+    { const q = qState(); if (q.pendingGear && q.pendingGear.length){ const fs = q.pendingGear; q.pendingGear = null; setTimeout(() => handleGearFiles(fs, null).then(rs => { if ((rs || []).some(r => r && r.ok)) gearFlash(); renderLive(); }), 30); } }
     const phone = matchMedia("(max-width:900px)").matches;
     im.className = "implive";
     if (phone) set("impLive", phoneShot("gear"));
-    else { im.className = "implive gearopts"; const q = qState(), n = Object.values(S.gear || {}).filter(Boolean).length;
-      set("impLive", `<div class="qslot gearbox ${q.gstep ? "ok" : ""}" tabindex="0"><span class="qico">${q.gstep ? "✓" : "🛡"}</span><b>Paste your item tooltips here</b>
-          <small>${q.gstep ? `${n} item${n === 1 ? "" : "s"} in your gear — paste the next one` : `Hover an item in MapleStory, take a screenshot (<kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) and paste it with <kbd>Ctrl</kbd>+<kbd>V</kbd> — one by one`}</small></div>
-        <div class="scopts small">
-          <div class="scopt"><span class="scbig">🖼</span><b>Pick files</b><small>Choose one or more tooltip screenshots at once.</small><label class="btn">Select files<input type="file" accept="image/*" multiple hidden data-mphoto="gear"></label></div>
-          <div class="scopt"><span class="scbig">🖥</span><b>Share MapleStory screen</b><small>Want to try this option anyway? Then you just hover your items — they're read one by one.</small><button class="btn go" data-liveupdgear="1">Share screen</button></div>
-          ${typeof openRemote === "function" ? `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value — and please be patient if you decide to use this.</small><button class="btn" data-remotescan="1">Try it</button></div>` : ""}
+    else { im.className = "implive gearopts"; const q = qState(), n = Object.values(S.gear || {}).filter(Boolean).length, flash = q.gflash && Date.now() - q.gflash < 1600;
+      set("impLive", `<div class="gearpaste qslot gearbox ${flash ? "ok" : ""}" tabindex="0"><span class="qico">${flash ? "✓" : "🛡"}</span><b>${flash ? "Item added!" : "Paste your item tooltips here"}</b>
+          <small>Hover an item in MapleStory, take a screenshot (<kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) and paste it with <kbd>Ctrl</kbd>+<kbd>V</kbd> — one by one, as many as you like.</small>
+          ${n ? `<span class="gpcount">${n} item${n === 1 ? "" : "s"} in your gear so far</span>` : ""}</div>
+        <div class="otheropts"><h5>Other scan options</h5>
+          <div class="oorow"><span class="ooico">🖼</span><span class="sctxt"><b>Pick files</b><small>One or more tooltip screenshots at once.</small></span><label class="btn small">Select files<input type="file" accept="image/*" multiple hidden data-mphoto="gear"></label></div>
+          <div class="oorow"><span class="ooico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Want to try this anyway? Just hover your items.</small></span><button class="btn small go" data-liveupdgear="1">Share screen</button></div>
+          ${typeof openRemote === "function" ? `<div class="oorow beta"><span class="ooico">📱</span><span class="sctxt"><b>Phone scan <span class="betatag">bèta</span></b><small><b class="remwarn">Still in testing</b> — check every value and please be patient.</small></span><button class="btn small" data-remotescan="1">Try it</button></div>` : ""}
         </div>`); }
   }
   if (st === "cinfo") set("impLive", `<div class="impbig"><div style="flex:1"><h4>👉 Now open your CHARACTER INFO window</h4>
@@ -9636,7 +9649,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796864672";
+const BUILD_VER = "1796864772";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10013,7 +10026,7 @@ document.addEventListener("paste", e => {
   if (typeof qActive === "function" && qActive()){ qPaste(null, items.map(i => i.getAsFile())); return; }   // the screenshot boxes of a new scan
   if ($("impModal").classList.contains("open") && !IMPW.only && !(IMPW.live && LIVE.stream) && IMPW.step === "cinfo"){ const f = items[0].getAsFile(), u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); handleCinfoPhoto(shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200)); }; im.src = u; return; }
   if ($("impModal").classList.contains("open") && !(IMPW.step === "gear" && !IMPW.only && !(IMPW.live && LIVE.stream))){ loadImage(items[0].getAsFile()); return; }
-  if ($("impModal").classList.contains("open")){ handleGearFiles(items.map(i => i.getAsFile()), null).then(rs => { if ((rs || []).some(r => r && r.ok) && IMPW.q){ IMPW.q.gstep = true; renderLive(); } }); return; }   // equipment step of a screenshot scan: the tooltip goes into the gear
+  if ($("impModal").classList.contains("open")){ handleGearFiles(items.map(i => i.getAsFile()), null).then(rs => { if ((rs || []).some(r => r && r.ok) && typeof gearFlash === "function") gearFlash(); }); return; }   // equipment step of a screenshot scan: the tooltip goes into the gear
   handleGearFiles(items.map(i => i.getAsFile()), null).then(() => {
     const m = $("gearMsg").textContent;
     if (/Character updated/.test(m)) toast(`✓ Character updated from your stat window: ${esc(jobOf().label)}, Lv ${S.level}`);
