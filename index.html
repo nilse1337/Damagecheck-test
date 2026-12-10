@@ -1429,7 +1429,7 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .exsw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--accent);transition:left .18s}
 .exsw.r i{left:20px}
 /* gear page: the same paste box as in the scan window */
-#btnShotGear{display:none!important}
+#btnShotGear,#btnManualGear{display:none!important}
 .gearbox.split.gpage{display:grid;grid-template-columns:3fr 2fr;margin:12px 0 10px;border:2px dashed var(--line2);border-radius:12px;background:var(--panel);min-height:112px;overflow:hidden}
 .gearbox.split.gpage > *{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:12px 10px;cursor:pointer;transition:background .15s}
 .gearbox.split.gpage > *:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
@@ -1676,13 +1676,13 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
         <label class="gpright" for="gearFile"><span class="qico">📁</span><b>Select files</b><small>Pick one or more screenshots</small></label>
       </div>
       <div class="gtool2">
-        <button class="btn small" id="btnManualGear">✏️ Manual input equipment</button>
+        <button class="btn small" id="btnManualGear" hidden>✏️ Manual input equipment</button>
         <button class="btn small" id="btnShotGear" hidden>📷 Add from screenshots</button>
         <button class="btn ghost small" id="gearClear">Clear all gear</button>
         <label id="gearDrop" hidden><input type="file" id="gearFile" accept="image/*" multiple hidden></label>
         <div id="liveBox" hidden></div>
       </div>
-      <div class="note" style="margin-top:6px">Your choice: type an item's stats yourself, or add screenshots of item tooltips (pick files, or paste one with Ctrl+V). Screenshots are read in your browser and never uploaded.</div></div>
+      <div class="note" style="margin-top:6px;text-align:center">🔒 Screenshots are read in your browser and never uploaded.</div></div>
     <div class="panel col" id="scrColP"><div id="colScrHead"></div><div id="scrollList"></div><div id="scrTotals" class="ctot"></div></div>
     <div class="panel col" id="setCol"><div id="setFold"></div><div id="colSetHead"></div><div id="setList"></div><div id="setTotals" class="ctot"></div></div>
   </section>
@@ -4131,7 +4131,7 @@ function slotCard(slot, label, icon){
   else if (g) body = `<div class="gbody">${IMGS[slot] && IMGS[slot].src ? `<img class="gimg" src="${IMGS[slot].src}" data-gimg="${slot}" alt="" title="Click to enlarge">` : ''}<div style="min-width:0"><div class="gname">${itemIconId(g.name) ? iconImg(itemIconId(g.name), "", "iicon") + " " : ""}${esc(g.name || SUBTYPES[g.sub])}${Number.isFinite(g.plus) && g.plus > 0 ? ` <span class="gplus">(+${g.plus})</span>` : ""}</div>
       <div class="gstats">${GSTATS.filter(([k]) => g.st[k]).map(([k,l]) => `<span class="gchip ${k==='int'||k==='matk'?'mag':''}">${l} ${g.st[k]>0?'+':''}${g.st[k]}</span>`).join("")}${EXSTATS.filter(([k]) => g.ex && g.ex[k]).map(([k,l]) => `<span class="gchip def" title="Shown only — doesn't change damage">${l} ${g.ex[k]>0?'+':''}${g.ex[k]}</span>`).join("") || (GSTATS.some(([k]) => g.st[k]) ? '' : '<span class="note">no stats</span>')}</div>
       <div class="note">${g.slots > 0 ? `<b class="ok">${g.slots}</b> upgrade slot${g.slots>1?'s':''} left` : 'no slots left'}</div></div></div>`;
-  else body = `<div class="gempty">Paste a tooltip or <a href="#" data-gedit="${slot}">fill in</a></div>`;
+  else body = `<div class="gempty">No item yet · <a href="#" data-gedit="${slot}">✏️ type it in by hand</a></div>`;
   return `<div class="gcard ${g?'has':''}" data-gslot="${slot}">
     <div class="ghead"><span>${icon} ${label}</span>${g && !editing ? `<span class="gbtns"><button class="btn ghost small" data-gedit="${slot}" title="Edit">✎</button><button class="btn ghost small" data-gclear="${slot}" title="Remove">✕</button></span>` : ''}</div>
     ${body}</div>`;
@@ -9736,7 +9736,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796870435";
+const BUILD_VER = "1796870484";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
