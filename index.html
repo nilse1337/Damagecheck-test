@@ -1319,6 +1319,8 @@ body.st8 footer{background:rgba(16,8,18,.6)}
 body.st8 .totop{background:linear-gradient(180deg,#ffb35a,#ff6f4a);color:#2a0f1c;border-color:#ffd08a;box-shadow:0 0 0 6px rgba(20,8,24,.55),0 6px 22px 6px rgba(10,0,14,.85)}
 body.st7 .totop{box-shadow:0 0 0 6px rgba(8,12,4,.55),0 6px 22px 6px rgba(0,0,0,.8)}
 body.st8.day #st8bg{filter:brightness(1.2) saturate(1.05)}
+html body.st8 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in srgb,var(--tc,#ff8a4a) 45%,#fff)!important}
+html body.st7 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in srgb,var(--tc,#9bcf4a) 45%,#fff)!important}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -9451,7 +9453,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796860315";
+const BUILD_VER = "1796862040";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
