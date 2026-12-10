@@ -9965,7 +9965,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796916626";
+const BUILD_VER = "1796917064";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10106,6 +10106,21 @@ $("fRegion").onchange = e => { S.region = e.target.value; fUse("region", S.regio
   const clash = {pq:["pq"], boss:["boss"], undead:["undead"], fh:["fh"], mv:[], pinned:["hidden"]}[S.region] || [];
   if (clash.length && (S.exclude || []).some(k => clash.includes(k))){ S.exclude = S.exclude.filter(k => !clash.includes(k)); toast(`Turned "${clash.map(k => (EXCLUDES.find(x => x[0] === k) || [k, k])[1]).join(", ")}" back on so these monsters show.`); }
   renderAll(); };
+// at a glance: shrink a long monster name until every word fits and it takes at most 2 lines (fonts differ a lot per style)
+function fitGlance(){
+  document.querySelectorAll("#summary .tile .tbtxt .tvname").forEach(n => {
+    const v = n.closest(".v"); if (!v) return;
+    n.style.fontSize = ""; v.style.fontSize = "";
+    let fs = parseFloat(getComputedStyle(v).fontSize) || 28;
+    n.style.webkitLineClamp = "unset"; n.style.display = "block"; n.style.overflow = "visible";
+    const fits = () => { const lh = parseFloat(getComputedStyle(n).lineHeight) || fs * 1.15; return n.scrollWidth <= n.clientWidth + 1 && n.offsetHeight <= lh * 2 + 2; };
+    while (fs > 14 && !fits()){ fs -= 1; v.style.setProperty("font-size", fs + "px", "important"); }
+  });
+}
+new MutationObserver(() => requestAnimationFrame(fitGlance)).observe(document.getElementById("summary"), {childList: true});
+addEventListener("resize", () => requestAnimationFrame(fitGlance));
+if (document.fonts) document.fonts.ready.then(() => fitGlance());
+new MutationObserver(() => setTimeout(fitGlance, 300)).observe(document.body, {attributes: true, attributeFilter: ["class"]});   // style switch loads another font
 // remember which filters this visitor uses, so the quick filter buttons can show their favourites
 const fUse = (f, v) => { if (!v || v === "all") return; try { const u = JSON.parse(localStorage.getItem("msacc-fuse") || "{}"); u[f + ":" + v] = (u[f + ":" + v] || 0) + 1; localStorage.setItem("msacc-fuse", JSON.stringify(u)); } catch(e){} };
 $("fStatus").onchange = e => { S.status = e.target.value; fUse("status", S.status); renderAll(); };
