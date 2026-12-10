@@ -5186,7 +5186,7 @@ function qslotsHtml(){
   const box = (k, ico, name, hint) => { const st = q[k] || {}, cls = st.st === "ok" ? "ok" : st.st === "bad" ? "bad" : st.st === "busy" ? "busy" : "";
     return `<div class="qslot ${cls} ${q.sel === k ? "sel" : ""}" data-qslot="${k}" tabindex="0"><span class="qico">${st.st === "ok" ? "✓" : st.st === "busy" ? "⏳" : ico}</span><b>${name}</b>
       <small>${st.txt || hint}</small><label class="qpick" title="Choose a file instead">or pick a file<input type="file" accept="image/*" ${k === "gear" ? "multiple" : ""} hidden data-qfile="${k}"></label></div>`; };
-  return `<div class="qopt"><div class="qhead"><span class="scico">🖼</span><span class="sctxt"><b>Or paste screenshots</b><small>Click a box, then paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Tip: take the screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> — it goes straight to your clipboard. A box turns green once it's read.</small></span></div>
+  return `<div class="qopt"><div class="qhead"><span class="scico">🖼</span><span class="sctxt"><b>Paste Screenshots</b><small>Click a box, then paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Tip: take the screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> — it goes straight to your clipboard. A box turns green once it's read.</small></span></div>
     <div class="qgrid">${box("stat", "📊", "1 · CHARACTER STAT", "With DETAIL ▸ open")}${box("cinfo", "🧍", "2 · CHARACTER INFO", "Optional — your picture, job and fame")}${box("gear", "🛡", "3 · Item tooltips", q.gear.n ? `${q.gear.n} item${q.gear.n > 1 ? "s" : ""} added — paste more` : "Optional — paste them one by one")}</div></div>`;
 }
 function qActive(){ const m = $("impModal"); return !!(m && m.classList.contains("open") && document.querySelector("#impLive .qopt")); }
@@ -5247,8 +5247,8 @@ function renderImp(){
   if (!live && (IMPW.only || IMPW.step === "stat" || IMPW.step === "check")){   // plain screenshot import (with the option to share the screen)
     im.className = "implive"; im.style.display = "";
     const phone = matchMedia("(max-width:900px)").matches;
-    im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Easiest: share your Maple screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`
-      + (shotFull && !IMPW.only && typeof openRemote === "function" ? `<div class="remopt"><span class="remtag">🧪 Bèta · in testing</span><span class="scico">📱</span><span class="sctxt"><b>Scan everything with your phone</b><small>Use your phone's camera and check the result there — it comes back to this computer. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value.</small></span><button class="btn small" data-remotescan="1">Try it</button></div>` : "")
+    im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`
+      + (shotFull && !IMPW.only && typeof openRemote === "function" ? `<div class="remopt"><span class="remtag">🧪 Bèta · in testing</span><span class="scico">📱</span><span class="sctxt"><b>Phone scan</b><small>Use your phone's camera and check the result there — it comes back to this computer. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value.</small></span><button class="btn small" data-remotescan="1">Try it</button></div>` : "")
       + (shotFull && !IMPW.only && !phone ? qslotsHtml() : "");
     ["impIntro","drop"].forEach(i => show(i, !phone && !(shotFull && !IMPW.only))); show("impApply", !shotFull); show("impNext", shotFull);
     ["impSumStat","impSumGear","impGear","impBuild","impSumBuild","impDone"].forEach(i => set(i, ""));
@@ -9530,7 +9530,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796862840";
+const BUILD_VER = "1796863265";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
