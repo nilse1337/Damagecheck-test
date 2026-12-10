@@ -1487,15 +1487,15 @@ body.st9 #st9bg .xcloud{position:absolute;width:188px;height:68px;background:var
 body.st9 #st9bg .pines{position:absolute;left:0;right:0;bottom:290px;height:280px;background:var(--snowzone) -627px -278px/auto repeat-x;background-size:3007px 722px;
   -webkit-mask:linear-gradient(180deg,#000 70%,transparent);mask:linear-gradient(180deg,#000 70%,transparent);filter:brightness(.6) saturate(.75) hue-rotate(-8deg) blur(.5px);opacity:1}
 @media (max-width:900px){body.st9 #st9bg .pines{bottom:150px;transform:scale(.6);transform-origin:bottom}}
-#st9snow .aurora{position:absolute;left:-15%;right:-15%;top:-4vh;height:62vh;opacity:.62;mix-blend-mode:screen;filter:blur(5px)}
+#st9snow .aurora{position:absolute;left:-15%;right:-15%;top:-4vh;height:66vh;opacity:.95;mix-blend-mode:screen;filter:blur(3px)}
 #st9snow .aurora span{position:absolute;inset:0;transform-origin:50% 0;animation:st9sway ease-in-out infinite alternate;
-  background:repeating-linear-gradient(90deg,transparent 0 9px,var(--ac) 9px 12px,transparent 12px 26px,var(--ac) 26px 28px,transparent 28px 44px);
+  background:repeating-linear-gradient(90deg,transparent 0 7px,var(--ac) 7px 11px,transparent 11px 19px,var(--ac) 19px 21px,transparent 21px 33px),linear-gradient(180deg,transparent 10%,var(--ag) 70%,transparent);
   -webkit-mask:radial-gradient(var(--m),#000 0,rgba(0,0,0,.55) 45%,transparent 72%);mask:radial-gradient(var(--m),#000 0,rgba(0,0,0,.55) 45%,transparent 72%)}
-#st9snow .aurora span:nth-child(1){--ac:rgba(80,255,170,.75);--m:34% 26% at 26% 38%;animation-duration:16s}
-#st9snow .aurora span:nth-child(2){--ac:rgba(90,230,255,.6);--m:30% 22% at 52% 26%;animation-duration:21s;animation-delay:-7s}
-#st9snow .aurora span:nth-child(3){--ac:rgba(160,120,255,.55);--m:26% 20% at 76% 36%;animation-duration:26s;animation-delay:-13s}
-#st9snow .aurora span:nth-child(4){--ac:rgba(80,255,170,.5);--m:24% 18% at 64% 46%;animation-duration:19s;animation-delay:-4s}
-#st9snow .aurora span:nth-child(5){--ac:rgba(120,255,210,.45);--m:28% 16% at 12% 22%;animation-duration:24s;animation-delay:-10s}
+#st9snow .aurora span:nth-child(1){--ac:rgba(80,255,170,.9);--ag:rgba(60,240,160,.22);--m:34% 26% at 26% 38%;animation-duration:16s}
+#st9snow .aurora span:nth-child(2){--ac:rgba(90,230,255,.8);--ag:rgba(80,200,255,.18);--m:30% 22% at 52% 26%;animation-duration:21s;animation-delay:-7s}
+#st9snow .aurora span:nth-child(3){--ac:rgba(170,120,255,.75);--ag:rgba(150,100,255,.18);--m:26% 20% at 76% 36%;animation-duration:26s;animation-delay:-13s}
+#st9snow .aurora span:nth-child(4){--ac:rgba(80,255,170,.7);--ag:rgba(60,240,160,.15);--m:24% 18% at 64% 46%;animation-duration:19s;animation-delay:-4s}
+#st9snow .aurora span:nth-child(5){--ac:rgba(120,255,210,.65);--ag:rgba(100,240,200,.14);--m:28% 16% at 12% 22%;animation-duration:24s;animation-delay:-10s}
 @keyframes st9sway{0%{transform:translateX(-3%) skewX(-12deg) scaleY(.92)}50%{transform:translateX(2%) skewX(8deg) scaleY(1.08)}100%{transform:translateX(-1%) skewX(-4deg) scaleY(.97)}}
 @media (prefers-reduced-motion:reduce){#st9snow .aurora span,body.st9 #st9bg .xcloud{animation:none}}
 body.st9 #st9bg .town{position:absolute;left:50%;bottom:0;width:3007px;height:722px;transform:translateX(-50%);background:var(--snowzone) center bottom/100% auto no-repeat}
@@ -9867,7 +9867,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796908956";
+const BUILD_VER = "1796909031";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
