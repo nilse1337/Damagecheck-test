@@ -1409,6 +1409,15 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .oorow.beta{border:1px dashed rgba(56,189,248,.6);background:repeating-linear-gradient(135deg,rgba(56,189,248,.07) 0 10px,rgba(56,189,248,.02) 10px 20px)}
 .oorow.beta .betatag{background:#38bdf8;color:#04202e}.oorow .remwarn{color:#7dd3fc}
 @media (max-width:1000px){#impLive.gearopts{grid-template-columns:1fr}}
+#impLive.gearopts .gearbox.split{display:grid;grid-template-columns:3fr 2fr;padding:0;gap:0;align-items:stretch;cursor:default}
+#impLive.gearopts .gearbox.split:hover{background:var(--panel)}
+.gearbox.split > div{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:16px 14px;border-radius:10px;cursor:pointer;transition:background .15s}
+.gearbox.split .gpright{border-left:2px dashed var(--line2);border-radius:0 10px 10px 0}
+.gearbox.split > div:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.gearbox.split .gpleft.sel{position:relative;box-shadow:inset 0 0 0 2px var(--accent)}
+.gearbox.split .gpleft.sel::after{content:"Ctrl+V to paste here";position:absolute;top:6px;left:50%;transform:translateX(-50%);padding:0 7px;border-radius:999px;background:var(--accent);color:#111;font:800 10px/1.6 system-ui;white-space:nowrap}
+.gearbox.split .gpleft b{font-size:17px}.gearbox.split .gpright b{font-size:15px}
+.gearbox.split.ok .gpright{border-left-color:rgba(47,191,113,.5)}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -5270,7 +5279,7 @@ function statWarn(on){
   wrap.appendChild(w);
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-swclose]")) statWarn(false); });
-document.addEventListener("click", ev => { const g = ev.target.closest("[data-gpick]"); if (!g || ev.target.closest("input")) return; const i = g.querySelector("input[type=file]"); if (i) i.click(); });
+document.addEventListener("click", ev => { if (ev.target.closest("[data-gsel2]")){ const q = qState(); q.gsel = true; renderLive(); return; } const g = ev.target.closest("[data-gpick]"); if (!g || ev.target.closest("input")) return; const i = g.querySelector("input[type=file]"); if (i) i.click(); });
 function gearFlash(){ const q = qState(); q.gflash = Date.now(); renderLive(); setTimeout(() => { try { renderLive(); } catch(e){} }, 1700); }
 function qState(){ return IMPW.q || (IMPW.q = {sel:null, stat:{}, cinfo:{}, gear:{n:0}}); }
 function qslotsHtml(){
@@ -5382,11 +5391,13 @@ function renderImp(){
     im.className = "implive";
     if (phone) set("impLive", phoneShot("gear"));
     else { im.className = "implive gearopts"; const q = qState(), n = Object.values(S.gear || {}).filter(Boolean).length, flash = q.gflash && Date.now() - q.gflash < 1600;
-      set("impLive", `<div class="gearpaste qslot gearbox ${flash ? "ok" : ""}" tabindex="0" data-gpick="1" title="Paste with Ctrl+V — or click to pick screenshots"><input type="file" accept="image/*" multiple hidden data-mphoto="gear"><span class="qico">${flash ? "✓" : "🛡"}</span><b>${flash ? "Item added!" : "Paste your item tooltips here"}</b>
-          <small>Hover an item in MapleStory, take a screenshot (<kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) and paste it with <kbd>Ctrl</kbd>+<kbd>V</kbd> — one by one, as many as you like. Or click here to pick files.</small>
-          ${n ? `<span class="gpcount">${n} item${n === 1 ? "" : "s"} in your gear so far</span>` : ""}</div>
+      set("impLive", `<div class="gearpaste qslot gearbox split ${flash ? "ok" : ""}">
+          <div class="gpleft ${q.gsel ? "sel" : ""}" tabindex="0" data-gsel2="1"><span class="qico">${flash ? "✓" : "🛡"}</span><b>${flash ? "Item added!" : "Paste your item tooltips here"}</b>
+            <small>Click here, then paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Take the screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> — one by one, as many as you like.</small>
+            ${n ? `<span class="gpcount">${n} item${n === 1 ? "" : "s"} in your gear so far</span>` : ""}</div>
+          <div class="gpright" data-gpick="1" title="Pick screenshots"><input type="file" accept="image/*" multiple hidden data-mphoto="gear"><span class="qico">📁</span><b>Select files</b><small>Click to pick one or more tooltip screenshots</small></div>
+        </div>
         <div class="otheropts"><h5>Other scan options</h5>
-          <div class="oorow"><span class="ooico">🖼</span><span class="sctxt"><b>Pick files</b><small>One or more tooltip screenshots at once.</small></span><label class="btn small">Select files<input type="file" accept="image/*" multiple hidden data-mphoto="gear"></label></div>
           <div class="oorow"><span class="ooico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Want to try this anyway? Just hover your items.</small></span><button class="btn small go" data-liveupdgear="1">Share screen</button></div>
           ${typeof openRemote === "function" ? `<div class="oorow beta"><span class="ooico">📱</span><span class="sctxt"><b>Phone scan <span class="betatag">bèta</span></b><small><b class="remwarn">Still in testing</b> — check every value and please be patient.</small></span><button class="btn small" data-remotescan="1">Try it</button></div>` : ""}
         </div>`); }
@@ -9652,7 +9663,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796864844";
+const BUILD_VER = "1796865059";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
