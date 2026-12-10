@@ -1334,7 +1334,8 @@ html body.st7 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in
 .qopt{flex:1 1 100%;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}
 .qhead{display:flex;gap:12px;align-items:center;margin-bottom:10px}.qhead .sctxt{flex:1;min-width:0}
 .qopt kbd{display:inline-block;padding:0 5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;font:700 11px/1.5 system-ui;background:var(--panel);color:var(--text)}
-.qgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.qslot .qcrpic{width:64px;height:64px;image-rendering:pixelated;margin:-6px 0 -2px}
 .qslot{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;min-height:112px;padding:12px 10px 26px;border:2px dashed var(--line2);border-radius:12px;background:var(--panel);cursor:pointer;transition:border-color .15s,background .15s}
 .qslot:hover{border-color:var(--accent)}
 .qslot.sel{border-style:solid;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
@@ -3603,6 +3604,15 @@ function findCharInfo(f){
   return null;
 }
 // cut-out of the character: the picture panel without its background, name plate and guild emblem
+/* only the outline is cut: whatever lies inside the character (dark eyes, background-coloured clothes) is kept.
+   fg = 1 for character pixels; returns fg with every hole that the outside can't reach filled in */
+function fillHoles(fg, w, h){
+  const out = new Uint8Array(w * h), st = [];
+  for (let x = 0; x < w; x++) st.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) st.push(y * w, y * w + w - 1);
+  while (st.length){ const i = st.pop(); if (out[i] || fg[i]) continue; out[i] = 1; const x = i % w;
+    if (x > 0) st.push(i - 1); if (x < w - 1) st.push(i + 1); if (i >= w) st.push(i - w); if (i < (h - 1) * w) st.push(i + w); }
+  const r = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) r[i] = out[i] ? 0 : 1; return r;
+}
 function charInfoPic(ci){
   const {lx, ly, sc, W, H, px} = ci, R = v => Math.round(v);
   const x0 = Math.max(0, R(lx - 120*sc)), x1 = Math.min(W - 1, R(lx - 8*sc)), y0 = Math.max(0, R(ly - 29*sc)), y1 = Math.min(H - 1, R(ly + 71*sc));
@@ -3637,6 +3647,7 @@ function charInfoPic(ci){
   for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++){ const i = y*w + x; if (bg[i] || !near(x, y)) continue;
     if ((x > 0 && bg[i-1]) || (x < w-1 && bg[i+1]) || (y > 0 && bg[i-w]) || (y < h-1 && bg[i+w])) drop.push(i); }
   drop.forEach(i => { bg[i] = 1; });
+  { const fg = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) fg[i] = bg[i] ? 0 : 1; const fill = fillHoles(fg, w, h); for (let i = 0; i < w * h; i++) if (fill[i]) bg[i] = 0; }
   const cw = bx - ax + 1, ch = by - ay + 1;
   const c = document.createElement("canvas"); c.width = cw; c.height = ch; const x = c.getContext("2d"), id = x.createImageData(cw, ch);
   for (let y = 0; y < ch; y++) for (let xx = 0; xx < cw; xx++){ const i = (ay + y)*w + ax + xx, o = ((y0 + ay + y)*W + x0 + ax + xx)*4, q = (y*cw + xx)*4;
@@ -3766,9 +3777,11 @@ async function photoCharInfo(c0){
   let ax = w, ay = h, bx = -1, by = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ const i = y * w + x; if (D[i] && keep.has(lab[i])){ if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; } }
   if (bx < 0) return null;
+  const KEEP = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) KEEP[i] = D[i] && keep.has(lab[i]) ? 1 : 0;
+  const FG = fillHoles(KEEP, w, h);   // nothing inside the character is cut away, only around its outline
   const cw = bx - ax + 1, chh = by - ay + 1, cut = document.createElement("canvas"); cut.width = cw; cut.height = chh;
   const cx = cut.getContext("2d"), id = cx.createImageData(cw, chh);
-  for (let y = 0; y < chh; y++) for (let x = 0; x < cw; x++){ const i = (ay + y) * w + ax + x, q = (y * cw + x) * 4; if (!(D[i] && keep.has(lab[i]))) continue; id.data[q] = C[i * 4]; id.data[q + 1] = C[i * 4 + 1]; id.data[q + 2] = C[i * 4 + 2]; id.data[q + 3] = 255; }
+  for (let y = 0; y < chh; y++) for (let x = 0; x < cw; x++){ const i = (ay + y) * w + ax + x, q = (y * cw + x) * 4; if (!FG[i]) continue; id.data[q] = C[i * 4]; id.data[q + 1] = C[i * 4 + 1]; id.data[q + 2] = C[i * 4 + 2]; id.data[q + 3] = 255; }
   cx.putImageData(id, 0, 0);
   // back to about the game's own size, smoothly (this also hides what's left of the screen lines)
   const nw = Math.max(1, R(cw / sc)), nh = Math.max(1, R(chh / sc)), side = Math.max(96, nw + 12, nh + 10), o = document.createElement("canvas"); o.width = side; o.height = side;
@@ -4854,7 +4867,9 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-stat
 async function handleCinfoPhoto(c){
   const im = $("impLive"); if (im) im.insertAdjacentHTML("beforeend", '<div class="note" id="ciRead" style="flex:1 1 100%;margin-top:8px">⏳ Reading your character info…</div>');
   let r = null; try { if (TESS.state !== "ready") await tessStart();
-    for (const deg of [0, 180, 90, 270]){ const t = turnCanvas(c, deg), f = photoCharInfoFind(t); if (f && f.lx){ r = await photoCharInfo(t); break; } } } catch(e){}
+    // a real screenshot: the exact reader (the window at a known size, a clean cut-out)
+    const ci = findCharInfo(c); if (ci){ const pic = charInfoPic(ci); let info = {}; try { info = await readCharInfo(c, ci); } catch(e){} if (pic) r = Object.assign({}, info, {pic}); }
+    if (!r) for (const deg of [0, 180, 90, 270]){ const t = turnCanvas(c, deg), f = photoCharInfoFind(t); if (f && f.lx){ r = await photoCharInfo(t); break; } } } catch(e){}
   const d = $("ciRead"); if (d) d.remove();
   if (!r || !r.pic){ if (im) im.insertAdjacentHTML("beforeend", '<div class="note bad" style="flex:1 1 100%;margin-top:8px">Couldn\'t find the CHARACTER INFO window in that picture. Keep the whole window in view (with its pink LEVEL / JOB / FAME labels) and try again — or skip this step.</div>'); return; }
   // the name plate in a photo is hard to read: the name from the stat window wins (it was read and checked already)
@@ -5206,10 +5221,18 @@ function qslotsHtml(){
     return `<div class="qslot ${cls} ${q.sel === k ? "sel" : ""}" data-qslot="${k}" tabindex="0"><span class="qico">${st.st === "ok" ? "✓" : st.st === "busy" ? "⏳" : ico}</span><b>${name}</b>
       <small>${st.txt || hint}</small><label class="qpick" title="Choose a file instead">or pick a file<input type="file" accept="image/*" ${k === "gear" ? "multiple" : ""} hidden data-qfile="${k}"></label></div>`; };
   return `<div class="qopt"><div class="qhead"><button class="btn small qback" data-qback="1" title="Back to the choices">◂ Back</button><span class="scico">🖼</span><span class="sctxt"><b>Paste Screenshots</b><small>Click a box, then paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Tip: take the screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> — it goes straight to your clipboard. A box turns green once it's read.</small></span></div>
-    <div class="qgrid">${box("stat", "📊", "1 · CHARACTER STAT", "With DETAIL ▸ open")}${box("cinfo", "🧍", "2 · CHARACTER INFO", "Optional — your picture, job and fame")}${box("gear", "🛡", "3 · Item tooltips", q.gear.n ? `${q.gear.n} item${q.gear.n > 1 ? "s" : ""} added — paste more` : "Optional — paste them one by one")}</div></div>`;
+    <div class="qgrid">${box("stat", "📊", "1 · CHARACTER STAT", "With DETAIL ▸ open")}${qCinfoBox(box)}${box("gear", "🛡", "3 · Item tooltips", q.gear.n ? `${q.gear.n} item${q.gear.n > 1 ? "s" : ""} added — paste more` : "Optional — paste them one by one")}</div></div>`;
 }
+// the character info box only shows once the stat window is in and ClassicRank has been asked for your picture
+function qCinfoBox(box){
+  const q = qState(); if (q.stat.st !== "ok" || !q.cr) return "";
+  if (q.cr.st === "busy") return `<div class="qslot busy"><span class="qico">⏳</span><b>2 · CHARACTER INFO</b><small>Looking you up on ClassicRank…</small></div>`;
+  if (q.cr.st === "found") return `<div class="qslot ok"><img class="qcrpic" src="${q.cr.pic}" alt=""><b>2 · Your picture</b><small>Found ${esc(q.cr.name)} on ClassicRank — no screenshot needed</small></div>`;
+  return box("cinfo", "🧍", "2 · CHARACTER INFO", "Not on ClassicRank — paste your CHARACTER INFO window for your picture");
+}
+function qCinfoDone(){ const q = qState(); return q.cinfo.st === "ok" || (q.cr && q.cr.st === "found"); }
 function qActive(){ const m = $("impModal"); return !!(m && m.classList.contains("open") && document.querySelector("#impLive .qopt, #impLive.scopts")); }
-function qTarget(){ const q = qState(); return q.sel || (q.stat.st !== "ok" ? "stat" : q.cinfo.st !== "ok" ? "cinfo" : "gear"); }
+function qTarget(){ const q = qState(); return q.sel || (q.stat.st !== "ok" ? "stat" : (q.cr && q.cr.st === "none" && q.cinfo.st !== "ok") ? "cinfo" : "gear"); }
 function qImg(file){ return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = rej; im.src = u; }); }
 async function qPaste(kind, files){
   const q = qState(); files = [...files].filter(f => f && f.type && f.type.startsWith("image/")); if (!files.length) return;
@@ -5222,6 +5245,8 @@ async function qPaste(kind, files){
       const v = impLast, J = JOBS[($("impCls") || {}).value];
       q.stat = n >= 8 ? {st:"ok", txt:`Read ${n} values${v.level ? " · Lv " + v.level : ""}${J ? " · " + esc(J.label) : ""} — check them below`} : {st:"bad", txt:"Couldn't read the stat window — is DETAIL ▸ open and the whole window in the picture?"};
       if (n >= 8 && q.sel === "stat") q.sel = null;
+      if (n >= 8){ const nm = (($("impName") || {}).value || "").trim(); q.cr = {st:"busy"};
+        (nm ? crFind(nm) : Promise.resolve(null)).then(f => { q.cr = f && f.pic ? {st:"found", pic:f.pic, name:f.name} : {st:"none"}; renderLive(); }, () => { q.cr = {st:"none"}; renderLive(); }); }
     } else if (kind === "cinfo"){
       const im = await qImg(files[0]), c = shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200);
       let found = false; for (const deg of [0, 180, 90, 270]){ const f = photoCharInfoFind(turnCanvas(c, deg)); if (f && f.lx){ found = true; break; } }
@@ -5254,7 +5279,7 @@ function renderImp(){
   const live = IMPW.live && !!LIVE.stream;
   set("impTitle", IMPW.only === "gear" ? "🛡 Update your gear" : IMPW.only === "stat" ? "📷 Update your stat window" : "📷 Import your character stats");
   { const nx = $("impNext"); if (nx){ const q = IMPW.q, boxes = !live && !IMPW.only && (IMPW.step === "stat" || IMPW.step === "check") && !matchMedia("(max-width:900px)").matches;
-      const all = q && q.stat && q.stat.st === "ok" && q.cinfo && q.cinfo.st === "ok" && q.gear && q.gear.n > 0;
+      const all = q && q.stat && q.stat.st === "ok" && qCinfoDone() && q.gear && q.gear.n > 0;
       nx.textContent = boxes ? (all ? "All boxes done — next ▸" : "Skip the other boxes — next ▸") : live ? "Looks good — next: character ▸" : IMPW.only === "stat" ? "Looks good ▸" : "Looks good — next: character ▸";
       nx.classList.toggle("primary", !boxes || !!all); nx.classList.toggle("qskip", boxes && !all); } }
   if (!live && IMPW.only === "gear"){   // update gear: share the screen first
@@ -5272,7 +5297,7 @@ function renderImp(){
     if (opts && IMPW.qview){ im.className = "implive qview"; im.innerHTML = qslotsHtml(); }
     else if (opts){ im.className = "implive scopts";
       im.innerHTML = `<div class="scopt main"><span class="scbig">🖥</span><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small><button class="btn go" data-livestat="1">Share screen</button></div>`
-        + (typeof openRemote === "function" ? `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value.</small><button class="btn" data-remotescan="1">Try it</button></div>` : "")
+        + (typeof openRemote === "function" ? `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value — and please be patient if you decide to use this.</small><button class="btn" data-remotescan="1">Try it</button></div>` : "")
         + `<div class="scopt paste" data-qopen="1"><span class="scbig">🖼</span><b>Paste Screenshots</b><small>Paste your stat window, character info and item tooltips with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</small><button class="btn" data-qopen="1">Open</button></div>`;
     }
     else im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`;
@@ -9556,7 +9581,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796863591";
+const BUILD_VER = "1796863739";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
