@@ -1466,6 +1466,7 @@ body.nodata #btnNewScan{background:linear-gradient(180deg,#ffd84a,#f5a623)!impor
 #impModal:has(#impLive.scopts) .panel.wide{width:fit-content!important;max-width:min(1120px,100%)}
 #impLive.scopts{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(260px,330px)}
 @media (max-width:1000px){#impLive.scopts{grid-auto-flow:row}}
+.eggov .egghint{position:absolute;top:14px;right:18px;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:700 12px/1.6 system-ui;opacity:.7;pointer-events:none}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -9771,7 +9772,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796895414";
+const BUILD_VER = "1796903913";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10513,7 +10514,7 @@ $("impCanvas").onclick = () => {   // the cut-out, full size
 };
 /* About: the maker's character. A tap makes it bounce; 10 quick taps open a full-screen surprise.
    EGG_VIDEO: a video link to play instead (YouTube or a video file) — empty = the built-in party. Closing it stops and removes it. */
-const EGG_VIDEO = "", EGG_FROM = 0, EGG_TO = 0;
+const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, EGG_TO = 0;
 (() => {
   const btn = $("makerPic"); if (!btn) return;
   let taps = [];
@@ -10525,14 +10526,15 @@ const EGG_VIDEO = "", EGG_FROM = 0, EGG_TO = 0;
   function eggOpen(){
     const ov = document.createElement("div"); ov.className = "eggov";
     const yt = EGG_VIDEO.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
-    ov.innerHTML = (yt ? `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&playsinline=1&rel=0&start=${EGG_FROM}&end=${EGG_TO}" allow="autoplay; fullscreen" allowfullscreen></iframe>`
+    ov.innerHTML = (yt ? `<iframe src="https://www.youtube.com/embed/${yt[1]}?autoplay=1&playsinline=1&rel=0&controls=0&disablekb=1&modestbranding=1&enablejsapi=1${EGG_FROM ? "&start=" + EGG_FROM : ""}${EGG_TO ? "&end=" + EGG_TO : ""}" allow="autoplay; encrypted-media; fullscreen" tabindex="-1" style="pointer-events:none"></iframe>`
       : EGG_VIDEO ? `<video src="${esc(EGG_VIDEO)}" autoplay playsinline></video>`
       : `<div class="eggparty"><b>🎉 You found it!</b>${Array.from({length:60}, (_, i) => `<i style="left:${(i * 37) % 100}%;background:hsl(${(i * 47) % 360} 90% 60%);animation-duration:${2 + (i % 7) * 0.45}s;animation-delay:${-(i % 11) * 0.3}s"></i>`).join("")}<img src="${btn.querySelector("img").src}" alt=""></div>`)
-      + `<button type="button" class="eggx" aria-label="Close">✕</button>`;
+      + `<span class="egghint">Esc to close</span>`;
     document.body.appendChild(ov);
     const close = () => { ov.querySelectorAll("iframe,video").forEach(m => { try { if (m.pause) m.pause(); m.src = "about:blank"; } catch(e){} }); ov.remove(); document.removeEventListener("keydown", key); };   // stop and unload
     const key = e => { if (e.key === "Escape") close(); };
-    ov.querySelector(".eggx").onclick = close; document.addEventListener("keydown", key);
+    document.addEventListener("keydown", key);   // only Esc closes it; the video can't be clicked, so Esc always reaches the page
+    const fr = ov.querySelector("iframe"); if (fr) fr.addEventListener("load", () => { try { fr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', "*"); } catch(e){} });   // start right away, no play button
   }
 })();
 (() => { let why = null; try { why = sessionStorage.getItem("mf_newsnap"); sessionStorage.removeItem("mf_newsnap"); } catch(e){}
