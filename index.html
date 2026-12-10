@@ -1703,7 +1703,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   </div>
 
   <!-- 3. MONSTERS + INSPECTOR -->
-  <div class="sechead" data-c="mobs"><b>Monster list</b><span class="sh-sub">pick one in the list to see its details on the right</span></div>
+  <div class="sechead" data-c="mobs"><b>Monsters</b><span class="sh-sub">pick one in the list to see its details on the right</span></div>
   <section class="layout" id="layoutMain">
     <div class="panel list">
       <div class="toolbar mtool">
@@ -9516,10 +9516,10 @@ function renderSummary(){
   const train = pool[0];
   const weakPool = all.filter(e => e.myWeak && !e.isBoss && !e.isPQ && (e.raw >= 1 || RR.type === "magic")).sort((a,b) => b.level - a.level);   // no bosses or PQ / job-test monsters
   const weakBest = weakPool[0];
-  const weakLbl = sk.el ? `${{fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el]} Weak to ${sk.el} · highest you hit` : "🔥/❄ weak monsters";
+  const weakLbl = sk.el ? `${{fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el]} Weak to ${sk.el}` : "🔥/❄ weak monsters";
   const fwN = all.filter(e => e.fire === 1).length, iwN = all.filter(e => e.ice === 1).length;
   const moreBtn = (k, n) => `<button class="tmore" data-ttfold="${k}">${S.topList === k ? 'Hide list ▴' : n > 1 ? `See top ${n} ▾` : 'See details ▾'}</button>`;
-  const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic) => `<div class="panel tile ${cls}" ${attrs}><div class="th"><span class="ti">${ico}</span><span class="lbl">${lbl}</span></div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}<div class="tf">${foot || ''}</div></div>`;
+  const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic) => `<div class="panel tile ${cls}" ${attrs}><div class="th"><span class="ti">${ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}</div>`;
   const vpic = m => m ? `<span class="tvpic">${mobPic(m)}</span>` : '';
   const vname = (m, cls) => `<span class="tvname ${cls || ''}">${m ? esc(m.name) : '—'}</span>`;
   // tile 1: one bar per monster (sorted by level): how sure you are to hit each one
@@ -9950,7 +9950,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796915710";
+const BUILD_VER = "1796915875";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10121,7 +10121,7 @@ $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $(
 const TOUR = [
   {page:"calc", sel:"#charbar", t:"Character", x:"Everything on the site is calculated from this character.<ul><li>Level, job, accuracy and skill — pick another skill to compare</li><li><b>More stats &amp; buffs</b> (on a phone: <b>Edit character &amp; buffs</b>): potions, buffs and <b>Update stat window</b></li><li><b>💾 Save</b> appears when something changed, so it lands in your history</li></ul>"},
   {page:"calc", sel:"#summary", t:"At a glance", x:"Quick answers for your character:<ul><li>How many monsters you hit 100%</li><li>Your next accuracy goal</li><li>The best EXP — <b>See top 5</b> for the list</li><li>The best monster weak to your element, or without an element: the highest one you can still hit</li></ul>"},
-  {page:"calc", sel:"#layoutMain", t:"Monster list", x:"Every MSCW monster with your hit rate and hits to kill.<ul><li>Search, or <b>⚙ Filters</b> for region, element and columns</li><li>★ pins a monster to the top</li><li>Click one for details, weaknesses and where it spawns</li></ul>"},
+  {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Every MSCW monster with your hit rate and hits to kill.<ul><li>Search, or <b>⚙ Filters</b> for region, element and columns</li><li>★ pins a monster to the top</li><li>Click one for details, weaknesses and where it spawns</li></ul>"},
   {page:"calc", sel:".hbtns", t:"Scan, reset & world", x:"<ul><li><b>📷 Make a new scan</b>: scan again or another character — the current one is saved first</li><li><b>↺ Reset data</b>: clear this character or everything. Your history stays unless you clear all</li><li><b>Windia / Zenith</b>: the world you play on. It sets the item and scroll prices on the <b>Gear &amp; Upgrades</b> page</li></ul>"},
   {page:"gear", sel:"#colScrHead", t:"Gear & Upgrades", x:"This page is about your equipment.<ul><li>Pick your <b>build</b> — the advice follows it</li><li><b>Most useful upgrades</b>: what adds the most damage, with item + scroll prices</li><li><b>Best possible set</b> for your level, folded away until you open it</li></ul>"},
   {page:"hist", sel:"#histBody", t:"Character history", x:"Every scan and random character gets a row.<ul><li><b>💾 Save current character</b> adds a new row</li><li><b>Per character</b> (slots) or <b>One list</b></li><li><b>⇄ Use this</b> switches every page to that character</li></ul>"}
@@ -11196,6 +11196,16 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 .uhead .utool{flex-direction:row!important;flex-wrap:wrap;align-items:center!important;gap:10px 22px!important;margin-top:14px}
 .uhead .utool .uopt{flex:0 0 auto}
 @media (max-width:900px){.colhead.uhead:has(.gpswap) > div:first-child > h3,.colhead.uhead:has(.gpswap) > div:first-child > .note{padding-right:0}}
+/* at a glance: the "See top 5" / "Show them" button sits top right in the tile header; picture, text and chart fill the rest */
+html body #summary .tile.tile .th{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+html body #summary .tile.tile .th .lbl{flex:1;min-width:0}
+html body #summary .tile.tile .th .tf{position:static!important;margin:0 0 0 auto!important;padding:0!important;display:flex;flex:none}
+html body #summary .tile.tile .tmore.tmore{position:static!important;font-size:11.5px!important;padding:6px 10px!important;min-height:0;min-width:0;white-space:nowrap}
+html body #summary .tile.tile .tbody{flex:1;padding:4px 0 2px!important;min-height:0;align-items:center}
+html body #summary .tile.tile .tbpic,html body #summary .tile.tile .tbpic .mobpic{width:108px;height:108px}
+html body #summary .tile.t-hit .thchart{margin-right:0!important;margin-top:10px;flex:1 1 auto;min-height:44px}
+html body #summary .tile.t-hit .thsvg{min-height:44px}
+@media (max-width:900px){html body #summary .tile.tile .tbpic,html body #summary .tile.tile .tbpic .mobpic{width:80px;height:80px}}
 </style>
 </body>
 </html>
