@@ -1442,12 +1442,11 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .gearbox.split.gpage .gpcheck{width:42px;height:42px;font-size:22px}
 /* the switch to the other upgrade list: a tab cut out of the panel's top-right corner */
 #scrColP,#setCol{position:relative}
-.gpswap.gpswap{position:absolute;top:-1px;right:-1px;height:46px;margin:0!important;padding:0 18px 0 14px!important;border:1px solid var(--line)!important;border-left:0!important;border-bottom:0!important;border-radius:0 var(--r,14px) 0 16px!important;background:var(--panel)!important;color:var(--text)!important;font-weight:800;font-size:13.5px;z-index:2;display:flex;align-items:center;gap:6px;transition:color .15s;
-  box-shadow:0 0 0 7px var(--bg)!important;clip-path:inset(0 0 -24px -24px)}
-/* a gap of page background around the tab, joined to the panel's edges with smooth inside curves */
-.gpswap.gpswap::before,.gpswap.gpswap::after{content:"";position:absolute;width:16px;height:16px;pointer-events:none;background:radial-gradient(circle at 0 100%,transparent 15.5px,var(--bg) 16px)}
-.gpswap.gpswap::before{left:-23px;top:0}
-.gpswap.gpswap::after{right:0;top:calc(100% + 7px)}
+.gpswap.gpswap{position:absolute;top:0;right:0;height:46px;margin:0!important;padding:0 20px 0 14px!important;border:0!important;border-radius:0 var(--r,14px) 0 0!important;background:transparent!important;color:var(--text)!important;font-weight:800;font-size:13.5px;z-index:2;display:flex;align-items:center;gap:6px;box-shadow:none!important;clip-path:none!important;transition:color .15s}
+/* the tab is cut out of the panel by a narrow S-shaped gap: page background in between, a thin edge on both sides */
+.gpswap.gpswap::before,.gpswap.gpswap::after{content:"";position:absolute;left:-44px;right:-1px;top:0;height:52px;pointer-events:none}
+.gpswap.gpswap::before{background:var(--line2);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 3 C22 3 22 47 44 47' fill='none' stroke='white' stroke-width='8'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,linear-gradient(#000 0 0) 44px 43px/calc(100% - 44px) 8px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 3 C22 3 22 47 44 47' fill='none' stroke='white' stroke-width='8'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,linear-gradient(#000 0 0) 44px 43px/calc(100% - 44px) 8px no-repeat}
+.gpswap.gpswap::after{background:var(--bg);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 3 C22 3 22 47 44 47' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,linear-gradient(#000 0 0) 44px 44.5px/calc(100% - 44px) 5px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 3 C22 3 22 47 44 47' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,linear-gradient(#000 0 0) 44px 44.5px/calc(100% - 44px) 5px no-repeat}
 .gpswap.gpswap:hover{color:var(--accent)!important}
 /* the title on the left, the total improvement as its own row under it: label left, % right */
 .colhead:has(.gpswap){flex-wrap:wrap;row-gap:12px}
@@ -9732,7 +9731,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796869270";
+const BUILD_VER = "1796869912";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
