@@ -722,12 +722,16 @@ body.mdrawer #pageCalc .rcol{transform:none;opacity:1;visibility:visible;pointer
 .toolbar.mtool{flex-wrap:nowrap;gap:8px;margin-bottom:6px}
 .mtool .msearch{flex:0 1 300px;position:relative;min-width:150px}
 /* quick filters next to the search box */
-.qchips{flex:1;display:flex;gap:8px;min-width:0;flex-wrap:wrap}
-.qchip{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--muted);font:inherit;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s,color .15s}
-.qchip:hover{border-color:var(--accent);color:var(--text)}
-.qchip.on{background:var(--accent);border-color:var(--accent);color:#1a1206;box-shadow:0 0 12px color-mix(in srgb,var(--accent) 45%,transparent)}
-.qchip.on::after{content:"✕";font-size:11px;opacity:.8;margin-left:2px}
-@media (max-width:760px){.toolbar.mtool{flex-wrap:wrap}.mtool .msearch{flex:1 1 0}.qchips{order:3;flex:1 1 100%}.qchip{height:32px;padding:0 11px;font-size:12px}}
+.qchips{flex:1;display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.qchips .qlab{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 2px 0 6px}
+.qchip{--qc:#5aa0ff;display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 14px 0 11px;border-radius:12px;border:1px solid color-mix(in srgb,var(--qc) 55%,transparent);background:color-mix(in srgb,var(--qc) 12%,var(--panel2));color:color-mix(in srgb,var(--qc) 70%,#fff);font:inherit;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s,color .15s,box-shadow .15s}
+.qchip::before{content:"";width:14px;height:14px;flex:none;border-radius:4px;border:2px solid color-mix(in srgb,var(--qc) 75%,transparent);box-sizing:border-box}
+.qchip:hover{border-color:var(--qc);background:color-mix(in srgb,var(--qc) 22%,var(--panel2))}
+.qchip.on{background:var(--qc);border-color:var(--qc);color:#10131a;box-shadow:0 0 14px color-mix(in srgb,var(--qc) 45%,transparent)}
+.qchip.on::before{background:#10131a;border-color:#10131a;-webkit-mask:none;content:"✓";color:var(--qc);font-size:10px;line-height:10px;display:grid;place-items:center;font-weight:900}
+.qchip[data-qf=status]{--qc:#34d399}.qchip[data-qf=region]{--qc:#c084fc}
+.qchip[data-el=fire]{--qc:#fb923c}.qchip[data-el=ice]{--qc:#60c8ff}.qchip[data-el=holy]{--qc:#fde047}.qchip[data-el=lightning]{--qc:#facc15}.qchip[data-el=poison]{--qc:#a3e635}
+@media (max-width:760px){.toolbar.mtool{flex-wrap:wrap}.mtool .msearch{flex:1 1 0}.qchips{order:3;flex:1 1 100%}.qchips .qlab{margin-left:0}.qchip{height:34px;padding:0 10px 0 8px;font-size:12px}}
 .mtool .msearch::before{content:"🔍";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.7;pointer-events:none}
 .mtool #inSearch{width:100%;height:42px;padding-left:40px;border-radius:12px;font-size:14px;max-width:none}
 .mtool .btn{height:42px;border-radius:12px;padding:0 16px;font-weight:700;white-space:nowrap}
@@ -9606,7 +9610,8 @@ function renderList(){
     $("fElement").innerHTML = ELEMENT_FILTERS.filter(([k]) => (k !== "mine" || sk.el) && k !== dup).map(([k,l]) => `<option value="${k}" ${S.elFilter===k?'selected':''}>${k==="mine"?`${icon} Weak to ${sk.el}`:l}</option>`).join("");
     // quick filters: the three most used filters as one-click toggles
     $("qChips").innerHTML = [["status", "100", "🎯 100% hit"], sk.el ? ["elFilter", "mine", `${icon} Weak to ${sk.el}`] : null, ["region", "boss", "👑 Bosses"]].filter(Boolean)
-      .map(([k, v, l]) => `<button type="button" class="qchip ${S[k] === v ? "on" : ""}" data-qf="${k}" data-qv="${v}" aria-pressed="${S[k] === v}">${l}</button>`).join(""); }
+      .map(([k, v, l]) => `<button type="button" class="qchip ${S[k] === v ? "on" : ""}" data-qf="${k}" data-qv="${v}" ${k === "elFilter" ? `data-el="${sk.el}"` : ""} aria-pressed="${S[k] === v}" title="Filter: ${l.replace(/^\S+ /, "")}">${l}</button>`).join("");
+    $("qChips").insertAdjacentHTML("afterbegin", '<span class="qlab">Filter</span>'); }
   const [sKey, sDir] = S.sort.split(":");
   const cols = mobCols();
   $("mobTable").style.setProperty("--mcols", [window.innerWidth < 760 ? "minmax(110px,1fr)" : "minmax(200px,1fr)", ...cols.map(c => window.innerWidth < 760 ? "auto" : c[2])].join(" "));
@@ -9924,7 +9929,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796913553";
+const BUILD_VER = "1796913801";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
