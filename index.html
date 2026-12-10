@@ -1443,7 +1443,7 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 /* the switch to the other upgrade list: a tab cut out of the panel's top-right corner */
 #scrColP,#setCol{position:relative}
 .gpswap.gpswap{position:absolute;top:-1px;right:-1px;height:46px;margin:0!important;padding:0 18px 0 14px!important;border:1px solid var(--line)!important;border-left:0!important;border-bottom:0!important;border-radius:0 var(--r,14px) 0 16px!important;background:var(--panel)!important;color:var(--text)!important;font-weight:800;font-size:13.5px;z-index:2;display:flex;align-items:center;gap:6px;transition:color .15s;
-  box-shadow:-7px 0 0 0 var(--bg),0 7px 0 0 var(--bg),-7px 7px 0 0 var(--bg)!important}
+  box-shadow:0 0 0 7px var(--bg)!important;clip-path:inset(0 0 -24px -24px)}
 /* a gap of page background around the tab, joined to the panel's edges with smooth inside curves */
 .gpswap.gpswap::before,.gpswap.gpswap::after{content:"";position:absolute;width:16px;height:16px;pointer-events:none;background:radial-gradient(circle at 0 100%,transparent 15.5px,var(--bg) 16px)}
 .gpswap.gpswap::before{left:-23px;top:0}
@@ -9732,7 +9732,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796869126";
+const BUILD_VER = "1796869270";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
