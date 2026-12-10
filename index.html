@@ -1321,6 +1321,28 @@ body.st7 .totop{box-shadow:0 0 0 6px rgba(8,12,4,.55),0 6px 22px 6px rgba(0,0,0,
 body.st8.day #st8bg{filter:brightness(1.2) saturate(1.05)}
 html body.st8 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in srgb,var(--tc,#ff8a4a) 45%,#fff)!important}
 html body.st7 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in srgb,var(--tc,#9bcf4a) 45%,#fff)!important}
+/* new-scan options: the phone option smaller and in its own colour (new, but not the main way); the screenshot boxes below it */
+.remopt{gap:10px!important;margin-top:10px;padding:8px 10px!important;border:1px solid rgba(56,189,248,.35)!important;border-radius:10px;background:rgba(56,189,248,.07)}
+.remopt .scico{font-size:18px!important}.remopt .sctxt b{font-size:13px}.remopt .sctxt small{font-size:11.5px;line-height:1.35}
+.remopt .btn{background:rgba(56,189,248,.14)!important;border-color:rgba(56,189,248,.5)!important;font-size:12px!important;padding:6px 10px!important}
+.remopt .betatag{background:#38bdf8;color:#04202e}
+#impLive.implive:has(.qopt){flex-wrap:wrap}
+.qopt{flex:1 1 100%;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}
+.qhead{display:flex;gap:12px;align-items:center;margin-bottom:10px}.qhead .sctxt{flex:1;min-width:0}
+.qopt kbd{display:inline-block;padding:0 5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;font:700 11px/1.5 system-ui;background:var(--panel);color:var(--text)}
+.qgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.qslot{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;min-height:112px;padding:12px 10px 26px;border:2px dashed var(--line2);border-radius:12px;background:var(--panel);cursor:pointer;transition:border-color .15s,background .15s}
+.qslot:hover{border-color:var(--accent)}
+.qslot.sel{border-style:solid;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.qslot.sel::after{content:"Ctrl+V to paste here";position:absolute;top:-9px;left:50%;transform:translateX(-50%);padding:0 7px;border-radius:999px;background:var(--accent);color:#111;font:800 10px/1.6 system-ui;white-space:nowrap}
+.qslot.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.qslot.ok{border-style:solid;border-color:#2fbf71;background:rgba(47,191,113,.14)}
+.qslot.ok .qico{color:#2fbf71;font-weight:900}
+.qslot.bad{border-color:#ef4444;background:rgba(239,68,68,.08)}
+.qslot.busy{border-style:solid;opacity:.85}
+.qslot .qico{font-size:22px;line-height:1.1}.qslot b{font-size:12.5px;letter-spacing:.02em}.qslot small{font-size:11px;color:var(--muted);line-height:1.35}
+.qslot .qpick{position:absolute;bottom:6px;left:0;right:0;font-size:10.5px;color:var(--dim);text-decoration:underline;cursor:pointer}
+@media (max-width:700px){.qgrid{grid-template-columns:1fr}}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -5153,6 +5175,52 @@ document.addEventListener("change", e => {
     if (kind === "gear" && out.length) handleGearFiles(out, null);
   })();
 });
+/* ---------- third way in: paste screenshots into boxes (Ctrl+V) — each box turns green once it's been read ---------- */
+function qState(){ return IMPW.q || (IMPW.q = {sel:null, stat:{}, cinfo:{}, gear:{n:0}}); }
+function qslotsHtml(){
+  const q = qState();
+  const box = (k, ico, name, hint) => { const st = q[k] || {}, cls = st.st === "ok" ? "ok" : st.st === "bad" ? "bad" : st.st === "busy" ? "busy" : "";
+    return `<div class="qslot ${cls} ${q.sel === k ? "sel" : ""}" data-qslot="${k}" tabindex="0"><span class="qico">${st.st === "ok" ? "✓" : st.st === "busy" ? "⏳" : ico}</span><b>${name}</b>
+      <small>${st.txt || hint}</small><label class="qpick" title="Choose a file instead">or pick a file<input type="file" accept="image/*" ${k === "gear" ? "multiple" : ""} hidden data-qfile="${k}"></label></div>`; };
+  return `<div class="qopt"><div class="qhead"><span class="scico">🖼</span><span class="sctxt"><b>Or paste screenshots</b><small>Click a box, then paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Tip: take the screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> — it goes straight to your clipboard. A box turns green once it's read.</small></span></div>
+    <div class="qgrid">${box("stat", "📊", "1 · CHARACTER STAT", "With DETAIL ▸ open")}${box("cinfo", "🧍", "2 · CHARACTER INFO", "Optional — your picture, job and fame")}${box("gear", "🛡", "3 · Item tooltips", q.gear.n ? `${q.gear.n} item${q.gear.n > 1 ? "s" : ""} added — paste more` : "Optional — paste them one by one")}</div></div>`;
+}
+function qActive(){ const m = $("impModal"); return !!(m && m.classList.contains("open") && document.querySelector("#impLive .qopt")); }
+function qTarget(){ const q = qState(); return q.sel || (q.stat.st !== "ok" ? "stat" : q.cinfo.st !== "ok" ? "cinfo" : "gear"); }
+function qImg(file){ return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = rej; im.src = u; }); }
+async function qPaste(kind, files){
+  const q = qState(); files = [...files].filter(f => f && f.type && f.type.startsWith("image/")); if (!files.length) return;
+  kind = kind || qTarget(); q[kind] = Object.assign(q[kind] || {}, {st:"busy", txt:"Reading…"}); renderLive();
+  try {
+    if (kind === "stat"){
+      impLast = {}; const im = await qImg(files[0]); statFromImage(im, im.naturalWidth, im.naturalHeight);
+      const t0 = Date.now(); let n = 0;   // the photo route reads a little later: wait for it
+      while (Date.now() - t0 < 9000){ n = IMP_FIELDS.filter(([k]) => impLast[k] !== undefined).length; if (n >= 8) break; await new Promise(r => setTimeout(r, 300)); }
+      const v = impLast, J = JOBS[($("impCls") || {}).value];
+      q.stat = n >= 8 ? {st:"ok", txt:`Read ${n} values${v.level ? " · Lv " + v.level : ""}${J ? " · " + esc(J.label) : ""} — check them below`} : {st:"bad", txt:"Couldn't read the stat window — is DETAIL ▸ open and the whole window in the picture?"};
+      if (n >= 8 && q.sel === "stat") q.sel = null;
+    } else if (kind === "cinfo"){
+      const im = await qImg(files[0]), c = shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200);
+      let found = false; for (const deg of [0, 180, 90, 270]){ const f = photoCharInfoFind(turnCanvas(c, deg)); if (f && f.lx){ found = true; break; } }
+      if (found){ q.cinfoC = c; q.cinfoUsed = false; q.cinfo = {st:"ok", txt:"Found the window — it's read after your stats"}; if (q.sel === "cinfo") q.sel = null; }
+      else q.cinfo = {st:"bad", txt:"No CHARACTER INFO window found — keep the whole window (pink LEVEL / JOB / FAME labels) in view"};
+    } else {
+      const cnt = () => Object.values(S.gear || {}).filter(Boolean).length, before = cnt();
+      await handleGearFiles(files, null);
+      const add = Math.max(0, cnt() - before); q.gear.n = (q.gear.n || 0) + add;
+      q.gear.st = q.gear.n ? "ok" : "bad"; q.gear.txt = add ? `${q.gear.n} item${q.gear.n > 1 ? "s" : ""} added — paste more` : "That wasn't an item tooltip we could read — hover the item and screenshot the whole tooltip";
+    }
+  } catch(e){ q[kind] = Object.assign(q[kind] || {}, {st:"bad", txt:"Couldn't open that image."}); }
+  renderLive();
+}
+document.addEventListener("click", ev => {
+  if (ev.target.closest("label.qpick")) return;
+  const b = ev.target.closest("[data-qslot]"); if (!b) return; const q = qState(); q.sel = q.sel === b.dataset.qslot ? null : b.dataset.qslot; renderLive();
+});
+document.addEventListener("change", ev => { const i = ev.target.closest && ev.target.closest("[data-qfile]"); if (!i) return; const fs = [...i.files]; i.value = ""; qPaste(i.dataset.qfile, fs); });
+document.addEventListener("dragover", ev => { const b = ev.target.closest && ev.target.closest("[data-qslot]"); if (b){ ev.preventDefault(); b.classList.add("over"); } });
+document.addEventListener("dragleave", ev => { const b = ev.target.closest && ev.target.closest("[data-qslot]"); if (b) b.classList.remove("over"); });
+document.addEventListener("drop", ev => { const b = ev.target.closest && ev.target.closest("[data-qslot]"); if (!b) return; ev.preventDefault(); b.classList.remove("over"); qPaste(b.dataset.qslot, ev.dataTransfer.files); });
 function renderImp(){
   const im = $("impLive"); if (!im) return;
   if ($("impModal").classList.contains("open") && !IMPW.live) scanSave({});   // where you are in the import, for after a sleeping phone
@@ -5173,8 +5241,9 @@ function renderImp(){
     im.className = "implive"; im.style.display = "";
     const phone = matchMedia("(max-width:900px)").matches;
     im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Easiest: share your Maple screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`
-      + (shotFull && !IMPW.only && typeof openRemote === "function" ? `<div class="remopt"><span class="scico">📱</span><span class="sctxt"><b>Or scan everything with your phone <span class="betatag">béta</span></b><small>Scan with your phone's camera, check it there — the result comes back to this computer. Still in testing: not everything is read well yet, so check every value.</small></span><button class="btn small" data-remotescan="1">Scan with your phone</button></div>` : "");
-    ["impIntro","drop"].forEach(i => show(i, !phone)); show("impApply", !shotFull); show("impNext", shotFull);
+      + (shotFull && !IMPW.only && typeof openRemote === "function" ? `<div class="remopt"><span class="scico">📱</span><span class="sctxt"><b>Or scan everything with your phone <span class="betatag">béta</span></b><small>Scan with your phone's camera, check it there — the result comes back to this computer. Still in testing: not everything is read well yet, so check every value.</small></span><button class="btn small" data-remotescan="1">Scan with your phone</button></div>` : "")
+      + (shotFull && !IMPW.only && !phone ? qslotsHtml() : "");
+    ["impIntro","drop"].forEach(i => show(i, !phone && !(shotFull && !IMPW.only))); show("impApply", !shotFull); show("impNext", shotFull);
     ["impSumStat","impSumGear","impGear","impBuild","impSumBuild","impDone"].forEach(i => set(i, ""));
     set("impSteps", shotFull ? `<span class="cur">1 · Stats</span><span>2 · Character</span><span>3 · Equipment</span><span>4 · Build</span><span>5 · All set</span>` : "");
     return;
@@ -5205,6 +5274,7 @@ function renderImp(){
       ${phone ? phoneShot("cinfo") : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><label class="btn small">🖼 Pick a screenshot<input type="file" accept="image/*" hidden data-mphoto="cinfo"></label></div>`}
       <button class="btn small" data-impgo="gear" style="margin-top:8px">Skip this step</button></div></div>`);
     // your picture from ClassicRank, when it has your character: one tap instead of a photo
+    if (!phone && IMPW.q && IMPW.q.cinfoC && !IMPW.q.cinfoUsed){ IMPW.q.cinfoUsed = true; const qc = IMPW.q.cinfoC; setTimeout(() => handleCinfoPhoto(qc), 30); }
     if (S.charName && !IMPW.crTried){ IMPW.crTried = S.charName; crFind(S.charName).then(f => { IMPW.crPic = f && f.pic; if (IMPW.step === "cinfo") renderLive(); }); }
     if (IMPW.crPic && IMPW.crTried === S.charName) im.insertAdjacentHTML("afterbegin", `<div class="crfound"><img src="${IMPW.crPic}" alt=""><div><b>Found ${esc(S.charName)} on ClassicRank</b><small>Use this picture — no photo needed.</small></div><button class="btn primary small" data-usecr="1">✓ Use this</button></div>`);
   }
@@ -9453,7 +9523,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796862040";
+const BUILD_VER = "1796862424";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9611,7 +9681,7 @@ function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch
  window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
 var NEWSCAN_NOTOUR = false, FROM_WELCOME = false;
 $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false; try { if (histDirty()){ histSnapshot("Saved before a new scan"); toast(`💾 ${S.charName || "Your character"} saved to your history`); } } catch(e){} $("resetNew").onclick(); };
-$("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.only = null; IMPW.step = "stat"; IMPW.live = false; IMPW.slots = {}; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
+$("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.only = null; IMPW.step = "stat"; IMPW.live = false; IMPW.slots = {}; IMPW.q = null; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
 
@@ -9815,6 +9885,7 @@ drop.addEventListener("drop", e => { const f = [...e.dataTransfer.files].find(f 
 document.addEventListener("paste", e => {
   const items = [...((e.clipboardData || {}).items || [])].filter(i => i.type && i.type.startsWith("image/"));
   if (!items.length) return; e.preventDefault();
+  if (typeof qActive === "function" && qActive()){ qPaste(null, items.map(i => i.getAsFile())); return; }   // the screenshot boxes of a new scan
   if ($("impModal").classList.contains("open") && !IMPW.only && !(IMPW.live && LIVE.stream) && IMPW.step === "cinfo"){ const f = items[0].getAsFile(), u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); handleCinfoPhoto(shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200)); }; im.src = u; return; }
   if ($("impModal").classList.contains("open") && !(IMPW.step === "gear" && !IMPW.only && !(IMPW.live && LIVE.stream))){ loadImage(items[0].getAsFile()); return; }
   if ($("impModal").classList.contains("open")){ handleGearFiles(items.map(i => i.getAsFile()), null); return; }   // equipment step of a screenshot scan: the tooltip goes into the gear
