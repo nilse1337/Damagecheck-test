@@ -1483,10 +1483,8 @@ body.st9 #st9bg .isl b{display:block;height:100%;flex:none;background-image:var(
 body.st9 #st9bg .isl.hill{background:var(--hill) -54px 0 no-repeat}
 body.st9 #st9bg .xcloud{position:absolute;width:188px;height:68px;background:var(--hill) -744px -104px no-repeat;filter:drop-shadow(0 10px 12px rgba(0,0,20,.5));animation:st9bob 7s ease-in-out infinite alternate}
 @keyframes st9bob{from{translate:0 -6px}to{translate:0 6px}}
-body.st9 #st9bg .pines{position:absolute;left:0;right:0;bottom:290px;height:280px;background:var(--snowzone) -627px -278px/auto repeat-x;background-size:3007px 722px;
   -webkit-mask:linear-gradient(180deg,#000 70%,transparent);mask:linear-gradient(180deg,#000 70%,transparent);filter:brightness(.6) saturate(.75) hue-rotate(-8deg) blur(.5px);opacity:1}
-@media (max-width:900px){body.st9 #st9bg .pines{bottom:150px;transform:scale(.6);transform-origin:bottom}}
-#st9aurora{position:fixed;left:0;top:0;width:100vw;height:72vh;z-index:0;pointer-events:none;opacity:.8;-webkit-mask:linear-gradient(180deg,#000 60%,transparent);mask:linear-gradient(180deg,#000 60%,transparent)}
+#st9aurora{position:fixed;left:0;top:0;width:100vw;height:72vh;z-index:0;pointer-events:none;opacity:.8;-webkit-mask:linear-gradient(180deg,#000 45%,transparent 92%);mask:linear-gradient(180deg,#000 45%,transparent 92%)}
 @media (prefers-reduced-motion:reduce){body.st9 #st9bg .xcloud{animation:none}}
 body.st9 #st9bg .town{position:absolute;left:50%;bottom:0;width:3007px;height:722px;transform:translateX(-50%);background:var(--snowzone) center bottom/100% auto no-repeat}
 @media (max-width:900px){body.st9 #st9bg .town{width:1754px;height:421px}}
@@ -7523,7 +7521,10 @@ document.addEventListener("click", ev => {
   }
   // northern lights: curtains of vertical rays (green at the bottom edge, purple at the top) that ripple slowly
   function aurora(cv){
-    const W = 360, H = 200; cv.width = W; cv.height = H;
+    // keep the pixel aspect of the screen so rays are never stretched on tall or narrow windows
+    const W = 360; let H = 200, ys = 1;
+    const fit = () => { if (!cv.isConnected && H !== 200) return removeEventListener("resize", fit); H = Math.max(110, Math.min(560, Math.round(W * innerHeight * .72 / Math.max(1, innerWidth)))); ys = Math.min(1, H / 200); cv.width = W; cv.height = H; };
+    fit(); addEventListener("resize", fit);
     const g = cv.getContext("2d");
     const ray = document.createElement("canvas"); ray.width = 1; ray.height = 128;
     const rg = ray.getContext("2d"), gr = rg.createLinearGradient(0, 0, 0, 128);
@@ -7548,17 +7549,17 @@ document.addEventListener("click", ev => {
         for (let x = -10; x < W + 10; x += 1.5){
           const u = x / W, ph = c.p + t * c.s;
           // the curtain line folds and drifts
-          const y = c.y + c.a * Math.sin(u * 4.2 + ph * 2.3) + c.a * .45 * Math.sin(u * 9.7 - ph * 3.1) + 8 * Math.sin(u * 23 + ph * 5);
+          const y = ys * (c.y + c.a * Math.sin(u * 4.2 + ph * 2.3) + c.a * .45 * Math.sin(u * 9.7 - ph * 3.1) + 8 * Math.sin(u * 23 + ph * 5));
           // brightness along the curtain: broad bands plus fine rays that slide sideways
           let k = .5 + .5 * Math.sin(u * 6.3 - ph * 4 + c.p);
           k *= .55 + .45 * Math.sin(u * 2.1 + ph * 1.7);
           const fine = .6 + .4 * Math.sin(x * .9 + t * .8 + c.p) * Math.sin(x * .37 - t * .5 + Math.sin(x * .13 + c.p) * 3);
           const al = Math.max(0, k * fine * c.b);
           if (al < .02) continue;
-          const h = c.h * (.7 + .5 * k);
+          const h = ys * c.h * (.7 + .5 * k);
           g.globalAlpha = Math.min(1, al);
-          g.drawImage(ray, x, y - h, 1.6, h + 8);
-          if (x % 6 < 1.5){ g.globalAlpha = Math.min(1, al * .35); g.drawImage(ray, x - 4, y - h * 1.15, 9, h * 1.15 + 12); }
+          g.drawImage(ray, x, y - h, 1.6, h + 4);
+          if (x % 6 < 1.5){ g.globalAlpha = Math.min(1, al * .35); g.drawImage(ray, x - 4, y - h * 1.15, 9, h * 1.15 + 4); }
         }
       }
       g.globalAlpha = 1;
@@ -7568,7 +7569,7 @@ document.addEventListener("click", ev => {
   function xmas(on){
     let el = document.getElementById("st9bg");
     if (on && !el){
-      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="pines"></div><div class="town"></div>';
+      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="town"></div>';
       el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
       // back to front: northern lights (fixed), the islands and town (scroll with the page), falling snow (fixed)
       const au = document.createElement("canvas"); au.id = "st9aurora"; aurora(au);
@@ -9903,7 +9904,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796909493";
+const BUILD_VER = "1796909739";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
