@@ -1442,15 +1442,21 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .gearbox.split.gpage .gpcheck{width:42px;height:42px;font-size:22px}
 /* the switch to the other upgrade list: a tab cut out of the panel's top-right corner */
 #scrColP,#setCol{position:relative}
-.colhead:has(.gpswap){padding-right:250px}
-.gpswap.gpswap{position:absolute;top:0;right:0;height:46px;margin:0!important;padding:0 18px 0 10px!important;border:0!important;border-bottom:1px solid var(--line2)!important;border-radius:0 var(--r,14px) 0 0!important;background:inherit!important;color:var(--text)!important;font-weight:800;font-size:13.5px;box-shadow:none!important;z-index:2;display:flex;align-items:center;gap:6px;transition:color .15s}
-.gpswap.gpswap::before{content:"";position:absolute;left:-36px;top:-1px;width:37px;height:48px;background:var(--line2);pointer-events:none;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='37' height='48'%3E%3Cpath d='M0 1.5 C20 1.5 17 46.5 37 46.5' fill='none' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='37' height='48'%3E%3Cpath d='M0 1.5 C20 1.5 17 46.5 37 46.5' fill='none' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat}
+.gpswap.gpswap{position:absolute;top:-1px;right:-1px;height:46px;margin:0!important;padding:0 18px 0 14px!important;border:1px solid var(--line)!important;border-left:0!important;border-bottom:0!important;border-radius:0 var(--r,14px) 0 16px!important;background:var(--panel)!important;color:var(--text)!important;font-weight:800;font-size:13.5px;z-index:2;display:flex;align-items:center;gap:6px;transition:color .15s;
+  box-shadow:-7px 0 0 0 var(--bg),0 7px 0 0 var(--bg),-7px 7px 0 0 var(--bg)!important}
+/* a gap of page background around the tab, joined to the panel's edges with smooth inside curves */
+.gpswap.gpswap::before,.gpswap.gpswap::after{content:"";position:absolute;width:16px;height:16px;pointer-events:none;background:radial-gradient(circle at 0 100%,transparent 15.5px,var(--bg) 16px)}
+.gpswap.gpswap::before{left:-23px;top:0}
+.gpswap.gpswap::after{right:0;top:calc(100% + 7px)}
 .gpswap.gpswap:hover{color:var(--accent)!important}
-#scrColP .colhead:has(.gpswap) .colstat,#setCol .colhead:has(.gpswap) .colstat{position:absolute;right:18px;top:56px}
-.colhead:has(.gpswap){padding-right:290px;min-height:86px}
+/* the title on the left, the total improvement as its own row under it: label left, % right */
+.colhead:has(.gpswap){flex-wrap:wrap;row-gap:12px}
+.colhead:has(.gpswap) > div:first-child{flex:1 1 auto;padding-right:300px;min-height:44px}
+.colhead:has(.gpswap) .colstat{position:static!important;flex:1 1 100%;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 2px 0;border-top:1px dashed var(--line)}
+.colhead:has(.gpswap) .colstat::before{content:"Total improvement";font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.colhead:has(.gpswap) .colstat b{display:inline;font-size:20px}
+@media (max-width:900px){.colhead:has(.gpswap) > div:first-child{padding-right:0;padding-top:50px}}
 .foldtitle{cursor:pointer}.foldtitle::after{content:" ▴";font-size:.75em;color:var(--dim)}.foldtitle:hover{color:var(--accent)}
-@media (max-width:900px){.colhead:has(.gpswap){padding-right:0;padding-top:44px}}
 body.nodata #btnImport{display:none!important}
 body.nodata #btnNewScan{background:linear-gradient(180deg,#ffd84a,#f5a623)!important;color:#2a1a00!important;border-color:#ffe58a!important;font-weight:800;animation:gsglow 1.8s ease-in-out infinite}
 @keyframes gsglow{0%,100%{box-shadow:0 0 0 0 rgba(255,200,60,.55),0 0 10px rgba(255,200,60,.35)}50%{box-shadow:0 0 0 6px rgba(255,200,60,0),0 0 22px rgba(255,200,60,.75)}}
@@ -9726,7 +9732,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796868939";
+const BUILD_VER = "1796869126";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
