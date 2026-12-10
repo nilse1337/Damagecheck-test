@@ -1423,6 +1423,11 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .gpcheck{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#2fbf71;color:#fff;font-size:30px;font-weight:900;box-shadow:0 0 0 6px rgba(47,191,113,.25);animation:gppop .45s cubic-bezier(.2,1.6,.4,1)}
 .gpdone b{font-size:19px!important;color:#4ade80}.gpdone small{font-size:13px!important;color:var(--text)!important}
 @keyframes gppop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.exmode{display:flex;align-items:center;gap:8px;padding:2px 4px 8px}
+.exmode button{background:none;border:0;padding:0;color:var(--dim);font:700 12.5px/1 inherit;cursor:pointer}.exmode button.on{color:var(--text)}
+.exsw{position:relative;width:38px;height:20px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);cursor:pointer;flex:none}
+.exsw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--accent);transition:left .18s}
+.exsw.r i{left:20px}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -1599,7 +1604,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
         <label class="flab">Element</label><select id="fElement"></select>
             </div>
             <div class="fsec"><h4>Hide monsters</h4><div class="exwrap"><button class="btn small exbtn" id="btnExclude" type="button" hidden>🚫 Turn Off<span id="exCount"></span></button><div class="expop open" id="exPop"></div></div></div>
-            <div class="fsec fcols"><h4>Columns in the list</h4><div class="colchips" id="colChips"></div><button class="btn small" id="btnColDef" type="button">Back to Lv · HP · EXP</button></div>
+            <div class="fsec fcols"><h4>Columns in the list</h4><div class="colchips" id="colChips"></div></div>
           </div>
         </div>
         <button class="btn resetf" id="btnResetFilters" type="button" title="Clear search and filters">↺ Reset</button>
@@ -9062,6 +9067,7 @@ $("btnExclude").onclick = ev => { ev.stopPropagation(); $("exPop").classList.tog
 document.addEventListener("change", ev => { const sh = ev.target.closest("[data-show]"); if (sh){ S[sh.dataset.show] = !sh.checked; renderAll(); $("exPop").classList.add("open"); } });
 document.addEventListener("change", ev => { const c = ev.target.closest("[data-ex]"); if (!c) return; const k = c.dataset.ex; S.exclude = (S.exclude || []).filter(x => x !== k); if (c.checked) S.exclude.push(k); renderAll(); $("exPop").classList.add("open"); });
 document.addEventListener("click", ev => {
+  { const m = ev.target.closest("[data-exmode]"); if (m){ S.exMode = m.dataset.exmode === "show" ? "show" : "hide"; renderAll(); $("exPop").classList.add("open"); return; } }
   if (ev.target.closest("[data-exclear]")){ S.exclude = []; renderAll(); $("exPop").classList.add("open"); return; }
   if (!ev.target.closest(".exwrap")) $("exPop").classList.remove("open");
 });
@@ -9082,7 +9088,8 @@ const isSpecialMob = e => /\(alt\d*\)|job test/i.test(e.name);   // "(alt)" copi
 function passFilters(e){
   if (!S.showSpecial && isSpecialMob(e)) return false;   // hidden unless you turn them on under Filters
   const ex = S.exclude || [];
-  for (const [k,, f] of EXCLUDES) if (ex.includes(k) && f(e)) return false;
+  if (S.exMode === "show"){ if (ex.length && !EXCLUDES.some(([k,, f]) => ex.includes(k) && f(e))) return false; }   // show mode: only the ticked kinds
+  else for (const [k,, f] of EXCLUDES) if (ex.includes(k) && f(e)) return false;
   const q = S.search.trim().toLowerCase();
   if (q){
     const hay = [e.name, e.region, e.isBoss?"boss":"", e.isUndead?"undead":"", e.fire===1?"fire":"", e.ice===1?"ice":"", e.el && e.el.holy===1?"holy":""].join(" ").toLowerCase();
@@ -9342,7 +9349,8 @@ function renderList(){
     $("fCount").textContent = n ? n : ""; $("btnFilters").classList.toggle("on", n > 0); $("btnResetFilters").classList.toggle("dirty", n > 0 || !!S.search); }
   setVal("inSearch", S.search);
   { const ex = S.exclude || []; $("exCount").textContent = ex.length ? ` (${ex.length})` : ""; $("btnExclude").classList.toggle("on", ex.length > 0);
-    $("exPop").innerHTML = `<div class="note" style="padding:2px 4px 6px">Hide these monsters:</div>` + EXCLUDES.map(([k,l]) => `<label class="exrow"><input type="checkbox" data-ex="${k}" ${ex.includes(k)?'checked':''}> ${l}</label>`).join("") + (ex.length ? `<button class="btn small" data-exclear="1" style="margin-top:6px;width:100%">Clear</button>` : '')
+    $("exPop").innerHTML = `<div class="exmode"><button type="button" data-exmode="hide" class="${S.exMode !== "show" ? "on" : ""}">Hide</button><span class="exsw ${S.exMode === "show" ? "r" : ""}" data-exmode="${S.exMode === "show" ? "hide" : "show"}" role="switch" aria-checked="${S.exMode === "show"}"><i></i></span><button type="button" data-exmode="show" class="${S.exMode === "show" ? "on" : ""}">Show</button></div>
+      <div class="note" style="padding:2px 4px 6px">${S.exMode === "show" ? "Only show these monsters:" : "Hide these monsters:"}</div>` + EXCLUDES.map(([k,l]) => `<label class="exrow"><input type="checkbox" data-ex="${k}" ${ex.includes(k)?'checked':''}> ${l}</label>`).join("") + (ex.length ? `<button class="btn small" data-exclear="1" style="margin-top:6px;width:100%">Clear</button>` : '')
       + `<div class="note" style="padding:8px 4px 6px;border-top:1px solid var(--line);margin-top:6px">Hide in the list:</div>`
       + `<label class="exrow"><input type="checkbox" data-show="showElIcons" ${S.showElIcons === false ? 'checked' : ''}> 🔥 Weakness icons</label><label class="exrow"><input type="checkbox" data-show="showTypeTags" ${S.showTypeTags === false ? 'checked' : ''}> 🏷 Type & element words (BOSS, UNDEAD, FIRE…)</label>`;
     $("exCount").textContent = (ex.length + (S.showElIcons === false) + (S.showTypeTags === false)) ? ` (${ex.length + (S.showElIcons === false) + (S.showTypeTags === false)})` : ""; }
@@ -9670,7 +9678,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796865334";
+const BUILD_VER = "1796865426";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9903,7 +9911,7 @@ $("resetYes").onclick = () => { try { if (histDirty()) histSnapshot("Saved befor
 $("btnFilters").onclick = ev => { ev.stopPropagation(); $("fPanel").classList.toggle("open"); };
 document.addEventListener("click", ev => { if ($("fPanel").classList.contains("open") && !ev.composedPath().some(n => n.classList && n.classList.contains("fwrap"))) $("fPanel").classList.remove("open"); });
 document.addEventListener("click", ev => { const c = ev.target.closest("[data-mcol]"); if (!c) return; const k = c.dataset.mcol; let on = Array.isArray(S.mobCols) ? [...S.mobCols] : [...MCOL_DEF]; on = on.includes(k) ? on.filter(x => x !== k) : [...on, k]; S.mobCols = on; renderAll(); });
-$("btnColDef").onclick = () => { S.mobCols = [...MCOL_DEF]; renderAll(); };
+
 $("fSpecial").onchange = e => { S.showSpecial = e.target.checked; renderAll(); };
 $("btnResetFilters").onclick = () => { Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all", exclude:[], showSpecial:false}); $("inSearch").value = ""; renderAll(); };
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-sfpop]"); if (b) $(b.dataset.sfpop).classList.add("open"); });
