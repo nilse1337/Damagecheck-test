@@ -1442,7 +1442,7 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .gearbox.split.gpage .gpcheck{width:42px;height:42px;font-size:22px}
 /* the switch to the other upgrade list: a tab cut out of the panel's top-right corner */
 #scrColP,#setCol{position:relative}
-.gpswap.gpswap{position:absolute;top:-1px;right:-1px;width:300px;height:47px;margin:0!important;padding:0 14px!important;border:0!important;background:transparent!important;color:var(--text)!important;font-weight:800;font-size:13.5px;z-index:2;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:none!important;clip-path:none!important;transition:color .15s}
+.gpswap.gpswap{position:absolute;top:-1px;right:-1px;width:300px;height:47px;margin:0!important;padding:7px 14px 0!important;border:0!important;background:transparent!important;color:var(--text)!important;font-weight:800;font-size:13.5px;z-index:2;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:none!important;clip-path:none!important;transition:color .15s}
 /* the tab is cut out of the panel: a see-through S-shaped gap (the page shows through, whatever the style), with a thin edge on both sides.
    The gap leaves the panel through its top edge and through its right edge */
 #scrColP:has(.gpswap),#setCol:has(.gpswap){
@@ -9736,7 +9736,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796870240";
+const BUILD_VER = "1796870435";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
