@@ -1367,6 +1367,8 @@ html body.st7 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in
 #impLive.qview .qslot{min-height:160px;justify-content:center}#impLive.qview .qslot .qico{font-size:32px}#impLive.qview .qslot b{font-size:15px}#impLive.qview .qslot small{font-size:12px}
 .qhead .sctxt b{font-size:18px}.qhead .qback{margin:0!important;flex:none}
 @media (max-width:1000px) and (min-width:901px){#impLive.scopts{grid-template-columns:1fr}}
+html.modalopen,html.modalopen body{overflow:hidden!important}
+.modal{overscroll-behavior:contain}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -9581,7 +9583,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796863739";
+const BUILD_VER = "1796863831";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9858,16 +9860,20 @@ var MAPS_OPEN = false;
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-mapsmore]"); if (!b) return; MAPS_OPEN = !MAPS_OPEN; const box = b.closest(".imaps"); box.classList.toggle("all", MAPS_OPEN);
   const n = box.querySelectorAll(".imx").length; b.textContent = MAPS_OPEN ? "Show fewer" : `+${n} more map${n > 1 ? "s" : ""}`; fitWkbg(); });
 WIDE.addEventListener ? WIDE.addEventListener("change", () => renderAll()) : WIDE.addListener(() => renderAll());
-document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) m.classList.remove("open"); }));
+const XONLY = "#impModal,#syncModal";   // the scan windows: only the ✕ (or Cancel) closes them, so a stray click never throws away a scan
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m && !m.matches(XONLY)) m.classList.remove("open"); }));
+// while any window is open the page behind it doesn't scroll
+{ const lock = () => document.documentElement.classList.toggle("modalopen", !!document.querySelector(".modal.open"));
+  const mo = new MutationObserver(lock); document.querySelectorAll(".modal").forEach(m => mo.observe(m, {attributes:true, attributeFilter:["class"]})); lock(); }
 /* clicking anywhere outside the window closes it — also when something else (a tour layer, a background layer) sits over the dark backdrop.
    Checked in the capture phase, before a click can re-draw the window, and only when the press also started outside */
 { let downOut = false;
-  const outside = e => { const m = [...document.querySelectorAll(".modal.open")].pop(); if (!m || document.documentElement.classList.contains("camopen")) return null;
+  const outside = e => { const m = [...document.querySelectorAll(".modal.open")].pop(); if (!m || m.matches(XONLY) || document.documentElement.classList.contains("camopen")) return null;
     const p = m.querySelector(".panel"); if (!p || p.contains(e.target)) return null;
     if (e.target.closest && e.target.closest(".gcresume,.gcam,.mpcrop,.gcadd,.dbgstyle,#toast,.ftip,.modal:not(#" + m.id + ")")) return null; return m; };
   document.addEventListener("pointerdown", e => { downOut = !!outside(e); }, true);
   document.addEventListener("click", e => { const m = outside(e); if (m && downOut){ m.classList.remove("open"); downOut = false; } }, true); }
-document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (document.querySelector(".modal.open")) document.querySelectorAll(".modal.open").forEach(m => m.classList.remove("open")); else setDrawer(false); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (document.querySelector(".modal.open")) document.querySelectorAll(".modal.open").forEach(m => { if (!m.matches(XONLY)) m.classList.remove("open"); }); else setDrawer(false); } });
 /* "Save current character" / "Save new character" appears in Your character whenever something changed */
 let SAVE_DISMISS = null;
 document.addEventListener("click", ev => { if (!ev.target.closest("[data-savedismiss]")) return; SAVE_DISMISS = $("saveToast").dataset.sig || null; $("saveToast").classList.remove("on"); });
