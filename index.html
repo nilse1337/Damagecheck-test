@@ -1467,6 +1467,48 @@ body.nodata #btnNewScan{background:linear-gradient(180deg,#ffd84a,#f5a623)!impor
 #impLive.scopts{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(260px,330px)}
 @media (max-width:1000px){#impLive.scopts{grid-auto-flow:row}}
 .eggov .egghint{position:absolute;top:14px;right:18px;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:700 12px/1.6 system-ui;opacity:.7;pointer-events:none}
+/* style 9 (button 7): Happyville at Christmas — night sky, falling snow, snowy islands, the town at the bottom (maplestory.io) */
+body.st9{--bg:#0b1428;--panel:rgba(14,24,46,.9);--panel2:rgba(22,36,66,.92);--line:#23385f;--line2:#2f4a7a;--text:#f2f6ff;--muted:#b9c8e6;--dim:#7e90b4;
+  --accent:#e8434a;--accent2:#f5c542;--good:#4cc77a;--warn:#f5c542;--bad:#ff5d5d;--c-char:#f5c542;--c-glance:#e8434a;--c-mobs:#4cc77a;
+  font-family:Nunito,system-ui,sans-serif;background:#0b1428}
+body.st9 #st9bg{position:absolute;top:0;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;
+  background:linear-gradient(180deg,#060b1a 0%,#0b1630 30%,#14284d 65%,#2a4677 88%,#4a6fa5 100%)}
+body.st9 #st9bg .stars{position:absolute;inset:0 0 40% 0;opacity:.8;background:
+  radial-gradient(1.4px 1.4px at 7% 12%,#fff,transparent),radial-gradient(1.2px 1.2px at 23% 34%,#dfe8ff,transparent),radial-gradient(1.6px 1.6px at 41% 9%,#fff,transparent),
+  radial-gradient(1.2px 1.2px at 58% 27%,#fff6cf,transparent),radial-gradient(1.5px 1.5px at 76% 15%,#fff,transparent),radial-gradient(1.2px 1.2px at 91% 40%,#dfe8ff,transparent),
+  radial-gradient(1.3px 1.3px at 13% 61%,#fff,transparent),radial-gradient(1.1px 1.1px at 67% 55%,#fff,transparent),radial-gradient(1.4px 1.4px at 86% 72%,#fff6cf,transparent);background-size:620px 520px}
+body.st9 #st9bg .deco{position:absolute;inset:0}
+body.st9 #st9bg .p{position:absolute;background-image:var(--snowzone);background-repeat:no-repeat;filter:drop-shadow(0 16px 18px rgba(0,0,20,.55))}
+body.st9 #st9bg .p.ginger{-webkit-mask:linear-gradient(90deg,#000 80%,transparent);mask:linear-gradient(90deg,#000 80%,transparent)}
+body.st9 #st9bg .town{position:absolute;left:50%;bottom:0;width:4271px;height:681px;transform:translateX(-50%);background:var(--town) center bottom/100% auto no-repeat}
+@media (max-width:900px){body.st9 #st9bg .town{width:2512px;height:400px}}
+#st9snow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#st9snow i{position:absolute;inset:-100% 0 0 0;background-repeat:repeat;animation:st9fall linear infinite}
+#st9snow i:nth-child(1){background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2.5px 2.5px at 120px 90px,#fff,transparent),radial-gradient(1.8px 1.8px at 200px 160px,#fff,transparent),radial-gradient(2.2px 2.2px at 60px 210px,#fff,transparent);background-size:240px 240px;animation-duration:14s;opacity:.85}
+#st9snow i:nth-child(2){background-image:radial-gradient(3px 3px at 50px 60px,#fff,transparent),radial-gradient(3.5px 3.5px at 260px 200px,#fff,transparent),radial-gradient(2.8px 2.8px at 160px 320px,#fff,transparent);background-size:360px 380px;animation-duration:20s;opacity:.7}
+#st9snow i:nth-child(3){background-image:radial-gradient(1.3px 1.3px at 30px 40px,#fff,transparent),radial-gradient(1.2px 1.2px at 110px 140px,#fff,transparent),radial-gradient(1.4px 1.4px at 170px 60px,#fff,transparent);background-size:200px 180px;animation-duration:26s;opacity:.55}
+@keyframes st9fall{from{transform:translate3d(0,0,0)}to{transform:translate3d(-40px,50%,0)}}
+@media (prefers-reduced-motion:reduce){#st9snow i{animation:none}}
+body.st9 main,body.st9 header,body.st9 footer{position:relative;z-index:1}
+body.st9 main{background:none}
+body.st9 h1,body.st9 h2,body.st9 h3,body.st9 .sechead b,body.st9 .title b,body.st9 .tile .v{font-family:Fredoka,Nunito,sans-serif!important;font-weight:700;letter-spacing:.01em}
+body.st9 header{background:linear-gradient(180deg,rgba(10,18,38,.97),rgba(14,24,48,.95));border-bottom:3px solid transparent;border-image:repeating-linear-gradient(135deg,#e8434a 0 12px,#fff 12px 24px) 3}
+body.st9 .sechead{background:none!important}
+body.st9 .sechead b{color:#fff;text-shadow:0 2px 0 #0a1226,0 0 14px rgba(245,197,66,.45)}
+body.st9 .sechead b::after{content:" ❄";color:#bcd7ff;font-size:.8em}
+body.st9 .panel,body.st9 .tile,body.st9 .hrow,body.st9 .gcard,body.st9 .tablewrap,body.st9 .fpanel,body.st9 .modal .panel{background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 22px),rgba(13,23,45,.9);border:1px solid #2f4a7a!important;border-top:3px solid #e8434a!important;box-shadow:0 -2px 0 rgba(255,255,255,.55) inset,0 8px 22px rgba(0,0,20,.5)!important}
+body.st9 .btn{background:linear-gradient(180deg,#22385f,#172946);border:1px solid #34507f;color:#f2f6ff;font-weight:700}
+body.st9 .btn:hover{border-color:#f5c542;box-shadow:0 0 10px rgba(245,197,66,.35)}
+body.st9 .btn.primary,body.st9 .seg button.on{background:linear-gradient(180deg,#ef5a5f,#c9262d)!important;color:#fff!important;border-color:#ff9a9d!important}
+body.st9 .seg{background:rgba(9,16,32,.85);border-color:#2f4a7a}
+body.st9 input.txt,body.st9 select{background:rgba(8,14,28,.9);border-color:#2f4a7a;color:#f2f6ff}
+body.st9 #tbody tr{background:rgba(14,24,46,.86)!important;border-color:#26406b!important}
+body.st9 #tbody tr:hover{border-color:#f5c542!important}
+body.st9 #summary .tile.t-hit{--tc:#4cc77a!important}body.st9 #summary .tile.t-acc{--tc:#f5c542!important}body.st9 #summary .tile.t-exp{--tc:#e8434a!important}
+body.st9 .ftip,body.st9 #toast,body.st9 .savetoast,body.st9 .updtoast{background:rgba(12,20,40,.97)!important;border-color:#e8434a!important}
+body.st9 footer{background:rgba(8,14,28,.6)}
+body.st9 .totop{background:linear-gradient(180deg,#ef5a5f,#c9262d);color:#fff;border-color:#ff9a9d;box-shadow:0 0 0 6px rgba(8,14,30,.55),0 6px 22px 6px rgba(0,0,20,.85)}
+body.st9.day #st9bg{filter:brightness(1.25) saturate(1.05)}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -7369,10 +7411,10 @@ document.addEventListener("click", ev => {
   const KEY = "msacc-style";
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
-  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button>`;
+  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button>`;
   document.body.appendChild(box);
   let cv = null, raf = 0;
-  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
+  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "9":"family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
   function fonts(v){ if (!FONTS[v] || document.getElementById("stfonts" + v)) return; const l = document.createElement("link"); l.id = "stfonts" + v; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + FONTS[v] + "&display=swap"; document.head.appendChild(l); }
   // style 6: a sunset sun and a moving neon grid floor behind the page
   function synth(on){ let el = document.getElementById("st6bg"); if (on && !el){ el = document.createElement("div"); el.id = "st6bg"; el.innerHTML = '<div class="sun"></div><div class="grid"></div>'; document.body.prepend(el); } else if (!on && el) el.remove(); }
@@ -7447,6 +7489,35 @@ document.addEventListener("click", ev => {
       kro = new ResizeObserver(kOnScroll); kro.observe(document.body); el._re = re; re();
     } else if (!on && el){ kP = -1; if (kro) kro.disconnect(); kro = null; removeEventListener("resize", el._re); removeEventListener("scroll", kOnScroll); el.remove(); }
   }
+  // style 9: Happyville at Christmas — snow falling, snowy islands from "Extra Frosty Snow Zone" and the town of Happyville at the bottom (maplestory.io)
+  const XSNOW = MSIO + "209080000/render/plain", XTOWN = MSIO + "209000000/render/plain";
+  const XP = {left:[0,220,540,502], right:[2580,220,427,502], ginger:[900,40,640,682]};
+  let xro = null, xraf = 0;
+  function xpiece(k, sc, side, x, y){ const [px,py,w,h] = XP[k]; return `<i class="p ${k}" style="${side}:${x}px;top:${y}px;width:${w}px;height:${h}px;background-position:-${px}px -${py}px;transform:scale(${sc});transform-origin:${side} top"></i>`; }
+  function xmasLayout(el){
+    el.style.height = "0px"; const H = Math.max(document.documentElement.scrollHeight, innerHeight); el.style.height = H + "px";
+    const narrow = innerWidth < 900, sc = narrow ? .5 : .85, town = narrow ? 400 : 681; let html = "", r = 11;
+    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    // the island with its natural end shows in the margin, its cut end runs off the screen
+    const kinds = [["right", "left"], ["left", "right"], ["ginger", "left"], ["left", "right"]];
+    for (let k = 0, y = 520; y < H - town - 520; k++, y += 980 + ((rnd() * 300) | 0)){
+      const [kind, side] = kinds[k % kinds.length], [,, w] = XP[kind];
+      const vis = narrow ? 150 : 250 + ((rnd() * 60) | 0);   // how much of it shows in the margin
+      html += xpiece(kind, sc, side, -Math.round(w * sc - vis), y);
+    }
+    el.querySelector(".deco").innerHTML = html;
+  }
+  function xmas(on){
+    let el = document.getElementById("st9bg");
+    if (on && !el){
+      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="town"></div>';
+      el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--town", `url("${XTOWN}")`);
+      const sn = document.createElement("div"); sn.id = "st9snow"; sn.innerHTML = "<i></i><i></i><i></i>";
+      document.body.prepend(sn); document.body.prepend(el);
+      const re = () => { cancelAnimationFrame(xraf); xraf = requestAnimationFrame(() => xmasLayout(el)); };
+      xro = new ResizeObserver(re); xro.observe(document.body); re();
+    } else if (!on && el){ if (xro) xro.disconnect(); xro = null; el.remove(); const sn = document.getElementById("st9snow"); if (sn) sn.remove(); }
+  }
   function startCloud(){
     if (cv) return; cv = document.createElement("canvas"); cv.className = "st2cloud"; document.body.prepend(cv);
     const ctx = cv.getContext("2d"), N = 4200, pts = [], pal = ["#ffe04a", "#ffe04a", "#fff6b0", "#ffd12a", "#3ef2ff", "#ff4fd8"];
@@ -7478,9 +7549,9 @@ document.addEventListener("click", ev => {
   function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
   function apply(v){
     cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
-    document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8");
+    document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9");
     box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
-    fonts(v); if (v === "2") startCloud(); else stopCloud(); synth(v === "6"); forest(v === "7"); kerning(v === "8");
+    fonts(v); if (v === "2") startCloud(); else stopCloud(); synth(v === "6"); forest(v === "7"); kerning(v === "8"); xmas(v === "9");
   }
   // while scrolling, freeze the synthwave grid so the page itself gets every frame
   let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
@@ -9772,7 +9843,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796904297";
+const BUILD_VER = "1796906131";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
