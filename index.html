@@ -9965,7 +9965,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796917064";
+const BUILD_VER = "1796917143";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -11234,15 +11234,16 @@ html body #summary .tile.tile .th .lbl{flex:1;min-width:0}
 html body #summary .tile.tile .th .tf{position:static!important;margin:0 0 0 auto!important;padding:0!important;display:flex;flex:none}
 html body #summary .tile.tile .tmore.tmore{position:static!important;font-size:11.5px!important;padding:6px 10px!important;min-height:0;min-width:0;white-space:nowrap}
 html body #summary .tile.tile .tbody{flex:1;padding:4px 0 2px!important;min-height:0;gap:12px!important;align-items:stretch}
-html body #summary .tile.tile .tbpic{width:auto!important;height:auto!important;flex:0 0 42%;display:flex;align-items:center;justify-content:center}
-html body #summary .tile.tile .tbpic .mobpic{width:100%!important;height:100%!important;max-height:128px;display:flex;align-items:center;justify-content:center}
-html body #summary .tile.tile .tbpic img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain;image-rendering:pixelated}
+/* the picture takes the full height; wide monsters may use up to 56% of the width, tall ones leave more room for the text */
+html body #summary .tile.tile .tbpic{width:auto!important;height:auto!important;flex:0 1 auto!important;max-width:56%;min-width:0;display:flex;align-items:center;justify-content:center}
+html body #summary .tile.tile .tbpic .mobpic{width:auto!important;height:auto!important;max-height:none;display:flex;align-items:center;justify-content:center}
+html body #summary .tile.tile .tbpic img{width:auto!important;height:118px!important;max-width:100%!important;max-height:none!important;object-fit:contain;image-rendering:pixelated}
 html body #summary .tile.tile .tbtxt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-self:center!important;padding:0!important;margin:0!important}
 html body #summary .tile.tile .tbtxt .v{font-size:28px!important;line-height:1.1}
 html body #summary .tile.tile .tbtxt .s{font-size:14.5px!important;margin-top:6px;line-height:1.35}
 html body #summary .tile.t-hit .thchart{margin-right:0!important;margin-top:10px;flex:1 1 auto;min-height:44px}
 html body #summary .tile.t-hit .thsvg{min-height:44px}
-@media (max-width:900px){html body #summary .tile.tile .tbpic{flex-basis:36%}html body #summary .tile.tile .tbpic .mobpic{max-height:110px}html body #summary .tile.tile .tbtxt .v{font-size:24px!important}}
+@media (max-width:900px){html body #summary .tile.tile .tbpic img{height:96px!important}html body #summary .tile.tile .tbtxt .v{font-size:24px!important}}
 /* at a glance buttons: never clipped on hover, and a colour that stands out from its own tile while staying in the theme */
 html body #summary .tile.tile .th{overflow:visible}
 html body #summary .tile.tile .th .lbl{overflow:hidden;text-overflow:ellipsis}
