@@ -1471,7 +1471,7 @@ body.nodata #btnNewScan{background:linear-gradient(180deg,#ffd84a,#f5a623)!impor
 body.st9{--bg:#0b1428;--panel:rgba(14,24,46,.9);--panel2:rgba(22,36,66,.92);--line:#23385f;--line2:#2f4a7a;--text:#f2f6ff;--muted:#b9c8e6;--dim:#7e90b4;
   --accent:#e8434a;--accent2:#f5c542;--good:#4cc77a;--warn:#f5c542;--bad:#ff5d5d;--c-char:#f5c542;--c-glance:#e8434a;--c-mobs:#4cc77a;
   font-family:Nunito,system-ui,sans-serif;background:#0b1428}
-body.st9{background:linear-gradient(180deg,#060b1a 0%,#0b1630 35%,#14284d 70%,#223c68 100%) fixed!important}
+body.st9{background:linear-gradient(180deg,#03060e 0%,#0a1530 26%,#18305c 55%,#2d5189 80%,#4a77b2 100%) fixed!important}
 body.st9 #st9bg{position:absolute;top:0;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,transparent 0,transparent calc(100% - 900px),rgba(42,70,119,.55) calc(100% - 300px),rgba(74,111,165,.7))}
 body.st9 #st9bg .stars{position:absolute;inset:0 0 40% 0;opacity:.8;background:
   radial-gradient(1.4px 1.4px at 7% 12%,#fff,transparent),radial-gradient(1.2px 1.2px at 23% 34%,#dfe8ff,transparent),radial-gradient(1.6px 1.6px at 41% 9%,#fff,transparent),
@@ -1487,6 +1487,9 @@ body.st9 #st9bg .xcloud{position:absolute;width:188px;height:68px;background:var
 @media (prefers-reduced-motion:reduce){body.st9 #st9bg .xcloud{animation:none}}
 body.st9 #st9bg .town{position:absolute;left:50%;bottom:0;width:3007px;height:722px;clip-path:inset(4% 0 0 0);transform:translateX(-50%);background:var(--snowzone) center bottom/100% auto no-repeat}
 @media (max-width:900px){body.st9 #st9bg .town{width:1754px;height:421px}}
+/* a second, distant row of the snow village behind the front one (mirrored, smaller, hazier) so the ground is less bare */
+body.st9 #st9bg .town2{position:absolute;left:0;right:0;bottom:166px;height:433px;background:var(--snowzone) center bottom/1804px 433px repeat-x;transform:scaleX(-1);clip-path:inset(4% 0 36% 0);filter:brightness(.62) saturate(.75) hue-rotate(-6deg);opacity:.9}
+@media (max-width:900px){body.st9 #st9bg .town2{bottom:98px;height:253px;background-size:1052px 253px}}
 #st9snow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 #st9snow i{position:absolute;inset:-100% 0 0 0;background-repeat:repeat;will-change:transform;animation:st9fall linear infinite}
 #st9snow i:nth-child(1){background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2.5px 2.5px at 120px 90px,#fff,transparent),radial-gradient(1.8px 1.8px at 200px 160px,#fff,transparent),radial-gradient(2.2px 2.2px at 60px 210px,#fff,transparent);background-size:240px 240px;animation-duration:14s;opacity:.85}
@@ -7568,7 +7571,7 @@ document.addEventListener("click", ev => {
   function xmas(on){
     let el = document.getElementById("st9bg");
     if (on && !el){
-      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="town"></div>';
+      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="town2"></div><div class="town"></div>';
       el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
       // back to front: northern lights (fixed), the islands and town (scroll with the page), falling snow (fixed)
       const au = document.createElement("canvas"); au.id = "st9aurora"; aurora(au);
@@ -9903,7 +9906,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796909940";
+const BUILD_VER = "1796910361";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
