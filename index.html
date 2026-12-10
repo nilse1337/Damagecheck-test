@@ -7108,7 +7108,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-se
 function tabCut(btn){
   const P = btn && btn.closest(".panel"); if (!P) return;
   const cs = getComputedStyle(P), tw = parseFloat(cs.borderTopWidth) || 1, sw = parseFloat(cs.borderRightWidth) || 1;
-  const tc = cs.borderTopColor, sc = cs.borderRightColor, g = 5, r = 12, L = 20, TABW = 300, CW = 44, W = L + CW + TABW, H = 84;
+  const tc = cs.borderTopColor, sc = cs.borderRightColor, g = 5, r = Math.max(2, Math.min(14, parseFloat(cs.borderTopRightRadius) || 0)), L = 20, TABW = 300, CW = 44, W = L + CW + TABW, H = 84;
   // local coordinates: the panel's top edge is at y = 4, its right edge at x = W. The gap's centre is an S from just above the top edge down to y = 51
   const c0 = 1.5, c1 = 51, B = t => { const u = 1 - t; return [u*u*u*L + 3*u*u*t*(L + CW/2) + 3*u*t*t*(L + CW/2) + t*t*t*(L + CW), (u*u*u + 3*u*u*t)*c0 + (3*u*t*t + t*t*t)*c1]; };
   const D = t => { const u = 1 - t, dx = 3*u*u*(CW*0.5) + 6*u*t*0 + 3*t*t*(CW*0.5), dy = 6*u*t*(c1 - c0); const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
@@ -7137,6 +7137,9 @@ function tabCut(btn){
     <path d="M${pl(tab)} L${W} ${yU - sw / 2}" fill="none" stroke="${sc}" stroke-width="${sw}"/></g>`;
   btn.style.setProperty("--tew", tw); btn.style.setProperty("--sew", sw);
 }
+// colours come from the panel's borders: draw again whenever the style (or light/dark) changes
+{ let raf = 0; new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll("#sets3 .gpswap").forEach(tabCut))); })
+    .observe(document.body, {attributes:true, attributeFilter:["class"]}); }
 /* what to show next to your gear: you pick one of the two, only that one is worked out */
 function gearPickUi(){
   const sec = $("sets3"), m = S.gearShow || "";
@@ -9768,7 +9771,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796872112";
+const BUILD_VER = "1796872744";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
