@@ -7419,6 +7419,13 @@ document.addEventListener("click", ev => {
 (() => {
   const KEY = "msacc-style";
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
+  // season: everyone starts on the Christmas style (button 7) until New Year (they can still switch away);
+  // on 1 January 2027 (visitor's local time) anyone still on it goes back to style 1, which is the default from then on
+  try {
+    const ny = new Date() >= new Date(2027, 0, 1);
+    if (!ny && !localStorage.getItem("msacc-xmas26")){ cur = "9"; localStorage.setItem("msacc-xmas26", "1"); localStorage.setItem(KEY, cur); }
+    if (ny && !localStorage.getItem("msacc-ny27")){ if (cur === "9") cur = "1"; localStorage.setItem("msacc-ny27", "1"); localStorage.setItem(KEY, cur); }
+  } catch(e){}
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
   box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button>`;
   document.body.appendChild(box);
@@ -9906,7 +9913,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796910361";
+const BUILD_VER = "1796911126";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
