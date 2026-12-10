@@ -1415,6 +1415,11 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 /* monster pictures in the list at (about) their own size again */
 #tbody .mobpic{width:64px!important;height:52px!important}#tbody .mobpic img{max-height:52px!important;max-width:64px!important}
 @media (max-width:900px){#tbody .mobpic{width:44px!important;height:40px!important}#tbody .mobpic img{max-height:40px!important;max-width:44px!important}}
+/* the top 5 lists: same framed picture as the monster list, a bit larger because the rows are taller */
+.ttrow .ttpic .mobpic{width:76px;height:64px;min-height:0;border-radius:10px;background:color-mix(in srgb,var(--ec,var(--line2)) 10%,transparent)}
+.ttrow .ttpic .mobpic img{height:auto;width:auto;max-height:64px;max-width:76px}
+@media (min-width:701px){.ttrow{grid-template-columns:26px 76px 1fr 84px 76px 76px 84px 92px auto}}
+@media (max-width:700px){.ttrow .ttpic .mobpic{width:44px;height:42px}.ttrow .ttpic .mobpic img{max-height:42px;max-width:44px}}
 #impLive.gearopts .gearpaste{min-height:170px;transition:background .3s,border-color .3s}
 .gearpaste .gpcount{margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);font-size:11.5px;color:var(--text)}
 .otheropts{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line2);border-radius:12px;background:var(--panel)}
@@ -9936,7 +9941,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796914103";
+const BUILD_VER = "1796915418";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
