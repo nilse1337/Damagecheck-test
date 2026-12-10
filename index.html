@@ -9346,6 +9346,9 @@ function renderBlacklist(){
 document.addEventListener("click", ev => { const t = ev.target.closest("[data-tgoal]"); if (t){ ev.stopPropagation(); S.trainGoal = t.dataset.tgoal; renderAll(); } }, true);
 document.addEventListener("click", ev => { const h = ev.target.closest("[data-hk]"); if (h){ ev.stopPropagation(); S.hitsKill = +h.dataset.hk; renderAll(); } }, true);
 document.addEventListener("click", ev => { const k = ev.target.closest("[data-kmode]"); if (k){ ev.stopPropagation(); S.koMode = k.dataset.kmode; renderAll(); } }, true);
+// the "Weak to …" list keeps its own choices
+document.addEventListener("click", ev => { const t = ev.target.closest("[data-wktgoal],[data-wkhk],[data-wkkmode]"); if (!t) return; ev.stopPropagation();
+  if (t.dataset.wktgoal) S.wkGoal = t.dataset.wktgoal; if (t.dataset.wkhk != null) S.wkHk = +t.dataset.wkhk; if (t.dataset.wkkmode) S.wkKo = t.dataset.wkkmode; renderAll(); }, true);
 document.addEventListener("click", ev => { if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
   // opened: scroll the list into view, just under the site's header
   if (S.topList) requestAnimationFrame(() => { const l = [...document.querySelectorAll(".ttlist")].find(x => x.offsetParent); if (!l) return; const box = l.parentElement || l, hd = document.querySelector("body > header"), off = (hd ? hd.getBoundingClientRect().height : 0) + 14;
@@ -9483,7 +9486,7 @@ function renderSummary(){
   // best training target: weak to skill (or any) at 100% hit, fewest hits, highest exp per hit
   const bl = new Set(S.blacklist || []);
   // hits to kill from the low end, the average or the high end of your damage range (stat window range for physical classes)
-  const km = S.koMode || "low";
+  let km = S.koMode || "low";
   // hits to kill from the kill odds: the lowest count you really reach (2%+). 85%+ chance at that count → the tool counts on it;
   // less sure → both numbers it doubts between are shown (e.g. 2 (91%) – 3 (9%) → "2"; 2 (60%) – 3 (40%) → "2–3")
   const KOC = new Map();
@@ -9501,13 +9504,13 @@ function renderSummary(){
   const blNames = new Set(all.filter(e => bl.has(e.id)).map(e => baseName(e.name)));
   const noFly = jobOf().cls === "warrior";
   const okMob = e => !e.isPQ && !e.isBoss && !/\((?:[^)]*PQ|[^)]*Job Test)\)/i.test(e.name) && !(noFly && e.isFly) && !bl.has(e.id) && !blNames.has(baseName(e.name)) && (e.raw >= 1 || RR.type === "magic") && Number.isFinite(kof(e));
-  const hk = S.hitsKill || 0, hkOk = e => { if (!hk) return true; const ki = km === 'low' ? koInfo(e) : null, two = ki && ki.two, lo = two ? ki.lowN : e._ko, hi = e._ko;   // a '2–3' monster shows up under 2 hits and under 3 hits
+  let hk = S.hitsKill || 0; const hkOk = e => { if (!hk) return true; const ki = km === 'low' ? koInfo(e) : null, two = ki && ki.two, lo = two ? ki.lowN : e._ko, hi = e._ko;   // a '2–3' monster shows up under 2 hits and under 3 hits
     return hk >= 3 ? hi >= 3 : (lo === hk || hi === hk); };
   let pool = all.filter(e => okMob(e) && e.level <= S.level + 15);   // lower levels count too: a low monster you kill fast can give the most EXP per hit
   pool.forEach(e => { e._ko = kof(e); e._low = e.level < S.level - 15; });
   pool = pool.filter(hkOk);
   const lowerUsed = pool.some(e => e._low);
-  const tg = S.trainGoal || "exph";   // exp = most EXP per kill · exph = EXP per hit · mesos = mesos per hour
+  let tg = S.trainGoal || "exph";   // exp = most EXP per kill · exph = EXP per hit · mesos = mesos per hour
   pool.forEach(e => { const mz = mobMesos(e), pl = trainPlan(e), kph = killsPerHour(e, e._ko, pl); e._mz = mz; e._mph = mz.avg * kph; e._eph = e.exp * kph; });
   if (tg === "mesos") pool.sort((a,b) => b._mph - a._mph || a._ko - b._ko);
   else if (tg === "exp") pool.sort((a,b) => b.exp - a.exp || a._ko - b._ko);   // just the most EXP per kill
@@ -9515,8 +9518,20 @@ function renderSummary(){
   { const seen = new Set(); pool = pool.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; }); }   // one row per monster
   const train = pool[0];
   const weakPool = all.filter(e => e.myWeak && !e.isBoss && !e.isPQ && (e.raw >= 1 || RR.type === "magic")).sort((a,b) => b.level - a.level);   // no bosses or PQ / job-test monsters
-  // the tile shows the #1 of its own top 5 list (same filters: hidden monsters, hits-to-kill choice)
-  const weakBest = weakPool.filter(e => !bl.has(e.id) && Number.isFinite(kof(e))).filter(e => { e._ko = kof(e); return hkOk(e); })[0];
+  // the weak list has its own damage range / hits to kill / priority choices; the tile shows the #1 of that list
+  const wkm = S.wkKo || "low", whk = S.wkHk || 0, wtg = S.wkGoal || "level";
+  const kofW = e => wkm === "low" ? koInfo(e).n : wkm === "high" ? (e.dmg.hi > 0 ? Math.ceil(e.hp / (e.dmg.hi * RR.at.hits)) : Infinity) : e.dmg.ko;
+  const wInfo = new Map();
+  let weakSorted = weakPool.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name)) && Number.isFinite(kofW(e))).filter(e => {
+    const ko = kofW(e), mz = mobMesos(e), pl = trainPlan(e); wInfo.set(e, {ko, mz, mph: mz.avg * killsPerHour(e, ko, pl)});
+    if (!whk) return true; const ki = wkm === "low" ? koInfo(e) : null, lo = ki && ki.two ? ki.lowN : ko;
+    return whk >= 3 ? ko >= 3 : (lo === whk || ko === whk); });
+  { const W = e => wInfo.get(e);
+    if (wtg === "mesos") weakSorted.sort((a,b) => W(b).mph - W(a).mph || W(a).ko - W(b).ko);
+    else if (wtg === "exp") weakSorted.sort((a,b) => b.exp - a.exp || W(a).ko - W(b).ko);
+    else if (wtg === "exph") weakSorted.sort((a,b) => (b.exp / W(b).ko) - (a.exp / W(a).ko) || W(a).ko - W(b).ko);
+    const seen = new Set(); weakSorted = weakSorted.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; }); }
+  const weakBest = weakSorted[0];
   const weakLbl = sk.el ? `${{fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el]} Weak to ${sk.el}` : "🔥/❄ weak monsters";
   const fwN = all.filter(e => e.fire === 1).length, iwN = all.filter(e => e.ice === 1).length;
   const moreBtn = (k, n) => `<button class="tmore" data-ttfold="${k}">${S.topList === k ? 'Hide list ▴' : n > 1 ? `See top ${n} ▾` : 'See details ▾'}</button>`;
@@ -9573,20 +9588,21 @@ function renderSummary(){
         return tg === "mesos" ? cMph + cMk + cKo + cEh : tg === "exp" ? cE + cKo + cEh + cMph : cEh + cKo + cE + cMph; })()}
       <span class="ttstat" title="Damage after this monster's ${RR.type === 'magic' ? 'magic' : 'physical'} defense"><b>${RR.type === 'magic' ? 'M' : 'P'}.DEF ${e.dmg.def || 0}</b><small>${e.dmg.def ? '−' + Math.round((1 - e.dmg.defF) * 100) + '% dmg' : 'no defense'}</small></span>
       <button class="blbtn" data-bl="${esc(e.id)}" title="Don't suggest ${esc(e.name)} any more (undo in Settings)">✕</button></div>`;
-  const trCtrls = `    <span class="kmlbl">Damage range:</span><div class="seg kmode" title="Which part of your damage range to use for hits to kill">${[["low","Lowest hit"],["avg","Average hit"],["high","Highest hit"]].map(([k,l]) => `<button data-kmode="${k}" class="${km===k?'on':''}">${l}</button>`).join("")}</div>
-    <span class="kmlbl">Hits to kill:</span><div class="seg kmode" title="Only suggest monsters you kill in this many hits">${[[0,"Any"],[1,"1 hit"],[2,"2 hits"],[3,"3+ hits"]].map(([k,l]) => `<button data-hk="${k}" class="${(S.hitsKill||0)===k?'on':''}">${l}</button>`).join("")}</div>
-    <span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${[["exph","EXP / Hit"],["exp","EXP / Mob"],["mesos","Mesos"]].map(([k,l]) => `<button data-tgoal="${k}" data-tip="${esc(k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : TIP_MESOS)}" class="${tg===k?'on':''}">${l}</button>`).join("")}</div>${(S.blacklist || []).length ? `<button type="button" class="blreset" data-blreset="1" data-tip="${esc(`Show the ${(S.blacklist || []).length} monster${(S.blacklist || []).length > 1 ? 's' : ''} you hid with ✕ again`)}" aria-label="Show hidden monsters again">↺<small>${(S.blacklist || []).length}</small></button>` : ''}`;
+  const mkCtrls = (P, km, hk, tg, G) => `    <span class="kmlbl">Damage range:</span><div class="seg kmode" title="Which part of your damage range to use for hits to kill">${[["low","Lowest hit"],["avg","Average hit"],["high","Highest hit"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}">${l}</button>`).join("")}</div>
+    <span class="kmlbl">Hits to kill:</span><div class="seg kmode" title="Only suggest monsters you kill in this many hits">${[[0,"Any"],[1,"1 hit"],[2,"2 hits"],[3,"3+ hits"]].map(([k,l]) => `<button data-${P}hk="${k}" class="${hk===k?'on':''}">${l}</button>`).join("")}</div>
+    <span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${G.map(([k,l]) => `<button data-${P}tgoal="${k}" data-tip="${esc(k === "level" ? "<b>Level</b><br>Highest level first: the strongest weak monster you can take on." : k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : TIP_MESOS)}" class="${tg===k?'on':''}">${l}</button>`).join("")}</div>${(S.blacklist || []).length ? `<button type="button" class="blreset" data-blreset="1" data-tip="${esc(`Show the ${(S.blacklist || []).length} monster${(S.blacklist || []).length > 1 ? 's' : ''} you hid with ✕ again`)}" aria-label="Show hidden monsters again">↺<small>${(S.blacklist || []).length}</small></button>` : ''}`;
+  const trCtrls = mkCtrls("", km, hk, tg, [["exph","EXP / Hit"],["exp","EXP / Mob"],["mesos","Mesos"]]);
   const tc = S.topList !== "train";   // closed by default; opens from the "Best EXP per hit" tile
   if (S.topList === "acc" || S.topList === "weak"){   // the other two tiles: a simple top 5 about their own subject
     const isAcc = S.topList === "acc";
     let list;
     if (isAcc) list = all.filter(e => e.raw < 1 && !e.isPQ).sort((a,b) => a.missing - b.missing || b.level - a.level).slice(0, 5);
     else {   // weak monsters: the same rows and options as "Best EXP per hit", still ranked highest level first
-      list = weakPool.filter(e => !bl.has(e.id) && Number.isFinite(kof(e)));
-      list.forEach(e => { e._ko = kof(e); e._low = e.level < S.level - 15; const mz = mobMesos(e), pl = trainPlan(e); e._mz = mz; e._mph = mz.avg * killsPerHour(e, e._ko, pl); });
-      list = list.filter(hkOk).slice(0, 5);
+      list = weakSorted.slice(0, 5);
+      list.forEach(e => { const w = wInfo.get(e); e._ko = w.ko; e._low = e.level < S.level - 15; e._mz = w.mz; e._mph = w.mph; });
+      km = wkm; hk = whk; tg = wtg === "level" ? "exph" : wtg;   // the rows show this list's own choices
       $("topTrain").style.display = "";
-      $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button><b data-ttfold="weak" style="cursor:pointer">${weakLbl.replace(' · highest you hit', ' — highest you hit')}</b>${trCtrls}</div>
+      $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button><b data-ttfold="weak" style="cursor:pointer">${weakLbl}</b>${mkCtrls("wk", wkm, whk, wtg, [["level","Level"],["exph","EXP / Hit"],["exp","EXP / Mob"],["mesos","Mesos"]])}</div>
         ${list.length ? `<div class="ttlist">${list.map(trRow).join("")}</div>` : `<div class="note" style="padding:10px">${hk ? `No weak monster you kill in ${hk}${hk>=3?'+':''} hit${hk>1?'s':''} (try another hits-to-kill option).` : 'No weak monster you can hit yet.'}</div>`}`;
       return;
     }
@@ -9966,7 +9982,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796917823";
+const BUILD_VER = "1796918100";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
