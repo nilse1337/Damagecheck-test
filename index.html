@@ -2588,6 +2588,7 @@ const RAW = [
 ["m63", "Sporewood", 59, 32, "Forgotten Hollow", 2, "FHp", 4834, 20, 10, 201],
 ["m50", "Red Drake", 60, 35, "Victoria Island", 0, "fI", 5184, 15, 15, 211],
 ["m700003", "Rotten Mushmom", 60, 39, "Forgotten Hollow", 3, "FHp", 86400, 20, 10, 844],
+["m800035", "Darkwood (FHPQ)", 50, 25, "Forgotten Hollow", 5, "Fl", 50570, 20, 20, 5320],
 ["m51", "Wild Kargo", 62, 36, "Victoria Island", 0, "", 5057, 30, 0, 231],
 ["m68", "Officer Skeleton", 63, 37, "Victoria Island", 2, "H", 5976, 15, 15, 242],
 ["m52", "Tauromacis", 70, 41, "Victoria Island", 0, "Il", 9328, 25, 5, 337],
@@ -9866,7 +9867,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796908918";
+const BUILD_VER = "1796908956";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
