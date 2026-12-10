@@ -1347,6 +1347,25 @@ html body.st7 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in
 .qslot .qico{font-size:22px;line-height:1.1}.qslot b{font-size:12.5px;letter-spacing:.02em}.qslot small{font-size:11px;color:var(--muted);line-height:1.35}
 .qslot .qpick{position:absolute;bottom:6px;left:0;right:0;font-size:10.5px;color:var(--dim);text-decoration:underline;cursor:pointer}
 @media (max-width:700px){.qgrid{grid-template-columns:1fr}}
+/* new scan on a computer: a bigger window with three big, clear choices */
+@media (min-width:901px){#impModal .panel.wide{width:min(1120px,100%)}}
+#impLive.scopts{display:grid!important;grid-template-columns:repeat(3,1fr);gap:14px;padding:14px!important;align-items:stretch}
+.scopt{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:22px 16px 16px;border:1px solid var(--line2);border-radius:14px;background:var(--panel)}
+.scopt .scbig{font-size:38px;line-height:1}
+.scopt > b{font-size:19px;font-weight:800;color:var(--text);letter-spacing:.01em}
+.scopt > small{font-size:13px;color:var(--muted);line-height:1.45;flex:1}
+.scopt .btn{margin:6px 0 0!important;min-width:150px;justify-content:center;font-size:14px;padding:9px 16px}
+.scopt.main{border:2px solid var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent)}
+.scopt.beta{border:1px dashed rgba(56,189,248,.65);background:repeating-linear-gradient(135deg,rgba(56,189,248,.07) 0 10px,rgba(56,189,248,.02) 10px 20px)}
+.scopt.beta .btn{background:rgba(56,189,248,.16)!important;border-color:rgba(56,189,248,.55)!important}
+.scopt .remtag{position:absolute;top:-10px;left:50%;transform:translateX(-50%);padding:1px 9px;border-radius:999px;background:#38bdf8;color:#04202e;font:800 10.5px/1.6 system-ui;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.scopt .remwarn{color:#7dd3fc;font-weight:800}
+.scopt.paste{cursor:pointer}.scopt.paste:hover{border-color:var(--accent)}
+.scopt kbd,.qopt kbd{display:inline-block;padding:0 5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;font:700 11px/1.5 system-ui;background:var(--panel2);color:var(--text)}
+#impLive.qview .qopt{margin-top:0;padding-top:0;border-top:0}
+#impLive.qview .qslot{min-height:160px;justify-content:center}#impLive.qview .qslot .qico{font-size:32px}#impLive.qview .qslot b{font-size:15px}#impLive.qview .qslot small{font-size:12px}
+.qhead .sctxt b{font-size:18px}.qhead .qback{margin:0!important;flex:none}
+@media (max-width:1000px) and (min-width:901px){#impLive.scopts{grid-template-columns:1fr}}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -5186,15 +5205,15 @@ function qslotsHtml(){
   const box = (k, ico, name, hint) => { const st = q[k] || {}, cls = st.st === "ok" ? "ok" : st.st === "bad" ? "bad" : st.st === "busy" ? "busy" : "";
     return `<div class="qslot ${cls} ${q.sel === k ? "sel" : ""}" data-qslot="${k}" tabindex="0"><span class="qico">${st.st === "ok" ? "✓" : st.st === "busy" ? "⏳" : ico}</span><b>${name}</b>
       <small>${st.txt || hint}</small><label class="qpick" title="Choose a file instead">or pick a file<input type="file" accept="image/*" ${k === "gear" ? "multiple" : ""} hidden data-qfile="${k}"></label></div>`; };
-  return `<div class="qopt"><div class="qhead"><span class="scico">🖼</span><span class="sctxt"><b>Paste Screenshots</b><small>Click a box, then paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Tip: take the screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> — it goes straight to your clipboard. A box turns green once it's read.</small></span></div>
+  return `<div class="qopt"><div class="qhead"><button class="btn small qback" data-qback="1" title="Back to the choices">◂ Back</button><span class="scico">🖼</span><span class="sctxt"><b>Paste Screenshots</b><small>Click a box, then paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Tip: take the screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> — it goes straight to your clipboard. A box turns green once it's read.</small></span></div>
     <div class="qgrid">${box("stat", "📊", "1 · CHARACTER STAT", "With DETAIL ▸ open")}${box("cinfo", "🧍", "2 · CHARACTER INFO", "Optional — your picture, job and fame")}${box("gear", "🛡", "3 · Item tooltips", q.gear.n ? `${q.gear.n} item${q.gear.n > 1 ? "s" : ""} added — paste more` : "Optional — paste them one by one")}</div></div>`;
 }
-function qActive(){ const m = $("impModal"); return !!(m && m.classList.contains("open") && document.querySelector("#impLive .qopt")); }
+function qActive(){ const m = $("impModal"); return !!(m && m.classList.contains("open") && document.querySelector("#impLive .qopt, #impLive.scopts")); }
 function qTarget(){ const q = qState(); return q.sel || (q.stat.st !== "ok" ? "stat" : q.cinfo.st !== "ok" ? "cinfo" : "gear"); }
 function qImg(file){ return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = rej; im.src = u; }); }
 async function qPaste(kind, files){
   const q = qState(); files = [...files].filter(f => f && f.type && f.type.startsWith("image/")); if (!files.length) return;
-  kind = kind || qTarget(); q[kind] = Object.assign(q[kind] || {}, {st:"busy", txt:"Reading…"}); renderLive();
+  IMPW.qview = true; kind = kind || qTarget(); q[kind] = Object.assign(q[kind] || {}, {st:"busy", txt:"Reading…"}); renderLive();
   try {
     if (kind === "stat"){
       impLast = {}; const im = await qImg(files[0]); statFromImage(im, im.naturalWidth, im.naturalHeight);
@@ -5218,6 +5237,8 @@ async function qPaste(kind, files){
   renderLive();
 }
 document.addEventListener("click", ev => {
+  if (ev.target.closest("[data-qopen]")){ IMPW.qview = true; renderLive(); return; }
+  if (ev.target.closest("[data-qback]")){ IMPW.qview = false; const q = qState(); q.sel = null; renderLive(); return; }
   if (ev.target.closest("label.qpick")) return;
   const b = ev.target.closest("[data-qslot]"); if (!b) return; const q = qState(); q.sel = q.sel === b.dataset.qslot ? null : b.dataset.qslot; renderLive();
 });
@@ -5247,9 +5268,14 @@ function renderImp(){
   if (!live && (IMPW.only || IMPW.step === "stat" || IMPW.step === "check")){   // plain screenshot import (with the option to share the screen)
     im.className = "implive"; im.style.display = "";
     const phone = matchMedia("(max-width:900px)").matches;
-    im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`
-      + (shotFull && !IMPW.only && typeof openRemote === "function" ? `<div class="remopt"><span class="remtag">🧪 Bèta · in testing</span><span class="scico">📱</span><span class="sctxt"><b>Phone scan</b><small>Use your phone's camera and check the result there — it comes back to this computer. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value.</small></span><button class="btn small" data-remotescan="1">Try it</button></div>` : "")
-      + (shotFull && !IMPW.only && !phone ? qslotsHtml() : "");
+    const opts = shotFull && !IMPW.only && !phone;   // a new scan on a computer: three big choices, or the paste-screenshot boxes
+    if (opts && IMPW.qview){ im.className = "implive qview"; im.innerHTML = qslotsHtml(); }
+    else if (opts){ im.className = "implive scopts";
+      im.innerHTML = `<div class="scopt main"><span class="scbig">🖥</span><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small><button class="btn go" data-livestat="1">Share screen</button></div>`
+        + (typeof openRemote === "function" ? `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value.</small><button class="btn" data-remotescan="1">Try it</button></div>` : "")
+        + `<div class="scopt paste" data-qopen="1"><span class="scbig">🖼</span><b>Paste Screenshots</b><small>Paste your stat window, character info and item tooltips with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</small><button class="btn" data-qopen="1">Open</button></div>`;
+    }
+    else im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`;
     ["impIntro","drop"].forEach(i => show(i, !phone && !(shotFull && !IMPW.only))); show("impApply", !shotFull); show("impNext", shotFull);
     ["impSumStat","impSumGear","impGear","impBuild","impSumBuild","impDone"].forEach(i => set(i, ""));
     set("impSteps", shotFull ? `<span class="cur">1 · Stats</span><span>2 · Character</span><span>3 · Equipment</span><span>4 · Build</span><span>5 · All set</span>` : "");
@@ -9530,7 +9556,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796863265";
+const BUILD_VER = "1796863591";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9688,7 +9714,7 @@ function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch
  window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
 var NEWSCAN_NOTOUR = false, FROM_WELCOME = false;
 $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false; try { if (histDirty()){ histSnapshot("Saved before a new scan"); toast(`💾 ${S.charName || "Your character"} saved to your history`); } } catch(e){} $("resetNew").onclick(); };
-$("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.only = null; IMPW.step = "stat"; IMPW.live = false; IMPW.slots = {}; IMPW.q = null; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
+$("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.only = null; IMPW.step = "stat"; IMPW.live = false; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
 
@@ -9808,6 +9834,14 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ma
   const n = box.querySelectorAll(".imx").length; b.textContent = MAPS_OPEN ? "Show fewer" : `+${n} more map${n > 1 ? "s" : ""}`; fitWkbg(); });
 WIDE.addEventListener ? WIDE.addEventListener("change", () => renderAll()) : WIDE.addListener(() => renderAll());
 document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) m.classList.remove("open"); }));
+/* clicking anywhere outside the window closes it — also when something else (a tour layer, a background layer) sits over the dark backdrop.
+   Checked in the capture phase, before a click can re-draw the window, and only when the press also started outside */
+{ let downOut = false;
+  const outside = e => { const m = [...document.querySelectorAll(".modal.open")].pop(); if (!m || document.documentElement.classList.contains("camopen")) return null;
+    const p = m.querySelector(".panel"); if (!p || p.contains(e.target)) return null;
+    if (e.target.closest && e.target.closest(".gcresume,.gcam,.mpcrop,.gcadd,.dbgstyle,#toast,.ftip,.modal:not(#" + m.id + ")")) return null; return m; };
+  document.addEventListener("pointerdown", e => { downOut = !!outside(e); }, true);
+  document.addEventListener("click", e => { const m = outside(e); if (m && downOut){ m.classList.remove("open"); downOut = false; } }, true); }
 document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (document.querySelector(".modal.open")) document.querySelectorAll(".modal.open").forEach(m => m.classList.remove("open")); else setDrawer(false); } });
 /* "Save current character" / "Save new character" appears in Your character whenever something changed */
 let SAVE_DISMISS = null;
