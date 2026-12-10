@@ -9966,7 +9966,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796917762";
+const BUILD_VER = "1796917823";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -11256,7 +11256,7 @@ html body.st9 #summary .tile.tile .tmore.tmore:hover,html body.st9 #summary .til
 /* top bar: the same font in every style; the two big action buttons always use the Christmas style's rounded font */
 html body header .nav a,html body header .btn,html body header .worldsel button,html body header .seg button,html body header .lbl{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif!important;font-weight:800!important;letter-spacing:0!important}
 html body header .btn.newscan,html body header .btn.resetbtn{font-family:Fredoka,Nunito,system-ui,sans-serif!important;font-weight:700!important;letter-spacing:.01em!important}
-html body header .btn.newscan,html body header .btn.resetbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1}
+html body header .btn.newscan,html body header .btn.resetbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1;color:#fff!important;text-shadow:0 1px 0 rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.45)!important}
 html body header .btn.newscan .lbltxt,html body header .btn.resetbtn .lbltxt{line-height:1;display:block}
 </style>
 </body>
