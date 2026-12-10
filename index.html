@@ -9736,7 +9736,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796870484";
+const BUILD_VER = "1796871385";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10969,6 +10969,12 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
   -webkit-mask:linear-gradient(90deg,transparent 0,#000 110px,#000 calc(100% - 110px),transparent 100%);mask:linear-gradient(90deg,transparent 0,#000 110px,#000 calc(100% - 110px),transparent 100%);
   padding-left:calc(134px + var(--fpl,0px))!important;padding-right:134px!important;background:color-mix(in srgb,var(--bg) 98%,transparent)!important}}
 @media (min-width:901px) and (max-width:1500px){body > .sitefoot{--fpl:111px}}
+/* Most useful upgrades: only the title makes room for the tab; the choices use the full width, side by side */
+.colhead.uhead:has(.gpswap) > div:first-child{padding-right:0!important;min-width:0}
+.colhead.uhead:has(.gpswap) > div:first-child > h3,.colhead.uhead:has(.gpswap) > div:first-child > .note{padding-right:340px}
+.uhead .utool{flex-direction:row!important;flex-wrap:wrap;align-items:center!important;gap:10px 22px!important;margin-top:14px}
+.uhead .utool .uopt{flex:0 0 auto}
+@media (max-width:900px){.colhead.uhead:has(.gpswap) > div:first-child > h3,.colhead.uhead:has(.gpswap) > div:first-child > .note{padding-right:0}}
 </style>
 </body>
 </html>
