@@ -1370,7 +1370,9 @@ html body.st7 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in
 html.modalopen,html.modalopen body{overflow:hidden!important}
 .modal{overscroll-behavior:contain}
 #impLive.gearopts{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:14px;padding:14px!important;align-items:stretch}
-#impLive.gearopts .gearbox{min-height:130px;justify-content:center;padding:16px 14px;cursor:default}
+#impLive.gearopts .gearbox{min-height:130px;justify-content:center;padding:16px 14px;cursor:pointer}
+#impLive.gearopts .gearbox:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--panel))}
+#impLive.gearopts .gearbox.ok:hover{border-color:#2fbf71;background:rgba(47,191,113,.14)}
 #impLive.gearopts .gearbox b{font-size:17px}#impLive.gearopts .gearbox small{font-size:12.5px}#impLive.gearopts .gearbox .qico{font-size:30px}
 #impLive.gearopts .gearbox kbd{display:inline-block;padding:0 5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;font:700 11px/1.5 system-ui;background:var(--panel2);color:var(--text)}
 .scopts.small{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
@@ -5250,7 +5252,7 @@ document.addEventListener("change", e => {
         out.push(await new Promise(res => cc.toBlob(b => res(new File([b], f.name || "photo.png", {type:"image/png"})), "image/png"))); }
       else { const cc = c || im; statFromImage(cc, cc.width || cc.naturalWidth, cc.height || cc.naturalHeight); return; }
     }
-    if (kind === "gear" && out.length) handleGearFiles(out, null);
+    if (kind === "gear" && out.length) handleGearFiles(out, null).then(rs => { if ((rs || []).some(r => r && r.ok) && IMPW.step === "gear") gearFlash(); });
   })();
 });
 /* ---------- third way in: paste screenshots into boxes (Ctrl+V) — each box turns green once it's been read ---------- */
@@ -5268,6 +5270,7 @@ function statWarn(on){
   wrap.appendChild(w);
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-swclose]")) statWarn(false); });
+document.addEventListener("click", ev => { const g = ev.target.closest("[data-gpick]"); if (!g || ev.target.closest("input")) return; const i = g.querySelector("input[type=file]"); if (i) i.click(); });
 function gearFlash(){ const q = qState(); q.gflash = Date.now(); renderLive(); setTimeout(() => { try { renderLive(); } catch(e){} }, 1700); }
 function qState(){ return IMPW.q || (IMPW.q = {sel:null, stat:{}, cinfo:{}, gear:{n:0}}); }
 function qslotsHtml(){
@@ -5379,8 +5382,8 @@ function renderImp(){
     im.className = "implive";
     if (phone) set("impLive", phoneShot("gear"));
     else { im.className = "implive gearopts"; const q = qState(), n = Object.values(S.gear || {}).filter(Boolean).length, flash = q.gflash && Date.now() - q.gflash < 1600;
-      set("impLive", `<div class="gearpaste qslot gearbox ${flash ? "ok" : ""}" tabindex="0"><span class="qico">${flash ? "✓" : "🛡"}</span><b>${flash ? "Item added!" : "Paste your item tooltips here"}</b>
-          <small>Hover an item in MapleStory, take a screenshot (<kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) and paste it with <kbd>Ctrl</kbd>+<kbd>V</kbd> — one by one, as many as you like.</small>
+      set("impLive", `<div class="gearpaste qslot gearbox ${flash ? "ok" : ""}" tabindex="0" data-gpick="1" title="Paste with Ctrl+V — or click to pick screenshots"><input type="file" accept="image/*" multiple hidden data-mphoto="gear"><span class="qico">${flash ? "✓" : "🛡"}</span><b>${flash ? "Item added!" : "Paste your item tooltips here"}</b>
+          <small>Hover an item in MapleStory, take a screenshot (<kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) and paste it with <kbd>Ctrl</kbd>+<kbd>V</kbd> — one by one, as many as you like. Or click here to pick files.</small>
           ${n ? `<span class="gpcount">${n} item${n === 1 ? "" : "s"} in your gear so far</span>` : ""}</div>
         <div class="otheropts"><h5>Other scan options</h5>
           <div class="oorow"><span class="ooico">🖼</span><span class="sctxt"><b>Pick files</b><small>One or more tooltip screenshots at once.</small></span><label class="btn small">Select files<input type="file" accept="image/*" multiple hidden data-mphoto="gear"></label></div>
@@ -9649,7 +9652,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796864772";
+const BUILD_VER = "1796864844";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
