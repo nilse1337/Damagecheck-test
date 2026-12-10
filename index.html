@@ -7116,19 +7116,24 @@ function tabCut(btn){
   const f = n => Math.round(n * 100) / 100, pl = pts => pts.map(([x, y]) => f(x) + " " + f(y)).join(" L");
   const up = off(-g / 2), lo = off(g / 2), yU = c1 - g / 2, yL = c1 + g / 2;
   // the see-through gap; its lower side rounds down into the right edge like a window corner
-  const gap = `M${pl(up)} L${W} ${yU} L${W} ${yL + r} A${r} ${r} 0 0 0 ${W - r} ${yL} L${pl(lo.slice().reverse())} Z`;
-  const svgUrl = inner => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'>${inner}</svg>`)}")`;
-  P.style.setProperty("--gapmask", `${svgUrl(`<path d='${gap}' fill='#000'/>`)} right 0 top -4px/${W}px ${H}px no-repeat, linear-gradient(#000 0 0)`);
+  const gap = `M${pl(up)} L${W + 4} ${yU} L${W + 4} ${yL + r} L${W} ${yL + r} A${r} ${r} 0 0 0 ${W - r} ${yL} L${pl(lo.slice().reverse())} Z`;   // runs 4px past the right edge, so no hairline of the side border stays
+  const svgUrl = inner => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${W + 4}' height='${H}'>${inner}</svg>`)}")`;
+  P.style.setProperty("--gapmask", `${svgUrl(`<path d='${gap}' fill='#000'/>`)} right -4px top -4px/${W + 4}px ${H}px no-repeat, linear-gradient(#000 0 0)`);
   // the edges: the window's top edge bends down along the gap (its own colour and thickness) and rounds into the right edge, tapering
   // to the side border like a real corner; the tab gets a thin edge in the side colour
-  const win = off(g / 2 + tw / 2), tab = off(-g / 2 - sw / 2);
-  const corner = `M${L + CW} ${yL} L${W - r} ${yL} A${r} ${r} 0 0 1 ${W} ${yL + r} L${W} ${yL + r + 3} L${W - sw} ${yL + r + 3} L${W - sw} ${yL + r} A${r - sw} ${r - tw} 0 0 0 ${W - r} ${yL + tw} L${L + CW} ${yL + tw} Z`;
+  // both edges are thin. The window's edge leaves its (maybe thicker) top border and tapers to the thin side width while the colour
+  // turns from the top colour to the side colour; at the right it rounds into the side border
+  const ease = t => { const k = Math.min(1, t / 0.45); return k * k * (3 - 2 * k); };
+  const offW = () => { const pts = []; for (let i = 0; i <= 48; i++){ const t = i / 48, [x, y] = B(t), [tx, ty] = D(t), k = g / 2 + tw + (sw - tw) * ease(t); pts.push([x - ty * k, y + tx * k]); } return pts; };
+  const inner = offW(), tab = off(-g / 2 - sw / 2);
+  const winShape = `M${pl(lo)} L${W - r} ${yL} A${r} ${r} 0 0 1 ${W} ${yL + r} L${W} ${yL + r + 3} L${W - sw} ${yL + r + 3} L${W - sw} ${yL + r} A${r - sw} ${r - sw} 0 0 0 ${W - r} ${yL + sw} L${pl(inner.slice().reverse())} Z`;
   let ov = P.querySelector(":scope > svg.tabcut"); if (!ov){ ov = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ov.setAttribute("class", "tabcut"); P.appendChild(ov); }
   ov.setAttribute("width", W); ov.setAttribute("height", H); ov.setAttribute("viewBox", `0 0 ${W} ${H}`);
   ov.style.cssText = `position:absolute;top:${-tw - 4}px;right:${-sw}px;pointer-events:none;z-index:3;overflow:visible`;
-  ov.innerHTML = `<defs><clipPath id="tcClip${P.id}"><rect x="0" y="4" width="${W}" height="${H}"/></clipPath></defs>
-    <g clip-path="url(#tcClip${P.id})"><path d="M0 ${4 + tw / 2} L${pl(win)} L${L + CW + 0.5} ${yL + tw / 2}" fill="none" stroke="${tc}" stroke-width="${tw}"/>
-    <path d="${corner}" fill="${tc}"/>
+  const id = "tc" + P.id;
+  ov.innerHTML = `<defs><clipPath id="${id}c"><rect x="0" y="4" width="${W}" height="${H}"/></clipPath>
+      <linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${L}" y1="0" x2="${L + CW * 0.55}" y2="0"><stop offset="0" stop-color="${tc}"/><stop offset="1" stop-color="${sc}"/></linearGradient></defs>
+    <g clip-path="url(#${id}c)"><path d="${winShape}" fill="url(#${id}g)"/>
     <path d="M${pl(tab)} L${W} ${yU - sw / 2}" fill="none" stroke="${sc}" stroke-width="${sw}"/></g>`;
   btn.style.setProperty("--tew", tw); btn.style.setProperty("--sew", sw);
 }
@@ -9763,7 +9768,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796871755";
+const BUILD_VER = "1796872112";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
