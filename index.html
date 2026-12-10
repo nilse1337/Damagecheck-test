@@ -1369,6 +1369,26 @@ html body.st7 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in
 @media (max-width:1000px) and (min-width:901px){#impLive.scopts{grid-template-columns:1fr}}
 html.modalopen,html.modalopen body{overflow:hidden!important}
 .modal{overscroll-behavior:contain}
+#impLive.gearopts{display:block!important;padding:14px!important}
+#impLive.gearopts .gearbox{min-height:130px;justify-content:center;padding:16px 14px;cursor:default}
+#impLive.gearopts .gearbox b{font-size:17px}#impLive.gearopts .gearbox small{font-size:12.5px}#impLive.gearopts .gearbox .qico{font-size:30px}
+#impLive.gearopts .gearbox kbd{display:inline-block;padding:0 5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;font:700 11px/1.5 system-ui;background:var(--panel2);color:var(--text)}
+.scopts.small{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.scopts.small .scopt{padding:18px 12px 12px}.scopts.small .scopt .scbig{font-size:28px}.scopts.small .scopt > b{font-size:16px}.scopts.small .scopt > small{font-size:12px}
+.scopts.small label.btn{margin:6px 0 0!important;min-width:150px;justify-content:center;cursor:pointer}
+.swrap{position:relative}.swrap:has(.statwarn){min-height:430px}
+.statwarn{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;text-align:center;border-radius:8px;background:rgba(14,10,18,.97);border:2px solid #f59e0b;color:var(--text);overflow:auto}
+.statwarn > b{color:#fbbf24;font-size:15px}
+.statwarn ol{margin:0;padding-left:18px;text-align:left;font-size:12px;line-height:1.5;color:var(--muted);max-width:330px}.statwarn ol b{color:var(--text)}
+.statwarn kbd{display:inline-block;padding:0 4px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;font:700 10.5px/1.4 system-ui;background:var(--panel2);color:var(--text)}
+.swmock{padding:14px 10px 6px}
+.swsel{position:relative;display:flex;gap:3px;padding:6px;border:2px dashed #fbbf24;border-radius:4px}
+.swcut{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:0 6px;border-radius:999px;background:#fbbf24;color:#1b1203;font:800 9.5px/1.6 system-ui;white-space:nowrap}
+.swl,.swr{display:flex;flex-direction:column;gap:3px;padding:4px;border-radius:3px;background:#e9edf3;border:1px solid #6f8fb3}
+.swl{width:86px}.swr{width:70px;justify-content:center}
+.swt{font:800 7px/1 sans-serif;color:#223;padding:2px 0 3px;text-align:left}
+.swl i,.swr i{display:block;height:5px;border-radius:2px}.swl i.p{background:#c9578a;width:60%}.swl i.g{background:#9cc23c;width:60%}.swr i.b{background:#5f87c9;width:55%}
+.swdet{align-self:flex-end;margin-top:2px;padding:1px 4px;border-radius:3px;background:#b8d33a;color:#223;font:800 7px/1.3 sans-serif;box-shadow:0 0 0 2px #fbbf24}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -5216,6 +5236,20 @@ document.addEventListener("change", e => {
   })();
 });
 /* ---------- third way in: paste screenshots into boxes (Ctrl+V) — each box turns green once it's been read ---------- */
+/* the stat window couldn't be read: a warning over the picture, with a small drawing of how to take the screenshot */
+function statWarn(on){
+  const cv = $("impCanvas"); if (!cv) return; const wrap = cv.parentElement; let w = wrap.querySelector(".statwarn");
+  if (!on){ if (w) w.remove(); return; } if (w) return;
+  wrap.classList.add("swrap"); w = document.createElement("div"); w.className = "statwarn";
+  w.innerHTML = `<b>⚠ Couldn't read your stat window</b>
+    <div class="swmock" aria-hidden="true"><div class="swsel"><span class="swcut">✂ Windows+Shift+S</span>
+      <div class="swl"><div class="swt">CHARACTER STAT</div><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="g"></i><i class="g"></i><i class="g"></i><div class="swdet">DETAIL ▸</div></div>
+      <div class="swr"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div></div></div>
+    <ol><li>Open <b>CHARACTER STAT</b> and click <b>DETAIL ▸</b> so both halves show.</li><li>Press <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> and drag around the <b>whole</b> window, both halves.</li><li>Paste it with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Nothing over the window, and the game at its normal size.</li></ol>
+    <button class="btn small" type="button" data-swclose="1">Got it</button>`;
+  wrap.appendChild(w);
+}
+document.addEventListener("click", ev => { if (ev.target.closest("[data-swclose]")) statWarn(false); });
 function qState(){ return IMPW.q || (IMPW.q = {sel:null, stat:{}, cinfo:{}, gear:{n:0}}); }
 function qslotsHtml(){
   const q = qState();
@@ -5245,6 +5279,7 @@ async function qPaste(kind, files){
       const t0 = Date.now(); let n = 0;   // the photo route reads a little later: wait for it
       while (Date.now() - t0 < 9000){ n = IMP_FIELDS.filter(([k]) => impLast[k] !== undefined).length; if (n >= 8) break; await new Promise(r => setTimeout(r, 300)); }
       const v = impLast, J = JOBS[($("impCls") || {}).value];
+      statWarn(n < 8);
       q.stat = n >= 8 ? {st:"ok", txt:`Read ${n} values${v.level ? " · Lv " + v.level : ""}${J ? " · " + esc(J.label) : ""} — check them below`} : {st:"bad", txt:"Couldn't read the stat window — is DETAIL ▸ open and the whole window in the picture?"};
       if (n >= 8 && q.sel === "stat") q.sel = null;
       if (n >= 8){ const nm = (($("impName") || {}).value || "").trim(); q.cr = {st:"busy"};
@@ -5254,6 +5289,8 @@ async function qPaste(kind, files){
       let found = false; for (const deg of [0, 180, 90, 270]){ const f = photoCharInfoFind(turnCanvas(c, deg)); if (f && f.lx){ found = true; break; } }
       if (found){ q.cinfoC = c; q.cinfoUsed = false; q.cinfo = {st:"ok", txt:"Found the window — it's read after your stats"}; if (q.sel === "cinfo") q.sel = null; }
       else q.cinfo = {st:"bad", txt:"No CHARACTER INFO window found — keep the whole window (pink LEVEL / JOB / FAME labels) in view"};
+    } else if (q.stat.st === "ok" && $("impNext") && $("impNext").offsetParent){   // stats are in: straight on to the equipment page, the item comes along
+      q.pendingGear = files; q.gear = {n:0}; q.sel = null; $("impNext").click(); return;
     } else {
       const rs = await handleGearFiles(files, null) || [];   // an item replacing one you already had counts too
       const got = rs.filter(r => r && r.ok && !r.stat), add = got.length;
@@ -5318,10 +5355,18 @@ function renderImp(){
   show("impResult", st === "check");
   im.className = ""; im.style.display = st === "stat" || st === "check" || st === "cinfo" || st === "cinfocheck" || (shotFull && st === "gear") ? "" : "none";
   if (shotFull && st === "gear"){   // equipment from photos / screenshots of the item tooltips (or switch to sharing the screen)
+    { const q = qState(); if (q.pendingGear && q.pendingGear.length){ const fs = q.pendingGear; q.pendingGear = null; setTimeout(() => handleGearFiles(fs, null).then(rs => { if ((rs || []).some(r => r && r.ok)) q.gstep = true; renderLive(); }), 30); } }
     const phone = matchMedia("(max-width:900px)").matches;
     im.className = "implive";
-    set("impLive", phone ? phoneShot("gear") : `<span class="scico">🛡</span><span class="sctxt"><b>Add your items</b><small>Hover an item in MapleStory, take a screenshot and paste it here (Ctrl+V) — or pick several tooltip screenshots at once. Sharing your Maple screen is faster: then you just hover.</small></span>
-      <label class="btn small">🖼 Pick screenshots<input type="file" accept="image/*" multiple hidden data-mphoto="gear"></label><button class="btn small go" data-liveupdgear="1">Share Maple screen</button>`);
+    if (phone) set("impLive", phoneShot("gear"));
+    else { im.className = "implive gearopts"; const q = qState(), n = Object.values(S.gear || {}).filter(Boolean).length;
+      set("impLive", `<div class="qslot gearbox ${q.gstep ? "ok" : ""}" tabindex="0"><span class="qico">${q.gstep ? "✓" : "🛡"}</span><b>Paste your item tooltips here</b>
+          <small>${q.gstep ? `${n} item${n === 1 ? "" : "s"} in your gear — paste the next one` : `Hover an item in MapleStory, take a screenshot (<kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) and paste it with <kbd>Ctrl</kbd>+<kbd>V</kbd> — one by one`}</small></div>
+        <div class="scopts small">
+          <div class="scopt"><span class="scbig">🖼</span><b>Pick files</b><small>Choose one or more tooltip screenshots at once.</small><label class="btn">Select files<input type="file" accept="image/*" multiple hidden data-mphoto="gear"></label></div>
+          <div class="scopt"><span class="scbig">🖥</span><b>Share MapleStory screen</b><small>Want to try this option anyway? Then you just hover your items — they're read one by one.</small><button class="btn go" data-liveupdgear="1">Share screen</button></div>
+          ${typeof openRemote === "function" ? `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value — and please be patient if you decide to use this.</small><button class="btn" data-remotescan="1">Try it</button></div>` : ""}
+        </div>`); }
   }
   if (st === "cinfo") set("impLive", `<div class="impbig"><div style="flex:1"><h4>👉 Now open your CHARACTER INFO window</h4>
       <ol><li>In MapleStory, <b>double-click your character</b> (or press the character info key).</li><li>Keep the CHARACTER INFO window in view — your level, job and fame are checked and a picture of your character is cut out.</li></ol>
@@ -9584,7 +9629,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796864022";
+const BUILD_VER = "1796864381";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -9961,7 +10006,7 @@ document.addEventListener("paste", e => {
   if (typeof qActive === "function" && qActive()){ qPaste(null, items.map(i => i.getAsFile())); return; }   // the screenshot boxes of a new scan
   if ($("impModal").classList.contains("open") && !IMPW.only && !(IMPW.live && LIVE.stream) && IMPW.step === "cinfo"){ const f = items[0].getAsFile(), u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); handleCinfoPhoto(shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200)); }; im.src = u; return; }
   if ($("impModal").classList.contains("open") && !(IMPW.step === "gear" && !IMPW.only && !(IMPW.live && LIVE.stream))){ loadImage(items[0].getAsFile()); return; }
-  if ($("impModal").classList.contains("open")){ handleGearFiles(items.map(i => i.getAsFile()), null); return; }   // equipment step of a screenshot scan: the tooltip goes into the gear
+  if ($("impModal").classList.contains("open")){ handleGearFiles(items.map(i => i.getAsFile()), null).then(rs => { if ((rs || []).some(r => r && r.ok) && IMPW.q){ IMPW.q.gstep = true; renderLive(); } }); return; }   // equipment step of a screenshot scan: the tooltip goes into the gear
   handleGearFiles(items.map(i => i.getAsFile()), null).then(() => {
     const m = $("gearMsg").textContent;
     if (/Character updated/.test(m)) toast(`✓ Character updated from your stat window: ${esc(jobOf().label)}, Lv ${S.level}`);
