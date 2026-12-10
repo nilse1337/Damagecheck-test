@@ -9771,7 +9771,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796872744";
+const BUILD_VER = "1796895414";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -11000,9 +11000,10 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 .rembanner{position:fixed;left:10px;right:10px;top:10px;z-index:2147482000;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0b3b2a;color:#d1fae5;border:1px solid #10b981;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px}.rembanner span{flex:1}.rembanner button{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer}
 .gcam ~ .rembanner,body:has(.gcam) .rembanner{display:none}.mpcam small{white-space:normal;display:block;line-height:1.3}.mpcam .beta{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);vertical-align:2px;margin-left:4px;letter-spacing:.04em}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
 /* footer: wider than the page, so the list's edges vanish behind it, with a soft fade outside them */
-@media (min-width:901px){body > .sitefoot{max-width:calc(1400px + 220px)!important;margin-left:auto;margin-right:auto;
-  -webkit-mask:linear-gradient(90deg,transparent 0,#000 110px,#000 calc(100% - 110px),transparent 100%);mask:linear-gradient(90deg,transparent 0,#000 110px,#000 calc(100% - 110px),transparent 100%);
-  padding-left:calc(134px + var(--fpl,0px))!important;padding-right:134px!important;background:color-mix(in srgb,var(--bg) 98%,transparent)!important}}
+@media (min-width:901px){body > .sitefoot{max-width:calc(1400px + 84px)!important;margin-left:auto;margin-right:auto;
+  -webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
+  mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
+  padding-left:calc(66px + var(--fpl,0px))!important;padding-right:66px!important;background:color-mix(in srgb,var(--bg) 98%,transparent)!important}}
 @media (min-width:901px) and (max-width:1500px){body > .sitefoot{--fpl:111px}}
 /* Most useful upgrades: only the title makes room for the tab; the choices use the full width, side by side */
 .colhead.uhead:has(.gpswap) > div:first-child{padding-right:0!important;min-width:0}
