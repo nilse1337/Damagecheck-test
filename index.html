@@ -1486,17 +1486,8 @@ body.st9 #st9bg .xcloud{position:absolute;width:188px;height:68px;background:var
 body.st9 #st9bg .pines{position:absolute;left:0;right:0;bottom:290px;height:280px;background:var(--snowzone) -627px -278px/auto repeat-x;background-size:3007px 722px;
   -webkit-mask:linear-gradient(180deg,#000 70%,transparent);mask:linear-gradient(180deg,#000 70%,transparent);filter:brightness(.6) saturate(.75) hue-rotate(-8deg) blur(.5px);opacity:1}
 @media (max-width:900px){body.st9 #st9bg .pines{bottom:150px;transform:scale(.6);transform-origin:bottom}}
-#st9aurora{position:fixed;left:-15%;right:-15%;top:-4vh;height:66vh;z-index:0;pointer-events:none;opacity:.42;contain:strict}
-#st9aurora span{position:absolute;inset:0;transform-origin:50% 0;will-change:transform;animation:st9sway ease-in-out infinite alternate;
-  background:repeating-linear-gradient(90deg,transparent 0 4px,var(--ac) 12px,transparent 20px 26px,var(--ac) 31px,transparent 36px 48px),linear-gradient(180deg,transparent 10%,var(--ag) 70%,transparent);
-  -webkit-mask:radial-gradient(var(--m),#000 0,rgba(0,0,0,.5) 45%,transparent 72%);mask:radial-gradient(var(--m),#000 0,rgba(0,0,0,.5) 45%,transparent 72%)}
-#st9aurora span:nth-child(1){--ac:rgba(80,255,170,.55);--ag:rgba(60,240,160,.2);--m:34% 26% at 26% 38%;animation-duration:16s}
-#st9aurora span:nth-child(2){--ac:rgba(90,230,255,.45);--ag:rgba(80,200,255,.16);--m:30% 22% at 52% 26%;animation-duration:21s;animation-delay:-7s}
-#st9aurora span:nth-child(3){--ac:rgba(170,120,255,.42);--ag:rgba(150,100,255,.16);--m:26% 20% at 76% 36%;animation-duration:26s;animation-delay:-13s}
-#st9aurora span:nth-child(4){--ac:rgba(80,255,170,.38);--ag:rgba(60,240,160,.13);--m:24% 18% at 64% 46%;animation-duration:19s;animation-delay:-4s}
-#st9aurora span:nth-child(5){--ac:rgba(120,255,210,.35);--ag:rgba(100,240,200,.12);--m:28% 16% at 12% 22%;animation-duration:24s;animation-delay:-10s}
-@keyframes st9sway{0%{transform:translateX(-3%) skewX(-12deg) scaleY(.92)}50%{transform:translateX(2%) skewX(8deg) scaleY(1.08)}100%{transform:translateX(-1%) skewX(-4deg) scaleY(.97)}}
-@media (prefers-reduced-motion:reduce){#st9aurora span,body.st9 #st9bg .xcloud{animation:none}}
+#st9aurora{position:fixed;left:0;top:0;width:100vw;height:72vh;z-index:0;pointer-events:none;opacity:.8;-webkit-mask:linear-gradient(180deg,#000 60%,transparent);mask:linear-gradient(180deg,#000 60%,transparent)}
+@media (prefers-reduced-motion:reduce){body.st9 #st9bg .xcloud{animation:none}}
 body.st9 #st9bg .town{position:absolute;left:50%;bottom:0;width:3007px;height:722px;transform:translateX(-50%);background:var(--snowzone) center bottom/100% auto no-repeat}
 @media (max-width:900px){body.st9 #st9bg .town{width:1754px;height:421px}}
 #st9snow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
@@ -7530,13 +7521,57 @@ document.addEventListener("click", ev => {
     }
     el.querySelector(".deco").innerHTML = html;
   }
+  // northern lights: curtains of vertical rays (green at the bottom edge, purple at the top) that ripple slowly
+  function aurora(cv){
+    const W = 360, H = 200; cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    const ray = document.createElement("canvas"); ray.width = 1; ray.height = 128;
+    const rg = ray.getContext("2d"), gr = rg.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, "rgba(150,60,255,0)"); gr.addColorStop(.35, "rgba(160,80,255,.35)"); gr.addColorStop(.7, "rgba(60,255,150,.7)");
+    gr.addColorStop(.9, "rgba(120,255,190,1)"); gr.addColorStop(1, "rgba(60,255,150,0)");
+    rg.fillStyle = gr; rg.fillRect(0, 0, 1, 128);
+    // a few curtains: base height, amplitude, ray length, brightness, speed
+    const cur = [
+      {y: 86, a: 34, h: 74, b: .8, s: .07, p: 0},
+      {y: 112, a: 26, h: 58, b: .65, s: .05, p: 2.1},
+      {y: 62, a: 22, h: 48, b: .4, s: .09, p: 4.3}];
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let last = 0;
+    const frame = now => {
+      if (!cv.isConnected) return;
+      if (!still) requestAnimationFrame(frame);
+      if (now - last < 40) return; last = now;
+      if (document.hidden) return;
+      const t = now / 1000;
+      g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
+      for (const c of cur){
+        for (let x = -10; x < W + 10; x += 1.5){
+          const u = x / W, ph = c.p + t * c.s;
+          // the curtain line folds and drifts
+          const y = c.y + c.a * Math.sin(u * 4.2 + ph * 2.3) + c.a * .45 * Math.sin(u * 9.7 - ph * 3.1) + 8 * Math.sin(u * 23 + ph * 5);
+          // brightness along the curtain: broad bands plus fine rays that slide sideways
+          let k = .5 + .5 * Math.sin(u * 6.3 - ph * 4 + c.p);
+          k *= .55 + .45 * Math.sin(u * 2.1 + ph * 1.7);
+          const fine = .6 + .4 * Math.sin(x * .9 + t * .8 + c.p) * Math.sin(x * .37 - t * .5 + Math.sin(x * .13 + c.p) * 3);
+          const al = Math.max(0, k * fine * c.b);
+          if (al < .02) continue;
+          const h = c.h * (.7 + .5 * k);
+          g.globalAlpha = Math.min(1, al);
+          g.drawImage(ray, x, y - h, 1.6, h + 8);
+          if (x % 6 < 1.5){ g.globalAlpha = Math.min(1, al * .35); g.drawImage(ray, x - 4, y - h * 1.15, 9, h * 1.15 + 12); }
+        }
+      }
+      g.globalAlpha = 1;
+    };
+    requestAnimationFrame(frame);
+  }
   function xmas(on){
     let el = document.getElementById("st9bg");
     if (on && !el){
       el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="pines"></div><div class="town"></div>';
       el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
       // back to front: northern lights (fixed), the islands and town (scroll with the page), falling snow (fixed)
-      const au = document.createElement("div"); au.id = "st9aurora"; au.innerHTML = "<span></span><span></span><span></span><span></span><span></span>";
+      const au = document.createElement("canvas"); au.id = "st9aurora"; aurora(au);
       const sn = document.createElement("div"); sn.id = "st9snow"; sn.innerHTML = "<i></i><i></i><i></i>";
       document.body.prepend(sn); document.body.prepend(el); document.body.prepend(au);
       const re = () => { cancelAnimationFrame(xraf); xraf = requestAnimationFrame(() => xmasLayout(el)); };
@@ -9868,7 +9903,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796909347";
+const BUILD_VER = "1796909493";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
