@@ -1418,6 +1418,11 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .gearbox.split .gpleft.sel::after{content:"Ctrl+V to paste here";position:absolute;top:6px;left:50%;transform:translateX(-50%);padding:0 7px;border-radius:999px;background:var(--accent);color:#111;font:800 10px/1.6 system-ui;white-space:nowrap}
 .gearbox.split .gpleft b{font-size:17px}.gearbox.split .gpright b{font-size:15px}
 .gearbox.split.ok .gpright{border-left-color:rgba(47,191,113,.5)}
+.gearbox.split .gpdone{cursor:default;background:rgba(47,191,113,.12)}
+.gearbox.split .gpdone:hover{background:rgba(47,191,113,.12)}
+.gpcheck{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#2fbf71;color:#fff;font-size:30px;font-weight:900;box-shadow:0 0 0 6px rgba(47,191,113,.25);animation:gppop .45s cubic-bezier(.2,1.6,.4,1)}
+.gpdone b{font-size:19px!important;color:#4ade80}.gpdone small{font-size:13px!important;color:var(--text)!important}
+@keyframes gppop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
 body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
   --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
   --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
@@ -5261,7 +5266,7 @@ document.addEventListener("change", e => {
         out.push(await new Promise(res => cc.toBlob(b => res(new File([b], f.name || "photo.png", {type:"image/png"})), "image/png"))); }
       else { const cc = c || im; statFromImage(cc, cc.width || cc.naturalWidth, cc.height || cc.naturalHeight); return; }
     }
-    if (kind === "gear" && out.length) handleGearFiles(out, null).then(rs => { if ((rs || []).some(r => r && r.ok) && IMPW.step === "gear") gearFlash(); });
+    if (kind === "gear" && out.length) handleGearFiles(out, null).then(rs => { if ((rs || []).some(r => r && r.ok) && IMPW.step === "gear") gearFlash(rs); });
   })();
 });
 /* ---------- third way in: paste screenshots into boxes (Ctrl+V) — each box turns green once it's been read ---------- */
@@ -5280,7 +5285,8 @@ function statWarn(on){
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-swclose]")) statWarn(false); });
 document.addEventListener("click", ev => { if (ev.target.closest("[data-gsel2]")){ const q = qState(); q.gsel = true; renderLive(); return; } const g = ev.target.closest("[data-gpick]"); if (!g || ev.target.closest("input")) return; const i = g.querySelector("input[type=file]"); if (i) i.click(); });
-function gearFlash(){ const q = qState(); q.gflash = Date.now(); renderLive(); setTimeout(() => { try { renderLive(); } catch(e){} }, 1700); }
+function gearFlash(rs){ const q = qState(); q.gflash = Date.now(); q.gsel = false;
+  const r = (rs || []).filter(x => x && x.ok && x.slot).pop(); q.glast = r ? {slot:(SLOTS.find(z => z[0] === r.slot) || [, r.slot])[1], name:(S.gear[r.slot] || {}).name || ""} : null; renderLive(); setTimeout(() => { try { renderLive(); } catch(e){} }, 1700); }
 function qState(){ return IMPW.q || (IMPW.q = {sel:null, stat:{}, cinfo:{}, gear:{n:0}}); }
 function qslotsHtml(){
   const q = qState();
@@ -5386,15 +5392,16 @@ function renderImp(){
   show("impResult", st === "check");
   im.className = ""; im.style.display = st === "stat" || st === "check" || st === "cinfo" || st === "cinfocheck" || (shotFull && st === "gear") ? "" : "none";
   if (shotFull && st === "gear"){   // equipment from photos / screenshots of the item tooltips (or switch to sharing the screen)
-    { const q = qState(); if (q.pendingGear && q.pendingGear.length){ const fs = q.pendingGear; q.pendingGear = null; setTimeout(() => handleGearFiles(fs, null).then(rs => { if ((rs || []).some(r => r && r.ok)) gearFlash(); renderLive(); }), 30); } }
+    { const q = qState(); if (q.pendingGear && q.pendingGear.length){ const fs = q.pendingGear; q.pendingGear = null; setTimeout(() => handleGearFiles(fs, null).then(rs => { if ((rs || []).some(r => r && r.ok)) gearFlash(rs); renderLive(); }), 30); } }
     const phone = matchMedia("(max-width:900px)").matches;
     im.className = "implive";
     if (phone) set("impLive", phoneShot("gear"));
     else { im.className = "implive gearopts"; const q = qState(), n = Object.values(S.gear || {}).filter(Boolean).length, flash = q.gflash && Date.now() - q.gflash < 1600;
       set("impLive", `<div class="gearpaste qslot gearbox split ${flash ? "ok" : ""}">
-          <div class="gpleft ${q.gsel ? "sel" : ""}" tabindex="0" data-gsel2="1"><span class="qico">${flash ? "✓" : "🛡"}</span><b>${flash ? "Item added!" : "Paste your item tooltips here"}</b>
+          ${flash ? `<div class="gpleft gpdone"><span class="gpcheck">✓</span><b>Item added!</b>${q.glast ? `<small>${esc(q.glast.slot)}${q.glast.name ? " · " + esc(q.glast.name) : ""}</small>` : ""}</div>`
+          : `<div class="gpleft ${q.gsel ? "sel" : ""}" tabindex="0" data-gsel2="1"><span class="qico">🛡</span><b>Paste your item tooltips here</b>
             <small>Click here, then paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Take the screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> — one by one, as many as you like.</small>
-            ${n ? `<span class="gpcount">${n} item${n === 1 ? "" : "s"} in your gear so far</span>` : ""}</div>
+            ${n ? `<span class="gpcount">${n} item${n === 1 ? "" : "s"} in your gear so far</span>` : ""}</div>`}
           <div class="gpright" data-gpick="1" title="Pick screenshots"><input type="file" accept="image/*" multiple hidden data-mphoto="gear"><span class="qico">📁</span><b>Select files</b><small>Click to pick one or more tooltip screenshots</small></div>
         </div>
         <div class="otheropts"><h5>Other scan options</h5>
@@ -9663,7 +9670,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796865059";
+const BUILD_VER = "1796865334";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10040,7 +10047,7 @@ document.addEventListener("paste", e => {
   if (typeof qActive === "function" && qActive()){ qPaste(null, items.map(i => i.getAsFile())); return; }   // the screenshot boxes of a new scan
   if ($("impModal").classList.contains("open") && !IMPW.only && !(IMPW.live && LIVE.stream) && IMPW.step === "cinfo"){ const f = items[0].getAsFile(), u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); handleCinfoPhoto(shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200)); }; im.src = u; return; }
   if ($("impModal").classList.contains("open") && !(IMPW.step === "gear" && !IMPW.only && !(IMPW.live && LIVE.stream))){ loadImage(items[0].getAsFile()); return; }
-  if ($("impModal").classList.contains("open")){ handleGearFiles(items.map(i => i.getAsFile()), null).then(rs => { if ((rs || []).some(r => r && r.ok) && typeof gearFlash === "function") gearFlash(); }); return; }   // equipment step of a screenshot scan: the tooltip goes into the gear
+  if ($("impModal").classList.contains("open")){ handleGearFiles(items.map(i => i.getAsFile()), null).then(rs => { if ((rs || []).some(r => r && r.ok) && typeof gearFlash === "function") gearFlash(rs); }); return; }   // equipment step of a screenshot scan: the tooltip goes into the gear
   handleGearFiles(items.map(i => i.getAsFile()), null).then(() => {
     const m = $("gearMsg").textContent;
     if (/Character updated/.test(m)) toast(`✓ Character updated from your stat window: ${esc(jobOf().label)}, Lv ${S.level}`);
