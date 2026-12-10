@@ -726,9 +726,17 @@ body.mdrawer #pageCalc .rcol{transform:none;opacity:1;visibility:visible;pointer
 .mtool .msearch{flex:1 1 auto;--qw:0px}
 .mtool .msearch #inSearch{padding-right:calc(var(--qw) + 50px)}
 .mtool .msearch .sclear{right:calc(var(--qw) + 12px)}
-.qchips{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px;padding-left:10px;border-left:1px solid var(--line2)}
-.qchips .qlab{display:inline-flex;align-items:center;color:var(--dim);padding:0 3px 0 0}
-.qchips .qlab svg{width:13px;height:13px;opacity:.85}
+.toolbar.mtool{position:relative;z-index:25}
+.qbar{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px;padding-left:8px;border-left:1px solid var(--line2)}
+.qchips{display:flex;align-items:center;gap:5px}
+.qbar .fwrap{position:static}
+.qbar .fpanel{top:calc(100% + 14px);right:-5px}
+.qfun,.qreset{position:relative;display:inline-grid;place-items:center;width:32px;height:30px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--dim);cursor:pointer;font:inherit;font-weight:800;font-size:15px;padding:0;transition:background .15s,color .15s,border-color .15s}
+.qfun svg{width:15px;height:15px}
+.qfun:hover,.qfun.on,.qreset.dirty:hover{color:var(--text);background:var(--panel2);border-color:var(--line2)}
+.qfun.on{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.qbar .qfun b{position:absolute;margin:0;top:-6px;right:-6px;display:grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--accent);color:#111;font-size:10px;line-height:1}.qbar .qfun b:empty{display:none}
+.qbar .qreset{opacity:.35;pointer-events:none;background:transparent;border-color:transparent;color:var(--dim)}.qbar .qreset.dirty{opacity:1;pointer-events:auto;color:var(--accent)}.qbar .qreset.dirty:hover{background:var(--accent);color:#111}
 .qchip{--qc:#5aa0ff;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;border-radius:9px;border:1px solid transparent;background:color-mix(in srgb,var(--qc) 10%,transparent);color:color-mix(in srgb,var(--qc) 75%,#fff);font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s,color .15s,box-shadow .15s}
 .qchip i{width:7px;height:7px;border-radius:50%;background:var(--qc);flex:none;box-shadow:0 0 6px color-mix(in srgb,var(--qc) 70%,transparent)}
 .qchip:hover{border-color:color-mix(in srgb,var(--qc) 60%,transparent);background:color-mix(in srgb,var(--qc) 18%,transparent)}
@@ -737,7 +745,7 @@ body.mdrawer #pageCalc .rcol{transform:none;opacity:1;visibility:visible;pointer
 .qchip.on::after{content:"✕";font-size:10px;font-weight:900;opacity:.65;margin-left:1px}
 .qchip[data-qf=status]{--qc:#34d399}.qchip[data-qf=region]{--qc:#c084fc}
 .qchip[data-el=fire]{--qc:#fb923c}.qchip[data-el=ice]{--qc:#60c8ff}.qchip[data-el=holy]{--qc:#fde047}.qchip[data-el=lightning]{--qc:#facc15}.qchip[data-el=poison]{--qc:#a3e635}
-@media (max-width:760px){.toolbar.mtool{flex-wrap:nowrap;align-items:flex-start}.mtool .msearch{flex:1 1 0}.toolbar.mtool .msearch::before,.toolbar.mtool .msearch .sclear{top:21px}.mtool .msearch #inSearch{padding-right:46px}.mtool .msearch .sclear{right:7px}.qchips{position:static;transform:none;border:0;padding:0;margin-top:8px;flex-wrap:wrap}.qchip{font-size:12px}}
+@media (max-width:760px){.toolbar.mtool{flex-wrap:nowrap;align-items:flex-start}.mtool .msearch{flex:1 1 0}.toolbar.mtool .msearch::before,.toolbar.mtool .msearch .sclear{top:21px}.mtool .msearch #inSearch{padding-right:46px}.mtool .msearch .sclear{right:7px}.qbar{position:static;transform:none;border:0;padding:0;margin-top:8px;flex-wrap:wrap}.qchip{font-size:12px}}
 .mtool .msearch::before{content:"🔍";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.7;pointer-events:none}
 .mtool #inSearch{width:100%;height:42px;padding-left:40px;border-radius:12px;font-size:14px;max-width:none}
 .mtool .btn{height:42px;border-radius:12px;padding:0 16px;font-weight:700;white-space:nowrap}
@@ -1699,9 +1707,8 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   <section class="layout" id="layoutMain">
     <div class="panel list">
       <div class="toolbar mtool">
-        <div class="msearch"><input class="txt" id="inSearch" placeholder="Search monster…" autocomplete="off"><button type="button" class="sclear" id="btnSearchClear" title="Clear search (Esc)" aria-label="Clear search">✕</button><div class="qchips" id="qChips"></div></div>
-        
-        <div class="fwrap"><button class="btn fbtn" id="btnFilters" type="button" title="Filters and columns">⚙ <span>Filters</span><b id="fCount"></b></button>
+        <div class="msearch"><input class="txt" id="inSearch" placeholder="Search monster…" autocomplete="off"><button type="button" class="sclear" id="btnSearchClear" title="Clear search (Esc)" aria-label="Clear search">✕</button><div class="qbar">
+<div class="fwrap"><button class="fbtn qfun" id="btnFilters" type="button" title="All filters and columns" aria-label="All filters"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 2h13l-5 6.2V13l-3 1.5V8.2z"/></svg><b id="fCount"></b></button>
           <div class="fpanel" id="fPanel">
             <div class="fsec"><h4>Filter</h4>
               <label class="ftoggle"><input type="checkbox" id="fSpecial"> Show job test &amp; (alt) monsters</label>
@@ -1719,7 +1726,9 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
             <div class="fsec fcols"><h4>Columns in the list</h4><div class="colchips" id="colChips"></div></div>
           </div>
         </div>
-        <button class="btn resetf" id="btnResetFilters" type="button" title="Clear search and filters">↺ Reset</button>
+        <div class="qchips" id="qChips"></div><button class="qreset resetf" id="btnResetFilters" type="button" title="Clear search and filters" aria-label="Reset filters">↺</button></div></div>
+        
+
       </div>
       <div class="listfoot"><span class="note" id="countNote"></span></div>
       <div class="tablewrap">
@@ -9622,8 +9631,8 @@ function renderList(){
     // quick filters: the three most used filters as one-click toggles
     $("qChips").innerHTML = [["status", "100", "100% hit"], sk.el ? ["elFilter", "mine", `Weak to ${sk.el}`] : null, ["region", "boss", "Bosses"]].filter(Boolean)
       .map(([k, v, l]) => `<button type="button" class="qchip ${S[k] === v ? "on" : ""}" data-qf="${k}" data-qv="${v}" ${k === "elFilter" ? `data-el="${sk.el}"` : ""} aria-pressed="${S[k] === v}" title="Filter: ${l}"><i></i>${l}</button>`).join("");
-    $("qChips").insertAdjacentHTML("afterbegin", '<span class="qlab"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 2h13l-5 6.2V13l-3 1.5V8.2z"/></svg></span>');
-    { const q = $("qChips"); q.parentElement.style.setProperty("--qw", (innerWidth > 760 ? q.offsetWidth : 0) + "px"); } }
+    
+    { const q = document.querySelector(".qbar"); q.parentElement.style.setProperty("--qw", (innerWidth > 760 ? q.offsetWidth : 0) + "px"); } }
   const [sKey, sDir] = S.sort.split(":");
   const cols = mobCols();
   $("mobTable").style.setProperty("--mcols", [window.innerWidth < 760 ? "minmax(110px,1fr)" : "minmax(200px,1fr)", ...cols.map(c => window.innerWidth < 760 ? "auto" : c[2])].join(" "));
@@ -9941,7 +9950,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796915493";
+const BUILD_VER = "1796915710";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -11154,6 +11163,8 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 .gearpick h3{margin:0 0 12px}.gpbig{display:block;width:100%;text-align:left;margin:0 0 12px;padding:18px 20px;border-radius:16px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:pointer;transition:border-color .15s,transform .15s}
 .gpbig:hover{border-color:var(--accent);transform:translateY(-1px)}.gpbig b{display:block;font-size:18px;margin-bottom:4px}.gpbig small{display:block;color:var(--muted);font-size:13px;line-height:1.4}.gpswap{margin-left:auto;white-space:nowrap}
 .blreset{display:inline-flex;align-items:center;gap:3px;margin-left:8px;min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:800 15px system-ui;cursor:pointer}.blreset small{font-size:11px;color:var(--muted)}.blreset:hover{border-color:var(--accent)}
+/* the "show hidden again" button sits right above the ✕ buttons of the rows */
+#topTrain .tthead .blreset{margin-left:auto;margin-right:9px;width:40px;min-height:30px;height:30px;padding:0;justify-content:center;gap:1px}
 .uhead .utool{display:flex;flex-direction:column;gap:8px;align-items:stretch}.uhead .utool .uopt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.uhead .utool .seg{flex-wrap:wrap;max-width:100%}.uhead .utool .seg button{white-space:nowrap}
 .uhead .ufoot{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between}.uhead{min-width:0;overflow:hidden}#colScrHead,#scrollList{min-width:0}
 .urgrade{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0 2px}.urgrade .note{margin-right:2px}.urgrade .rg{padding:2px 8px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--muted);font:700 11px system-ui;cursor:pointer}
