@@ -1442,15 +1442,20 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .gearbox.split.gpage .gpcheck{width:42px;height:42px;font-size:22px}
 /* the switch to the other upgrade list: a tab cut out of the panel's top-right corner */
 #scrColP,#setCol{position:relative}
-.gpswap.gpswap{position:absolute;top:0;right:0;height:46px;margin:0!important;padding:0 20px 0 14px!important;border:0!important;border-radius:0 var(--r,14px) 0 0!important;background:transparent!important;color:var(--text)!important;font-weight:800;font-size:13.5px;z-index:2;display:flex;align-items:center;gap:6px;box-shadow:none!important;clip-path:none!important;transition:color .15s}
-/* the tab is cut out of the panel by a narrow S-shaped gap: page background in between, a thin edge on both sides */
-.gpswap.gpswap::before,.gpswap.gpswap::after{content:"";position:absolute;left:-44px;right:-1px;top:0;height:52px;pointer-events:none}
-.gpswap.gpswap::before{background:var(--line2);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 3 C22 3 22 47 44 47' fill='none' stroke='white' stroke-width='8'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,linear-gradient(#000 0 0) 44px 43px/calc(100% - 44px) 8px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 3 C22 3 22 47 44 47' fill='none' stroke='white' stroke-width='8'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,linear-gradient(#000 0 0) 44px 43px/calc(100% - 44px) 8px no-repeat}
-.gpswap.gpswap::after{background:var(--bg);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 3 C22 3 22 47 44 47' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,linear-gradient(#000 0 0) 44px 44.5px/calc(100% - 44px) 5px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 3 C22 3 22 47 44 47' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,linear-gradient(#000 0 0) 44px 44.5px/calc(100% - 44px) 5px no-repeat}
+.gpswap.gpswap{position:absolute;top:-1px;right:-1px;width:300px;height:47px;margin:0!important;padding:0 14px!important;border:0!important;background:transparent!important;color:var(--text)!important;font-weight:800;font-size:13.5px;z-index:2;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:none!important;clip-path:none!important;transition:color .15s}
+/* the tab is cut out of the panel: a see-through S-shaped gap (the page shows through, whatever the style), with a thin edge on both sides.
+   The gap leaves the panel through its top edge and through its right edge */
+#scrColP:has(.gpswap),#setCol:has(.gpswap){
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 1 C22 1 22 47 44 47' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") right 300px top 0/44px 52px no-repeat,linear-gradient(#000 0 0) right 0 top 44.5px/300px 5px no-repeat,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 1 C22 1 22 47 44 47' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") right 300px top 0/44px 52px no-repeat,linear-gradient(#000 0 0) right 0 top 44.5px/300px 5px no-repeat,linear-gradient(#000 0 0);mask-composite:exclude}
+.gpswap.gpswap::before{content:"";position:absolute;left:-44px;right:0;top:0;height:52px;pointer-events:none;background:var(--line2);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 1 C22 1 22 47 44 47' fill='none' stroke='white' stroke-width='8'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 1 C22 1 22 47 44 47' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,linear-gradient(#000 0 0) right 0 top 43px/300px 8px no-repeat,linear-gradient(#000 0 0) right 0 top 44.5px/300px 5px no-repeat;-webkit-mask-composite:xor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 1 C22 1 22 47 44 47' fill='none' stroke='white' stroke-width='8'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='52'%3E%3Cpath d='M0 1 C22 1 22 47 44 47' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E") 0 0/44px 52px no-repeat,linear-gradient(#000 0 0) right 0 top 43px/300px 8px no-repeat,linear-gradient(#000 0 0) right 0 top 44.5px/300px 5px no-repeat;mask-composite:exclude}
+.gpswap.gpswap::after{display:none}
 .gpswap.gpswap:hover{color:var(--accent)!important}
 /* the title on the left, the total improvement as its own row under it: label left, % right */
 .colhead:has(.gpswap){flex-wrap:wrap;row-gap:12px}
-.colhead:has(.gpswap) > div:first-child{flex:1 1 auto;padding-right:300px;min-height:44px}
+.colhead:has(.gpswap) > div:first-child{flex:1 1 auto;padding-right:340px;min-height:44px}
 .colhead:has(.gpswap) .colstat{position:static!important;flex:1 1 100%;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 2px 0;border-top:1px dashed var(--line)}
 .colhead:has(.gpswap) .colstat::before{content:"Total improvement";font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .colhead:has(.gpswap) .colstat b{display:inline;font-size:20px}
@@ -9731,7 +9736,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796869912";
+const BUILD_VER = "1796870090";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
