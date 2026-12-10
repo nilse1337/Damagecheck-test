@@ -9772,7 +9772,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796904012";
+const BUILD_VER = "1796904297";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10719,7 +10719,7 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
   #more .mpots::-webkit-scrollbar{width:8px}#more .mpots::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 45%,transparent);border-radius:8px}
 }
 /* monster list: no scroll box — it unrolls with the page; a fade at the bottom while more is coming */
-#pageCalc .tablewrap{max-height:none!important;overflow:visible!important}
+#pageCalc .tablewrap{max-height:none!important;overflow:clip!important}
 #pageCalc .tablewrap.hasmore{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 220px),transparent calc(100% - 20px));mask-image:linear-gradient(180deg,#000 calc(100% - 220px),transparent calc(100% - 20px))}
 #pageCalc .tablewrap.hasmore tr.mmore td{padding:0!important;height:40px}
 #pageCalc .tablewrap.hasmore tr.mmore .mmorebtn{opacity:0;pointer-events:none}
@@ -10836,7 +10836,7 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   #pageHist .panel, #pageHist .hrow{max-width:100%;overflow:hidden}
   #pageHist .hrow{margin-left:0!important}
   /* monster list: no box-in-a-box scrolling, the page scrolls; "show more" below */
-  #pageCalc .tablewrap{max-height:none!important;overflow:visible!important}
+  #pageCalc .tablewrap{max-height:none!important;overflow:clip!important}
   .mhid{display:none!important}
   .mmore{display:block;text-align:center;padding:10px 0 4px}
   tr.mmore{display:table-row}tr.mmore td{padding:10px 8px!important;text-align:center;border:0!important;background:none!important}
