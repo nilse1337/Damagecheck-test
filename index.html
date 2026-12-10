@@ -1485,7 +1485,7 @@ body.st9 #st9bg .xcloud{position:absolute;width:188px;height:68px;background:var
 @keyframes st9bob{from{translate:0 -6px}to{translate:0 6px}}
 #st9aurora{position:fixed;left:0;top:0;width:100vw;height:72vh;z-index:0;pointer-events:none;opacity:.8;-webkit-mask:linear-gradient(180deg,#000 45%,transparent 92%);mask:linear-gradient(180deg,#000 45%,transparent 92%)}
 @media (prefers-reduced-motion:reduce){body.st9 #st9bg .xcloud{animation:none}}
-body.st9 #st9bg .town{position:absolute;left:50%;bottom:0;width:3007px;height:722px;transform:translateX(-50%);background:var(--snowzone) center bottom/100% auto no-repeat}
+body.st9 #st9bg .town{position:absolute;left:50%;bottom:0;width:3007px;height:722px;clip-path:inset(4% 0 0 0);transform:translateX(-50%);background:var(--snowzone) center bottom/100% auto no-repeat}
 @media (max-width:900px){body.st9 #st9bg .town{width:1754px;height:421px}}
 #st9snow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 #st9snow i{position:absolute;inset:-100% 0 0 0;background-repeat:repeat;will-change:transform;animation:st9fall linear infinite}
@@ -9903,7 +9903,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796909775";
+const BUILD_VER = "1796909940";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
