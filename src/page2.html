@@ -3314,7 +3314,13 @@ function statShow(res, pic, sc, djIn){
 }
 /* sanity check of the read values against level, job and the other stats: flags numbers that look too high or too low */
 function statSanity(v, jobId){
-  const j = (typeof JOBS !== "undefined" && JOBS[jobId]) || {}, cls = j.cls || jobId || "beginner";
+  const j = (typeof JOBS !== "undefined" && JOBS[jobId]) || {};
+  // no job picked or read (a phone photo often misses it): guess the class from the main stat, and when that isn't clear,
+  // leave out the checks that depend on the class instead of treating everyone as a beginner ("Magic too high" for a mage)
+  let cls = j.cls || (jobId && JOBS[jobId] ? jobId : "");
+  if (!cls){ const st = {warrior:v.str, magician:v.int, bowman:v.dex, thief:v.luk}, srt = Object.entries(st).filter(e => e[1] > 0 && e[1] < 1000).sort((a, b) => b[1] - a[1]);
+    if (srt.length >= 2 && srt[0][1] >= 35 && srt[0][1] >= srt[1][1] * 1.5){ cls = srt[0][0]; } }
+  const clsKnown = !!cls; if (!cls) cls = "beginner";
   const lv = v.level || levelFromStats(v) || S.level, out = [];
   const tot = k => v[k], base = k => v[k + "Base"] !== undefined ? v[k + "Base"] : null;
   const bad = (k, msg) => out.push({k, msg});
@@ -3328,9 +3334,9 @@ function statSanity(v, jobId){
   if (v.magic != null && v.int != null){ const fromInt = Math.floor(v.int / 2), extra = v.magic - fromInt;
     if (extra < -2) bad("magic", `Magic ${v.magic} is lower than INT / 2 (${fromInt}). That can't be right: check Magic and INT.`);
     else if (cls === "magician" && extra > 40 + 1.9 * lv) bad("magic", `Magic ${v.magic} is on the high side: that would be +${extra} magic attack from gear and buffs, while a Lv ${lv} mage usually has up to about +${Math.round(40 + 1.9 * lv)}. Check if it was read right (e.g. a 3 read as a 4).`);
-    else if (cls !== "magician" && extra > 40) bad("magic", `Magic ${v.magic} is high for a non-magician (INT / 2 is ${fromInt}). Check if it was read right.`); }
+    else if (clsKnown && cls !== "magician" && extra > 40) bad("magic", `Magic ${v.magic} is high for a non-magician (INT / 2 is ${fromInt}). Check if it was read right.`); }
   // accuracy: what your stats give, plus ACC from gear and buffs
-  if (v.accuracy != null && CLASSES[cls]){ const prim = cls === "magician" ? v.int : v.dex;
+  if (v.accuracy != null && clsKnown && CLASSES[cls]){ const prim = cls === "magician" ? v.int : v.dex;
     if (prim != null && v.luk != null){ const fromStats = classAcc(cls, lv, prim, v.luk), extra = v.accuracy - fromStats;
       if (extra < -3) bad("accuracy", `Accuracy ${v.accuracy} is lower than your stats alone give (${fromStats}). Check Accuracy, DEX/INT, LUK and level.`);
       else if (extra > 25 + 1.2 * lv) bad("accuracy", `Accuracy ${v.accuracy} is high: +${extra} from gear and buffs on top of ${fromStats} from your stats. Check if it was read right.`); } }
