@@ -8,12 +8,15 @@ function start(){
     const core = simd ? "tesseract-core-simd-lstm" : "tesseract-core-lstm";
     importScripts(core + ".js");
     M = await TesseractCore({locateFile: f => f.endsWith(".wasm") ? core + ".wasm" : f});
-    let r = null; try { r = await fetch("eng.traineddata"); if (!r.ok) r = null; } catch(e){}
-    if (!r) r = await fetch("https://nilse1337.github.io/Mob-Filer/ocr/eng.traineddata");   // copies of the site without the language file
+    // "mscw": Tesseract trained on MapleStory Classic World's tooltips and stat windows at every UI scale (≈1.5 MB);
+    // the general English model is only the fallback
+    let lang = "mscw", r = null;
+    for (const u of ["mscw.traineddata", "https://damagecheck.it/ocr/mscw.traineddata"]){ try { r = await fetch(u); if (r.ok) break; r = null; } catch(e){ r = null; } }
+    if (!r){ lang = "eng"; try { r = await fetch("eng.traineddata"); if (!r.ok) r = null; } catch(e){} if (!r) r = await fetch("https://nilse1337.github.io/Mob-Filer/ocr/eng.traineddata"); }
     const buf = await r.arrayBuffer();
-    M.FS.writeFile("eng.traineddata", new Uint8Array(buf));
+    M.FS.writeFile(lang + ".traineddata", new Uint8Array(buf));
     api = new M.TessBaseAPI();
-    if (api.Init(null, "eng") !== 0) throw new Error("init failed");
+    if (api.Init(null, lang) !== 0) throw new Error("init failed");
     api.SetVariable("user_defined_dpi", "300");
     return true;
   })();
