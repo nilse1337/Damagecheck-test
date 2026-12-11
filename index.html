@@ -3,6 +3,25 @@
 <head>
 <meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
+<script>
+/* light version: browsers without hardware acceleration (no GPU) get a page without the heavy animated backgrounds and effects.
+   ?lite=1 / ?lite=0 forces it on / off (remembered), ?lite=auto goes back to detecting */
+(function(){ try {
+  var q = location.search.match(/[?&]lite=(1|0|auto)/), v;
+  if (q){ if (q[1] === "auto") localStorage.removeItem("msacc-lite"); else localStorage.setItem("msacc-lite", q[1]); }
+  v = localStorage.getItem("msacc-lite");
+  var lite = v === "1";
+  if (v !== "1" && v !== "0"){
+    var c = document.createElement("canvas"), o = {failIfMajorPerformanceCaveat: true};
+    var gl = c.getContext("webgl", o) || c.getContext("experimental-webgl", o);
+    if (!gl) lite = true;
+    else { var d = gl.getExtension("WEBGL_debug_renderer_info"), r = d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : "";
+      lite = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r);
+      var lc = gl.getExtension("WEBGL_lose_context"); if (lc) lc.loseContext(); }
+  }
+  if (lite) document.documentElement.classList.add("lite");
+} catch(e){} })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>[TEST] MapleStory Classic World Damage &amp; Accuracy Calculator | damagecheck.it</title>
 <meta name="description" content="Free MapleStory Classic World (MSCW) calculator: your hit chance and accuracy needed on every monster, hits to kill, the best training spots by EXP per hit, and the gear upgrades that add the most damage.">
@@ -1629,6 +1648,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
     <button class="btn" id="btnTheme" title="Toggle theme">☀</button>
   </div>
 </header>
+<div class="litebar" id="liteBar">⚡ Light version: hardware acceleration is off in your browser, so the animated backgrounds are switched off to keep things fast. <button type="button" id="liteFull">Show the full version</button><button type="button" class="x" id="liteX" title="Hide this message">✕</button></div>
 
 <main class="page" id="pageCalc">
   <div id="previewBar" class="previewbar" style="display:none"></div>
@@ -7653,7 +7673,10 @@ document.addEventListener("click", ev => {
     cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
     document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9");
     box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
-    fonts(v); if (v === "2") startCloud(); else stopCloud(); synth(v === "6"); forest(v === "7"); kerning(v === "8"); xmas(v === "9");
+    fonts(v);
+    // light version (no hardware acceleration): skip every animated / layered background
+    const L = document.documentElement.classList.contains("lite");
+    if (v === "2" && !L) startCloud(); else stopCloud(); synth(v === "6" && !L); forest(v === "7" && !L); kerning(v === "8" && !L); xmas(v === "9" && !L);
   }
   // while scrolling, freeze the synthwave grid so the page itself gets every frame
   let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
@@ -9982,7 +10005,7 @@ function renderSettings(){
 
 
 /* ---------- a new version of the site is online: tell the player (top right) with a refresh button ---------- */
-const BUILD_VER = "1796918100";
+const BUILD_VER = "1796956818";
 let updShown = false;
 async function checkUpdate(){
   if (updShown || !/^https?:$/.test(location.protocol)) return;
@@ -10138,6 +10161,9 @@ new MutationObserver(() => requestAnimationFrame(fitGlance)).observe(document.ge
 addEventListener("resize", () => requestAnimationFrame(fitGlance));
 if (document.fonts) document.fonts.ready.then(() => fitGlance());
 new MutationObserver(() => setTimeout(fitGlance, 300)).observe(document.body, {attributes: true, attributeFilter: ["class"]});   // style switch loads another font
+// light version notice: switch to the full version (remembered), or just hide the message for this visit
+if ($("liteFull")) $("liteFull").onclick = () => { try { localStorage.setItem("msacc-lite", "0"); } catch(e){} location.reload(); };
+if ($("liteX")) $("liteX").onclick = () => { $("liteBar").style.display = "none"; };
 // remember which filters this visitor uses, so the quick filter buttons can show their favourites
 const fUse = (f, v) => { if (!v || v === "all") return; try { const u = JSON.parse(localStorage.getItem("msacc-fuse") || "{}"); u[f + ":" + v] = (u[f + ":" + v] || 0) + 1; localStorage.setItem("msacc-fuse", JSON.stringify(u)); } catch(e){} };
 $("fStatus").onchange = e => { S.status = e.target.value; fUse("status", S.status); renderAll(); };
@@ -11274,6 +11300,17 @@ html body header .nav a,html body header .btn,html body header .worldsel button,
 html body header .btn.newscan,html body header .btn.resetbtn{font-family:Fredoka,Nunito,system-ui,sans-serif!important;font-weight:700!important;letter-spacing:.01em!important}
 html body header .btn.newscan,html body header .btn.resetbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1;color:#fff!important;text-shadow:0 1px 0 rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.45)!important}
 html body header .btn.newscan .lbltxt,html body header .btn.resetbtn .lbltxt{line-height:1;display:block}
+/* ---- light version (no hardware acceleration): no moving or fixed layers, no blur, no masks ---- */
+html.lite body,html.lite body[class]{background-attachment:scroll!important}
+html.lite #st6bg,html.lite #st7bg,html.lite #st8bg,html.lite #st9bg,html.lite #st9aurora,html.lite #st9snow,html.lite .st2cloud{display:none!important}
+html.lite *,html.lite *::before,html.lite *::after{animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.lite footer,html.lite .tablewrap,html.lite #st9aurora{-webkit-mask:none!important;mask:none!important}
+html.lite .panel,html.lite .tile,html.lite .btn,html.lite .ttrow,html.lite tr{box-shadow:none!important}
+html.lite img{filter:none!important}
+.litebar{display:none}
+html.lite .litebar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px auto 0;max-width:1400px;padding:7px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--muted);font-size:12.5px}
+html.lite .litebar button{font:inherit;font-weight:700;color:var(--accent);background:none;border:0;cursor:pointer;text-decoration:underline;padding:0}
+html.lite .litebar .x{text-decoration:none;color:var(--dim);margin-left:4px}
 </style>
 </body>
 </html>
