@@ -1,0 +1,5 @@
+<!DOCTYPE html><html><body><script src="tipocr.js"></script><script>
+window.run = async (src) => { const img = new Image(); img.src = src; await img.decode();
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img,0,0);
+  return TipOCR.read(x.getImageData(0,0,c.width,c.height)); };
+</script></body></html>

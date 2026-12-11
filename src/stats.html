@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Stats · Damage Check</title>
+<style>
+:root{--bg:#0d1117;--panel:#151b24;--panel2:#1b2330;--line:#263040;--text:#e8ecf3;--muted:#9aa4b5;--dim:#6b7586;--accent:#f59e0b;--good:#10b981;--bad:#ef4444;--blue:#3b82f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:22px 16px 60px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:20px;margin:0}h1 small{color:var(--muted);font-weight:500;font-size:13px;margin-left:6px}
+.sp{flex:1}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{background:none;border:0;color:var(--muted);padding:6px 11px;border-radius:7px;font:600 12.5px inherit;cursor:pointer}.seg button.on{background:var(--accent);color:#111}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px 12px;font:600 12.5px inherit;cursor:pointer}.btn.primary{background:var(--accent);color:#111;border-color:var(--accent)}
+a{color:var(--accent)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.kpi .l{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}.kpi b{display:block;font:800 26px var(--mono);margin-top:4px}.kpi small{color:var(--dim)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.rows{display:flex;flex-direction:column;gap:5px}
+.row{position:relative;display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-radius:7px;overflow:hidden;font-size:13px}
+.row i{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:7px}
+.row span,.row b{position:relative}.row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row b{font-family:var(--mono)}
+.empty{color:var(--dim);font-size:13px}
+svg text{font-family:var(--mono)}
+.login{max-width:460px;margin:60px auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.login input{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:13px var(--mono);margin:8px 0 12px}
+.note{color:var(--muted);font-size:12.5px}.err{color:var(--bad)}
+.spin{display:inline-block;width:18px;height:18px;border:2.5px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:middle}
+.kpi .spin{margin:8px 0 6px}.ld{display:grid;place-items:center;min-height:70px}.ld.big{min-height:180px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.btn.busy{opacity:.7;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+/* Damage Check visitor stats — reads GoatCounter's API with YOUR token, which is kept only in this browser (never in the site's code) */
+const SITE = "damagecheck";                       // GoatCounter site code: https://damagecheck.goatcounter.com
+const API = `https://${SITE}.goatcounter.com/api/v0`;
+const KEY = "dc-stats-token";
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => (+n || 0).toLocaleString("en-US");
+let token = ""; try { token = localStorage.getItem(KEY) || ""; } catch(e){}
+let range = 30;
+
+function login(msg){
+  $("#app").innerHTML = `<div class="login"><h1>📊 Visitor stats</h1>
+    <p class="note">Paste your GoatCounter API token (GoatCounter → Settings → API → New token, with "Read statistics"). It is saved only in this browser.</p>
+    <input id="tok" placeholder="API token" autocomplete="off"><button class="btn primary" id="go">Show stats</button>
+    ${msg ? `<p class="err">${esc(msg)}</p>` : ""}</div>`;
+  $("#go").onclick = () => { token = $("#tok").value.trim(); if (!token) return; try { localStorage.setItem(KEY, token); } catch(e){} load(); };
+  $("#tok").onkeydown = e => { if (e.key === "Enter") $("#go").click(); };
+}
+const day = d => d.toISOString().slice(0, 10);
+// GoatCounter allows only a few API calls per second, so they go one by one (with a retry)
+let lastCall = 0, DIAG = [];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function get(path, params, tries){
+  tries = tries || 0;
+  const u = new URL(API + path); Object.entries(params || {}).forEach(([k, v]) => u.searchParams.set(k, v));
+  const gap = 350 - (Date.now() - lastCall); if (gap > 0) await wait(gap); lastCall = Date.now();
+  let r;
+  try { r = await fetch(u, {cache:"no-store", headers:{Authorization:"Bearer " + token}}); }
+  catch(e){ if (tries < 2){ await wait(1200 * (tries + 1)); return get(path, params, tries + 1); } throw Object.assign(new Error("GoatCounter didn't answer (" + path + ")"), {blocked:true}); }
+  if (r.status === 429 && tries < 3){ await wait(1500 * (tries + 1)); return get(path, params, tries + 1); }
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error("auth"), {auth:true});
+  if (!r.ok) throw new Error(path + ": HTTP " + r.status);
+  // GoatCounter sometimes answers with an empty body (202 while it's still counting, or a cut-off reply): wait and ask again
+  const txt = await r.text();
+  if (!txt.trim()){ if (tries < 3){ await wait(1500 * (tries + 1)); return get(path, params, tries + 1); } DIAG.push(path + ": HTTP " + r.status + ", empty reply"); return {}; }
+  DIAG.push(path + ": HTTP " + r.status + ", " + txt.length + " bytes");
+  try { return JSON.parse(txt); } catch(e){ if (tries < 3){ await wait(1500 * (tries + 1)); return get(path, params, tries + 1); } return {}; }
+}
+const cnt = x => x == null ? 0 : (x.count ?? x.count_unique ?? x.total ?? 0);
+function list(title, items, nameOf){
+  items = (items || []).filter(x => cnt(x) > 0);
+  const max = Math.max(1, ...items.map(cnt)), tot = items.reduce((t, x) => t + cnt(x), 0) || 1;
+  return `<div class="card"><h2>${title}</h2>${items.length ? `<div class="rows">${items.slice(0, 12).map(x => `<div class="row" title="${esc(nameOf(x))}"><i style="width:${(cnt(x) / max * 100).toFixed(1)}%"></i><span>${esc(nameOf(x) || "(unknown)")}</span><b>${fmt(cnt(x))} <small style="color:var(--dim)">${Math.round(cnt(x) / tot * 100)}%</small></b></div>`).join("")}</div>` : `<div class="empty">No data yet.</div>`}</div>`;
+}
+function chart(days){
+  const W = 1000, H = 200, P = {l:40, r:10, t:12, b:26}, n = days.length || 1, max = Math.max(1, ...days.map(d => d.v));
+  const bw = (W - P.l - P.r) / n, Y = v => P.t + (1 - v / max) * (H - P.t - P.b);
+  const bars = days.map((d, i) => `<rect x="${(P.l + i * bw + 1).toFixed(1)}" y="${Y(d.v).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${(H - P.b - Y(d.v)).toFixed(1)}" rx="2" fill="var(--accent)"><title>${d.d}: ${fmt(d.v)}</title></rect>`).join("");
+  const step = Math.max(1, Math.ceil(n / 8)), xl = days.map((d, i) => i % step ? "" : `<text x="${(P.l + i * bw + bw / 2).toFixed(1)}" y="${H - 8}" font-size="11" fill="var(--dim)" text-anchor="middle">${d.d.slice(5)}</text>`).join("");
+  const yl = [0, .5, 1].map(f => `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(max * f)}" y2="${Y(max * f)}" stroke="var(--line)"/><text x="${P.l - 6}" y="${Y(max * f) + 4}" font-size="11" fill="var(--dim)" text-anchor="end">${fmt(Math.round(max * f))}</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${yl}${bars}${xl}</svg>`;
+}
+function head(){ return `<header><h1>📊 Damage Check — visitors<small>damagecheck.it</small></h1><span class="sp"></span>
+        <div class="seg">${[[1,"Today"],[7,"7 days"],[30,"30 days"],[90,"90 days"],[365,"1 year"]].map(([v, l]) => `<button data-r="${v}" class="${range === v ? "on" : ""}">${l}</button>`).join("")}</div>
+        <button class="btn" id="refresh" title="Fetch all numbers again">↻ Refresh</button>
+        <button class="btn" id="out" title="Forget the token on this browser">Log out</button></header>`; }
+function wire(busy){
+  document.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { range = +b.dataset.r; load(); });
+  const r = $("#refresh"); r.onclick = () => load(); r.classList.toggle("busy", !!busy); r.innerHTML = busy ? '<span class="spin" style="width:12px;height:12px;border-width:2px"></span> Loading' : "↻ Refresh";
+  $("#out").onclick = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); } catch(e){} token = ""; pass = ""; load(); };
+}
+// Preferred: stats/data.json, fetched every hour by a GitHub Action (server side) and encrypted with your passphrase
+const PKEY = "dc-stats-pass"; let FILE = null, pass = ""; try { pass = localStorage.getItem(PKEY) || ""; } catch(e){}
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function decrypt(f, pw){
+  const enc = new TextEncoder(), base = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name:"PBKDF2", salt:unb64(f.salt), iterations:200000, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64(f.iv)}, key, unb64(f.data))));
+}
+async function loadFile(){
+  try { const r = await fetch("data.json?" + Date.now(), {cache:"no-store"}); if (!r.ok) return null; const f = await r.json(); return f && f.v === 1 ? f : null; } catch(e){ return null; }
+}
+function askPass(msg){
+  $("#app").innerHTML = `<div class="login"><h1>📊 Visitor stats</h1>
+    <p class="note">Enter the passphrase you saved as <b>STATS_PASS</b> in GitHub. It's kept only in this browser.</p>
+    <input id="pw" type="password" placeholder="Passphrase" autocomplete="current-password"><button class="btn primary" id="go">Show stats</button>
+    ${msg ? `<p class="err">${esc(msg)}</p>` : ""}</div>`;
+  $("#go").onclick = () => { pass = $("#pw").value; if (!pass) return; try { localStorage.setItem(PKEY, pass); } catch(e){} load(); };
+  $("#pw").onkeydown = e => { if (e.key === "Enter") $("#go").click(); };
+}
+async function load(){
+  DIAG = [];
+  const file = await loadFile(); FILE = null;
+  if (file){
+    if (!pass) return askPass();
+    try { FILE = await decrypt(file, pass); } catch(e){ try { localStorage.removeItem(PKEY); } catch(x){} pass = ""; return askPass("That passphrase doesn't open the stats."); }
+  } else if (!token) return login();
+  // show the page right away, with loading spinners where the numbers come
+  const sp = `<span class="spin"></span>`, kp = l => `<div class="kpi"><div class="l">${l}</div>${sp}<small>&nbsp;</small></div>`, cd = t => `<div class="card"><h2>${t}</h2><div class="ld">${sp}</div></div>`;
+  $("#app").innerHTML = `${head()}
+    <div class="kpis">${kp(`Visitors (${range === 1 ? "today" : range + " days"})`)}${kp("Today")}${kp("Average per day")}${kp("Busiest day")}</div>
+    ${range > 1 ? `<div class="card"><h2>Visitors per day</h2><div class="ld big">${sp}</div></div>` : ""}
+    <div class="grid">${["Where they come from (countries)", "Referring sites", "Pages", "Browsers", "Systems", "Screen sizes"].map(cd).join("")}</div>
+    <p class="note">Loading…</p>`;
+  wire(true);
+  const FR = FILE && FILE.ranges && FILE.ranges[range];
+  const start = FR && FR.start ? new Date(FR.start + "T12:00:00Z") : new Date(Date.now() - (range - 1) * 864e5), p = {start:day(start), end:day(new Date(Date.now() + 864e5))};
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  try {
+    let tot, hits, refs, locs, brs, sys, sizes, camps;
+    if (FR){ ({tot, hits} = FR); refs = FR.toprefs; locs = FR.locations; brs = FR.browsers; sys = FR.systems; sizes = FR.sizes; camps = FR.campaigns; [tot, hits, refs, locs, brs, sys, sizes, camps] = [tot, hits, refs, locs, brs, sys, sizes, camps].map(x => x || {}); DIAG = (FILE.log || []).slice(); }
+    else {
+    tot = await get("/stats/total", p).catch(e => { if (e.auth || e.blocked) throw e; return {}; });
+    hits = await get("/stats/hits", Object.assign({limit:20, daily:true}, p)).catch(() => ({}));
+    const opt = async path => { try { return await get(path, Object.assign({limit:20}, p)); } catch(e){ if (e.auth) throw e; return {}; } };
+    refs = await opt("/stats/toprefs"); locs = await opt("/stats/locations"); brs = await opt("/stats/browsers"); sys = await opt("/stats/systems"); sizes = await opt("/stats/sizes"); camps = await opt("/stats/campaigns"); }
+    // visitors per day: from the totals (newer API) or summed over the pages
+    const per = {}; for (let i = 0; i < range; i++) per[day(new Date(start.getTime() + i * 864e5))] = 0;
+    const tStats = tot.stats || (tot.total && tot.total.stats) || [];
+    if (tStats.length) tStats.forEach(s => { if (s.day in per) per[s.day] = s.daily ?? (s.hourly || []).reduce((a, b) => a + b, 0); });
+    else (hits.hits || []).forEach(h => (h.stats || []).forEach(s => { if (s.day in per) per[s.day] += s.daily ?? (s.hourly || []).reduce((a, b) => a + b, 0); }));
+    const days = Object.entries(per).map(([d, v]) => ({d, v})), total = typeof tot.total === "number" ? tot.total : days.reduce((t, x) => t + x.v, 0);
+    const today = days.length ? days[days.length - 1].v : 0, yest = days.length > 1 ? days[days.length - 2].v : 0, avg = total / Math.max(1, range);
+    const best = days.reduce((b, x) => x.v > b.v ? x : b, {d:"—", v:0});
+    $("#app").innerHTML = `
+      ${head()}
+      <div class="kpis">
+        <div class="kpi"><div class="l">Visitors (${range === 1 ? "today" : range + " days"})</div><b>${fmt(total)}</b><small>unique visits</small></div>
+        <div class="kpi"><div class="l">Today</div><b>${fmt(today)}</b><small>yesterday ${fmt(yest)}</small></div>
+        <div class="kpi"><div class="l">Average per day</div><b>${avg >= 10 ? fmt(Math.round(avg)) : avg.toFixed(1)}</b><small>over this period</small></div>
+        <div class="kpi"><div class="l">Busiest day</div><b>${fmt(best.v)}</b><small>${esc(best.d)}</small></div>
+      </div>
+      ${range > 1 ? `<div class="card"><h2>Visitors per day</h2>${chart(days)}</div>` : ""}
+      <div class="grid">
+        ${list("Where they come from (countries)", locs.stats, x => x.name || x.id)}
+        ${list("Referring sites", refs.stats, x => x.name || x.id || "Direct / unknown")}
+        ${list("Pages", hits.hits, x => (x.path || "") + (x.title ? " — " + x.title : ""))}
+        ${list("Browsers", brs.stats, x => x.name || x.id)}
+        ${list("Systems", sys.stats, x => x.name || x.id)}
+        ${list("Screen sizes", sizes.stats, x => x.name || x.id)}
+        ${(camps.stats || []).length ? list("Campaigns", camps.stats, x => x.name || x.id) : ""}
+      </div>
+      ${FILE && DIAG.length && DIAG.every(d => /, 0 bytes/.test(d)) ? `<div class="card" style="border-color:#f59e0b"><h2 style="color:#f59e0b">⚠ GoatCounter sent back nothing — also to GitHub</h2><p class="note" style="margin:0">So it's not your browser. Check that the GOAT_TOKEN token has the <b>Read statistics</b> permission in GoatCounter (Settings → API), or make a new one.</p></div>` : ""}${!FILE && DIAG.length && DIAG.every(d => /empty reply/.test(d)) ? `<div class="card" style="border-color:#f59e0b"><h2 style="color:#f59e0b">⚠ GoatCounter sent back nothing</h2><p class="note" style="margin:0">Every answer came back empty (HTTP ${esc((DIAG[0].match(/HTTP (\d+)/) || [])[1] || "?")}), while the dashboard does have visits. GoatCounter itself never answers like that, so something in this browser is in between — usually an ad blocker or privacy extension. Quick test: open this page in an incognito / private window (extensions are off there). If it works there, allow <b>damagecheck.it</b> or <b>goatcounter.com</b> in that extension.</p></div>` : ""}
+      <details class="note"><summary>Connection details</summary><pre style="white-space:pre-wrap;font-size:11px">${esc(DIAG.join("\n"))}</pre></details>
+      <p class="note">Data: GoatCounter (no cookies, no personal data). Times in ${esc(tz)}. ${FILE ? `Numbers from ${new Date(FILE.t).toLocaleString([], {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})} (updated every hour) · <a href="https://github.com/nilse1337/Mob-Filer/actions/workflows/stats.yml" target="_blank" rel="noopener">update now on GitHub</a> (Run workflow), then ↻ Refresh.` : `Updated ${new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"})}.`} Full dashboard: <a href="https://${SITE}.goatcounter.com" target="_blank" rel="noopener">${SITE}.goatcounter.com</a></p>`;
+    wire(false);
+  } catch(e){
+    if (e.auth){ try { localStorage.removeItem(KEY); } catch(x){} token = ""; return login("That token was not accepted. Check that it has 'Read statistics' permission."); }
+    $("#app").innerHTML = `<div class="login"><h1>📊 Visitor stats</h1><p class="err">Couldn't load the stats: ${esc(e.message)}</p>${e.blocked ? `<p class="note"><b>Most likely an ad blocker</b> (uBlock Origin, AdBlock, Brave shields…): they block GoatCounter. Allow it on damagecheck.it, or pause the blocker on this page, then press Try again.</p>` : ""}<p class="note">If this keeps happening, open the full dashboard: <a href="https://${SITE}.goatcounter.com" target="_blank" rel="noopener">${SITE}.goatcounter.com</a></p><button class="btn" onclick="load()">Try again</button> <button class="btn" onclick="localStorage.removeItem('${KEY}');location.reload()">Use another token</button></div>`;
+  }
+}
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,610 @@
+/* ---------- the better scanner: Tesseract text recognition with our own MSCW model (≈4 MB with the engine, downloaded once, then cached) ---------- */
+const TESS = {w:null, state:"off", n:0, wait:new Map(), ready:null, err:"", main:null, mode:""};
+const OCR_BASE = (() => { try { return new URL("ocr/", location.href).href; } catch(e){ return "ocr/"; } })();
+function tessStart(){
+  if (TESS.ready) return TESS.ready;
+  TESS.state = "loading";
+  // phones / tablets: the mobile scanner (PaddleOCR) answers the same calls instead of Tesseract
+  if (typeof ocrMobile === "function" && ocrMobile()){
+    TESS.mode = "paddle";
+    TESS.ready = paddleStart().then(() => { TESS.main = paddleMain; TESS.state = "ready"; try { renderLive(); } catch(e){} return true; },
+      e => { TESS.state = "fail"; TESS.err = String(e && e.message || e); TESS.ready = null; try { renderLive(); } catch(x){} return false; });
+    return TESS.ready;
+  }
+  const viaWorker = () => new Promise((ok, no) => {
+    let w; try { w = new Worker(OCR_BASE + "tworker.js"); } catch(e){ return no(e); }
+    TESS.w = w; TESS.mode = "worker";
+    w.onmessage = e => { const p = TESS.wait.get(e.data.id); if (p){ TESS.wait.delete(e.data.id); e.data.ok ? p.ok(e.data) : p.no(new Error(e.data.err)); } };
+    w.onerror = e => { const err = new Error("worker: " + (e.message || "failed")); TESS.wait.forEach(p => p.no(err)); TESS.wait.clear(); no(err); };
+    tessCall({init:true}).then(ok, no);
+    setTimeout(() => no(new Error("worker timeout")), 60000);
+  });
+  // no background worker allowed here (some embedded pages): run it on the page itself
+  const viaPage = async () => {
+    TESS.mode = "page"; if (TESS.w){ try { TESS.w.terminate(); } catch(e){} TESS.w = null; }
+    let simd = false; try { simd = WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11])); } catch(e){}
+    const core = simd ? "tesseract-core-simd-lstm" : "tesseract-core-lstm";
+    await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = OCR_BASE + core + ".js"; sc.onload = ok; sc.onerror = () => no(new Error("script")); document.head.appendChild(sc); });
+    const M = await TesseractCore({locateFile: f => OCR_BASE + (f.endsWith(".wasm") ? core + ".wasm" : f)});
+    let lang = "mscw", r = null;
+    for (const u of [OCR_BASE + "mscw.traineddata", "https://damagecheck.it/ocr/mscw.traineddata"]){ try { r = await fetch(u); if (r.ok) break; r = null; } catch(e){ r = null; } }
+    if (!r){ lang = "eng"; try { r = await fetch(OCR_BASE + "eng.traineddata"); if (!r.ok) r = null; } catch(e){} if (!r) r = await fetch("https://damagecheck.it/ocr/eng.traineddata"); }
+    M.FS.writeFile(lang + ".traineddata", new Uint8Array(await r.arrayBuffer()));
+    const api = new M.TessBaseAPI(); if (api.Init(null, lang) !== 0) throw new Error("init");
+    api.SetVariable("user_defined_dpi", "300");
+    TESS.main = d => { api.SetPageSegMode(d.psm || 6); api.SetVariable("tessedit_char_whitelist", d.wl || ""); M.FS.writeFile("/input", d.png); api.SetImageFile();
+      const text = api.GetUTF8Text(); api.Clear(); return {ok:true, text}; };
+  };
+  TESS.ready = viaWorker().catch(e => { TESS.err = String(e.message || e); return viaPage(); })
+    .then(() => { TESS.state = "ready"; try { renderLive(); } catch(e){} return true; },
+          e => { TESS.state = "fail"; TESS.err += " / " + String(e && e.message || e); console.warn("precise scanner unavailable:", TESS.err); try { renderLive(); } catch(x){} return false; });
+  return TESS.ready;
+}
+function tessCall(msg){
+  if (TESS.main) return Promise.resolve().then(() => TESS.main(msg));
+  return new Promise((ok, no) => { const id = ++TESS.n; TESS.wait.set(id, {ok, no}); TESS.w.postMessage(Object.assign({id}, msg)); });
+}
+/* canvas → grey picture with dark text on light, scaled so letters are ~3× the game's size */
+function tessPrep(c, scale, invert){
+  const w = Math.round(c.width * scale), h = Math.round(c.height * scale);
+  const u = document.createElement("canvas"); u.width = w; u.height = h;
+  const x = u.getContext("2d", {willReadFrequently:true}); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0, w, h);
+  const id = x.getImageData(0, 0, w, h), d = id.data;
+  for (let i = 0; i < d.length; i += 4){ let l = 0.3*d[i] + 0.59*d[i+1] + 0.11*d[i+2]; if (invert) l = 255 - l; d[i] = d[i+1] = d[i+2] = l; d[i+3] = 255; }
+  x.putImageData(id, 0, 0);
+  return u;
+}
+async function tessText(c, {scale = 3, invert = true, psm = 6, wl = ""} = {}){
+  if (TESS.state !== "ready") return null;
+  scale = scale / (c.__u || 1);   // the picture was already blown up
+  scale = Math.min(scale, Math.sqrt(1.6e6 / Math.max(1, c.width * c.height)));   // keep it quick: at most ~1.6 MP
+  const u = tessPrep(c, scale, invert);
+  const png = new Uint8Array(await (await new Promise(ok => u.toBlob(ok, "image/png"))).arrayBuffer());
+  const r = await Promise.race([tessCall({png, psm, wl}), new Promise((_, no) => setTimeout(() => no(new Error("slow")), TESS.mode === "paddle" ? 20000 : 6000))]);
+  if (window.__tessLog) window.__tessLog.push({png, psm, wl, text: r.text || ""});   // test hook: what was read, and from which picture
+  return r.text || "";
+}
+/* fuzzy text matching */
+function editDist(a, b){ const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let prev = Array.from({length:n+1}, (_, j) => j);
+  for (let i = 1; i <= m; i++){ const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); prev = cur; } return prev[n]; }
+const simil = (a, b) => 1 - editDist(a, b) / Math.max(a.length, b.length, 1);
+const normTxt = t => t.toLowerCase().replace(/[^a-z0-9']/g, "");
+/* "+86 (73 +13)" read as "+8613+13)": a stat on an item is never that big (HP/MP aside), so keep the leading digits that fit */
+const tipCap = (k, v) => { if (k === "hp" || k === "mp" || !Number.isFinite(v) || Math.abs(v) < 400) return v; let s = String(Math.abs(v)); while (s.length > 1 && +s > 300) s = s.slice(0, -1); return Math.sign(v) * +s; };
+const TIP_LABELS = [["str","str"],["dex","dex"],["int","int"],["luk","luk"],["hp","hp"],["mp","mp"],["weaponattack","watk"],["magicattack","matk"],["weapondef","wdef"],["magicdef","mdef"],
+  ["accuracy","acc"],["avoidability","avoid"],["speed","speed"],["jump","jump"],["criticalrate","critRate"],["criticaldamage","critDamage"],["remainingenhancements","slots"],["numberofupgradesavailable","slots"],["type","type"],["attackspeed","atkSpeed"]];
+let ITEM_NORM = null;
+/* read an item tooltip: {name, plus, values:{type, str, …, slots}} */
+function parseTipText(text){
+  const out = {values:{}, name:"", plus:undefined, lines:[]};
+  const L = text.split(/\n+/).map(s => s.trim()).filter(Boolean); out.lines = L;
+  if (!ITEM_NORM) ITEM_NORM = ITEMS.map(it => [normTxt(it.name), it.name]);
+  const types = Object.keys(TYPE_TO_SUB);
+  let reqSeen = false, best = null;
+  for (const raw of L){
+    const line = raw.replace(/^[^A-Za-z0-9]+/, "");
+    const ns = line.replace(/\s/g, "");
+    { const rq = ns.match(/RE[QG@O0]?.?(LEV|LE|STR|DEX|INT|LUK|FAM)[^0-9]{0,4}(\d{1,3})/i);   // REQ LEV : 50 → out.req.lv = 50
+      if (rq){ const kk = {LEV:"lv", LE:"lv", STR:"str", DEX:"dex", INT:"int", LUK:"luk", FAM:"fam"}[rq[1].toUpperCase()]; out.req = out.req || {}; if (kk && out.req[kk] === undefined) out.req[kk] = +rq[2]; } }
+    if (/^RE.?(LE|ST|DE|IN|LU|FA|PO)/i.test(ns) || (best && /RE[QG@O0](LEV|STR|DEX|INT|LUK|FAM)/i.test(ns))){ reqSeen = true; continue; }   // REQ LEV / REQ STR … (often read as REG, RE@; in a photo with junk in front)
+    if (/^(Type|Typ|Tyoe|Tyne|Tvpe|Tyge)[:;.]/i.test(ns)) reqSeen = true;
+    // the item's name (above the REQ lines): "Blue Arten (+3)"
+    if (!reqSeen){
+      const pm = line.match(/\(\s*\+\s*(\d{1,2})\s*\)?/); const nm = normTxt(line.replace(/\(.*$/, ""));
+      if (nm.length >= 3) for (const [n, name] of ITEM_NORM){ if (Math.abs(n.length - nm.length) > 4) continue; const s = simil(nm, n); if (s >= 0.8 && (!best || s > best.s)) best = {s, name, plus: pm ? +pm[1] : undefined}; }
+      continue;
+    }
+    const m = line.match(/^([A-Za-z][A-Za-z .\-]{1,30}?)\s*[:;.,'’`!|]*\s*([+#*\-]\s*\d.*)$/) || line.match(/^([A-Za-z][A-Za-z .'\-]{1,30}?)\s*[:;.,]?\s*[:;]\s*(.*)$/)
+      || line.match(/([A-Za-z][A-Za-z .\-]{1,30}?)\s*[:;.,'’`!|]*\s*([+#]\s*\d.*)$/);   // a photo: junk in front of the label ("“A” INT: +4")
+    if (!m) continue;
+    const lab = normTxt(m[1]); let bk = null, bs = 0;
+    for (const [n, k] of TIP_LABELS){ const s = simil(lab, n); if (s > bs){ bs = s; bk = k; } }
+    if (!bk || bs < (lab.length <= 3 ? 0.99 : 0.72)) continue;
+    const rest = m[2];
+    if (bk === "type"){ const t = normTxt(rest); let tb = null, ts = 0; for (const ty of types){ const s = simil(t, normTxt(ty)); if (s > ts){ ts = s; tb = ty; } } if (tb && ts >= 0.66) out.values.type = tb; continue; }
+    if (bk === "atkSpeed") continue;
+    const nm = rest.replace(/[Oo](?=\d|\b)/g, "0").match(/^[^0-9(]*?([+#*\-])?\s*(\d{1,4})/);   // the first number is the item's total; "(83 +14)" is base + scrolls
+    if (!nm) continue;
+    let v = +nm[2]; if (nm[1] === "-") v = -v; v = tipCap(bk, v);
+    if (out.values[bk] === undefined) out.values[bk] = v;
+  }
+  if (best){ out.name = best.name; out.plus = best.plus; }
+  return out;
+}
+async function tessTip(c, pitch){
+  const est = 16 * Math.max(0.6, c.width / 260);   // text size guessed from the tooltip's width
+  const one = async p => {
+    let cc = c;
+    if (p >= 40){   // a zoomed-in game (big, blocky letters): shrink to the game's own size first, smoothly, then read at 3×
+      const k = 16 / p, n = document.createElement("canvas"); n.width = Math.round(c.width * k); n.height = Math.round(c.height * k);
+      const nx = n.getContext("2d"); nx.imageSmoothingEnabled = true; nx.imageSmoothingQuality = "high"; nx.drawImage(c, 0, 0, n.width, n.height); cc = n; p = 16; }
+    const t = await tessText(cc, {scale:Math.max(0.8, Math.min(5, 48 / p)), invert:true, psm:6});
+    return t == null ? null : parseTipText(t);
+  };
+  const score = r => r ? (r.values.type ? 5 : 0) + Object.keys(r.values).length + (r.name ? 3 : 0) : -1;
+  let r = await one(pitch || est);
+  if ((!r || !r.values.type) && pitch && Math.abs(pitch - est) / est > 0.25){ const r2 = await one(est); if (score(r2) > score(r)) r = r2; }   // the line spacing was misread: try the other size
+  return r;
+}
+/* the tooltip's see-through navy box in a photo: dark, and more blue than green whatever shows through it. The biggest
+   connected patch of that (text and the item picture inside it bridged over) is the tooltip → its outline */
+function tipRegion(src){
+  const W0 = src.width || src.naturalWidth, H0 = src.height || src.naturalHeight; if (!W0 || !H0) return null;
+  const gw = 160, k = gw / W0, gh = Math.max(8, Math.round(H0 * k));
+  const c = document.createElement("canvas"); c.width = gw; c.height = gh; const x = c.getContext("2d", {willReadFrequently:true});
+  x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, gw, gh);
+  const d = x.getImageData(0, 0, gw, gh).data, m = new Uint8Array(gw * gh), wt = new Uint8Array(gw * gh);
+  for (let i = 0, p = 0; p < gw * gh; p++, i += 4){ const r = d[i], g = d[i + 1], b = d[i + 2], l = 0.3 * r + 0.59 * g + 0.11 * b;
+    if (l < 125 && b >= g + 8 && b >= r - 15) m[p] = 1; else if (Math.min(r, g, b) > 170 && Math.max(r, g, b) - Math.min(r, g, b) < 60) wt[p] = 1; }
+  // bridge text lines and the picture: a cell counts when it has navy within 2 cells
+  const dl = new Uint8Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let X = 0; X < gw; X++){ let on = 0; for (let dy = -2; dy <= 2 && !on; dy++) for (let dx = -2; dx <= 2; dx++){ const yy = y + dy, xx = X + dx; if (yy >= 0 && yy < gh && xx >= 0 && xx < gw && m[yy * gw + xx]){ on = 1; break; } } dl[y * gw + X] = on; }
+  const seen = new Uint8Array(gw * gh); let best = null;
+  for (let i = 0; i < gw * gh; i++){
+    if (!dl[i] || seen[i]) continue;
+    const st = [i]; seen[i] = 1; let n = 0, raw = 0, ax = gw, ay = gh, bx = 0, by = 0;
+    while (st.length){ const p = st.pop(), X = p % gw, y = (p / gw) | 0; n++; raw += m[p] + wt[p] * 0.6; if (X < ax) ax = X; if (X > bx) bx = X; if (y < ay) ay = y; if (y > by) by = y;
+      for (const q of [p - 1, p + 1, p - gw, p + gw]) if (q >= 0 && q < gw * gh && dl[q] && !seen[q] && !(q === p - 1 && X === 0) && !(q === p + 1 && X === gw - 1)){ seen[q] = 1; st.push(q); } }
+    const bw = bx - ax + 1, bh = by - ay + 1;
+    if (bw < gw * 0.18 || bh < gh * 0.12) continue;
+    const fill = raw / (bw * bh); if (fill < 0.4) continue;
+    if (!best || n * fill > best.n * best.fill) best = {n, fill, ax, ay, bx, by};
+  }
+  if (!best) return null;
+  // trim edges that are mostly not the box
+  const fr = (x0, y0, x1, y1) => { let a = 0, t = 0; for (let y = y0; y <= y1; y++) for (let X = x0; X <= x1; X++){ t++; a += m[y * gw + X] || wt[y * gw + X]; } return t ? a / t : 0; };
+  let {ax, ay, bx, by} = best;
+  while (bx - ax > 10 && fr(ax, ay, ax, by) < 0.3) ax++; while (bx - ax > 10 && fr(bx, ay, bx, by) < 0.3) bx--;
+  while (by - ay > 8 && fr(ax, ay, bx, ay) < 0.3) ay++; while (by - ay > 8 && fr(ax, by, bx, by) < 0.3) by--;
+  // the tooltip is see-through: over a light part of the game its bottom lines don't look navy, so keep going down while
+  // rows still hold some of the box (navy or white text), with a little slack for the gaps between lines
+  { const lim = Math.min(gh - 1, by + Math.round((by - ay) * 0.35)); let y = by + 1, miss = 0;
+    while (y <= lim){ if (fr(ax, y, bx, y) >= 0.12){ by = y; miss = 0; } else if (++miss > 3) break; y++; } }
+  const mg = 1.5;
+  return {x:Math.max(0, (ax - mg) / k), y:Math.max(0, (ay - mg) / k), w:Math.min(W0, (bx - ax + 1 + 2 * mg) / k), h:Math.min(H0, (by - ay + 1 + 2 * mg) / k)};
+}
+/* an item tooltip in a phone-camera picture: the tooltip is see-through, so instead of finding its box, keep only its
+   text — white letters clearly brighter than what's right around them, and the orange item name — as black on white */
+function photoTipMask(src){
+  // a small tooltip is blown up, a big photo shrunk: the text ends up about the same size
+  const k = Math.max(0.4, Math.min(3, 900 / src.width)), W = Math.max(1, Math.round(src.width * k)), H = Math.max(1, Math.round(src.height * k));
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d", {willReadFrequently:true});
+  x.filter = "blur(1px)"; x.drawImage(src, 0, 0, W, H); x.filter = "none";
+  const d = x.getImageData(0, 0, W, H), D = d.data, L = new Float32Array(W * H);
+  for (let i = 0, q = 0; q < W * H; q++, i += 4) L[q] = 0.3 * D[i] + 0.59 * D[i + 1] + 0.11 * D[i + 2];
+  const I = new Float64Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++){ let s = 0; for (let X = 0; X < W; X++){ s += L[y * W + X]; I[(y + 1) * (W + 1) + X + 1] = I[y * (W + 1) + X + 1] + s; } }
+  const R = Math.max(6, Math.round(W * 0.022));
+  for (let y = 0; y < H; y++) for (let X = 0; X < W; X++){
+    const q = y * W + X, i = q * 4, r = D[i], g = D[i + 1], b = D[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const x0 = Math.max(0, X - R), x1 = Math.min(W, X + R + 1), y0 = Math.max(0, y - R), y1 = Math.min(H, y + R + 1);
+    const m = (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+    const white = L[q] > 130 && L[q] - m > 35 && mx - mn < 70, orange = r > 190 && g > 100 && g < 215 && b < 140 && r - b > 90;
+    D[i] = D[i + 1] = D[i + 2] = white || orange ? 0 : 255; D[i + 3] = 255;
+  }
+  x.putImageData(d, 0, 0); return c;
+}
+/* the stat lines of a tooltip in a photo: there's junk around every line ("oe } «Weapon Dat: #20"), so the label is
+   looked for anywhere in the line (fuzzy), then the first number after it is the value */
+const PHOTO_LABELS = [["weapondef","wdef"],["magicdef","mdef"],["weaponattack","watk"],["magicattack","matk"],["accuracy","acc"],["avoidability","avoid"],
+  ["criticalrate","critRate"],["criticaldamage","critDamage"],["damage","critDamage"],["remainingenhancements","slots"],["enhancements","slots"],["numberofupgradesavailable","slots"],
+  ["speed","speed"],["jump","jump"]];
+const PHOTO_SHORT = {STR:"str", DEX:"dex", INT:"int", LUK:"luk", HP:"hp", MP:"mp"};
+function photoTipLines(lines){
+  const out = {};
+  // the stats come after the "Type:" line; never from the REQ lines above it
+  const ti = lines.findIndex(l => /T[yv][pnoge]e?\W{0,3}\s*[A-Za-z]{3}/.test(l));
+  for (const raw of ti >= 0 ? lines.slice(ti) : lines){
+    if (/RE[QG@O0]?\s*\.?\s*(LEV|STR|DEX|INT|LUK|FAM)/i.test(raw)) continue;
+    if (!/\d/.test(raw) && !/t[yv]p/i.test(raw)) continue;
+    // the type: "Type: Shietd" → Shield
+    const tm = raw.match(/T[yv][pnoge]e?\W{0,3}\s*([A-Za-z][A-Za-z\- ]{2,30})/);
+    if (tm && out.type === undefined){ const t = normTxt(tm[1]); let tb = null, ts = 0;
+      for (const ty of Object.keys(TYPE_TO_SUB)){ const n = normTxt(ty); const s2 = Math.max(simil(t, n), simil(t.slice(0, n.length), n)); if (s2 > ts){ ts = s2; tb = ty; } }
+      if (tb && ts >= 0.66){ out.type = tb; continue; } }
+    let best = null;
+    // short labels must be a word of their own in capitals: "+ + INT #8 (0 +3)"
+    for (const m of raw.matchAll(/\b(STR|DEX|INT|LUK|HP|MP)\b/g)){ const k = PHOTO_SHORT[m[1]]; best = {k, sim:1, at:m.index + m[0].length}; break; }
+    if (!best){
+      const letters = [], pos = []; for (let i = 0; i < raw.length; i++) if (/[A-Za-z]/.test(raw[i])){ letters.push(raw[i].toLowerCase()); pos.push(i); }
+      const L = letters.join("");
+      for (const [n, k] of PHOTO_LABELS){
+        for (let len = n.length - 1; len <= n.length + 1; len++) for (let i = 0; i + len <= L.length; i++){
+          const sc = simil(L.substr(i, len), n); if (sc >= 0.72 && (!best || sc > best.sim)) best = {k, sim:sc, at:pos[i + len - 1] + 1}; } }
+    }
+    if (!best || out[best.k] !== undefined) continue;
+    const rest = raw.slice(best.at).replace(/[Oo](?=\d)/g, "0"), nm = rest.match(/^[^0-9(]*?([+#*\-])?\s*(\d{1,4})/);
+    if (!nm) continue;
+    let v = +nm[2]; if (nm[1] === "-") v = -v;
+    // "+19 (10 +9)": the bracket is base + scrolls; when the total doesn't add up, the bracket is right
+    const br = rest.match(/\(\s*(\d{1,3})\s*[+]\s*(\d{1,3})\s*\)?/); if (br && +br[1] + +br[2] !== v && +br[1] + +br[2] > 0) v = +br[1] + +br[2];
+    out[best.k] = tipCap(best.k, v);
+  }
+  return out;
+}
+async function photoTip(src0){
+  if (TESS.state !== "ready") return null;
+  // only what's inside the blue see-through box counts: cut the photo to it first
+  let src = src0, box = null; try { box = tipRegion(src0); } catch(e){}
+  if (box && box.w * box.h < (src0.width || src0.naturalWidth) * (src0.height || src0.naturalHeight) * 0.92){
+    const c = document.createElement("canvas"); c.width = Math.round(box.w); c.height = Math.round(box.h); c.getContext("2d").drawImage(src0, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height); src = c; }
+  const m = photoTipMask(src); if (window.__tessDbg) window.__tessDbg.tip = m.toDataURL();
+  const t = TESS.mode === "paddle" ? await paddleTip(src, m) : await tessText(m, {scale:0.8, invert:false, psm:6});
+  if (t == null) return null;
+  const r = parseTipText(t);
+  { const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined) r.values[k] = val; }
+  // the name was read but not the "Type:" line: the item list knows the type
+  if (r.name && !r.values.type){ const it = ITEMS.find(i => i.name === r.name); const ty = it && Object.keys(TYPE_TO_SUB).find(k => TYPE_TO_SUB[k] === it.sub); if (ty) r.values.type = ty; }
+  r.raw = t; r.crop = src !== src0 ? src : null; r.box = box; return r;
+}
+/* the CHARACTER STAT window: every value cell read on its own (dark text on light) */
+const STAT_NUMS = ["level","fame","wdef","magic","mdef","accuracy","evasion","critRate","critDamage","speed","jump"];
+function statCellVals(k, t, out){
+  { const tk = (t || "").trim().split(/\s+/); if (tk.length > 1 && tk.slice(1).every(x => x.replace(/\D/g, "").length <= 1) && tk[0].replace(/\D/g, "").length >= 2) t = tk[0]; }   // "161 1": a stray speck after the number
+  t = (t || "").replace(/\s+/g, ""); const nums = (t.match(/\d+/g) || []).map(Number);
+  if (STAT_NUMS.includes(k)){ if (nums[0] !== undefined) out[k] = nums[0]; return; }
+  if (["str","dex","int","luk"].includes(k)){ const m = t.match(/^(\d+)(?:\((\d+)[+\-](\d+)\)?)?/); if (m){ out[k] = +m[1]; if (m[2] !== undefined){ out[k+"Base"] = +m[2]; out[k+"Bonus"] = +m[3]; } } return; }
+  if (k === "hp" && nums.length >= 2){ out.hp = nums[0]; out.maxHp = nums[1]; }
+  if (k === "mp" && nums.length >= 2){ out.mp = nums[0]; out.maxMp = nums[1]; }
+  if (k === "attack" && nums.length >= 2){ out.attackMin = nums[0]; out.attackMax = nums[1]; }
+  if (k === "exp" && nums.length){ out.exp = nums[0]; if (nums.length > 1) out.expPct = nums[1]; }
+}
+const CELL_KEYS = {hp:["hp","maxHp"], mp:["mp","maxMp"], attack:["attackMin","attackMax"], exp:["exp"], str:["str"], dex:["dex"], int:["int"], luk:["luk"]};
+function jobFromText(t){   // "MAGICIAN / WIZARD-FIRE/POISON" → fpwizard
+  const lines = (t || "").toUpperCase().split(/\n+/).map(x => x.replace(/[^A-Z\/\- ]/g, "").trim()).filter(Boolean);
+  if (!lines.length) return null;
+  const all = lines.join(" "), norm = x => x.replace(/[^A-Z]/g, "");
+  let best = null;
+  // 1st job: the second line is the class's own beginner name (THIEF / ROGUE, WARRIOR / SWORDSMAN, BOWMAN / ARCHER)
+  const first = {ROGUE:"thief", SWORDSMAN:"warrior", ARCHER:"bowman"};
+  for (const ln of lines) for (const [w, k] of Object.entries(first)) if (simil(norm(ln), w) >= 0.75) return k;
+  for (const [k, j] of Object.entries(JOBS)){
+    if (!j.sub || (j.third && !THIRD_OUT)) continue;
+    for (const ln of lines){ const s = simil(norm(ln), norm(j.sub)); if (s >= 0.7 && (!best || s > best.s)) best = {k, s}; }
+  }
+  if (best) return best.k;
+  // blurry photo: the class line (MAGICIAN, WARRIOR…) narrows it down, then the closest sub-job line wins at a lower bar
+  const clsW = {BEGINNER:"beginner", WARRIOR:"warrior", MAGICIAN:"magician", BOWMAN:"bowman", THIEF:"thief"};
+  let cls = null; for (const ln of lines) for (const [w, k] of Object.entries(clsW)) if (simil(norm(ln), w) >= 0.75) cls = k;
+  if (cls){
+    let b2 = null;
+    for (const [k, j] of Object.entries(JOBS)){ if (!j.sub || j.cls !== cls || (j.third && !THIRD_OUT)) continue;
+      for (const ln of lines){ if (simil(norm(ln), Object.keys(clsW).find(w => clsW[w] === cls)) >= 0.75) continue; const s2 = simil(norm(ln), norm(j.sub)); if (s2 >= 0.45 && (!b2 || s2 > b2.s)) b2 = {k, s:s2}; } }
+    if (b2) return b2.k;
+  }
+  // only the class line (1st job / beginner)
+  const cl = {BEGINNER:"beginner", WARRIOR:"warrior", MAGICIAN:"magician", BOWMAN:"bowman", THIEF:"thief"};
+  if (lines.length === 1) for (const [w, k] of Object.entries(cl)) if (simil(norm(lines[0]), w) >= 0.75) return k;
+  return null;
+}
+async function tessStat(c, res){
+  if (TESS.state !== "ready" || !res || !res.cells) return null;
+  const out = {}, txt = {};
+  const cut = r => { const pad = 1, w = r.x1 - r.x0 + 1 + pad*2, h = r.y1 - r.y0 + 1; const o = document.createElement("canvas"); o.width = w + 8; o.height = h + 8;
+    const x = o.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, o.width, o.height); x.drawImage(c, r.x0 - pad, r.y0, w, h, 4, 4, w, h); return o; };
+  const lh = Object.entries(res.cells).filter(([k]) => k !== "job").map(([, r]) => r.y1 - r.y0 + 1).sort((a, b) => a - b), mh = lh[lh.length >> 1] || 14;
+  const sc = Math.max(1.5, Math.min(6, 40 / mh));   // ~40 px tall lines read best
+  const NUMWL = "0123456789()+-/%";
+  for (const [k, r] of Object.entries(res.cells)){
+    try {
+      if (k === "job") txt.job = ((await tessText(cut(r), {scale:sc, invert:false, psm:6, wl:"ABCDEFGHIJKLMNOPQRSTUVWXYZ/- "})) || "").trim();
+      else txt[k] = ((await tessText(cut(r), {scale:sc, invert:false, psm:7, wl: k === "name" ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" : NUMWL})) || "").trim();
+    } catch(e){}
+  }
+  for (const [k, t] of Object.entries(txt)) if (k !== "name" && k !== "job") statCellVals(k, t, out);
+  // where the two readers disagree, read that cell once more at another size: the majority wins
+  const third = {}, pv = res.values || {};
+  for (const [k, r] of Object.entries(res.cells)){
+    if (k === "name" || k === "job") continue;
+    const keys = CELL_KEYS[k] || [k];
+    if (keys.every(q => pv[q] === out[q])) continue;
+    if (keys.every(q => pv[q] !== undefined) && k !== "int" && k !== "str" && k !== "dex" && k !== "luk") continue;   // only when the pixel read is missing a value
+    try { statCellVals(k, (await tessText(cut(r), {scale:sc * 1.35, invert:false, psm:7, wl:NUMWL})) || "", third); } catch(e){}
+  }
+  return {values:out, third, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt};
+}
+/* pixel reader + Tesseract → one answer per field. The pixel reader is exact on clean windows; Tesseract wins on blurry ones. */
+function mergeStat(res, tv){
+  if (!tv) return res;
+  const a = res.values || {}, b = tv.values || {}, v = Object.assign({}, a);
+  const sane = {level:[1,200], fame:[-999,30000], wdef:[0,2000], magic:[0,2000], mdef:[0,2000], accuracy:[0,999], evasion:[0,999], critRate:[0,100], critDamage:[100,400], speed:[100,140], jump:[100,123], attackMin:[1,9999], attackMax:[1,9999]};
+  const ok = (k, x, src) => { if (x === undefined || x === null || !Number.isFinite(x)) return false; const r = sane[k]; if (r && (x < r[0] || x > r[1])) return false;
+    if (["str","dex","int","luk"].includes(k)){ const bs = src[k+"Base"], bo = src[k+"Bonus"]; if (bs !== undefined && bo !== undefined && bs + bo !== x) return false; if (x < 4 || x > 999) return false; }
+    if (k === "hp" && src.maxHp !== undefined && x > src.maxHp) return false; if (k === "mp" && src.maxMp !== undefined && x > src.maxMp) return false;
+    if (k === "attackMin" && src.attackMax !== undefined && x > src.attackMax) return false;
+    return true; };
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const c3 = tv.third || {};
+  for (const k of keys){
+    if (/Base$|Bonus$/.test(k)) continue;
+    const okA = ok(k, a[k], a), okB = ok(k, b[k], b), okC = ok(k, c3[k], c3);
+    const take = src => { v[k] = src[k]; if (src[k+"Base"] !== undefined){ v[k+"Base"] = src[k+"Base"]; v[k+"Bonus"] = src[k+"Bonus"]; } };
+    if (okA && okB && a[k] === b[k]) continue;
+    if (okA) continue;                                   // otherwise the pixel read, if it passes the checks
+    if (["str","dex","int","luk"].includes(k) && a[k] !== undefined && b[k+"Base"] === undefined && c3[k+"Base"] === undefined) continue;   // no (base+bonus) to back Tesseract up
+    if (okB) take(b); else if (okC) take(c3);
+  }
+  if (v.attackMin !== undefined && v.attackMax !== undefined && v.attackMin > v.attackMax){ if (ok("attackMin", b.attackMin, b) && ok("attackMax", b.attackMax, b)){ v.attackMin = b.attackMin; v.attackMax = b.attackMax; } }
+  const name = (res.nameD === undefined || res.nameD > 0.25) && tv.name && tv.name.length >= 2 ? tv.name : (res.name || tv.name || "");
+  return Object.assign({}, res, {values:v, name, tess:true, tessJob:tv.job || null});
+}
+/* ---------- photos of a screen (phone camera): the pixel reader can't match its exact pixels there, so find the
+   coloured label boxes by colour, then read the value next to each label with Tesseract on a cleaned-up black/white cut ---------- */
+/* a photo is often a bit tilted: find the angle where the coloured label boxes make the sharpest rows and columns, and turn it straight */
+function photoDeskew(c){
+  const sc = Math.min(1, 420 / Math.max(c.width, c.height)), w = Math.max(1, Math.round(c.width * sc)), h = Math.max(1, Math.round(c.height * sc));
+  const t = document.createElement("canvas"); t.width = w; t.height = h; const tx = t.getContext("2d", {willReadFrequently:true}); tx.drawImage(c, 0, 0, w, h);
+  const d = tx.getImageData(0, 0, w, h).data, pts = []; let seed = 12345; const jit = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) - 0.5;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4){
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    if ((r > 150 && r - g > 70 && r - b > 40) || (b > r + 12 && b > g && r < 175 && b - r < 90) || (g > 130 && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45)) pts.push(x - w / 2 + jit(), y - h / 2 + jit());   // a little jitter: on a 45° angle the pixel grid would line up and fake a sharp row
+  }
+  if (pts.length < 400) return {c, ang:0};
+  const L = Math.ceil(Math.hypot(w, h)) + 2, by = new Float32Array(L), bx = new Float32Array(L);
+  const score = a => { const cs = Math.cos(a), sn = Math.sin(a); by.fill(0); bx.fill(0);
+    for (let i = 0; i < pts.length; i += 2){ const x = pts[i], y = pts[i + 1]; by[(y * cs - x * sn + L / 2) | 0]++; bx[(x * cs + y * sn + L / 2) | 0]++; }
+    let s = 0; for (let i = 1; i < L; i++){ const dy = by[i] - by[i - 1], dx = bx[i] - bx[i - 1]; s += dy * dy + dx * dx; } return s; };
+  let best = 0, bs = -1;
+  for (let deg = -48; deg <= 48; deg += 1){ const s = score(deg * Math.PI / 180); if (s > bs){ bs = s; best = deg; } }
+  for (let deg = best - 1; deg <= best + 1; deg += 0.1){ const s = score(deg * Math.PI / 180); if (s > bs){ bs = s; best = deg; } }
+  if (Math.abs(best) < 0.4) return {c, ang:0};
+  const a = best * Math.PI / 180, cs = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+  const o = document.createElement("canvas"); o.width = Math.round(c.width * cs + c.height * sn); o.height = Math.round(c.width * sn + c.height * cs);
+  const ox = o.getContext("2d", {willReadFrequently:true}); ox.fillStyle = "#777"; ox.fillRect(0, 0, o.width, o.height);
+  ox.imageSmoothingQuality = "high"; ox.translate(o.width / 2, o.height / 2); ox.rotate(-a); ox.drawImage(c, -c.width / 2, -c.height / 2);
+  return {c:o, ang:best};
+}
+function photoCells(c0){
+  const dk = photoDeskew(c0), c = dk.c;
+  const W = c.width, H = c.height, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, H).data;
+  const cls = new Uint8Array(W * H);   // 1 pink, 2 khaki, 3 blue
+  for (let i = 0, p = 0; p < W * H; p++, i += 4){
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    if (r > 150 && r - g > 70 && r - b > 40) cls[p] = 1;
+    else if (g > 130 && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45) cls[p] = 2;
+    else if (b > r + 12 && b > g && r < 175 && b - r < 90) cls[p] = 3;
+  }
+  const minW = Math.max(16, W * 0.025), out = [];
+  for (const k of [1, 2, 3]){
+    const runs = [];
+    for (let y = 0; y < H; y++){
+      let best = null, st = -1, gap = 0;
+      for (let x = 0; x <= W; x++){
+        const on = x < W && cls[y * W + x] === k;
+        if (on){ if (st < 0) st = x; gap = 0; }
+        else if (st >= 0 && ++gap > Math.max(7, W * 0.01)){ const len = x - gap - st; if (len >= minW && (!best || len > best[1] - best[0])) best = [st, x - gap]; st = -1; gap = 0; }
+      }
+      runs.push(best);
+    }
+    let y0 = -1;
+    for (let y = 0; y <= H; y++){
+      const on = y < H && runs[y];
+      if (on && y0 < 0) y0 = y;
+      if (!on && y0 >= 0){
+        const h = y - y0;
+        if (h >= Math.max(8, H * 0.01)){
+          const xs0 = [], xs1 = []; for (let q = y0; q < y; q++){ xs0.push(runs[q][0]); xs1.push(runs[q][1]); }
+          xs0.sort((a, b) => a - b); xs1.sort((a, b) => a - b);
+          out.push({k, x0:xs0[xs0.length >> 1], x1:xs1[xs1.length >> 1], y0, y1:y - 1});
+        }
+        y0 = -1;
+      }
+    }
+  }
+  // labels of one kind line up in a column: keep the biggest group with the same left edge
+  if (window.__cellsDbg){ window.__cellsDbg.out = out.map(b => [b.k, b.x0, b.x1, b.y0, b.y1]); const n = [0,0,0,0]; cls.forEach(v => n[v]++); window.__cellsDbg.n = n; window.__cellsDbg.WH = [W, H, dk.ang]; const mc = document.createElement('canvas'); mc.width = W; mc.height = H; const mx = mc.getContext('2d'), id = mx.createImageData(W, H); const col4 = [[255,255,255],[255,0,150],[200,200,0],[0,90,255]]; cls.forEach((v, i) => { const cc = col4[v]; id.data[i*4] = cc[0]; id.data[i*4+1] = cc[1]; id.data[i*4+2] = cc[2]; id.data[i*4+3] = 255; }); mx.putImageData(id, 0, 0); window.__cellsDbg.mask = mc.toDataURL(); }
+  const col = k => { const L = out.filter(b => b.k === k); if (!L.length) return [];
+    const ref = L.map(b => b.x0).sort((a, b) => a - b)[L.length >> 1], w = L.map(b => b.x1 - b.x0).sort((a, b) => a - b)[L.length >> 1];
+    return L.filter(b => Math.abs(b.x0 - ref) < w * 0.25).sort((a, b) => a.y0 - b.y0); };
+  const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+  const colX = L => L.length ? {x0:med(L.map(b => b.x0)), x1:med(L.map(b => b.x1))} : null;
+  // the columns by how they sit together: the pink NAME…FAME column straight above the khaki STR…LUK one (same left edge),
+  // the blue column to the right at the same height. Pink-looking specks elsewhere (a photo tints things) can't win that way.
+  const clusters = k => { const L = out.filter(b => b.k === k).sort((a, b) => a.x0 - b.x0), C = [];
+    for (const b of L){ const w = b.x1 - b.x0, c = C.find(c => Math.abs(c.ref - b.x0) < Math.max(6, w * 0.25) && Math.abs(c.w - w) < Math.max(8, w * 0.35)); if (c){ c.b.push(b); } else C.push({ref:b.x0, w, b:[b]}); }
+    return C.map(c => ({x0:med(c.b.map(b => b.x0)), x1:med(c.b.map(b => b.x1)), y0:Math.min(...c.b.map(b => b.y0)), y1:Math.max(...c.b.map(b => b.y1)), n:c.b.length})); };
+  let pick = null;
+  { const P = clusters(1).filter(c => c.n >= 2), K = clusters(2).filter(c => c.n >= 2), Bc = clusters(3).filter(c => c.n >= 3);
+    for (const p of P) for (const k of K){ const pw = p.x1 - p.x0; if (Math.abs(p.x0 - k.x0) > pw * 0.4 || k.y0 < p.y1 - pw * 0.1 || k.y0 - p.y1 > pw * 0.6) continue;
+      const bl = Bc.filter(b => b.x0 > p.x0 + pw * 0.8 && b.y1 > p.y0 && b.y0 < k.y1).sort((a, b) => b.n - a.n)[0];
+      const sc2 = p.n + k.n + (bl ? bl.n : 0) - Math.abs(p.x0 - k.x0) / pw * 3;
+      if (!pick || sc2 > pick.sc) pick = {sc:sc2, p, k, bl}; } }
+  if (window.__cellsDbg) window.__cellsDbg.pick = pick;
+  const xP = pick ? {x0:pick.p.x0, x1:pick.p.x1} : colX(col(1));
+  let xB = pick && pick.bl ? {x0:pick.bl.x0, x1:pick.bl.x1} : colX(col(3));
+  // a blue label is about 1.36× as wide as a pink one: a bluish screen pattern next to it mustn't stretch the column
+  if (xB && xP){ const pw = xP.x1 - xP.x0; if (xB.x1 - xB.x0 > pw * 1.6) xB = {x0:xB.x0, x1:xB.x0 + Math.round(pw * 1.38)}; }
+  // the STR…LUK labels sit straight under NAME…FAME, same left edge: with a warm-tinted screen the light background can look
+  // "khaki" too, so take the khaki boxes that line up with the pink column (and are narrow like a label)
+  let xK = pick ? {x0:pick.k.x0, x1:Math.min(pick.k.x1, pick.p.x0 + (pick.p.x1 - pick.p.x0) * 1.15)} : null;
+  if (!xK && xP){ const pw = xP.x1 - xP.x0, Kb = out.filter(b => b.k === 2 && Math.abs(b.x0 - xP.x0) < pw * 0.35);
+    if (Kb.length >= 2) xK = {x0:med(Kb.map(b => b.x0)), x1:Math.min(med(Kb.map(b => b.x1)), xP.x0 + pw * 1.15)}; }
+  if (!xK) xK = colX(col(2));
+  // how much of each row is this colour (inside the column) → prefix sums
+  const prof = (k, X) => { if (!X) return null; const a = Math.round(X.x0 + (X.x1 - X.x0) * 0.08), z = Math.round(X.x1 - (X.x1 - X.x0) * 0.08), n = Math.max(1, z - a), f = new Float64Array(H + 1);
+    for (let y = 0; y < H; y++){ let s = 0; for (let x = a; x < z; x++) if (cls[y * W + x] === k) s++; f[y + 1] = f[y] + s / n; } return f; };
+  const fP = prof(1, xP), fK = prof(2, xK), fB = prof(3, xB);
+  // fit a comb of label boxes onto the profile: inside the boxes much colour, in the thin gaps between them little.
+  // the row pitch is whatever comb fits best over all three columns together (a half or double pitch puts gaps inside boxes)
+  const mean = (F, a, z) => { a = Math.max(0, Math.min(H, Math.round(a))); z = Math.max(0, Math.min(H, Math.round(z))); return z > a ? (F[z] - F[a]) / (z - a) : 0; };
+  const fitAt = (F, offs, pp) => { let best = null; const g = pp * 0.17, st = Math.max(1, pp / 60);
+    for (let s = -pp; s < H; s += st){
+      let sc = 0;
+      for (const [o, hf] of offs){ const y0 = s + o * pp, y1 = y0 + hf * pp - g; if (y1 > H + 2 || y0 < -2){ sc -= 1; continue; }
+        sc += mean(F, y0 + g * 0.3, y1 - g * 0.3) - 0.6 * (mean(F, y0 - g * 0.9, y0 - g * 0.15) + mean(F, y1 + g * 0.15, y1 + g * 0.9)) / 2; }
+      if (!best || sc > best.sc) best = {sc, s, pp};
+    }
+    return best; };
+  const fit = (F, offs, p0) => { let best = null; for (let pp = p0 * 0.94; pp <= p0 * 1.06; pp += Math.max(0.25, p0 * 0.004)){ const r = fitAt(F, offs, pp); if (!best || r.sc > best.sc) best = r; } return best; };
+  const oB = Array.from({length:10}, (_, i) => [i, 1]), oK = Array.from({length:4}, (_, i) => [i, 1]);
+  const oP = [[0, 1], [1, 1.6], [2.6, 1], [3.6, 1], [4.6, 1], [5.6, 1], [6.6, 1]];
+  let pitch = 0, bestT = -1e9;
+  for (let pp = Math.max(8, H * 0.02); pp <= H * 0.12; pp *= 1.015){
+    let t = 0; if (fB) t += fitAt(fB, oB, pp).sc; if (fK) t += fitAt(fK, oK, pp).sc; if (fP) t += fitAt(fP, oP, pp).sc;
+    if (t > bestT){ bestT = t; pitch = pp; } }
+  if (!pitch) return {pink:[], kh:[], blue:[], canvas:c, ang:dk.ang};
+  const lab = (X, k, list) => list.map(([y0, y1]) => ({k, x0:X.x0, x1:X.x1, y0:Math.round(y0), y1:Math.round(y1)}));
+  let B = [], K = [], P = [];
+  const mk = (r, offs) => offs.map(([o, hf]) => [r.s + o * r.pp, r.s + o * r.pp + hf * r.pp - r.pp * 0.17]);
+  let rB = fB && fit(fB, oB, pitch), rK = fK && fit(fK, oK, pitch), rP = fP && fit(fP, oP, pitch);
+  // the DETAIL panel hangs at a fixed place next to the stat window: ATTACK starts about 1.9 rows under NAME,
+  // and JUMP lines up with LUK. A pale blue column can slip a row: put it back where the layout says
+  if (rB && rP){ const want = rP.s + 1.9 * rP.pp, off = Math.round((want - rB.s) / rB.pp); if (off && Math.abs(want - (rB.s + off * rB.pp)) < rB.pp * 0.35) rB = Object.assign({}, rB, {s:rB.s + off * rB.pp}); }
+  if (rB) B = lab(xB, 3, mk(rB, oB));
+  if (rP) P = lab(xP, 1, mk(rP, oP));
+  if (rK){
+    // a washed-out STR label can make the comb slip one row down: STR sits about 8 rows under NAME
+    if (rP){ const want = rP.s + 7.95 * rP.pp; if (Math.abs(rK.s - rK.pp - want) < Math.abs(rK.s - want) * 0.6){ rK = Object.assign({}, rK, {s:rK.s - rK.pp}); } }
+    K = lab(xK, 2, mk(rK, oK));
+  }
+  return {pink:P, kh:K, kh2:null, blue:B, pitch:(rB || rK || rP || {pp:pitch}).pp, canvas:c, ang:dk.ang, q:{b:rB ? rB.sc / 10 : 0, k:rK ? rK.sc / 4 : 0, p:rP ? rP.sc / 7 : 0}};
+}
+/* the stat window's outline on the (straightened) photo, from the label columns: a little margin around the labels,
+   the values right of the blue column included */
+function photoBox(L){
+  const c = L.canvas, all = [...L.pink, ...L.kh, ...L.blue]; if (!all.length) return {x:0, y:0, w:c.width, h:c.height};
+  const bl = L.blue.length ? L.blue[0] : null, x0 = Math.max(0, Math.min(...all.map(b => b.x0)) - L.pitch * 0.4), y0 = Math.max(0, Math.min(...all.map(b => b.y0)) - L.pitch * 1.3);
+  const x1 = Math.min(c.width, (bl ? bl.x1 + (bl.x1 - bl.x0) * 1.5 : Math.max(...all.map(b => b.x1)) + L.pitch * 4)), y1 = Math.min(c.height, Math.max(...all.map(b => b.y1)) + L.pitch * 1.2);
+  return {x:x0, y:y0, w:x1 - x0, h:y1 - y0};
+}
+function photoBoxCut(c, r){ const o = document.createElement("canvas"); o.width = Math.max(1, Math.round(r.w)); o.height = Math.max(1, Math.round(r.h)); o.getContext("2d").drawImage(c, r.x, r.y, r.w, r.h, 0, 0, o.width, o.height); return o; }
+/* is a whole stat window in this camera frame? all three label columns found clearly (pink, khaki, blue) and not cut off at an edge */
+function photoWindow(c){
+  const L = photoCells(c), q = L.q || {};
+  const good = q.b > 0.3 && q.k > 0.45 && q.p > 0.45 && q.b + q.k + q.p > 1.55 && L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
+  const box = good ? photoBox(L) : null, cv = L.canvas || c;
+  const edge = good && (Math.min(...L.blue.map(b => b.y0)) < 2 || Math.max(...L.kh.map(b => b.y1), ...L.blue.map(b => b.y1)) > cv.height - 3 || Math.min(...L.pink.map(b => b.x0)) < 2);
+  return {good:good && !edge, near:good, edge, canvas:cv, box, ang:L.ang, cells:[...L.pink, ...L.kh, ...L.blue].map(b => [b.k, b.x0, b.y0, b.x1, b.y1])};
+}
+/* several reads of one name → one answer: the most common length, then per position the most common letter */
+function voteName(reads){
+  if (!reads.length) return "";
+  const lc = {}; reads.forEach(r => lc[r.length] = (lc[r.length] || 0) + 1);
+  const len = +Object.entries(lc).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0], same = reads.filter(r => r.length === len);
+  let out = "";
+  for (let i = 0; i < len; i++){ const c = {}; same.forEach(r => c[r[i]] = (c[r[i]] || 0) + 1); out += Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
+  return out;
+}
+async function photoStat(c){
+  if (TESS.state !== "ready"){ try { await tessStart(); } catch(e){ return null; } }
+  const L = photoCells(c); if (L.pink.length + L.kh.length + L.blue.length < 6) return null;
+  c = L.canvas || c;   // the straightened photo
+  const right = L.blue.length ? Math.min(...L.blue.map(b => b.x0)) : c.width;
+  const names = {pink:["name","job","level","hp","mp","exp","fame"], kh:["str","dex","int","luk"], blue:["attack","wdef","magic","mdef","accuracy","evasion","critRate","critDamage","speed","jump"]};
+  // the JOB label is two lines high: the tallest pink box after NAME
+  const cells = {};
+  for (const grp of ["pink", "kh", "blue"]){
+    const boxes = L[grp], nm = names[grp].slice(0, boxes.length);
+    boxes.forEach((b, i) => { if (nm[i]) cells[nm[i]] = b; });
+  }
+  const g = c.getContext("2d", {willReadFrequently:true});
+  // value strip: right of the label; stop before the other window / the +/- buttons
+  const cut = (b, k, blurPx, thAdj, down) => {
+    // label width: at least what the row pitch says (a label cut off by the picture's edge measures too short)
+    const lw = Math.max(b.x1 - b.x0, Math.round(L.pitch * (b.k === 3 ? 3.3 : 2.45))), h = b.y1 - b.y0 + 1, x0 = b.x1 + Math.round(lw * 0.06), lim = b.k === 3 ? c.width : right;
+    // the DETAIL panel is empty to the right of its values: a wide strip there (a pale label can look narrower than it is)
+    const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (b.k === 3 ? 1.6 : k === "name" || k === "job" || k === "exp" ? 1.9 : ["str","dex","int","luk"].includes(k) ? 1.72 : 1.55)));
+    const yy0 = b.y0 + 2, hh0 = h - 4;
+    // a pale label can reach further than it was measured: start the strip where the label's colour really stops
+    let xs = x0;
+    if (b.k === 3 || b.k === 2){ const g0 = c.getContext("2d", {willReadFrequently:true}), dd0 = g0.getImageData(x0, yy0, Math.max(1, Math.min(lw, x1 - x0)), Math.max(1, hh0)).data, cw0 = Math.max(1, Math.min(lw, x1 - x0));
+      const lab = (r, g, bb) => b.k === 3 ? bb - r > 10 && bb >= g : (g - bb > 25 && r - bb > 25);
+      for (let x = 0; x < cw0; x++){ let n = 0; for (let y = 0; y < hh0; y++){ const o = (y * cw0 + x) * 4; if (lab(dd0[o], dd0[o + 1], dd0[o + 2])) n++; } if (n < hh0 * 0.45) break; xs = x0 + x + 2; } }
+    let w0 = Math.max(10, x1 - xs);
+    // stop where the window ends: a run of mostly dark columns (the photo's background past the window's edge)
+    { const g1 = c.getContext("2d", {willReadFrequently:true}), dd1 = g1.getImageData(xs, yy0, w0, Math.max(1, hh0)).data; let dark = 0;
+      for (let x = 0; x < w0; x++){ let n = 0; for (let y = 0; y < hh0; y++){ const o = (y * w0 + x) * 4; if (dd1[o] + dd1[o + 1] + dd1[o + 2] < 200) n++; }
+        if (n > hh0 * 0.7){ if (++dark > Math.max(6, hh0 * 1.5)){ w0 = Math.max(10, x - dark); break; } } else dark = 0; } }
+    // a small window in the picture: blow the strip up smoothly first, so the black/white step below doesn't make blocky digits
+    // and a very big one (a close-up photo) smoothly down: the screen's dot pattern melts away at that size
+    const U = hh0 < 36 ? Math.min(3, 40 / Math.max(8, hh0)) : down && hh0 > 44 ? 36 / hh0 : 1, w = Math.round(w0 * U), hh = Math.round(hh0 * U);
+    // soften first: a photo of a screen has a fine dot pattern (the screen's pixels) that would turn into noise
+    const bl = document.createElement("canvas"); bl.width = w; bl.height = hh; const bx = bl.getContext("2d", {willReadFrequently:true});
+    const bp0 = blurPx !== undefined ? blurPx : k === "name" || k === "job" ? 1 : L.ang ? 1 : Math.max(1, Math.round(h / 28));   // a turned photo is already a bit soft
+    bx.imageSmoothingQuality = "high"; bx.filter = `blur(${U > 1 ? Math.round(bp0 * U * 0.6 * 10) / 10 : U < 1 ? Math.max(0.6, Math.round(bp0 * U * 10) / 10) : bp0}px)`; bx.drawImage(c, xs, yy0, w0, hh0, 0, 0, w, hh);
+    const id = bx.getImageData(0, 0, w, hh), dd = id.data;
+    // Otsu threshold on brightness: text is the darker part
+    const hist = new Array(256).fill(0), lum = new Uint8Array(w * hh);
+    for (let i = 0, p = 0; p < w * hh; p++, i += 4){ const l = (0.3 * dd[i] + 0.59 * dd[i + 1] + 0.11 * dd[i + 2]) | 0; lum[p] = l; hist[l]++; }
+    let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+    let sB = 0, wB = 0, best = 0, th = 128; for (let t = 0; t < 256; t++){ wB += hist[t]; if (!wB) continue; const wF = w * hh - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best){ best = v; th = t; } }
+    const o = document.createElement("canvas"), pad = 12; o.width = w + pad * 2; o.height = hh + pad * 2;
+    const ox = o.getContext("2d"); ox.fillStyle = "#fff"; ox.fillRect(0, 0, o.width, o.height);
+    const od = ox.createImageData(w, hh);
+    if (thAdj) th += thAdj;
+    for (let p = 0; p < w * hh; p++){ const v = lum[p] < th ? 0 : 255; od.data[p * 4] = od.data[p * 4 + 1] = od.data[p * 4 + 2] = v; od.data[p * 4 + 3] = 255; }
+    ox.putImageData(od, pad, pad); o.__u = U; if (window.__tessDbg) window.__tessDbg[k] = o.toDataURL(); return o;
+  };
+  const out = {}, txt = {}, NUMWL = "0123456789()+-/%";
+  const sc = Math.max(0.6, Math.min(3, 52 / Math.max(10, L.pitch * 0.83)));
+  for (const [k, b] of Object.entries(cells)){
+    try {
+      if (k === "job") txt.job = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:6, wl:"ABCDEFGHIJKLMNOPQRSTUVWXYZ/- "})) || "").trim();
+      else if (k === "name"){
+        // names are the hardest (small letters like j/i/l blur together): read it several ways and let them vote per letter
+        const NWL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", reads = [];
+        for (const [bp, ta, s2] of [[1, 0, 1], [0, 0, 1], [2, 0, 1], [1, -15, 1], [1, 15, 1], [1, 0, 1.4], [0, -10, 0.8]]){
+          try { const t = ((await tessText(cut(b, k, bp, ta), {scale:sc * s2, invert:false, psm:7, wl:NWL})) || "").replace(/[^A-Za-z0-9]/g, ""); if (t.length >= 2) reads.push(t); } catch(e){}
+        }
+        txt.nameReads = reads; txt.name = voteName(reads);
+      }
+      else {
+        // read it normally; a photo makes digits bold (5 looks like 6), so STR…LUK whose total doesn't match its
+        // (base+bonus) get more reads: without softening and slightly bolder. A fully read bracket then sets the total.
+        const four = ["str","dex","int","luk"].includes(k), reads = [];
+        const okFour = o => o[k] !== undefined && o[k + "Base"] !== undefined && o[k + "Base"] + o[k + "Bonus"] === o[k];
+        // only the characters this field can have: a slanted pixel 7 is no longer read as "/" where no "/" can be
+        const WLK = k === "hp" || k === "mp" ? "0123456789/" : k === "attack" ? "0123456789-" : ["critRate","critDamage","speed","jump"].includes(k) ? "0123456789%" : k === "exp" ? "0123456789()%." : ["str","dex","int","luk"].includes(k) ? "0123456789()+" : "0123456789";
+        const rd = async (bp, ta, psm, sm, dn) => { let t = ""; try { t = ((await tessText(cut(b, k, bp, ta, dn), {scale:sc * (sm || 1), invert:false, psm:psm || 7, wl:WLK})) || "").trim(); } catch(e){}
+          const o = {}; statCellVals(k, t, o); const r = {t, o}; reads.push(r); return r; };
+        const r0 = await rd();
+        let pick = r0;
+        if (four && !okFour(r0.o)){
+          for (const [bp, ta] of [[0, 0], [0, -12], [undefined, 18]]){ const r = await rd(bp, ta); if (okFour(r.o)){ pick = r; break; } }
+          if (!okFour(pick.o)){   // nothing adds up: a complete "(a+b)" in any read decides
+            const full = reads.map(r => (r.t.match(/\((\d{1,3})\+(\d{1,3})\)/) || null)).find(Boolean);
+            if (full){ const bs = +full[1], bo = +full[2]; pick = {t:`${bs + bo}(${bs}+${bo})`, o:{[k]:bs + bo, [k + "Base"]:bs, [k + "Bonus"]:bo}}; }
+            else {   // no bracket complete either: the total most reads agree on
+              const n = {}; reads.forEach(r => { if (r.o[k] !== undefined) n[r.o[k]] = (n[r.o[k]] || 0) + 1; });
+              const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; if (top && top[1] >= 2) pick = reads.find(r => r.o[k] === +top[0]); }
+          }
+        } else if (!four){
+          // a dropped digit ("21" read as "2"): a read without softening that only adds digits at the end wins
+          const dg = r => r.t.replace(/\D/g, ""), d0 = dg(r0);
+          const alts = [await rd(0, 0)];
+          if (d0.length <= 2) alts.push(await rd(undefined, 0, 7, 1.7), await rd(undefined, 0, 13, 1.3));   // short numbers: a narrow 1 or 7 gets dropped easily
+          // a close-up photo: also read it shrunk (the screen's dots melt away); a clean read there replaces a short one
+          if (b.y1 - b.y0 > 48) for (const [bp, ta] of [[undefined, 0], [0, -30], [1, -45]]){ const rs = await rd(bp, ta, 7, 1, true); const ds = dg(rs);
+            if (Object.keys(rs.o).length && ds.length >= d0.length && ds !== d0 && !/[^0-9%\-\s()+\/]/.test(rs.t) && !/\/$|-$/.test(rs.t.trim())){ alts.push(rs, rs); break; } }
+          // a read that only adds digits at the end (or anything when the first read had none) wins; more agreeing reads first
+          const cands = alts.filter(r => Object.keys(r.o).length && (!Object.keys(r0.o).length || (dg(r).length === d0.length + 1 && dg(r).startsWith(d0))));
+          if (cands.length){ const n = {}; cands.forEach(r => n[dg(r)] = (n[dg(r)] || 0) + 1); const best = cands.sort((a, b) => n[dg(b)] - n[dg(a)])[0];
+            if (!Object.keys(r0.o).length || n[dg(best)] >= 2) pick = best; }   // an extra digit only when two other reads agree on it
+        }
+        txt[k] = pick.t; Object.assign(out, pick.o); (txt.reads = txt.reads || {})[k] = reads.map(r => r.t);
+      }
+    } catch(e){}
+  }
+  // the STR…LUK column counted from its bottom instead (a washed-out top label): keep whichever reads more consistent values
+  if (L.kh2){
+    const good = o => ["str","dex","int","luk"].filter(k => o[k] !== undefined && o[k+"Base"] !== undefined && o[k+"Base"] + o[k+"Bonus"] === o[k]).length;
+    const alt = {};
+    for (const [i, k] of ["str","dex","int","luk"].entries()){ try { statCellVals(k, ((await tessText(cut(L.kh2[i], k), {scale:sc, invert:false, psm:7, wl:NUMWL})) || "").trim(), alt); } catch(e){} }
+    if (good(alt) > good(out)) for (const k of ["str","dex","int","luk"]){ for (const q of [k, k+"Base", k+"Bonus"]) { if (alt[q] !== undefined) out[q] = alt[q]; else delete out[q]; } }
+  }
+  // sanity: str/dex/int/luk must equal base + bonus when both were read
+  // (the bracket is often cut off at the end, e.g. "385(343+4": then the total in front is right and the bonus is the rest)
+  for (const k of ["str","dex","int","luk"]){ const bs = out[k+"Base"], bo = out[k+"Bonus"];
+    if (bs !== undefined && bo !== undefined && out[k] !== bs + bo){
+      if (out[k] >= 4 && out[k] <= 999 && out[k] >= bs) out[k+"Bonus"] = out[k] - bs;
+      else if (bs + bo >= 4) out[k] = bs + bo; } }
+  if (out.attackMin > out.attackMax) delete out.attackMin, delete out.attackMax;
+  if (out.maxHp !== undefined && out.hp > out.maxHp) out.hp = out.maxHp;
+  if (out.maxMp !== undefined && out.mp > out.maxMp) out.mp = out.maxMp;
+  // a "%" read as a 5 ("100%" → 1005): too big for that field, and without the last digit it fits
+  for (const [k, z] of [["speed", 140], ["jump", 123], ["critRate", 100], ["critDamage", 400]]){ const v = out[k]; if (v > z && v % 10 === 5 && Math.floor(v / 10) <= z) out[k] = Math.floor(v / 10); }
+  const rng = {level:[1,200], magic:[0,2000], wdef:[0,3000], mdef:[0,3000], accuracy:[0,999], evasion:[0,999], critRate:[0,100], critDamage:[100,400], speed:[100,140], jump:[100,123]};
+  for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
+  return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:L.ang ? photoBoxCut(c, photoBox(L)) : null, ang:L.ang};
+}
+window.__tess = {region: c => tipRegion(c), win: c => photoWindow(c), tip: c => photoTip(c), photo: c => photoStat(c), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};

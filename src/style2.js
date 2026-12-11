@@ -1,0 +1,217 @@
+/* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest, 8 = Kerning dusk) ---------- */
+(() => {
+  const KEY = "msacc-style";
+  let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
+  // season: everyone starts on the Christmas style (button 7) until New Year (they can still switch away);
+  // on 1 January 2027 (visitor's local time) anyone still on it goes back to style 1, which is the default from then on
+  try {
+    const ny = new Date() >= new Date(2027, 0, 1);
+    if (!ny && !localStorage.getItem("msacc-xmas26")){ cur = "9"; localStorage.setItem("msacc-xmas26", "1"); localStorage.setItem(KEY, cur); }
+    if (ny && !localStorage.getItem("msacc-ny27")){ if (cur === "9") cur = "1"; localStorage.setItem("msacc-ny27", "1"); localStorage.setItem(KEY, cur); }
+  } catch(e){}
+  const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
+  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button>`;
+  document.body.appendChild(box);
+  let cv = null, raf = 0;
+  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "9":"family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
+  function fonts(v){ if (!FONTS[v] || document.getElementById("stfonts" + v)) return; const l = document.createElement("link"); l.id = "stfonts" + v; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + FONTS[v] + "&display=swap"; document.head.appendChild(l); }
+  // style 6: a sunset sun and a moving neon grid floor behind the page
+  function synth(on){ let el = document.getElementById("st6bg"); if (on && !el){ el = document.createElement("div"); el.id = "st6bg"; el.innerHTML = '<div class="sun"></div><div class="grid"></div>'; document.body.prepend(el); } else if (!on && el) el.remove(); }
+  // the spinning point silhouette in the background: an egg shape of glowing dots, drawn without perspective
+  // style 7: the forest picture as a scrolling, seamless tile; Sleepywood pieces (rendered by maplestory.io) dress it up
+  const MSIO = "https://maplestory.io/api/GMS/83/map/";
+  const PAT = MSIO + "105040310/render/plain", TOWN = MSIO + "105040300/render/plain";
+  const PIECES = {vineA:[912,1072,232,184], vineB:[912,1672,232,196], plain:[912,2272,228,120], stone:[1004,772,48,48]};
+  let fro = null, fraf = 0;
+  function piece(k, x, y, flip){ const [px,py,w,h] = PIECES[k]; return `<i class="p" style="left:${x};top:${y}px;width:${w}px;height:${h}px;background-position:-${px}px -${py}px${flip ? ";transform:scaleX(-1)" : ""}"></i>`; }
+  function forestLayout(el){
+    el.style.height = "0px"; const H = Math.max(document.documentElement.scrollHeight, innerHeight); el.style.height = H + "px";
+    const T = 600, rows = Math.ceil(H / T); let html = "";
+    for (let k = 1; k < rows; k++){   // one cluster per tile row, alternating sides, so the page always has a ledge in view
+      const y = k * T - 90, left = k % 2 === 1, j = (k * 53) % 7;
+      const big = k % 3 === 0 ? "plain" : (k % 2 ? "vineA" : "vineB");
+      html += piece(big, left ? `calc(${1 + j}% )` : `calc(${97 - j}% - 232px)`, y, !left);
+      for (let s = 0; s < 3; s++) html += piece("stone", left ? `calc(${1 + j}% + ${250 + s * 70}px)` : `calc(${97 - j}% - ${300 + s * 70}px)`, y - 50 - s * 55);
+      html += piece("plain", left ? `calc(${96 - j}% - 228px)` : `calc(${3 + j}%)`, y + 300, left);
+    }
+    el.querySelector(".plats").innerHTML = html;
+  }
+  function forest(on){
+    let el = document.getElementById("st7bg");
+    if (on && !el){
+      el = document.createElement("div"); el.id = "st7bg"; el.innerHTML = '<div class="plats"></div><div class="town"></div>';
+      el.style.setProperty("--pat", `url("${PAT}")`); el.style.setProperty("--town", `url("${TOWN}")`);
+      document.body.prepend(el);
+      const re = () => { cancelAnimationFrame(fraf); fraf = requestAnimationFrame(() => forestLayout(el)); };
+      fro = new ResizeObserver(re); fro.observe(document.body); re();
+    } else if (!on && el){ if (fro) fro.disconnect(); fro = null; el.remove(); }
+  }
+  // style 8: Kerning City at dusk — Niels's skyline picture at the very bottom, its sky running up the page; the Kerning street (maplestory.io) in front
+  let kro = null, kraf = 0;
+  const SITE = MSIO + "103010000/render/plain";   // Kerning City Construction Site: floating brick islands
+  const KPIECES = {hoof:[3472,0,1068,580], mart:[2888,396,796,792]};
+  function kpiece(k, sc, side, x, y){ const [px,py,w,h] = KPIECES[k]; return `<i class="p" style="${side}:${x}px;top:${y}px;width:${w}px;height:${h}px;background-position:-${px}px -${py}px;transform:scale(${sc});transform-origin:${side} top"></i>`; }
+  // clouds cut from Niels's sunset sheet (kclouds.webp): [x, y, w, h]
+  const KCLOUDS = [[12,12,791,273],[41,352,367,82],[27,463,326,86],[30,595,575,198],[27,830,417,272],[470,977,241,116],[324,1133,498,262],[21,1153,291,160],[20,1435,682,550]];
+  let kL = 0;
+  function kerningLayout(el){
+    const vh = innerHeight, narrow = innerWidth < 900, KSC = (narrow ? 2700 : 4600) / 5414; kL = Math.max(3800, vh * 4.2); el.style.height = kL + "px";
+    let html = "", r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    const sc0 = narrow ? .45 : .8;
+    for (let i = 0; i < 22; i++){   // clouds: thick at the top, thinning out towards the skyline
+      const c = KCLOUDS[(rnd() * KCLOUDS.length) | 0], sc = sc0 * (.6 + rnd() * .6), y = Math.pow(rnd(), 1.5) * kL * .62 - 60;
+      html += `<b class="cl" style="left:calc(${(rnd() * 100).toFixed(1)}% - ${(c[2] * sc / 2) | 0}px);top:${y | 0}px;width:${c[2]}px;height:${c[3]}px;background-position:-${c[0]}px -${c[1]}px;transform:scale(${sc.toFixed(2)});opacity:${(.6 + rnd() * .4).toFixed(2)};animation-duration:${(50 + rnd() * 70) | 0}s;animation-delay:-${(rnd() * 50) | 0}s"></b>`;
+    }
+    for (let k = 0, y = vh * .45; y < kL - 1544 * KSC / .85 - 720; k++, y += vh * .8 + rnd() * 200){   // floating brick islands, alternating sides
+      html += kpiece(k % 2 ? "hoof" : "mart", KSC, k % 2 ? "right" : "left", -((narrow ? 120 : 60 + rnd() * 120) | 0), y | 0);   // same scale as the street at the bottom
+    }
+    el.querySelector(".deco").innerHTML = html; kerningScroll(el);
+  }
+  // the scene is one tall picture that slides by as you scroll: top of the page = night sky, end of the page = the skyline
+  // progress follows the scroll movement itself, so when the monster list grows below you the picture never snaps back
+  let kP = -1, kY = 0;
+  function kerningScroll(el){
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight), y = scrollY;
+    if (kP < 0) kP = Math.min(1, y / max); else kP = Math.max(0, Math.min(1, kP + (y - kY) / max));
+    if (y <= 0) kP = 0; else if (y >= max - 2) kP = 1;
+    kY = y; el.style.transform = `translate3d(0,${-(kP * (kL - innerHeight)) | 0}px,0)`;
+  }
+  let kTick = 0; const kOnScroll = () => { if (kTick) return; kTick = requestAnimationFrame(() => { kTick = 0; const el = document.getElementById("st8bg"); if (el) kerningScroll(el); }); };
+  function kerning(on){
+    let el = document.getElementById("st8bg");
+    if (on && !el){
+      el = document.createElement("div"); el.id = "st8bg"; el.innerHTML = '<div class="deco"></div><div class="sky"></div><div class="street"></div>';
+      el.style.setProperty("--street", `url("${MSIO}103000000/render/plain")`); el.style.setProperty("--site", `url("${SITE}")`);
+      document.body.prepend(el);
+      const re = () => { cancelAnimationFrame(kraf); kraf = requestAnimationFrame(() => kerningLayout(el)); };
+      addEventListener("resize", re); addEventListener("scroll", kOnScroll, {passive:true});
+      kro = new ResizeObserver(kOnScroll); kro.observe(document.body); el._re = re; re();
+    } else if (!on && el){ kP = -1; if (kro) kro.disconnect(); kro = null; removeEventListener("resize", el._re); removeEventListener("scroll", kOnScroll); el.remove(); }
+  }
+  // style 9: Christmas — snow, northern lights, snowy islands from "The Hill of Christmas" and "Extra Frosty Snow Zone", the snow zone at the bottom (all maplestory.io)
+  const XSNOW = MSIO + "209080000/render/plain", XHILL = MSIO + "209000001/render/plain";
+  const XISL = [560, 2400, 2340, 2480];   // cut points that fall in gaps between the trees and houses of the render, so nothing is sliced in half
+  let xro = null, xraf = 0;
+  function xisland(n, sc, side, x, y){   // the snow zone's natural left end with n px on it, then its natural right end
+    const w = n + 427;
+    return `<i class="isl" style="${side}:${x}px;top:${y}px;width:${w}px;height:502px;transform:scale(${sc});transform-origin:${side} top"><b style="width:${n}px;background-position:0 -220px"></b><b style="width:427px;background-position:-2580px -220px"></b></i>`;
+  }
+  const xhill = (sc, side, x, y) => `<i class="isl hill" style="${side}:${x}px;top:${y}px;width:1251px;height:712px;transform:scale(${sc});transform-origin:${side} top"></i>`;
+  const xcloud = (sc, side, x, y) => `<i class="xcloud" style="${side}:${x}px;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
+  function xmasLayout(el){
+    el.style.height = "0px"; const H = Math.max(document.documentElement.scrollHeight, innerHeight); el.style.height = H + "px";
+    const narrow = innerWidth < 900, sc = narrow ? .5 : .85, town = narrow ? 420 : 722; let html = "", r = 11, fi = 0;
+    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    for (let k = 0, y = 460; y < H - town - 620; k++, y += 950 + ((rnd() * 320) | 0)){
+      const side = k % 2 ? "right" : "left", vis = narrow ? 170 : 300 + ((rnd() * 120) | 0);   // how far it reaches into view; the rest runs on behind the page
+      if (k % 3 === 1) html += xhill(sc, side, -Math.round(1251 * sc - vis - 60), y - 120);
+      else { const n = XISL[fi++ % XISL.length]; html += xisland(n, sc, side, -Math.round((n + 427) * sc - vis), y); }
+      // now and then a small snow cloud drifts nearby
+      if (rnd() < .7) html += xcloud(narrow ? .6 : 1, side, (narrow ? 20 : 30 + ((rnd() * 140) | 0)), y - 150 - ((rnd() * 120) | 0));
+    }
+    el.querySelector(".deco").innerHTML = html;
+  }
+  // northern lights: curtains of vertical rays (green at the bottom edge, purple at the top) that ripple slowly
+  function aurora(cv){
+    // keep the pixel aspect of the screen so rays are never stretched on tall or narrow windows
+    const W = 360; let H = 200, ys = 1;
+    const fit = () => { if (!cv.isConnected && H !== 200) return removeEventListener("resize", fit); H = Math.max(110, Math.min(560, Math.round(W * innerHeight * .72 / Math.max(1, innerWidth)))); ys = Math.min(1, H / 200); cv.width = W; cv.height = H; };
+    fit(); addEventListener("resize", fit);
+    const g = cv.getContext("2d");
+    const ray = document.createElement("canvas"); ray.width = 1; ray.height = 128;
+    const rg = ray.getContext("2d"), gr = rg.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, "rgba(150,60,255,0)"); gr.addColorStop(.35, "rgba(160,80,255,.35)"); gr.addColorStop(.7, "rgba(60,255,150,.7)");
+    gr.addColorStop(.9, "rgba(120,255,190,1)"); gr.addColorStop(1, "rgba(60,255,150,0)");
+    rg.fillStyle = gr; rg.fillRect(0, 0, 1, 128);
+    // a few curtains: base height, amplitude, ray length, brightness, speed
+    const cur = [
+      {y: 86, a: 34, h: 74, b: .8, s: .07, p: 0},
+      {y: 112, a: 26, h: 58, b: .65, s: .05, p: 2.1},
+      {y: 62, a: 22, h: 48, b: .4, s: .09, p: 4.3}];
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let last = 0;
+    const frame = now => {
+      if (!cv.isConnected) return;
+      if (!still) requestAnimationFrame(frame);
+      if (now - last < 40) return; last = now;
+      if (document.hidden) return;
+      const t = now / 1000;
+      g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
+      for (const c of cur){
+        for (let x = -10; x < W + 10; x += 1.5){
+          const u = x / W, ph = c.p + t * c.s;
+          // the curtain line folds and drifts
+          const y = ys * (c.y + c.a * Math.sin(u * 4.2 + ph * 2.3) + c.a * .45 * Math.sin(u * 9.7 - ph * 3.1) + 8 * Math.sin(u * 23 + ph * 5));
+          // brightness along the curtain: broad bands plus fine rays that slide sideways
+          let k = .5 + .5 * Math.sin(u * 6.3 - ph * 4 + c.p);
+          k *= .55 + .45 * Math.sin(u * 2.1 + ph * 1.7);
+          const fine = .6 + .4 * Math.sin(x * .9 + t * .8 + c.p) * Math.sin(x * .37 - t * .5 + Math.sin(x * .13 + c.p) * 3);
+          const al = Math.max(0, k * fine * c.b);
+          if (al < .02) continue;
+          const h = ys * c.h * (.7 + .5 * k);
+          g.globalAlpha = Math.min(1, al);
+          g.drawImage(ray, x, y - h, 1.6, h + 4);
+          if (x % 6 < 1.5){ g.globalAlpha = Math.min(1, al * .35); g.drawImage(ray, x - 4, y - h * 1.15, 9, h * 1.15 + 4); }
+        }
+      }
+      g.globalAlpha = 1;
+    };
+    requestAnimationFrame(frame);
+  }
+  function xmas(on){
+    let el = document.getElementById("st9bg");
+    if (on && !el){
+      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="town2"></div><div class="town"></div>';
+      el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
+      // back to front: northern lights (fixed), the islands and town (scroll with the page), falling snow (fixed)
+      const au = document.createElement("canvas"); au.id = "st9aurora"; aurora(au);
+      const sn = document.createElement("div"); sn.id = "st9snow"; sn.innerHTML = "<i></i><i></i><i></i>";
+      document.body.prepend(sn); document.body.prepend(el); document.body.prepend(au);
+      const re = () => { cancelAnimationFrame(xraf); xraf = requestAnimationFrame(() => xmasLayout(el)); };
+      xro = new ResizeObserver(re); xro.observe(document.body); re();
+    } else if (!on && el){ if (xro) xro.disconnect(); xro = null; el.remove(); ["st9snow", "st9aurora"].forEach(i => { const n = document.getElementById(i); if (n) n.remove(); }); }
+  }
+  function startCloud(){
+    if (cv) return; cv = document.createElement("canvas"); cv.className = "st2cloud"; document.body.prepend(cv);
+    const ctx = cv.getContext("2d"), N = 4200, pts = [], pal = ["#ffe04a", "#ffe04a", "#fff6b0", "#ffd12a", "#3ef2ff", "#ff4fd8"];
+    for (let i = 0; i < N; i++){   // egg-shaped surface + a leaf ring around it
+      if (i < N * .78){ const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u), sy = u < 0 ? 1.15 : .95;
+        pts.push([r * Math.cos(t), u * sy, r * Math.sin(t), pal[(Math.random() * 4) | 0], Math.random()]); }
+      else { const t = Math.random() * Math.PI * 2, rr = 1.55 + (Math.random() - .5) * .16; pts.push([rr * Math.cos(t), (Math.random() - .5) * .06 + .1, rr * Math.sin(t), pal[2 + ((Math.random() * 3) | 0)], Math.random()]); }
+    }
+    const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let a = 0, W = 0, H = 0, dpr = 1;
+    const size = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; };
+    size(); addEventListener("resize", size);
+    const draw = () => {
+      ctx.clearRect(0, 0, W, H);
+      const s = Math.min(W, H) * .28, cx = W * .78, cy = H * .58, ca = Math.cos(a), sa = Math.sin(a), tilt = .35, ct = Math.cos(tilt), st = Math.sin(tilt);
+      ctx.globalCompositeOperation = "lighter";
+      for (const p of pts){
+        const x = p[0] * ca - p[2] * sa, z = p[0] * sa + p[2] * ca, y = p[1] * ct - z * st;
+        const sp = .55 + .45 * Math.sin(a * 6 + p[4] * 40);   // sparkle
+        ctx.globalAlpha = .18 + .32 * sp; ctx.fillStyle = p[3];
+        ctx.fillRect(cx + x * s, cy + y * s, 1.5 * dpr, 1.5 * dpr);
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      a += .004; if (!reduce) raf = requestAnimationFrame(draw);
+      if (document.body.classList.contains("mdrawer")) { cancelAnimationFrame(raf); raf = 0; const wake = () => { if (!document.body.classList.contains("mdrawer")) { if (cv && !raf) raf = requestAnimationFrame(draw); } else setTimeout(wake, 300); }; setTimeout(wake, 300); }
+    };
+    draw();
+  }
+  function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
+  function apply(v){
+    cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
+    document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9");
+    box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
+    fonts(v);
+    // light version (no hardware acceleration): skip every animated / layered background
+    const L = document.documentElement.classList.contains("lite");
+    if (v === "2" && !L) startCloud(); else stopCloud(); synth(v === "6" && !L); forest(v === "7" && !L); kerning(v === "8" && !L); xmas(v === "9" && !L);
+  }
+  // while scrolling, freeze the synthwave grid so the page itself gets every frame
+  let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
+  box.addEventListener("click", ev => { if (ev.target.tagName === "SPAN") box.classList.toggle("open"); });
+  box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
+  apply(cur);
+})();

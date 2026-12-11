@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MS Classic Accuracy Simulator — Fire &amp; Ice Edition</title>
+<style>
+:root{
+  --bg:#0b0e14;--panel:#121722;--panel2:#171d2a;--line:#232b3b;--line2:#2e384c;
+  --text:#e6e9f0;--muted:#8a93a6;--dim:#5d667a;
+  --accent:#f59e0b;--accent2:#fbbf24;--good:#10b981;--warn:#eab308;--bad:#ef4444;
+  --fire:#ff6a3d;--fireBg:rgba(255,106,61,.13);--ice:#4cc3ff;--iceBg:rgba(76,195,255,.13);
+  --mono:ui-monospace,"SFMono-Regular","JetBrains Mono",Menlo,Consolas,monospace;
+  --radius:14px;
+}
+body.light{
+  --bg:#f3f4f7;--panel:#ffffff;--panel2:#f7f8fb;--line:#e3e6ed;--line2:#d4d9e3;
+  --text:#151a24;--muted:#5b6476;--dim:#8b93a3;--fireBg:rgba(255,106,61,.12);--iceBg:rgba(30,150,220,.12);--ice:#1592d6;--fire:#e2522a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px 20px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.logo{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff;background:linear-gradient(135deg,var(--fire),var(--accent) 50%,var(--ice))}
+.title b{display:block;font-size:15px}.title span{font-size:11.5px;color:var(--muted)}
+.hbtns{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:7px 12px;cursor:pointer;font-size:12.5px;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a1205}
+.btn.on{border-color:var(--accent);color:var(--accent2)}
+.btn.small{padding:5px 9px;font-size:12px}
+.btn.danger{color:var(--bad)}
+main{max-width:1440px;margin:0 auto;padding:18px 20px 60px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.grid{display:grid;gap:14px}
+.lbl{display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.step{display:flex;align-items:center;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;height:42px}
+.step button{width:36px;height:100%;background:none;border:0;cursor:pointer;font-size:18px;color:var(--muted)}
+.step button:hover{color:var(--accent)}
+.step input{flex:1;min-width:0;text-align:center;background:none;border:0;font:700 16px var(--mono);outline:none}
+select,.txt{width:100%;height:42px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:0 10px;outline:none}
+.txt:focus,select:focus{border-color:var(--accent)}
+.txt.mono{font-family:var(--mono)}
+.inputs{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.total{border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 9%,var(--panel2));border-radius:10px;padding:8px 12px}
+.total .v{font:800 22px var(--mono);color:var(--accent2)}.total small{color:var(--muted);font-size:12px}
+.drawer{display:none;margin-top:14px}.drawer.open{display:block}
+.drawer-grid{grid-template-columns:1.1fr 1fr 1fr}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line2);background:var(--panel2);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;user-select:none}
+.chip:hover{border-color:var(--accent)}
+.chip.on{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:var(--accent);color:var(--accent2)}
+.chip.fire.on{background:var(--fireBg);border-color:var(--fire);color:var(--fire)}
+.chip.ice.on{background:var(--iceBg);border-color:var(--ice);color:var(--ice)}
+.note{font-size:12px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+.cards{grid-template-columns:repeat(3,1fr);margin:14px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:13px 15px;cursor:default}
+.card.click{cursor:pointer}.card.click:hover{border-color:var(--accent)}
+.card .v{font:800 21px var(--mono);margin:2px 0}
+.card .s{font-size:12px;color:var(--muted)}
+.card.fire{border-color:color-mix(in srgb,var(--fire) 40%,var(--line))}.card.fire .v{color:var(--fire)}
+.card.ice{border-color:color-mix(in srgb,var(--ice) 40%,var(--line))}.card.ice .v{color:var(--ice)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:14px;align-items:start}
+.filters{display:grid;gap:10px;margin-bottom:12px}
+.frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.frow .txt{flex:1;min-width:200px}
+.frow select{width:auto;min-width:200px}
+.tablewrap{overflow:auto;max-height:calc(100vh - 150px);border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;background:var(--panel2);z-index:2;text-align:left;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:9px 10px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;user-select:none}
+th.sorted{color:var(--accent2)}
+td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+#tbody tr{cursor:pointer}
+#tbody tr:hover{background:var(--panel2)}
+tr.sel{background:color-mix(in srgb,var(--accent) 10%,transparent)!important;box-shadow:inset 3px 0 0 var(--accent)}
+tr.fw{box-shadow:inset 3px 0 0 var(--fire)}tr.iw{box-shadow:inset 3px 0 0 var(--ice)}
+.mname{font-weight:650}.mreg{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+.pin{color:var(--dim);margin-right:6px;cursor:pointer}.pin.on{color:var(--accent2)}
+.tag{display:inline-block;font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:5px;margin-left:5px;vertical-align:1px;letter-spacing:.04em}
+.t-boss{background:rgba(239,68,68,.15);color:var(--bad)}.t-und{background:rgba(168,85,247,.16);color:#c084fc}.t-cus{background:rgba(245,158,11,.16);color:var(--accent2)}.t-pq{background:rgba(99,102,241,.16);color:#a5b4fc}
+.el{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;margin-right:4px}
+.el.fw{background:var(--fireBg);color:var(--fire)}
+.el.iw{background:var(--iceBg);color:var(--ice)}
+.el.fs,.el.is{background:transparent;border:1px dashed var(--line2);color:var(--dim)}
+.hitbar{width:70px;height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:3px}
+.hitbar i{display:block;height:100%}
+.ok{color:var(--good)}.near{color:var(--warn)}.bad{color:var(--bad)}
+.badge{display:inline-block;padding:2px 8px;border-radius:7px;font-size:11.5px;font-weight:700}
+.b-ok{background:rgba(16,185,129,.14);color:var(--good)}.b-near{background:rgba(234,179,8,.14);color:var(--warn)}.b-bad{background:rgba(239,68,68,.13);color:var(--bad)}
+.insp{position:sticky;top:70px;max-height:calc(100vh - 84px);overflow:auto}
+.insp h2{margin:0;font-size:19px}
+.big{font:800 40px var(--mono);line-height:1.1;margin:6px 0}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.kv div{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.kv b{display:block;font:800 16px var(--mono)}.kv small{color:var(--dim);font-size:11px;font-family:var(--mono)}
+.sec{margin-top:16px}.sec h3{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.elbox{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.elcell{border-radius:10px;padding:10px;border:1px solid var(--line)}
+.elcell.fire{background:var(--fireBg);border-color:color-mix(in srgb,var(--fire) 35%,transparent)}
+.elcell.ice{background:var(--iceBg);border-color:color-mix(in srgb,var(--ice) 35%,transparent)}
+.elcell .h{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.elcell.fire .h{color:var(--fire)}.elcell.ice .h{color:var(--ice)}
+.elcell .m{font:800 20px var(--mono)}
+.mile{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mile div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px}
+.mile b{font-family:var(--mono)}
+.mile .got{border-color:color-mix(in srgb,var(--good) 45%,transparent)}
+.lvtab{width:100%;font-size:12px}.lvtab td,.lvtab th{padding:5px 8px;position:static;cursor:default}
+svg text{font-family:var(--mono)}
+.edit{display:none;margin-top:12px;border-top:1px dashed var(--line2);padding-top:12px}.edit.open{display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:50;padding:20px;overflow:auto}
+.modal.open{display:grid}
+.modal .panel{width:min(480px,100%)}
+.modal .panel.wide{width:min(920px,100%)}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.formula{font:12px var(--mono);color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;line-height:1.6}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:8px}
+/* character & damage */
+.charpanel{margin-top:14px}
+.chargrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.chargrid .txt{height:38px}
+.dmgline{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:12px;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;font-size:13px}
+.dmgline b{font-family:var(--mono)}
+.dtab{width:100%;font-size:12.5px}.dtab td{padding:6px 8px;cursor:default}.dtab td:last-child{text-align:right;font-family:var(--mono);font-weight:700}
+.ko{font-family:var(--mono);font-weight:700}
+.secthead{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.secthead h3{margin:0;font-size:13px}
+/* import */
+.drop{border:2px dashed var(--line2);border-radius:12px;padding:26px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop.over,.drop:hover{border-color:var(--accent);color:var(--text)}
+.imp{display:grid;grid-template-columns:300px 1fr;gap:16px;margin-top:14px}
+.imp canvas{width:100%;border-radius:8px;border:1px solid var(--line);image-rendering:pixelated}
+.impgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.impgrid label{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.impgrid .txt{height:34px}
+.impgrid .txt.miss{border-color:var(--bad)}
+.status{font-size:12.5px;margin-top:8px}
+@media (max-width:1120px){.layout{grid-template-columns:1fr}.insp{position:static;max-height:none}.drawer-grid{grid-template-columns:1fr}.imp{grid-template-columns:1fr}}
+@media (max-width:720px){.cards{grid-template-columns:1fr 1fr}main{padding:12px}.title span{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">ACC</div>
+  <div class="title"><b>MS Classic Accuracy Simulator</b><span>Advanced · MSCW monsters only (MeowDB) · 🔥 Fire &amp; ❄ Ice weakness · Damage calc</span></div>
+  <div class="hbtns">
+    <button class="btn primary" id="btnImport">📷 Import Stat Window</button>
+    <button class="btn" id="btnDrawer">⚙ Builder, Buffs &amp; Formula</button>
+    <button class="btn" id="btnCustom">+ Custom Mob</button>
+    <button class="btn" id="btnTheme">☀ Light</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="grid inputs">
+      <div><label class="lbl">Your Level <span style="float:right">1–200</span></label>
+        <div class="step"><button data-step="level:-1">−</button><input id="inLevel" inputmode="numeric"><button data-step="level:1">+</button></div></div>
+      <div><label class="lbl">Stat Window ACC</label>
+        <div class="step"><button data-step="baseAcc:-1">−</button><input id="inAcc" inputmode="numeric"><button data-step="baseAcc:1">+</button></div></div>
+      <div><label class="lbl">ACC Potion</label>
+        <select id="inPotion">
+          <option value="0">None (+0 ACC)</option>
+          <option value="5">Sniper Potion (+5 ACC)</option>
+          <option value="7">Supreme Sniper (+7 ACC)</option>
+          <option value="10">Sniper Pill (+10 ACC)</option>
+        </select></div>
+      <div><label class="lbl">Extra Gear / Misc ACC</label>
+        <div class="step"><button data-step="extraAcc:-1">−</button><input id="inExtra" inputmode="numeric"><button data-step="extraAcc:1">+</button></div></div>
+      <div><label class="lbl">My Element</label>
+        <select id="inElement">
+          <option value="none">No element (physical)</option>
+          <option value="fire">🔥 Fire (F/P Mage)</option>
+          <option value="ice">❄ Ice (I/L Mage)</option>
+        </select></div>
+      <div class="total"><label class="lbl" style="color:var(--accent2)">Total Effective ACC</label>
+        <div><span class="v" id="outTotal">0</span> <small id="outTotalSub"></small></div></div>
+    </div>
+
+    <div class="charpanel">
+      <div class="secthead" id="charHead"><h3>⚔ Character &amp; Damage Calculator</h3><span class="note" id="charSummary"></span><span class="note" style="margin-left:auto" id="charToggle">▾</span></div>
+      <div id="charBody" style="margin-top:12px">
+        <div class="chargrid">
+          <div><label class="lbl">Class</label><select id="cCls"><option value="warrior">Warrior</option><option value="bowman">Bowman</option><option value="thief">Thief</option><option value="magician">Magician</option><option value="beginner">Beginner</option></select></div>
+          <div style="grid-column:span 2"><label class="lbl">Skill</label><select id="cSkill"></select></div>
+          <div><label class="lbl">Skill Level</label><input class="txt mono" id="cSkillLv" inputmode="numeric"></div>
+          <div><label class="lbl">STR</label><input class="txt mono" data-char="str" inputmode="numeric"></div>
+          <div><label class="lbl">DEX</label><input class="txt mono" data-char="dex" inputmode="numeric"></div>
+          <div><label class="lbl">INT</label><input class="txt mono" data-char="int" inputmode="numeric"></div>
+          <div><label class="lbl">LUK</label><input class="txt mono" data-char="luk" inputmode="numeric"></div>
+          <div><label class="lbl">Attack (min)</label><input class="txt mono" data-char="atkMin" inputmode="numeric"></div>
+          <div><label class="lbl">Attack (max)</label><input class="txt mono" data-char="atkMax" inputmode="numeric"></div>
+          <div><label class="lbl">Magic</label><input class="txt mono" data-char="magic" inputmode="numeric"></div>
+          <div><label class="lbl">Crit Rate %</label><input class="txt mono" data-char="critRate" inputmode="numeric"></div>
+          <div><label class="lbl">Crit Damage %</label><input class="txt mono" data-char="critDmg" inputmode="numeric"></div>
+        </div>
+        <div class="chips" style="margin-top:10px" id="dmgBuffs"></div>
+        <div class="dmgline" id="dmgLine"></div>
+      </div>
+    </div>
+
+    <div class="drawer" id="drawer">
+      <div class="grid drawer-grid">
+        <div class="panel" style="background:var(--panel2)">
+          <label class="lbl">Class Base ACC Estimator</label>
+          <div class="chips" id="classChips"></div>
+          <div class="two" style="margin-top:10px">
+            <div><label class="lbl" id="lblPrimary">Total DEX</label><div class="step"><button data-step="bPrimary:-1">−</button><input id="inPrimary" inputmode="numeric"><button data-step="bPrimary:1">+</button></div></div>
+            <div><label class="lbl">Total LUK</label><div class="step"><button data-step="bLuk:-1">−</button><input id="inLuk" inputmode="numeric"><button data-step="bLuk:1">+</button></div></div>
+          </div>
+          <div style="margin-top:10px"><label class="lbl">Gear / Skill ACC</label><div class="step"><button data-step="bGear:-1">−</button><input id="inGear" inputmode="numeric"><button data-step="bGear:1">+</button></div></div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+            <div><span class="lbl" style="margin:0">Estimated ACC</span><b class="mono" style="font-size:22px;color:var(--accent2)" id="outEst">0</b></div>
+            <button class="btn primary" id="btnApplyEst" style="margin-left:auto">Apply to Stat ACC →</button>
+          </div>
+          <div class="note" id="estNote" style="margin-top:8px"></div>
+        </div>
+        <div class="panel" style="background:var(--panel2)">
+          <label class="lbl">ACC Buffs</label>
+          <div class="chips" id="buffChips"></div>
+          <div style="display:flex;gap:8px;margin-top:10px"><button class="btn small" id="btnClearBuffs">Clear Buffs</button><button class="btn small danger" id="btnResetAll">Reset All</button></div>
+          <div style="margin-top:14px"><label class="lbl">Darkness % (Landed = Hit × (1 − d))</label>
+            <div class="step"><button data-step="darkness:-5">−</button><input id="inDark" inputmode="numeric"><button data-step="darkness:5">+</button></div></div>
+        </div>
+        <div class="panel" style="background:var(--panel2)">
+          <label class="lbl">Formula Mode</label>
+          <select id="inMode">
+            <option value="mscw">MSCW (MeowDB Classic World)</option>
+            <option value="prebb">Classic Pre-BB Physical (v62/v83)</option>
+          </select>
+          <div class="formula" id="formulaText" style="margin-top:10px"></div>
+          <label class="lbl" style="margin-top:14px">Element damage multipliers</label>
+          <div class="two">
+            <div><span class="note">Weak ×</span><input class="txt mono" id="inWeakMul" inputmode="decimal"></div>
+            <div><span class="note">Strong ×</span><input class="txt mono" id="inStrongMul" inputmode="decimal"></div>
+          </div>
+          <div class="note" style="margin-top:8px">Monster list, levels, avoid, HP, defense and elements: MeowDB (MSCW). Damage: MeowDB's MSCW damage formula (defense, element, level gap, crit). Magic attacks never miss in MSCW.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid cards" id="cards"></section>
+
+  <section class="layout">
+    <div class="panel">
+      <div class="filters">
+        <div class="frow">
+          <input class="txt" id="inSearch" placeholder="Search monster name, region, boss, undead, fire, ice…">
+          <select id="inSort"></select>
+        </div>
+        <div class="frow chips" id="regionChips"></div>
+        <div class="frow chips" id="statusChips"></div>
+        <div class="frow chips" id="elementChips"></div>
+        <div class="frow"><span class="note" id="countNote"></span><button class="btn small" id="btnResetFilters" style="margin-left:auto">Reset Filters</button></div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th data-sort="name">Monster</th><th data-sort="level">Lv</th><th data-sort="avoid">Avoid</th>
+            <th data-sort="element">Fire / Ice</th>
+            <th data-sort="hit">Hit Rate</th><th data-sort="missing">Status / Missing</th><th data-sort="acc100">100% ACC</th><th data-sort="when">When 100%</th>
+            <th data-sort="ko" title="Average casts of the selected skill to kill">Hits to Kill</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <aside class="panel insp" id="insp"></aside>
+  </section>
+</main>
+
+<div class="modal" id="modal">
+  <div class="panel">
+    <h3 style="margin:0 0 12px">Add Custom Monster</h3>
+    <div class="grid" style="gap:10px">
+      <div><label class="lbl">Monster Name</label><input class="txt" id="mName" placeholder="e.g. Frost Golem"></div>
+      <div class="three">
+        <div><label class="lbl">Level</label><input class="txt mono" id="mLevel" value="40" inputmode="numeric"></div>
+        <div><label class="lbl">Avoid</label><input class="txt mono" id="mAvoid" value="20" inputmode="numeric"></div>
+        <div><label class="lbl">HP</label><input class="txt mono" id="mHp" value="2000" inputmode="numeric"></div>
+      </div>
+      <div class="three">
+        <div><label class="lbl">P.DEF</label><input class="txt mono" id="mPdef" value="10" inputmode="numeric"></div>
+        <div><label class="lbl">M.DEF</label><input class="txt mono" id="mMdef" value="10" inputmode="numeric"></div>
+        <div><label class="lbl">Region</label><select id="mRegion"></select></div>
+      </div>
+      <div class="two">
+        <div><label class="lbl" style="color:var(--fire)">🔥 Fire</label><select id="mFire"><option value="0">Neutral</option><option value="1">Weak</option><option value="-1">Strong</option></select></div>
+        <div><label class="lbl" style="color:var(--ice)">❄ Ice</label><select id="mIce"><option value="0">Neutral</option><option value="1">Weak</option><option value="-1">Strong</option></select></div>
+      </div>
+      <div class="chips"><label class="chip"><input type="checkbox" id="mBoss"> Boss</label><label class="chip"><input type="checkbox" id="mUndead"> Undead</label></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mCancel">Cancel</button><button class="btn primary" id="mAdd">Add Monster</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="impModal">
+  <div class="panel wide">
+    <div style="display:flex;align-items:center"><h3 style="margin:0">📷 Import Character Stat Window</h3><button class="btn small" id="impClose" style="margin-left:auto">✕</button></div>
+    <p class="note" style="margin:6px 0 12px">Take a screenshot of your in-game <b>CHARACTER STAT</b> window (both panels open, like the example), then drop it here, choose a file, or paste it with Ctrl+V. Everything is read in your browser; nothing is uploaded.</p>
+    <label class="drop" id="drop">Drop screenshot here · click to choose a file · or press Ctrl+V<input type="file" id="impFile" accept="image/*" hidden></label>
+    <div class="imp" id="impResult" style="display:none">
+      <div><canvas id="impCanvas"></canvas><div class="status" id="impStatus"></div></div>
+      <div>
+        <div class="impgrid" id="impGrid"></div>
+        <div class="note" style="margin-top:10px">Check the values (red = not found) and fix anything that was misread. If you had ACC buffs active when you took the screenshot, they're already in the ACCURACY value — clear the buff chips after applying.</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="impCancel">Cancel</button><button class="btn primary" id="impApply">Apply to simulator</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*__OCR__*/
+</script>
+<script>
+(function(){
+"use strict";
+
+/*__RAW__*/
+
+const ELEMENTS = ["fire","ice","lightning","holy","poison"];
+function parseEl(code){
+  const out = {fire:0, ice:0, lightning:0, holy:0, poison:0}; code = code || "";
+  const map = {f:"fire", i:"ice", l:"lightning", h:"holy", p:"poison"};
+  for (let k = 0; k < code.length; k++){
+    const c = code[k], el = map[c.toLowerCase()]; if (!el) continue;
+    if (c !== c.toLowerCase()) out[el] = 1; else out[el] = code[k+1] === "!" ? -2 : -1;
+  }
+  return out;
+}
+
+/* ---------- SKILLS (MeowDB MSCW skill tables, value per skill level) ---------- */
+const R = (a, b, step, last) => { const o = []; for (let v = a; o.length < b; v += step) o.push(v); if (last !== undefined) o[o.length-1] = last; return o; };
+const SKILLS = [
+  {k:"basic", cls:"all", job:"Any", name:"Basic attack", type:"phys", v:[100]},
+  // Magician
+  {k:"energy-bolt", cls:"magician", job:"1st", name:"Energy Bolt", type:"magic", v:R(90,20,2,130), ms:[1,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10]},
+  {k:"magic-claw", cls:"magician", job:"1st", name:"Magic Claw", type:"magic", hits:2, v:R(45,20,1,65), ms:[1,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10]},
+  {k:"fire-arrow", cls:"magician", job:"F/P", name:"Fire Arrow", type:"magic", el:"fire", v:R(120,30,2,180), ms:"A", note:"burn DoT not included"},
+  {k:"poison-breath", cls:"magician", job:"F/P", name:"Poison Breath", type:"magic", el:"poison", v:R(60,30,1,90), ms:"A", note:"poison DoT not included"},
+  {k:"cold-beam", cls:"magician", job:"I/L", name:"Cold Beam", type:"magic", el:"ice", v:R(110,30,2,170), ms:"A"},
+  {k:"thunder-bolt", cls:"magician", job:"I/L", name:"Thunder Bolt", type:"magic", el:"lightning", tg:6, v:R(50,30,1,80), ms:"A"},
+  {k:"holy-arrow", cls:"magician", job:"Cleric", name:"Holy Arrow", type:"magic", el:"holy", v:R(100,30,2,160), ms:[1,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10]},
+  {k:"explosion", cls:"magician", job:"F/P Mage", name:"Explosion", type:"magic", el:"fire", tg:4, v:R(90,30,3,180), ms:"B"},
+  {k:"ice-strike", cls:"magician", job:"I/L Mage", name:"Ice Strike", type:"magic", el:"ice", tg:6, v:R(60,30,2,120), ms:"B"},
+  {k:"thunder-spear", cls:"magician", job:"I/L Mage", name:"Thunder Spear", type:"magic", el:"lightning", v:R(150,30,3,240), ms:"B"},
+  {k:"shining-ray", cls:"magician", job:"Priest", name:"Shining Ray", type:"magic", el:"holy", tg:4, v:R(70,30,2,130), ms:"B"},
+  // Warrior
+  {k:"power-strike", cls:"warrior", job:"1st", name:"Power Strike", type:"phys", v:R(160,20,5,260)},
+  {k:"slash-blast", cls:"warrior", job:"1st", name:"Slash Blast", type:"phys", tg:6, v:R(70,20,3,130)},
+  {k:"panic", cls:"warrior", job:"Crusader", name:"Panic", type:"phys", v:R(230,30,3,320)},
+  {k:"coma", cls:"warrior", job:"Crusader", name:"Coma", type:"phys", tg:6, v:R(100,30,2,160)},
+  {k:"charged-blow", cls:"warrior", job:"White Knight", name:"Charged Blow", type:"phys", v:R(150,30,2,210)},
+  {k:"dragon-fury", cls:"warrior", job:"Dragon Knight", name:"Dragon Fury", type:"phys", tg:6, v:R(150,30,3,240)},
+  {k:"piercing-crusher", cls:"warrior", job:"Dragon Knight", name:"Piercing Crusher", type:"phys", v:[170,175,180,185,190,200,110,114,118,122,126,130,134,140,100,104,108,112,116,120,124,130,90,94,98,102,106,110,114,120], hitsAt:lv => lv <= 14 ? 2 : 3},
+  // Bowman
+  {k:"arrow-blow", cls:"bowman", job:"1st", name:"Arrow Blow", type:"phys", v:R(160,20,4,240)},
+  {k:"double-shot", cls:"bowman", job:"1st", name:"Double Shot", type:"phys", tg:2, v:R(80,20,2,120)},
+  {k:"arrow-bomb", cls:"bowman", job:"Hunter", name:"Arrow Bomb", type:"phys", tg:6, v:R(70,30,2,130)},
+  {k:"iron-arrow", cls:"bowman", job:"Crossbowman", name:"Iron Arrow", type:"phys", tg:6, v:R(120,30,2,180)},
+  {k:"inferno", cls:"bowman", job:"Ranger", name:"Inferno", type:"phys", el:"fire", tg:6, v:R(115,30,2,175)},
+  {k:"strafe-r", cls:"bowman", job:"Ranger/Sniper", name:"Strafe", type:"phys", v:[80,82,84,86,88,90,92,94,96,98,100,102,104,106,110,85,86,87,88,89,90,91,92,93,94,95,96,97,98,100], hitsAt:lv => lv <= 15 ? 3 : 4},
+  {k:"blizzard", cls:"bowman", job:"Sniper", name:"Blizzard", type:"phys", el:"ice", tg:6, v:R(130,30,2,190)},
+  // Thief
+  {k:"double-stab", cls:"thief", job:"1st", name:"Double Stab", type:"phys", hits:2, v:R(80,20,4,160)},
+  {k:"lucky-seven", cls:"thief", job:"1st", name:"Lucky Seven", type:"l7", hits:2, v:R(60,20,4,140)},
+  {k:"drain", cls:"thief", job:"Assassin", name:"Drain", type:"phys", v:R(180,30,2,240)},
+  {k:"savage-blow", cls:"thief", job:"Bandit", name:"Savage Blow", type:"phys", v:[65,66,67,68,69,70,71,72,73,75,65,66,67,68,69,70,71,72,73,75,65,66,67,68,69,70,71,72,73,75], hitsAt:lv => lv <= 10 ? 4 : lv <= 20 ? 5 : 6},
+  {k:"steal", cls:"thief", job:"Bandit", name:"Steal", type:"phys", tg:2, v:R(120,30,2,180)},
+  {k:"avenger", cls:"thief", job:"Hermit", name:"Avenger", type:"phys", tg:6, v:R(90,30,2,150)},
+  {k:"assaulter", cls:"thief", job:"Chief Bandit", name:"Assaulter", type:"phys", v:R(480,30,4,600)}
+];
+const MS_A = [1,1,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10];
+const MS_B = [1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10,10,10];
+SKILLS.forEach(s => { if (s.ms === "A") s.ms = MS_A; if (s.ms === "B") s.ms = MS_B; s.max = s.v.length; });
+const skillByKey = k => SKILLS.find(s => s.k === k) || SKILLS[0];
+
+const BUFFS = [["nimble","Nimble Body",15],["precise","Precise Strikes",20],["focus","Focus",20],["bless","Bless",20],["mastery","Weapon Mastery",20],["glove","Glove Scroll",10]];
+const CLASSES = {
+  warrior:{label:"Warrior",stat:"Total DEX",div:2.5,add:10},
+  bowman:{label:"Bowman",stat:"Total DEX",div:4.8,add:20},
+  thief:{label:"Thief",stat:"Total DEX",div:4,add:15},
+  magician:{label:"Magician",stat:"Total INT",div:5.1,add:20},
+  beginner:{label:"Beginner",stat:"Total DEX",div:2.5,add:5}
+};
+const REGION_FILTERS = [["all","All Regions"],["mv","Maple & Victoria"],["fh","Forgotten Hollow"],["pq","PQ / Job Test"],["boss","Bosses"],["undead","Undead"],["pinned","★ Pinned"]];
+const STATUS_FILTERS = [["all","Any Hit %"],["100","100% Hit Only"],["almost","Almost (≤10 ACC)"],["missing","Missing ACC (<100%)"],["near","Near My Lv (±10)"]];
+const ELEMENT_FILTERS = [["all","All elements",""],["fw","🔥 Fire weak","fire"],["iw","❄ Ice weak","ice"],["any","🔥/❄ Either weak",""],["fs","Fire resistant",""],["is","Ice resistant",""],["mine","Weak to MY element",""]];
+const SORTS = [["level:1","Level (Low → High)"],["level:-1","Level (High → Low)"],["ko:1","Hits to Kill (Fewest)"],["ko:-1","Hits to Kill (Most)"],["missing:1","Missing ACC (Low → High)"],["missing:-1","Missing ACC (High → Low)"],["acc100:1","100% ACC (Low → High)"],["acc100:-1","100% ACC (High → Low)"],["hit:-1","Hit Rate (High → Low)"],["hit:1","Hit Rate (Low → High)"],["avoid:1","Avoid (Low → High)"],["avoid:-1","Avoid (High → Low)"],["element:-1","Fire/Ice weakness first"],["when:1","When 100% (Soonest)"],["when:-1","When 100% (Latest)"],["name:1","Name (A → Z)"],["name:-1","Name (Z → A)"]];
+
+/* ---------- ACCURACY MATH ---------- */
+function hitChance(lv, acc, mobLv, eva, mode){
+  if (eva <= 0) return 1;
+  if (acc <= 0) return 0;
+  const L = Math.max(0, mobLv - lv);
+  if (mode === "prebb"){ const d = (1.84 + 0.07*L) * eva; return Math.max(0, Math.min(1, acc/d - 1)); }
+  const A = acc*100/(10*L + 255);
+  if (A <= 0) return 0;
+  const D = A - eva;
+  if (D >= 25 + L*(0.5*lv + 15)) return 1;
+  const f = 0.15 + 0.20/(1 + Math.exp(D/12));
+  const q = eva/A;
+  if (q <= 1 - f) return 1;
+  if (q >= 1 + f) return 0;
+  return Math.max(0, Math.min(1, (1 + f - q)/(2*f)));
+}
+function exactAccFor(lv, mobLv, eva, rate, mode){
+  if (eva <= 0) return 0;
+  if (mode === "prebb"){ const b=(1.84+0.07*Math.max(0,mobLv-lv))*eva; return rate<=0?b:b*(1+rate); }
+  const ok = a => { const p=hitChance(lv,a,mobLv,eva,mode); return rate<=0 ? p>0 : p>=rate; };
+  let lo=0, hi=Math.max(50, eva*5);
+  while(!ok(hi) && hi<1e5) hi*=2;
+  for(let i=0;i<54;i++){ const m=(lo+hi)/2; if(ok(m)) hi=m; else lo=m; }
+  return hi;
+}
+function intAccFor(lv, mobLv, eva, rate, mode){
+  if (eva <= 0) return 0;
+  const ex = exactAccFor(lv, mobLv, eva, rate, mode);
+  const ok = a => { const p=hitChance(lv,a,mobLv,eva,mode); return rate<=0 ? p>0 : p>=rate; };
+  let n = Math.max(0, Math.ceil(ex - 1e-9) - 2);
+  while(n > 0 && ok(n-1)) n--;
+  while(!ok(n)) n++;
+  return n;
+}
+function when100(lv, acc, mobLv, eva, mode){
+  if (hitChance(lv, acc, mobLv, eva, mode) >= 1) return {txt:"Now", cls:"ok", sort:0};
+  for (let l = lv+1; l <= Math.min(200, mobLv); l++) if (hitChance(l, acc, mobLv, eva, mode) >= 1) return {txt:"Lv " + l, cls:"near", sort:l - lv};
+  const need = intAccFor(Math.max(lv, mobLv), mobLv, eva, 1, mode) - acc;
+  return {txt:"+" + need + " ACC", cls:"bad", sort:1000 + need};
+}
+const classAcc = (cls, lv, prim, luk) => { const c=CLASSES[cls]; return Math.floor((1.2*prim + 2*lv + 0.6*luk)/c.div + c.add); };
+
+/* ---------- DAMAGE MATH (MeowDB MSCW damage formula) ---------- */
+function skillAt(sk, lv){
+  lv = Math.max(1, Math.min(sk.max, lv || sk.max));
+  return { S: sk.v[lv-1]/100, ms: sk.ms ? sk.ms[lv-1] : 0, hits: sk.hitsAt ? sk.hitsAt(lv) : (sk.hits || 1), lv };
+}
+function rawRange(){
+  const c = S.char, sk = skillByKey(S.skill), at = skillAt(sk, S.skillLv);
+  if (sk.type === "magic"){
+    const MT = c.magic + (S.dmgBuffs.meditation ? 25 : 0);
+    const m = (at.ms/10 + 0.1) * 0.7;
+    const amp = S.dmgBuffs.amp ? 1.35 : 1;
+    return {min: at.S*MT*(1 + c.int*m/125)*amp, max: at.S*MT*(1 + c.int/125)*amp, at, sk, type:"magic"};
+  }
+  if (sk.type === "l7"){
+    const Q = c.str + c.dex;
+    const watk = c.atkMax / (1 + (c.luk*2.5 + Q)/100);
+    return {min: at.S*watk*(0.8 + (c.luk*0.5*3 + Q)/100), max: at.S*watk*(1 + (c.luk*3 + Q)/100), at, sk, type:"phys"};
+  }
+  return {min: c.atkMin*at.S, max: c.atkMax*at.S, at, sk, type:"phys"};
+}
+function levelScale(charLv, mobLv){
+  const gap = mobLv - charLv;
+  if (gap <= 0) return 1;
+  if (gap < 10) return 1/(1 + gap*gap*0.005);
+  return 1/(1 + gap*0.05);
+}
+function elMult(sk, mob){
+  if (!sk.el) return 1;
+  const r = mob.el[sk.el] || 0;
+  return r === 1 ? S.weakMul : r === -1 ? S.strongMul : r === -2 ? 0 : 1;
+}
+const clampDmg = v => v <= 0 ? 0 : Math.trunc(Math.max(1, Math.min(99999, v)));
+function damageVs(mob, rr, hit){
+  const def = rr.type === "magic" ? mob.mdef : mob.pdef;
+  const defF = 100/(def + 100), em = elMult(rr.sk, mob), ls = levelScale(S.level, mob.level);
+  const k = defF*em*ls;
+  const c = Math.max(0, Math.min(100, S.char.critRate))/100, d = Math.max(0, S.char.critDmg/100 - 1);
+  const lo = clampDmg(rr.min*k), hi = clampDmg(rr.max*k), critHi = clampDmg(rr.max*k*(1+d));
+  const avgHit = (lo + hi)/2 * (1 + c*d);
+  const hitP = rr.type === "magic" ? 1 : hit;
+  const perCast = avgHit * rr.at.hits * hitP;
+  const ko = perCast > 0 ? Math.ceil(mob.hp / perCast) : Infinity;
+  const best = critHi > 0 ? Math.ceil(mob.hp / (critHi*rr.at.hits)) : Infinity;
+  const worst = lo > 0 ? Math.ceil(mob.hp / (lo*rr.at.hits)) : Infinity;
+  return {def, defF, em, ls, lo, hi, critHi, avgHit, perCast, ko, best, worst, hitP};
+}
+
+/* ---------- STATE ---------- */
+const KEY = "msacc-fire-ice-v3";
+const DEFAULTS = {
+  level:30, baseAcc:65, potion:0, extraAcc:0, element:"none", buffs:{}, darkness:0, mode:"mscw",
+  bClass:"warrior", bPrimary:25, bLuk:4, bGear:0, weakMul:1.25, strongMul:0.75,
+  char:{cls:"warrior", str:132, dex:30, int:4, luk:4, atkMin:59, atkMax:172, magic:2, critRate:5, critDmg:120},
+  skill:"power-strike", skillLv:20, dmgBuffs:{}, charOpen:true,
+  search:"", region:"all", status:"all", elFilter:"all", sort:"level:1",
+  selectedId:"m19", pinned:{}, overrides:{}, customMobs:[], drawer:false, theme:"dark"
+};
+let S = JSON.parse(JSON.stringify(DEFAULTS));
+try { const raw = localStorage.getItem(KEY); if (raw){ const p = JSON.parse(raw); S = Object.assign({}, S, p, {char:Object.assign({}, DEFAULTS.char, p.char || {})}); } } catch(e){}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+
+const $ = id => document.getElementById(id);
+const clamp = (v, lo, hi, def) => { v = parseInt(v, 10); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = p => (p*100).toFixed(1) + "%";
+const fmt = n => Number.isFinite(n) ? Math.round(n).toLocaleString("en-US") : "∞";
+
+function buffSum(){ return BUFFS.reduce((s,[k,,v]) => s + (S.buffs[k] ? v : 0), 0); }
+function totalAcc(){ return Math.max(0, S.baseAcc + S.potion + buffSum() + S.extraAcc); }
+
+function monsters(){
+  const base = RAW.map(([id,name,level,avoid,region,flags,code,hp,pdef,mdef,exp]) => {
+    const ov = S.overrides[id] || null;
+    const el = parseEl(code);
+    const fire = ov && ov.fire !== undefined ? ov.fire : el.fire, ice = ov && ov.ice !== undefined ? ov.ice : el.ice;
+    return {
+      id, name, region, isBoss:!!(flags&1), isUndead:!!(flags&2), isPQ:!!(flags&4), isCustom:false,
+      def:{level, avoid, fire:el.fire, ice:el.ice, hp, pdef, mdef},
+      level: ov ? clamp(ov.level,1,200,level) : level,
+      avoid: ov ? clamp(ov.avoid,0,999,avoid) : avoid,
+      hp: ov && ov.hp !== undefined ? ov.hp : hp, pdef: ov && ov.pdef !== undefined ? ov.pdef : pdef, mdef: ov && ov.mdef !== undefined ? ov.mdef : mdef, exp,
+      fire, ice, el:Object.assign({}, el, {fire, ice}),
+      elSrc: ov && (fire !== el.fire || ice !== el.ice) ? "edited" : (code ? "mscw" : "none"),
+      isEdited: !!ov
+    };
+  });
+  const cus = S.customMobs.map(m => Object.assign({}, m, {isCustom:true, isEdited:false, elSrc:"custom", exp:0,
+    el:{fire:m.fire, ice:m.ice, lightning:0, holy:0, poison:0}, def:{level:m.level, avoid:m.avoid, fire:m.fire, ice:m.ice, hp:m.hp, pdef:m.pdef, mdef:m.mdef}}));
+  return base.concat(cus);
+}
+
+function evaluate(m, rr){
+  const lv=S.level, acc=totalAcc(), mode=S.mode;
+  const raw = hitChance(lv, acc, m.level, m.avoid, mode);
+  const hit = raw * (1 - Math.max(0, Math.min(100, S.darkness))/100);
+  const acc100 = intAccFor(lv, m.level, m.avoid, 1, mode);
+  const accMin = intAccFor(lv, m.level, m.avoid, 0, mode);
+  const missing = Math.max(0, acc100 - acc);
+  const w = when100(lv, acc, m.level, m.avoid, mode);
+  const myWeak = S.element === "fire" ? m.fire === 1 : S.element === "ice" ? m.ice === 1 : false;
+  const myStrong = S.element === "fire" ? m.fire === -1 : S.element === "ice" ? m.ice === -1 : false;
+  const dmg = damageVs(m, rr, hit);
+  return Object.assign({}, m, {raw, hit, acc100, accMin, missing, spare: acc - acc100, when:w, myWeak, myStrong, dmg,
+    elScore:(m.fire===1?2:0)+(m.ice===1?2:0)+(m.fire===-1||m.ice===-1?0.5:0)});
+}
+
+/* ---------- RENDER ---------- */
+let EVAL = [], BYID = new Map(), RR = null;
+
+function elBadges(m){
+  let h = "";
+  if (m.fire === 1) h += `<span class="el fw" title="Weak to Fire">🔥</span>`;
+  if (m.ice === 1) h += `<span class="el iw" title="Weak to Ice">❄</span>`;
+  if (m.fire === -1) h += `<span class="el fs" title="Resistant to Fire">🔥 Res</span>`;
+  if (m.ice === -1) h += `<span class="el is" title="Resistant to Ice">❄ Res</span>`;
+  return h || `<span class="note">—</span>`;
+}
+
+function passFilters(e){
+  const q = S.search.trim().toLowerCase();
+  if (q){
+    const hay = [e.name, e.region, e.isBoss?"boss":"", e.isUndead?"undead":"", e.isPQ?"pq job test":"", e.fire===1?"fire weak":"", e.ice===1?"ice weak":"", e.fire===-1?"fire resistant":"", e.ice===-1?"ice resistant":"", e.isCustom?"custom":""].join(" ").toLowerCase();
+    if (!q.split(/\s+/).every(t => hay.includes(t))) return false;
+  }
+  switch (S.region){
+    case "mv": if (!(e.region === "Maple Island" || e.region === "Victoria Island")) return false; break;
+    case "fh": if (e.region !== "Forgotten Hollow") return false; break;
+    case "pq": if (!e.isPQ) return false; break;
+    case "boss": if (!e.isBoss) return false; break;
+    case "undead": if (!e.isUndead) return false; break;
+    case "pinned": if (!S.pinned[e.id]) return false; break;
+  }
+  switch (S.status){
+    case "100": if (e.raw < 1) return false; break;
+    case "almost": if (e.raw >= 1 || e.missing > 10) return false; break;
+    case "missing": if (e.raw >= 1) return false; break;
+    case "near": if (Math.abs(e.level - S.level) > 10) return false; break;
+  }
+  switch (S.elFilter){
+    case "fw": if (e.fire !== 1) return false; break;
+    case "iw": if (e.ice !== 1) return false; break;
+    case "any": if (e.fire !== 1 && e.ice !== 1) return false; break;
+    case "fs": if (e.fire !== -1) return false; break;
+    case "is": if (e.ice !== -1) return false; break;
+    case "mine": if (!e.myWeak) return false; break;
+  }
+  return true;
+}
+
+function sorter(){
+  const [k, d] = S.sort.split(":"); const dir = +d;
+  const val = e => ({name:e.name.toLowerCase(), level:e.level, avoid:e.avoid, hit:e.hit, missing:e.missing, acc100:e.acc100, when:e.when.sort, element:e.elScore, ko:Number.isFinite(e.dmg.ko) ? e.dmg.ko : 1e12})[k];
+  return (a,b) => { const va=val(a), vb=val(b); if (va < vb) return -dir; if (va > vb) return dir; return a.level - b.level || a.name.localeCompare(b.name); };
+}
+
+function renderInputs(){
+  $("inLevel").value = S.level; $("inAcc").value = S.baseAcc; $("inExtra").value = S.extraAcc;
+  $("inPotion").value = String(S.potion); $("inElement").value = S.element; $("inMode").value = S.mode;
+  $("inDark").value = S.darkness; $("inPrimary").value = S.bPrimary; $("inLuk").value = S.bLuk; $("inGear").value = S.bGear;
+  if (document.activeElement !== $("inWeakMul")) $("inWeakMul").value = S.weakMul;
+  if (document.activeElement !== $("inStrongMul")) $("inStrongMul").value = S.strongMul;
+  const t = totalAcc();
+  $("outTotal").textContent = t;
+  const parts = [`${S.baseAcc} base`]; if (S.potion) parts.push(`+${S.potion} potion`); if (buffSum()) parts.push(`+${buffSum()} buffs`); if (S.extraAcc) parts.push(`${S.extraAcc>0?'+':''}${S.extraAcc} extra`);
+  $("outTotalSub").textContent = "(" + parts.join(", ") + ")";
+  $("drawer").classList.toggle("open", S.drawer); $("btnDrawer").classList.toggle("on", S.drawer);
+  document.body.classList.toggle("light", S.theme === "light"); $("btnTheme").textContent = S.theme === "light" ? "☾ Dark" : "☀ Light";
+  $("classChips").innerHTML = Object.entries(CLASSES).map(([k,c]) => `<span class="chip ${S.bClass===k?'on':''}" data-class="${k}">${c.label}</span>`).join("");
+  const c = CLASSES[S.bClass]; $("lblPrimary").textContent = c.stat;
+  $("outEst").textContent = classAcc(S.bClass, S.level, S.bPrimary, S.bLuk) + S.bGear;
+  $("estNote").textContent = `${c.label} Base ACC = floor((1.2 × ${c.stat.split(" ")[1]} + 2 × Lv + 0.6 × LUK) / ${c.div} + ${c.add})`;
+  $("buffChips").innerHTML = BUFFS.map(([k,n,v]) => `<span class="chip ${S.buffs[k]?'on':''}" data-buff="${k}">${n} (+${v})</span>`).join("");
+  $("formulaText").innerHTML = S.mode === "prebb"
+    ? "L = max(0, MobLv − Lv)<br>Hit = ACC / ((1.84 + 0.07·L) × EVA) − 1"
+    : "A = ACC × 100 / (10 × max(0, MobLv − Lv) + 255)<br>f = 0.15 + 0.20 / (1 + e^((A − EVA)/12))<br>Hit = (1 + f − EVA/A) / (2f)";
+  renderChar();
+}
+
+function renderChar(){
+  const ch = S.char;
+  $("cCls").value = ch.cls;
+  const list = SKILLS.filter(s => s.cls === "all" || s.cls === ch.cls);
+  if (!list.find(s => s.k === S.skill)) S.skill = list[list.length > 1 ? 1 : 0].k;
+  $("cSkill").innerHTML = list.map(s => `<option value="${s.k}" ${s.k===S.skill?'selected':''}>${esc(s.name)} — ${esc(s.job)}${s.el?` (${s.el})`:''}${(s.hits||s.hitsAt)?' · multi-hit':''}</option>`).join("");
+  const sk = skillByKey(S.skill);
+  if (S.skillLv > sk.max || S.skillLv < 1) S.skillLv = sk.max;
+  if (document.activeElement !== $("cSkillLv")) $("cSkillLv").value = S.skillLv;
+  $("cSkillLv").title = `1–${sk.max}`;
+  document.querySelectorAll("[data-char]").forEach(el => { if (document.activeElement !== el) el.value = ch[el.dataset.char]; });
+  const isMage = ch.cls === "magician";
+  $("dmgBuffs").innerHTML = isMage
+    ? `<span class="chip ${S.dmgBuffs.meditation?'on':''}" data-dbuff="meditation">Meditation (+25 Magic)</span><span class="chip ${S.dmgBuffs.amp?'on':''}" data-dbuff="amp">Element Amplification (×1.35, 3rd job)</span>`
+    : `<span class="note">Physical skills use your stat-window Attack range × skill %. Hit chance from the accuracy simulator is included.</span>`;
+  const rr = RR, at = rr.at;
+  const elName = sk.el ? `<b style="color:${sk.el==='fire'?'var(--fire)':sk.el==='ice'?'var(--ice)':'var(--accent2)'}">${sk.el}</b>` : "neutral";
+  $("dmgLine").innerHTML = `<span>${esc(sk.name)} Lv ${at.lv}: <b>${Math.round(at.S*100)}%</b>${at.hits>1?` × ${at.hits} hits`:''}${sk.type==='magic'?` · mastery ${at.ms}`:''}</span>
+    <span>Raw per hit: <b>${fmt(rr.min)} – ${fmt(rr.max)}</b></span><span>Element: ${elName}</span>
+    ${sk.type==='magic'?`<span class="note">Magic total ${ch.magic + (S.dmgBuffs.meditation?25:0)} · INT ${ch.int}</span>`:''}
+    ${sk.note?`<span class="note">(${sk.note})</span>`:''}`;
+  $("charSummary").textContent = `${CLASSES[ch.cls].label} · ${sk.name} Lv ${at.lv} · ${fmt(rr.min)}–${fmt(rr.max)} raw`;
+  $("charBody").style.display = S.charOpen ? "" : "none"; $("charToggle").textContent = S.charOpen ? "▾ hide" : "▸ show";
+}
+
+function renderCards(){
+  const all = EVAL, n = all.length;
+  const hit100 = all.filter(e => e.raw >= 1);
+  const within = all.filter(e => e.raw < 1 && e.missing <= 10);
+  const hi = hit100.slice().sort((a,b) => b.level - a.level)[0];
+  const target = all.filter(e => e.raw < 1).sort((a,b) => a.missing - b.missing || b.level - a.level)[0];
+  const fw = all.filter(e => e.fire === 1), iw = all.filter(e => e.ice === 1);
+  const best = arr => arr.filter(e => e.raw >= 1).sort((a,b) => b.level - a.level)[0];
+  const fBest = best(fw), iBest = best(iw);
+  const fNext = fw.filter(e => e.raw < 1 && e.level >= S.level - 5).sort((a,b) => a.missing - b.missing)[0];
+  const iNext = iw.filter(e => e.raw < 1 && e.level >= S.level - 5).sort((a,b) => a.missing - b.missing)[0];
+  $("cards").innerHTML = `
+    <div class="card"><span class="lbl">100% Hit Monsters</span><div class="v ok">${hit100.length} / ${n}</div><div class="s">Across all regions</div></div>
+    <div class="card click" data-jump="${hi?hi.id:''}"><span class="lbl">Highest Lv. 100% Hit</span><div class="v">${hi?esc(hi.name):'—'}</div><div class="s">${hi?`Lv.${hi.level} · Avoid ${hi.avoid} (+${hi.spare} spare)`:'Nothing at 100% yet'}</div></div>
+    <div class="card click" data-jump="${target?target.id:''}"><span class="lbl">Closest Upgrade Target</span><div class="v near">${target?esc(target.name):'—'}</div><div class="s">${target?`Lv.${target.level} · Need +${target.missing} ACC (${pct(target.hit)})`:'You hit everything'}</div></div>
+    <div class="card"><span class="lbl">Within +10 ACC of 100%</span><div class="v near">${within.length}</div><div class="s">Unlockable with potion or gear</div></div>
+    <div class="card fire click" data-jump="${fBest?fBest.id:(fNext?fNext.id:'')}"><span class="lbl">🔥 Fire-weak · Best 100% Hit</span><div class="v">${fBest?esc(fBest.name):'—'}</div><div class="s">${fw.filter(e=>e.raw>=1).length} / ${fw.length} fire-weak at 100%${fNext?` · Next: ${esc(fNext.name)} (+${fNext.missing})`:''}</div></div>
+    <div class="card ice click" data-jump="${iBest?iBest.id:(iNext?iNext.id:'')}"><span class="lbl">❄ Ice-weak · Best 100% Hit</span><div class="v">${iBest?esc(iBest.name):'—'}</div><div class="s">${iw.filter(e=>e.raw>=1).length} / ${iw.length} ice-weak at 100%${iNext?` · Next: ${esc(iNext.name)} (+${iNext.missing})`:''}</div></div>`;
+}
+
+function renderFilters(){
+  $("regionChips").innerHTML = REGION_FILTERS.map(([k,l]) => `<span class="chip ${S.region===k?'on':''}" data-region="${k}">${l}</span>`).join("");
+  $("statusChips").innerHTML = STATUS_FILTERS.map(([k,l]) => `<span class="chip ${S.status===k?'on':''}" data-status="${k}">${l}</span>`).join("");
+  $("elementChips").innerHTML = ELEMENT_FILTERS.filter(([k]) => k !== "mine" || S.element !== "none").map(([k,l,c]) => `<span class="chip ${c} ${S.elFilter===k?'on':''}" data-el="${k}">${l}</span>`).join("");
+  $("inSort").innerHTML = SORTS.map(([v,l]) => `<option value="${v}" ${S.sort===v?'selected':''}>Sort: ${l}</option>`).join("");
+  if (document.activeElement !== $("inSearch")) $("inSearch").value = S.search;
+  const [sk] = S.sort.split(":");
+  document.querySelectorAll("th[data-sort]").forEach(th => th.classList.toggle("sorted", th.dataset.sort === sk));
+}
+
+function koCell(e){
+  const d = e.dmg;
+  if (!Number.isFinite(d.ko)) return `<span class="ko bad">—</span>`;
+  const cls = d.ko <= 1 ? "ok" : d.ko <= 3 ? "ok" : d.ko <= 6 ? "near" : "bad";
+  return `<span class="ko ${cls}" title="avg ${fmt(d.perCast)} per cast · range ${d.best}–${Number.isFinite(d.worst)?d.worst:'∞'}">${d.ko}${d.ko===1?' 💥':''}</span>${d.em>1?' <span class="note">×'+d.em+'</span>':''}`;
+}
+
+function renderTable(){
+  const rows = EVAL.filter(passFilters).sort(sorter());
+  $("countNote").textContent = `Showing ${rows.length} of ${EVAL.length}`;
+  if (!rows.length){ $("tbody").innerHTML = `<tr><td colspan="9" class="empty">No monsters match these filters.</td></tr>`; return; }
+  $("tbody").innerHTML = rows.map(e => {
+    const color = e.raw >= 1 ? "var(--good)" : e.missing <= 10 ? "var(--warn)" : "var(--bad)";
+    const status = e.raw >= 1 ? `<span class="badge b-ok">✓ 100% (+${e.spare})</span>` : `<span class="badge ${e.missing<=10?'b-near':'b-bad'}">−${e.missing} ACC</span>`;
+    const tags = (e.isBoss?'<span class="tag t-boss">BOSS</span>':'') + (e.isUndead?'<span class="tag t-und">UNDEAD</span>':'') + (e.isPQ?'<span class="tag t-pq">'+(e.name.includes('Job Test')?'JOB TEST':'PQ')+'</span>':'') + (e.isCustom?'<span class="tag t-cus">CUSTOM</span>':'') + (e.isEdited?'<span class="tag t-cus">EDITED</span>':'');
+    const hl = e.myWeak ? (S.element === "fire" ? "fw" : "iw") : "";
+    return `<tr data-id="${esc(e.id)}" class="${e.id===S.selectedId?'sel':''} ${hl}">
+      <td><span class="pin ${S.pinned[e.id]?'on':''}" data-pin="${esc(e.id)}">★</span><span class="mname">${esc(e.name)}</span>${tags}<div class="mreg">${esc(e.region)}</div></td>
+      <td class="mono">${e.level}${e.level>S.level?` <span class="note">+${e.level-S.level}</span>`:''}</td>
+      <td class="mono">${e.avoid}</td>
+      <td>${elBadges(e)}</td>
+      <td class="mono" style="color:${color}">${pct(e.hit)}<div class="hitbar"><i style="width:${e.hit*100}%;background:${color}"></i></div></td>
+      <td>${status}</td>
+      <td class="mono">${e.acc100}</td>
+      <td class="mono ${e.when.cls}">${e.when.txt}</td>
+      <td>${koCell(e)}</td>
+    </tr>`;
+  }).join("");
+}
+
+function curveSvg(e){
+  const W=380, H=170, P={l:34,r:10,t:10,b:24};
+  const acc = totalAcc();
+  const xmax = Math.max(Math.ceil(e.acc100*1.25), acc + 10, 20);
+  const pts = [];
+  for (let i=0;i<=120;i++){ const a = xmax*i/120; pts.push([a, hitChance(S.level, a, e.level, e.avoid, S.mode)]); }
+  const X = a => P.l + (a/xmax)*(W-P.l-P.r), Y = p => P.t + (1-p)*(H-P.t-P.b);
+  const path = pts.map((p,i) => (i?"L":"M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join("");
+  const grid = [0,.25,.5,.75,1].map(p => `<line x1="${P.l}" x2="${W-P.r}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)"/><text x="${P.l-5}" y="${Y(p)+3}" font-size="9" fill="var(--dim)" text-anchor="end">${p*100}%</text>`).join("");
+  const xt = [0, .25, .5, .75, 1].map(f => Math.round(xmax*f)).map(a => `<text x="${X(a)}" y="${H-8}" font-size="9" fill="var(--dim)" text-anchor="middle">${a}</text>`).join("");
+  const line = (a, col, lbl, dy) => `<line x1="${X(a)}" x2="${X(a)}" y1="${P.t}" y2="${H-P.b}" stroke="${col}" stroke-dasharray="3 3"/><text x="${X(a)+3}" y="${P.t+9+dy}" font-size="9" fill="${col}">${lbl}</text>`;
+  const curP = hitChance(S.level, acc, e.level, e.avoid, S.mode);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" id="curve" style="cursor:crosshair">
+    ${grid}${xt}
+    <path d="${path} L${X(xmax)},${Y(0)} L${X(0)},${Y(0)} Z" fill="color-mix(in srgb,var(--accent) 12%,transparent)"/>
+    <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    ${line(e.accMin, "var(--bad)", "min " + e.accMin, 0)}${line(e.acc100, "var(--good)", "100% " + e.acc100, 12)}
+    <circle cx="${X(Math.min(acc,xmax))}" cy="${Y(curP)}" r="5" fill="var(--accent2)" stroke="var(--panel)" stroke-width="2"/>
+    <g id="curveHover" style="display:none"><line id="chL" y1="${P.t}" y2="${H-P.b}" stroke="var(--muted)"/><text id="chT" font-size="10" fill="var(--text)"></text></g>
+  </svg>`;
+}
+
+function renderInspector(){
+  const e = BYID.get(S.selectedId) || EVAL[0];
+  if (!e){ $("insp").innerHTML = `<div class="empty">Select a monster</div>`; return; }
+  S.selectedId = e.id;
+  const acc = totalAcc();
+  const col = e.raw >= 1 ? "var(--good)" : e.missing <= 10 ? "var(--warn)" : "var(--bad)";
+  const mul = v => v === 1 ? S.weakMul : v === -1 ? S.strongMul : 1;
+  const elTxt = v => v === 1 ? "Weak" : v === -1 ? "Resistant" : "Neutral";
+  const srcTxt = {mscw:"Source: MeowDB (MSCW)", none:"MeowDB: no fire/ice weakness or resistance", edited:"Edited by you", custom:"Custom monster"}[e.elSrc];
+  const miles = [0.1,0.25,0.5,0.75,0.9,1].map(r => { const a = intAccFor(S.level, e.level, e.avoid, r, S.mode); return `<div class="${acc>=a?'got':''}"><span class="note">${r*100}%</span><br><b>${a}</b> ${acc>=a?'<span class="ok">✓</span>':`<span class="note">+${a-acc}</span>`}</div>`; }).join("");
+  const lvRows = [];
+  const start = S.level, endLv = Math.max(S.level, e.level);
+  const steps = new Set([start]); for (let l = start; l <= endLv; l += Math.max(1, Math.ceil((endLv-start)/7))) steps.add(l); steps.add(endLv);
+  [...steps].sort((a,b)=>a-b).forEach(l => { const a = intAccFor(l, e.level, e.avoid, 1, S.mode); lvRows.push(`<tr><td class="mono">Lv ${l}${l===S.level?' (you)':''}</td><td class="mono">${a}</td><td class="mono ${acc>=a?'ok':'bad'}">${acc>=a?'✓ +'+(acc-a):'−'+(a-acc)}</td></tr>`); });
+  const d = e.dmg, sk = RR.sk;
+  const otherEl = ["lightning","holy","poison"].filter(k => e.el[k]).map(k => `${k} ${e.el[k]===1?'weak':e.el[k]===-2?'immune':'strong'}`).join(", ");
+  $("insp").innerHTML = `
+    <div style="display:flex;align-items:flex-start;gap:8px">
+      <div style="flex:1"><h2>${esc(e.name)}</h2><div class="note">${esc(e.region)} · Lv. ${e.level} · Avoid ${e.avoid} · HP ${fmt(e.hp)}${e.isBoss?' · Boss':''}${e.isUndead?' · Undead':''}</div></div>
+      <button class="btn small" data-pin="${esc(e.id)}">${S.pinned[e.id]?'★ Pinned':'☆ Pin'}</button>
+      <button class="btn small" id="btnEdit">✎ Edit</button>
+    </div>
+    <span class="lbl" style="margin-top:12px">Your Hit Chance${S.darkness?` (darkness ${S.darkness}%)`:''}</span>
+    <div class="big" style="color:${col}">${pct(e.hit)}</div>
+    <div class="hitbar" style="width:100%;height:7px"><i style="width:${e.hit*100}%;background:${col}"></i></div>
+    <div class="kv">
+      <div><span class="lbl">Min ACC (&gt;0%)</span><b>${e.accMin}</b><small>${exactAccFor(S.level,e.level,e.avoid,0,S.mode).toFixed(2)}</small></div>
+      <div><span class="lbl">ACC for 100%</span><b>${e.acc100}</b><small>${exactAccFor(S.level,e.level,e.avoid,1,S.mode).toFixed(2)}</small></div>
+      <div><span class="lbl">${e.raw>=1?'Spare ACC':'Missing ACC'}</span><b class="${e.raw>=1?'ok':'bad'}">${e.raw>=1?'+'+e.spare:e.missing}</b><small>you: ${acc}</small></div>
+      <div><span class="lbl">Lv diff</span><b>${e.level - S.level > 0 ? '+' : ''}${e.level - S.level}</b><small>${e.level>S.level?'level penalty active':'no level penalty'}</small></div>
+    </div>
+
+    <div class="sec"><h3>⚔ Damage vs this monster — ${esc(sk.name)} Lv ${RR.at.lv}</h3>
+      <table class="dtab">
+        <tr><td>Per hit (no crit)</td><td>${fmt(d.lo)} – ${fmt(d.hi)}</td></tr>
+        <tr><td>Max crit hit</td><td>${fmt(d.critHi)}</td></tr>
+        <tr><td>Average per ${RR.at.hits>1?'cast ('+RR.at.hits+' hits)':'hit'}${RR.type==='phys'?' incl. hit chance':''}</td><td>${fmt(d.perCast)}</td></tr>
+        <tr><td><b>Hits to kill</b> (avg · best–worst)</td><td><span class="${d.ko<=3?'ok':d.ko<=6?'near':'bad'}">${Number.isFinite(d.ko)?d.ko:'—'}</span> · ${d.best}–${Number.isFinite(d.worst)?d.worst:'∞'}</td></tr>
+        <tr><td class="note">${RR.type==='magic'?'M.DEF':'P.DEF'} ${d.def} (×${d.defF.toFixed(3)}) · element ×${d.em} · level gap ×${d.ls.toFixed(3)}</td><td class="note">${e.exp?fmt(e.exp)+' EXP':''}</td></tr>
+      </table>
+      ${d.em === 0 ? '<div class="note bad">This monster is immune to the selected skill\'s element.</div>' : ''}
+    </div>
+
+    <div class="sec"><h3>Elemental weakness</h3>
+      <div class="elbox">
+        <div class="elcell fire" style="${e.fire===0?'opacity:.55':''}"><div class="h">🔥 Fire · ${elTxt(e.fire)}</div><div class="m">×${mul(e.fire)}</div><div class="note">F/P damage</div></div>
+        <div class="elcell ice" style="${e.ice===0?'opacity:.55':''}"><div class="h">❄ Ice · ${elTxt(e.ice)}</div><div class="m">×${mul(e.ice)}</div><div class="note">I/L damage</div></div>
+      </div>
+      <div class="note" style="margin-top:6px">${srcTxt}${otherEl?` · Other: ${otherEl}`:''}${e.myWeak?` · <b style="color:${S.element==='fire'?'var(--fire)':'var(--ice)'}">Good target for your element!</b>`:''}${e.myStrong?' · <b class="bad">Resists your element</b>':''}</div>
+    </div>
+
+    <div class="sec"><h3>Hit rate vs. total ACC</h3>${curveSvg(e)}
+      <div class="legend"><span><b style="color:var(--accent2)">●</b> you (${acc})</span><span style="color:var(--bad)">┊ min ACC</span><span style="color:var(--good)">┊ 100% ACC</span><span>click the curve to set your ACC</span></div></div>
+
+    <div class="sec"><h3>Accuracy milestones</h3><div class="mile">${miles}</div></div>
+
+    <div class="sec"><h3>100% ACC needed as you level up</h3>
+      <table class="lvtab"><thead><tr><th>Your Lv</th><th>ACC</th><th>vs you</th></tr></thead><tbody>${lvRows.join("")}</tbody></table>
+      <div class="note" style="margin-top:6px">${e.level > S.level ? `Once you reach Lv ${e.level} the level penalty is gone.` : `You are at or above this monster's level — no penalty.`}</div></div>
+
+    <div class="edit" id="editBox">
+      <h3 style="margin:0 0 8px;font-size:13px">${e.isCustom?'Edit custom monster':'Override (saved locally)'}</h3>
+      <div class="grid" style="gap:8px">
+        <div><label class="lbl">Monster Name</label><input class="txt" id="eName" value="${esc(e.name)}" ${e.isCustom?'':'disabled'}></div>
+        <div class="three"><div><label class="lbl">Level</label><input class="txt mono" id="eLevel" value="${e.level}"></div><div><label class="lbl">Avoid</label><input class="txt mono" id="eAvoid" value="${e.avoid}"></div><div><label class="lbl">HP</label><input class="txt mono" id="eHp" value="${e.hp}"></div></div>
+        <div class="two"><div><label class="lbl">P.DEF</label><input class="txt mono" id="ePdef" value="${e.pdef}"></div><div><label class="lbl">M.DEF</label><input class="txt mono" id="eMdef" value="${e.mdef}"></div></div>
+        <div class="two">
+          <div><label class="lbl" style="color:var(--fire)">🔥 Fire</label><select id="eFire">${[[0,"Neutral"],[1,"Weak"],[-1,"Strong"]].map(([v,l])=>`<option value="${v}" ${e.fire===v?'selected':''}>${l}</option>`).join("")}</select></div>
+          <div><label class="lbl" style="color:var(--ice)">❄ Ice</label><select id="eIce">${[[0,"Neutral"],[1,"Weak"],[-1,"Strong"]].map(([v,l])=>`<option value="${v}" ${e.ice===v?'selected':''}>${l}</option>`).join("")}</select></div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+          ${e.isCustom?'<button class="btn small danger" id="eDelete">Delete Custom Mob</button>':(e.isEdited?'<button class="btn small" id="eReset">Reset Default</button>':'')}
+          <button class="btn small" id="eCancel">Cancel</button><button class="btn small primary" id="eSave">Save Changes</button>
+        </div>
+      </div>
+    </div>`;
+  bindInspector(e);
+}
+
+function bindInspector(e){
+  $("btnEdit").onclick = () => $("editBox").classList.toggle("open");
+  $("eCancel").onclick = () => $("editBox").classList.remove("open");
+  $("eSave").onclick = () => {
+    const v = {level:clamp($("eLevel").value,1,200,e.level), avoid:clamp($("eAvoid").value,0,999,e.avoid), hp:clamp($("eHp").value,1,1e9,e.hp),
+      pdef:clamp($("ePdef").value,0,9999,e.pdef), mdef:clamp($("eMdef").value,0,9999,e.mdef), fire:+$("eFire").value, ice:+$("eIce").value};
+    if (e.isCustom){
+      const m = S.customMobs.find(x => x.id === e.id);
+      Object.assign(m, v, {name: $("eName").value.trim() || m.name});
+    } else if (Object.keys(v).every(k => v[k] === e.def[k])) delete S.overrides[e.id];
+    else S.overrides[e.id] = v;
+    renderAll();
+  };
+  if ($("eReset")) $("eReset").onclick = () => { delete S.overrides[e.id]; renderAll(); };
+  if ($("eDelete")) $("eDelete").onclick = () => { S.customMobs = S.customMobs.filter(x => x.id !== e.id); delete S.pinned[e.id]; S.selectedId = "m19"; renderAll(); };
+  const svg = $("curve"); if (!svg) return;
+  const xmaxOf = () => Math.max(Math.ceil(e.acc100*1.25), totalAcc() + 10, 20);
+  const toAcc = ev => { const r = svg.getBoundingClientRect(); const x = (ev.clientX - r.left) / r.width * 380; return Math.max(0, Math.round((x - 34) / (380 - 44) * xmaxOf())); };
+  svg.addEventListener("mousemove", ev => {
+    const a = toAcc(ev), p = hitChance(S.level, a, e.level, e.avoid, S.mode), x = 34 + (a/xmaxOf())*(380-44);
+    $("curveHover").style.display = ""; $("chL").setAttribute("x1", x); $("chL").setAttribute("x2", x);
+    const t = $("chT"); t.setAttribute("x", Math.min(x + 4, 300)); t.setAttribute("y", 150); t.textContent = `ACC ${a} → ${pct(p)}`;
+  });
+  svg.addEventListener("mouseleave", () => { $("curveHover").style.display = "none"; });
+  svg.addEventListener("click", ev => { const a = toAcc(ev); S.baseAcc = Math.max(0, a - (totalAcc() - S.baseAcc)); renderAll(); });
+}
+
+function renderAll(){
+  RR = rawRange();
+  EVAL = monsters().map(m => evaluate(m, RR));
+  BYID = new Map(EVAL.map(e => [e.id, e]));
+  renderInputs(); renderCards(); renderFilters(); renderTable(); renderInspector();
+  save();
+}
+
+/* ---------- EVENTS ---------- */
+const LIMITS = {level:[1,200], baseAcc:[0,9999], extraAcc:[-999,9999], darkness:[0,100], bPrimary:[0,9999], bLuk:[0,9999], bGear:[0,9999]};
+document.addEventListener("click", ev => {
+  const t = ev.target.closest("[data-step],[data-class],[data-buff],[data-dbuff],[data-region],[data-status],[data-el],[data-pin],[data-jump],#tbody tr[data-id],th[data-sort]");
+  if (!t) return;
+  if (t.dataset.step){ const [k, d] = t.dataset.step.split(":"); const [lo, hi] = LIMITS[k]; S[k] = Math.max(lo, Math.min(hi, S[k] + (+d))); }
+  else if (t.dataset.class) S.bClass = t.dataset.class;
+  else if (t.dataset.buff) S.buffs[t.dataset.buff] = !S.buffs[t.dataset.buff];
+  else if (t.dataset.dbuff) S.dmgBuffs[t.dataset.dbuff] = !S.dmgBuffs[t.dataset.dbuff];
+  else if (t.dataset.region) S.region = t.dataset.region;
+  else if (t.dataset.status) S.status = t.dataset.status;
+  else if (t.dataset.el) S.elFilter = t.dataset.el;
+  else if (t.dataset.pin){ ev.stopPropagation(); S.pinned[t.dataset.pin] = !S.pinned[t.dataset.pin]; if (!S.pinned[t.dataset.pin]) delete S.pinned[t.dataset.pin]; }
+  else if (t.dataset.jump !== undefined){ if (!t.dataset.jump) return; S.selectedId = t.dataset.jump; renderAll(); const row = document.querySelector(`#tbody tr[data-id="${CSS.escape(S.selectedId)}"]`); if (row) row.scrollIntoView({block:"nearest", behavior:"smooth"}); return; }
+  else if (t.dataset.sort){ const [k, d] = S.sort.split(":"); const defDir = {hit:-1, element:-1}[t.dataset.sort] || 1; S.sort = t.dataset.sort + ":" + (k === t.dataset.sort ? -d : defDir); }
+  else if (t.dataset.id){ S.selectedId = t.dataset.id; renderAll(); if (window.innerWidth <= 1120) $("insp").scrollIntoView({behavior:"smooth"}); return; }
+  renderAll();
+});
+function keepFocus(el){ const pos = el.selectionStart; renderAll(); if (document.activeElement !== el){ el.focus(); try { el.setSelectionRange(pos, pos); } catch(e){} } }
+function bindNum(id, key){
+  const el = $(id);
+  el.addEventListener("input", () => { const v = parseInt(el.value, 10); if (!Number.isFinite(v)) return; const [lo, hi] = LIMITS[key]; S[key] = Math.max(lo, Math.min(hi, v)); keepFocus(el); });
+  el.addEventListener("blur", () => { el.value = S[key]; });
+}
+bindNum("inLevel","level"); bindNum("inAcc","baseAcc"); bindNum("inExtra","extraAcc"); bindNum("inDark","darkness"); bindNum("inPrimary","bPrimary"); bindNum("inLuk","bLuk"); bindNum("inGear","bGear");
+document.querySelectorAll("[data-char]").forEach(el => {
+  el.addEventListener("input", () => { const v = parseInt(el.value, 10); if (!Number.isFinite(v) || v < 0) return; S.char[el.dataset.char] = v; keepFocus(el); });
+  el.addEventListener("blur", () => { el.value = S.char[el.dataset.char]; });
+});
+$("cCls").onchange = e => { S.char.cls = e.target.value; S.skill = ""; renderAll(); };
+$("cSkill").onchange = e => { S.skill = e.target.value; const sk = skillByKey(S.skill); S.skillLv = sk.max; if (sk.el === "fire" || sk.el === "ice") S.element = sk.el; renderAll(); };
+$("cSkillLv").addEventListener("input", e => { const v = parseInt(e.target.value, 10); if (!Number.isFinite(v)) return; S.skillLv = Math.max(1, Math.min(skillByKey(S.skill).max, v)); keepFocus(e.target); });
+$("cSkillLv").addEventListener("blur", e => { e.target.value = S.skillLv; });
+$("charHead").onclick = () => { S.charOpen = !S.charOpen; renderAll(); };
+$("inPotion").onchange = e => { S.potion = +e.target.value; renderAll(); };
+$("inElement").onchange = e => { S.element = e.target.value; if (S.element === "none" && S.elFilter === "mine") S.elFilter = "all"; renderAll(); };
+$("inMode").onchange = e => { S.mode = e.target.value; renderAll(); };
+$("inSort").onchange = e => { S.sort = e.target.value; renderAll(); };
+$("inSearch").addEventListener("input", e => { S.search = e.target.value; renderAll(); });
+["inWeakMul","inStrongMul"].forEach((id, i) => $(id).addEventListener("input", e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0){ S[i ? "strongMul" : "weakMul"] = v; renderAll(); } }));
+$("btnDrawer").onclick = () => { S.drawer = !S.drawer; renderAll(); };
+$("btnTheme").onclick = () => { S.theme = S.theme === "light" ? "dark" : "light"; renderAll(); };
+$("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPrimary, S.bLuk) + S.bGear; renderAll(); };
+$("btnClearBuffs").onclick = () => { S.buffs = {}; renderAll(); };
+$("btnResetAll").onclick = () => { const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme}; S = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), keep); renderAll(); };
+$("btnResetFilters").onclick = () => { Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all"}); renderAll(); };
+
+// custom mob modal
+const REGIONS = ["Maple Island","Victoria Island","Forgotten Hollow","Custom"];
+$("mRegion").innerHTML = REGIONS.map(r => `<option ${r==="Custom"?"selected":""}>${r}</option>`).join("");
+$("btnCustom").onclick = () => { $("modal").classList.add("open"); $("mName").focus(); };
+$("mCancel").onclick = () => $("modal").classList.remove("open");
+$("modal").addEventListener("click", e => { if (e.target.id === "modal") $("modal").classList.remove("open"); });
+$("mAdd").onclick = () => {
+  const name = $("mName").value.trim(); if (!name){ $("mName").focus(); return; }
+  const id = "custom-" + Date.now().toString(36);
+  S.customMobs.push({id, name, level:clamp($("mLevel").value,1,200,40), avoid:clamp($("mAvoid").value,0,999,20), hp:clamp($("mHp").value,1,1e9,2000),
+    pdef:clamp($("mPdef").value,0,9999,10), mdef:clamp($("mMdef").value,0,9999,10), region:$("mRegion").value,
+    isBoss:$("mBoss").checked, isUndead:$("mUndead").checked, isPQ:false, fire:+$("mFire").value, ice:+$("mIce").value});
+  S.selectedId = id; $("modal").classList.remove("open"); $("mName").value = ""; renderAll();
+};
+
+/* ---------- STAT WINDOW IMPORT ---------- */
+const IMP_FIELDS = [
+  ["level","Level"],["accuracy","Accuracy"],["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],
+  ["attackMin","Attack min"],["attackMax","Attack max"],["magic","Magic"],["critRate","Crit rate %"],["critDamage","Crit dmg %"],
+  ["wdef","Weapon def"],["mdef","Magic def"],["evasion","Evasion"],["maxHp","Max HP"],["maxMp","Max MP"]
+];
+let impVals = {};
+function guessClass(v){
+  const st = {warrior:v.str||0, bowman:v.dex||0, magician:v.int||0, thief:v.luk||0};
+  const best = Object.entries(st).sort((a,b) => b[1]-a[1])[0];
+  return (v.level||0) < 10 && best[1] < 40 ? "beginner" : best[0];
+}
+function openImport(){ $("impModal").classList.add("open"); }
+function closeImport(){ $("impModal").classList.remove("open"); }
+$("btnImport").onclick = openImport;
+$("impClose").onclick = closeImport; $("impCancel").onclick = closeImport;
+$("impModal").addEventListener("click", e => { if (e.target.id === "impModal") closeImport(); });
+$("impFile").addEventListener("change", e => { const f = e.target.files[0]; if (f) loadImage(f); e.target.value = ""; });
+const drop = $("drop");
+["dragenter","dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = [...e.dataTransfer.files].find(f => f.type.startsWith("image/")); if (f) loadImage(f); });
+document.addEventListener("paste", e => {
+  const item = [...(e.clipboardData || {}).items || []].find(i => i.type && i.type.startsWith("image/"));
+  if (!item) return;
+  e.preventDefault(); openImport(); loadImage(item.getAsFile());
+});
+function loadImage(file){
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    const c = $("impCanvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const ctx = c.getContext("2d", {willReadFrequently:true}); ctx.drawImage(img, 0, 0); URL.revokeObjectURL(url);
+    let res;
+    try { res = StatOCR.read(ctx.getImageData(0, 0, c.width, c.height)); } catch(err){ res = {values:{}, found:{pink:0,green:0,blue:0}}; }
+    impVals = res.values;
+    const nFound = IMP_FIELDS.filter(([k]) => impVals[k] !== undefined).length;
+    const st = $("impStatus");
+    if (!nFound){
+      st.innerHTML = `<span class="bad">Couldn't find the stat window.</span> Use an uncropped, unscaled screenshot with the CHARACTER STAT window (incl. the DETAIL panel) fully visible.`;
+    } else {
+      st.innerHTML = `<span class="ok">Read ${nFound} of ${IMP_FIELDS.length} values.</span> Labels found: ${res.found.pink} pink · ${res.found.green} green · ${res.found.blue} blue.`;
+    }
+    $("impGrid").innerHTML = `<div><label>Class (guess)</label><select class="txt" id="impCls">${Object.entries(CLASSES).map(([k,c]) => `<option value="${k}">${c.label}</option>`).join("")}</select></div>` +
+      IMP_FIELDS.map(([k,l]) => `<div><label>${l}</label><input class="txt mono ${impVals[k]===undefined?'miss':''}" data-imp="${k}" value="${impVals[k] ?? ''}" inputmode="numeric"></div>`).join("");
+    $("impCls").value = guessClass(impVals);
+    $("impResult").style.display = "";
+  };
+  img.onerror = () => { $("impStatus").textContent = "Could not open that image."; $("impResult").style.display = ""; };
+  img.src = url;
+}
+$("impApply").onclick = () => {
+  const v = {}; document.querySelectorAll("[data-imp]").forEach(el => { const n = parseInt(el.value, 10); if (Number.isFinite(n)) v[el.dataset.imp] = n; });
+  const cls = $("impCls").value;
+  if (v.level) S.level = Math.max(1, Math.min(200, v.level));
+  if (v.accuracy !== undefined) S.baseAcc = v.accuracy;
+  const c = S.char; c.cls = cls;
+  [["str","str"],["dex","dex"],["int","int"],["luk","luk"],["attackMin","atkMin"],["attackMax","atkMax"],["magic","magic"],["critRate","critRate"],["critDamage","critDmg"]].forEach(([a,b]) => { if (v[a] !== undefined) c[b] = v[a]; });
+  S.bClass = cls; S.bPrimary = cls === "magician" ? (c.int || S.bPrimary) : (c.dex || S.bPrimary); S.bLuk = c.luk || S.bLuk;
+  S.skill = ""; S.charOpen = true;
+  closeImport(); renderAll();
+};
+
+document.addEventListener("keydown", e => { if (e.key === "Escape"){ $("modal").classList.remove("open"); closeImport(); } });
+
+renderAll();
+})();
+</script>
+</body>
+</html>

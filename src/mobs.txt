@@ -1,0 +1,85 @@
+Tutorial Jr. Sentinel|1|0|1|PEACE
+Snail|1|0|2|
+Blue Snail|2|0|3|
+Shroom|3|0|4|
+Red Snail|4|0|5|
+Stump|5|0|6|Fire weak
+Slime|6|0|7|Lightning weak
+Pig|7|0|8|
+Orange Mushroom|8|0|9|
+Ribbon Pig|10|6|10|
+Dark Stump|11|5|11|Fire weak
+Octopus|12|7|12|Lightning weak
+Green Mushroom|14|8|13|Poison immune
+Bubbling|15|9|14|Lightning weak
+Axe Stump|17|8|15|Fire weak
+Blue Mushroom|19|11|16|
+Ghost Stump|19|7|39|Fire weak
+Stirge|20|13|17|
+Mano|20|13|700004|BOSS AUTO-AGG
+Jr. Necki|21|14|18|
+Ligator (alt) (KPQ)|21|9|800000|Fire weak Ice strong
+Horny Mushroom|22|13|19|
+Dark Axe Stump|23|11|20|Fire weak
+Wooden Mask|23|14|42|
+Zombie Mushroom|24|14|21|Holy weak Undead
+Rocky Mask|24|14|64|
+Wild Boar|25|15|22|
+Jr. Necki (alt) (KPQ)|25|12|800001|
+Evil Eye|27|16|23|
+Iron Hog|28|17|24|Lightning weak
+Fairy|29|20|26|Holy strong Lightning strong Poison weak
+Curse Eye (alt) (KPQ)|29|13|800002|Poison strong
+Evil Eye (alt) (2nd Job Test)|30|20|800010|
+Zombie Mushroom (alt)|30|20|800011|Holy weak Undead
+Curse Eye (alt2) (2nd Job Test)|30|20|800012|Poison strong
+Horny Mushroom (alt) (2nd Job Test)|30|20|800013|
+Cold Eye (alt) (2nd Job Test)|30|18|800014|Fire weak Ice strong
+Blue Mushroom (alt) (2nd Job Test)|30|18|800015|
+Fire Boar (alt) (2nd Job Test)|30|18|800016|Fire strong Ice weak
+Lupin (alt) (2nd Job Test)|30|20|800017|
+Ligator|31|21|29|Fire weak Ice strong
+Fire Boar|32|21|30|Fire strong Ice weak
+King Slime (KPQ)|32|11|800003|BOSS Holy strong Fire strong Ice strong Lightning strong
+Curse Eye|33|22|31|Poison strong
+Jr. Wraith|34|25|32|Holy weak Fire weak Undead
+Jr. Boogie 1|35|26|33|Poison strong
+Jr. Boogie 2|35|26|34|Poison strong
+Stumpy|35|24|700007|BOSS Fire weak Lightning strong
+Lupin|37|27|35|
+Lorang|38|24|36|Lightning weak
+Glowshroom|39|25|54|FH
+Cold Eye|40|25|37|Fire weak Ice strong
+Raffle|40|25|55|FH Fire weak Ice strong
+Mushmom|40|29|700000|BOSS Fire weak
+Zombie Lupin|41|29|38|Holy weak Undead
+Golden Stirge|42|29|56|FH
+Aqumander|43|27|57|FH Ice strong Lightning weak
+Skeledog|44|27|65|Holy weak Undead
+Copper Drake|45|28|40|Fire strong Ice weak
+Echopus|45|28|58|FH Lightning weak
+Tortie|46|25|41|
+Rafflesia|47|29|59|FH Fire weak Ice strong Poison strong
+Mummydog|47|29|66|Holy weak Undead
+Wraith|48|32|43|Holy weak Undead
+Shade|48|35|700006|BOSS Holy weak Poison strong Undead
+Clang|49|30|44|Lightning weak
+Drake|50|27|45|Fire strong Ice strong
+Duskmander|50|30|60|FH Ice weak Poison strong
+Croco|52|31|46|Fire weak Ice strong
+Myewood|54|29|61|FH Fire weak Lightning strong
+Malady|55|33|47|Holy weak Fire strong Ice strong
+Zombie Mushmom|55|37|700002|BOSS Holy weak Undead
+Stone Golem|56|30|48|Poison strong
+Rotten Mushroom|56|34|62|FH Holy weak Poison strong Undead
+Skeleton Soldier|57|34|67|Holy weak Undead
+Dark Stone Golem|58|31|49|Holy weak Fire strong Poison strong
+Sporewood|59|32|63|FH Holy weak Fire weak Poison strong Undead
+Red Drake|60|35|50|Fire strong Ice weak
+Rotten Mushmom|60|39|700003|FH BOSS Holy weak Fire weak Poison strong Undead
+Wild Kargo|62|36|51|
+Officer Skeleton|63|37|68|Holy weak Undead
+Tauromacis|70|41|52|Ice weak Lightning strong
+Commander Skeleton|73|42|69|Holy weak Ice strong Poison immune Undead
+Taurospear|75|48|53|Ice weak Lightning strong
+Jr. Balrog|80|49|700001|BOSS Holy weak Poison immune

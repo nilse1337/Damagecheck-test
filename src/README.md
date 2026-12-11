@@ -1,0 +1,38 @@
+# Source files of damagecheck.it
+
+These are the readable source files. The sites (damagecheck.it and this test site) only serve the built, minified `index.html`.
+
+## Rebuilding (in a new Claude workspace)
+
+```bash
+git clone https://github.com/nilse1337/damagecheck-test /home/claude/damagecheck-test
+git clone https://github.com/nilse1337/Mob-Filer /home/claude/mob-filer
+mkdir -p /home/claude/work /home/claude/acc-sim
+cp -r /home/claude/damagecheck-test/src/. /home/claude/work/
+cp -r /home/claude/damagecheck-test/ocr /home/claude/work/ocr      # Tesseract worker, mscw model, phone scanner
+cp /home/claude/damagecheck-test/src/deploy/*.sh /home/claude/ && chmod +x /home/claude/*.sh
+cd /home/claude/work && npm i esbuild && python3 build.py          # writes /home/claude/acc-sim/index.html
+```
+
+`build.py` and `minify.js` use absolute paths under `/home/claude` (see above). `minify.js` looks for esbuild in `/opt/npm-tools/node_modules`; change that path if esbuild is installed somewhere else.
+
+## Files
+
+| File | What |
+|---|---|
+| `page2.html` | the page itself: layout, CSS, main script |
+| `logic.js` | accuracy, damage and kill math |
+| `gear.js`, `sets.js`, `stars.js`, `scrolls.json` | equipment, sets, throwing stars and arrows, scrolls |
+| `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers |
+| `paddle.js`, `mobile.js` | phone scanner (PaddleOCR via ONNX Runtime Web) |
+| `sync.js`, `qr.js` | phone ↔ computer link |
+| `items.json`, `extra_items.txt` | items (extra format: `name\|sub\|lv\|job\|slots\|spd\|code\|req`, separated by `;`) |
+| `build.py`, `minify.js` | build |
+| `deploy/` | `deploy_test.sh` (test site) and `deploy_main.sh` (live site) |
+| `train/` | scripts for training the `mscw` Tesseract model (without the training data) |
+| `paddle-prep/` | script for preparing the PaddleOCR model |
+
+## Rules
+- Changes go to the test site first. They go to main only when Niels asks for it.
+- No API keys and no e-mail address in the code. The Cozy key lives only in the GitHub Actions secret `COZY_KEY`.
+- Phone scanning stays off on main (`phoneScanOn()`).
