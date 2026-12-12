@@ -3084,7 +3084,7 @@ function autoSave(){
 }
 function renderSaveSlot(){
   const box = $("saveSlotBox"); if (!box) return; let st = null; try { st = histDirty(); } catch(e){}
-  const hb = $("histSaveBar"); if (hb) hb.innerHTML = hasChar() ? `<button class="btn small" data-phonesync="1" title="Show a QR code that opens this site on your phone with everything you loaded here">📱 Open on your phone</button>` : "";
+  const hb = $("histSaveBar"); if (hb) hb.innerHTML = "";
   // something changed: a toast at the bottom that stays until you save or close it (closing hides it until the next change)
   let sig = ""; try { sig = st ? snapSig(snapNow("")) : ""; } catch(e){}
   const tt = $("saveToast");
@@ -3096,7 +3096,7 @@ function renderSaveSlot(){
     tt.innerHTML = `<span class="sti">💾</span><div><b>${st === 'new' ? `${esc(S.charName || 'This character')} isn't in your history yet` : `${esc(S.charName || 'Your character')} changed`}</b><small>${st === 'new' ? 'Save it to get a slot in your character history.' : 'Save it to keep this version in your character history.'}</small></div><button class="btn savechar" data-savechar="1">💾 <span class="lbl-l">Save current character to history</span><span class="lbl-s">Save</span></button><button class="stx" data-savedismiss="1" title="Not now" aria-label="Close">✕</button>`;
     tt.dataset.sig = sig; if (!tt.classList.contains("on")) requestAnimationFrame(() => tt.classList.add("on"));
   } else tt.classList.remove("on");
-  box.innerHTML = (st ? `<button class="btn small savechar" data-savechar="1" title="${st === 'new' ? 'This character has no slot in your history yet' : 'Your character changed since it was last saved'}">💾 ${st === 'new' ? 'Save new character' : 'Save current character'}</button>` : '') + (hasChar() ? `<button class="btn small" data-phonesync="1" title="Open this site on your phone with everything you loaded here">📱 To phone</button>` : '');
+  box.innerHTML = (st ? `<button class="btn small savechar" data-savechar="1" title="${st === 'new' ? 'This character has no slot in your history yet' : 'Your character changed since it was last saved'}">💾 ${st === 'new' ? 'Save new character' : 'Save current character'}</button>` : '');
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-newscan]")){ $("btnNewScan").click(); return; } if (!ev.target.closest("[data-savechar]")) return; const sn = histSnapshot("Saved by hand", true); if (sn){ S.histChar = skey(sn); save(); toast(`💾 Saved ${sn.name || 'your character'} · Lv ${sn.lv}`); } renderSaveSlot(); try { renderHistory(); } catch(e){} });
 /* click the monster picture in the details to see it big */
@@ -3598,7 +3598,9 @@ function renderImpBuffs(){
   if (IMP_BUFFS === null || IMP_BUFFS.job !== job){ const g = impBuffGuess(list, mb, ab); IMP_BUFFS = Object.assign(g, {job, tab:null, open:IMP_BUFFS ? IMP_BUFFS.open : seen}); }
   const st = IMP_BUFFS;
   // nothing buffed in the window: only a small bar, in case the scan missed one
-  if (!st.open){ box.innerHTML = `<button type="button" class="impbufbar" data-impbufopen="1">✨ Buffs active? <small>tap if a buff or potion was on while you scanned</small></button>`; return; }
+  // closed: a real button (Niels: it didn't look like one), with what's picked; open: the same bar on top closes it again
+  const nSel = list.filter(b => st.sel.has(b.id)).length;
+  if (!st.open){ box.innerHTML = `<button type="button" class="impbufbar" data-impbufopen="1" aria-expanded="false">✨ Buffs active? <small>${nSel ? `${nSel} picked — tap to change` : "tap if a buff or potion was on while you scanned"}</small><i class="impbufchev">▾</i></button>`; return; }
   const cats = [["skill", "Skill buff"], ["potion", "Potion buff"], ["event", "Event buff"]].filter(([c]) => list.some(b => b.cat === c));
   const tab = st.tab || (cats.find(([c]) => list.some(b => b.cat === c && st.sel.has(b.id))) || cats[0])[0];
   const fx = a => [a.magic ? `+${a.magic} Magic` : "", a.acc ? `+${a.acc} ACC` : ""].filter(Boolean).join(" · ");
@@ -3608,14 +3610,14 @@ function renderImpBuffs(){
     return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
       ${b.id === "meditation" && on ? `<label class="impbufin">Level<input type="number" min="1" max="20" inputmode="numeric" data-impmed value="${st.med}"></label>` : ""}
       ${b.custom && on ? `${mage ? `<label class="impbufin">+ Magic<input type="number" min="0" inputmode="numeric" data-impev="magic" value="${st.ev.magic || ""}"></label>` : ""}<label class="impbufin">+ ACC<input type="number" min="0" inputmode="numeric" data-impev="acc" value="${st.ev.acc || ""}"></label>` : ""}</div>`; };
-  box.innerHTML = `<div class="impbufbox"><div class="impbufhead"><b>${seen ? "Were these buffs active?" : "Buffs active?"}</b><span class="note">${seen ? `The window showed ${fx({magic:mb, acc:ab})} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
+  box.innerHTML = `<div class="impbufbox"><button type="button" class="impbufbar open" data-impbufclose="1" aria-expanded="true">✨ ${seen ? "Were these buffs active?" : "Buffs active?"}<i class="impbufchev">▴</i></button><div class="impbufhead"><span class="note">${seen ? `The window showed ${fx({magic:mb, acc:ab})} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
     <div class="impbuftabs">${cats.map(([c, l]) => { const n = list.filter(b => b.cat === c && st.sel.has(b.id)).length; return `<button type="button" class="${c === tab ? "on" : ""}" data-impbuftab="${c}">${l}${n ? ` <i>${n}</i>` : ""}</button>`; }).join("")}</div>
     <div class="impbuflist">${list.filter(b => b.cat === tab).map(row).join("")}</div>
-    <div class="impbufsum">${tot.magic || tot.acc ? `Taken off your stats: <b>${fx(tot)}</b>` : "No buffs picked — the stats stay as scanned."}${!seen ? ' <button type="button" class="linkbtn" data-impbufclose="1">Close</button>' : ""}</div></div>`;
+    <div class="impbufsum">${tot.magic || tot.acc ? `Taken off your stats: <b>${fx(tot)}</b>` : "No buffs picked — the stats stay as scanned."}</div></div>`;
 }
 document.addEventListener("click", e => {
   if (e.target.closest("[data-impbufopen]")){ IMP_BUFFS.open = true; renderImpBuffs(); return; }
-  if (e.target.closest("[data-impbufclose]")){ IMP_BUFFS.open = false; IMP_BUFFS.sel.clear(); renderImpBuffs(); return; }
+  if (e.target.closest("[data-impbufclose]")){ IMP_BUFFS.open = false; renderImpBuffs(); return; }   // only folds it: what's picked stays
   const t = e.target.closest("[data-impbuftab]"); if (t){ IMP_BUFFS.tab = t.dataset.impbuftab; renderImpBuffs(); return; }
   const b = e.target.closest("[data-impbuff]"); if (!b) return; const id = b.dataset.impbuff, sel = IMP_BUFFS.sel;
   if (sel.has(id)) sel.delete(id); else sel.add(id);
@@ -3772,11 +3774,6 @@ renderAll();
   .ttrow .ttstat b{font-size:13px}.ttrow .ttstat small{font-size:9px;white-space:nowrap}
 }
 
-@media (max-width:900px){[data-phonesync]{display:none!important}}
-.phonefab{position:fixed;right:16px;top:80px;z-index:60;display:flex;align-items:center;gap:7px;padding:9px 14px 9px 11px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 60%,var(--line2));background:color-mix(in srgb,var(--panel) 88%,transparent);color:var(--text);font:700 13px inherit;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.3);transition:transform .15s,box-shadow .15s}
-.phonefab:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.35);border-color:var(--accent)}
-.phonefab .pfi{font-size:17px}
-body.mdrawer .phonefab,html.touring .phonefab,body:has(.modal.open) .phonefab{display:none}
 @media (max-width:700px){.ttrow.ttrow2{grid-template-columns:18px 40px minmax(0,1fr) auto!important;gap:8px}.ttrow2 .ttstat ~ .ttstat{display:none!important}}
 @media (max-width:900px){html body #summary .tile.tile .tf{position:static!important;margin:12px 0 0!important;display:flex;justify-content:flex-end;padding:0!important}html body #summary .tile.tile .tmore.tmore{font-size:16px!important;padding:13px 20px!important;min-height:50px;min-width:160px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:14px!important;touch-action:manipulation}}
 #summary > #topTrain{grid-column:1/-1;margin:0;min-width:0;max-width:100%;overflow:hidden}
@@ -4175,7 +4172,10 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcaddc .gcaddhas{margin:-4px 0 10px;color:#fcd34d}.gcaddc .gcaddhas:empty{display:none}.gcaddb{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}.gcaddb .btn{min-height:44px;flex:1}
 .gcth .gcpic{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block}
 /* buffs on while the stat window was scanned */
-#impBuffs{margin-top:12px}.impbufbar{width:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px dashed var(--line2);background:transparent;color:var(--text);font:600 14px system-ui;cursor:pointer;text-align:left}.impbufbar small{font-weight:400;color:var(--muted)}
+#impBuffs{margin-top:12px}.impbufbar{width:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line2));background:color-mix(in srgb,var(--accent) 10%,var(--panel));color:var(--text);font:700 14px system-ui;cursor:pointer;text-align:left;box-shadow:0 2px 0 color-mix(in srgb,var(--accent) 35%,transparent);transition:background .15s,transform .1s}
+.impbufbar:hover{background:color-mix(in srgb,var(--accent) 18%,var(--panel))}.impbufbar:active{transform:translateY(1px)}
+.impbufchev{margin-left:auto;font-style:normal;font-size:13px;color:var(--accent)}
+.impbufbox .impbufbar.open{margin:-2px -4px 8px;width:calc(100% + 8px)}.impbufbar small{font-weight:400;color:var(--muted)}
 .impbufbox{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;background:var(--panel)}.impbufhead{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.impbufhead b{font-size:15px}
 .impbuftabs{display:flex;gap:6px;margin-bottom:8px}.impbuftabs button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--text);font:600 13px system-ui;cursor:pointer}.impbuftabs button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}.impbuftabs i{font-style:normal;background:var(--good);color:#04220f;border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}
 .impbuflist{display:flex;flex-direction:column;gap:6px}.impbufrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.impbufrow .ittile{flex:1 1 200px}.impbufin{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted)}.impbufin input{width:70px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:var(--bg,#0b1020);color:var(--text);font:600 15px system-ui}.impbufsum{margin-top:8px;font-size:13px;color:var(--muted)}.impbufsum b{color:var(--text)}.linkbtn{background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;padding:0 4px}

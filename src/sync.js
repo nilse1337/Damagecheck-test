@@ -90,17 +90,6 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-phonesyn
 })();
 window.__syncPayload = syncPayload; window.__tinyPic = tinyPic;
 
-/* pc: a floating "To phone" button at the top right — only on the test site, never on damagecheck.it */
-(() => {
-  if (/(^|\.)damagecheck\.it$/i.test(location.hostname)) return;
-  const b = document.createElement("button"); b.type = "button"; b.className = "phonefab"; b.dataset.phonesync = "1";
-  b.title = "Open this site on your phone with your character, history and favourites (QR code)";
-  b.innerHTML = '<span class="pfi">📱</span><span class="pft">To phone</span>';
-  document.body.appendChild(b);
-  const place = () => { const h = document.querySelector("body > header"); b.style.top = ((h ? Math.max(0, h.getBoundingClientRect().bottom) : 0) + 12) + "px"; };
-  place(); addEventListener("scroll", place, {passive:true}); addEventListener("resize", place);
-})();
-
 /* ---------- scan on your phone, get the result on the computer ----------
    The computer shows a QR code with a random code in it. The phone opens the site with that code, you do the whole
    scan there, and after the last check (Apply) only the data (no pictures) is sent back through ntfy.sh — a free relay —

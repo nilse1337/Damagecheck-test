@@ -2,7 +2,17 @@ import json, re
 GT = {"name":"Tijgertje123","level":"76","hp":"1550/1550","mp":"2831/2831","exp":"1509247(53%)","fame":"27","str":"5(4+1)","dex":"5(4+1)",
       "int":"385(343+42)","luk":"50(49+1)","attack":"52-70","wdef":"161","magic":"317","mdef":"299","accuracy":"151","evasion":"21",
       "critRate":"7%","critDamage":"123%","speed":"100%","jump":"100%"}
-TEST = re.compile(r"^(100028327[5-9]|100028328[01]|cam_)")
+# per character (scan debug reports: photos copied by test/debug_photos.sh as dbgHH-MM_photo-N.jpg, same split as eval_photos.js truth())
+GT_EXP56 = dict(GT, exp="1611861(56%)")          # Tijgertje123 from 12 Dec 09:00 (report 09-29 on)
+GT_THR = {"name":"Thranduil","level":"17","hp":"598/598","mp":"482/482","exp":"7110(64%)","fame":"0","str":"12","dex":"10","int":"4",
+          "luk":"80(79+1)","attack":"31-86","wdef":"37","magic":"2","mdef":"1","accuracy":"50","evasion":"44","critRate":"6%",
+          "critDamage":"120%","speed":"100%","jump":"100%"}
+def gt_for(photo):
+    if re.match(r"^(exp56_|dbg09-29_)", photo): return GT_EXP56
+    if re.match(r"^dbg05-3[1348]_", photo): return GT_THR
+    return GT
+# held out (never trained on): Niels's photos 1000283275-281, the cam_ frames, and photo-2 of every debug report
+TEST = re.compile(r"^(100028327[5-9]|100028328[01]|cam_|dbg\d\d-\d\d_photo-2\.)")
 def ed(a, b):
     p = list(range(len(b) + 1))
     for i in range(1, len(a) + 1):
@@ -13,11 +23,12 @@ def ed(a, b):
 def usable(x):
     """a cell crop we can label with the ground truth: right field, not a sliver"""
     from PIL import Image
-    if x["cell"] not in GT or x["cell"] == "job": return False
+    G = gt_for(x["photo"])
+    if x["cell"] not in G or x["cell"] == "job": return False
     w, h = Image.open(f"/home/claude/tr/cells/{x['n']}.png").size
     if w < 45: return False
-    g, t = GT[x["cell"]], x["text"]
+    g, t = G[x["cell"]], x["text"]
     if t and ed(t, g) > max(2, len(g) * 0.6):
         # read as another field's value: the crop is from the wrong row
-        if any(ed(t, v) < ed(t, g) for k, v in GT.items() if k != x["cell"]): return False
+        if any(ed(t, v) < ed(t, g) for k, v in G.items() if k != x["cell"]): return False
     return True

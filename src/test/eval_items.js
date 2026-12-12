@@ -9,12 +9,12 @@ const srv=http.createServer((q,r)=>{let f=path.join(DIR,decodeURIComponent(q.url
 p.on('pageerror',e=>console.log('ERR',e.message));
 await p.route(/^https?:\/\/(?!localhost)/, r=>r.abort());
 await p.goto('http://localhost:'+PORT+'/');await p.waitForTimeout(800);
-await p.evaluate(()=>window.__tess.start());console.log('mode',await p.evaluate(()=>[window.__tess.state(), typeof TESS!=='undefined'?TESS.mode:'?']));
+if(process.env.STRAIGHT)await p.evaluate(k=>window.__STR=k,process.env.STRAIGHT);await p.evaluate(()=>window.__tess.start());console.log('mode',await p.evaluate(()=>[window.__tess.state(), typeof TESS!=='undefined'?TESS.mode:'?']));
 const files=fs.readdirSync(DIR+'/phi').filter(f=>f.endsWith('.jpg')&&(!ONLY||f.includes(ONLY))&&TRUTH[f]).sort();
 let tot=0,max=0,perfect=0,ms=0;const dump=[];
 for(const f of files){const T=TRUTH[f];
  const r=await p.evaluate(async src=>{const bm=await createImageBitmap(await (await fetch(src)).blob());
-  const c=window.__shrink(bm,0,0,bm.width,bm.height,1400); const t0=performance.now(); const tv=await window.__tess.tip(c); const pi=window.__tess.item(tv);
+  let c=window.__shrink(bm,0,0,bm.width,bm.height,1400); if(window.__STR){const s2=window.__tess.sphoto(c,+window.__STR);if(s2)c=s2;} const t0=performance.now(); const tv=await window.__tess.tip(c); const pi=window.__tess.item(tv);
   return {ms:Math.round(performance.now()-t0),raw:tv&&tv.raw,plusRead:tv&&tv.plus,g:pi&&pi.g,sure:pi&&pi.sure};},'/phi/'+f);
  const g=r.g||{},chk=[['name',g.name,T.name],['plus',g.plus,T.plus],['slots',g.slots,T.slots]];
  const all={...(g.st||{}),...(g.ex||{})};for(const[k,v] of Object.entries(T.st))chk.push([k,all[k],v]);for(const k of Object.keys(all))if(!(k in T.st)&&all[k])chk.push([k,all[k],undefined]);   // a stat the item hasn't (read from the stat window behind it)

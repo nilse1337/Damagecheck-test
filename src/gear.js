@@ -426,6 +426,26 @@ function photoItem(tv){
   if (!sure) g.alts = [it.name, ...(second && second.it.sub === it.sub ? [second.it.name] : [])];
   return {g, score:best.s, sure};
 }
+/* the live item camera reads the same item many times. itemReal: the stats a read really caught (st + ex, without the ones
+   photoItem filled in from the item list); itemVote: every stat by majority over those reads, so a later read that only
+   caught the name can't put the list's base value over a stat read right before (Mystic Shield MDef 43 → 42, 12 Dec);
+   a stat no read caught keeps the filled-in value and stays unsure */
+function itemReal(g){ const o = Object.assign({}, g.st, g.ex); (g.unsureKeys || []).forEach(k => delete o[k]); return o; }
+function itemVote(reads, g){
+  const st = Object.assign({}, g.st), ex = Object.assign({}, g.ex), miss = [];
+  const keys = new Set([...reads.flatMap(o => Object.keys(o)), ...Object.keys(st), ...Object.keys(ex)]);
+  for (const q of keys){
+    const cnt = {}; let n = 0; reads.forEach((o, i) => { if (o[q] !== undefined){ n++; cnt[o[q]] = (cnt[o[q]] || 0) + 1 + i * 0.01; } });
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], into = q in g.st || (!(q in g.ex) && GSTATS.some(([k]) => k === q)) ? st : ex;
+    if (top && n * 2 >= reads.length){ into[q] = +top[0]; continue; }
+    if (top && (g.unsureKeys || []).includes(q)){ into[q] = +top[0]; continue; }   // only filled in this time, but read before
+    if ((g.unsureKeys || []).includes(q)){ miss.push(q); continue; }   // no read caught it: the filled-in value, unsure
+    delete st[q]; delete ex[q];   // caught by too few of the reads: a stray number
+  }
+  const out = Object.assign({}, g, {st, ex}); delete out.unsure; delete out.unsureKeys;
+  if (miss.length){ out.unsure = true; out.unsureKeys = miss; }
+  return out;
+}
 function gearFromTip(res){
   const v = res.values; const sub = TYPE_TO_SUB[v.type];
   if (sub === undefined) return null;
@@ -1031,7 +1051,7 @@ const CAM_SHAPES = {
   // window's top-left (CHARACTER STAT) and the DETAIL panel's bottom-right (the ← icon) and it fits; nothing is greyed out
   stat:{w:736, h:562, svg:`<path class="cfol" d="M10 0H726Q736 0 736 10V552Q736 562 726 562H10Q0 562 0 552V10Q0 0 10 0Z"/>
     <g class="cfcol"><rect x="16" y="65" width="95" height="266" fill="#d94c8a"/><rect x="16" y="349" width="95" height="138" fill="#b8c440"/><rect x="388" y="137" width="120" height="360" fill="#5a88b6"/></g>`},
-  gear:{w:235, h:300, svg:`<path class="cfol" d="M0 236V8Q0 0 8 0H227Q235 0 235 8V236"/><path class="cfol cfext" d="M0 236V292Q0 300 8 300H227Q235 300 235 292V236"/>`}
+  gear:{w:235, h:300, svg:`<path class="cfol" d="M8 0H227Q235 0 235 8V292Q235 300 227 300H8Q0 300 0 292V8Q0 0 8 0Z"/>`}
 };
 /* the camera picture under the box: paint what lies outside the window's shape (the game behind it, sky that looks like a
    blue label) a flat grey, so only the window itself is looked at */
@@ -1196,10 +1216,7 @@ function statCam(kind){
         || nt[0].slice(1).some((p, i) => Math.hypot(p[0] - target[0][i + 1][0], p[1] - target[0][i + 1][1]) > fr.width * 0.035);
       if (moved) target = nt; aimGood = !!w.good; lost = 0;
     } else if (++lost > 6){ target = []; aimGood = false; } else if (lost > 2) aimGood = false; };   // a miss or two keeps it green (Niels: it let go too fast)
-  const lit = n => ov.querySelectorAll(".gcnum i").forEach((el, i) => { const was = el.classList.contains("on"); el.classList.toggle("on", i < n);
-    if (i < n && !was){   // just taken: pop + a poof of little puffs
-      el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
-      for (let j = 0; j < 7; j++){ const p = document.createElement("span"), a = j / 7 * Math.PI * 2; p.className = "gcpuff"; p.style.setProperty("--dx", Math.round(Math.cos(a) * 26) + "px"); p.style.setProperty("--dy", Math.round(Math.sin(a) * 26) + "px"); el.appendChild(p); setTimeout(() => p.remove(), 700); } } });
+  const lit = n => camLit(ov, n);
   const draw = () => {
     raf = requestAnimationFrame(draw);
     const fr = frame.getBoundingClientRect(); if (dbg.width !== Math.round(fr.width)) { dbg.width = Math.round(fr.width); dbg.height = Math.round(fr.height); }
@@ -1299,7 +1316,14 @@ function statCam(kind){
     const logged = async (pic, opt) => { window.__tessLog = []; let pv = null; try { pv = await photoStat(pic, opt); } catch(e){} const log = window.__tessLog || []; window.__tessLog = null; return {pv, log}; };
     const readPic = pic => { queue = queue.then(async () => { if (closed) return; const {pv, log} = await logged(pic, {fast:true});
       if (pv){ pics.push({pv, pic, log, n:Object.keys(pv.values).length, id:pics.length + 1}); count(pv, pics.length); }
-      if (!stream && !closed) say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, status()); }); };
+      if (!stream && !closed) prog(15 * pics.length, 15 * Math.min(N, pics.length + 1), status()); }); };
+    // after the photos: one percentage for all the reading (Niels: instead of "photo 1, 2, 3"). Each step has its share
+    // (3 photos 15% each, the careful check 25%, the name 2 × 15%); within a step it creeps on so it never stands still
+    let pDone = 0, pNext = 0, pShown = 0, pSub = "", pT = 0;
+    const pShow = () => { if (closed){ clearInterval(pT); return; } const goal = pDone + (pNext - pDone) * 0.9; pShown = Math.max(pShown, pShown + (goal - pShown) * 0.12);
+      say("good", `Reading… ${Math.min(100, Math.round(pShown))}%`, pSub); };
+    const prog = (done, next, sub) => { pDone = Math.max(pDone, done); pNext = Math.max(pDone, next); if (sub !== undefined) pSub = sub; pShown = Math.max(pShown, pDone);
+      if (!pT) pT = setInterval(pShow, 120); pShow(); };
     lit(0);
     while (stream && shots.length < N && tries < 14){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
@@ -1323,12 +1347,12 @@ function statCam(kind){
     // 2) camera off: only the reading is left, the card with the fields shows up now
     const vidInfo = {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
     camOff(); ov.classList.add("camoff"); frame.appendChild(card); frame.classList.add("reading");
-    say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, "You can put your phone down.");
+    prog(15 * pics.length, 15 * Math.min(N, pics.length + 1), "You can put your phone down.");
     await queue; if (closed) return;
     // 3) what didn't agree yet: the clearest photo read once more, the careful (slower) way; it votes like a photo
     const need = keys.filter(k => k !== "job");
     if (need.some(k => k !== "name" && !sure[k]) && pics.length){
-      say("good", "Checking the last values…", status());
+      prog(45, 70, "Checking the last values…");
       const best = pics.slice().sort((a, b) => b.n - a.n)[0]; const {pv, log} = await logged(best.pic);
       if (pv && !closed){ count(pv, best.id); best.log = (best.log || []).concat(log); best.careful = {values:pv.values, name:pv.name, job:pv.job}; }
     }
@@ -1336,10 +1360,11 @@ function statCam(kind){
     // 4) the name matters most: read it again the careful way (more ways of cutting and sharpening) on the two sharpest
     //    photos, and vote over every read of every photo. It takes a moment longer, that's fine
     if (pics.length){
-      say("good", "Reading your name…", status());
+      prog(70, 85, "Reading your name…"); let nr = 0;
       for (const q of pics.slice().sort((a, b) => (shots[b.id - 1] || {sh:0}).sh - (shots[a.id - 1] || {sh:0}).sh).slice(0, 2)){
         if (closed) return; const {pv, log} = await logged(q.pic, {only:"name"});
         if (pv){ if (pv.name && pv.name.length >= 3) nameReads.push(pv.name); ((pv.txt && pv.txt.nameReads) || []).forEach(r => r.length >= 3 && nameRaw.push(r)); q.log = (q.log || []).concat(log); }
+        nr++; prog(70 + 15 * nr, 70 + 15 * Math.min(2, nr + 1));
       }
     }
     if (closed) return;
@@ -1364,7 +1389,7 @@ function statCam(kind){
     { const mb = pics.map(q => q.pv.values.magicBuff).filter(x => x > 0); if (mb.length) out.values.magicBuff = mb.sort((a, b) => mb.filter(x => x === b).length - mb.filter(x => x === a).length)[0]; }
     const best = pics.sort((a, b) => b.n - a.n)[0];
     if (best){ out.canvas = best.pv.canvas || best.pic; out.ang = best.pv.ang; }
-    const ns = nSure();
+    const ns = nSure(); clearInterval(pT); pT = 0; if (pDone) say("good", "Reading… 100%", "");
     say(ns >= 4 ? "good" : "bad", ns >= 4 ? `✓ ${ns} of ${keys.length} values sure` : "Couldn't read the window", ns >= 4 && ns < keys.length ? "Fill in the rest in the next step." : "");
     await new Promise(ok => setTimeout(ok, 700)); if (closed) return;
     if (ns < 4){ stop(); statCam(kind); toast("Couldn't read the window — come a bit closer and hold still"); return; }
@@ -1438,10 +1463,15 @@ document.addEventListener("click", async ev => {
   IMPW.cinfo = {pic, level:S.level, job:S.char.job, jobText:(JOBS[S.char.job] || {}).label || "", fame:S.fame, name:S.charName, cr:true}; IMPW.step = "cinfocheck"; LIVE.mode = "idle";
   try { renderAll(); renderLive(); } catch(e){}
 });
+/* the 1-2-3 photo lights of the cameras: a photo taken turns its number into an orange badge with a pop and a poof */
+function camLit(ov, n){ ov.querySelectorAll(".gcnum i").forEach((el, i) => { const was = el.classList.contains("on"); el.classList.toggle("on", i < n);
+    if (i < n && !was){   // just taken: pop + a poof of little puffs
+      el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
+      for (let j = 0; j < 7; j++){ const p = document.createElement("span"), a = j / 7 * Math.PI * 2; p.className = "gcpuff"; p.style.setProperty("--dx", Math.round(Math.cos(a) * 26) + "px"); p.style.setProperty("--dy", Math.round(Math.sin(a) * 26) + "px"); el.appendChild(p); setTimeout(() => p.remove(), 700); } } }); }
 function gearCam(resume){
   const ov = document.createElement("div"); ov.className = "gcam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
-    <div class="gcframe"><canvas class="gcdbg"></canvas><span>Put the item tooltip in this box</span><b class="gcnext">✓ Got it — scan next</b></div>
+    <div class="gcframe"><canvas class="gcdbg"></canvas><div class="gcnum"><i>1</i><i>2</i><i>3</i></div><span>Put the item tooltip in this box</span><b class="gcnext">✓ Scanned — processing<br><small>Move to the next item</small></b></div>
     <div class="gctop"><button type="button" class="btn small" data-gc="close" aria-label="Close">✕</button>
       <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
@@ -1473,21 +1503,22 @@ function gearCam(resume){
     if (!capGone && !capSig) return;
     capture(sg); };
   const nextMsg = ov.querySelector(".gcnext"), hintEl = frame.querySelector("span");
-  const tipHint = q => { const t = !q ? "Put the item tooltip in this box" : q.why === "edge" ? "Get the whole tooltip in the box" : q.why === "blur" ? "Hold still…" : q.ok ? "" : "Put the item tooltip in this box";
+  const tipHint = q => { const t = !q ? "Put the item tooltip in this box" : q.why === "edge" || q.why === "corners" ? "Get the whole tooltip in the box" : q.why === "blur" ? "Hold still…" : q.ok ? "" : "Put the item tooltip in this box";
     if (hintEl.textContent !== t) hintEl.textContent = t; hintEl.style.display = t ? "" : "none"; };
   const capture = async sg => {
     capBusy = true; capGone = false; capSig = sg; capT = Date.now();
     try {
       const pics = []; let best = 0;
-      // each photo checked again at full size: the whole tooltip sharp in it (a photo taken while the phone moved is dropped);
-      // fewer than 2 good ones → nothing is taken, and it tries again on the next looks
-      for (let i = 0; i < 3; i++){ if (i) await new Promise(r => setTimeout(r, 220)); const c = grab(); if (!c) continue;
-        let q = null; try { const s = shrinkCanvas(c, 0, 0, c.width, c.height, 560); q = tipQuality(s, tipBox(s), {noEdge:true}); } catch(e){}
-        if (!q || !q.ok) continue; const sh = q.sharp; if (pics.length && sh < best * 0.6) continue; best = Math.max(best, sh); pics.push(c); }
-      if (pics.length < 2){ capGone = true; capSig = null; capRun = 0; return; }
+      // three photos, each checked at full size: the whole tooltip, sharp, its corner points found (one taken while the
+      // phone moved is taken again, up to 7 tries); each good one lights its number. Not 3 → nothing taken, try again
+      for (let i = 0; i < 7 && pics.length < 3; i++){ if (i) await new Promise(r => setTimeout(r, 200)); if (!stream) break; const c = grab(); if (!c) continue;
+        let q = null, C = null; try { const s = shrinkCanvas(c, 0, 0, c.width, c.height, 560); q = tipQuality(s, tipBox(s), {noEdge:true}); C = q.ok && q.ln ? tipCorners(s, q.ln) : null; } catch(e){}
+        if (!q || !q.ok || !C || !C.tl) continue; const sh = q.sharp; if (pics.length && sh < best * 0.6) continue; best = Math.max(best, sh); pics.push(c); camLit(ov, pics.length); }
+      if (pics.length < 3){ capGone = true; capSig = null; capRun = 0; setTimeout(() => { if (!capBusy) camLit(ov, 0); }, 400); return; }
+      setTimeout(() => camLit(ov, 0), 1300);
       const ph = thumb(pics[0], "wait pend proc"); ph.querySelector("small").innerHTML = SKEL;
       try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 400);
-      nextMsg.classList.remove("on"); void nextMsg.offsetWidth; nextMsg.classList.add("on"); clearTimeout(nextMsg.__t); nextMsg.__t = setTimeout(() => nextMsg.classList.remove("on"), 1600);
+      nextMsg.classList.remove("on"); void nextMsg.offsetWidth; nextMsg.classList.add("on"); clearTimeout(nextMsg.__t); nextMsg.__t = setTimeout(() => nextMsg.classList.remove("on"), 1800);
       groups.push({pics, ph});
     } finally { capBusy = false; } };
   const tipLook = () => {
@@ -1496,26 +1527,37 @@ function gearCam(resume){
     const sx = Math.max(0, (fr.left - vr.left - ox) / kk), sy = Math.max(0, (fr.top - vr.top - oy) / kk), sw = Math.min(v.videoWidth - sx, fr.width / kk), sh = Math.min(v.videoHeight - sy, fr.height / kk);
     // look a bit around the box too (10% each side), so a tooltip that fills the box isn't taken for one cut off at its edge
     const mx = sw * 0.1, my = sh * 0.1, ex = Math.max(0, sx - mx), ey = Math.max(0, sy - my), ew = Math.min(v.videoWidth - ex, sw + 2 * mx), eh = Math.min(v.videoHeight - ey, sh + 2 * my);
-    let b = null, q = null; try { const c = shrinkCanvas(v, ex, ey, ew, eh, 560); b = tipBox(c); q = tipQuality(c, b);
+    let b = null, q = null, cor = null; try { const c = shrinkCanvas(v, ex, ey, ew, eh, 560); b = tipBox(c); q = tipQuality(c, b);
       const f = c.width / ew, g = fr.width / (sw * f), toFr = r => ({x:(r.x - (sx - ex) * f) * g, y:(r.y - (sy - ey) * f) * g, w:r.w * g, h:r.h * g});
       if (b) b = toFr(b);
       // the photos are of the box itself: the tooltip (as its line places it) has to be inside the box, give or take 3%
-      if (q && q.ok && q.box){ const t = toFr(q.box), e = fr.width * 0.03; if (t.x < -e || t.y < -e || t.x + t.w > fr.width + e || t.y + t.h > fr.height + e) q = Object.assign({}, q, {ok:false, why:"edge"}); } } catch(e){}
+      // its corner points (dot, last bullet, the white line's ends): all four inside the box, give or take 3%
+      if (q && q.ok){ const C = q.ln ? tipCorners(c, q.ln) : null, P = a => [(a[0] - (sx - ex) * f) * g, (a[1] - (sy - ey) * f) * g];
+        if (!C || !C.tl) q = Object.assign({}, q, {ok:false, why:"corners"});
+        else { cor = {tl:P(C.tl), tr:P(C.tr), br:P(C.br), bl:P(C.bl), eR:P(C.lineR), eT:P(C.A(223, -19))}; const e = fr.width * 0.03;
+          if ([cor.tl, cor.tr, cor.br, cor.bl].some(([X, Y]) => X < -e || Y < -e || X > fr.width + e || Y > fr.height + e)) q = Object.assign({}, q, {ok:false, why:"edge"}); } } } catch(e){}
     const ok = b && b.w > fr.width * 0.3 && b.h > b.w * 0.45 && b.h < b.w * 2.2;
     tipHint(ok ? q : null); window.__gcQ = q;   // test hook: the last look
     if (!ok){ capPrev = null; capRun = 0; if (++tipLost > 2){ tipTarget = []; tipGood = false; capGone = true; } return; }
     if (q && q.ok) capCheck(b, fr); else { capPrev = null; capRun = 0; }
-    tipLost = 0; tipGood = !!(q && q.ok); const u = b.w / 235, X = q => b.x + q * u, Y = q => b.y + q * u, R = (x, y, w, h) => [X(x), Y(y), X(x + w), Y(y + h)];
-    const parts = [R(0, 0, 235, b.h / u), R(8, 9, 160, 18), R(10, 32, 68, 68), R(92, 30, 120, 72), R(6, 110, 223, 14)];
-    for (let y = 137; y + 12 <= b.h / u; y += 16) parts.push(R(8, y, 200, 14));
-    tipTarget = parts; };
+    // the debug lines (Niels): purple = the tooltip as its corner points make it, red = those points, green = where the
+    // white line / job bar ends (the right side's reference); green once it's good to take, white while only the box is seen
+    tipLost = 0; tipGood = !!(q && q.ok);
+    tipTarget = cor ? [cor.tl, cor.tr, cor.br, cor.bl, cor.eT, cor.eR] : [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]; };
   const tipDraw = () => { if (!ov.isConnected) return; requestAnimationFrame(tipDraw);
     const fr = frame.getBoundingClientRect(); if (dbgC.width !== Math.round(fr.width)){ dbgC.width = Math.round(fr.width); dbgC.height = Math.round(fr.height); }
     const x = dbgC.getContext("2d"); x.clearRect(0, 0, dbgC.width, dbgC.height);
     if (tipShown.length !== tipTarget.length) tipShown = tipTarget.map(t => t.slice());
-    tipShown.forEach((q, i) => { const t = tipTarget[i]; for (let j = 0; j < 4; j++) q[j] += (t[j] - q[j]) * 0.3;
-      x.strokeStyle = tipGood ? (i ? "rgba(34,197,94,.65)" : "rgba(34,197,94,.98)") : (i ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.85)"); x.lineWidth = i ? 1.5 : 3;
-      x.strokeRect(q[0], q[1], q[2] - q[0], q[3] - q[1]); }); };
+    tipShown.forEach((q, i) => { const t = tipTarget[i]; q[0] += (t[0] - q[0]) * 0.35; q[1] += (t[1] - q[1]) * 0.35; });
+    if (tipShown.length < 4) return;
+    const P = tipShown; x.beginPath(); x.moveTo(P[0][0], P[0][1]); for (let i = 1; i < 4; i++) x.lineTo(P[i][0], P[i][1]); x.closePath();
+    // one colour for the lines and points (Niels): white = looking, orange = the tooltip found, green = locked on it
+    // and taking the photos
+    const col = capBusy || (tipGood && capRun >= 2 && capGone) ? "rgba(34,197,94,.95)" : P.length > 4 ? "rgba(249,115,22,.95)" : "rgba(255,255,255,.85)";
+    x.lineWidth = 3; x.strokeStyle = col; x.stroke();
+    if (P.length > 4){
+      x.lineWidth = 4; x.beginPath(); x.moveTo(P[4][0], P[4][1]); x.lineTo(P[5][0], P[5][1]); x.stroke();
+      x.lineWidth = 2.5; for (let i = 0; i < 4; i++){ x.beginPath(); x.arc(P[i][0], P[i][1], 7, 0, Math.PI * 2); x.stroke(); } } };
   requestAnimationFrame(tipDraw); const tipTimer = setInterval(tipLook, 250);
   // what this scan found, per slot — nothing is saved until you check the items at the end
   const found = {};   // slot → {g, pic (data URL of the photo), rank, reads:[st…]}
@@ -1564,8 +1606,10 @@ function gearCam(resume){
     return d; };
   // read one picture → a candidate item, WITHOUT touching your saved gear
   const read = async c => {
-    let tv = null; try { if (TESS.state !== "ready") await tessStart(); tv = await photoTip(c); } catch(e){}
-    const pi = photoItem(tv);   // the item list decides: name, type, requirements and stats together
+    // straightened on its corner points first (Niels's points: item test 64 → 67/68); not found or no item → the photo as it is
+    let tv = null, pi = null, st = null; try { if (TESS.state !== "ready") await tessStart(); st = tipStraightPhoto(c, 2); } catch(e){}
+    if (st){ try { tv = await photoTip(st); } catch(e){} pi = photoItem(tv); }
+    if (!pi){ try { tv = await photoTip(c); } catch(e){} pi = photoItem(tv); }   // the item list decides: name, type, requirements and stats together
     if (pi) return {ok:true, slot:SUB_TO_SLOT(pi.g.sub), g:pi.g, sure:pi.sure, raw:(tv && tv.raw || "").slice(0, 900), score:pi.score};
     // otherwise the screenshot reader, on a copy: whatever it writes into your gear is put back right after
     const keepG = JSON.parse(JSON.stringify(S.gear || {})), keepI = Object.assign({}, IMGS);
@@ -1597,12 +1641,9 @@ function gearCam(resume){
     // the same item read again (live keeps reading while you hold still): every stat goes by majority
     let g = r.g, agree = false;
     if (f && f.g.name === g.name){
-      agree = JSON.stringify(Object.entries(r.g.st || {}).sort()) === JSON.stringify(Object.entries(f.g.st || {}).sort());   // this read says the same as before
-      f.reads.push(Object.assign({}, g.st)); if (f.reads.length > 7) f.reads.shift();
-      const keys = new Set(f.reads.flatMap(o => Object.keys(o))), st = {};
-      for (const q of keys){ const cnt = {}; f.reads.forEach((o, i) => { if (o[q] !== undefined) cnt[o[q]] = (cnt[o[q]] || 0) + 1 + i * 0.01; });
-        const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (top && f.reads.filter(o => o[q] !== undefined).length * 2 >= f.reads.length) st[q] = +top[0]; }
-      g = Object.assign({}, g, {st}); if (!r.g.unsure) delete g.unsure; else if (!f.g.unsure) delete g.unsure;
+      agree = JSON.stringify(Object.entries(itemReal(r.g)).sort()) === JSON.stringify(Object.entries(itemReal(f.g)).sort());   // this read says the same as before
+      f.reads.push(itemReal(g)); if (f.reads.length > 7) f.reads.shift();
+      g = itemVote(f.reads, g);
     }
     // the stats are shown only once they're clear: two reads of the same item that agree (or a sure photo you took)
     const same = f && f.g.name === g.name, clear = !!g.name && !g.unsure && (agree || (manual && r.sure) || (same && f.clear === true));
@@ -1612,7 +1653,7 @@ function gearCam(resume){
     const wasClear = same && f.clear === true;
     // a new photo only for a new item or the moment its stats became clear (making one each read slowed the scan down)
     const pic = same && f.pic && !(clear && !wasClear) ? f.pic : snapshot(c);
-    found[slot] = {ok:false, raw:r.raw || "", score:r.score, g, pic, clear, manual:!!manual || !!grp || (same && f.manual), t0:same && f.t0 || Date.now(), rank:Math.max(rk, same ? f.rank : -9), reads:same ? f.reads : [Object.assign({}, g.st)]};
+    found[slot] = {ok:false, raw:r.raw || "", score:r.score, g, pic, clear, manual:!!manual || !!grp || (same && f.manual), t0:same && f.t0 || Date.now(), rank:Math.max(rk, same ? f.rank : -9), reads:same ? f.reads : [itemReal(g)]};
     // the item's card is updated where it is (no card taken away and put back: that flickered)
     const old = strip.querySelector(`.gcth[data-slot="${slot}"]`);
     let el = th || old;

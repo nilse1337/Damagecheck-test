@@ -27,6 +27,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `paddle.js`, `mobile.js` | phone scanner (PaddleOCR via ONNX Runtime Web) |
 | `sync.js`, `qr.js` | phone ↔ computer link |
 | `auth.js`, `auth/` | optional Log in with Discord + online saving of character and history (Worker, D1 schema, setup in `auth/README.md`) |
+| `../admin.html` | admin page (accounts, what is linked to them, scanner reports, flagged notes, blocking). Readable, not built; lives in the repo root. Only Discord ids in the Worker's `ADMIN_IDS` get data |
 | `items.json`, `extra_items.txt` | items (extra format: `name\|sub\|lv\|job\|slots\|spd\|code\|req`, separated by `;`) |
 | `build.py`, `minify.js` | build |
 | `deploy/` | `deploy_test.sh` (test site) and `deploy_main.sh` (live site) |
