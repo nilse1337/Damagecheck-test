@@ -1359,7 +1359,7 @@ function gearCam(resume){
   // back after the phone slept: the items scanned before, with their pictures
   if (resume && resume.found) setTimeout(() => { Object.entries(resume.found).forEach(([slot, f]) => { found[slot] = f;
       const d = document.createElement("div"); d.className = "gcth ok"; d.dataset.slot = slot; d.innerHTML = `<img class="gcpic" src="${f.pic}" alt=""><small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`;
-      d.querySelector("small").innerHTML = label(f.g); strip.appendChild(d); }); count(); if (resume.review) showReview(); }, 0);
+      d.querySelector("small").innerHTML = tLabel(f); if (f.clear === false) d.classList.add("pend"); strip.appendChild(d); }); count(); if (resume.review) showReview(); }, 0);
   const close = (keep) => { unshape(); clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); if (!keep) scanSave({cam:null}); };
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 1100); })
@@ -1385,12 +1385,16 @@ function gearCam(resume){
     S.gear = keepG; Object.keys(IMGS).forEach(k => { if (!(k in keepI)) delete IMGS[k]; }); Object.assign(IMGS, keepI);
     return g && !r.stat && !r.stars ? {ok:true, slot:r.slot, g, sure:!!g.nameSure, weak:true} : {ok:false};
   };
+  // while the stats aren't clear yet: only the photo, and three shimmering bars where the text will come
+  const SKEL = '<span class="gcsk"></span><span class="gcsk"></span><span class="gcsk"></span>';
+  const tLabel = f => f.clear === false ? SKEL : label(f.g);
+  const drawThumb = (el, c) => { const t = el.querySelector("canvas"); if (!t) return; t.width = 72; t.height = Math.round(72 * c.height / c.width); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height); };
   // how sure a read is: a named item beats a guess; all stats caught beats "standard stats filled in"
   const rankOf = r => (r.sure ? 4 : r.g.name ? 2 : 0) + (r.g.unsure ? 0 : 1) - (r.weak ? 1 : 0);
   const label = g => { const exl = EXSTATS.filter(([q]) => g.ex && g.ex[q]).map(([q, l]) => `${l} +${g.ex[q]}`).join(" · "), ic = icon(g);
     return `${ic ? `<img class="gcico" src="${ic}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ''}<b>${esc(g.name || "Unknown " + slotName(SUB_TO_SLOT(g.sub)).toLowerCase())}</b>${[statLine(g.st || {}), exl].filter(Boolean).join(" · ") || 'no stats'}${g.unsure ? '<i class="gcwarn">⚠ stats not quite caught</i>' : ''}`; };
   async function work(c, manual){
-    const th = manual ? thumb(c, "wait") : null; if (th) th.querySelector("small").textContent = "reading…";
+    const th = manual ? thumb(c, "wait pend") : null; if (th) th.querySelector("small").innerHTML = SKEL;
     const r = await read(c);
     if (!r.ok){ if (th){ th.className = "gcth bad"; th.querySelector("small").textContent = "couldn't read — try closer / straighter"; } return; }
     const slot = r.slot, rk = rankOf(r); let f = found[slot];
@@ -1399,22 +1403,30 @@ function gearCam(resume){
       if (th){ th.className = "gcth bad"; th.querySelector("small").innerHTML = `kept your <b>${esc(f.g.name)}</b> — this read wasn't clear`; setTimeout(() => th.remove(), 3500); }
       return; }
     // the same item read again (live keeps reading while you hold still): every stat goes by majority
-    let g = r.g;
+    let g = r.g, agree = false;
     if (f && f.g.name === g.name){
+      agree = JSON.stringify(Object.entries(r.g.st || {}).sort()) === JSON.stringify(Object.entries(f.g.st || {}).sort());   // this read says the same as before
       f.reads.push(Object.assign({}, g.st)); if (f.reads.length > 7) f.reads.shift();
       const keys = new Set(f.reads.flatMap(o => Object.keys(o))), st = {};
       for (const q of keys){ const cnt = {}; f.reads.forEach((o, i) => { if (o[q] !== undefined) cnt[o[q]] = (cnt[o[q]] || 0) + 1 + i * 0.01; });
         const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (top && f.reads.filter(o => o[q] !== undefined).length * 2 >= f.reads.length) st[q] = +top[0]; }
       g = Object.assign({}, g, {st}); if (!r.g.unsure) delete g.unsure; else if (!f.g.unsure) delete g.unsure;
     }
+    // the stats are shown only once they're clear: two reads of the same item that agree (or a sure photo you took)
+    const same = f && f.g.name === g.name, clear = !!g.name && !g.unsure && (agree || (manual && r.sure) || (same && f.clear === true));
     const key = slot + "|" + g.name + "|" + JSON.stringify(g.st);
-    if (key === last && !manual && f) return;   // same item still in view
+    if (key === last && !manual && f && (!clear || f.clear)) return;   // same item still in view, nothing new to show
     last = key;
-    found[slot] = {ok:false, raw:r.raw || "", score:r.score, g, pic:snapshot(c), rank:Math.max(rk, f && f.g.name === g.name ? f.rank : -9), reads:f && f.g.name === g.name ? f.reads : [Object.assign({}, g.st)]};
-    const old = strip.querySelector(`.gcth[data-slot="${slot}"]`); if (old && old !== th) old.remove();
-    const el = th || thumb(c, "ok"); el.className = "gcth ok"; el.dataset.slot = slot; el.querySelector("small").innerHTML = label(g); strip.prepend(el);
-    count(); persist(); try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
-    frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 500);
+    const wasClear = same && f.clear === true;
+    found[slot] = {ok:false, raw:r.raw || "", score:r.score, g, pic:snapshot(c), clear, rank:Math.max(rk, same ? f.rank : -9), reads:same ? f.reads : [Object.assign({}, g.st)]};
+    // the item's card is updated where it is (no card taken away and put back: that flickered)
+    const old = strip.querySelector(`.gcth[data-slot="${slot}"]`);
+    let el = th || old;
+    if (th && old && old !== th) old.remove();
+    if (!el){ el = thumb(c, "ok"); } else if (!th && !same) drawThumb(el, c);   // another item in this slot: its picture
+    el.className = "gcth ok" + (clear ? "" : " pend"); el.dataset.slot = slot; el.querySelector("small").innerHTML = tLabel(found[slot]);
+    count(); persist();
+    if (clear && !wasClear){ try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 500); }
   }
   async function tick(){
     if (busy || paused || !stream) return;
@@ -1523,7 +1535,7 @@ function gearCam(resume){
     const a = b.dataset.gc;
     if (a === "close") return close();
     if (a === "check") return showReview();
-    if (a === "back"){ readReview(); scanSave({cam:{found}}); rev.hidden = true; ov.classList.remove("reviewing"); paused = false; Object.entries(found).forEach(([slot, f]) => { const t = strip.querySelector(`.gcth[data-slot="${slot}"] small`); if (t) t.innerHTML = label(f.g); }); return; }
+    if (a === "back"){ readReview(); scanSave({cam:{found}}); rev.hidden = true; ov.classList.remove("reviewing"); paused = false; Object.entries(found).forEach(([slot, f]) => { const t = strip.querySelector(`.gcth[data-slot="${slot}"] small`); if (t) t.innerHTML = tLabel(f); }); return; }
     if (a === "apply") return apply();
     if (a === "shot"){ const c = grab(); if (!c) return; c.__manual = true; queue.push(c); frame.classList.add("flash"); setTimeout(() => frame.classList.remove("flash"), 180); tick(); }
   });

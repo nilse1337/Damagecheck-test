@@ -4020,7 +4020,7 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gctop .gcmode{flex:1;background:rgba(0,0,0,.55);border-color:rgba(255,255,255,.35)}.gctop .gcmode button{color:#fff;min-height:38px}
 .gccount{background:rgba(0,0,0,.55);padding:8px 12px;border-radius:999px;font-size:13px;white-space:nowrap}
 .gchint{position:absolute;left:12px;right:12px;top:58px;font:500 12px/1.35 system-ui;text-align:center;text-shadow:0 1px 3px #000}
-.gcstrip{position:absolute;left:0;right:0;bottom:96px;height:146px;display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding:0 12px;scrollbar-width:none}
+.gcstrip{position:absolute;left:0;right:0;bottom:96px;height:164px;display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding:0 12px;scrollbar-width:none}
 .gcstrip:empty::before{content:"Items you scan show up here";margin:auto;font:500 12px system-ui;opacity:.7}
 .gcth{flex:0 0 auto;width:104px;background:rgba(0,0,0,.72);border-radius:10px;padding:5px;border:2px solid #666;text-align:center;display:flex;flex-direction:column;overflow:hidden}
 .gcth canvas{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block;flex:0 0 auto}
@@ -4071,6 +4071,13 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcaddc label{display:flex;flex-direction:column;font-size:12px;opacity:.95;margin-bottom:10px}.gcaddc select,.gcaddc input{margin-top:4px;padding:10px;border-radius:10px;background:#0d111c;color:#fff;border:1px solid rgba(255,255,255,.25);font:inherit;font-size:16px}
 .gcaddc .gcaddhas{margin:-4px 0 10px;color:#fcd34d}.gcaddc .gcaddhas:empty{display:none}.gcaddb{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}.gcaddb .btn{min-height:44px;flex:1}
 .gcth .gcpic{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block}
+/* live item scan: the item's photo in a square; until its stats are clear, three shimmering bars instead of the text */
+.gcth canvas,.gcth .gcpic{width:84px;height:84px;margin:0 auto;object-fit:contain;background:#000}
+.gcth.pend{border-color:#9aa3b2}
+.gcsk{display:block;height:9px;border-radius:5px;margin:6px 2px 0;background:linear-gradient(90deg,rgba(255,255,255,.10) 30%,rgba(255,255,255,.42) 50%,rgba(255,255,255,.10) 70%);background-size:250% 100%;animation:gcsk 1.4s linear infinite}
+.gcsk:nth-child(2){width:78%}.gcsk:nth-child(3){width:56%}
+@keyframes gcsk{from{background-position:120% 0}to{background-position:-120% 0}}
+@media (prefers-reduced-motion:reduce){.gcsk{animation:none}}
 .gcract{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.gcrsm{flex:1 1 auto;min-height:38px;padding:6px 12px;border-radius:10px;border:1px solid var(--line2,rgba(255,255,255,.25));background:var(--panel2,rgba(255,255,255,.06));color:var(--text,#fff);font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-align:center}.gcrsm:hover{border-color:var(--accent)}.gcrsm.done{display:inline-flex;align-items:center;justify-content:center;color:#86efac;border-color:rgba(34,197,94,.45);cursor:default}
 html.camopen,html.camopen body{overflow:hidden!important;overscroll-behavior:none;touch-action:none}.gcam,.mpcrop,.gcadd{overscroll-behavior:contain;touch-action:none}.gcrev .gcrlist{touch-action:pan-y;overscroll-behavior:contain}.gcrev input,.gcrev select{touch-action:manipulation}
 .gcrok{display:block;width:100%;margin-top:10px;min-height:44px;border-radius:10px;border:1.5px solid #22c55e;background:transparent;color:#86efac;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
