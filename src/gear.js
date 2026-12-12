@@ -604,7 +604,7 @@ function findTooltip(c){
   while (y1 - y > 80 && frac(x, y1, x1, y1) < 0.45) y1--;
   return {x, y, w: x1 - x + 1, h: y1 - y + 1, n: best.n};
 }
-window.__mfGear = {crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), trimTip: c => trimTip(c), tipBest: c => tipBest(c)};
+window.__mfGear = {S: () => S, crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), trimTip: c => trimTip(c), tipBest: c => tipBest(c)};
 /* ---------- EQUIPMENT INVENTORY window: find it on the shared screen and name every worn item from its picture.
    Stats are NOT taken from here — only from the tooltip when you hover an item. ---------- */
 // cell (row, column) of each slot in the 5-wide grid; 33 px per cell at the game's own size
@@ -800,7 +800,7 @@ function liveTick(){
 }
 async function liveStart(mode){
   LIVE.mode = mode || "gear"; LIVE.statOk = 0; LIVE.sreads = [];
-  if (mode === "stat"){ IMPW.live = true; IMPW.step = "stat"; IMPW.slots = {}; }
+  if (mode === "stat"){ IMPW.live = true; IMPW.step = "stat"; IMPW.slots = {}; IMPW.gearKept = false; }
   if (LIVE.stream){ renderLive(); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ alert("Your browser can't share a screen here. Use Chrome or Edge on a computer."); return; }
   try {
@@ -833,7 +833,7 @@ function renderLive(){
 }
 /* update only the stats or only the gear, with the same import window */
 function openUpdate(what){
-  IMPW.only = what; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null;
+  IMPW.only = what; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false;
   if (what === "gear"){ IMPW.live = true; IMPW.step = "gear"; if (LIVE.stream){ impNextGear(); } }
   else { IMPW.step = "stat"; IMPW.noob = null; IMPW.gearStash = null; if (LIVE.stream){ liveStart("stat"); } else IMPW.live = false; }
   $("impModal").classList.add("open"); try { renderLive(); } catch(e){}
@@ -857,7 +857,8 @@ document.addEventListener("click", ev => {   // closing the import mid-way with 
 function impNextGear(){
   // a full import starts the equipment from empty: only items hovered now count (old or another character's gear
   // stays out of the window and the totals). Skipping the step puts the old gear back.
-  if (IMPW.only !== "gear" && !IMPW.gearStash){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; }
+  // Back to this step later ("Change" on Equipment, after Continue): the items read in this import stay, to fix or add to
+  if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; }
   IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive(); }
 /* phones: no screen sharing; take a photo of the game window on your screen with the phone camera, or pick a picture */
 function phoneShot(kind, next){
@@ -1691,7 +1692,7 @@ const SCAN_KEY = "mf_scan_v1";
 function scanSave(part){
   try {
     const cur = JSON.parse(localStorage.getItem(SCAN_KEY) || "null") || {};
-    const nx = Object.assign(cur, part, {t:Date.now(), imp:{step:IMPW.step, only:IMPW.only || null, gearStash:IMPW.gearStash || null}});
+    const nx = Object.assign(cur, part, {t:Date.now(), imp:{step:IMPW.step, only:IMPW.only || null, gearStash:IMPW.gearStash || null, gearKept:!!IMPW.gearKept}});
     if (!nx.cam && !$("impModal").classList.contains("open")) localStorage.removeItem(SCAN_KEY);
     else localStorage.setItem(SCAN_KEY, JSON.stringify(nx));
   } catch(e){ try { if (part.cam && part.cam.found){ const lean = {}; Object.entries(part.cam.found).forEach(([k, f]) => lean[k] = Object.assign({}, f, {pic:""})); localStorage.setItem(SCAN_KEY, JSON.stringify({t:Date.now(), cam:{found:lean, review:part.cam.review}, imp:{step:IMPW.step, only:IMPW.only || null}})); } } catch(e2){} }
@@ -1711,7 +1712,7 @@ function scanResumeOffer(){
   box.addEventListener("click", e => {
     const b = e.target.closest("[data-res]"); if (!b) return; box.remove();
     if (b.dataset.res === "no"){ if (sv.imp && sv.imp.gearStash && !Object.keys(S.gear || {}).length){ S.gear = sv.imp.gearStash; save(); renderAll(); } scanClear(); return; }
-    IMPW.only = sv.imp ? sv.imp.only : null; IMPW.step = (sv.imp && sv.imp.step) || "stat"; IMPW.live = false; IMPW.slots = {}; IMPW.gearStash = sv.imp ? sv.imp.gearStash : null;
+    IMPW.only = sv.imp ? sv.imp.only : null; IMPW.step = (sv.imp && sv.imp.step) || "stat"; IMPW.live = false; IMPW.slots = {}; IMPW.gearStash = sv.imp ? sv.imp.gearStash : null; IMPW.gearKept = !!(sv.imp && sv.imp.gearKept);
     if (IMPW.step === "check" || IMPW.step === "cinfo" || IMPW.step === "cinfocheck") IMPW.step = "stat";
     $("impModal").classList.add("open"); try { renderAll(); renderLive(); } catch(e){}
     if (sv.cam) gearCam(sv.cam);
@@ -1900,7 +1901,7 @@ function renderImp(){
     { const q = qState(); if (q.pendingGear && q.pendingGear.length){ const fs = q.pendingGear; q.pendingGear = null; setTimeout(() => handleGearFiles(fs, null).then(rs => { if ((rs || []).some(r => r && r.ok)) gearFlash(rs); renderLive(); }), 30); } }
     const phone = matchMedia("(max-width:900px)").matches;
     im.className = "implive";
-    if (phone) set("impLive", phoneShot("gear", true));
+    if (phone) set("impLive", phoneShot("gear", !Object.values(S.gear || {}).filter(Boolean).length));   // back here with items: no "next step" banner
     else { im.className = "implive gearopts"; const q = qState(), n = Object.values(S.gear || {}).filter(Boolean).length, flash = q.gflash && Date.now() - q.gflash < 1600;
       set("impLive", `<div class="gearpaste qslot gearbox split ${flash ? "ok" : ""}">
           ${flash ? `<div class="gpleft gpdone"><span class="gpcheck">✓</span><b>Item added!</b>${q.glast ? `<small>${esc(q.glast.slot)}${q.glast.name ? " · " + esc(q.glast.name) : ""}</small>` : ""}</div>`
@@ -2024,7 +2025,7 @@ document.addEventListener("click", ev => {
   if (ib){ const [gk, k] = ib.dataset.impbuild.split(":"); S.builds = S.builds || {}; if (k === detectBuild()) delete S.builds[gk]; else S.builds[gk] = k; renderAll(); renderLive(); return; }
   if (go){ let st = go.dataset.impgo; if (st === "build" && !buildGroup()) st = "done"; IMPW.step = st;
     if (go.dataset.impskip && IMPW.gearStash && !Object.keys(S.gear || {}).length) S.gear = IMPW.gearStash;
-    if (st === "build" || st === "done") IMPW.gearStash = null;
+    if (st === "build" || st === "done"){ IMPW.gearStash = null; IMPW.gearKept = true; }
     if (st === "check"){ LIVE.mode = "idle"; $("impResult").style.display = ""; }
     if (st === "gear"){ impNextGear(); return; }
     if (st === "done" || st === "build") LIVE.mode = "idle";
