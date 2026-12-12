@@ -13,6 +13,7 @@ GT_SZV = {"name":"SeizureVi","level":"61","hp":"1099/1816","mp":"289/1480","exp"
 GT_ERIS = {"name":"xEris","level":"53","hp":"2360/2360","mp":"929/929","exp":"105570(12%)","fame":"66","str":"241(227+14)",
            "dex":"71(50+21)","int":"4","luk":"4","attack":"343-811","wdef":"314","magic":"2","mdef":"40","accuracy":"126",
            "evasion":"21","critRate":"11%","critDamage":"122%","speed":"127%","jump":"100%"}   # xEris, Lv 53 spearman (report 17-07, PC screen share)
+GT_ERIS2 = dict(GT_ERIS, wdef="364(+50)")    # xEris, report 18-45 (phone photos): Weapon Def 364 (+50) with a buff
 def gt_szv(photo):   # SeizureVi, report 14-32: HP 1410 on photo 1, Attack 285-567 on photo 3
     if "photo-1." in photo: return dict(GT_SZV, hp="1410/1816")
     if "photo-3." in photo: return dict(GT_SZV, attack="285-567")
@@ -20,6 +21,7 @@ def gt_szv(photo):   # SeizureVi, report 14-32: HP 1410 on photo 1, Attack 285-5
 def gt_for(photo):
     if re.match(r"^dbg14-32_", photo): return gt_szv(photo)
     if re.match(r"^dbg17-07_", photo): return GT_ERIS
+    if re.match(r"^dbg18-45_", photo): return GT_ERIS2
     if re.match(r"^(exp56_|dbg09-29_)", photo): return GT_EXP56
     if re.match(r"^dbg05-3[1348]_", photo): return GT_THR
     return GT
