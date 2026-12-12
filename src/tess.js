@@ -285,12 +285,15 @@ function jobFromText(t){   // "MAGICIAN / WIZARD-FIRE/POISON" → fpwizard
   if (best) return best.k;
   // blurry photo: the class line (MAGICIAN, WARRIOR…) narrows it down, then the closest sub-job line wins at a lower bar
   const clsW = {BEGINNER:"beginner", WARRIOR:"warrior", MAGICIAN:"magician", BOWMAN:"bowman", THIEF:"thief"};
-  let cls = null; for (const ln of lines) for (const [w, k] of Object.entries(clsW)) if (simil(norm(ln), w) >= 0.75) cls = k;
+  // (the class line read badly too, "MAGCPN": the closest class at 0.6 or more; then a sub-job far closer than the
+  // class's other sub-jobs is taken even at a low bar: "UAZAO-FFE/FCASOT" is 0.38 like WIZARD-FIRE/POISON, 0.17 like ICE/LIGHTNING)
+  let cls = null, clsS = 0, clsLn = -1; lines.forEach((ln, li) => { for (const [w, k] of Object.entries(clsW)){ const s = simil(norm(ln), w); if (s >= 0.6 && s >= clsS){ cls = k; clsS = s; clsLn = li; } } });
   if (cls){
-    let b2 = null;
+    const sc = {};
     for (const [k, j] of Object.entries(JOBS)){ if (!j.sub || j.cls !== cls || (j.third && !THIRD_OUT)) continue;
-      for (const ln of lines){ if (simil(norm(ln), Object.keys(clsW).find(w => clsW[w] === cls)) >= 0.75) continue; const s2 = simil(norm(ln), norm(j.sub)); if (s2 >= 0.45 && (!b2 || s2 > b2.s)) b2 = {k, s:s2}; } }
-    if (b2) return b2.k;
+      lines.forEach((ln, li) => { if (li === clsLn || simil(norm(ln), Object.keys(clsW).find(w => clsW[w] === cls)) >= 0.75) return; const s2 = simil(norm(ln), norm(j.sub)); if (!(sc[k] >= s2)) sc[k] = s2; }); }
+    const r = Object.entries(sc).sort((a, b) => b[1] - a[1]);
+    if (r.length && (r[0][1] >= 0.45 || (r[0][1] >= 0.3 && r[0][1] - (r[1] ? r[1][1] : 0) >= 0.15))) return r[0][0];
   }
   // only the class line (1st job / beginner)
   const cl = {BEGINNER:"beginner", WARRIOR:"warrior", MAGICIAN:"magician", BOWMAN:"bowman", THIEF:"thief"};
@@ -644,7 +647,7 @@ async function photoStat(c, opt){
     // a pale label can reach further than it was measured: start the strip where the label's colour really stops
     let xs = x0;
     if (b.k === 3 || b.k === 2){ const g0 = c.getContext("2d", {willReadFrequently:true}), dd0 = g0.getImageData(x0, yy0, Math.max(1, Math.min(lw, x1 - x0)), Math.max(1, hh0)).data, cw0 = Math.max(1, Math.min(lw, x1 - x0));
-      const lab = (r, g, bb) => b.k === 3 ? bb - r > 10 && bb >= g : b.k === 1 ? r - g > 45 && r - bb > 15 : (g - bb > 25 && r - bb > 25);
+      const lab = (r, g, bb) => b.k === 3 ? bb - r > 10 && bb >= g : b.k === 1 ? r - g > 45 && r - bb > 15 : (g - bb > 25 && r - bb > 25 && g - bb > r - g + 10);   // khaki is more yellow than orange: a warm-tinted value field (252,193,149) isn't label
       for (let x = 0; x < cw0; x++){ let n = 0; for (let y = 0; y < hh0; y++){ const o = (y * cw0 + x) * 4; if (lab(dd0[o], dd0[o + 1], dd0[o + 2])) n++; } if (n < hh0 * 0.45) break; xs = x0 + x + 2; } }
     let w0 = Math.max(10, x1 - xs);
     // stop where the window ends: a run of mostly dark columns (the photo's background past the window's edge)
