@@ -422,9 +422,14 @@ function statCellVals(k, t, out){
     // the thin brackets of a buff often get lost: "342 (+25)" read as "342425" or "342(25" — a number no window can show.
     // Split it where a sensible value is followed by what's left of "(+": the value, and the buff behind it
     const MAXV = {level:200, fame:30000, wdef:2000, magic:2000, mdef:2000, accuracy:999, evasion:999, critRate:100, critDamage:400, speed:140, jump:123};
+    // The first number already holds the buff, so the buff is never bigger than it: "36450" is 364 (+50) with the "(+" lost,
+    // not 36 (+450) (xEris 18-45)
     if (nums[0] !== undefined && nums[0] > MAXV[k] && /^\d{4,}/.test(t)){ const d = t.match(/^\d+/)[0];
       for (let i = Math.min(4, d.length - 2); i >= 1; i--){ const v = +d.slice(0, i), rest = d.slice(i);
-        if (v <= MAXV[k] && (v >= 10 || MAXV[k] <= 100) && /^[4+]/.test(rest) && rest.length >= 2 && rest.length <= 4){ out[k] = v; out[k + "Buff"] = +rest.slice(1); return; } } }
+        if (v <= MAXV[k] && (v >= 10 || MAXV[k] <= 100) && /^[4+]/.test(rest) && rest.length >= 2 && rest.length <= 4 && +rest.slice(1) <= v){ out[k] = v; out[k + "Buff"] = +rest.slice(1); return; } }
+      // no "4" left of the "(+": the biggest sensible value, the rest (2–3 digits, no leading 0, not more than it) the buff
+      for (let i = Math.min(4, d.length - 2); i >= 2; i--){ const v = +d.slice(0, i), rest = d.slice(i);
+        if (v <= MAXV[k] && v >= 10 && rest.length >= 2 && rest.length <= 3 && rest[0] !== "0" && +rest <= v){ out[k] = v; out[k + "Buff"] = +rest; return; } } }
     if (nums[0] !== undefined) out[k] = nums[0]; const bf = t.match(/^\d+\(([+\-])(\d+)\)?/); if (bf) out[k + "Buff"] = (bf[1] === "-" ? -1 : 1) * +bf[2]; return; }
   if (["str","dex","int","luk"].includes(k)){
     // the "(" read as a 1 ("5 (4+1)" → "5104+1)"): the 1 where total = base + bonus is the bracket
@@ -1110,9 +1115,11 @@ async function photoStat(c, opt){
         // ("Thranduil" 8 of 12 debug photos against 2). It reads "j" as "i" more often, so it only joins the vote: the read
         // closest to all others (medoid) of the clean ones (no digit before a letter), 2 grey reads added → 22 of 23
         if (TESS.mode === "paddle"){
-          for (const pad of [0, 8]){ try { const t = ((await paddleLine(nameGray(c, b, L.pitch, right, pad), NWL)) || "").replace(/[^A-Za-z0-9]/g, ""); if (t.length >= 2) reads.push(t); } catch(e){} }
+          const grey = [];
+          for (const pad of [0, 8]){ try { const t = ((await paddleLine(nameGray(c, b, L.pitch, right, pad), NWL)) || "").replace(/[^A-Za-z0-9]/g, ""); if (t.length >= 2){ reads.push(t); grey.push(t); } } catch(e){} }
           const cl = reads.filter(r => r.length >= 3 && /[A-Za-z]/.test(r) && !/[0-9][A-Za-z]/.test(r));
-          txt.nameReads = reads; txt.name = cl.length ? nameMedoid(cl) : voteName(reads);
+          // both grey reads the same and that read the most common one: it wins over the medoid (nameGreyPick, gear.js)
+          txt.nameReads = reads; txt.nameGrey = grey; txt.name = nameGreyPick(reads, grey, 2) || (cl.length ? nameMedoid(cl) : voteName(reads));
         } else { txt.nameReads = reads; txt.name = voteName(reads); }
       }
       else {

@@ -35,3 +35,6 @@ New character in a report → add its ground truth to common.py (gt_for) first, 
 12 Dec 2026 16h: retrained with the debug reports (Tijgertje123, Thranduil, SeizureVi): held-out cells 73.1% → 74.5% (4000 it.)
 and 76.8% (2000 it.), but the MOBILE photo eval went 1162 → 1159 and 1154 of 1380: NOT shipped (mscwp unchanged).
 Better cells don't make better photos here; the misses are mostly finding the window on hard photos, not the cell reading.
+
+12 Dec 18:45 report (xEris again, Lv 53 spearman, phone photos, Weapon Def 364 (+50) buffed): common.gt_for() → GT_ERIS2;
+293 usable value cells (99 held out, photo-2). Not retrained (2 stat reports since the 16h try; retrain from 5).
