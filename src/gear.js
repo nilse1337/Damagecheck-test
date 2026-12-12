@@ -904,7 +904,7 @@ function photoCrop(img, done, kind, opt){
   const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
   const ov = document.createElement("div"); ov.className = "mpcrop" + (opt.check ? " check" : "");
   ov.innerHTML = opt.check
-    ? `<div class="mpctop"><b>Is the whole window sharp and inside the green box?</b><small>Drag the corners if not. Then Accept — the numbers are read after this.</small></div>
+    ? `<div class="mpctop"><b>Is the whole window in the green box?</b><small>If not, adjust the box accordingly. Then Accept — the numbers are read after this.</small></div>
     <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
     <div class="mpcbtns"><button type="button" class="btn bad" data-mpc="cancel">✕ Reject</button><button type="button" class="btn" data-mpc="rotl" aria-label="Turn 90° left">⟲ 90°</button><button type="button" class="btn" data-mpc="rot" aria-label="Turn 90° right">90° ⟳</button><button type="button" class="btn primary" data-mpc="ok">✓ Accept</button></div>`
     : `<div class="mpctop"><b>✂ Drag the box around the ${kind === "gear" ? "item tooltip" : "stat window"}</b><small>Only what's inside the box is read.</small></div>
