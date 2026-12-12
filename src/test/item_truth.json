@@ -220,6 +220,30 @@
   },
   "slots": 0
  },
+ "dbg18-19_shield_photo-1.jpg": {
+  "name": "Mystic Shield",
+  "st": {
+   "wdef": 20,
+   "mdef": 43
+  },
+  "slots": 7
+ },
+ "dbg18-19_shield_photo-2.jpg": {
+  "name": "Mystic Shield",
+  "st": {
+   "wdef": 20,
+   "mdef": 43
+  },
+  "slots": 7
+ },
+ "dbg18-19_shield_photo-3.jpg": {
+  "name": "Mystic Shield",
+  "st": {
+   "wdef": 20,
+   "mdef": 43
+  },
+  "slots": 7
+ },
  "_reads": [
   {
    "from": "08-09-12-shoes",
@@ -307,6 +331,17 @@
     "int": 19
    },
    "slots": 0
+  },
+  {
+   "from": "18-19-27-shield",
+   "read": "Mystic shield\nREQLEV22\nREQSTR:O\nREQ INT:34\nREQ LUK:12\nMAGICIAN\nType:Slield\nWeapon Det:+20",
+   "name": "Mystic Shield",
+   "st": {
+    "wdef": 20,
+    "mdef": 42
+   },
+   "slots": 7,
+   "note": "the text stops after Weapon Def: Magic Def is the list value, filled in (unsure)"
   }
  ]
 }

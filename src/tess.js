@@ -254,7 +254,8 @@ function tipCorners(c, ln){
       let end = -1; for (let a = 260; a > 150; a -= 0.5){ let lit = 0; for (let b = -17; b <= -8; b += 1.5){ const q = px(...at(lineL, a, b, sd)); if (q && Math.max(...q) > 150) lit++; } if (lit >= 2){ end = a; break; } }
       s = sd; lineR = at(lineL, end > 200 && end < 240 ? end + 1 : 223, 0, s); est = end <= 200 || end >= 240; } }
   // 3) the bullets down the left: orange specks, 16 px apart; the last one in an unbroken run is the bottom
-  const orange = ([R, G, B]) => R > 170 && G > 60 && G < 210 && B < 130 && R - B > 80;
+  // (over the stat window behind the see-through tooltip they turn pink, B ≈ 150: Mystic Shield Magic Def lost, 12 Dec)
+  const orange = ([R, G, B]) => R > 170 && G > 60 && G < 210 && B < 170 && R - B > 80;
   let bul = null; for (let k = 0; k < 14; k++){ const e = blob(at(lineL, 5.5, 12 + 16 * k, s), 4 * s, orange); if (e) bul = e; else if (k > 0 && bul && k * 16 > 0) { if (!blob(at(lineL, 5.5, 12 + 16 * (k + 1), s), 4 * s, orange)) break; } }
   if (!dot || !bul) return {lineL, lineR, dot:dot && dot.p, bul:bul && bul.p, s};
   // layout → picture: lineL = (0,0), lineR = (223,0), dot = (5, −111), from the three points exactly
