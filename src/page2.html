@@ -3251,6 +3251,7 @@ function statSane(v){
   return true;
 }
 window.__statFromImage = (...a) => statFromImage(...a);
+window.__statLive = {read:(...a) => statRead(...a), show:(...a) => statShow(...a), dbl:(...a) => statDoubleCheck(...a)};   // test hook: the PC live scan steps
 function statFromImage(src, W, H){
   const r = statRead(src, W, H); const ok = statShow(r.res, r.c, r.sc);
   if (ok >= 8 && statSane(r.res.values)){ statDoubleCheck(r, null);
@@ -3302,7 +3303,8 @@ function statFromPhoto(pv, c, r){
    them over, so the reader can be trained on real phone photos */
 function scanDebugBtn(){
   if (!window.__scanDebug || typeof phoneScanOn !== "function" || !phoneScanOn()) return;
-  const s = $("impStatus"); if (!s || s.querySelector("[data-scandbg]")) return;
+  const s = $("impStatus"); if (!s) return;
+  const old = s.querySelector("[data-scandbg]"); if (old){ s.appendChild(old); return; }   // keep it last
   s.insertAdjacentHTML("beforeend", ` <button type="button" class="btn small" data-scandbg>🐞 Debug</button>`);
 }
 /* where "Send to Claude" posts a scan report: a small relay (Cloudflare Worker, src/relay/) that saves it in a private GitHub
@@ -3410,6 +3412,7 @@ function statDoubleCheck(got, dj){
     statShow(m, got.c, got.sc, dj2);
     const nv = IMP_FIELDS.filter(([k]) => m.values[k] !== undefined).length;   // only when something was actually read
     const s2 = $("impStatus"); if (s2 && nv) s2.insertAdjacentHTML("beforeend", ' <span class="ok">· double-checked ✓</span>');
+    try { scanDebugBtn(); } catch(x){}   // statShow rewrote the status line: put the 🐞 back
   }).catch(() => { const d = $("impDbl"); if (d) d.remove(); });
 }
 /* accuracy from your stats alone, when the window's ACCURACY wasn't read */
