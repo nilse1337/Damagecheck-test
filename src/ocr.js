@@ -227,7 +227,7 @@ const StatOCR = (function(){
     const px1 = capH/9;   // one font pixel
     let dSum = 0, dN = 0;
     if (typeof self !== "undefined" && self.__ndbg) self.__ndbg.push({cx0, cx1, capH, base, top, gl:gl.map(g => [g.x0, g.x1, g.y0, g.y1])});
-    let prevX1 = -1;
+    let prevX1 = -1; const lets = [];
     for (const g of gl){
       if (out.length && prevX1 >= 0 && g.x0 - prevX1 > 2.5*capH) break;   // names have no spaces: a wide gap means the name has ended (borders, other windows)
       if ((g.x1 >= cx1 - 3*px1 && g.w <= 2*px1) || g.h > capH*1.4) continue;   // the cell's own edge
@@ -240,10 +240,11 @@ const StatOCR = (function(){
           const d = (L.d + R.d) / 2 + 0.01; if (!bs || d < bs.d) bs = {d, t: L.ch + R.ch}; }
         if (bs && bs.d < r.d) txt = bs.t;
       }
-      for (let ch of txt){ if ((ch === "I" || ch === "l") && g.w <= Math.max(1, px1*1.6)) ch = out.length ? "l" : "I"; out += ch; }   // a plain bar: capital I only at the start
+      for (let ch of txt){ if ((ch === "I" || ch === "l") && g.w <= Math.max(1, px1*1.6)) ch = out.length ? "l" : "I"; out += ch; lets.push({ch, d:txt.length > 1 ? 1 : r.d, low:(g.y0 - top) / capH > 0.3}); }   // a plain bar: capital I only at the start
       prevX1 = g.x1;
     }
     readName.d = dN ? dSum / dN : 1;   // how sure: average letter mismatch
+    readName.letters = lets;   // per letter: {ch, d (mismatch), low (starts well below the capitals: x-height letter)}
     return out;
   }
 
@@ -258,7 +259,7 @@ const StatOCR = (function(){
       boxes.forEach((b,i) => {
         const key = FIELDS[color][i]; if (!b) return;
         if (key === "job"){ try { jobInfo = readJob(px, W, H, b); } catch(e){} try { raw.__jobRect = readCell(px, W, H, b).rect; } catch(e){} }
-        if (key === "name"){ try { raw.__name = readName(px, W, H, b); raw.__nameD = readName.d; } catch(e){} try { raw.__nameRect = readCell(px, W, H, b).rect; } catch(e){} }
+        if (key === "name"){ try { raw.__name = readName(px, W, H, b); raw.__nameD = readName.d; raw.__nameL = readName.letters; } catch(e){} try { raw.__nameRect = readCell(px, W, H, b).rect; } catch(e){} }
         if (!key || key === "name" || key === "job") return;
         raw[key] = readCell(px, W, H, b);
       });
@@ -276,9 +277,9 @@ const StatOCR = (function(){
     let box = null; const all = [].concat(lab.pink||[], lab.green||[], lab.blue||[]);
     if (all.length >= 6){ const hs = all.map(b => b.h).sort((a,b) => a-b);
       box = {x0:Math.min(...all.map(b => b.x0)), y0:Math.min(...all.map(b => b.y0)), x1:Math.max(...all.map(b => b.x1)), y1:Math.max(...all.map(b => b.y1)), lh:hs[hs.length>>1], bw:(lab.blue&&lab.blue[0]) ? lab.blue[0].w : 0}; }
-    const name = raw.__name || "", nameD = raw.__nameD, cells = {}; if (raw.__nameRect) cells.name = raw.__nameRect; if (raw.__jobRect) cells.job = raw.__jobRect; delete raw.__name; delete raw.__nameRect; delete raw.__nameD; delete raw.__jobRect;
+    const name = raw.__name || "", nameD = raw.__nameD, nameL = raw.__nameL, cells = {}; if (raw.__nameRect) cells.name = raw.__nameRect; if (raw.__jobRect) cells.job = raw.__jobRect; delete raw.__name; delete raw.__nameRect; delete raw.__nameD; delete raw.__nameL; delete raw.__jobRect;
     for (const [k, r] of Object.entries(raw)) if (r && r.rect) cells[k] = r.rect;
-    return {values:v, name, nameD, cells, job:jobInfo, box, raw:Object.fromEntries(Object.entries(raw).map(([k,r]) => [k, r.text])), found, _glyphs:raw};
+    return {values:v, name, nameD, nameL, cells, job:jobInfo, box, raw:Object.fromEntries(Object.entries(raw).map(([k,r]) => [k, r.text])), found, _glyphs:raw};
   }
 
   return { read, setTemplates: t => { TEMPLATES = t; }, GW, GH };
