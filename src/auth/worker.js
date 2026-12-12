@@ -3,6 +3,9 @@
 //   DISCORD_CLIENT_ID      the Discord app's Client ID          (plain variable)
 //   DISCORD_CLIENT_SECRET  the Discord app's Client Secret      (secret)
 //   DB                     D1 database binding (damagecheck-users, tables in schema.sql)
+//   ADMIN_IDS              Discord user id(s) allowed into the admin page (admin.html), comma separated  (plain variable)
+//   GH_TOKEN, DEBUG_REPO   optional: read-only GitHub token (secret) + "nilse1337/damagecheck-debug" (plain), so the admin page
+//                          can show reports/flagged.txt and scans.txt from the debug repo
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
 const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -19,13 +22,19 @@ export default {
     if (!env.DB || !env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) return out({ok: false, error: "login not set up"}, 500);
     const redirect = url.origin + "/callback";
     try {
+      await ensure(env);
       if (url.pathname === "/login") return login(url, env, redirect);
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
       if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
       const user = await sessionUser(req, env);
       if (!user) return out({ok: false, error: "not logged in"}, 401);
-      if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0});
+      if (url.pathname.startsWith("/admin/")){
+        // only the Discord ids in ADMIN_IDS (a Worker setting): checked here on every call, the page itself proves nothing
+        if (!isAdmin(env, user.id)) return out({ok: false, error: "not allowed"}, 403);
+        return await admin(req, url, env, user, out);
+      }
+      if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0, admin: isAdmin(env, user.id)});
       if (url.pathname === "/data" && req.method === "GET"){
         const r = await env.DB.prepare("SELECT data, updated FROM users WHERE id = ?").bind(user.id).first();
         return out({ok: true, data: r && r.data ? JSON.parse(r.data) : null, updated: r ? r.updated || 0 : 0});
@@ -86,6 +95,7 @@ async function callback(req, url, env, redirect){
   const ur = await fetch("https://discord.com/api/users/@me", {headers: {"Authorization": `Bearer ${tok.access_token}`}});
   if (!ur.ok) return page("Couldn't read your Discord profile. Please try again.", 502);
   const du = await ur.json(), id = String(du.id || ""); if (!/^\d{5,25}$/.test(id)) return page("Couldn't read your Discord profile.", 502);
+  if (await env.DB.prepare("SELECT 1 FROM bans WHERE id = ?").bind(id).first()) return page("This Discord account can't log in here.", 403);
   const name = String(du.global_name || du.username || "Discord user").slice(0, 40), avatar = /^(a_)?[0-9a-f]{32}$/.test(du.avatar || "") ? du.avatar : null;
   const token = rand(32), now = Date.now();
   await env.DB.batch([
@@ -101,4 +111,97 @@ async function sessionUser(req, env){
   const u = await env.DB.prepare("SELECT u.id, u.name, u.avatar, u.updated, s.expires FROM sessions s JOIN users u ON u.id = s.user WHERE s.hash = ?").bind(hash).first();
   if (!u || u.expires < Date.now()) return null;
   return Object.assign(u, {hash});
+}
+
+// tables added after the first setup: made here once per Worker start, so the schema never has to be run again by hand
+let ready = false;
+async function ensure(env){
+  if (ready) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS bans (id TEXT PRIMARY KEY, name TEXT, reason TEXT, t INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user TEXT, name TEXT, kind TEXT, slot TEXT, item TEXT, reason TEXT, note TEXT, t INTEGER)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_user ON reports(user)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
+  ready = true;
+}
+
+/* ---------- admin (admin.html): see every account and what is linked to it, and clean up ---------- */
+const isAdmin = (env, id) => String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(x => /^\d{5,25}$/.test(x)).includes(String(id));
+const okId = id => /^\d{5,25}$/.test(String(id || ""));
+async function admin(req, url, env, me, out){
+  const p = url.pathname.slice(7), db = env.DB, now = Date.now();
+  const log = (action, target, detail = "") => db.prepare("INSERT INTO audit (t, admin, action, target, detail) VALUES (?, ?, ?, ?, ?)").bind(now, me.id, action, String(target || ""), String(detail).slice(0, 300)).run();
+  if (p === "users" && req.method === "GET"){
+    // one row per account, with a short summary of the saved character (read inside the database, so big rows aren't sent)
+    const {results} = await db.prepare(`SELECT u.id, u.name, u.avatar, u.created, u.updated, LENGTH(u.data) AS size,
+        json_extract(u.data, '$.S.charName') AS cname, json_extract(u.data, '$.S.level') AS lv, json_extract(u.data, '$.S.char.job') AS job,
+        json_array_length(u.data, '$.H.snaps') AS snaps,
+        (SELECT COUNT(*) FROM sessions s WHERE s.user = u.id AND s.expires > ?1) AS sessions,
+        (SELECT MAX(expires) FROM sessions s WHERE s.user = u.id) AS lastexp,
+        (SELECT COUNT(*) FROM reports r WHERE r.user = u.id) AS reports,
+        (SELECT COALESCE(reason, '') FROM bans b WHERE b.id = u.id) AS banned
+      FROM users u ORDER BY COALESCE(NULLIF(u.updated, 0), u.created) DESC LIMIT 2000`).bind(now).all();
+    const bans = (await db.prepare("SELECT id, name, reason, t FROM bans ORDER BY t DESC").all()).results;
+    return out({ok: true, me: me.id, users: results.map(r => Object.assign(r, {avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined})), bans});
+  }
+  if (p === "user" && req.method === "GET"){
+    const id = url.searchParams.get("id"); if (!okId(id)) return out({ok: false, error: "bad id"}, 400);
+    const u = await db.prepare("SELECT id, name, avatar, created, updated, data FROM users WHERE id = ?").bind(id).first();
+    const sessions = (await db.prepare("SELECT expires FROM sessions WHERE user = ? ORDER BY expires DESC").bind(id).all()).results.map(s => ({start: s.expires - SESSION_DAYS * 864e5, expires: s.expires}));
+    const reports = (await db.prepare("SELECT * FROM reports WHERE user = ? ORDER BY t DESC LIMIT 300").bind(id).all()).results;
+    const ban = await db.prepare("SELECT reason, t FROM bans WHERE id = ?").bind(id).first();
+    if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
+    return out({ok: true, user: u ? Object.assign(pub(u), {created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, ban});
+  }
+  if (p === "reports" && req.method === "GET"){
+    const {results} = await db.prepare("SELECT * FROM reports ORDER BY t DESC LIMIT 300").all();
+    return out({ok: true, reports: results, repo: env.DEBUG_REPO || ""});
+  }
+  if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
+  if (p === "flagged" && req.method === "GET"){
+    // from the private debug repo, read only: the hostile notes the scanner task wrote down, and the list of processed reports
+    if (!env.GH_TOKEN || !env.DEBUG_REPO) return out({ok: true, setup: false});
+    const get = async f => { const r = await fetch(`https://api.github.com/repos/${env.DEBUG_REPO}/contents/${f}`, {headers: {"Authorization": `Bearer ${env.GH_TOKEN}`,
+      "Accept": "application/vnd.github.raw+json", "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28"}});
+      return r.status === 404 ? "" : r.ok ? (await r.text()).slice(-200000) : `(GitHub: ${r.status})`; };
+    const [flagged, scans] = await Promise.all([get("reports/flagged.txt"), get("reports/scans.txt")]);
+    return out({ok: true, setup: true, repo: env.DEBUG_REPO, flagged, scans});
+  }
+  if (p === "action" && req.method === "POST"){
+    let b; try { b = await req.json(); } catch (e) { return out({ok: false, error: "bad json"}, 400); }
+    const a = String(b.action || ""), id = String(b.id || "");
+    if (a === "delreport"){ await db.prepare("DELETE FROM reports WHERE id = ?").bind(String(b.report || "")).run(); await log(a, b.report); return out({ok: true}); }
+    if (!okId(id)) return out({ok: false, error: "bad id"}, 400);
+    if (id === me.id && (a === "ban" || a === "delete")) return out({ok: false, error: "not on your own account"}, 400);
+    if (a === "logout"){ const r = await db.prepare("DELETE FROM sessions WHERE user = ?").bind(id).run(); await log(a, id, r.meta.changes + " sessions"); return out({ok: true}); }
+    if (a === "wipe"){   // saved character + history gone, and logged out everywhere (or a logged-in device would just save its copy again)
+      await db.batch([db.prepare("UPDATE users SET data = NULL, updated = ? WHERE id = ?").bind(now, id), db.prepare("DELETE FROM sessions WHERE user = ?").bind(id)]);
+      await log(a, id); return out({ok: true});
+    }
+    if (a === "delsnap"){   // one history snapshot; listed as deleted, so a device that still has it drops it when it syncs
+      const r = await db.prepare("SELECT data FROM users WHERE id = ?").bind(id).first(); if (!r || !r.data) return out({ok: false, error: "no data"}, 404);
+      const d = JSON.parse(r.data), sid = String(b.snap || ""), H = d.H || {snaps: [], pics: {}}, sn = (H.snaps || []).find(x => x.id === sid);
+      if (!sn) return out({ok: false, error: "no such snapshot"}, 404);
+      H.snaps = H.snaps.filter(x => x.id !== sid);
+      if (sn.pic && !H.snaps.some(x => x.pic === sn.pic) && H.pics) delete H.pics[sn.pic];
+      d.gone = [...(d.gone || []), sid].slice(-500); d.H = H;
+      if (d.S && d.S.histFav && typeof d.S.histFav === "object") delete d.S.histFav[sid];
+      await db.prepare("UPDATE users SET data = ?, updated = ? WHERE id = ?").bind(JSON.stringify(d), now, id).run();
+      await log(a, id, (sn.name || "") + " Lv " + (sn.lv || "?") + " " + new Date(sn.t || 0).toISOString().slice(0, 16)); return out({ok: true});
+    }
+    if (a === "delete"){
+      await db.batch([db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM users WHERE id = ?").bind(id),
+        ...(b.reports ? [db.prepare("DELETE FROM reports WHERE user = ?").bind(id)] : [])]);
+      await log(a, id, b.reports ? "with reports" : ""); return out({ok: true});
+    }
+    if (a === "ban"){
+      const u = await db.prepare("SELECT name FROM users WHERE id = ?").bind(id).first(), reason = String(b.reason || "").slice(0, 200);
+      await db.batch([db.prepare("INSERT INTO bans (id, name, reason, t) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET reason = excluded.reason").bind(id, u ? u.name : String(b.name || "").slice(0, 40), reason, now),
+        db.prepare("DELETE FROM sessions WHERE user = ?").bind(id)]);
+      await log(a, id, reason); return out({ok: true});
+    }
+    if (a === "unban"){ await db.prepare("DELETE FROM bans WHERE id = ?").bind(id).run(); await log(a, id); return out({ok: true}); }
+    return out({ok: false, error: "unknown action"}, 400);
+  }
+  return out({ok: false, error: "not found"}, 404);
 }

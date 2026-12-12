@@ -28,7 +28,9 @@ Not logged in = the site works exactly as before (everything stays in the browse
 4. **Settings → Variables and Secrets → Add**:
    - `DISCORD_CLIENT_ID`: type **Text**, value = the Client ID
    - `DISCORD_CLIENT_SECRET`: type **Secret**, value = the Client Secret
-5. Check: opening `https://damagecheck-auth.damagecheck.workers.dev/me` should show `{"ok":false,"error":"not allowed"}` (and not "login not set up").
+5. Admin page: add `ADMIN_IDS`, type **Text**, value = your own Discord user id (Discord → Settings → Advanced → Developer Mode on,
+   then right-click your name → **Copy User ID**). More admins: several ids separated by commas.
+6. Check: opening `https://damagecheck-auth.damagecheck.workers.dev/me` should show `{"ok":false,"error":"not allowed"}` (and not "login not set up").
 
 ## What is stored
 - Per user: Discord id, display name, avatar hash, the site data (character + history, at most about 1.4 MB; the pictures of the oldest snapshots are left out when it gets bigger), last-saved time.
@@ -42,3 +44,18 @@ Not logged in = the site works exactly as before (everything stays in the browse
 - Opening the site loads the newest copy if another device saved since.
 - Both devices changed? The Worker refuses the older save; the site merges (all snapshots of both, minus deleted ones; the newest character wins) and saves again.
 - Per-device view settings (open tab, search, sorting, selected monster) are not synced.
+
+## Admin page (`admin.html` in the root of the test site)
+`https://nilse1337.github.io/Damagecheck-test/admin.html`: log in with Discord. Only the Discord ids in the Worker setting `ADMIN_IDS`
+get anything back; the Worker checks this on every call, so the page itself (which anyone can open) shows nothing to others.
+
+- **Accounts**: every account with its saved character (name, level, job), number of snapshots, size, last save, last login, active logins,
+  number of scanner reports. Search and sort. Click an account for everything linked to it: character, equipment, the whole character
+  history (with pictures), its logins and the scanner reports sent while logged in as it.
+- Actions per account (each written to the **Admin log**): download its data, log out everywhere, delete its saved character + history
+  (also logs it out, or a device would save its copy again), delete one history snapshot, block from logging in / unblock, delete the account.
+- **Scanner reports**: needs the debug relay Worker (`damagecheck-debug`) to have a D1 binding `DB` → `damagecheck-users`. Each report is then
+  listed with the Discord user the browser sent (unverified) and a link to its photos in the debug repo.
+- **Flagged notes**: shows `reports/flagged.txt` and `reports/scans.txt` from the private debug repo. Needs on this Worker: `DEBUG_REPO` (Text)
+  = `nilse1337/damagecheck-debug` and `GH_TOKEN` (Secret) = a fine-grained GitHub token for only that repo with **Contents: Read-only**.
+- New tables (`bans`, `reports`, `audit`) are made by the Worker itself; `schema.sql` doesn't have to be run again.

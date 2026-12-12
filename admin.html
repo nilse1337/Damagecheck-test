@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Damage Check · Admin</title>
+<!-- Admin page for damagecheck.it accounts (Log in with Discord). Only Discord ids in the Worker's ADMIN_IDS setting get any data:
+     the Worker checks that on every call, this page itself grants nothing. Readable source; not part of the index.html build. -->
+<style>
+:root{--bg:#0d1117;--panel:#151b26;--panel2:#1c2433;--line:#2a3446;--txt:#e6e9ef;--muted:#8b95a7;--acc:#5865f2;--red:#ef4444;--ok:#22c55e;--warn:#f59e0b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:16px;margin:0;margin-right:8px}
+header .me{margin-left:auto;display:flex;align-items:center;gap:8px}
+header .me img{width:28px;height:28px;border-radius:50%}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;color:var(--muted);padding:6px 10px;border-radius:8px;cursor:pointer;font:inherit}
+nav button.on{background:var(--panel2);color:var(--txt)}
+nav .n{font-size:11px;background:var(--line);border-radius:9px;padding:0 6px;margin-left:4px}
+main{padding:16px;max-width:1400px}
+.btn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}.btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.red{color:var(--red);border-color:#7f1d1d}.btn.red.sure{background:var(--red);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 14px;width:max-content;max-width:100%}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted)}.small{font-size:12px}
+input[type=search],input[type=text]{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:7px 10px;font:inherit;min-width:240px}
+table{border-collapse:collapse}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;white-space:nowrap;cursor:default}
+th[data-sort]{cursor:pointer}th[data-sort]:hover{color:var(--txt)}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.av{width:26px;height:26px;border-radius:50%;vertical-align:middle;margin-right:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--line);margin-left:4px;white-space:nowrap}
+.tag.red{background:#7f1d1d;color:#fecaca}.tag.ok{background:#14532d;color:#bbf7d0}.tag.warn{background:#78350f;color:#fde68a}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:120px}
+.stat b{display:block;font-size:22px}
+.head{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.head img{width:64px;height:64px;border-radius:50%}
+.head h2{margin:0;font-size:20px}
+.kv{display:grid;grid-template-columns:auto auto;gap:3px 14px}
+.kv span:nth-child(odd){color:var(--muted)}
+.grid{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.snap img{width:48px;height:48px;object-fit:cover;border-radius:6px;background:#000}
+pre{white-space:pre-wrap;word-break:break-word;background:var(--panel2);border-radius:8px;padding:10px;margin:0;max-height:60vh;overflow:auto;font-size:12px}
+.note{white-space:pre-wrap;word-break:break-word;max-width:520px}
+.center{min-height:70vh;display:grid;place-items:center;text-align:center}
+.err{color:var(--red)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:10px;z-index:9}
+a{color:#8ab4ff}
+h3{margin:0 0 8px;font-size:15px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Damage Check · Admin</h1>
+  <nav id="nav" hidden></nav>
+  <div class="me" id="me"></div>
+</header>
+<main id="main"><div class="center"><p class="muted">Loading…</p></div></main>
+<script>
+(() => {
+"use strict";
+const API = "https://damagecheck-auth.damagecheck.workers.dev", KEY = "dc_admin_v1";
+const $ = s => document.querySelector(s), main = $("#main");
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const when = t => t ? new Date(t).toLocaleString("en-GB", {day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "–";
+const ago = t => { if (!t) return "–"; const s = (Date.now() - t) / 1e3; return s < 0 ? "in " + Math.round(-s / 86400) + " d" : s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " d ago"; };
+const kb = n => n ? (n > 1e6 ? (n / 1e6).toFixed(2) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB") : "–";
+const imgOk = s => typeof s === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : "";
+const avOk = s => typeof s === "string" && /^https:\/\/cdn\.discordapp\.com\//.test(s) ? s : "";
+const toast = m => { const d = document.createElement("div"); d.className = "toast"; d.textContent = m; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); };
+
+/* ---- login: same Discord login as the site, its own session on this page ---- */
+let tok = null; try { tok = localStorage.getItem(KEY); } catch (e) {}
+const hm = location.hash.match(/^#dcauth=([\w-]+)/);
+if (hm){ history.replaceState(null, "", location.pathname); if (hm[1] !== "cancel"){ tok = hm[1]; try { localStorage.setItem(KEY, tok); } catch (e) {} } }
+const login = () => { location.href = API + "/login?return=" + encodeURIComponent(location.origin + location.pathname); };
+async function api(path, method = "GET", body){
+  const r = await fetch(API + path, {method, headers: Object.assign({"Authorization": "Bearer " + tok}, body ? {"Content-Type": "application/json"} : {}), body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({ok: false, error: "bad answer (" + r.status + ")"}));
+  if (r.status === 401){ tok = null; try { localStorage.removeItem(KEY); } catch (e) {} start(); throw new Error("logged out"); }
+  if (!j.ok) throw new Error(j.error || "error " + r.status);
+  return j;
+}
+async function logout(){ try { await api("/logout", "POST"); } catch (e) {} tok = null; try { localStorage.removeItem(KEY); } catch (e) {} start(); }
+$("#me").addEventListener("click", e => { if (e.target.closest("[data-out]")) logout(); });
+
+let ME = null, USERS = [], BANS = [], view = "users", sort = {k: "updated", d: -1}, q = "", cur = null;
+async function start(){
+  $("#nav").hidden = true; $("#me").innerHTML = "";
+  if (!tok){ main.innerHTML = `<div class="center"><div><p>Admin only. Log in with the Discord account that has admin access.</p><button class="btn acc" id="go">Log in with Discord</button></div></div>`; $("#go").onclick = login; return; }
+  try {
+    const me = await api("/me"); ME = me.user;
+    $("#me").innerHTML = `${avOk(ME.avatar) ? `<img src="${esc(ME.avatar)}" alt="">` : ""}<span>${esc(ME.name)}</span><button class="btn" data-out>Log out</button>`;
+    if (!me.admin){ main.innerHTML = `<div class="center"><div><p class="err">This Discord account has no admin access.</p><p class="muted small">Your Discord id: ${esc(ME.id)}<br>Admin ids are set in the Worker setting ADMIN_IDS.</p></div></div>`; return; }
+    $("#nav").hidden = false; route();
+  } catch (e) { if (e.message !== "logged out") main.innerHTML = `<div class="center"><div><p class="err">Couldn't reach the login server: ${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div></div>`; }
+}
+
+/* ---- navigation: #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
+const TABS = [["users", "Accounts"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["bans", "Blocked"], ["log", "Admin log"]];
+function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${l}${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : ""}</button>`).join(""); }
+$("#nav").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) location.hash = b.dataset.v; });
+addEventListener("hashchange", () => { if (ME) route(); });
+function route(){
+  const h = location.hash.slice(1), m = h.match(/^user=(\d{5,25})$/);
+  view = m ? "user" : TABS.some(t => t[0] === h) ? h : "users"; nav();
+  main.innerHTML = `<p class="muted">Loading…</p>`;
+  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, flagged: showFlagged, bans: showBans, log: showLog}[view];
+  f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
+}
+const goUser = id => { location.hash = "user=" + id; };
+main.addEventListener("click", e => { const r = e.target.closest("[data-user]"); if (r && !e.target.closest("button,a")) goUser(r.dataset.user); });
+
+/* ---- all accounts ---- */
+async function showUsers(){
+  const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; nav();
+  const tot = USERS.reduce((a, u) => (a.size += u.size || 0, a.sess += u.sessions || 0, a.rep += u.reports || 0, a.chars += u.cname || u.lv ? 1 : 0, a), {size: 0, sess: 0, rep: 0, chars: 0});
+  const day = Date.now() - 864e5, week = Date.now() - 7 * 864e5;
+  main.innerHTML = `<div class="stats">
+    <div class="stat"><b>${USERS.length}</b><span class="muted">accounts</span></div>
+    <div class="stat"><b>${tot.chars}</b><span class="muted">with a saved character</span></div>
+    <div class="stat"><b>${USERS.filter(u => u.updated > day).length} / ${USERS.filter(u => u.updated > week).length}</b><span class="muted">saved today / this week</span></div>
+    <div class="stat"><b>${tot.sess}</b><span class="muted">active logins</span></div>
+    <div class="stat"><b>${kb(tot.size)}</b><span class="muted">stored</span></div>
+    <div class="stat"><b>${tot.rep}</b><span class="muted">reports from accounts</span></div></div>
+    <div class="card wide"><div class="row" style="margin-bottom:10px"><input type="search" id="q" placeholder="Search name, character or Discord id" value="${esc(q)}"><span class="muted small" id="cnt"></span></div><div id="tbl" style="overflow:auto"></div></div>`;
+  const qi = $("#q"); qi.oninput = () => { q = qi.value; table(); }; qi.focus();
+  table();
+}
+function table(){
+  const COLS = [["name", "Discord"], ["cname", "Character"], ["lv", "Lv"], ["job", "Job"], ["snaps", "Snapshots"], ["size", "Size"], ["updated", "Last save"], ["lastLogin", "Last login"], ["sessions", "Logins"], ["reports", "Reports"], ["created", "Since"]];
+  const s = q.trim().toLowerCase();
+  const list = USERS.filter(u => !s || [u.name, u.cname, u.id, u.job].some(x => String(x || "").toLowerCase().includes(s)))
+    .sort((a, b) => { const x = a[sort.k], y = b[sort.k]; return (x == null) - (y == null) || (typeof x === "string" ? String(x).localeCompare(y) : (x || 0) - (y || 0)) * sort.d; });
+  $("#cnt").textContent = list.length === USERS.length ? "" : list.length + " of " + USERS.length;
+  $("#tbl").innerHTML = !USERS.length ? `<p class="muted">No accounts yet.</p>` : `<table><tr>${COLS.map(([k, l]) => `<th data-sort="${k}">${l}${sort.k === k ? (sort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>
+    ${list.map(u => `<tr class="click" data-user="${esc(u.id)}"><td><img class="av" src="${esc(avOk(u.avatar))}" alt="">${esc(u.name)}${u.banned != null ? '<span class="tag red">blocked</span>' : ""}${u.id === ME.id ? '<span class="tag">you</span>' : ""}</td>
+      <td>${esc(u.cname || "")}</td><td class="num">${esc(u.lv || "")}</td><td>${esc(u.job || "")}</td><td class="num">${u.snaps || ""}</td><td class="num">${kb(u.size)}</td>
+      <td title="${esc(when(u.updated))}">${u.updated ? ago(u.updated) : '<span class="muted">never</span>'}</td><td title="${esc(when(u.lastLogin))}">${ago(u.lastLogin)}</td>
+      <td class="num">${u.sessions || ""}</td><td class="num">${u.reports || ""}</td><td>${esc(when(u.created).slice(0, 11))}</td></tr>`).join("")}</table>`;
+  $("#tbl").querySelectorAll("[data-sort]").forEach(th => th.onclick = () => { const k = th.dataset.sort; sort = {k, d: sort.k === k ? -sort.d : (k === "name" || k === "cname" || k === "job" ? 1 : -1)}; table(); });
+}
+
+/* ---- one account: everything linked to it ---- */
+async function showUser(id){
+  const j = await api("/admin/user?id=" + id); cur = j;
+  const u = j.user, d = u && u.data, S = d && d.S || {}, H = d && d.H || {snaps: [], pics: {}}, c = S.char || {};
+  const snaps = (H.snaps || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
+  const pic = imgOk(S.charPic) || (snaps[0] && imgOk((H.pics || {})[snaps[0].pic]));
+  const gear = Object.entries(S.gear || {}).filter(([, g]) => g && g.name);
+  const self = id === ME.id;
+  main.innerHTML = `<p><a href="#users">← All accounts</a></p>
+  <div class="card wide"><div class="head">${u ? `<img src="${esc(avOk(u.avatar))}" alt="">` : ""}<div><h2>${esc(u ? u.name : (j.ban && "Blocked user") || "No account")}${j.ban ? '<span class="tag red">blocked</span>' : ""}${self ? '<span class="tag">you</span>' : ""}</h2>
+    <div class="muted small">Discord id ${esc(id)} · <a href="https://discord.com/users/${esc(id)}" target="_blank" rel="noopener">open in Discord</a></div></div></div>
+    <div class="grid">
+      <div class="kv">${u ? `<span>Account since</span><span>${esc(when(u.created))}</span><span>Last save</span><span>${u.updated ? esc(when(u.updated)) + " (" + ago(u.updated) + ")" : "never"}</span><span>Stored</span><span>${kb(u.size)}</span>` : `<span>Account</span><span>deleted / never logged in</span>`}
+        <span>Logins</span><span>${j.sessions.filter(s => s.expires > Date.now()).length} active${j.sessions.length ? ", last " + esc(when(j.sessions[0].start)) : ""}</span>
+        ${j.ban ? `<span>Blocked</span><span>${esc(when(j.ban.t))}${j.ban.reason ? " · " + esc(j.ban.reason) : ""}</span>` : ""}</div>
+    </div>
+    <div class="row" style="margin-top:14px" id="acts">
+      ${u && d ? `<button class="btn" data-a="json">⬇ Download data</button>` : ""}
+      ${j.sessions.length && !self ? `<button class="btn" data-a="logout">Log out everywhere</button>` : ""}
+      ${u && d ? `<button class="btn red" data-a="wipe">Delete saved character + history</button>` : ""}
+      ${self ? "" : j.ban ? `<button class="btn" data-a="unban">Unblock</button>` : `<button class="btn red" data-a="ban">Block from logging in</button>`}
+      ${u && !self ? `<button class="btn red" data-a="delete">Delete account</button>` : ""}
+      ${j.reports.length ? `<button class="btn red" data-a="delreports">Delete its report list (${j.reports.length})</button>` : ""}
+    </div>
+    <p class="muted small" style="margin:8px 0 0">Click a red button twice to confirm. Every action is written to the admin log.</p></div>
+  ${d ? `<div class="grid">
+    <div class="card"><h3>Current character</h3>${pic ? `<img src="${esc(pic)}" alt="" style="max-width:220px;border-radius:8px;display:block;margin-bottom:8px">` : ""}
+      <div class="kv"><span>Name</span><span>${esc(S.charName || "–")}</span><span>Level</span><span>${esc(S.level || "–")}</span><span>Job</span><span>${esc(c.job || "–")}</span><span>Fame</span><span>${esc(S.fame ?? "–")}</span>
+      <span>STR / DEX / INT / LUK</span><span>${[c.str, c.dex, c.int, c.luk].map(x => esc(x ?? "–")).join(" / ")}</span><span>Attack</span><span>${esc(c.atkMin ?? "–")} – ${esc(c.atkMax ?? "–")}</span><span>Magic</span><span>${esc(c.magic ?? "–")}</span><span>Accuracy</span><span>${esc(S.baseAcc ?? "–")}</span>
+      ${S.skill ? `<span>Skill</span><span>${esc(S.skill)}${S.skillLv ? " Lv " + esc(S.skillLv) : ""}</span>` : ""}</div></div>
+    ${gear.length ? `<div class="card"><h3>Equipment</h3><table>${gear.map(([k, g]) => `<tr><td class="muted">${esc(k)}</td><td>${esc(g.name)}${g.plus ? " (+" + esc(g.plus) + ")" : ""}</td><td class="muted small">${esc(Object.entries(g.st || {}).filter(([, v]) => v).map(([a, v]) => a + " " + v).join(", "))}</td></tr>`).join("")}</table></div>` : ""}
+  </div>
+  <div class="card wide"><h3>Character history (${snaps.length})</h3>${snaps.length ? `<table><tr><th></th><th>When</th><th>Name</th><th>Lv</th><th>Job</th><th>Build</th><th>Why</th><th></th></tr>
+    ${snaps.map(s => `<tr class="snap"><td>${imgOk((H.pics || {})[s.pic]) ? `<img src="${esc(H.pics[s.pic])}" alt="">` : ""}</td><td>${esc(when(s.t))}</td><td>${esc(s.name)}</td><td class="num">${esc(s.lv)}</td><td>${esc(s.job)}</td><td>${esc(s.build || "")}</td><td class="muted">${esc(s.why || "")}</td>
+      <td><button class="btn red" data-a="delsnap" data-snap="${esc(s.id)}">Delete</button></td></tr>`).join("")}</table>` : `<p class="muted">No snapshots.</p>`}</div>` : u ? `<div class="card"><p class="muted">Nothing saved for this account.</p></div>` : ""}
+  <div class="card wide"><h3>Scanner reports sent while logged in as this account (${j.reports.length})</h3>${repTable(j.reports, false)}</div>`;
+  main.querySelector("#acts").addEventListener("click", act);
+  main.querySelectorAll('[data-a="delsnap"],[data-a="delrep"]').forEach(b => b.addEventListener("click", act));
+}
+
+/* red buttons: first click arms, second click does it */
+async function act(e){
+  const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a, id = cur && (cur.user ? cur.user.id : location.hash.split("=")[1]);
+  if (a === "json"){ const blob = new Blob([JSON.stringify(cur.user.data, null, 1)], {type: "application/json"}); const l = document.createElement("a"); l.href = URL.createObjectURL(blob); l.download = `damagecheck-${id}.json`; l.click(); return; }
+  if (b.classList.contains("red") && !b.classList.contains("sure")){ b.classList.add("sure"); b.dataset.t = b.textContent; b.textContent = "Sure? Click again"; setTimeout(() => { if (b.isConnected){ b.classList.remove("sure"); b.textContent = b.dataset.t; } }, 4000); return; }
+  let body = {action: a, id};
+  if (a === "ban"){ const r = prompt("Reason (only you see it):", ""); if (r === null) return; body.reason = r; }
+  if (a === "delete") body.reports = false;
+  if (a === "delsnap") body.snap = b.dataset.snap;
+  if (a === "delrep"){ body = {action: "delreport", report: b.dataset.rep}; }
+  b.disabled = true;
+  try {
+    if (a === "delreports"){ for (const r of cur.reports) await api("/admin/action", "POST", {action: "delreport", report: r.id}); }
+    else await api("/admin/action", "POST", body);
+    toast({logout: "Logged out everywhere", wipe: "Saved data deleted", ban: "Blocked", unban: "Unblocked", delete: "Account deleted", delsnap: "Snapshot deleted", delrep: "Report removed from the list", delreports: "Report list deleted"}[a] || "Done");
+    if (a === "delete") location.hash = "users"; else route();
+  } catch (x) { b.disabled = false; toast("Failed: " + x.message); }
+}
+
+/* ---- scanner reports (from the debug relay, if it has the DB binding) ---- */
+let REPO = "";
+function repTable(rows, withUser){
+  if (!rows.length) return `<p class="muted">None.</p>`;
+  return `<table><tr><th>When</th>${withUser ? "<th>Sent by</th>" : ""}<th>Kind</th><th>Item</th><th>Reason / note</th><th></th></tr>${rows.map(r => `<tr><td>${esc(when(r.t))}</td>
+    ${withUser ? `<td>${r.user ? `<a href="#user=${esc(r.user)}">${esc(r.name || r.user)}</a> <span class="tag warn" title="The Discord id the browser sent with the report, not checked by the server">unverified</span>` : `<span class="muted">${esc(r.name || "not logged in")}</span>`}</td>` : ""}
+    <td>${esc(r.kind)}${r.slot ? " · " + esc(r.slot) : ""}</td><td>${esc(r.item || "")}</td><td class="note">${r.reason ? `<span class="muted">${esc(r.reason)}</span>\n` : ""}${esc(r.note || "")}</td>
+    <td class="row">${REPO ? `<a href="https://github.com/${esc(REPO)}/tree/main/reports/${encodeURI(r.id)}" target="_blank" rel="noopener">photos</a>` : ""}<button class="btn red" data-a="delrep" data-rep="${esc(r.id)}">Remove</button></td></tr>`).join("")}</table>`;
+}
+async function showReports(){
+  const j = await api("/admin/reports"); REPO = j.repo || "nilse1337/damagecheck-debug";
+  cur = null;
+  main.innerHTML = `<div class="card wide"><h3>Latest scanner reports (${j.reports.length})</h3><p class="muted small" style="margin-top:0">Every stat scan debug report and item feedback the test site sent. "Remove" only takes it off this list; the photos stay in the debug repo.</p>${repTable(j.reports, true)}</div>`;
+  main.querySelectorAll('[data-a="delrep"]').forEach(b => b.addEventListener("click", act));
+}
+
+/* ---- flagged notes: reports/flagged.txt in the debug repo (written by the scanner task) ---- */
+async function showFlagged(){
+  const j = await api("/admin/flagged");
+  if (!j.setup){ main.innerHTML = `<div class="card"><h3>Flagged notes</h3><p class="muted">Not set up. Give the Worker <b>damagecheck-auth</b> a read-only GitHub token as secret <code>GH_TOKEN</code> and <code>DEBUG_REPO</code> = <code>nilse1337/damagecheck-debug</code> (see src/auth/README.md).</p></div>`; return; }
+  const ids = t => esc(t).replace(/\b(\d{15,22})\b/g, m => `<a href="#user=${m}">${m}</a>`);
+  const lines = (j.flagged || "").split("\n").filter(l => l.trim() && !l.startsWith("#"));
+  main.innerHTML = `<div class="card wide"><h3>Flagged notes (${lines.length})</h3><p class="muted small" style="margin-top:0">Hostile or abusive notes the scanner task found, from reports/flagged.txt. The Discord user in them is what the visitor's browser sent (unverified). Click an id to open that account.</p>
+    ${lines.length ? `<pre>${lines.reverse().map(ids).join("\n")}</pre>` : `<p class="muted">Nothing flagged.</p>`}</div>
+    <div class="card wide"><h3>Processed reports (scans.txt)</h3><pre>${(j.scans || "").split("\n").filter(l => l.trim() && !l.startsWith("#")).reverse().map(ids).join("\n") || "–"}</pre></div>`;
+}
+
+/* ---- blocked accounts ---- */
+async function showBans(){
+  const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; nav(); cur = null;
+  main.innerHTML = `<div class="card"><h3>Blocked from logging in (${BANS.length})</h3>${BANS.length ? `<table><tr><th>Name</th><th>Discord id</th><th>Since</th><th>Reason</th><th></th></tr>${BANS.map(b => `<tr><td><a href="#user=${esc(b.id)}">${esc(b.name || "?")}</a></td><td>${esc(b.id)}</td><td>${esc(when(b.t))}</td><td>${esc(b.reason || "")}</td><td><button class="btn" data-unban="${esc(b.id)}">Unblock</button></td></tr>`).join("")}</table>` : `<p class="muted">Nobody.</p>`}</div>`;
+  main.querySelectorAll("[data-unban]").forEach(b => b.onclick = async () => { b.disabled = true; try { await api("/admin/action", "POST", {action: "unban", id: b.dataset.unban}); toast("Unblocked"); route(); } catch (e) { b.disabled = false; toast("Failed: " + e.message); } });
+}
+
+/* ---- what was done here ---- */
+async function showLog(){
+  const j = await api("/admin/audit");
+  main.innerHTML = `<div class="card"><h3>Admin log (last ${j.audit.length})</h3>${j.audit.length ? `<table><tr><th>When</th><th>Action</th><th>Account</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${/^\d+$/.test(r.target) ? `<a href="#user=${esc(r.target)}">${esc((USERS.find(u => u.id === r.target) || {}).name || r.target)}</a>` : esc(r.target)}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table>` : `<p class="muted">Nothing yet.</p>`}</div>`;
+}
+
+start();
+})();
+</script>
+</body>
+</html>
