@@ -141,21 +141,26 @@ async function paddleTip(src, mask){
 /* single stat cells (psm 7/8/13: short numbers like "76" or "52 - 70") are read much better by the game-trained
    Tesseract model than by PaddleOCR, which drops digits on such short lines — that one runs next to it, loaded the first
    time a cell is read (the item tooltips stay with PaddleOCR) */
-let PD_TESS = null;
+let PD_TESS = null, PD_W = null, PD_OK = false;
 function pdTessWorker(){
   if (PD_TESS) return PD_TESS;
   PD_TESS = new Promise((ok, no) => {
-    let w; try { w = new Worker(OCR_BASE + "tworker.js"); } catch(e){ return no(e); }
+    let w; try { w = PD_W = new Worker(OCR_BASE + "tworker.js"); } catch(e){ return no(e); }
     const wait = new Map(); let n = 0;
     const call = msg => new Promise((a, b) => { const id = ++n; wait.set(id, {a, b}); w.postMessage(Object.assign({id}, msg)); });
     w.onmessage = e => { const p = wait.get(e.data.id); if (p){ wait.delete(e.data.id); e.data.ok ? p.a(e.data) : p.b(new Error(e.data.err)); } };
     w.onerror = e => { const err = new Error("worker: " + (e.message || "failed")); wait.forEach(p => p.b(err)); wait.clear(); no(err); };
-    call({init:true}).then(() => ok(call), no); setTimeout(() => no(new Error("worker timeout")), 60000);
+    call({init:true}).then(() => { PD_OK = true; ok(call); }, no); setTimeout(() => no(new Error("worker timeout")), 60000);
   }).catch(e => { PD_TESS = null; throw e; });
   return PD_TESS;
 }
 async function paddleMain(d){
-  if (d.psm === 7 || d.psm === 8 || d.psm === 13){ try { const call = await pdTessWorker(); return await call(d); } catch(e){} }
+  if (d.psm === 7 || d.psm === 8 || d.psm === 13){ let tm = 0;
+    // a reader that hangs (starting up, or on one cell) would block every read after it: give up after a few seconds,
+    // start a fresh one, and read this cell with PaddleOCR instead
+    try { return await Promise.race([pdTessWorker().then(call => call(d)), new Promise((_, no) => { tm = setTimeout(() => no(new Error("stuck")), PD_OK ? 5000 : 15000); })]); }
+    catch(e){ if (e && e.message === "stuck"){ try { PD_W && PD_W.terminate(); } catch(x){} PD_W = null; PD_TESS = null; PD_OK = false; } }
+    finally { clearTimeout(tm); } }
   const bmp = await createImageBitmap(new Blob([d.png], {type:"image/png"}));
   const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0);
   return {ok:true, text: await paddleText(c, d.psm || 6, d.wl || "")};

@@ -1028,10 +1028,14 @@ const CAM_SHAPES = {
 };
 /* the camera picture under the box: paint what lies outside the window's shape (the game behind it, sky that looks like a
    blue label) a flat grey, so only the window itself is looked at */
-function camMask(c, kind){
+function camMask(c, kind, pad){
   const sh = CAM_SHAPES[kind]; if (!sh || !sh.out || !c) return c;
-  const x = c.getContext("2d"), kx = c.width / sh.w, ky = c.height / sh.h; x.fillStyle = "#808080";
-  for (const [a, b, w, h] of sh.out) x.fillRect(a * kx, b * ky, w * kx, h * ky);
+  // pad: the picture reaches a bit past the outline on each side [left, top, right, bottom] (px): a window that's a little
+  // off still is whole in it. The parts outside the shape stay grey, out to the picture's edge where they touch the outline's
+  const [l, t, r, b] = pad || [0, 0, 0, 0], iw = c.width - l - r, ih = c.height - t - b;
+  const x = c.getContext("2d"), kx = iw / sh.w, ky = ih / sh.h; x.fillStyle = "#808080";
+  for (const [a, y0, w, h] of sh.out){ let X0 = l + a * kx, Y0 = t + y0 * ky, X1 = l + (a + w) * kx, Y1 = t + (y0 + h) * ky;
+    if (a + w >= sh.w) X1 = c.width; if (y0 <= 0) Y0 = 0; if (y0 + h >= sh.h) Y1 = c.height; x.fillRect(X0, Y0, X1 - X0, Y1 - Y0); }
   return c;
 }
 function camShape(frame, kind){
@@ -1049,6 +1053,16 @@ function camShape(frame, kind){
   requestAnimationFrame(fit); addEventListener("resize", fit);
   return () => removeEventListener("resize", fit);
 }
+/* how sharp a photo is: the spread of its edges (variance of the Laplacian) on a small grey copy. Only compared between
+   photos of the same scan, so the scale doesn't matter */
+function camSharpness(c){
+  const k = Math.min(1, 480 / c.width), w = Math.max(8, Math.round(c.width * k)), h = Math.max(8, Math.round(c.height * k));
+  const t = document.createElement("canvas"); t.width = w; t.height = h; const x = t.getContext("2d", {willReadFrequently:true}); x.drawImage(c, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h); for (let i = 0; i < w * h; i++) g[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+  let s = 0, s2 = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++){ const i = y * w + xx, l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; s += l; s2 += l * l; n++; }
+  return n ? s2 / n - (s / n) * (s / n) : 0;
+}
 function statCam(kind){
   const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam";
@@ -1056,23 +1070,37 @@ function statCam(kind){
     <div class="gcframe"><canvas class="gcdbg"></canvas></div>
     <div class="gctop"><button type="button" class="btn small" data-sc="close" aria-label="Close">✕</button></div>
     <div class="gcguide"><b>Point at your ${WN} window</b><small>${ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory"}</small></div>
-    <div class="gchint">Hold your phone steady — the photo is taken by itself.</div>`;
+    <div class="gchint">Line the window up once and hold still — 3 photos are taken by themselves.</div>`;
   document.body.appendChild(ov);
   const v = ov.querySelector("video"), frame = ov.querySelector(".gcframe"), guide = ov.querySelector(".gcguide"), dbg = ov.querySelector(".gcdbg");
   const unshape = camShape(frame, ci ? "" : "stat");
+  // the readers load while you aim (on a phone the cell reader starts on its first cell otherwise)
+  try { (TESS.state === "ready" ? Promise.resolve() : tessStart()).then(() => { if (TESS.mode === "paddle" && typeof pdTessWorker === "function") pdTessWorker().catch(() => {}); }); } catch(e){}
   let stream = null, timer = 0, busy = false, paused = false, steady = 0, lastBox = null, rot = 0, miss = 0, raf = 0;
   const say = (state, big, small) => { frame.classList.toggle("good", state === "good"); frame.classList.toggle("bad", state === "bad");
     guide.className = "gcguide " + state; guide.innerHTML = `<b>${big}</b>${small ? `<small>${small}</small>` : ""}`; };
-  const stop = () => { unshape(); clearInterval(timer); cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; ov.remove(); };
+  let closed = false;
+  // the camera off (the photos are taken): the reading goes on behind the card
+  const camOff = () => { clearInterval(timer); cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; try { v.srcObject = null; } catch(e){} };
+  const stop = () => { closed = true; unshape(); camOff(); ov.remove(); };
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 420); })
     .catch(e => say("bad", "Couldn't open the camera", `${esc(e && e.name || "blocked")} — allow camera access for this site, or use "From gallery".`));
-  const grab = max => {
-    if (!v.videoWidth) return null;
+  // the part of the video under the guide box, and a margin around it (PADF of its size on each side, as far as the video
+  // goes): the window doesn't have to sit exactly in the outline
+  const PADF = ci ? 0 : 0.1;
+  const area = () => {
     const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect();
     const k = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * k) / 2, oy = (vr.height - v.videoHeight * k) / 2;
-    const sx = Math.max(0, (fr.left - vr.left - ox) / k), sy = Math.max(0, (fr.top - vr.top - oy) / k), sw = Math.min(v.videoWidth - sx, fr.width / k), sh = Math.min(v.videoHeight - sy, fr.height / k);
-    const g = shrinkCanvas(v, sx, sy, sw, sh, max); return !ci && !rot ? camMask(g, "stat") : g;
+    const fx = (fr.left - vr.left - ox) / k, fy = (fr.top - vr.top - oy) / k, fw = fr.width / k, fh = fr.height / k;
+    const sx = Math.max(0, fx - fw * PADF), sy = Math.max(0, fy - fh * PADF), ex = Math.min(v.videoWidth, fx + fw * (1 + PADF)), ey = Math.min(v.videoHeight, fy + fh * (1 + PADF));
+    return {sx, sy, sw:ex - sx, sh:ey - sy, pad:[Math.max(0, fx - sx), Math.max(0, fy - sy), Math.max(0, ex - fx - fw), Math.max(0, ey - fy - fh)]};
+  };
+  if (window.__camTest) window.__camTest = {grab: m => grab(m), detect: c => detect(c)};   // test hook
+  const masked = (g, a, kk) => !ci && !rot ? camMask(g, "stat", a.pad.map(q => q * g.width / (a.sw * kk))) : g;
+  const grab = max => {
+    if (!v.videoWidth) return null;
+    const a = area(), g = shrinkCanvas(v, a.sx, a.sy, a.sw, a.sh, max); g.__pad = a.pad.map(q => q * g.width / a.sw); return masked(g, a, 1);
   };
   // the sharpest picture we can get: a real photo at full resolution where the browser allows it, else the video frame
   const sharp = async () => {
@@ -1083,9 +1111,7 @@ function statCam(kind){
         const bm = await createImageBitmap(await new ImageCapture(tr).takePhoto());
         const va = v.videoWidth / v.videoHeight, pa = bm.width / bm.height;
         const cw = pa > va ? bm.height * va : bm.width, ch = pa > va ? bm.height : bm.width / va, cx = (bm.width - cw) / 2, cy = (bm.height - ch) / 2, k = cw / v.videoWidth;
-        const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect(), kk = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * kk) / 2, oy = (vr.height - v.videoHeight * kk) / 2;
-        const sx = Math.max(0, (fr.left - vr.left - ox) / kk), sy = Math.max(0, (fr.top - vr.top - oy) / kk), sw = Math.min(v.videoWidth - sx, fr.width / kk), sh = Math.min(v.videoHeight - sy, fr.height / kk);
-        const ph = shrinkCanvas(bm, cx + sx * k, cy + sy * k, sw * k, sh * k, 2400); if (!ci && !rot) camMask(ph, "stat");
+        const a = area(), ph = masked(shrinkCanvas(bm, cx + a.sx * k, cy + a.sy * k, a.sw * k, a.sh * k, 2400), a, k);
         if (detect(shrinkCanvas(turnCanvas(ph, rot), 0, 0, (rot % 180 ? ph.height : ph.width), (rot % 180 ? ph.width : ph.height), 720)).good) return ph;
       }
     } catch(e){}
@@ -1116,10 +1142,10 @@ function statCam(kind){
   raf = requestAnimationFrame(draw);
   // label boxes (on the straightened, quarter-turned picture) back onto the camera view
   const toView = (w, small, turnedW, turnedH) => {
-    const fr = frame.getBoundingClientRect(), k = fr.width / small.width, a = (w.ang || 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), cr = w.canvas;
+    const pd = small.__pad || [0, 0, 0, 0], fr = frame.getBoundingClientRect(), k = fr.width / Math.max(1, small.width - pd[0] - pd[2]), a = (w.ang || 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), cr = w.canvas;
     const r = -rot * Math.PI / 180, cr2 = Math.cos(r), sr2 = Math.sin(r);
     const back = (px, py) => { let X = px - cr.width / 2, Y = py - cr.height / 2; let x1 = X * cs - Y * sn + turnedW / 2, y1 = X * sn + Y * cs + turnedH / 2;   // undo the straightening
-      X = x1 - turnedW / 2; Y = y1 - turnedH / 2; return [(X * cr2 - Y * sr2 + small.width / 2) * k, (X * sr2 + Y * cr2 + small.height / 2) * k]; };   // undo the quarter turn
+      X = x1 - turnedW / 2; Y = y1 - turnedH / 2; return [(X * cr2 - Y * sr2 + small.width / 2 - pd[0]) * k, (X * sr2 + Y * cr2 + small.height / 2 - pd[1]) * k]; };   // undo the quarter turn
     const cells = (w.cells || []).map(([kk, x0, y0, x1, y1]) => [kk, back(x0, y0), back(x1, y0), back(x1, y1), back(x0, y1)]);
     if (w.box || w.ol){ const b = w.box || w.ol; cells.unshift([9, back(b.x, b.y), back(b.x + b.w, b.y), back(b.x + b.w, b.y + b.h), back(b.x, b.y + b.h)]); }   // the window's outline
     return cells;
@@ -1130,8 +1156,8 @@ function statCam(kind){
       const small = grab(720); if (!small) return;
       const turned = turnCanvas(small, rot), w = detect(turned);
       target = w.cells && w.cells.length ? toView(w, small, turned.width, turned.height) : [];
-      const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.7);   // the stat window should fill its outline
-      const still = w.good && !far && lastBox && Math.abs(w.box.x - lastBox.x) < turned.width * 0.04 && Math.abs(w.box.y - lastBox.y) < turned.height * 0.04 && Math.abs(w.box.w - lastBox.w) < turned.width * 0.05;
+      const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.45);   // big enough to read; it doesn't have to fill the outline   // the stat window should fill its outline
+      const still = w.good && !far && lastBox && Math.abs(w.box.x - lastBox.x) < turned.width * 0.08 && Math.abs(w.box.y - lastBox.y) < turned.height * 0.08 && Math.abs(w.box.w - lastBox.w) < turned.width * 0.08;
       lastBox = w.good && !far ? w.box : null; steady = still ? steady + 1 : 0;
       if (w.good || w.near) miss = 0; else if (++miss >= 2){ miss = 0; rot = [0, 90, 270, 180][([0, 90, 270, 180].indexOf(rot) + 1) % 4]; }   // nothing: maybe the phone is sideways / upside down
       if (w.good && !far) say("good", steady ? "Hold still…" : "Found it — hold still", rot ? `Your phone is ${rot === 180 ? "upside down" : "sideways"} — that's fine, I turn the picture.` : "");
@@ -1161,32 +1187,13 @@ function statCam(kind){
     card.innerHTML = `<div class="scrwin">${col("pink", FIELDS.pink)}${col("kh", FIELDS.kh)}</div><div class="scrdet">${col("blue", FIELDS.blue)}</div>`;
     frame.appendChild(card); frame.classList.add("reading");
     const votes = {}, sure = {}, keys = [...FIELDS.pink, ...FIELDS.kh, ...FIELDS.blue].map(f => f[0]);
-    const pics = [];
+    const pics = [], nameReads = [], nSure = () => keys.filter(k => sure[k]).length;
+    const fill = (k, val) => { const cell = card.querySelector(`[data-f="${k}"] .scrval`); if (cell){ cell.textContent = show(k, val); cell.parentElement.classList.add("ok"); } };
     const vote = (k, val, cmp) => { const key = JSON.stringify(cmp); const t = votes[k] = votes[k] || {}; t[key] = t[key] || {n:0, val}; t[key].n++;
-      if (!sure[k] && t[key].n >= 2){ sure[k] = t[key].val; const cell = card.querySelector(`[data-f="${k}"] .scrval`); if (cell){ cell.textContent = show(k, t[key].val); cell.parentElement.classList.add("ok"); } } };
-    // keeps taking photos until every stat and the name are sure (the job too when it can; your stats tell the class anyway).
-    // After a few photos a button lets you go on with what's sure and type the rest yourself.
-    const need = keys.filter(k => k !== "job"), nameReads = [];
-    let useNow = false, shot = 0;
-    const top = ov.querySelector(".gctop"); top.insertAdjacentHTML("beforeend", `<button type="button" class="btn small scuse" data-sc="use" hidden>Use what's sure ›</button>`);
-    const useBtn = top.querySelector(".scuse"); useBtn.onclick = () => { useNow = true; };
-    while (stream && !useNow){
-      const left = need.filter(k => !sure[k]).length; if (!left) break;
-      if (shot >= 4) useBtn.hidden = false;
-      const full = await sharp(); if (!full || !stream || useNow) continue;
-      const turned = turnCanvas(full, rot); let w = null; try { w = detect(turned); } catch(e){}
-      if (!w || !w.good){ say("bad", "Keep the whole window in the box", `${keys.length - keys.filter(k => !sure[k]).length} of ${keys.length} values sure`); await new Promise(ok => setTimeout(ok, 350)); continue; }
-      shot++;
-      say("good", `📸 Photo ${shot} — hold still`, `${keys.length - keys.filter(k => !sure[k]).length} of ${keys.length} values sure`);
-      const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
-      const pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0});
-      let pv = null; try { pv = await photoStat(pic); } catch(e){}
-      if (!pv) continue; pics.push({pv, pic, n:Object.keys(pv.values).length}); if (pics.length > 6) pics.splice(pics.findIndex(q => q.n === Math.min(...pics.map(z => z.n))), 1);
-      const v = pv.values;
+      if (!sure[k] && t[key].n >= 2){ sure[k] = t[key].val; fill(k, t[key].val); } };
+    const count = pv => { const v = pv.values;
       for (const k of keys){
-        // the name: read in every photo, then letter by letter the most common one over (at least) three photos
-        if (k === "name"){ if (pv.name && pv.name.length >= 3){ nameReads.push(pv.name);
-            if (nameReads.length >= 3){ const nm = voteName(nameReads); sure.name = {name:nm}; const cell = card.querySelector('[data-f="name"] .scrval'); if (cell){ cell.textContent = nm; cell.parentElement.classList.add("ok"); } } } continue; }
+        if (k === "name"){ if (pv.name && pv.name.length >= 3) nameReads.push(pv.name); continue; }
         if (k === "job"){ if (pv.job) vote(k, {job:pv.job}, pv.job); continue; }
         const ps = parts(k), needQ = k === "exp" || ["str","dex","int","luk"].includes(k) ? [ps[0]] : ps;
         if (needQ.some(q => v[q] === undefined)) continue;
@@ -1194,25 +1201,57 @@ function statCam(kind){
         if (ps.some(q => v[q] !== undefined && RANGE[q] && (v[q] < RANGE[q][0] || v[q] > RANGE[q][1]))) continue;   // impossible numbers don't vote
         if ((k === "hp" || k === "mp") && v[ps[0]] > v[ps[1]]) continue;
         const val = {}; ps.forEach(q => { if (v[q] !== undefined) val[q] = v[q]; }); vote(k, val, ps.map(q => v[q]));
-      }
+      } };
+    // 1) three sharp photos while you hold the phone on the window (a blurry one is taken again); each is read as soon as
+    //    it's taken, one after the other, while the next photo is being made
+    const N = 3, shots = []; let tries = 0, queue = Promise.resolve();
+    const status = () => `${nSure()} of ${keys.length} values sure`;
+    const readPic = pic => { queue = queue.then(async () => { if (closed) return; let pv = null; try { pv = await photoStat(pic, {fast:true}); } catch(e){}
+      if (pv){ pics.push({pv, pic, n:Object.keys(pv.values).length}); count(pv); }
+      if (!stream && !closed) say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, status()); }); };
+    say("good", "📸 Hold still — taking 3 photos", "");
+    while (stream && shots.length < N && tries < 14){
+      tries++;
+      const full = await sharp(); if (!full || !stream) break;
+      const turned = turnCanvas(full, rot); let w = null; try { w = detect(turned); } catch(e){}
+      if (!w || !w.good){ say("bad", "Keep the whole window in the box", `${shots.length} of ${N} photos`); await new Promise(ok => setTimeout(ok, 250)); continue; }
+      const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
+      const pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
+      if (shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", `${shots.length} of ${N} photos`); continue; }   // much softer than the best one: again
+      shots.push({pic, sh}); readPic(pic); try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
+      frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
+      say("good", `📸 ${shots.length} of ${N}`, shots.length < N ? "Hold still" : "");
     }
-    useBtn.remove();
+    if (closed) return;
+    if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't get a sharp photo", "Hold the phone still on the window."); return; }
+    // 2) camera off: only the reading is left
+    camOff(); ov.classList.add("camoff");
+    say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, "You can put your phone down.");
+    await queue; if (closed) return;
+    // 3) what didn't agree yet: the clearest photo read once more, the careful (slower) way; it votes like a photo
+    const need = keys.filter(k => k !== "job");
+    if (need.some(k => k !== "name" && !sure[k]) && pics.length){
+      say("good", "Checking the last values…", status());
+      const best = pics.slice().sort((a, b) => b.n - a.n)[0]; let pv = null; try { pv = await photoStat(best.pic); } catch(e){}
+      if (pv && !closed) count(pv);
+    }
+    if (closed) return;
+    if (nameReads.length){ const nm = voteName(nameReads); sure.name = {name:nm}; fill("name", {name:nm}); }
     window.__statPics = pics.map(q => q.pic);   // for "↻ read again" on the name
     // test site: everything this scan saw, for the 🐞 button in the next step
     window.__scanDebug = {source:"camera", photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt})), nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))};
-    if (!stream) return;
     // only what's sure is filled in: the rest stays empty for you to type (a single read of a photo is too often wrong)
     const out = {values:{}, name:"", job:null, txt:{}, ang:0};
     for (const k of keys){ const val = sure[k];
       if (!val) continue; if (k === "name"){ out.name = val.name; out.nameSure = nameReads.length >= 3 && nameReads.filter(x => x === val.name).length >= 2; } else if (k === "job") out.job = val.job; else Object.assign(out.values, val); }
     const best = pics.sort((a, b) => b.n - a.n)[0];
     if (best){ out.canvas = best.pv.canvas || best.pic; out.ang = best.pv.ang; }
-    const nSure = keys.filter(k => sure[k]).length;
-    say(nSure >= 4 ? "good" : "bad", nSure >= 4 ? `✓ ${nSure} of ${keys.length} values sure` : "Couldn't read the window", nSure >= 4 && nSure < keys.length ? "Fill in the rest in the next step." : "");
-    await new Promise(ok => setTimeout(ok, 700));
-    if (nSure < 4){ card.remove(); pics.length = 0; frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't read the window", "Come a bit closer and hold still."); return; }
+    const ns = nSure();
+    say(ns >= 4 ? "good" : "bad", ns >= 4 ? `✓ ${ns} of ${keys.length} values sure` : "Couldn't read the window", ns >= 4 && ns < keys.length ? "Fill in the rest in the next step." : "");
+    await new Promise(ok => setTimeout(ok, 700)); if (closed) return;
+    if (ns < 4){ stop(); statCam(kind); toast("Couldn't read the window — come a bit closer and hold still"); return; }
     stop(); statFromPhoto(out, best ? best.pic : null, null);
-    const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· ${pics.length} photos, ${nSure} of ${keys.length} values sure</span>`);
+    const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· ${pics.length} photos, ${ns} of ${keys.length} values sure</span>`);
   }
   ov.addEventListener("click", e => { const b = e.target.closest("[data-sc]"); if (b && b.dataset.sc === "close") stop(); });
 }

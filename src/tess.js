@@ -59,9 +59,11 @@ async function tessText(c, {scale = 3, invert = true, psm = 6, wl = ""} = {}){
   scale = scale / (c.__u || 1);   // the picture was already blown up
   scale = Math.min(scale, Math.sqrt(1.6e6 / Math.max(1, c.width * c.height)));   // keep it quick: at most ~1.6 MP
   const u = tessPrep(c, scale, invert);
-  const png = new Uint8Array(await (await new Promise(ok => u.toBlob(ok, "image/png"))).arrayBuffer());
+  // PNG bytes right away (toDataURL): canvas.toBlob waits for the browser to be idle, which can cost a second per cell
+  const png = (() => { const b = atob(u.toDataURL("image/png").split(",")[1]), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; })();
+  const t0 = performance.now();
   const r = await Promise.race([tessCall({png, psm, wl}), new Promise((_, no) => setTimeout(() => no(new Error("slow")), TESS.mode === "paddle" ? 20000 : 6000))]);
-  if (window.__tessLog) window.__tessLog.push({png, psm, wl, text: r.text || ""});   // test hook: what was read, and from which picture
+  if (window.__tessLog) window.__tessLog.push({png, psm, wl, text: r.text || "", cell: TESS.cellK, ms: Math.round(performance.now() - t0)});   // test hook: what was read, and from which picture
   return r.text || "";
 }
 /* fuzzy text matching */
@@ -472,7 +474,7 @@ function photoBoxCut(c, r){ const o = document.createElement("canvas"); o.width 
 /* is a whole stat window in this camera frame? all three label columns found clearly (pink, khaki, blue) and not cut off at an edge */
 function photoWindow(c){
   const L = photoCells(c), q = L.q || {};
-  const good = q.b > 0.3 && q.k > 0.45 && q.p > 0.45 && q.b + q.k + q.p > 1.55 && L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
+  const good = q.b > 0.3 && q.k > 0.2 && q.p > 0.45 && q.b + q.k + q.p > 1.55 && L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
   const box = good ? photoBox(L) : null, cv = L.canvas || c;
   const edge = good && (Math.min(...L.blue.map(b => b.y0)) < 2 || Math.max(...L.kh.map(b => b.y1), ...L.blue.map(b => b.y1)) > cv.height - 3 || Math.min(...L.pink.map(b => b.x0)) < 2);
   // for the camera's debug view: the value field right of every label (kind 4) and the window's outline, also while
@@ -489,6 +491,14 @@ function voteName(reads){
   let out = "";
   for (let i = 0; i < len; i++){ const c = {}; same.forEach(r => c[r[i]] = (c[r[i]] || 0) + 1); out += Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
   return out;
+}
+/* Gaussian blur of a brightness array in place (rows, then columns; the edges repeat) */
+function gaussLum(g, w, h, sig){
+  const r = Math.max(1, Math.ceil(sig * 2.5)), k = new Float32Array(2 * r + 1); let ks = 0;
+  for (let i = -r; i <= r; i++){ k[i + r] = Math.exp(-(i * i) / (2 * sig * sig)); ks += k[i + r]; } for (let i = 0; i < k.length; i++) k[i] /= ks;
+  const t = new Float32Array(Math.max(w, h));
+  for (let y = 0; y < h; y++){ const o = y * w; for (let x = 0; x < w; x++){ let v = 0; for (let i = -r; i <= r; i++) v += k[i + r] * g[o + Math.min(w - 1, Math.max(0, x + i))]; t[x] = v; } for (let x = 0; x < w; x++) g[o + x] = t[x]; }
+  for (let x = 0; x < w; x++){ for (let y = 0; y < h; y++){ let v = 0; for (let i = -r; i <= r; i++) v += k[i + r] * g[Math.min(h - 1, Math.max(0, y + i)) * w + x]; t[y] = v; } for (let y = 0; y < h; y++) g[y * w + x] = t[y]; }
 }
 async function photoStat(c, opt){
   opt = opt || {};
@@ -527,11 +537,15 @@ async function photoStat(c, opt){
     // soften first: a photo of a screen has a fine dot pattern (the screen's pixels) that would turn into noise
     const bl = document.createElement("canvas"); bl.width = w; bl.height = hh; const bx = bl.getContext("2d", {willReadFrequently:true});
     const bp0 = blurPx !== undefined ? blurPx : k === "name" || k === "job" ? 1 : L.ang ? 1 : Math.max(1, Math.round(h / 28));   // a turned photo is already a bit soft
-    bx.imageSmoothingQuality = "high"; bx.filter = `blur(${U > 1 ? Math.round(bp0 * U * 0.6 * 10) / 10 : U < 1 ? Math.max(0.6, Math.round(bp0 * U * 10) / 10) : bp0}px)`; bx.drawImage(c, xs, yy0, w0, hh0, 0, 0, w, hh);
+    // (the softening is done here on the numbers, not with a canvas blur filter: that one is sometimes very slow on phones)
+    const sig = U > 1 ? Math.round(bp0 * U * 0.6 * 10) / 10 : U < 1 ? Math.max(0.6, Math.round(bp0 * U * 10) / 10) : bp0;
+    bx.imageSmoothingQuality = "high"; bx.drawImage(c, xs, yy0, w0, hh0, 0, 0, w, hh);
     const id = bx.getImageData(0, 0, w, hh), dd = id.data;
     // Otsu threshold on brightness: text is the darker part
     const hist = new Array(256).fill(0), lum = new Uint8Array(w * hh);
-    for (let i = 0, p = 0; p < w * hh; p++, i += 4){ const l = (0.3 * dd[i] + 0.59 * dd[i + 1] + 0.11 * dd[i + 2]) | 0; lum[p] = l; hist[l]++; }
+    { const g = new Float32Array(w * hh); for (let i = 0, p = 0; p < w * hh; p++, i += 4) g[p] = 0.3 * dd[i] + 0.59 * dd[i + 1] + 0.11 * dd[i + 2];
+      if (sig > 0.05) gaussLum(g, w, hh, sig);
+      for (let p = 0; p < w * hh; p++){ const l = Math.max(0, Math.min(255, g[p])) | 0; lum[p] = l; hist[l]++; } }
     let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
     let sB = 0, wB = 0, best = 0, th = 128; for (let t = 0; t < 256; t++){ wB += hist[t]; if (!wB) continue; const wF = w * hh - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best){ best = v; th = t; } }
     const o = document.createElement("canvas"), pad = 12; o.width = w + pad * 2; o.height = hh + pad * 2;
@@ -545,12 +559,13 @@ async function photoStat(c, opt){
   const sc = Math.max(0.6, Math.min(3, 52 / Math.max(10, L.pitch * 0.83)));
   for (const [k, b] of Object.entries(cells)){
     if (opt.only && k !== opt.only) continue;   // e.g. only the name again (the ↻ button)
+    TESS.cellK = k;   // test hook: which cell the next reads belong to
     try {
       if (k === "job") txt.job = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:6, wl:"ABCDEFGHIJKLMNOPQRSTUVWXYZ/- "})) || "").trim();
       else if (k === "name"){
         // names are the hardest (small letters like j/i/l blur together): read it several ways and let them vote per letter
         const NWL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", reads = [];
-        for (const [bp, ta, s2] of [[1, 0, 1], [0, 0, 1], [2, 0, 1], [1, -15, 1], [1, 15, 1], [1, 0, 1.4], [0, -10, 0.8]]){
+        for (const [bp, ta, s2] of opt.fast ? [[1, 0, 1], [0, 0, 1], [1, 0, 1.4]] : [[1, 0, 1], [0, 0, 1], [2, 0, 1], [1, -15, 1], [1, 15, 1], [1, 0, 1.4], [0, -10, 0.8]]){
           try { const t = ((await tessText(cut(b, k, bp, ta), {scale:sc * s2, invert:false, psm:7, wl:NWL})) || "").replace(/[^A-Za-z0-9]/g, ""); if (t.length >= 2) reads.push(t); } catch(e){}
         }
         txt.nameReads = reads; txt.name = voteName(reads);
@@ -575,13 +590,13 @@ async function photoStat(c, opt){
               const n = {}; reads.forEach(r => { if (r.o[k] !== undefined) n[r.o[k]] = (n[r.o[k]] || 0) + 1; });
               const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; if (top && top[1] >= 2) pick = reads.find(r => r.o[k] === +top[0]); }
           }
-        } else if (!four){
+        } else if (!four && !(opt.fast && Object.keys(r0.o).length && r0.t.replace(/\D/g, "").length > 2)){
           // a dropped digit ("21" read as "2"): a read without softening that only adds digits at the end wins
           const dg = r => r.t.replace(/\D/g, ""), d0 = dg(r0);
           const alts = [await rd(0, 0)];
           if (d0.length <= 2) alts.push(await rd(undefined, 0, 7, 1.7), await rd(undefined, 0, 13, 1.3));   // short numbers: a narrow 1 or 7 gets dropped easily
           // a close-up photo: also read it shrunk (the screen's dots melt away); a clean read there replaces a short one
-          if (b.y1 - b.y0 > 48) for (const [bp, ta] of [[undefined, 0], [0, -30], [1, -45]]){ const rs = await rd(bp, ta, 7, 1, true); const ds = dg(rs);
+          if (b.y1 - b.y0 > 48 && !opt.fast) for (const [bp, ta] of [[undefined, 0], [0, -30], [1, -45]]){ const rs = await rd(bp, ta, 7, 1, true); const ds = dg(rs);
             if (Object.keys(rs.o).length && ds.length >= d0.length && ds !== d0 && !/[^0-9%\-\s()+\/]/.test(rs.t) && !/\/$|-$/.test(rs.t.trim())){ alts.push(rs, rs); break; } }
           // a read that only adds digits at the end (or anything when the first read had none) wins; more agreeing reads first
           const cands = alts.filter(r => Object.keys(r.o).length && (!Object.keys(r0.o).length || (dg(r).length === d0.length + 1 && dg(r).startsWith(d0))));
@@ -596,7 +611,7 @@ async function photoStat(c, opt){
   if (L.kh2 && !opt.only){
     const good = o => ["str","dex","int","luk"].filter(k => o[k] !== undefined && o[k+"Base"] !== undefined && o[k+"Base"] + o[k+"Bonus"] === o[k]).length;
     const alt = {};
-    for (const [i, k] of ["str","dex","int","luk"].entries()){ try { statCellVals(k, ((await tessText(cut(L.kh2[i], k), {scale:sc, invert:false, psm:7, wl:NUMWL})) || "").trim(), alt); } catch(e){} }
+    if (!opt.fast || good(out) < 4) for (const [i, k] of ["str","dex","int","luk"].entries()){ TESS.cellK = k; try { statCellVals(k, ((await tessText(cut(L.kh2[i], k), {scale:sc, invert:false, psm:7, wl:NUMWL})) || "").trim(), alt); } catch(e){} }
     if (good(alt) > good(out)) for (const k of ["str","dex","int","luk"]){ for (const q of [k, k+"Base", k+"Bonus"]) { if (alt[q] !== undefined) out[q] = alt[q]; else delete out[q]; } }
   }
   // sanity: str/dex/int/luk must equal base + bonus when both were read
@@ -614,4 +629,4 @@ async function photoStat(c, opt){
   for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
   return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:L.ang ? photoBoxCut(c, photoBox(L)) : null, ang:L.ang};
 }
-window.__tess = {region: c => tipRegion(c), win: c => photoWindow(c), tip: c => photoTip(c), photo: c => photoStat(c), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
+window.__tess = {region: c => tipRegion(c), win: c => photoWindow(c), tip: c => photoTip(c), photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};

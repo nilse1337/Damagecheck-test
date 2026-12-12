@@ -3293,6 +3293,9 @@ function scanDebugBtn(){
   const s = $("impStatus"); if (!s || s.querySelector("[data-scandbg]")) return;
   s.insertAdjacentHTML("beforeend", ` <button type="button" class="btn small" data-scandbg>🐞 Debug</button>`);
 }
+/* where "Send to Claude" posts a scan report: a small relay (Cloudflare Worker, src/relay/) that saves it in a private GitHub
+   repo with its own key, so no key is in this page. Empty: the report goes by mail instead */
+const DBG_RELAY = "";
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-scandbg]"); if (!b || !window.__scanDebug) return;
   const D = window.__scanDebug, form = {};
@@ -3307,7 +3310,8 @@ document.addEventListener("click", e => {
   ov.innerHTML = `<div class="panel" style="max-width:min(96vw,720px);max-height:92vh;overflow:auto"><h3 style="margin:0 0 8px">🐞 Scan debug</h3>
     <p class="note" style="margin:0 0 10px">Save the photo(s) and the data and send them in: the reader learns from them. The fields hold what you see in the form now (fix them first, then they're the right answers).</p>
     <div class="sdpics" style="display:flex;gap:8px;flex-wrap:wrap"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" class="btn go" data-sd="all">⬇ Save photos + data</button><button type="button" class="btn" data-sd="copy">📋 Copy data</button><button type="button" class="btn" data-sd="close">Close</button></div>
+    ${DBG_RELAY ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><button type="button" class="btn go" data-sd="send" ${D.sent ? "disabled" : ""}>${D.sent ? "✓ Sent to Claude" : "✓ Send to Claude"}</button><span class="note sdsend"></span></div>` : ""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" class="btn${DBG_RELAY ? "" : " go"}" data-sd="all">⬇ Save photos + data</button><button type="button" class="btn" data-sd="copy">📋 Copy data</button><button type="button" class="btn" data-sd="close">Close</button></div>
     <pre style="white-space:pre-wrap;font-size:11px;max-height:40vh;overflow:auto;background:rgba(0,0,0,.3);padding:8px;border-radius:8px"></pre></div>`;
   ov.querySelector("pre").textContent = json;
   const box = ov.querySelector(".sdpics"), urls = D.photos.map(p => { try { return p.pic.toDataURL("image/jpeg", 0.92); } catch(x){ return ""; } });
@@ -3315,12 +3319,17 @@ document.addEventListener("click", e => {
   ov.addEventListener("click", ev => { const a = ev.target.closest("[data-sd]"); if (!a && ev.target !== ov) return; const k = a ? a.dataset.sd : "close";
     if (k === "close"){ ov.remove(); return; }
     if (k === "copy"){ try { navigator.clipboard.writeText(json); toast("📋 Data copied"); } catch(x){} return; }
+    if (k === "send"){ if (D.sent || a.disabled) return; a.disabled = true; const st = ov.querySelector(".sdsend"); st.textContent = "Sending…";
+      fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:urls.map(u => u.split(",")[1] || "").filter(Boolean)})})
+        .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok || !j.ok) throw new Error(j.error || r.status); D.sent = true; a.textContent = "✓ Sent to Claude"; st.textContent = "Thanks — the scanner learns from it."; }))
+        .catch(x => { a.disabled = false; st.textContent = "Couldn't send (" + (x && x.message || "error") + ") — try again, or save the photos below."; });
+      return; }
     if (k === "all"){ urls.forEach((u, i) => u && setTimeout(() => dl(u, `scan-${stamp}-photo-${i + 1}.jpg`), i * 400));
       setTimeout(() => dl(URL.createObjectURL(new Blob([json], {type:"application/json"})), `scan-${stamp}-data.json`), urls.length * 400); } });
   document.body.appendChild(ov);
   // and mail it straight away (like the scanner feedback): the site's contact form, once per scan, at most 20 a day.
   // Web3Forms' free plan takes no attachments, so the photos ride along as small JPEGs written out as text (data URLs)
-  if (!D.mailed){
+  if (!D.mailed && !DBG_RELAY){
     const st = document.createElement("p"); st.className = "note"; st.style.margin = "0 0 8px"; st.textContent = "📧 Sending…"; ov.querySelector(".sdpics").before(st);
     const small = D.photos.map(p => { try { const k = Math.min(1, 640 / Math.max(p.pic.width, p.pic.height)), c = document.createElement("canvas"); c.width = Math.round(p.pic.width * k); c.height = Math.round(p.pic.height * k);
       const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(p.pic, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.72); } catch(x){ return ""; } });
@@ -3991,6 +4000,8 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 #impLive .mpcam small{font-weight:500;font-size:11.5px;opacity:.85}
 .gcam{position:fixed;inset:0;z-index:2147483000;background:#000;color:#fff;overflow:hidden}
 .gcam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gcam.camoff video{display:none}.gcam.camoff .gchint{display:none}.gcam.camoff .scread .scrwin,.gcam.camoff .scread .scrdet{background:rgba(236,232,224,.96)}
+.gcframe.snap{box-shadow:0 0 0 9999px rgba(255,255,255,.35)!important}
 .gcframe{position:absolute;left:5%;right:5%;top:122px;bottom:252px;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:border-color .2s}
 .gcframe>span{position:absolute;top:-28px;left:0;right:0;text-align:center;font:700 13px system-ui;text-shadow:0 1px 3px #000}
 .gcframe.hit{border-color:#22c55e;box-shadow:0 0 0 9999px rgba(0,0,0,.45),0 0 24px #22c55e}

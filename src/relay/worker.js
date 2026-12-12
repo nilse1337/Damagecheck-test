@@ -1,0 +1,55 @@
+// Damage Check scan-debug relay (Cloudflare Worker).
+// The test site's "Send to Claude" button POSTs {data, photos:[base64 JPEG]} here. The Worker saves it as one commit in a
+// private GitHub repo (reports/<time>-<id>/data.json + photo-N.jpg) and then starts Claude's scheduled task, which only runs
+// when a report comes in. Keys live only in the Worker's secrets, never in the page or a repo:
+//   GH_TOKEN    fine-grained GitHub token: only the debug repo, "Contents: read and write"
+//   REPO        e.g. nilse1337/damagecheck-debug           (plain variable)
+//   FIRE_URL    the scheduled task's API "Fire URL"          (plain variable, optional)
+//   FIRE_TOKEN  that task's API token                        (secret, optional)
+const ORIGINS = [/^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+const MAX_BODY = 8e6, MAX_PHOTOS = 8, MAX_PHOTO = 2.5e6;
+
+export default {
+  async fetch(req, env, ctx) {
+    const origin = req.headers.get("Origin") || "", allowed = ORIGINS.some(r => r.test(origin));
+    const cors = {"Access-Control-Allow-Origin": allowed ? origin : "https://nilse1337.github.io", "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin"};
+    const out = (obj, status = 200) => new Response(JSON.stringify(obj), {status, headers: {...cors, "Content-Type": "application/json"}});
+    if (req.method === "OPTIONS") return new Response(null, {status: 204, headers: cors});
+    if (req.method !== "POST" || !allowed) return out({ok: false, error: "not allowed"}, 403);
+    if (+(req.headers.get("Content-Length") || 0) > MAX_BODY) return out({ok: false, error: "too big"}, 413);
+    let body; try { const t = await req.text(); if (t.length > MAX_BODY) return out({ok: false, error: "too big"}, 413); body = JSON.parse(t); } catch (e) { return out({ok: false, error: "bad json"}, 400); }
+    const data = body && body.data, photos = Array.isArray(body && body.photos) ? body.photos : [];
+    if (!data || typeof data !== "object" || Array.isArray(data)) return out({ok: false, error: "no data"}, 400);
+    if (photos.length > MAX_PHOTOS) return out({ok: false, error: "too many photos"}, 400);
+    // only JPEGs, as base64 (a JPEG starts with FF D8 FF = "/9j/")
+    if (photos.some(p => typeof p !== "string" || p.length > MAX_PHOTO || !p.startsWith("/9j/") || !/^[A-Za-z0-9+/]+=*$/.test(p))) return out({ok: false, error: "bad photo"}, 400);
+    if (!env.GH_TOKEN || !env.REPO) return out({ok: false, error: "relay not set up"}, 500);
+
+    const when = new Date().toISOString(), id = when.replace(/[:.]/g, "-").slice(0, 19) + "-" + crypto.randomUUID().slice(0, 6);
+    const dir = `reports/${id}`, name = String(data.form && data.form.name || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
+    const files = [{path: `${dir}/data.json`, content: JSON.stringify(Object.assign({received: when}, data), null, 1), encoding: "utf-8"},
+      ...photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.jpg`, content: p, encoding: "base64"}))];
+    try { await commit(env, files, `Scan debug ${name} ${when.slice(0, 16)} (${photos.length} photo${photos.length === 1 ? "" : "s"})`); }
+    catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
+    // wake Claude's scheduled task (it only runs when a report arrives)
+    if (env.FIRE_URL && env.FIRE_TOKEN) ctx.waitUntil(fetch(env.FIRE_URL, {method: "POST", headers: {"Authorization": `Bearer ${env.FIRE_TOKEN}`,
+      "anthropic-beta": "experimental-cc-routine-2026-04-01", "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
+      body: JSON.stringify({text: `New scan debug report in ${env.REPO}: ${dir}`})}).catch(() => {}));
+    return out({ok: true, id});
+  }
+};
+
+// all files in one commit on main, through the Git data API (blobs -> tree -> commit -> move the branch)
+async function commit(env, files, message) {
+  const api = (path, method = "GET", body) => fetch(`https://api.github.com/repos/${env.REPO}/${path}`, {method,
+    headers: {"Authorization": `Bearer ${env.GH_TOKEN}`, "Accept": "application/vnd.github+json", "User-Agent": "damagecheck-debug-relay", "X-GitHub-Api-Version": "2022-11-28"},
+    body: body ? JSON.stringify(body) : undefined}).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(`${r.status} ${j.message || ""}`); return j; });
+  const blobs = await Promise.all(files.map(f => api("git/blobs", "POST", {content: f.content, encoding: f.encoding})));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ref = await api("git/ref/heads/main"), head = await api(`git/commits/${ref.object.sha}`);
+    const tree = await api("git/trees", "POST", {base_tree: head.tree.sha, tree: files.map((f, i) => ({path: f.path, mode: "100644", type: "blob", sha: blobs[i].sha}))});
+    const c = await api("git/commits", "POST", {message, tree: tree.sha, parents: [ref.object.sha]});
+    try { await api("git/refs/heads/main", "PATCH", {sha: c.sha}); return; } catch (e) { if (!/^422/.test(e.message) || attempt === 2) throw e; }   // someone else moved main: again
+  }
+}
