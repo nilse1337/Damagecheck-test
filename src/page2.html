@@ -3557,36 +3557,81 @@ function impNewCharGear(){
 /* buffs and potions that were on while the window was scanned: they change MAGIC and ACCURACY in the window (a buff shows
    as "342 (+25)"). Picked here, they're taken off again, so the saved stats are your own — the buffs themselves are switched
    on under More stats & buffs. Only what the job can get; a buff the scan saw ("+25" on a mage) is picked already */
-let IMP_BUFFS = null;
+let IMP_BUFFS = null;   // {sel:Set of ids, med:Meditation level, ev:{magic, acc}, tab, open}
+// Meditation (F/P and I/L wizard, MeowDB): +5 Magic at level 1, one more per level, +25 at level 20
+const MED_MAGIC = lv => lv >= 20 ? 25 : lv + 4;
 function impBuffList(job){
-  const j = JOBS[job] || {}, cls = j.cls || "", tg = j.tags || [], out = [];
+  const j = JOBS[job] || {}, cls = j.cls || "", tg = j.tags || [], mage = cls === "magician", out = [];
   const fpil = tg.includes("F/P") || tg.includes("I/L") || tg.includes("F/P Mage") || tg.includes("I/L Mage"), il = tg.includes("I/L") || tg.includes("I/L Mage");
-  if (fpil) out.push({id:"meditation", name:"Meditation", icon:itIcon(il ? 2201001 : 2101001, "🧘", "skill"), magic:25});
-  if (cls === "magician" || !cls) POTIONS.filter(p => p[2] === "matk" || p[2] === "both").forEach(p => out.push({id:"pot_" + p[0], name:p[1], icon:itIcon(POT_ICON[p[0]], POT_EMO[p[0]] || "🧪", "item"), magic:p[3].matk || 0}));
-  const BUFF_FOR = {nimble:["thief"], focus:["bowman"], precise:["warrior"], mastery:["warrior","bowman","thief"]};
-  BUFFS.filter(([k]) => !BUFF_FOR[k] || !cls || BUFF_FOR[k].includes(cls)).forEach(([k, n, v]) => out.push({id:"buff_" + k, name:n, icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
-  POTIONS.filter(p => p[2] === "acc").forEach(p => out.push({id:"pot_" + p[0], name:p[1], icon:itIcon(POT_ICON[p[0]], POT_EMO[p[0]] || "🧪", "item"), acc:p[3].acc}));
+  // skills: the job's own, and Bless from a cleric in your party
+  if (fpil) out.push({id:"meditation", cat:"skill", name:"Meditation", icon:itIcon(il ? 2201001 : 2101001, "🧘", "skill"), magic:25});
+  const OWN = {nimble:["thief"], focus:["bowman"], precise:["warrior"], mastery:["warrior", "bowman", "thief"]};
+  BUFFS.filter(([k]) => k !== "glove" && (k === "bless" || (OWN[k] && OWN[k].includes(cls)))).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", name:n + (k === "bless" ? " (party)" : ""), icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
+  // potions: magic for a magician, accuracy for the others; "(event)" ones under event
+  POTIONS.filter(p => mage ? p[3].matk : p[2] === "acc").forEach(p => out.push({id:"pot_" + p[0], cat:/\(event\)/.test(p[1]) ? "event" : "potion", name:p[1].replace(/ \(event\)/, ""), icon:itIcon(POT_ICON[p[0]], POT_EMO[p[0]] || "🧪", "item"), magic:mage ? p[3].matk || 0 : 0, acc:mage ? 0 : p[3].acc || 0}));
+  out.push({id:"event", cat:"event", name:"Other event buff", icon:'<span class="itic">🎉</span>', custom:true});
   return out;
+}
+const impBuffAmt = (b, st) => b.id === "meditation" ? {magic:MED_MAGIC(st.med), acc:0} : b.custom ? {magic:st.ev.magic || 0, acc:st.ev.acc || 0} : {magic:b.magic || 0, acc:b.acc || 0};
+// what the window showed as buffed ("342 (+25)"): the likeliest buffs that add up to it, fewest first
+function impBuffGuess(list, mb, ab){
+  const st = {sel:new Set(), med:20, ev:{magic:0, acc:0}};
+  const fit = (want, key) => { if (!(want > 0)) return;
+    const its = list.filter(b => !b.custom && b.id !== "meditation" && b[key] > 0), med = key === "magic" && list.some(b => b.id === "meditation");
+    const tries = [];
+    if (med) for (let lv = 20; lv >= 1; lv--) if (MED_MAGIC(lv) === want) tries.push({ids:["meditation"], med:lv});
+    its.forEach(b => { if (b[key] === want) tries.push({ids:[b.id]}); });
+    if (med) its.forEach(b => { for (let lv = 20; lv >= 1; lv--) if (b[key] + MED_MAGIC(lv) === want) tries.push({ids:["meditation", b.id], med:lv}); });
+    its.forEach((b, i) => its.slice(i + 1).forEach(c => { if (b.cat !== c.cat && b[key] + c[key] === want) tries.push({ids:[b.id, c.id]}); }));
+    const t = tries[0];
+    if (t){ t.ids.forEach(id => st.sel.add(id)); if (t.med) st.med = t.med; }
+    else { st.sel.add("event"); st.ev[key] = want; }   // nothing known adds up: an event buff of that size, to be checked
+  };
+  fit(mb, "magic"); fit(ab, "acc");
+  return st;
 }
 function renderImpBuffs(){
   const box = $("impBuffs"); if (!box) return;
   const job = ($("impCls") || {}).value || "", list = impBuffList(job);
-  if (IMP_BUFFS === null){ IMP_BUFFS = new Set();   // first time after a scan: what the window itself showed as a buff
-    const mb = impLast && impLast.magicBuff;
-    if (mb > 0){ const pick = [[25, ["meditation"]], [10, ["pot_magicpot"]], [12, ["pot_sap"]], [30, ["pot_cranberry"]], [35, ["meditation", "pot_magicpot"]], [37, ["meditation", "pot_sap"]]].find(x => x[0] === mb);
-      if (pick) pick[1].filter(id => list.some(b => b.id === id)).forEach(id => IMP_BUFFS.add(id)); } }
-  const fx = b => [b.magic ? `+${b.magic} Magic` : "", b.acc ? `+${b.acc} ACC` : ""].filter(Boolean).join(" · ");
-  const seen = impLast && Object.keys(impLast).some(k => /Buff$/.test(k) && impLast[k]);
-  box.innerHTML = `<div class="impbufhead"><b>Buffs on while you scanned?</b> <span class="note">${seen ? "The window showed a buff — check it's the right one." : "Pick any that were on — they're taken off your stats."}</span></div>
-    <div class="impbuftiles">${list.map(b => `<button type="button" class="ittile ${IMP_BUFFS.has(b.id) ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${fx(b)}</small></span>${IMP_BUFFS.has(b.id) ? '<i class="itok">✓</i>' : ""}</button>`).join("")}</div>`;
+  const mb = impLast && impLast.magicBuff || 0, ab = impLast && impLast.accuracyBuff || 0, seen = mb > 0 || ab > 0;
+  if (IMP_BUFFS === null || IMP_BUFFS.job !== job){ const g = impBuffGuess(list, mb, ab); IMP_BUFFS = Object.assign(g, {job, tab:null, open:IMP_BUFFS ? IMP_BUFFS.open : seen}); }
+  const st = IMP_BUFFS;
+  // nothing buffed in the window: only a small bar, in case the scan missed one
+  if (!st.open){ box.innerHTML = `<button type="button" class="impbufbar" data-impbufopen="1">✨ Buffs active? <small>tap if a buff or potion was on while you scanned</small></button>`; return; }
+  const cats = [["skill", "Skill buff"], ["potion", "Potion buff"], ["event", "Event buff"]].filter(([c]) => list.some(b => b.cat === c));
+  const tab = st.tab || (cats.find(([c]) => list.some(b => b.cat === c && st.sel.has(b.id))) || cats[0])[0];
+  const fx = a => [a.magic ? `+${a.magic} Magic` : "", a.acc ? `+${a.acc} ACC` : ""].filter(Boolean).join(" · ");
+  const mage = (JOBS[job] || {}).cls === "magician";
+  const tot = list.filter(b => st.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, st); t.magic += a.magic; t.acc += a.acc; return t; }, {magic:0, acc:0});
+  const row = b => { const on = st.sel.has(b.id), a = impBuffAmt(b, st);
+    return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
+      ${b.id === "meditation" && on ? `<label class="impbufin">Level<input type="number" min="1" max="20" inputmode="numeric" data-impmed value="${st.med}"></label>` : ""}
+      ${b.custom && on ? `${mage ? `<label class="impbufin">+ Magic<input type="number" min="0" inputmode="numeric" data-impev="magic" value="${st.ev.magic || ""}"></label>` : ""}<label class="impbufin">+ ACC<input type="number" min="0" inputmode="numeric" data-impev="acc" value="${st.ev.acc || ""}"></label>` : ""}</div>`; };
+  box.innerHTML = `<div class="impbufbox"><div class="impbufhead"><b>${seen ? "Were these buffs active?" : "Buffs active?"}</b><span class="note">${seen ? `The window showed ${fx({magic:mb, acc:ab})} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
+    <div class="impbuftabs">${cats.map(([c, l]) => { const n = list.filter(b => b.cat === c && st.sel.has(b.id)).length; return `<button type="button" class="${c === tab ? "on" : ""}" data-impbuftab="${c}">${l}${n ? ` <i>${n}</i>` : ""}</button>`; }).join("")}</div>
+    <div class="impbuflist">${list.filter(b => b.cat === tab).map(row).join("")}</div>
+    <div class="impbufsum">${tot.magic || tot.acc ? `Taken off your stats: <b>${fx(tot)}</b>` : "No buffs picked — the stats stay as scanned."}${!seen ? ' <button type="button" class="linkbtn" data-impbufclose="1">Close</button>' : ""}</div></div>`;
 }
-document.addEventListener("click", e => { const b = e.target.closest("[data-impbuff]"); if (!b) return; const id = b.dataset.impbuff; if (IMP_BUFFS.has(id)) IMP_BUFFS.delete(id); else IMP_BUFFS.add(id); renderImpBuffs(); });
-document.addEventListener("change", e => { if (e.target.id === "impCls") renderImpBuffs(); });
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-impbufopen]")){ IMP_BUFFS.open = true; renderImpBuffs(); return; }
+  if (e.target.closest("[data-impbufclose]")){ IMP_BUFFS.open = false; IMP_BUFFS.sel.clear(); renderImpBuffs(); return; }
+  const t = e.target.closest("[data-impbuftab]"); if (t){ IMP_BUFFS.tab = t.dataset.impbuftab; renderImpBuffs(); return; }
+  const b = e.target.closest("[data-impbuff]"); if (!b) return; const id = b.dataset.impbuff, sel = IMP_BUFFS.sel;
+  if (sel.has(id)) sel.delete(id); else sel.add(id);
+  IMP_BUFFS.tab = (impBuffList(IMP_BUFFS.job).find(x => x.id === id) || {}).cat || IMP_BUFFS.tab; renderImpBuffs();
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "impCls") return renderImpBuffs();
+  if (!IMP_BUFFS) return;
+  if (e.target.matches("[data-impmed]")){ IMP_BUFFS.med = Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 20)); renderImpBuffs(); }
+  if (e.target.matches("[data-impev]")){ IMP_BUFFS.ev[e.target.dataset.impev] = Math.max(0, parseInt(e.target.value, 10) || 0); renderImpBuffs(); }
+});
+window.__buffs = {set: l => { impLast = l; IMP_BUFFS = null; renderImpBuffs(); }, st: () => IMP_BUFFS, take: (v, j) => (impBuffTake(v, j), v)};   // test hook
 function impBuffTake(v, job){
-  if (!IMP_BUFFS || !IMP_BUFFS.size) return;
-  const list = impBuffList(job).filter(b => IMP_BUFFS.has(b.id)), mg = list.reduce((t, b) => t + (b.magic || 0), 0), ac = list.reduce((t, b) => t + (b.acc || 0), 0);
-  if (mg && Number.isFinite(v.magic)) v.magic = Math.max(0, v.magic - mg);
-  if (ac && Number.isFinite(v.accuracy)) v.accuracy = Math.max(0, v.accuracy - ac);
+  if (!IMP_BUFFS || !IMP_BUFFS.sel.size) return;
+  const t = impBuffList(job).filter(b => IMP_BUFFS.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, IMP_BUFFS); t.magic += a.magic; t.acc += a.acc; return t; }, {magic:0, acc:0});
+  if (t.magic && Number.isFinite(v.magic)) v.magic = Math.max(0, v.magic - t.magic);
+  if (t.acc && Number.isFinite(v.accuracy)) v.accuracy = Math.max(0, v.accuracy - t.acc);
 }
 function applyImpFields(){
   try { impNewCharGear(); } catch(e){}
@@ -4125,7 +4170,10 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcaddc .gcaddhas{margin:-4px 0 10px;color:#fcd34d}.gcaddc .gcaddhas:empty{display:none}.gcaddb{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}.gcaddb .btn{min-height:44px;flex:1}
 .gcth .gcpic{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block}
 /* buffs on while the stat window was scanned */
-#impBuffs{margin-top:10px}.impbufhead{margin-bottom:6px}.impbuftiles{display:flex;flex-wrap:wrap;gap:6px}
+#impBuffs{margin-top:12px}.impbufbar{width:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;border:1px dashed var(--line2);background:transparent;color:var(--text);font:600 14px system-ui;cursor:pointer;text-align:left}.impbufbar small{font-weight:400;color:var(--muted)}
+.impbufbox{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;background:var(--panel)}.impbufhead{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.impbufhead b{font-size:15px}
+.impbuftabs{display:flex;gap:6px;margin-bottom:8px}.impbuftabs button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--text);font:600 13px system-ui;cursor:pointer}.impbuftabs button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}.impbuftabs i{font-style:normal;background:var(--good);color:#04220f;border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}
+.impbuflist{display:flex;flex-direction:column;gap:6px}.impbufrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.impbufrow .ittile{flex:1 1 200px}.impbufin{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted)}.impbufin input{width:70px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:var(--bg,#0b1020);color:var(--text);font:600 15px system-ui}.impbufsum{margin-top:8px;font-size:13px;color:var(--muted)}.impbufsum b{color:var(--text)}.linkbtn{background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;padding:0 4px}
 /* the camera was paused by the phone: a restart button in the middle */
 .gcpause{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
 .gcpause .btn{display:flex;flex-direction:column;gap:4px;padding:16px 22px;font-size:17px}.gcpause small{font-weight:500;opacity:.85}
