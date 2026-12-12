@@ -119,12 +119,15 @@ function parseTipText(text){
     // the item's name (above the REQ lines): "Blue Arten (+3)"
     if (!reqSeen){
       // "(+4)"; on a phone the thin "+" is often lost: "Emerald arrn(4)" — a bare "(4)" closing the name line counts too
-      const pm = line.match(/\(\s*[+#*t]\s*(\d{1,2})\s*\)?/) || line.match(/[A-Za-z]{2}\s*\(\s*(\d{1,2})\s*\)\s*$/); const nm = normTxt(line.replace(/\(.*$/, ""));
+      let pm = line.match(/\(\s*[+#*t]\s*(\d{1,2})\s*\)?/) || line.match(/[A-Za-z]{2}\s*\(\s*(\d{1,2})\s*\)\s*$/);
+      // both brackets lost and the 1 read as a letter: "BluelcarusCape+i" (+1)
+      if (!pm){ const q = line.match(/[A-Za-z]{3}\s*\+\s*(\d{1,2}|[il|!])\s*$/); if (q) pm = [q[0], /^\d/.test(q[1]) ? q[1] : "1"]; } const nm = normTxt(line.replace(/\(.*$/, ""));
       if (pm && +pm[1] <= 15 && nm.length >= 3 && linePlus === undefined) linePlus = +pm[1];
       if (nm.length >= 3) for (const [n, name] of ITEM_NORM){ if (n.length - nm.length > 4 || nm.length - n.length > 5) continue; const s = nameSimil(nm, n); if (s >= 0.8 && (!best || s > best.s)) best = {s, name, plus: pm ? +pm[1] : undefined}; }
       continue;
     }
-    const m = line.match(/^([A-Za-z][A-Za-z .\-]{1,30}?)\s*[:;.,'’`!|]*\s*([+#*\-]\s*\d.*)$/) || line.match(/^([A-Za-z][A-Za-z .'\-]{1,30}?)\s*[:;.,]?\s*[:;]\s*(.*)$/)
+    const m = line.match(/^(STR|DEX|INT|LUK|HP|MP)\s*[:;.,]?\s*(\d{1,4}\s*\(.*)$/)   // ": +" both lost, the bracket still there: "INT5(2+3)"
+      || line.match(/^([A-Za-z][A-Za-z .\-]{1,30}?)\s*[:;.,'’`!|]*\s*([+#*\-]\s*\d.*)$/) || line.match(/^([A-Za-z][A-Za-z .'\-]{1,30}?)\s*[:;.,]?\s*[:;]\s*(.*)$/)
       || line.match(/([A-Za-z][A-Za-z .\-]{1,30}?)\s*[:;.,'’`!|]*\s*([+#]\s*\d.*)$/)   // a photo: junk in front of the label ("“A” INT: +4")
       || line.match(/^([A-Za-z][A-Za-z ]{3,30}?)\s*[.,]\s*([A-Za-z0-9].*)$/);   // ":" read as "." ("tlype.Bottom", "Remaining Enhancerents.7")
     if (!m) continue;

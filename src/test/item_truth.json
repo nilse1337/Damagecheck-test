@@ -157,6 +157,39 @@
   },
   "slots": 7
  },
+ "dbg09-33_cape_photo-1.jpg": {
+  "name": "Blue Icarus Cape",
+  "plus": 1,
+  "st": {
+   "int": 5,
+   "wdef": 21,
+   "mdef": 9,
+   "acc": 3
+  },
+  "slots": 4
+ },
+ "dbg09-33_cape_photo-2.jpg": {
+  "name": "Blue Icarus Cape",
+  "plus": 1,
+  "st": {
+   "int": 5,
+   "wdef": 21,
+   "mdef": 9,
+   "acc": 3
+  },
+  "slots": 4
+ },
+ "dbg09-33_cape_photo-3.jpg": {
+  "name": "Blue Icarus Cape",
+  "plus": 1,
+  "st": {
+   "int": 5,
+   "wdef": 21,
+   "mdef": 9,
+   "acc": 3
+  },
+  "slots": 4
+ },
  "_reads": [
   {
    "from": "08-09-12-shoes",
@@ -221,6 +254,19 @@
     "mdef": 7
    },
    "slots": 5
+  },
+  {
+   "from": "09-33-58-cape",
+   "read": "Blue Icarus Cape (+1)\nREQLEV:46\n1FEQSTB06\nBE8N8\nLLLREQLUKO0\nPEQFAM\nBEGINNER WARRIOR MAGICIAN BOWMAN THIEF\nType:Cape\nINT5(2+3)\nWeapon Def:+21\nMagic Def.:+9\nAccuracy±3\nRemaining Enhancements:4",
+   "name": "Blue Icarus Cape",
+   "plus": 1,
+   "st": {
+    "int": 5,
+    "wdef": 21,
+    "mdef": 9,
+    "acc": 3
+   },
+   "slots": 4
   }
  ]
 }
