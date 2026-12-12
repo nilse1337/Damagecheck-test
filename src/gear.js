@@ -1341,9 +1341,9 @@ function gearCam(resume){
     <div class="gctop"><button type="button" class="btn small" data-gc="close" aria-label="Close">✕</button>
       <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
-    <div class="gchint">Hover an item in game and hold the phone still — it's added by itself. Or tap the round button to take a photo of it.</div>
+    <div class="gchint">Hover an item in game and hold the phone still — it's added by itself.</div>
     <div class="gcstrip"></div>
-    <div class="gcbot"><button type="button" class="gcshut on" data-gc="shot" aria-label="Take photo"></button><button type="button" class="btn go" data-gc="check">✓ Check items</button></div>
+    <div class="gcbot"><button type="button" class="btn go" data-gc="check">Continue</button></div>
     <div class="gcrev" hidden></div>`;
   document.body.appendChild(ov);
   const v = ov.querySelector("video"), strip = ov.querySelector(".gcstrip"), frame = ov.querySelector(".gcframe"), rev = ov.querySelector(".gcrev");
