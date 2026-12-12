@@ -548,6 +548,8 @@ function photoCells(c0){
     if (r > 150 && r - g > 70 && r - b > 40) cls[p] = 1;
     else if ((g > 130 || (g > 95 && g - b > 55)) && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45) cls[p] = 2;   // (or a dim olive one in a dark photo: 142,108,47)
     else if (b > r + 12 && b > g && r < 175 && b - r < 105) cls[p] = 3;   // a clean screenshot's label is (90,136,182): b - r = 92
+    // (a phone camera that makes colours vivid turns it into (64,136,229): b - r = 165, still a mid blue with green between red and blue)
+    else if (b > 200 && r < 110 && g > r + 40 && b - g > 60 && b - g < 130) cls[p] = 3;
   }
   const minW = Math.max(16, W * 0.025), out = [];
   for (const k of [1, 2, 3]){
