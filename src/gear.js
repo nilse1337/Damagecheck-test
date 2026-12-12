@@ -1159,7 +1159,7 @@ function statCam(kind){
       const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.45);   // big enough to read; it doesn't have to fill the outline   // the stat window should fill its outline
       const still = w.good && !far && lastBox && Math.abs(w.box.x - lastBox.x) < turned.width * 0.08 && Math.abs(w.box.y - lastBox.y) < turned.height * 0.08 && Math.abs(w.box.w - lastBox.w) < turned.width * 0.08;
       lastBox = w.good && !far ? w.box : null; steady = still ? steady + 1 : 0;
-      if (w.good || w.near) miss = 0; else if (++miss >= 2){ miss = 0; rot = [0, 90, 270, 180][([0, 90, 270, 180].indexOf(rot) + 1) % 4]; }   // nothing: maybe the phone is sideways / upside down
+      if (w.good || w.near || !ci) miss = 0; else if (++miss >= 2){ miss = 0; rot = [0, 90, 270, 180][([0, 90, 270, 180].indexOf(rot) + 1) % 4]; }   // nothing: maybe the phone is sideways / upside down (CHARACTER INFO only: the stat window is always read upright)
       if (w.good && !far) say("good", steady ? "Hold still…" : "Found it — hold still", rot ? `Your phone is ${rot === 180 ? "upside down" : "sideways"} — that's fine, I turn the picture.` : "");
       else if (far) say("bad", "Come closer", ci ? "Let the window fill most of the box." : "Line the window up with the outline.");
       else if (w.near) say("bad", "Keep the whole window inside the box", "Part of it is outside the box.");
