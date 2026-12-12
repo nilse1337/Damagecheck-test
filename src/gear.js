@@ -712,7 +712,9 @@ async function scanEquipWin(f){
   // the equipment window is the truth: in the gear step, gear in a slot that's empty in the game goes
   if (IMPW.live && IMPW.step === "gear" && Object.keys(cells).length){
     const filled = new Set(Object.keys(cells)); if (filled.has("top")) filled.add("overall");
-    for (const k of Object.keys(S.gear || {})) if (k !== "stars" && !filled.has(k) && !(k === "overall" && filled.has("top"))){ delete S.gear[k]; if (IMPW.slots) delete IMPW.slots[k]; }
+    // …but never one you hovered in this scan (Niels: items were read and then thrown away again — a tooltip over the
+    // window hides the cells next to it, so they looked empty)
+    for (const k of Object.keys(S.gear || {})) if (k !== "stars" && !filled.has(k) && !(k === "overall" && filled.has("top")) && !(IMPW.slots && IMPW.slots[k])){ delete S.gear[k]; }
     // and an item that's clearly another one than what the window shows
     for (const [k, v] of Object.entries(out)) if (v.sure && S.gear[k] && S.gear[k].name && S.gear[k].name !== v.name && !(IMPW.slots && IMPW.slots[k])) delete S.gear[k];
     if (IMPW.gearStash) for (const k of Object.keys(IMPW.gearStash)) if (k !== "stars" && !filled.has(k)) delete IMPW.gearStash[k];
@@ -765,13 +767,14 @@ function liveTick(){
       LIVE.busy = false; return;
     }
     if (LIVE.mode !== "gear"){ LIVE.busy = false; return; }
-    if (Date.now() - (LIVE.invT || 0) > 1500 && !LIVE.invBusy){   // every 1.5 s: is the EQUIPMENT INVENTORY open? name what's worn
-      LIVE.invT = Date.now(); LIVE.invBusy = true; scanEquipWin(f).catch(e => console.error(e)).then(() => { LIVE.invBusy = false; }); }
     let b;
     if (W > 2400){   // big (4K) screens: look for the tooltip on a half-size copy, it's 4× less work
       const hf = document.createElement("canvas"); hf.width = W >> 1; hf.height = H >> 1; const hx = hf.getContext("2d", {willReadFrequently:true}); hx.imageSmoothingEnabled = false; hx.drawImage(f, 0, 0, hf.width, hf.height);
       const b0 = findTooltip(hf); b = b0 && {x:b0.x*2, y:b0.y*2, w:b0.w*2, h:b0.h*2}; }
     else b = findTooltip(f);
+    // every 1.5 s: is the EQUIPMENT INVENTORY open? name what's worn — only while no tooltip is up (it covers the cells next to it)
+    if (!b && Date.now() - (LIVE.invT || 0) > 1500 && !LIVE.invBusy){
+      LIVE.invT = Date.now(); LIVE.invBusy = true; scanEquipWin(f).catch(e => console.error(e)).then(() => { LIVE.invBusy = false; }); }
     if (!b){ LIVE.busy = false; return; }
     const pad = W > 2400 ? 3 : 2, x0 = Math.max(0, b.x - pad), y0 = Math.max(0, b.y - pad), w = Math.min(W - x0, b.w + pad*2), h = Math.min(H - y0, b.h + pad*2);
     const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d", {willReadFrequently:true}).drawImage(f, x0, y0, w, h, 0, 0, w, h);
