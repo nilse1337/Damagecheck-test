@@ -3310,7 +3310,7 @@ document.addEventListener("click", e => {
   ov.innerHTML = `<div class="panel" style="max-width:min(96vw,720px);max-height:92vh;overflow:auto"><h3 style="margin:0 0 8px">🐞 Scan debug</h3>
     <p class="note" style="margin:0 0 10px">Save the photo(s) and the data and send them in: the reader learns from them. The fields hold what you see in the form now (fix them first, then they're the right answers).</p>
     <div class="sdpics" style="display:flex;gap:8px;flex-wrap:wrap"></div>
-    ${DBG_RELAY ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><button type="button" class="btn go" data-sd="send" ${D.sent ? "disabled" : ""}>${D.sent ? "✓ Sent to Claude" : "✓ Send to Claude"}</button><span class="note sdsend"></span></div>` : ""}
+    ${DBG_RELAY ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><button type="button" class="btn go" data-sd="send" ${D.sent ? "disabled" : ""}>${D.sent ? "✓ Debug report sent" : "✓ Send Debug Report"}</button><span class="note sdsend"></span></div>` : ""}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" class="btn${DBG_RELAY ? "" : " go"}" data-sd="all">⬇ Save photos + data</button><button type="button" class="btn" data-sd="copy">📋 Copy data</button><button type="button" class="btn" data-sd="close">Close</button></div>
     <pre style="white-space:pre-wrap;font-size:11px;max-height:40vh;overflow:auto;background:rgba(0,0,0,.3);padding:8px;border-radius:8px"></pre></div>`;
   ov.querySelector("pre").textContent = json;
@@ -3321,7 +3321,7 @@ document.addEventListener("click", e => {
     if (k === "copy"){ try { navigator.clipboard.writeText(json); toast("📋 Data copied"); } catch(x){} return; }
     if (k === "send"){ if (D.sent || a.disabled) return; a.disabled = true; const st = ov.querySelector(".sdsend"); st.textContent = "Sending…";
       fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:urls.map(u => u.split(",")[1] || "").filter(Boolean)})})
-        .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok || !j.ok) throw new Error(j.error || r.status); D.sent = true; a.textContent = "✓ Sent to Claude"; st.textContent = "Thanks — the scanner learns from it."; }))
+        .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok || !j.ok) throw new Error(j.error || r.status); D.sent = true; a.textContent = "✓ Debug report sent"; st.textContent = "Thanks — the scanner learns from it."; }))
         .catch(x => { a.disabled = false; st.textContent = "Couldn't send (" + (x && x.message || "error") + ") — try again, or save the photos below."; });
       return; }
     if (k === "all"){ urls.forEach((u, i) => u && setTimeout(() => dl(u, `scan-${stamp}-photo-${i + 1}.jpg`), i * 400));

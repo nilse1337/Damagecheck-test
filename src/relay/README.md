@@ -1,6 +1,6 @@
 # Scan-debug relay
 
-`worker.js` is a Cloudflare Worker. The test site's **✓ Send to Claude** button (🐞 Debug after a phone scan) posts the
+`worker.js` is a Cloudflare Worker. The test site's **✓ Send Debug Report** button (🐞 Debug after a phone scan) posts the
 scan's photos and data to it; it saves them in a private GitHub repo as `reports/<time>-<id>/` (data.json + photo-N.jpg)
 and starts Claude's scheduled task, which runs only when a report comes in.
 

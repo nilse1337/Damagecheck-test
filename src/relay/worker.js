@@ -1,5 +1,5 @@
 // Damage Check scan-debug relay (Cloudflare Worker).
-// The test site's "Send to Claude" button POSTs {data, photos:[base64 JPEG]} here. The Worker saves it as one commit in a
+// The test site's "Send Debug Report" button POSTs {data, photos:[base64 JPEG]} here. The Worker saves it as one commit in a
 // private GitHub repo (reports/<time>-<id>/data.json + photo-N.jpg) and then starts Claude's scheduled task, which only runs
 // when a report comes in. Keys live only in the Worker's secrets, never in the page or a repo:
 //   GH_TOKEN    fine-grained GitHub token: only the debug repo, "Contents: read and write"
