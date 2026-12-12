@@ -11,7 +11,7 @@ const truth=f=>THR.test(f)?{gt:GT1,name:'Thranduil',job:'thief'}:{gt:GT0,name:'T
 const srv=http.createServer((q,r)=>{let f=path.join(DIR,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.statusCode=404;r.end();}else{if(f.endsWith('.js')||f.endsWith('.mjs'))r.setHeader('content-type','text/javascript');if(f.endsWith('.wasm'))r.setHeader('content-type','application/wasm');r.end(d);}});}).listen(+(process.env.PORT||8766));
 p.on('pageerror',e=>console.log('ERR',e.message));
 await p.route(/^https?:\/\/(?!localhost)/, r=>r.abort());
-await p.goto('http://localhost:'+(process.env.PORT||8766)+'/');await p.waitForTimeout(800);
+await p.goto('http://localhost:'+(process.env.PORT||8766)+'/');await p.waitForTimeout(800);if(process.env.WARP)await p.evaluate(k=>{window.__warp=1;if(+k>1)window.__warpK=+k;},process.env.WARP);
 await p.evaluate(()=>window.__tess.start());console.log('mode',await p.evaluate(()=>[window.__tess.state(), typeof TESS!=='undefined'?TESS.mode:'?']));
 const files=fs.readdirSync(DIR+'/ph').filter(f=>f.endsWith('.jpg')&&(!ONLY||f.includes(ONLY))).sort();
 let tot=0,okAll=0,nm=0,jb=0,det=0;
