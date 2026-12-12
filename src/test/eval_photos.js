@@ -5,7 +5,7 @@
 const {chromium,devices}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
 const DIR=process.argv[2]||'/home/claude/acc-sim', ONLY=process.argv[3];
 const GT0={level:76,hp:1550,maxHp:1550,mp:2831,maxMp:2831,exp:1509247,expPct:53,fame:27,str:5,dex:5,int:385,luk:50,attackMin:52,attackMax:70,wdef:161,magic:317,mdef:299,accuracy:151,evasion:21,critRate:7,critDamage:123,speed:100,jump:100};
-const THR=/^dbg05-3[13]_/, GT1={level:17,hp:598,maxHp:598,mp:482,maxMp:482,exp:7110,expPct:64,fame:0,str:12,dex:10,int:4,luk:80,attackMin:31,attackMax:86,wdef:37,magic:2,mdef:1,accuracy:50,evasion:44,critRate:6,critDamage:120,speed:100,jump:100};
+const THR=/^dbg05-3[1348]_/, GT1={level:17,hp:598,maxHp:598,mp:482,maxMp:482,exp:7110,expPct:64,fame:0,str:12,dex:10,int:4,luk:80,attackMin:31,attackMax:86,wdef:37,magic:2,mdef:1,accuracy:50,evasion:44,critRate:6,critDamage:120,speed:100,jump:100};
 const truth=f=>THR.test(f)?{gt:GT1,name:'Thranduil',job:'thief'}:{gt:GT0,name:'Tijgertje123',job:'fpwizard'};
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext(process.env.MOBILE?{...devices['Pixel 7']}:{});const p=await ctx.newPage();
 const srv=http.createServer((q,r)=>{let f=path.join(DIR,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.statusCode=404;r.end();}else{if(f.endsWith('.js')||f.endsWith('.mjs'))r.setHeader('content-type','text/javascript');if(f.endsWith('.wasm'))r.setHeader('content-type','application/wasm');r.end(d);}});}).listen(+(process.env.PORT||8766));

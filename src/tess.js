@@ -263,7 +263,11 @@ function statCellVals(k, t, out){
       for (let i = Math.min(4, d.length - 2); i >= 1; i--){ const v = +d.slice(0, i), rest = d.slice(i);
         if (v <= MAXV[k] && (v >= 10 || MAXV[k] <= 100) && /^[4+]/.test(rest) && rest.length >= 2 && rest.length <= 4){ out[k] = v; out[k + "Buff"] = +rest.slice(1); return; } } }
     if (nums[0] !== undefined) out[k] = nums[0]; const bf = t.match(/^\d+\(([+\-])(\d+)\)?/); if (bf) out[k + "Buff"] = (bf[1] === "-" ? -1 : 1) * +bf[2]; return; }
-  if (["str","dex","int","luk"].includes(k)){ const m = t.match(/^(\d+)(?:\((\d+)[+\-](\d+)\)?)?/); if (m){ out[k] = +m[1]; if (m[2] !== undefined){ out[k+"Base"] = +m[2]; out[k+"Bonus"] = +m[3]; } } return; }
+  if (["str","dex","int","luk"].includes(k)){
+    // the "(" read as a 1 ("5 (4+1)" → "5104+1)"): the 1 where total = base + bonus is the bracket
+    { const z = t.match(/^(\d+)\+(\d+)\)?$/); if (z) for (let i = 1; i < z[1].length - 1; i++) if (z[1][i] === "1"){ const tot = +z[1].slice(0, i), bs = +z[1].slice(i + 1), bo = +z[2];
+      if (tot === bs + bo && bo > 0){ out[k] = tot; out[k+"Base"] = bs; out[k+"Bonus"] = bo; return; } } }
+    const m = t.match(/^(\d+)(?:\((\d+)[+\-](\d+)\)?)?/); if (m){ out[k] = +m[1]; if (m[2] !== undefined){ out[k+"Base"] = +m[2]; out[k+"Bonus"] = +m[3]; } } return; }
   if (k === "hp" && nums.length >= 2){ out.hp = nums[0]; out.maxHp = nums[1]; }
   if (k === "mp" && nums.length >= 2){ out.mp = nums[0]; out.maxMp = nums[1]; }
   if (k === "attack" && nums.length >= 2){ out.attackMin = nums[0]; out.attackMax = nums[1]; }
@@ -388,7 +392,7 @@ function photoCells(c0){
   for (let i = 0, p = 0; p < W * H; p++, i += 4){
     const r = d[i], g = d[i + 1], b = d[i + 2];
     if (r > 150 && r - g > 70 && r - b > 40) cls[p] = 1;
-    else if (g > 130 && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45) cls[p] = 2;
+    else if ((g > 130 || (g > 95 && g - b > 55)) && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45) cls[p] = 2;   // (or a dim olive one in a dark photo: 142,108,47)
     else if (b > r + 12 && b > g && r < 175 && b - r < 105) cls[p] = 3;   // a clean screenshot's label is (90,136,182): b - r = 92
   }
   const minW = Math.max(16, W * 0.025), out = [];
