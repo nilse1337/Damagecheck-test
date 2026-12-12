@@ -1026,11 +1026,10 @@ function turnCanvas(c, deg){
    (an L-shaped outline, the label columns shown faintly), or an item tooltip. The box is as big as fits on the screen,
    with the window's own proportions, so the window fills it when it lines up */
 const CAM_SHAPES = {
-  stat:{w:736, h:562, out:[[368, 0, 368, 113], [368, 556, 368, 6]], svg:`<path class="cfdim" d="M368 0H736V113H368ZM368 556H736V562H368Z"/>
-    <path class="cfol" d="M10 0H358Q368 0 368 10V113H726Q736 113 736 123V546Q736 556 726 556H368V552Q368 562 358 562H10Q0 562 0 552V10Q0 0 10 0Z"/>
+  // Niels's box (12 Dec): one plain rectangle around the whole window with its DETAIL panel. Line the corners up with the
+  // window's top-left (CHARACTER STAT) and the DETAIL panel's bottom-right (the ← icon) and it fits; nothing is greyed out
+  stat:{w:736, h:562, svg:`<path class="cfol" d="M10 0H726Q736 0 736 10V552Q736 562 726 562H10Q0 562 0 552V10Q0 0 10 0Z"/>
     <g class="cfcol"><rect x="16" y="65" width="95" height="266" fill="#d94c8a"/><rect x="16" y="349" width="95" height="138" fill="#b8c440"/><rect x="388" y="137" width="120" height="360" fill="#5a88b6"/></g>`},
-  // an item tooltip as in game (235 px wide): name, picture + REQ lines, the job bar, then one 16 px line per stat. The solid
-  // part fits 6 stat lines; items with more lines (or a description) run into the dashed part, which is read too
   gear:{w:235, h:300, svg:`<path class="cfol" d="M0 236V8Q0 0 8 0H227Q235 0 235 8V236"/><path class="cfol cfext" d="M0 236V292Q0 300 8 300H227Q235 300 235 292V236"/>
     <g class="cfcol"><rect x="40" y="4" width="155" height="13" fill="#f59e0b"/><rect x="8" y="24" width="70" height="70" fill="#fff"/><rect x="118" y="26" width="105" height="80" fill="#fff"/><rect x="6" y="110" width="223" height="14" fill="#f59e0b"/><rect x="10" y="132" width="60" height="8" fill="#fff"/><rect x="10" y="148" width="95" height="8" fill="#fff"/><rect x="10" y="164" width="140" height="8" fill="#fff"/><rect x="10" y="180" width="120" height="8" fill="#fff"/><rect x="10" y="196" width="110" height="8" fill="#fff"/><rect x="10" y="212" width="170" height="8" fill="#fff"/><rect x="10" y="228" width="130" height="8" class="ext" fill="#fff"/><rect x="10" y="244" width="100" height="8" class="ext" fill="#fff"/><rect x="10" y="260" width="150" height="8" class="ext" fill="#fff"/><rect x="10" y="276" width="90" height="8" class="ext" fill="#fff"/></g>`}
 };
