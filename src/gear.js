@@ -1427,11 +1427,11 @@ document.addEventListener("click", async ev => {
 function gearCam(resume){
   const ov = document.createElement("div"); ov.className = "gcam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
-    <div class="gcframe"><canvas class="gcdbg"></canvas><span>Put the item tooltip in this box</span></div>
+    <div class="gcframe"><canvas class="gcdbg"></canvas><span>Put the item tooltip in this box</span><b class="gcnext">✓ Got it — scan next</b></div>
     <div class="gctop"><button type="button" class="btn small" data-gc="close" aria-label="Close">✕</button>
       <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
-    <div class="gchint">Hover an item in game and hold the phone still — it's added by itself. Long tooltips reach into the dashed part.</div>
+    <div class="gchint">Hover an item, hold still a moment — at <b>Scan next</b>, go on to the next item.</div>
     <div class="gcstrip"></div>
     <div class="gcbot"><button type="button" class="btn go" data-gc="check">Continue</button></div>
     <div class="gcrev" hidden></div>`;
@@ -1442,6 +1442,32 @@ function gearCam(resume){
   // requirement parts, the line under them, then one box per stat line, 16 px apart on a 235 px wide tooltip),
   // white while looking, green once it's found and big enough. Its own quick look every 0.35 s, also while a read runs
   const dbgC = ov.querySelector(".gcdbg"); let tipShown = [], tipTarget = [], tipGood = false, tipLost = 0;
+  // when to take the photos of an item: the tooltip found in two looks in a row at about the same place; then not again
+  // until it was gone (or another tooltip took its place: the picture inside the box changed)
+  let capPrev = null, capGone = true, capSig = null, capBusy = false, capT = 0;
+  const boxSig = (b, fr) => { try { const vr = v.getBoundingClientRect(), kk = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * kk) / 2, oy = (vr.height - v.videoHeight * kk) / 2;
+      const t = document.createElement("canvas"); t.width = 16; t.height = 20; const x = t.getContext("2d", {willReadFrequently:true});
+      x.drawImage(v, (fr.left - vr.left - ox + b.x) / kk, (fr.top - vr.top - oy + b.y) / kk, b.w / kk, b.h / kk, 0, 0, 16, 20);
+      const d = x.getImageData(0, 0, 16, 20).data, o = []; for (let i = 0; i < d.length; i += 4) o.push(0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]); return o; } catch(e){ return null; } };
+  const capCheck = (b, fr) => {
+    const near = capPrev && Math.abs(b.x - capPrev.x) < fr.width * 0.06 && Math.abs(b.y - capPrev.y) < fr.width * 0.06 && Math.abs(b.w - capPrev.w) < fr.width * 0.06;
+    capPrev = b; if (!near || capBusy || touching() || rev.hidden === false) return;
+    const sg = boxSig(b, fr);
+    if (!capGone && capSig && sg){ let dd = 0; for (let i = 0; i < sg.length; i++) dd += Math.abs(sg[i] - capSig[i]); if (dd / sg.length < 22 || Date.now() - capT < 1500) return; }   // still the item just taken
+    if (!capGone && !capSig) return;
+    capture(sg); };
+  const nextMsg = ov.querySelector(".gcnext");
+  const capture = async sg => {
+    capBusy = true; capGone = false; capSig = sg; capT = Date.now();
+    try {
+      const pics = []; let best = 0;
+      for (let i = 0; i < 3; i++){ if (i) await new Promise(r => setTimeout(r, 220)); const c = grab(); if (!c) continue; const sh = camSharpness(c); if (pics.length && sh < best * 0.6) continue; best = Math.max(best, sh); pics.push(c); }
+      if (!pics.length) return;
+      const ph = thumb(pics[0], "wait pend proc"); ph.querySelector("small").innerHTML = SKEL;
+      try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 400);
+      nextMsg.classList.remove("on"); void nextMsg.offsetWidth; nextMsg.classList.add("on"); clearTimeout(nextMsg.__t); nextMsg.__t = setTimeout(() => nextMsg.classList.remove("on"), 1600);
+      groups.push({pics, ph});
+    } finally { capBusy = false; } };
   const tipLook = () => {
     if (paused || !stream || !v.videoWidth) return;
     const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect(), kk = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * kk) / 2, oy = (vr.height - v.videoHeight * kk) / 2;
@@ -1454,7 +1480,8 @@ function gearCam(resume){
         if (y1 - y0 > b.w * 0.4){ b.y = y0; b.h = y1 - y0 + 1; }
         const f = fr.width / c.width; b = {x:b.x * f, y:b.y * f, w:b.w * f, h:b.h * f}; } } catch(e){}
     const ok = b && b.w > fr.width * 0.3 && b.h > b.w * 0.45 && b.h < b.w * 2.2;
-    if (!ok){ if (++tipLost > 2){ tipTarget = []; tipGood = false; } return; }
+    if (!ok){ capPrev = null; if (++tipLost > 2){ tipTarget = []; tipGood = false; capGone = true; } return; }
+    capCheck(b, fr);
     tipLost = 0; tipGood = true; const u = b.w / 235, X = q => b.x + q * u, Y = q => b.y + q * u, R = (x, y, w, h) => [X(x), Y(y), X(x + w), Y(y + h)];
     const parts = [R(0, 0, 235, b.h / u), R(8, 9, 160, 18), R(10, 32, 68, 68), R(92, 30, 120, 72), R(6, 110, 223, 14)];
     for (let y = 137; y + 12 <= b.h / u; y += 16) parts.push(R(8, y, 200, 14));
@@ -1527,14 +1554,14 @@ function gearCam(resume){
   const rankOf = r => (r.sure ? 4 : r.g.name ? 2 : 0) + (r.g.unsure ? 0 : 1) - (r.weak ? 1 : 0);
   const label = g => { const exl = EXSTATS.filter(([q]) => g.ex && g.ex[q]).map(([q, l]) => `${l} +${g.ex[q]}`).join(" · "), ic = icon(g);
     return `${ic ? `<img class="gcico" src="${ic}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ''}<b>${esc(g.name || "Unknown " + slotName(SUB_TO_SLOT(g.sub)).toLowerCase())}</b>${[statLine(g.st || {}), exl].filter(Boolean).join(" · ") || 'no stats'}${g.unsure ? '<i class="gcwarn">⚠ stats not quite caught</i>' : ''}`; };
-  async function work(c, manual){
-    const th = manual ? thumb(c, "wait pend") : null; if (th) th.querySelector("small").innerHTML = SKEL;
+  async function work(c, manual, grp, ph){   // grp: one of the 2-3 photos taken of one item (read in the background); ph: its card
+    const th = manual ? thumb(c, "wait pend") : ph || null; if (manual && th) th.querySelector("small").innerHTML = SKEL;
     const r = await read(c);
     if (!r.ok){ if (th){ th.className = "gcth bad"; th.querySelector("small").textContent = "couldn't read — try closer / straighter"; } return; }
     const slot = r.slot, rk = rankOf(r); let f = found[slot];
     if (!manual && r.weak && !r.g.name) return;   // live: a read that found no item at all is not added (it only got in the way)
     (shots[slot] = shots[slot] || []).push(c); if (shots[slot].length > 3) shots[slot].shift();
-    if (!manual) dropPending(slot);   // the camera moved on to another item: unclear ones are let go
+    if (!manual && !grp) dropPending(slot);   // the camera moved on to another item: unclear ones are let go
     if (f && f.rescan){ delete found[slot]; f = undefined; ov.querySelector(".gcstate").textContent = "⚡ Live scanning"; }   // asked to scan this one again: the new read replaces it
     if (f && f.g.name && r.g.name !== f.g.name && rk < f.rank){   // a worse read of another item never replaces a good one
       if (th){ th.className = "gcth bad"; th.querySelector("small").innerHTML = `kept your <b>${esc(f.g.name)}</b> — this read wasn't clear`; setTimeout(() => th.remove(), 3500); }
@@ -1552,25 +1579,40 @@ function gearCam(resume){
     // the stats are shown only once they're clear: two reads of the same item that agree (or a sure photo you took)
     const same = f && f.g.name === g.name, clear = !!g.name && !g.unsure && (agree || (manual && r.sure) || (same && f.clear === true));
     const key = slot + "|" + g.name + "|" + JSON.stringify(g.st);
-    if (key === last && !manual && f && (!clear || f.clear)) return;   // same item still in view, nothing new to show
+    if (key === last && !manual && f && (!clear || f.clear)){ if (ph && ph.isConnected){ ph.dataset.dup = slot; gone(ph); } return; }   // same item still in view, nothing new to show (a second card for it goes)
     last = key;
     const wasClear = same && f.clear === true;
     // a new photo only for a new item or the moment its stats became clear (making one each read slowed the scan down)
     const pic = same && f.pic && !(clear && !wasClear) ? f.pic : snapshot(c);
-    found[slot] = {ok:false, raw:r.raw || "", score:r.score, g, pic, clear, manual:!!manual || (same && f.manual), t0:same && f.t0 || Date.now(), rank:Math.max(rk, same ? f.rank : -9), reads:same ? f.reads : [Object.assign({}, g.st)]};
+    found[slot] = {ok:false, raw:r.raw || "", score:r.score, g, pic, clear, manual:!!manual || !!grp || (same && f.manual), t0:same && f.t0 || Date.now(), rank:Math.max(rk, same ? f.rank : -9), reads:same ? f.reads : [Object.assign({}, g.st)]};
     // the item's card is updated where it is (no card taken away and put back: that flickered)
     const old = strip.querySelector(`.gcth[data-slot="${slot}"]`);
     let el = th || old;
     if (th && old && old !== th) old.remove();
     if (!el){ el = thumb(c, "ok"); } else if (!th && !same) drawThumb(el, c);   // another item in this slot: its picture
-    el.className = "gcth ok" + (clear ? "" : " pend"); el.dataset.slot = slot; el.querySelector("small").innerHTML = tLabel(found[slot]);
+    el.className = "gcth ok" + (clear ? "" : " pend") + (grp && !clear ? " proc" : ""); el.dataset.slot = slot; el.querySelector("small").innerHTML = tLabel(found[slot]);
     count(); persist();
     if (clear && !wasClear){ try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 500); }
+  }
+  // Niels (12 Dec): no holding the phone up until an item is read. Once the tooltip is found and still, 2-3 photos are taken
+  // (a blurry one is skipped), "Scan next" shows, and the item gets a card that says Processing… while its photos are read
+  // in the background, one item after the other. Its photos vote together; still not clear after all of them: it stays,
+  // marked to check (the check step at the end shows it)
+  const groups = [];
+  async function workGroup(gp){
+    for (let i = 0; i < gp.pics.length; i++){ if (!ov.isConnected) return; await work(gp.pics[i], false, true, i === 0 ? gp.ph : null); }
+    const slot = gp.ph.dataset.slot || gp.ph.dataset.dup, f = slot && found[slot];
+    (window.__gcLog = window.__gcLog || []).push({n:gp.pics.length, slot:slot || null, dup:!!gp.ph.dataset.dup});
+    if (!f){ gp.ph.className = "gcth bad"; gp.ph.querySelector("small").textContent = "couldn't read — scan it again"; setTimeout(() => gp.ph.isConnected && gone(gp.ph), 4000); return; }
+    const el = strip.querySelector(`.gcth[data-slot="${slot}"]:not(.gone)`);
+    if (f.clear === false){ f.clear = true; f.g.unsure = true; f.g.unsureKeys = f.g.unsureKeys || []; }
+    if (el){ el.classList.remove("pend", "proc"); el.querySelector("small").innerHTML = tLabel(f); }
+    count(); persist();
   }
   async function tick(){
     if (!paused && !touching()) dropPending();   // also while a read is still busy
     if (busy || paused || !stream || touching()) return;
-    busy = true; try { const c = queue.length ? queue.shift() : grab(); if (c) await work(c, !!c.__manual); } finally { busy = false; }
+    busy = true; try { if (queue.length){ const c = queue.shift(); await work(c, !!c.__manual); } else if (groups.length) await workGroup(groups.shift()); } finally { busy = false; }
   }
   // the check at the end: every item with its stats, editable right here, then they go into your equipment
   const statRow = (slot, g) => { const it = ITEMS.find(i => i.name === g.name), keys = [...GSTATS, ...EXSTATS].filter(([k]) => (g.st && g.st[k]) || (g.ex && g.ex[k]) || (it && it.st[k]));
