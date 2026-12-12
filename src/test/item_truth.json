@@ -220,6 +220,42 @@
   },
   "slots": 0
  },
+ "dbg18-20_gloves_photo-1.jpg": {
+  "name": "Blue Arten",
+  "plus": 4,
+  "st": {
+   "int": 4,
+   "matk": 16,
+   "wdef": 8,
+   "mdef": 10,
+   "critRate": 2
+  },
+  "slots": 0
+ },
+ "dbg18-20_gloves_photo-2.jpg": {
+  "name": "Blue Arten",
+  "plus": 4,
+  "st": {
+   "int": 4,
+   "matk": 16,
+   "wdef": 8,
+   "mdef": 10,
+   "critRate": 2
+  },
+  "slots": 0
+ },
+ "dbg18-20_gloves_photo-3.jpg": {
+  "name": "Blue Arten",
+  "plus": 4,
+  "st": {
+   "int": 4,
+   "matk": 16,
+   "wdef": 8,
+   "mdef": 10,
+   "critRate": 2
+  },
+  "slots": 0
+ },
  "_reads": [
   {
    "from": "08-09-12-shoes",
@@ -305,6 +341,20 @@
    "plus": 3,
    "st": {
     "int": 19
+   },
+   "slots": 0
+  },
+  {
+   "from": "18-20-04-gloves",
+   "read": "Blue Arten (+4)\nREQLEV:40\nPEQSTRO\nTREQ INT:90\nREQ LUK:30\nREQFAM:0\nMAGICIAN\nType:GloveSTAck52-70\nINT: +4EPO EE161\nMagic Attack+16(0+16)\nWeaponDef-+8\n6Magic Det-+100\nCritical Rate+2\nRemaining Enhancements:0",
+   "name": "Blue Arten",
+   "plus": 4,
+   "st": {
+    "int": 4,
+    "matk": 16,
+    "wdef": 8,
+    "mdef": 10,
+    "critRate": 2
    },
    "slots": 0
   }
