@@ -423,7 +423,9 @@ function photoCells(c0){
   // the blue column to the right at the same height. Pink-looking specks elsewhere (a photo tints things) can't win that way.
   const clusters = k => { const L = out.filter(b => b.k === k).sort((a, b) => a.x0 - b.x0), C = [];
     for (const b of L){ const w = b.x1 - b.x0, c = C.find(c => Math.abs(c.ref - b.x0) < Math.max(6, w * 0.25) && Math.abs(c.w - w) < Math.max(8, w * 0.35)); if (c){ c.b.push(b); } else C.push({ref:b.x0, w, b:[b]}); }
-    return C.map(c => ({x0:med(c.b.map(b => b.x0)), x1:med(c.b.map(b => b.x1)), y0:Math.min(...c.b.map(b => b.y0)), y1:Math.max(...c.b.map(b => b.y1)), n:c.b.length})); };
+    // labels that run together (thin, tinted gaps between them) make one tall box: it counts for as many labels as fit in it
+    const nIn = b => k === 3 ? 1 : Math.min(7, Math.max(1, Math.round((b.y1 - b.y0 + (b.x1 - b.x0) * 0.06) / ((b.x1 - b.x0) * 0.38))));
+    return C.map(c => ({x0:med(c.b.map(b => b.x0)), x1:med(c.b.map(b => b.x1)), y0:Math.min(...c.b.map(b => b.y0)), y1:Math.max(...c.b.map(b => b.y1)), n:c.b.reduce((a, b) => a + nIn(b), 0)})); };
   let pick = null;
   { const P = clusters(1).filter(c => c.n >= 2), K = clusters(2).filter(c => c.n >= 2), Bc = clusters(3).filter(c => c.n >= 3);
     for (const p of P) for (const k of K){ const pw = p.x1 - p.x0; if (Math.abs(p.x0 - k.x0) > pw * 0.4 || k.y0 < p.y1 - pw * 0.1 || k.y0 - p.y1 > pw * 0.6) continue;
@@ -719,7 +721,10 @@ async function photoStat(c, opt){
           // a read that only adds digits at the end (or anything when the first read had none) wins; more agreeing reads first
           const cands = alts.filter(r => Object.keys(r.o).length && (!Object.keys(r0.o).length || (dg(r).length === d0.length + 1 && dg(r).startsWith(d0))));
           if (cands.length){ const n = {}; cands.forEach(r => n[dg(r)] = (n[dg(r)] || 0) + 1); const best = cands.sort((a, b) => n[dg(b)] - n[dg(a)])[0];
-            if (!Object.keys(r0.o).length || n[dg(best)] >= 2) pick = best; }   // an extra digit only when two other reads agree on it
+            // an extra digit only when two other reads agree on it, and more reads than agree with the first one ("7%" read
+            // five times, "79%" once in the shrunk close-up read (counted twice), stays 7)
+            const n0 = reads.filter(r => Object.keys(r.o).length && dg(r) === d0).length;
+            if (!Object.keys(r0.o).length || (n[dg(best)] >= 2 && n[dg(best)] > n0)) pick = best; }
         }
         txt[k] = pick.t; Object.assign(out, pick.o); (txt.reads = txt.reads || {})[k] = reads.map(r => r.t);
       }
