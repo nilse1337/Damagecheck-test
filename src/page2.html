@@ -3246,16 +3246,27 @@ function statSane(v){
   if (v.critDamage !== undefined && (v.critDamage < 100 || v.critDamage > 400)) return false;
   return true;
 }
+window.__statFromImage = (...a) => statFromImage(...a);
 function statFromImage(src, W, H){
   const r = statRead(src, W, H); const ok = statShow(r.res, r.c, r.sc);
   if (ok >= 8 && statSane(r.res.values)){ statDoubleCheck(r, null); return ok; }
   // few values: probably a photo of a screen → read it the photo way (label colours + text recognition)
   const st = $("impStatus"); if (st) st.insertAdjacentHTML("beforeend", ' <span class="note" id="impPh">· reading it as a photo…</span>');
   let c = src; if (!(src instanceof HTMLCanvasElement)){ c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(src, 0, 0, W, H); }
+  window.__statPics = [c];
   photoStat(c).then(pv => {
     const d = $("impPh"); if (d) d.remove();
+    window.__scanDebug = {source:"photo", photos:[{pic:c, values:pv && pv.values, name:pv && pv.name, job:pv && pv.job, txt:pv && pv.txt}], pixelReader:r.res && r.res.values};
+    statFromPhoto(pv, c, r);
+  }).catch(() => { const d = $("impPh"); if (d) d.remove(); statDoubleCheck(r, null); });
+  return ok;
+}
+/* a stat window read the photo way (a gallery picture, or the camera's votes over several photos) → the check step.
+   r: what the pixel reader made of the same picture, or null (the camera) */
+function statFromPhoto(pv, c, r){
+    r = r || {res:{values:{}}, c, sc:1};
     const n = pv ? Object.keys(pv.values).length : 0;
-    if (!pv || n < 4){ statDoubleCheck(r, null); return; }
+    if (!pv || n < 4){ if (r.res && Object.keys(r.res.values).length) statDoubleCheck(r, null); return; }
     // a blurry name ("Tiigertiel23") that looks like a character you saved before: use the saved spelling
     // enough read the photo way: the pixel reader's numbers from a photo are guesses, so leave them out
     const photoOnly = n >= 8 || !statSane(r.res.values);
@@ -3272,9 +3283,60 @@ function statFromImage(src, W, H){
     else if (clsS && lvj >= 30){ const firstSub = Object.entries(JOBS).filter(([k, j]) => j.cls === clsS && j.sub && !j.third); if (firstSub.length === 1) dj = {job:firstSub[0][0], conf:0.7}; }
     statShow(res, pv.canvas || c, 1, dj);
     const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· read as a photo${pv.ang ? ` (turned ${Math.abs(Math.round(pv.ang))}° straight)` : ''} — please check every value</span>`);
-  }).catch(() => { const d = $("impPh"); if (d) d.remove(); statDoubleCheck(r, null); });
-  return ok;
+    try { scanDebugBtn(); } catch(x){}
 }
+/* test site only: 🐞 after a photo scan shows the photo(s) it read and everything it read from them — save them and send
+   them over, so the reader can be trained on real phone photos */
+function scanDebugBtn(){
+  if (!window.__scanDebug || typeof phoneScanOn !== "function" || !phoneScanOn()) return;
+  const s = $("impStatus"); if (!s || s.querySelector("[data-scandbg]")) return;
+  s.insertAdjacentHTML("beforeend", ` <button type="button" class="btn small" data-scandbg>🐞 Debug</button>`);
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-scandbg]"); if (!b || !window.__scanDebug) return;
+  const D = window.__scanDebug, form = {};
+  document.querySelectorAll("#impGrid [data-imp]").forEach(el => form[el.dataset.imp] = el.value);
+  const nm = $("impName"), jb = $("impCls");
+  const data = {when:new Date().toISOString(), source:D.source, ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
+    form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader,
+    photos:D.photos.map((p, i) => ({file:`scan-photo-${i + 1}.jpg`, size:[p.pic.width, p.pic.height], values:p.values, name:p.name, job:p.job, txt:p.txt}))};
+  const json = JSON.stringify(data, null, 1), stamp = data.when.replace(/[:.]/g, "-").slice(0, 19);
+  const dl = (href, name) => { const a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+  const ov = document.createElement("div"); ov.className = "modal open scandbg"; ov.style.zIndex = 2147483600;
+  ov.innerHTML = `<div class="panel" style="max-width:min(96vw,720px);max-height:92vh;overflow:auto"><h3 style="margin:0 0 8px">🐞 Scan debug</h3>
+    <p class="note" style="margin:0 0 10px">Save the photo(s) and the data and send them to Claude: the reader learns from them. The fields hold what you see in the form now (fix them first, then they're the right answers).</p>
+    <div class="sdpics" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" class="btn go" data-sd="all">⬇ Save photos + data</button><button type="button" class="btn" data-sd="copy">📋 Copy data</button><button type="button" class="btn" data-sd="close">Close</button></div>
+    <pre style="white-space:pre-wrap;font-size:11px;max-height:40vh;overflow:auto;background:rgba(0,0,0,.3);padding:8px;border-radius:8px"></pre></div>`;
+  ov.querySelector("pre").textContent = json;
+  const box = ov.querySelector(".sdpics"), urls = D.photos.map(p => { try { return p.pic.toDataURL("image/jpeg", 0.92); } catch(x){ return ""; } });
+  urls.forEach((u, i) => { if (u) box.insertAdjacentHTML("beforeend", `<a href="${u}" download="scan-${stamp}-photo-${i + 1}.jpg"><img src="${u}" alt="photo ${i + 1}" style="height:110px;border-radius:6px"></a>`); });
+  ov.addEventListener("click", ev => { const a = ev.target.closest("[data-sd]"); if (!a && ev.target !== ov) return; const k = a ? a.dataset.sd : "close";
+    if (k === "close"){ ov.remove(); return; }
+    if (k === "copy"){ try { navigator.clipboard.writeText(json); toast("📋 Data copied"); } catch(x){} return; }
+    if (k === "all"){ urls.forEach((u, i) => u && setTimeout(() => dl(u, `scan-${stamp}-photo-${i + 1}.jpg`), i * 400));
+      setTimeout(() => dl(URL.createObjectURL(new Blob([json], {type:"application/json"})), `scan-${stamp}-data.json`), urls.length * 400); } });
+  document.body.appendChild(ov);
+});
+/* ↻ next to the name: read the name from the photo(s) three times and take, letter by letter, what most reads say.
+   With fewer than three photos the same photo is read at a slightly different size each time */
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-nmre]"); if (!b || b.disabled) return; e.preventDefault();
+  const pics = (window.__statPics || []).filter(Boolean); if (!pics.length) return;
+  b.disabled = true; const t0 = b.textContent; b.textContent = "⏳ Reading…";
+  const reads = [];
+  try { if (TESS.state !== "ready") await tessStart();
+    for (let i = 0; i < 3; i++){
+      let c = pics[i % pics.length];
+      if (pics.length < 3 && i){ const f = i === 1 ? 0.85 : 1.2, n = document.createElement("canvas"); n.width = Math.round(c.width * f); n.height = Math.round(c.height * f);
+        const x = n.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0, n.width, n.height); c = n; }
+      const r = await photoStat(c, {only:"name"}); if (r && r.name && r.name.length >= 3) reads.push(r.name);
+    } } catch(err){}
+  b.disabled = false; b.textContent = t0;
+  const nm = voteName(reads), el = $("impName");
+  if (nm && el){ el.value = nm; el.dispatchEvent(new Event("input", {bubbles:true})); toast(`Name read ${reads.length}× → ${esc(nm)}`); }
+  else { try { toast("Couldn't read the name again — type it in"); } catch(x){} }
+});
 /* second opinion from the precise scanner: fills in / fixes values the pixel reader got wrong, then shows the window again */
 function statDoubleCheck(got, dj){
   if (!got || !got.res || TESS.state !== "ready") return;
@@ -3303,7 +3365,7 @@ function statShow(res, pic, sc, djIn){
     impLast = v;
     const dj = djIn || detectJob(res.job, v);
     $("impStatus").innerHTML = n ? `<span class="ok">Read ${n} of ${IMP_FIELDS.length} values.</span>${sc && sc < 0.93 ? ' <span class="near">Your stat window looks smaller than normal size, so some numbers may be off — please check.</span>' : ''}` : `<span class="bad">Couldn't find the stat window.</span> Use an uncropped screenshot with the CHARACTER STAT window and DETAIL panel fully visible.`;
-    $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}</label><input class="txt" id="impName" value="${esc(res.name || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${!n || !(res.job || djIn) ? '<option value="" selected>— pick your job —</option>' + jobOptions("") : jobOptions(dj.job)}</select></div>` +
+    $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}${window.__statPics && window.__statPics.length ? ' <button type="button" class="btn small nmre" data-nmre title="Read the name from the photo again">↻ Read again</button>' : ''}</label><input class="txt" id="impName" value="${esc(res.name || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${!n || !(res.job || djIn) ? '<option value="" selected>— pick your job —</option>' + jobOptions("") : jobOptions(dj.job)}</select></div>` +
       IMP_FIELDS.map(([k,l]) => { const ph = k === "level" && v.level === undefined ? (levelFromStats(v) ? "≈" + levelFromStats(v) + " (from stats)" : "") : k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) === null ? "auto from stats" : "";
         if (k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) !== null) return `<div><label>${l} <span class="note">(from your stats)</span></label><input class="txt mono" data-imp="accuracy" value="${accFromStatsV(v, dj.job)}" inputmode="numeric"></div>`;
         return `<div><label>${l}</label><input class="txt mono ${v[k]===undefined && !ph?'miss':''}" data-imp="${k}" value="${v[k] ?? ''}" placeholder="${ph}" inputmode="numeric"></div>`; }).join("");
@@ -3910,7 +3972,7 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcam{position:fixed;inset:0;z-index:2147483000;background:#000;color:#fff;overflow:hidden}
 .gcam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .gcframe{position:absolute;left:5%;right:5%;top:122px;bottom:252px;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:border-color .2s}
-.gcframe span{position:absolute;top:-28px;left:0;right:0;text-align:center;font:700 13px system-ui;text-shadow:0 1px 3px #000}
+.gcframe>span{position:absolute;top:-28px;left:0;right:0;text-align:center;font:700 13px system-ui;text-shadow:0 1px 3px #000}
 .gcframe.hit{border-color:#22c55e;box-shadow:0 0 0 9999px rgba(0,0,0,.45),0 0 24px #22c55e}
 .gcframe.flash{background:rgba(255,255,255,.35)}
 .gctop{position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:10px}
@@ -3933,6 +3995,18 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcframe.shaped{border:0;border-radius:0;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}.gcframe.shaped.good,.gcframe.shaped.bad,.gcframe.shaped.hit{box-shadow:0 0 0 9999px rgba(0,0,0,.45)!important}
 .cfshape{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.cfshape .cfdim{fill:rgba(0,0,0,.45)}.cfshape .cfol{fill:none;stroke:#fff;stroke-width:3px;vector-effect:non-scaling-stroke;transition:stroke .2s}.cfshape .cfcol{opacity:.28}
 .gcframe.good .cfol,.gcframe.hit .cfol{stroke:#22c55e;filter:drop-shadow(0 0 6px rgba(34,197,94,.9))}.gcframe.bad .cfol{stroke:#ef4444;filter:drop-shadow(0 0 6px rgba(239,68,68,.8))}.gcframe.near .cfol{stroke:#facc15}.gcframe.good .cfcol,.gcframe.hit .cfcol{opacity:0}
+.scread{position:absolute;inset:0;pointer-events:none;font:700 clamp(8px,2.6vw,13px)/1 system-ui,sans-serif;color:#1f2937}
+.scread .scrwin{position:absolute;left:0;top:0;width:50%;height:100%;padding:10% 3% 6%;box-sizing:border-box;display:flex;flex-direction:column;gap:2%;background:rgba(236,232,224,.6);border-radius:6px}
+.scread .scrdet{position:absolute;left:50%;top:20.1%;width:50%;height:78.8%;padding:3% 3%;box-sizing:border-box;display:flex;flex-direction:column;background:rgba(236,232,224,.6);border-radius:6px}
+.scread .scrcol{display:flex;flex-direction:column;gap:3px;flex:1}.scread .scrcol.pink{flex:7.6}.scread .scrcol.kh{flex:4;margin-top:4%}
+.scread .scrrow{display:flex;align-items:center;gap:4px;flex:1;min-height:0}.scread .scrrow[data-f="job"]{flex:1.6}
+.scread .scrlab{flex:0 0 40%;align-self:stretch;display:flex;align-items:center;padding:0 4px;border-radius:3px;color:#fff;white-space:nowrap;overflow:hidden;font-size:.85em}
+.scread .pink .scrlab{background:#d94c8a}.scread .kh .scrlab{background:#b5bf3e}.scread .blue .scrlab{background:#5a88b6;flex-basis:48%}
+.scread .scrval{flex:1;align-self:stretch;display:flex;align-items:center;padding:0 4px;background:rgba(255,255,255,.6);border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.scread .scrrow.ok .scrval{background:#dcfce7;color:#14532d;animation:scrin .3s ease-out}
+.scrspin{display:inline-block;width:.9em;height:.9em;border:2px solid #94a3b8;border-top-color:transparent;border-radius:50%;animation:scrsp .8s linear infinite}
+@keyframes scrsp{to{transform:rotate(360deg)}}@keyframes scrin{from{background:#86efac}}
+.gcframe.reading .cfcol{opacity:0}.scuse{margin-left:auto}.nmre{margin-left:6px;padding:2px 8px;font-size:11px;vertical-align:1px;text-transform:none;letter-spacing:0}.gcframe.reading .gcdbg{opacity:0}
 .gcframe.near{border-color:#facc15}.gcstate{flex:1;background:rgba(0,0,0,.55);padding:9px 12px;border-radius:999px;font-size:13px;text-align:center}
 .mpcrop.check .mpctop b{font-size:17px}.mpcrop.check .mpcbtns{justify-content:space-between}.mpcrop.check .btn.bad{border-color:#ef4444;color:#fecaca}
 .gcbot{position:absolute;left:0;right:0;bottom:18px;display:flex;align-items:center;justify-content:center;gap:24px}

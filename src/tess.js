@@ -475,7 +475,11 @@ function photoWindow(c){
   const good = q.b > 0.3 && q.k > 0.45 && q.p > 0.45 && q.b + q.k + q.p > 1.55 && L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
   const box = good ? photoBox(L) : null, cv = L.canvas || c;
   const edge = good && (Math.min(...L.blue.map(b => b.y0)) < 2 || Math.max(...L.kh.map(b => b.y1), ...L.blue.map(b => b.y1)) > cv.height - 3 || Math.min(...L.pink.map(b => b.x0)) < 2);
-  return {good:good && !edge, near:good, edge, canvas:cv, box, ang:L.ang, cells:[...L.pink, ...L.kh, ...L.blue].map(b => [b.k, b.x0, b.y0, b.x1, b.y1])};
+  // for the camera's debug view: the value field right of every label (kind 4) and the window's outline, also while
+  // only part of the window is found
+  const lab = [...L.pink, ...L.kh, ...L.blue], vals = lab.map(b => { const w = b.x1 - b.x0; return [4, b.x1 + 2, b.y0, b.x1 + 2 + w * (b.k === 3 ? 1.65 : 2.5), b.y1]; });
+  const ol = box || (lab.length >= 6 ? photoBox(L) : null);
+  return {good:good && !edge, near:good, edge, canvas:cv, box, ol, ang:L.ang, cells:[...lab.map(b => [b.k, b.x0, b.y0, b.x1, b.y1]), ...vals]};
 }
 /* several reads of one name → one answer: the most common length, then per position the most common letter */
 function voteName(reads){
@@ -486,7 +490,8 @@ function voteName(reads){
   for (let i = 0; i < len; i++){ const c = {}; same.forEach(r => c[r[i]] = (c[r[i]] || 0) + 1); out += Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
   return out;
 }
-async function photoStat(c){
+async function photoStat(c, opt){
+  opt = opt || {};
   if (TESS.state !== "ready"){ try { await tessStart(); } catch(e){ return null; } }
   const L = photoCells(c); if (L.pink.length + L.kh.length + L.blue.length < 6) return null;
   c = L.canvas || c;   // the straightened photo
@@ -539,6 +544,7 @@ async function photoStat(c){
   const out = {}, txt = {}, NUMWL = "0123456789()+-/%";
   const sc = Math.max(0.6, Math.min(3, 52 / Math.max(10, L.pitch * 0.83)));
   for (const [k, b] of Object.entries(cells)){
+    if (opt.only && k !== opt.only) continue;   // e.g. only the name again (the ↻ button)
     try {
       if (k === "job") txt.job = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:6, wl:"ABCDEFGHIJKLMNOPQRSTUVWXYZ/- "})) || "").trim();
       else if (k === "name"){
@@ -587,7 +593,7 @@ async function photoStat(c){
     } catch(e){}
   }
   // the STR…LUK column counted from its bottom instead (a washed-out top label): keep whichever reads more consistent values
-  if (L.kh2){
+  if (L.kh2 && !opt.only){
     const good = o => ["str","dex","int","luk"].filter(k => o[k] !== undefined && o[k+"Base"] !== undefined && o[k+"Base"] + o[k+"Bonus"] === o[k]).length;
     const alt = {};
     for (const [i, k] of ["str","dex","int","luk"].entries()){ try { statCellVals(k, ((await tessText(cut(L.kh2[i], k), {scale:sc, invert:false, psm:7, wl:NUMWL})) || "").trim(), alt); } catch(e){} }
