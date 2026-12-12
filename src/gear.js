@@ -1525,17 +1525,18 @@ function gearCam(resume){
     if (paused || !stream || !v.videoWidth) return;
     const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect(), kk = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * kk) / 2, oy = (vr.height - v.videoHeight * kk) / 2;
     const sx = Math.max(0, (fr.left - vr.left - ox) / kk), sy = Math.max(0, (fr.top - vr.top - oy) / kk), sw = Math.min(v.videoWidth - sx, fr.width / kk), sh = Math.min(v.videoHeight - sy, fr.height / kk);
-    // look a bit around the box too (10% each side), so a tooltip that fills the box isn't taken for one cut off at its edge
-    const mx = sw * 0.1, my = sh * 0.1, ex = Math.max(0, sx - mx), ey = Math.max(0, sy - my), ew = Math.min(v.videoWidth - ex, sw + 2 * mx), eh = Math.min(v.videoHeight - ey, sh + 2 * my);
-    let b = null, q = null, cor = null; try { const c = shrinkCanvas(v, ex, ey, ew, eh, 560); b = tipBox(c); q = tipQuality(c, b);
+    // only inside the box (Niels): the tooltip has to be in it, nothing outside it counts
+    const mx = 0, my = 0, ex = Math.max(0, sx - mx), ey = Math.max(0, sy - my), ew = Math.min(v.videoWidth - ex, sw + 2 * mx), eh = Math.min(v.videoHeight - ey, sh + 2 * my);
+    let b = null, q = null, cor = null; try { const c = shrinkCanvas(v, ex, ey, ew, eh, 560); b = tipBox(c); q = tipQuality(c, b, {noEdge:true});
       const f = c.width / ew, g = fr.width / (sw * f), toFr = r => ({x:(r.x - (sx - ex) * f) * g, y:(r.y - (sy - ey) * f) * g, w:r.w * g, h:r.h * g});
       if (b) b = toFr(b);
       // the photos are of the box itself: the tooltip (as its line places it) has to be inside the box, give or take 3%
       // its corner points (dot, last bullet, the white line's ends): all four inside the box, give or take 3%
       if (q && q.ok){ const C = q.ln ? tipCorners(c, q.ln) : null, P = a => [(a[0] - (sx - ex) * f) * g, (a[1] - (sy - ey) * f) * g];
         if (!C || !C.tl) q = Object.assign({}, q, {ok:false, why:"corners"});
-        else { cor = {tl:P(C.tl), tr:P(C.tr), br:P(C.br), bl:P(C.bl), eR:P(C.lineR), eT:P(C.A(223, -19))}; const e = fr.width * 0.03;
-          if ([cor.tl, cor.tr, cor.br, cor.bl].some(([X, Y]) => X < -e || Y < -e || X > fr.width + e || Y > fr.height + e)) q = Object.assign({}, q, {ok:false, why:"edge"}); } } } catch(e){}
+        else { cor = {tl:P(C.tl), tr:P(C.tr), br:P(C.br), bl:P(C.bl), eR:P(C.lineR), eT:P(C.A(223, -19))}; const e = fr.width * 0.01;
+          // all four a little inside the box: a tooltip cut off at the box's edge would end on its last visible line
+          if ([cor.tl, cor.tr, cor.br, cor.bl].some(([X, Y]) => X < e || Y < e || X > fr.width - e || Y > fr.height - e)) q = Object.assign({}, q, {ok:false, why:"edge"}); } } } catch(e){}
     const ok = b && b.w > fr.width * 0.3 && b.h > b.w * 0.45 && b.h < b.w * 2.2;
     tipHint(ok ? q : null); window.__gcQ = q;   // test hook: the last look
     if (!ok){ capPrev = null; capRun = 0; if (++tipLost > 2){ tipTarget = []; tipGood = false; capGone = true; } return; }
@@ -1543,7 +1544,10 @@ function gearCam(resume){
     // the debug lines (Niels): purple = the tooltip as its corner points make it, red = those points, green = where the
     // white line / job bar ends (the right side's reference); green once it's good to take, white while only the box is seen
     tipLost = 0; tipGood = !!(q && q.ok);
-    tipTarget = cor ? [cor.tl, cor.tr, cor.br, cor.bl, cor.eT, cor.eR] : [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]; };
+    // not pinned down yet: still a tooltip-shaped box (its 235 px width, at most as tall as a 10-line one), only its size
+    // changes (Niels: like the stat window's), in the middle of what was found
+    let tb = null; if (!cor){ const u = Math.min(b.w / 235, b.h / 150), w = 235 * u, h = Math.min(b.h, 300 * u); tb = {x:b.x + (b.w - w) / 2, y:b.y, w, h}; }
+    tipTarget = cor ? [cor.tl, cor.tr, cor.br, cor.bl, cor.eT, cor.eR] : [[tb.x, tb.y], [tb.x + tb.w, tb.y], [tb.x + tb.w, tb.y + tb.h], [tb.x, tb.y + tb.h]]; };
   const tipDraw = () => { if (!ov.isConnected) return; requestAnimationFrame(tipDraw);
     const fr = frame.getBoundingClientRect(); if (dbgC.width !== Math.round(fr.width)){ dbgC.width = Math.round(fr.width); dbgC.height = Math.round(fr.height); }
     const x = dbgC.getContext("2d"); x.clearRect(0, 0, dbgC.width, dbgC.height);

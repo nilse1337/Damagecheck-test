@@ -305,7 +305,7 @@ function tipQuality(c, b, o){
     for (let X = Math.max(0, Math.round(b.x - b.w * 0.1)); X < Math.min(W0, b.x + b.w * 1.1); X++){ const i = y * W0 + X, v = L0[i];
       if (v > 130 && gr[i] && v - L0[i - 2 * W0] > 25 && v - L0[i + 2 * W0] > 25){ if (st < 0) st = X; run = X - st + 1; gap = 0; if (run > bs){ bs = run; bL = st; } }
       else if (st >= 0 && ++gap > 4){ st = -1; run = 0; gap = 0; } }
-    if (bs > (ln ? ln.n : b.w * 0.6)) ln = {y, x:bL, n:bs}; }
+    if (bs > (ln ? ln.n : Math.max(b.w * 0.3, 40))) ln = {y, x:bL, n:bs}; }   // b can be too wide (the stat window or a light panel next to it): the dot and bullets check it
   if (!ln) return {ok:false, why:"line"};
   const u = ln.n / 223; b = {x:ln.x - 6 * u, y:ln.y - 129 * u, w:235 * u, h:b.y + b.h - (ln.y - 129 * u)};
   if (!(o && o.noEdge) && (b.x < m || b.y < m || b.x + b.w > W0 - m || b.y + b.h > H0 - m)) return {ok:false, why:"edge", line:ln.n / W0};
