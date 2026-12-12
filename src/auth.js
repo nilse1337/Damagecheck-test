@@ -1,10 +1,10 @@
 /* ---------- optional "Log in with Discord": your character + character history saved to your account, so phone and computer share them ----------
    Not logged in = everything stays in this browser only, exactly as before. Logged in = after a change the site saves a copy
    to the damagecheck-auth Worker (Cloudflare D1) and loads the newest copy when you open the site on another device.
-   Only on the test site and localhost for now (like phone scanning). */
+   On damagecheck.it, the test site and localhost (the auth Worker's CORS allows exactly these). */
 (() => {
   const AUTH_API = "https://damagecheck-auth.damagecheck.workers.dev";
-  const on = /github\.io$/i.test(location.hostname) && /damagecheck-test/i.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const on = /^(www\.)?damagecheck\.it$/i.test(location.hostname) || /github\.io$/i.test(location.hostname) && /damagecheck-test/i.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   if (!on) return;
   const TOK_KEY = "dc_auth_v1", META_KEY = "dc_sync_v1";
   const UI_ONLY = ["tab", "search", "moreOpen", "topCollapsed", "topList", "sort", "region", "status", "elFilter", "selectedId"];   // per device, not synced
