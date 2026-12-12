@@ -3295,7 +3295,7 @@ function scanDebugBtn(){
 }
 /* where "Send to Claude" posts a scan report: a small relay (Cloudflare Worker, src/relay/) that saves it in a private GitHub
    repo with its own key, so no key is in this page. Empty: the report goes by mail instead */
-const DBG_RELAY = "";
+const DBG_RELAY = "https://damagecheck-debug.damagecheck.workers.dev/";
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-scandbg]"); if (!b || !window.__scanDebug) return;
   const D = window.__scanDebug, form = {};
