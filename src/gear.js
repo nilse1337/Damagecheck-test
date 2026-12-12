@@ -1477,7 +1477,7 @@ function gearCam(resume){
       <b class="gccount">0 items</b></div>
     <div class="gchint">Hover an item, hold still a moment — at <b>Scan next</b>, go on to the next item.</div>
     <div class="gcstrip"></div>
-    <div class="gcbot"><button type="button" class="btn go" data-gc="check">Continue</button></div>
+    <div class="gcbot"><div class="gczoom" hidden><span>🔍</span><input type="range" aria-label="Zoom" data-gczoom="1"><b></b></div><button type="button" class="btn go" data-gc="check">Continue</button></div>
     <div class="gcrev" hidden></div>`;
   document.body.appendChild(ov);
   const v = ov.querySelector("video"), strip = ov.querySelector(".gcstrip"), frame = ov.querySelector(".gcframe"), rev = ov.querySelector(".gcrev");
@@ -1589,8 +1589,18 @@ function gearCam(resume){
   // the camera is off while you check your items (Niels): back on with "Scan more" / "Scan again"; reading goes on meanwhile
   const camStop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; v.srcObject = null; };
   const camStart = () => { if (stream) return; navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
-    .then(st => { if (!ov.isConnected){ st.getTracks().forEach(t => t.stop()); return; } stream = st; v.srcObject = st; v.play().catch(() => {}); })
+    .then(st => { if (!ov.isConnected){ st.getTracks().forEach(t => t.stop()); return; } stream = st; v.srcObject = st; v.play().catch(() => {}); zoomSetup(st); })
     .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "From gallery".`; }); };
+  // zoom (Niels): a slider when the phone's camera can zoom (Chrome on Android); the last zoom is kept for next time
+  const zw = ov.querySelector(".gczoom"), zr = zw.querySelector("input"), zl = zw.querySelector("b");
+  const zoomSetup = st => { try { const t = st.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {};
+      if (!c.zoom || !(c.zoom.max > c.zoom.min)){ zw.hidden = true; return; }
+      zr.min = c.zoom.min; zr.max = Math.min(c.zoom.max, c.zoom.min * 8); zr.step = c.zoom.step || 0.1;
+      const want = +localStorage.getItem("mf_gczoom") || (t.getSettings().zoom || c.zoom.min);
+      zr.value = Math.max(+zr.min, Math.min(+zr.max, want)); zw.hidden = false; zoomApply(); } catch(e){ zw.hidden = true; } };
+  const zoomApply = () => { const t = stream && stream.getVideoTracks()[0]; if (!t) return; const z = +zr.value;
+    zl.textContent = (z / +zr.min).toFixed(1) + "×"; t.applyConstraints({advanced:[{zoom:z}]}).catch(() => {}); try { localStorage.setItem("mf_gczoom", z); } catch(e){} };
+  zr.addEventListener("input", zoomApply);
   camStart(); timer = setInterval(tick, 300);
   const grab = pad => {   // the part of the video under the guide box (pad: and that much of its size around it, as the look sees it)
     if (!v.videoWidth) return null;
