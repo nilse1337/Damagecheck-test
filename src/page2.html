@@ -4151,7 +4151,7 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcth{position:relative}.gcth.proc::before{content:"Processing…";position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:2;background:rgba(15,23,42,.92);color:#fde68a;font:700 10px/1 system-ui;padding:4px 7px;border-radius:999px;border:1px solid rgba(253,230,138,.5);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.5);animation:gcproc 1.2s ease-in-out infinite}
 @keyframes gcproc{50%{opacity:.55}}
 .gcask{position:absolute;inset:0;z-index:2147483600;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px}.gcask>div{background:#0f172a;border:1px solid #334155;border-radius:14px;padding:18px;max-width:320px;text-align:center;display:flex;flex-direction:column;gap:6px}.gcask small{color:#cbd5e1}.gcask span{display:flex;gap:8px;justify-content:center;margin-top:8px}
-.gczoom{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:700 13px system-ui;flex:0 1 46vw;min-width:0}.gczoom[hidden]{display:none}.gczoom input{flex:1;min-width:0;accent-color:#22c55e}.gczoom b{min-width:32px;text-align:right}.gcbot:has(.gczoom:not([hidden])){gap:12px;padding:0 12px}
+.gczoom{display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:700 13px system-ui;flex:0 0 auto;min-width:0}.gczoom[hidden]{display:none}.gczoom button{border:0;background:transparent;color:#fff;font:800 14px system-ui;padding:6px 10px;border-radius:999px;cursor:pointer}.gczoom button.on{background:#22c55e;color:#06210f}.gczoom button[hidden]{display:none}.gcbot:has(.gczoom:not([hidden])){gap:12px;padding:0 12px}
 .gcnext{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.8);z-index:5;background:#16a34a;color:#fff;font:800 17px/1 system-ui;padding:12px 18px;border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;white-space:nowrap}.gcnext.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .gcth small{display:block;font:600 10.5px/1.25 system-ui;margin-top:4px;overflow:hidden}.gcth small b{display:block;font-size:11px;color:#86efac}
 .gcth .gcico{width:26px;height:26px;object-fit:contain;image-rendering:pixelated;float:left;margin:0 3px 0 0}
@@ -4213,6 +4213,13 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcpause .btn{display:flex;flex-direction:column;gap:4px;padding:16px 22px;font-size:17px}.gcpause small{font-weight:500;opacity:.85}
 /* stat camera: 1 2 3 at the top of the outline, each lights up when its photo is taken */
 .gcnum{position:absolute;left:0;right:0;top:8px;display:flex;justify-content:center;gap:10px;z-index:3;pointer-events:none}
+.gcnum{display:none!important}   /* the 1-2-3 lights are off for now (Niels 12 Dec) */
+.gcflash{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(22,163,74,.82);color:#fff;pointer-events:none;animation:gcflash 1.25s ease-out forwards}
+.gcflash i{font:900 96px/1 system-ui;font-style:normal;text-shadow:0 2px 12px rgba(0,0,0,.25);animation:gcflashi .35s cubic-bezier(.2,1.6,.4,1)}
+.gcflash b{font:800 22px/1 system-ui;letter-spacing:.04em}
+@keyframes gcflash{0%{opacity:0}12%{opacity:1}55%{opacity:1}100%{opacity:0}}@keyframes gcflashi{0%{transform:scale(.4)}100%{transform:scale(1)}}
+.gcproc{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:25;background:rgba(10,14,24,.92);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:16px 22px;text-align:center;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:90vw}
+.gcproc b{font:800 17px system-ui}.gcproc small{opacity:.75}
 .gcnum i{font:800 15px/28px system-ui;font-style:normal;width:28px;height:28px;border-radius:50%;text-align:center;color:#fff;background:rgba(0,0,0,.55);box-shadow:0 0 0 2px rgba(255,255,255,.5);transition:background .15s,box-shadow .15s,transform .15s}
 .gcnum i{position:relative;overflow:visible}
 /* a photo taken: the number turns into a MapleStory-style orange badge with a check, with a little "poof" of puffs */

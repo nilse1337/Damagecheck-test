@@ -1361,11 +1361,12 @@ function statCam(kind){
       const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
       const pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
       if (shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", ""); continue; }   // much softer than the best one: again
-      shots.push({pic, sh}); readPic(pic); try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
+      shots.push({pic, sh});   // Niels (12 Dec): the 3 photos straight after each other, the reading only starts when all are taken
       frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
-      lit(shots.length); say("good", "📸 Hold still", "");
+      say("good", "📸 Hold still", "");
     }
     if (closed) return;
+    if (shots.length){ try { navigator.vibrate && navigator.vibrate(60); } catch(e){} shots.forEach(x => readPic(x.pic)); }
     if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't get a sharp photo", "Hold the phone still on the window."); return; }
     // 2) camera off: only the reading is left, the card with the fields shows up now
     const vidInfo = {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
@@ -1487,6 +1488,8 @@ document.addEventListener("click", async ev => {
   try { renderAll(); renderLive(); } catch(e){}
 });
 /* the 1-2-3 photo lights of the cameras: a photo taken turns its number into an orange badge with a pop and a poof */
+/* Niels (12 Dec): the photos are taken → the screen goes green with a white tick in the middle and "Scanned" under it, fading away */
+function camFlash(ov){ const f = document.createElement("div"); f.className = "gcflash"; f.innerHTML = `<i>✓</i><b>Scanned</b>`; ov.appendChild(f); setTimeout(() => f.remove(), 1300); }
 function camLit(ov, n){ ov.querySelectorAll(".gcnum i").forEach((el, i) => { const was = el.classList.contains("on"); el.classList.toggle("on", i < n);
     if (i < n && !was){   // just taken: pop + a poof of little puffs
       el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
@@ -1500,7 +1503,7 @@ function gearCam(resume){
       <b class="gccount">0 items</b></div>
     <div class="gchint">Hover an item, hold still a moment — at <b>Scan next</b>, go on to the next item.</div>
     <div class="gcstrip"></div>
-    <div class="gcbot"><div class="gczoom" hidden><span>🔍</span><input type="range" aria-label="Zoom" data-gczoom="1"><b></b></div><button type="button" class="btn go" data-gc="check">Continue</button></div>
+    <div class="gcbot"><div class="gczoom" hidden><button type="button" data-zf="1">1×</button><button type="button" data-zf="3">3×</button><button type="button" data-zf="6">6×</button></div><button type="button" class="btn go" data-gc="check">Continue</button></div>
     <div class="gcrev" hidden></div>`;
   document.body.appendChild(ov);
   const v = ov.querySelector("video"), strip = ov.querySelector(".gcstrip"), frame = ov.querySelector(".gcframe"), rev = ov.querySelector(".gcrev");
@@ -1541,7 +1544,7 @@ function gearCam(resume){
       setTimeout(() => camLit(ov, 0), 1300);
       const ph = thumb(pics[0], "wait pend proc"); ph.querySelector("small").innerHTML = SKEL;
       try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 400);
-      nextMsg.classList.remove("on"); void nextMsg.offsetWidth; nextMsg.classList.add("on"); clearTimeout(nextMsg.__t); nextMsg.__t = setTimeout(() => nextMsg.classList.remove("on"), 1800);
+      camFlash(ov);
       groups.push({pics, ph});
     } finally { capBusy = false; } };
   const tipLook = () => {
@@ -1619,15 +1622,18 @@ function gearCam(resume){
     .then(st => { if (!ov.isConnected){ st.getTracks().forEach(t => t.stop()); return; } stream = st; v.srcObject = st; v.play().catch(() => {}); zoomSetup(st); })
     .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "From gallery".`; }); };
   // zoom (Niels): a slider when the phone's camera can zoom (Chrome on Android); the last zoom is kept for next time
-  const zw = ov.querySelector(".gczoom"), zr = zw.querySelector("input"), zl = zw.querySelector("b");
+  // zoom (Niels 12 Dec): three buttons, 1× 3× 6× (only the ones the camera can do), the choice is remembered
+  const zw = ov.querySelector(".gczoom"); let zMin = 1, zMax = 1, zf = 1;
   const zoomSetup = st => { try { const t = st.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {};
       if (!c.zoom || !(c.zoom.max > c.zoom.min)){ zw.hidden = true; return; }
-      zr.min = c.zoom.min; zr.max = Math.min(c.zoom.max, c.zoom.min * 8); zr.step = c.zoom.step || 0.1;
-      const want = +localStorage.getItem("mf_gczoom") || (t.getSettings().zoom || c.zoom.min);
-      zr.value = Math.max(+zr.min, Math.min(+zr.max, want)); zw.hidden = false; zoomApply(); } catch(e){ zw.hidden = true; } };
-  const zoomApply = () => { const t = stream && stream.getVideoTracks()[0]; if (!t) return; const z = +zr.value;
-    zl.textContent = (z / +zr.min).toFixed(1) + "×"; t.applyConstraints({advanced:[{zoom:z}]}).catch(() => {}); try { localStorage.setItem("mf_gczoom", z); } catch(e){} };
-  zr.addEventListener("input", zoomApply);
+      zMin = c.zoom.min || 1; zMax = c.zoom.max; let n = 0;
+      zw.querySelectorAll("[data-zf]").forEach(b => { const ok = +b.dataset.zf === 1 || zMin * +b.dataset.zf <= zMax * 1.02; b.hidden = !ok; n += ok; });
+      if (n < 2){ zw.hidden = true; return; }
+      const want = +localStorage.getItem("mf_gczf") || 1; zf = zMin * want <= zMax * 1.02 ? want : 1; zw.hidden = false; zoomApply(); } catch(e){ zw.hidden = true; } };
+  const zoomApply = () => { const t = stream && stream.getVideoTracks()[0]; if (!t) return;
+    zw.querySelectorAll("[data-zf]").forEach(b => b.classList.toggle("on", +b.dataset.zf === zf));
+    t.applyConstraints({advanced:[{zoom:Math.min(zMax, zMin * zf)}]}).catch(() => {}); try { localStorage.setItem("mf_gczf", zf); } catch(e){} };
+  zw.addEventListener("click", e => { const b = e.target.closest("[data-zf]"); if (!b) return; e.stopPropagation(); zf = +b.dataset.zf; zoomApply(); });
   camStart(); timer = setInterval(tick, 300);
   const grab = pad => {   // the part of the video under the guide box (pad: and that much of its size around it, as the look sees it)
     if (!v.videoWidth) return null;
@@ -1704,7 +1710,15 @@ function gearCam(resume){
   // (a blurry one is skipped), "Scan next" shows, and the item gets a card that says Processing… while its photos are read
   // in the background, one item after the other. Its photos vote together; still not clear after all of them: it stays,
   // marked to check (the check step at the end shows it)
-  const groups = [];
+  const groups = []; let finishing = false;
+  // Check items: the camera stops, every scanned item is read now (with a percentage), then the check list shows
+  async function finish(){
+    if (finishing) return; finishing = true; paused = true; camStop();
+    const total = groups.length + (busy ? 1 : 0); if (!total){ finishing = false; return showReview(); }
+    const pc = document.createElement("div"); pc.className = "gcproc"; ov.appendChild(pc);
+    const upd = () => { const left = groups.length + (busy ? 1 : 0); pc.innerHTML = `<b>Processing your items… ${Math.round(100 * (total - left) / total)}%</b><small>${total - left} of ${total} read</small>`; };
+    upd(); while ((groups.length || busy) && ov.isConnected){ await new Promise(r => setTimeout(r, 250)); upd(); }
+    pc.remove(); finishing = false; if (ov.isConnected) showReview(); }
   async function workGroup(gp){
     for (let i = 0; i < gp.pics.length; i++){ if (!ov.isConnected) return;
       for (let w = 0; capBusy && w < 100; w++) await new Promise(r => setTimeout(r, 100));   // the next item's 3 photos come first, then reading goes on
@@ -1720,7 +1734,8 @@ function gearCam(resume){
   async function tick(){
     if (!paused && !touching()) dropPending();   // also while a read is still busy
     if (busy || touching() || capBusy) return;   // Niels: first the 3 photos of an item, then the processing
-    busy = true; try { if (queue.length){ const c = queue.shift(); await work(c, !!c.__manual); } else if (groups.length) await workGroup(groups.shift()); } finally { busy = false; }
+    // Niels (12 Dec): scan all items first; their photos are read only once you're done (Check items)
+    busy = true; try { if (queue.length){ const c = queue.shift(); await work(c, !!c.__manual); } else if (groups.length && finishing) await workGroup(groups.shift()); } finally { busy = false; }
   }
   // the check at the end: every item with its stats, editable right here, then they go into your equipment
   const statRow = (slot, g) => { const it = ITEMS.find(i => i.name === g.name), keys = [...GSTATS, ...EXSTATS].filter(([k]) => (g.st && g.st[k]) || (g.ex && g.ex[k]) || (it && it.st[k]));
@@ -1833,7 +1848,7 @@ function gearCam(resume){
     const b = e.target.closest("[data-gc]"); if (!b) return;
     const a = b.dataset.gc;
     if (a === "close") return close();
-    if (a === "check") return showReview();
+    if (a === "check") return groups.length || busy ? finish() : showReview();
     if (a === "back"){ readReview(); scanSave({cam:{found}}); rev.hidden = true; ov.classList.remove("reviewing"); paused = false; camStart(); Object.entries(found).forEach(([slot, f]) => { const t = strip.querySelector(`.gcth[data-slot="${slot}"] small`); if (t) t.innerHTML = tLabel(f); }); return; }
     if (a === "apply") return apply();
     if (a === "shot"){ const c = grab(); if (!c) return; c.__manual = true; queue.push(c); frame.classList.add("flash"); setTimeout(() => frame.classList.remove("flash"), 180); tick(); }
