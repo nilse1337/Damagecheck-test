@@ -1,0 +1,52 @@
+{
+ "_": "ground truth (st: every stat, as g.st + g.ex) of the item photos from the debug reports (items/<time>-<slot>): file in <siteDir>/phi → the item; null = not scored (blurry / another item)",
+ "dbg07-46_earrings_photo-1.jpg": {
+  "name": "Emerald Earrings",
+  "plus": 4,
+  "st": {
+   "int": 8,
+   "mdef": 28,
+   "critDamage": 3
+  },
+  "slots": 0
+ },
+ "dbg07-46_earrings_photo-2.jpg": {
+  "name": "Emerald Earrings",
+  "plus": 4,
+  "st": {
+   "int": 8,
+   "mdef": 28,
+   "critDamage": 3
+  },
+  "slots": 0
+ },
+ "dbg07-46_earrings_photo-3.jpg": {
+  "name": "Emerald Earrings",
+  "plus": 4,
+  "st": {
+   "int": 8,
+   "mdef": 28,
+   "critDamage": 3
+  },
+  "slots": 0
+ },
+ "dbg07-47_weapon_photo-1.jpg": null,
+ "dbg07-47_weapon_photo-2.jpg": {
+  "name": "Cromi",
+  "plus": 6,
+  "st": {
+   "watk": 61,
+   "matk": 109
+  },
+  "slots": 0
+ },
+ "dbg07-47_weapon_photo-3.jpg": {
+  "name": "Cromi",
+  "plus": 6,
+  "st": {
+   "watk": 61,
+   "matk": 109
+  },
+  "slots": 0
+ }
+}

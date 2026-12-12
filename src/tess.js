@@ -85,12 +85,23 @@ function tipBracket(rest, v, k, out){
   const sum = br[2] === "+" ? +br[1] + +br[3] : +br[1] - +br[3];
   if (sum === v){ (out.ok = out.ok || {})[k] = true; (out.base = out.base || {})[k] = +br[1]; } else (out.bad = out.bad || {})[k] = sum;
 }
+/* the "(" of the bracket lost, or read as a 0, so the stat and the bracket run together: "INT: +8 (0 +8)" → "+800+8O",
+   "+28 (27 +1)" → "+2827+1". Split the digits where stat = base ± scrolls (the bracket must add up, or it's left alone) */
+function tipGlued(rest){
+  if (/\(/.test(rest || "")) return null;
+  const g = (rest || "").replace(/\s/g, "").replace(/[Oo](?=\d)/g, "0").match(/^[^0-9]*?[+#*]?(\d{2,7})([+\-\u2212\u2013])(\d{1,4})/); if (!g) return null;
+  const D = g[1], S = +g[3], add = g[2] === "+";
+  for (let i = 1; i < D.length; i++) for (const skip of [1, 0]){ const T = D.slice(0, i), B = D.slice(i + skip);
+    if (!B || (T.length > 1 && T[0] === "0") || (B.length > 1 && B[0] === "0")) continue;
+    if (+T === (add ? +B + S : +B - S) && +T > 0) return {v:+T, base:+B}; }
+  return null;
+}
 function parseTipText(text){
   const out = {values:{}, name:"", plus:undefined, lines:[]};
   const L = text.split(/\n+/).map(s => s.trim()).filter(Boolean); out.lines = L;
   if (!ITEM_NORM) ITEM_NORM = ITEMS.map(it => [normTxt(it.name), it.name]);
   const types = Object.keys(TYPE_TO_SUB);
-  let reqSeen = false, best = null;
+  let reqSeen = false, best = null, linePlus;
   for (const raw of L){
     const line = raw.replace(/^[^A-Za-z0-9]+/, "");
     const ns = line.replace(/\s/g, "");
@@ -100,7 +111,9 @@ function parseTipText(text){
     if (/^(Type|Typ|Tyoe|Tyne|Tvpe|Tyge)[:;.]/i.test(ns)) reqSeen = true;
     // the item's name (above the REQ lines): "Blue Arten (+3)"
     if (!reqSeen){
-      const pm = line.match(/\(\s*\+\s*(\d{1,2})\s*\)?/); const nm = normTxt(line.replace(/\(.*$/, ""));
+      // "(+4)"; on a phone the thin "+" is often lost: "Emerald arrn(4)" — a bare "(4)" closing the name line counts too
+      const pm = line.match(/\(\s*[+#*t]\s*(\d{1,2})\s*\)?/) || line.match(/[A-Za-z]{2}\s*\(\s*(\d{1,2})\s*\)\s*$/); const nm = normTxt(line.replace(/\(.*$/, ""));
+      if (pm && +pm[1] <= 15 && nm.length >= 3 && linePlus === undefined) linePlus = +pm[1];
       if (nm.length >= 3) for (const [n, name] of ITEM_NORM){ if (Math.abs(n.length - nm.length) > 4) continue; const s = simil(nm, n); if (s >= 0.8 && (!best || s > best.s)) best = {s, name, plus: pm ? +pm[1] : undefined}; }
       continue;
     }
@@ -116,9 +129,11 @@ function parseTipText(text){
     const nm = rest.replace(/[Oo](?=\d|\b)/g, "0").match(/^[^0-9(]*?([+#*\-])?\s*(\d{1,4})/);   // the first number is the item's total; "(83 +14)" is base + scrolls
     if (!nm) continue;
     let v = +nm[2]; if (nm[1] === "-") v = -v; v = tipCap(bk, v);
+    const gl = tipGlued(rest); if (gl && nm[1] !== "-"){ v = gl.v; if (out.values[bk] === undefined){ out.values[bk] = v; (out.ok = out.ok || {})[bk] = true; (out.base = out.base || {})[bk] = gl.base; } continue; }
     if (out.values[bk] === undefined){ out.values[bk] = v; tipBracket(rest, v, bk, out); }
   }
   if (best){ out.name = best.name; out.plus = best.plus; }
+  if (out.plus === undefined && linePlus !== undefined) out.plus = linePlus;   // the name itself wasn't caught, its (+N) was
   return out;
 }
 async function tessTip(c, pitch){
@@ -169,7 +184,9 @@ function tipRegion(src){
   // the tooltip is see-through: over a light part of the game its bottom lines don't look navy, so keep going down while
   // rows still hold some of the box (navy or white text), with a little slack for the gaps between lines
   { const lim = Math.min(gh - 1, by + Math.round((by - ay) * 0.35)); let y = by + 1, miss = 0;
-    while (y <= lim){ if (fr(ax, y, bx, y) >= 0.12){ by = y; miss = 0; } else if (++miss > 3) break; y++; } }
+    // …but not into a solid light panel under it (the stat window's white value cells): letters are only a few cells wide
+    const panel = y => { let run = 0, best = 0; for (let X = ax; X <= bx; X++){ run = wt[y * gw + X] ? run + 1 : 0; if (run > best) best = run; } return best > (bx - ax + 1) * 0.25; };
+    while (y <= lim){ if (panel(y)) break; if (fr(ax, y, bx, y) >= 0.12){ by = y; miss = 0; } else if (++miss > 3) break; y++; } }
   const mg = 1.5;
   return {x:Math.max(0, (ax - mg) / k), y:Math.max(0, (ay - mg) / k), w:Math.min(W0, (bx - ax + 1 + 2 * mg) / k), h:Math.min(H0, (by - ay + 1 + 2 * mg) / k)};
 }
