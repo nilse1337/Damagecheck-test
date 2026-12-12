@@ -66,14 +66,21 @@ async function paddleLine(c, wl){
   return s.replace(/\s+/g, " ").trim();
 }
 /* a block → its text lines, top to bottom, cut where a row has (almost) no ink */
-function paddleRows(c){
+function paddleRows(c, o){
   const W = c.width, H = c.height, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, H).data;
   let bgSum = 0; for (let i = 0; i < d.length; i += 4 * 97) bgSum += d[i] + d[i + 1] + d[i + 2]; const lightBg = bgSum / (Math.ceil(d.length / (4 * 97)) * 3) > 128;
   const INK = new Uint8Array(W * H); for (let i = 0, j = 0; j < W * H; i += 4, j++){ const l = (d[i] + d[i + 1] + d[i + 2]) / 3; INK[j] = lightBg ? l < 110 : l > 145; }
+  // a tooltip mask: the edges of the see-through box, the item picture's frame and the stat window behind it are long
+  // upright strokes that tie every line to the next one ("Type: … Weapon Def." as one row). Drop ink that runs down
+  // much further than any letter (more than ~3 lines)
+  if (o && o.vrun){ const mx = Math.max(40, Math.round(H * o.vrun));
+    for (let X = 0; X < W; X++){ let s = -1; for (let y = 0; y <= H; y++){ if (y < H && INK[y * W + X]){ if (s < 0) s = y; } else if (s >= 0){ if (y - s > mx) for (let q = s; q < y; q++) INK[q * W + X] = 0; s = -1; } } } }
   // rows of text inside a box; columns that are ink almost all the way down (a frame edge, a scrollbar, a line) don't count
+  // a tooltip: specks along the box edge (the game, the stat window behind it) are not a line of text; a row needs more ink
+  const onMin = o && o.on || 0.004;
   const rowsIn = (x0, x1, y0, y1) => {
     const h = y1 - y0, colOn = new Uint8Array(W); for (let X = x0; X < x1; X++){ let n = 0; for (let y = y0; y < y1; y++) n += INK[y * W + X]; colOn[X] = n > h * 0.45 ? 0 : 1; }
-    const on = new Uint8Array(h); for (let y = y0; y < y1; y++){ let n = 0; for (let X = x0; X < x1; X++) if (colOn[X]) n += INK[y * W + X]; on[y - y0] = n / (x1 - x0) > 0.004 && n >= 2; }
+    const on = new Uint8Array(h); for (let y = y0; y < y1; y++){ let n = 0; for (let X = x0; X < x1; X++) if (colOn[X]) n += INK[y * W + X]; on[y - y0] = n / (x1 - x0) > onMin && n >= 2; }
     const rows = []; let s = -1; for (let y = 0; y <= h; y++){ if (y < h && on[y]){ if (s < 0) s = y; } else if (s >= 0){ if (y - s >= 4) rows.push([y0 + s, y0 + y]); s = -1; } }
     // the ink's left and right edge in each row
     // the row's text: runs of ink split by wide gaps (stray marks at the window edge, the game behind it); keep the run with the most ink
@@ -157,9 +164,9 @@ function tipGrid(rows, H){
   }
   return rows;
 }
-async function paddleTip(src, mask){
+async function paddleTip(src, mask, o){
   const k = mask.width / src.width, md = mask.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, mask.width, mask.height).data, MW = mask.width;
-  const lines = [], rows = tipGrid(paddleRows(mask), mask.height); window.__pdLast = {mask, rows, src};
+  const lines = [], rows = tipGrid(paddleRows(mask, o), mask.height); window.__pdLast = {mask, rows, src};
   for (const [a, b, x0, x1] of rows){
     if (x1 <= x0) continue;
     const h = b - a, pad = h * 0.3;
@@ -204,4 +211,4 @@ async function paddleMain(d){
   const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0);
   return {ok:true, text: await paddleText(c, d.psm || 6, d.wl || "")};
 }
-window.__pd = {rows: c => paddleRows(c), line: (c, wl) => paddleLine(c, wl), tip: (s, m) => paddleTip(s, m), start: () => paddleStart()};
+window.__pd = {rows: (c, o) => paddleRows(c, o), line: (c, wl) => paddleLine(c, wl), tip: (s, m) => paddleTip(s, m), start: () => paddleStart()};
