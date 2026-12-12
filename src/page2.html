@@ -3305,6 +3305,15 @@ document.addEventListener("click", e => {
     form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader,
     photos:D.photos.map((p, i) => ({file:`scan-photo-${i + 1}.jpg`, size:[p.pic.width, p.pic.height], values:p.values, name:p.name, job:p.job, txt:p.txt}))};
   const json = JSON.stringify(data, null, 1), stamp = data.when.replace(/[:.]/g, "-").slice(0, 19);
+  // with the relay: the button sends the report straight away and only says it's sent
+  if (DBG_RELAY){
+    if (D.sent || b.disabled) return; b.disabled = true; b.textContent = "Sending…";
+    const pics = D.photos.map(p => { try { return p.pic.toDataURL("image/jpeg", 0.92).split(",")[1] || ""; } catch(x){ return ""; } }).filter(Boolean);
+    fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pics})})
+      .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok || !j.ok) throw new Error(j.error || r.status); D.sent = true; b.textContent = "✓ Sent"; }))
+      .catch(x => { b.disabled = false; b.textContent = "🐞 Couldn't send — tap to retry"; console.warn("debug report:", x && x.message); });
+    return;
+  }
   const dl = (href, name) => { const a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
   const ov = document.createElement("div"); ov.className = "modal open scandbg"; ov.style.zIndex = 2147483600;
   ov.innerHTML = `<div class="panel" style="max-width:min(96vw,720px);max-height:92vh;overflow:auto"><h3 style="margin:0 0 8px">🐞 Scan debug</h3>
