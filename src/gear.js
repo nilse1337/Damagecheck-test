@@ -385,7 +385,14 @@ function tessNameInto(g, r){   // the name Tesseract read from the tooltip, when
    the name, the type, REQ LEV and REQ STR/DEX/INT/LUK, and whether the stats fit that item (base stats + scrolls).
    Stats that were read and fit are kept; missing or impossible ones get the item's standard value, and the item is
    marked "unsure" so you're asked to check it. */
-const NAME_NORM = () => (NAME_NORM.v = NAME_NORM.v || ITEMS.map(it => normTxt(it.name)));
+/* the most defense an item can show when MeowDB has no defense numbers for it: grows with its level, more for overalls and
+   shields, little for gloves and shoes; scrolls add up to 6 each (allow's upper end for a base of 0) */
+const DEF_PER_LV = {0:1.5, 1:1.5, 2:2.5, 3:1.2, 4:0.8, 5:1.0, 6:1.2, 7:2.0, 8:1.2};
+function defCap(it, k, allow){
+  if (!(it.sub in DEF_PER_LV)) return 300;
+  return Math.round(15 + (it.lv || 0) * DEF_PER_LV[it.sub]) + allow(k, 0, it)[1];
+}
+const NAME_NORM = () =>(NAME_NORM.v = NAME_NORM.v || ITEMS.map(it => normTxt(it.name)));
 function photoItem(tv){
   if (!tv) return null;
   const lines = (tv.lines || []).slice(0, 14).map(l => normTxt(l.replace(/\(\s*\+\s*\d+\s*\)?/g, "").replace(/^[^A-Za-z]+/, ""))).filter(l => l.length >= 3);
@@ -415,7 +422,10 @@ function photoItem(tv){
     const noDef = (k === "wdef" || k === "mdef") && !it.st.wdef && !it.st.mdef;   // MeowDB has no defense numbers for this item: take what was read
     // "Magic Attack +109 (83 +26)": the bracket adds up and its first number is this item's own base, so the total is right however high
     const brOk = tv.ok && tv.ok[k] && tv.base && tv.base[k] !== undefined && base > 0 && Math.abs(tv.base[k] - base) <= Math.max(2, Math.round(base * 0.15)) && got - tv.base[k] <= 120;
-    if (got !== undefined && got > 0 && (brOk || (noDef ? got <= 300 : got >= lo && got <= hi))) into[k] = got;
+    if (got !== undefined && got > 0 && (brOk || (noDef ? got <= defCap(it, k, allow) : got >= lo && got <= hi))) into[k] = got;
+    // "Magic Def.: +10" read as "+100" (a digit of the stat window behind the see-through tooltip ran into it): far more
+    // defense than an item of this level and type can have, but without the last digit it fits → take that, unsure
+    else if (noDef && got >= 10 && Math.floor(got / 10) >= 1 && Math.floor(got / 10) <= defCap(it, k, allow)){ into[k] = Math.floor(got / 10); miss.push(k); }
     else if (base > 0){ into[k] = base; miss.push(k); }
   });
   const slots = Number.isFinite(v.slots) && v.slots <= it.slots ? v.slots : Math.max(0, it.slots - (plus || 0));
