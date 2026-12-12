@@ -1,0 +1,221 @@
+/* ---------- optional "Log in with Discord": your character + character history saved to your account, so phone and computer share them ----------
+   Not logged in = everything stays in this browser only, exactly as before. Logged in = after a change the site saves a copy
+   to the damagecheck-auth Worker (Cloudflare D1) and loads the newest copy when you open the site on another device.
+   Only on the test site and localhost for now (like phone scanning). */
+(() => {
+  const AUTH_API = "https://damagecheck-auth.damagecheck.workers.dev";
+  const on = /github\.io$/i.test(location.hostname) && /damagecheck-test/i.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if (!on) return;
+  const TOK_KEY = "dc_auth_v1", META_KEY = "dc_sync_v1";
+  const UI_ONLY = ["tab", "search", "moreOpen", "topCollapsed", "topList", "sort", "region", "status", "elFilter", "selectedId"];   // per device, not synced
+  const MAX_SEND = 1.4e6, PUSH_WAIT = 30e3;
+  const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch(e){ return d; } };
+  let auth = rd(TOK_KEY, null);          // {token, user:{id,name,avatar}}
+  let meta = rd(META_KEY, {});           // {base: cloud "updated" this device last saw, sig: hash of what it holds, gone:[deleted snapshot ids], t: last local change}
+  const keep = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch(e){} };
+  let busy = false, state = "", pushT = 0, applying = false, lastPull = 0, newer = null;
+
+  /* ---- coming back from Discord: #dcauth=<token> ---- */
+  const hm = location.hash.match(/^#dcauth=([\w-]+)/);
+  if (hm){
+    history.replaceState(null, "", location.pathname + location.search);
+    if (hm[1] !== "cancel"){ auth = {token: hm[1], user: null}; meta = {first: 1, gone: meta.gone || []}; save1(); keep(); }
+  }
+  function save1(){ try { if (auth) localStorage.setItem(TOK_KEY, JSON.stringify(auth)); else localStorage.removeItem(TOK_KEY); } catch(e){} }
+
+  const api = async (path, method = "GET", body) => {
+    const r = await fetch(AUTH_API + path, {method, headers: Object.assign({"Authorization": "Bearer " + auth.token}, body ? {"Content-Type": "application/json"} : {}), body: body ? JSON.stringify(body) : undefined});
+    const j = await r.json().catch(() => ({ok: false, error: "bad answer"}));
+    if (r.status === 401){ auth = null; save1(); draw(); throw new Error("logged out"); }
+    j.status = r.status; return j;
+  };
+
+  /* ---- what gets saved: the character state (minus per-device view settings) and the whole history ---- */
+  const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); };
+  function local(){
+    const st = JSON.parse(JSON.stringify(S)); UI_ONLY.forEach(k => delete st[k]);
+    const h = typeof HIST !== "undefined" ? JSON.parse(JSON.stringify(HIST)) : {snaps: [], pics: {}};
+    return {v: 1, S: st, H: h, gone: (meta.gone || []).slice(-500), t: meta.t || 0};
+  }
+  const sigOf = d => hash(JSON.stringify({S: d.S, H: d.H}));
+  // too big for one save: leave out the pictures of the oldest snapshots (they stay on this device)
+  function shrink(d){
+    let s = JSON.stringify(d); if (s.length <= MAX_SEND) return d;
+    const c = JSON.parse(s), cur = c.S.charPic ? (c.H.snaps.find(x => x.id === c.S.curSnap) || {}).pic : null;
+    for (const sn of c.H.snaps){ if (sn.pic && sn.pic !== cur && c.H.pics[sn.pic]){ delete c.H.pics[sn.pic]; if (JSON.stringify(c).length <= MAX_SEND) return c; } }
+    return c;
+  }
+  // both sides changed: keep every snapshot from both (except deleted ones), the newest character wins
+  function merge(a, b){
+    const gone = new Set([...(a.gone || []), ...(b.gone || [])]), by = {};
+    [a, b].forEach(d => (d.H && d.H.snaps || []).forEach(s => { if (!gone.has(s.id) && (!by[s.id] || (s.t || 0) > (by[s.id].t || 0))) by[s.id] = s; }));
+    const snaps = Object.values(by).sort((x, y) => (x.t || 0) - (y.t || 0)).slice(-200), used = new Set(snaps.map(s => s.pic)), pics = {};
+    [a, b].forEach(d => { const p = d.H && d.H.pics || {}; for (const k in p) if (used.has(k)) pics[k] = p[k]; });
+    const [old, nw] = (a.t || 0) >= (b.t || 0) ? [b, a] : [a, b];
+    const st = Object.assign({}, nw.S);
+    if (old.S && old.S.histFav && typeof old.S.histFav === "object" && !Array.isArray(old.S.histFav)) st.histFav = Object.assign({}, old.S.histFav, st.histFav || {});
+    if (st.histFav && !Array.isArray(st.histFav)) gone.forEach(id => delete st.histFav[id]);
+    return {v: 1, S: st, H: {snaps, pics}, gone: [...gone].slice(-500), t: Math.max(a.t || 0, b.t || 0)};
+  }
+  // put data on this device and start again with it
+  function apply(d, base){
+    if (applying) return; applying = true; if (base) meta.base = base;
+    const st = Object.assign({}, d.S); UI_ONLY.forEach(k => { if (k in S) st[k] = S[k]; });
+    try { localStorage.setItem(KEY, JSON.stringify(st)); localStorage.setItem(HIST_KEY, JSON.stringify(d.H || {snaps: [], pics: {}})); } catch(e){}
+    meta.gone = d.gone || meta.gone || []; meta.t = d.t || 0; meta.sig = sigOf(d); meta.adopt = 1; keep();
+    window.__resetting = true; location.reload();
+  }
+
+  /* ---- talk to the Worker ---- */
+  async function pull(auto){
+    if (!auth || busy) return; busy = true; state = "sync"; draw(); lastPull = Date.now();
+    try {
+      if (!auth.user){ const me = await api("/me"); if (me.ok){ auth.user = me.user; save1(); } }
+      const r = await api("/data"); if (!r.ok) throw new Error(r.error);
+      const mine = local(), dirty = sigOf(mine) !== meta.sig, hasChar = !!(S.charImported || S.charTemplate || (mine.H.snaps || []).length);
+      const first = meta.first; if (first){ delete meta.first; keep(); }
+      if (!r.data){ busy = false; await push(true); return; }                              // nothing saved yet: save this device
+      if (first){                                                                           // first login on this device
+        busy = false;
+        if (!hasChar) return apply(r.data, r.updated);
+        const m = merge(mine, r.data); meta.base = r.updated; keep(); await push(true, m); return apply(m);
+      }
+      if (r.updated === meta.base){ busy = false; if (dirty) await push(true); else { state = "ok"; draw(); } return; }
+      if (!dirty){
+        if (auto === "visible"){ newer = r; state = "newer"; busy = false; draw(); return; }   // don't pull the page away from under you
+        busy = false; return apply(r.data, r.updated);
+      }
+      const m = merge(mine, r.data); meta.base = r.updated; keep(); busy = false; await push(true, m); return apply(m);
+    } catch(e){ state = "err"; } busy = false; draw();
+  }
+  async function push(now, data){
+    clearTimeout(pushT); pushT = 0;
+    if (!auth) return;
+    if (busy || !now){ pushT = setTimeout(() => push(true), busy ? 5e3 : PUSH_WAIT); return; }
+    const d = data || local(), sig = sigOf(d);
+    if (!data && sig === meta.sig && meta.base){ state = "ok"; draw(); return; }
+    busy = true; state = "sync"; draw();
+    try {
+      let r = await api("/data", "PUT", {data: shrink(d), base: meta.base || 0});
+      if (r.status === 409 && r.data){                                                      // another device saved in between
+        const m = merge(d, r.data); r = await api("/data", "PUT", {data: shrink(m), base: r.updated});
+        if (r.ok){ meta.base = r.updated; meta.sig = sigOf(m); keep(); busy = false; return apply(m); }
+      }
+      if (!r.ok) throw new Error(r.error);
+      meta.base = r.updated; meta.sig = sig; keep(); state = "ok"; newer = null;
+    } catch(e){ state = "err"; }
+    busy = false; draw();
+  }
+
+  /* ---- notice every change the site saves (character or history), then save a copy after a short wait ---- */
+  let ids = new Set((typeof HIST !== "undefined" ? HIST.snaps : []).map(s => s.id));
+  const set0 = Storage.prototype.setItem;
+  Storage.prototype.setItem = function(k, v){
+    set0.call(this, k, v);
+    if (applying || this !== localStorage || (k !== KEY && k !== HIST_KEY)) return;
+    if (k === HIST_KEY && typeof HIST !== "undefined"){
+      const now = new Set(HIST.snaps.map(s => s.id)); ids.forEach(id => { if (!now.has(id)) (meta.gone = meta.gone || []).push(id); }); ids = now;
+    }
+    if (!auth) return;
+    clearTimeout(seenT); seenT = setTimeout(seen, 800);
+  };
+  // did the saved content really change (not just the view)? then it counts as a change on this device
+  let seenSig = "", seenT = 0;
+  function seen(){
+    const sig = sigOf(local()); if (sig === seenSig) return; seenSig = sig;
+    if (sig === meta.sig) return;
+    meta.t = Date.now(); if (meta.gone && meta.gone.length > 500) meta.gone = meta.gone.slice(-500); keep();
+    if (!pushT && !busy) pushT = setTimeout(() => push(true), PUSH_WAIT);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!auth) return;
+    if (document.hidden){ if (pushT) push(true); }                                        // leaving: save what's waiting now
+    else if (Date.now() - lastPull > 60e3 && !pushT) pull("visible");
+  });
+
+  /* ---- the round button at the top right, and its menu ---- */
+  const css = document.createElement("style");
+  css.textContent = `.dcwrap{position:relative;display:flex;align-items:center}
+.dcbtn{width:34px;height:34px;padding:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid var(--line);background:var(--panel2,#222);cursor:pointer;position:relative}
+.dcbtn img{width:100%;height:100%;object-fit:cover;display:block}
+.dcbtn.dcout{background:#5865f2;border-color:#5865f2;color:#fff}.dcbtn.dcout svg{width:20px;height:20px}
+.dcbtn.sync{border-color:#5865f2}.dcbtn.err{border-color:#ef4444}
+.dcbtn .dot{position:absolute;right:0;bottom:0;width:9px;height:9px;border-radius:50%;background:#f59e0b;border:2px solid var(--bg)}
+.dclogin{display:flex;align-items:center;gap:6px;background:#5865f2;border-color:#5865f2;color:#fff}
+.dclogin svg{width:18px;height:18px;flex:0 0 auto}
+body > header > .dcwrap{margin-left:8px}
+@media (max-width:900px){body > header > .dcwrap{order:1;margin-left:auto}}
+@media (max-width:1400px) and (min-width:901px){#btnSettings .lbltxt{display:none}}
+.dcmenu{position:fixed;right:12px;top:60px;z-index:1000;width:max-content;max-width:min(300px,calc(100vw - 24px));background:#131824;border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:none}
+.dcmenu.open{display:block}body.light .dcmenu{background:#fff}
+.dcmenu .dchead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.dcmenu .dchead img{width:44px;height:44px;border-radius:50%}
+.dcmenu .dchead b{display:block;font-size:15px}.dcmenu .dchead small{color:var(--muted,#999)}
+.dcmenu .dcst{font-size:13px;margin:0 0 10px}.dcmenu .dcst.err{color:#ef4444}
+.dcmenu .dcrow{display:flex;gap:8px;flex-wrap:wrap}
+.dcmenu .note{font-size:12px;color:var(--muted,#999);margin:10px 0 0;line-height:1.4}
+.dcmenu .dcdel{background:none;border:0;padding:0;margin-top:8px;color:var(--muted,#999);font-size:12px;text-decoration:underline;cursor:pointer}
+.dcmenu .dcdel.sure{color:#ef4444;font-weight:700}
+#welcome .dcwel{margin:22px 0 0;font-size:14px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}#welcome .dcwel .btn{font-size:14px;padding:8px 14px}#welcome .dcwel[hidden]{display:none}`;
+  document.head.appendChild(css);
+  const DC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18a19.7 19.7 0 0 0 6 3l1.3-2.1a12.7 12.7 0 0 1-2-1l.5-.4a14 14 0 0 0 12.1 0l.5.4c-.6.4-1.3.7-2 1L17.8 21a19.6 19.6 0 0 0 6-3c.5-5.1-.8-9.6-3.5-13.6ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>';
+  const wrap = document.createElement("div"); wrap.className = "dcwrap";
+  const hdr = document.querySelector("body > header"); if (!hdr) return;
+  hdr.appendChild(wrap);
+  // the menu lives on the page itself (not in the header), so nothing on the page can cover it
+  const menu = document.createElement("div"); menu.className = "dcmenu"; document.body.appendChild(menu);
+  const place = () => { if (!menuOpen) return; const r = wrap.getBoundingClientRect(); menu.style.top = Math.round(r.bottom + 8) + "px"; menu.style.right = Math.max(12, Math.round(innerWidth - r.right)) + "px"; };
+  addEventListener("resize", place); addEventListener("scroll", place, {passive: true});
+  let menuOpen = false, delSure = false;
+  const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); };
+  function draw(){
+    const u = auth && auth.user;
+    window.mfDiscord = u ? {id: u.id, name: u.name} : null;   // the scanner's debug reports say who sent them
+    document.querySelectorAll(".dcwel").forEach(x => x.hidden = !!auth);
+    if (!auth){
+      wrap.innerHTML = `<button type="button" class="dcbtn dcout" data-dc="menu" title="Log in with Discord (optional): your character on every device">${DC}</button>`;
+      menu.innerHTML = `<b>Save your character to your account</b>
+        <p class="note" style="margin-top:6px">Optional. Log in with Discord and your character and character history are saved, so you can open them on your phone and your computer without scanning again.</p>
+        <p class="note">We only get your Discord name and picture (no e-mail, no password). Not logged in? Everything keeps working and stays in this browser only.</p>
+        <div class="dcrow" style="margin-top:10px"><button type="button" class="btn dclogin" data-dc="go">${DC} Continue with Discord</button></div>`;
+      return show();
+    }
+    const st = state === "sync" ? "Saving…" : state === "err" ? "Couldn't reach the server — will try again." : state === "newer" ? "Your other device saved newer data." : meta.base ? `Saved · ${ago(meta.base)}` : "Not saved yet";
+    wrap.innerHTML = `<button type="button" class="dcbtn${state === "sync" ? " sync" : state === "err" ? " err" : ""}" data-dc="menu" title="${u ? esc(u.name) + " — your account" : "Your account"}">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : DC}${state === "newer" ? '<span class="dot"></span>' : ""}</button>`;
+    menu.innerHTML = `
+        <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span></div>
+        <p class="dcst${state === "err" ? " err" : ""}">${st}</p>
+        <div class="dcrow">${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="out">Log out</button></div>
+        <p class="note">Your character and character history are saved to your account and loaded on every device you log in on.</p>
+        <button type="button" class="dcdel${delSure ? " sure" : ""}" data-dc="del">${delSure ? "Sure? Click again to delete everything saved online" : "Delete my saved data"}</button>`;
+    show();
+  }
+  function show(){ menu.classList.toggle("open", menuOpen); place(); }
+  const onClick = async ev => {
+    const b = ev.target.closest("[data-dc]"); if (!b) return; ev.stopPropagation();
+    const a = b.dataset.dc;
+    if (a === "menu"){ menuOpen = !menuOpen; delSure = false; draw(); return; }
+    if (a === "go"){ location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + location.pathname + location.search); return; }
+    if (a === "sync"){ await push(true); if (state === "ok") pull(); return; }
+    if (a === "load" && newer){ menuOpen = false; apply(newer.data, newer.updated); return; }
+    if (a === "out"){ if (pushT) await push(true); try { await api("/logout", "POST"); } catch(e){} auth = null; meta = {gone: meta.gone || []}; save1(); keep(); menuOpen = false; state = ""; draw(); return; }
+    if (a === "del"){
+      if (!delSure){ delSure = true; draw(); return; }
+      try { const r = await api("/account", "DELETE"); if (!r.ok) throw 0; } catch(e){ state = "err"; draw(); return; }
+      auth = null; meta = {}; save1(); keep(); menuOpen = false; delSure = false; state = "";
+      draw(); if (typeof toast === "function") toast("Your saved data is deleted. Everything on this device stays."); return;
+    }
+  };
+  wrap.addEventListener("click", onClick); menu.addEventListener("click", onClick);
+  // the welcome screen of a new device: load what you saved on another device straight away
+  const wc = document.querySelector("#welcome .wcard");
+  if (wc && !auth){ const p = document.createElement("p"); p.className = "dcwel"; p.innerHTML = `Saved your character on another device? <button type="button" class="btn dclogin" data-dcgo="1">${DC} Log in with Discord</button>`; wc.appendChild(p); }
+  document.addEventListener("click", ev => { if (ev.target.closest("[data-dcgo]")) location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + location.pathname + location.search); });
+  document.addEventListener("click", ev => { if (menuOpen && !wrap.contains(ev.target) && !menu.contains(ev.target)){ menuOpen = false; delSure = false; draw(); } });
+  draw();
+
+  if (auth){
+    if (meta.adopt){ delete meta.adopt; keep(); lastPull = Date.now(); state = "ok"; draw(); setTimeout(seen, 1500); }   // just loaded: only what the site adds on start-up (e.g. an automatic snapshot) is saved back
+    else { seenSig = sigOf(local()); pull(); }
+  }
+})();
