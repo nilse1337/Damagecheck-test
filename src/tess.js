@@ -630,10 +630,70 @@ function gaussLum(g, w, h, sig){
   for (let y = 0; y < h; y++){ const o = y * w; for (let x = 0; x < w; x++){ let v = 0; for (let i = -r; i <= r; i++) v += k[i + r] * g[o + Math.min(w - 1, Math.max(0, x + i))]; t[x] = v; } for (let x = 0; x < w; x++) g[o + x] = t[x]; }
   for (let x = 0; x < w; x++){ for (let y = 0; y < h; y++){ let v = 0; for (let i = -r; i <= r; i++) v += k[i + r] * g[Math.min(h - 1, Math.max(0, y + i)) * w + x]; t[y] = v; } for (let y = 0; y < h; y++) g[y * w + x] = t[y]; }
 }
+/* perspective: a phone at an angle makes the window a trapezoid. Every line in the stat window is straight and its layout
+   never changes, so the label boxes that were found (and the window's fixed marks) tell where the layout landed: a
+   homography (8 numbers) from the layout to the photo, least squares over all those points. The photo is then warped back
+   to the layout's own straight, square shape and read again, as if taken head-on (Niels) */
+function statHomography(L){
+  const T = L.tpl; if (!T) return null;
+  const P = [];   // [X, Y (layout), x, y (photo), weight]
+  for (const [g, n] of [["pink", 7], ["kh", 4], ["blue", 10]]){ if (L[g].length !== n) continue;
+    // the label's middle and the middles of its top and bottom edge: the rows are found well, the label's left and right
+    // ends less so (an end cut short or run long moves the middle only half as much)
+    L[g].forEach((b, i) => { const t = STAT_TPL[g][i], X = (t[0] + t[2]) / 2, x = (b.x0 + b.x1) / 2; P.push([X, (t[1] + t[3]) / 2, x, (b.y0 + b.y1) / 2, 1], [X, t[1], x, b.y0, 1], [X, t[3], x, b.y1, 1]); }); }
+  (L.anchors || []).forEach((a, i) => { if (a) P.push([STAT_ANCHORS[i].x, STAT_ANCHORS[i].y, a.x, a.y, 3]); });
+  const cols = ["pink", "kh", "blue"].filter((g, i) => L[g].length === [7, 4, 10][i]).length;
+  if (cols < 2 || !L.blue.length || L.blue.length !== 10 || P.length < 9){ L.hWhy = "few"; return null; }   // the detail panel's column is needed to see the slant across
+  // normalised: layout /736, photo /its size, so the sums stay well conditioned
+  const sx = 1 / 736, sp = 1 / Math.max(L.canvas.width, L.canvas.height);
+  const fit = pts => { const A = Array.from({length:8}, () => new Float64Array(9));
+    for (const [X0, Y0, x0, y0, w] of pts){ const X = X0 * sx, Y = Y0 * sx, x = x0 * sp, y = y0 * sp;
+      for (const [r, v] of [[[X, Y, 1, 0, 0, 0, -X * x, -Y * x], x], [[0, 0, 0, X, Y, 1, -X * y, -Y * y], y]])
+        for (let i = 0; i < 8; i++){ for (let j = 0; j < 8; j++) A[i][j] += w * r[i] * r[j]; A[i][8] += w * r[i] * v; } }
+    for (let i = 0; i < 8; i++){ let m = i; for (let k = i + 1; k < 8; k++) if (Math.abs(A[k][i]) > Math.abs(A[m][i])) m = k; [A[i], A[m]] = [A[m], A[i]];
+      if (Math.abs(A[i][i]) < 1e-12) return null; for (let k = 0; k < 8; k++){ if (k === i) continue; const f = A[k][i] / A[i][i]; for (let j = i; j < 9; j++) A[k][j] -= f * A[i][j]; } }
+    const h = Array.from({length:8}, (_, i) => A[i][8] / A[i][i]);
+    return (X0, Y0) => { const X = X0 * sx, Y = Y0 * sx, d = h[6] * X + h[7] * Y + 1; return [(h[0] * X + h[1] * Y + h[2]) / d / sp, (h[3] * X + h[4] * Y + h[5]) / d / sp]; }; };
+  let pts = P, map = fit(pts); if (!map) return null;
+  // once more without the points that land far off (a label box cut a bit short)
+  const res = q => { const [x, y] = map(q[0], q[1]); return Math.hypot(x - q[2], y - q[3]); };
+  const rs = pts.map(res).sort((a, b) => a - b), med = rs[rs.length >> 1] || 0;
+  pts = P.filter(q => res(q) <= Math.max(2, med * 3)); if (pts.length >= 9) map = fit(pts) || map;
+  // a sensible picture only: the window's corners in order (no fold), and the size close to what the labels said
+  const cn = [[0, 0], [736, 0], [736, 556], [0, 556]].map(([X, Y]) => map(X, Y));
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+  if (![0, 1, 2, 3].every(i => cross(cn[i], cn[(i + 1) % 4], cn[(i + 2) % 4]) > 0)){ L.hWhy = "fold"; return null; }
+  const wTop = Math.hypot(cn[1][0] - cn[0][0], cn[1][1] - cn[0][1]), hL = Math.hypot(cn[3][0] - cn[0][0], cn[3][1] - cn[0][1]);
+  if (wTop / 736 / T.ky < 0.6 || wTop / 736 / T.ky > 1.7 || hL / 556 / T.ky < 0.6 || hL / 556 / T.ky > 1.7){ L.hWhy = "size " + (wTop / 736 / T.ky).toFixed(2) + " " + (hL / 556 / T.ky).toFixed(2); return null; }
+  const err = pts.reduce((t, q) => t + res(q), 0) / pts.length; if (err > 36 * T.ky * 0.35){ L.hWhy = "err " + err.toFixed(1); return null; }
+  // how far from a plain rectangle it is (top vs bottom width, left vs right height)
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), key = Math.max(Math.abs(d(cn[0], cn[1]) / d(cn[3], cn[2]) - 1), Math.abs(d(cn[0], cn[3]) / d(cn[1], cn[2]) - 1));
+  return {map, err, key};
+}
+// the photo warped to the layout, head-on: S photo pixels per layout unit, with a margin around the window
+function statWarp(L){
+  const H = statHomography(L); if (!H) return null;
+  const src = L.canvas, sw = src.width, sh = src.height, S = Math.max(0.8, Math.min(3.6, L.tpl.ky * (window.__warpK || 1.5))), M = 30;
+  const W = Math.round((736 + 2 * M) * S), Ht = Math.round((562 + 2 * M) * S);
+  const sd = src.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, sw, sh).data;
+  const out = document.createElement("canvas"); out.width = W; out.height = Ht; const ox = out.getContext("2d"), od = ox.createImageData(W, Ht), o = od.data;
+  for (let y = 0; y < Ht; y++){ const Y = y / S - M;
+    for (let x = 0; x < W; x++){ const [fx, fy] = H.map(x / S - M, Y), p = (y * W + x) * 4;
+      if (fx < 0 || fy < 0 || fx >= sw - 1 || fy >= sh - 1){ o[p] = o[p + 1] = o[p + 2] = 128; o[p + 3] = 255; continue; }
+      const ix = fx | 0, iy = fy | 0, ax = fx - ix, ay = fy - iy, i00 = (iy * sw + ix) * 4, i10 = i00 + 4, i01 = i00 + sw * 4, i11 = i01 + 4;
+      for (let k = 0; k < 3; k++) o[p + k] = (sd[i00 + k] * (1 - ax) + sd[i10 + k] * ax) * (1 - ay) + (sd[i01 + k] * (1 - ax) + sd[i11 + k] * ax) * ay;
+      o[p + 3] = 255; } }
+  ox.putImageData(od, 0, 0); out.__warpErr = H.err; out.__key = H.key; out.__S = S; out.__M = M; return out;
+}
 async function photoStat(c, opt){
   opt = opt || {};
   if (TESS.state !== "ready"){ try { await tessStart(); } catch(e){ return null; } }
-  const L = photoCells(c); if (L.pink.length + L.kh.length + L.blue.length < 6) return null;
+  let L = photoCells(c); if (L.pink.length + L.kh.length + L.blue.length < 6) return null;
+  // taken at an angle: straighten the perspective first, then find the labels again on the head-on picture. Off for now:
+  // on the 53 test photos it read 1018 values against 1045 without (the reader and the phone model are tuned to unwarped
+  // photos); switch on with opt.warp / window.__warp to compare
+  if (opt.warp || window.__warp){ try { const wc = statWarp(L); if (wc){ const L2 = photoCells(wc), n = q => q.pink.length + q.kh.length + q.blue.length;
+    if (n(L2) >= n(L) && L2.blue.length === 10){ L = L2; L.warped = true; } } } catch(e){} }
   c = L.canvas || c;   // the straightened photo
   const right = L.blue.length ? Math.min(...L.blue.map(b => b.x0)) : c.width;
   const names = {pink:["name","job","level","hp","mp","exp","fame"], kh:["str","dex","int","luk"], blue:["attack","wdef","magic","mdef","accuracy","evasion","critRate","critDamage","speed","jump"]};
@@ -777,4 +837,4 @@ async function photoStat(c, opt){
   for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
   return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:L.ang ? photoBoxCut(c, photoBox(L)) : null, ang:L.ang};
 }
-window.__tess = {region: c => tipRegion(c), win: c => photoWindow(c), tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
+window.__tess = {region: c => tipRegion(c), win: c => photoWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
