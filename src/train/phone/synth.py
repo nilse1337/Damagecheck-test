@@ -6,7 +6,7 @@ from PIL import Image
 sys.path.insert(0, "/home/claude/tr/scripts"); from common import gt_for, TEST, usable
 random.seed(int(sys.argv[2]) if len(sys.argv) > 2 else 3)
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 3000
-OUT = "/home/claude/tr/gt_synth"; os.makedirs(OUT, exist_ok=True)
+OUT = os.environ.get("SYNTH_OUT", "/home/claude/tr/gt_synth"); os.makedirs(OUT, exist_ok=True)
 m = json.load(open("/home/claude/tr/cells/meta.json"))
 bank = {}   # photo -> char -> [ (glyph array, top offset, height of line) ]
 for x in m:

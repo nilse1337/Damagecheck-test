@@ -20,3 +20,15 @@ characters (the debug reports, e.g. Thranduil in 05-31…05-38) and needs tessda
 
 12 Dec 14:32 report (SeizureVi, Lv 61 bandit): common.gt_for() has its ground truth (HP differs on photo 1, Attack on photo 3);
 230 usable value cells (79 held out, photo-2). Still not retrained here: no lstmtraining / tessdata_best in the routine's environment.
+
+## Retraining (one command)
+`bash src/train/phone/retrain.sh <damagecheck-debug clone> [iterations]` after building the site (build.py → /home/claude/acc-sim).
+It installs lstmtraining if missing, takes the start model and Niels's training photos from the private debug repo
+(`train/eng_best.traineddata`, `train/photos/`) plus every report photo, dumps the cells, trains (real + 4000 synthetic),
+and prints the held-out score of the old and the new model. Ship `/home/claude/tr/td_new/mscwp.traineddata` to
+`ocr/mscwp.traineddata` only if the new score is higher and `MOBILE=1 node src/test/eval_photos.js` is not worse.
+New character in a report → add its ground truth to common.py (gt_for) first, else its cells are not used.
+
+12 Dec 2026 16h: retrained with the debug reports (Tijgertje123, Thranduil, SeizureVi): held-out cells 73.1% → 74.5% (4000 it.)
+and 76.8% (2000 it.), but the MOBILE photo eval went 1162 → 1159 and 1154 of 1380: NOT shipped (mscwp unchanged).
+Better cells don't make better photos here; the misses are mostly finding the window on hard photos, not the cell reading.
