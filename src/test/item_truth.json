@@ -1,5 +1,5 @@
 {
- "_": "ground truth (st: every stat, as g.st + g.ex) of the item photos from the debug reports (items/<time>-<slot>): file in <siteDir>/phi → the item; null = not scored (blurry / another item)",
+ "_": "ground truth (st: every stat, as g.st + g.ex) of the item photos from the debug reports (items/<time>-<slot>): file in <siteDir>/phi → the item; null = not scored (blurry / another item); _reads: the read text the app sent with a report (item.read) → the item it must give",
  "dbg07-46_earrings_photo-1.jpg": {
   "name": "Emerald Earrings",
   "plus": 4,
@@ -48,5 +48,43 @@
    "matk": 109
   },
   "slots": 0
- }
+ },
+ "dbg08-09_shoes_photo-1.jpg": {
+  "name": "Leather Sandals",
+  "st": {
+   "wdef": 2
+  },
+  "slots": 5
+ },
+ "_reads": [
+  {
+   "from": "08-09-12-shoes",
+   "read": "PE\nREQLUK:O\nEQFAM\nBEGINNER WARRIOR MAGICIAN BOUMAN THIEF\nType:Shoes\nWeapon Def+2\nRemaining Enhancements:5\nMAGIC DEF1\n12",
+   "st": {
+    "wdef": 2
+   },
+   "slots": 5
+  },
+  {
+   "from": "07-46-53-earrings",
+   "read": "S\nEmerald arrn(4)\nTypeEarrings\nINT:+8C0+8\nMagicDef.:+28(27+1)\nCritical Damage:+3 (2+1)\nRemaining Enhancements:0\nDEE161\n317",
+   "st": {
+    "int": 8,
+    "mdef": 28,
+    "critDamage": 3
+   },
+   "slots": 0
+  },
+  {
+   "from": "07-47-18-weapon",
+   "read": "cromi(+6)\nREQINT0\nRELK\nEF\nBEGINNER UARRIOR MAGICIAN EOUMAN THEF\nType:Wand\nAttack Speed: Average\nWeaponAttack +61 (58+3)\nMagic Attack +109 (83+26)\nRemaining Enhancements: 0\nE1G1\n317\n99",
+   "name": "Cromi",
+   "plus": 6,
+   "st": {
+    "watk": 61,
+    "matk": 109
+   },
+   "slots": 0
+  }
+ ]
 }
