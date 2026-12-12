@@ -4071,7 +4071,8 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gctop .gcmode{flex:1;background:rgba(0,0,0,.55);border-color:rgba(255,255,255,.35)}.gctop .gcmode button{color:#fff;min-height:38px}
 .gccount{background:rgba(0,0,0,.55);padding:8px 12px;border-radius:999px;font-size:13px;white-space:nowrap}
 .gchint{position:absolute;left:12px;right:12px;top:58px;font:500 12px/1.35 system-ui;text-align:center;text-shadow:0 1px 3px #000}
-.gcstrip{position:absolute;left:0;right:0;bottom:96px;height:164px;display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding:0 12px;scrollbar-width:none}
+.gcstrip{position:absolute;left:0;right:0;bottom:96px;height:164px;display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding:0 12px;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;scroll-padding:0 12px}
+.gcth{scroll-snap-align:start;transition:width .22s ease,opacity .22s ease,margin .22s ease}.gcth.gone{opacity:0;pointer-events:none;padding-left:0;padding-right:0;border-width:0;margin-right:-8px}
 .gcstrip:empty::before{content:"Items you scan show up here";margin:auto;font:500 12px system-ui;opacity:.7}
 .gcth{flex:0 0 auto;width:104px;background:rgba(0,0,0,.72);border-radius:10px;padding:5px;border:2px solid #666;text-align:center;display:flex;flex-direction:column;overflow:hidden}
 .gcth canvas{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block;flex:0 0 auto}

@@ -1401,17 +1401,27 @@ function gearCam(resume){
   const found = {};   // slot → {g, pic (data URL of the photo), rank, reads:[st…]}
   let stream = null, busy = false, timer = 0, queue = [], last = "", paused = false;
   // the phone can put the page to sleep (another app, screen off): keep the scan so far, to come back to the same point
-  const persist = () => scanSave({cam:{found, review:!rev.hidden}});
+  // saving the scan (with its photos) costs time: at most every 1.5 s while scanning, right away when it matters
+  let saveT = 0, saveLast = 0;
+  const persistNow = () => { clearTimeout(saveT); saveT = 0; saveLast = Date.now(); scanSave({cam:{found, review:!rev.hidden}}); };
+  const persist = (now) => { if (now || Date.now() - saveLast > 1500) persistNow(); else if (!saveT) saveT = setTimeout(persistNow, 1500); };
+  // the strip is being swiped: no reading for a moment, so scrolling stays smooth
+  let touchT = 0; const touching = () => Date.now() - touchT < 900;
+  // an item whose stats never got clear is dropped: once another item is read, or after 8 s without a clear read
+  const dropPending = (keep) => { const now = Date.now(); Object.entries(found).forEach(([slot, f]) => {
+      if (f.clear !== false || slot === keep || f.manual) return;
+      if (keep !== undefined || now - (f.t0 || now) > 8000){ delete found[slot]; const el = strip.querySelector(`.gcth[data-slot="${slot}"]`); if (el) gone(el); } }); };
+  const gone = el => { el.classList.add("gone"); el.style.width = el.offsetWidth + "px"; requestAnimationFrame(() => { el.style.width = "0px"; }); setTimeout(() => el.remove(), 260); setTimeout(count, 0); };
   const slotName = k => (SLOTS.find(x => x[0] === k) || [k, k])[1];
   const icon = g => { const id = g.name && itemIconId(g.name); return id ? `https://cdn.meowdb.com/icons/${id}.png` : ""; };
   const count = () => { const n = Object.keys(found).length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " item" : " items"); };
   // back after the phone slept: the items scanned before, with their pictures
   if (resume && resume.found) setTimeout(() => { Object.entries(resume.found).forEach(([slot, f]) => { found[slot] = f;
       const d = document.createElement("div"); d.className = "gcth ok"; d.dataset.slot = slot; d.innerHTML = `<img class="gcpic" src="${f.pic}" alt=""><small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`;
-      d.querySelector("small").innerHTML = tLabel(f); if (f.clear === false) d.classList.add("pend"); strip.appendChild(d); }); count(); if (resume.review) showReview(); }, 0);
+      d.querySelector("small").innerHTML = tLabel(f); if (f.clear === false){ d.classList.add("pend"); f.t0 = Date.now(); } strip.appendChild(d); }); count(); if (resume.review) showReview(); }, 0);
   const close = (keep) => { unshape(); clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); unwatch(); if (!keep) scanSave({cam:null}); };
   // paused by the phone: start again with the items scanned so far
-  const unwatch = camWatch(ov, v, () => paused ? null : stream, () => { persist(); close(true); gearCam({found}); });
+  const unwatch = camWatch(ov, v, () => paused ? null : stream, () => { persist(true); close(true); gearCam({found}); });
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 1100); })
     .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "From gallery".`; });
@@ -1449,6 +1459,7 @@ function gearCam(resume){
     const r = await read(c);
     if (!r.ok){ if (th){ th.className = "gcth bad"; th.querySelector("small").textContent = "couldn't read — try closer / straighter"; } return; }
     const slot = r.slot, rk = rankOf(r); let f = found[slot];
+    if (!manual) dropPending(slot);   // the camera moved on to another item: unclear ones are let go
     if (f && f.rescan){ delete found[slot]; f = undefined; ov.querySelector(".gcstate").textContent = "⚡ Live scanning"; }   // asked to scan this one again: the new read replaces it
     if (f && f.g.name && r.g.name !== f.g.name && rk < f.rank){   // a worse read of another item never replaces a good one
       if (th){ th.className = "gcth bad"; th.querySelector("small").innerHTML = `kept your <b>${esc(f.g.name)}</b> — this read wasn't clear`; setTimeout(() => th.remove(), 3500); }
@@ -1469,7 +1480,9 @@ function gearCam(resume){
     if (key === last && !manual && f && (!clear || f.clear)) return;   // same item still in view, nothing new to show
     last = key;
     const wasClear = same && f.clear === true;
-    found[slot] = {ok:false, raw:r.raw || "", score:r.score, g, pic:snapshot(c), clear, rank:Math.max(rk, same ? f.rank : -9), reads:same ? f.reads : [Object.assign({}, g.st)]};
+    // a new photo only for a new item or the moment its stats became clear (making one each read slowed the scan down)
+    const pic = same && f.pic && !(clear && !wasClear) ? f.pic : snapshot(c);
+    found[slot] = {ok:false, raw:r.raw || "", score:r.score, g, pic, clear, manual:!!manual || (same && f.manual), t0:same && f.t0 || Date.now(), rank:Math.max(rk, same ? f.rank : -9), reads:same ? f.reads : [Object.assign({}, g.st)]};
     // the item's card is updated where it is (no card taken away and put back: that flickered)
     const old = strip.querySelector(`.gcth[data-slot="${slot}"]`);
     let el = th || old;
@@ -1480,7 +1493,8 @@ function gearCam(resume){
     if (clear && !wasClear){ try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 500); }
   }
   async function tick(){
-    if (busy || paused || !stream) return;
+    if (busy || paused || !stream || touching()) return;
+    dropPending();
     busy = true; try { const c = queue.length ? queue.shift() : grab(); if (c) await work(c, !!c.__manual); } finally { busy = false; }
   }
   // the check at the end: every item with its stats, editable right here, then they go into your equipment
@@ -1568,9 +1582,15 @@ function gearCam(resume){
     if (it){ GSTATS.forEach(([k]) => { if (it.st[k] && !(f.g.st && f.g.st[k])) (f.g.st = f.g.st || {})[k] = it.st[k]; }); }   // another item picked: its standard stats where nothing was read
     showReview();
   });
+  let rmAt = 0, touchMoved = false, tx0 = 0;
+  strip.addEventListener("pointerdown", e => { touchT = Date.now(); touchMoved = false; tx0 = e.clientX; }, {passive:true});
+  strip.addEventListener("pointermove", e => { touchT = Date.now(); if (Math.abs(e.clientX - tx0) > 8) touchMoved = true; }, {passive:true});
+  strip.addEventListener("scroll", () => { touchT = Date.now(); touchMoved = true; }, {passive:true});
+  strip.addEventListener("pointerup", () => setTimeout(() => { touchMoved = false; }, 60), {passive:true});
   ov.addEventListener("click", e => {
     const x = e.target.closest("[data-gcx]");
-    if (x){ const el = x.closest(".gcth"); if (el.dataset.slot && found[el.dataset.slot]) delete found[el.dataset.slot]; el.remove(); count(); persist(); last = ""; return; }
+    if (x){ const el = x.closest(".gcth"); if (touchMoved || el.classList.contains("gone") || Date.now() - rmAt < 450) return;   // a swipe or a double tap removes nothing
+      rmAt = Date.now(); if (el.dataset.slot && found[el.dataset.slot]) delete found[el.dataset.slot]; gone(el); persist(true); last = ""; return; }
     const ok = e.target.closest("[data-rok]");
     if (ok){ readReview(); const f = found[ok.dataset.rok]; if (!f) return; f.ok = !f.ok; persist(); const y = rev.querySelector(".gcrlist").scrollTop; showReview(); rev.querySelector(".gcrlist").scrollTop = y;
       if (f.ok){ const card = rev.querySelector(`[data-rslot="${ok.dataset.rok}"]`); if (card){ card.classList.add("justlocked"); setTimeout(() => card.classList.remove("justlocked"), 700); } try { navigator.vibrate && navigator.vibrate(25); } catch(e){} }
