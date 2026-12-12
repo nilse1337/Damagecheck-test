@@ -388,7 +388,9 @@ function photoItem(tv){
   const lines = (tv.lines || []).slice(0, 14).map(l => normTxt(l.replace(/\(\s*\+\s*\d+\s*\)?/g, "").replace(/^[^A-Za-z]+/, ""))).filter(l => l.length >= 3);
   const req = tv.req || {}, v = tv.values || {}, sub = v.type !== undefined ? TYPE_TO_SUB[v.type] : undefined, plus = Number.isFinite(tv.plus) ? tv.plus : null;
   const keys = [...GSTATS.map(([k]) => k), ...EXSTATS.map(([k]) => k)];
-  const allow = (k, base) => { const up = (plus || 0) * (k === "watk" || k === "matk" ? 5 : k === "wdef" || k === "mdef" ? 6 : k === "hp" || k === "mp" ? 60 : 4) + Math.max(2, Math.round(base * 0.12));
+  // no "(+N)" read after the name: the used upgrade slots say how many scrolls there can be at most
+  const allow = (k, base, it) => { const pl = plus !== null ? plus : it ? Math.max(0, it.slots - (Number.isFinite(v.slots) && v.slots <= it.slots ? v.slots : 0)) : 0;
+    const up = pl * (k === "watk" || k === "matk" ? 5 : k === "wdef" || k === "mdef" ? 6 : k === "hp" || k === "mp" ? 60 : 4) + Math.max(2, Math.round(base * 0.12));
     return [Math.max(0, base - Math.max(2, Math.round(base * 0.15))), base + up]; };   // base stats vary a little per drop; scrolls add on top
   const NN = NAME_NORM(); let best = null, second = null;
   ITEMS.forEach((it, i) => {
@@ -398,7 +400,7 @@ function photoItem(tv){
     if (sub !== undefined) s += it.sub === sub ? 4 : -5;
     if (req.lv !== undefined){ const d = Math.abs(it.lv - req.lv); s += d === 0 ? 4 : d <= 2 ? 1.5 : -Math.min(4, d / 4); }
     ["str","dex","int","luk"].forEach((k, j) => { if (req[k] === undefined) return; const b = it.req[j] || 0; s += req[k] === b ? (b ? 1.5 : 0.3) : -1; });
-    keys.forEach(k => { if (v[k] === undefined) return; if ((k === "wdef" || k === "mdef") && !it.st.wdef && !it.st.mdef) return; const [lo, hi] = allow(k, it.st[k] || 0); s += v[k] >= lo && v[k] <= hi ? 0.7 : -0.7; });
+    keys.forEach(k => { if (v[k] === undefined) return; if ((k === "wdef" || k === "mdef") && !it.st.wdef && !it.st.mdef) return; const [lo, hi] = allow(k, it.st[k] || 0, it); s += v[k] >= lo && v[k] <= hi ? 0.7 : -0.7; });
     if (!best || s > best.s){ second = best; best = {it, s, ns}; } else if (!second || s > second.s) second = {it, s, ns};
   });
   if (!best) return null;
@@ -406,9 +408,11 @@ function photoItem(tv){
   if (!sure && !(sub !== undefined && best.it.sub === sub && best.s >= 4)) return null;   // nothing fits well enough
   const it = best.it, st = {}, ex = {}, miss = [];
   keys.forEach(k => {
-    const base = it.st[k] || 0, got = v[k], [lo, hi] = allow(k, base), into = GSTATS.some(([q]) => q === k) ? st : ex;
+    const base = it.st[k] || 0, got = v[k], [lo, hi] = allow(k, base, it), into = GSTATS.some(([q]) => q === k) ? st : ex;
     const noDef = (k === "wdef" || k === "mdef") && !it.st.wdef && !it.st.mdef;   // MeowDB has no defense numbers for this item: take what was read
-    if (got !== undefined && got > 0 && (noDef ? got <= 300 : got >= lo && got <= hi)) into[k] = got;
+    // "Magic Attack +109 (83 +26)": the bracket adds up and its first number is this item's own base, so the total is right however high
+    const brOk = tv.ok && tv.ok[k] && tv.base && tv.base[k] !== undefined && base > 0 && Math.abs(tv.base[k] - base) <= Math.max(2, Math.round(base * 0.15)) && got - tv.base[k] <= 120;
+    if (got !== undefined && got > 0 && (brOk || (noDef ? got <= 300 : got >= lo && got <= hi))) into[k] = got;
     else if (base > 0){ into[k] = base; miss.push(k); }
   });
   const slots = Number.isFinite(v.slots) && v.slots <= it.slots ? v.slots : Math.max(0, it.slots - (plus || 0));
@@ -1399,6 +1403,7 @@ function gearCam(resume){
   const unshape = camShape(frame, "gear");
   // what this scan found, per slot — nothing is saved until you check the items at the end
   const found = {};   // slot → {g, pic (data URL of the photo), rank, reads:[st…]}
+  const shots = {};   // slot → the last full-size cut-outs read for it (kept in memory only: they go along with feedback on the test site)
   let stream = null, busy = false, timer = 0, queue = [], last = "", paused = false;
   // the phone can put the page to sleep (another app, screen off): keep the scan so far, to come back to the same point
   // saving the scan (with its photos) costs time: at most every 1.5 s while scanning, right away when it matters
@@ -1459,6 +1464,8 @@ function gearCam(resume){
     const r = await read(c);
     if (!r.ok){ if (th){ th.className = "gcth bad"; th.querySelector("small").textContent = "couldn't read — try closer / straighter"; } return; }
     const slot = r.slot, rk = rankOf(r); let f = found[slot];
+    if (!manual && r.weak && !r.g.name) return;   // live: a read that found no item at all is not added (it only got in the way)
+    (shots[slot] = shots[slot] || []).push(c); if (shots[slot].length > 3) shots[slot].shift();
     if (!manual) dropPending(slot);   // the camera moved on to another item: unclear ones are let go
     if (f && f.rescan){ delete found[slot]; f = undefined; ov.querySelector(".gcstate").textContent = "⚡ Live scanning"; }   // asked to scan this one again: the new read replaces it
     if (f && f.g.name && r.g.name !== f.g.name && rk < f.rank){   // a worse read of another item never replaces a good one
@@ -1540,14 +1547,14 @@ function gearCam(resume){
   const feedbackPop = slot => {
     readReview(); const f = found[slot]; if (!f || f.fb) return;
     const pop = document.createElement("div"); pop.className = "gcadd";
-    pop.innerHTML = `<div class="gcaddc"><b>💬 What's off with this ${esc(slotName(slot).toLowerCase())}?</b><small>Your note and what the scanner read are sent to the maker of this site, so the scanner gets better. No photos are sent.</small>
+    pop.innerHTML = `<div class="gcaddc"><b>💬 What's off with this ${esc(slotName(slot).toLowerCase())}?</b><small>Your note and what the scanner read are sent to the maker of this site, so the scanner gets better. ${relayOn() ? "The scanner's photos of this item go along." : "No photos are sent."}</small>
       <label>What should it be? (optional)<textarea data-fbtxt maxlength="300" rows="3" placeholder="e.g. it's a Blue Calas (M), INT +19"></textarea></label>
       <div class="gcaddb"><button type="button" class="btn" data-addno>Cancel</button><button type="button" class="btn primary" data-fbok>Send</button></div></div>`;
     ov.appendChild(pop);
     pop.addEventListener("click", async ev => {
       if (ev.target === pop || ev.target.closest("[data-addno]")) return pop.remove();
       const ok = ev.target.closest("[data-fbok]"); if (!ok) return;
-      const r = await sendScanFeedback({slot, item:f.g.name || "(unknown)", stats:Object.assign({}, f.g.st, f.g.ex, {slots:f.g.slots}), plus:f.g.plus, sure:f.rank, score:f.score, read:f.raw, note:pop.querySelector("[data-fbtxt]").value.trim()});
+      const r = await sendScanFeedback({slot, item:f.g.name || "(unknown)", stats:Object.assign({}, f.g.st, f.g.ex, {slots:f.g.slots}), plus:f.g.plus, sure:f.rank, score:f.score, read:f.raw, note:pop.querySelector("[data-fbtxt]").value.trim(), shots:(shots[slot] || []).slice(), pic:f.pic});
       if (r === true){ f.fb = true; persist(); pop.remove(); showReview(); }
       else { ok.disabled = true; ok.textContent = r; }
     });
@@ -2245,7 +2252,20 @@ new MutationObserver(() => document.documentElement.classList.toggle("camopen", 
 
 /* feedback from the scanner → the site's contact form (Web3Forms). Once per item (the button is gone after), and at most
    8 a day from one device, so it can't be used to spam */
+// the test site has the debug relay: feedback goes there with the item's photos, so the scanner can learn from them
+const relayOn = () => typeof DBG_RELAY !== "undefined" && !!DBG_RELAY && phoneScanOn();
 async function sendScanFeedback(info){
+  if (relayOn()){
+    const jpg = c => { try { return c.toDataURL("image/jpeg", 0.9).split(",")[1] || ""; } catch(e){ return ""; } };
+    let photos = (info.shots || []).map(jpg).filter(Boolean).slice(-3);
+    if (!photos.length && info.pic) photos = [await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(jpg(c)); }; im.onerror = () => res(""); im.src = info.pic; })].filter(Boolean);   // after a restart: the small picture on its card
+    const data = {when:new Date().toISOString(), source:"item-feedback", ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
+      form:{name:"", job:jobOf().label, level:S.level}, item:{slot:info.slot, chose:info.item, plus:info.plus, stats:info.stats, rank:info.sure, score:info.score, note:info.note || "", read:info.read || ""},
+      photos:photos.map((p, i) => ({file:`photo-${i + 1}.jpg`}))};
+    try { const r = await fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos})});
+      const j = await r.json().catch(() => ({})); if (r.ok && j.ok) return true; } catch(e){}
+    // the relay didn't take it: the mail below still carries the text
+  }
   const day = new Date().toISOString().slice(0, 10); let log = {}; try { log = JSON.parse(localStorage.getItem("mf_fb") || "{}"); } catch(e){}
   if (log.d !== day) log = {d:day, n:0};
   if (log.n >= 8) return "Thanks — that's enough feedback for today";

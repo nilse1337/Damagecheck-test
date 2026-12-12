@@ -83,7 +83,7 @@ let ITEM_NORM = null;
 function tipBracket(rest, v, k, out){
   const br = (rest || "").match(/\(\s*(\d{1,4})\s*([+\-\u2212\u2013])\s*(\d{1,4})/); if (!br) return;
   const sum = br[2] === "+" ? +br[1] + +br[3] : +br[1] - +br[3];
-  if (sum === v) (out.ok = out.ok || {})[k] = true; else (out.bad = out.bad || {})[k] = sum;
+  if (sum === v){ (out.ok = out.ok || {})[k] = true; (out.base = out.base || {})[k] = +br[1]; } else (out.bad = out.bad || {})[k] = sum;
 }
 function parseTipText(text){
   const out = {values:{}, name:"", plus:undefined, lines:[]};
@@ -228,7 +228,8 @@ function photoTipLines(lines){
     let v = +nm[2]; if (nm[1] === "-") v = -v;
     // "+19 (10 +9)" / "+17 (18 -1)": the first number is the stat; the bracket only checks it
     v = tipCap(best.k, v); out[best.k] = v;
-    const chk = {}; tipBracket(rest, v, best.k, chk); if (chk.bad) Object.defineProperty(out, "__bad", {value:Object.assign(out.__bad || {}, chk.bad), enumerable:false, writable:true, configurable:true});
+    const chk = {}; tipBracket(rest, v, best.k, chk); if (chk.ok) Object.defineProperty(out, "__base", {value:Object.assign(out.__base || {}, chk.base), enumerable:false, writable:true, configurable:true});
+    if (chk.bad) Object.defineProperty(out, "__bad", {value:Object.assign(out.__bad || {}, chk.bad), enumerable:false, writable:true, configurable:true});
   }
   return out;
 }
@@ -242,7 +243,7 @@ async function photoTip(src0){
   const t = TESS.mode === "paddle" ? await paddleTip(src, m) : await tessText(m, {scale:0.8, invert:false, psm:6});
   if (t == null) return null;
   const r = parseTipText(t);
-  { const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__bad && ph.__bad[k] !== undefined) (r.bad = r.bad || {})[k] = ph.__bad[k]; } }
+  { const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__bad && ph.__bad[k] !== undefined) (r.bad = r.bad || {})[k] = ph.__bad[k]; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } }
   // the name was read but not the "Type:" line: the item list knows the type
   if (r.name && !r.values.type){ const it = ITEMS.find(i => i.name === r.name); const ty = it && Object.keys(TYPE_TO_SUB).find(k => TYPE_TO_SUB[k] === it.sub); if (ty) r.values.type = ty; }
   r.raw = t; r.crop = src !== src0 ? src : null; r.box = box; return r;
@@ -746,4 +747,4 @@ async function photoStat(c, opt){
   for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
   return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:L.ang ? photoBoxCut(c, photoBox(L)) : null, ang:L.ang};
 }
-window.__tess = {region: c => tipRegion(c), win: c => photoWindow(c), tip: c => photoTip(c), photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
+window.__tess = {region: c => tipRegion(c), win: c => photoWindow(c), tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
