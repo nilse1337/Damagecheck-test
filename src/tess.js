@@ -136,6 +136,8 @@ function parseTipText(text){
     let v = +nm[2]; if (nm[1] === "-") v = -v; v = tipCap(bk, v);
     const gl = tipGlued(rest); if (gl && nm[1] !== "-"){ v = gl.v; if (out.values[bk] === undefined){ out.values[bk] = v; (out.ok = out.ok || {})[bk] = true; (out.base = out.base || {})[bk] = gl.base; } continue; }
     if (out.values[bk] === undefined){ out.values[bk] = v; tipBracket(rest, v, bk, out); }
+    // "Remaining Enhancements" is the tooltip's last stat line: what's read below it is the stat window behind ("MAGIC DEF1")
+    if (bk === "slots") break;
   }
   if (best){ out.name = best.name; out.plus = best.plus; }
   if (out.plus === undefined && linePlus !== undefined) out.plus = linePlus;   // the name itself wasn't caught, its (+N) was
@@ -252,6 +254,7 @@ function photoTipLines(lines){
     v = tipCap(best.k, v); out[best.k] = v;
     const chk = {}; tipBracket(rest, v, best.k, chk); if (chk.ok) Object.defineProperty(out, "__base", {value:Object.assign(out.__base || {}, chk.base), enumerable:false, writable:true, configurable:true});
     if (chk.bad) Object.defineProperty(out, "__bad", {value:Object.assign(out.__bad || {}, chk.bad), enumerable:false, writable:true, configurable:true});
+    if (best.k === "slots") break;   // the last stat line of the tooltip; below it is the stat window behind
   }
   return out;
 }

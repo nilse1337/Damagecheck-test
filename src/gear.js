@@ -1073,6 +1073,19 @@ function camSharpness(c){
 /* the phone paused the camera (another app, screen off): the picture freezes and the scan hangs. Notice it — the page
    comes back into view, the camera track ended or was muted, or the video stopped moving — and offer a restart in the
    middle of the screen */
+/* a scanner on the phone only closes with its ✕: the back gesture / back button (easy to hit by tapping along the edge of
+   the screen) asks first instead of leaving the scan */
+function camGuard(ov, close){
+  try { history.pushState({gcam:1}, ""); } catch(e){}
+  const ask = () => { if (!ov.isConnected || ov.querySelector(".gcask")) return;
+    const d = document.createElement("div"); d.className = "gcask";
+    d.innerHTML = `<div><b>Stop scanning?</b><small>What you scanned so far is lost.</small><span><button type="button" class="btn primary" data-ask="keep">Keep scanning</button><button type="button" class="btn" data-ask="stop">Stop</button></span></div>`;
+    d.addEventListener("click", e => { e.stopPropagation(); const b = e.target.closest("[data-ask]"); if (!b) return; d.remove(); if (b.dataset.ask === "stop") close(); }); ov.appendChild(d); };
+  const pop = () => { if (!ov.isConnected) return done(); try { history.pushState({gcam:1}, ""); } catch(e){} ask(); };
+  addEventListener("popstate", pop);
+  const done = () => removeEventListener("popstate", pop);   // the extra history entry stays: a later back just steps over it
+  return {ask, done};
+}
 function camWatch(ov, v, getStream, restart){
   let lastT = -1, still = 0, shown = false;
   const show = () => { if (shown || !ov.isConnected) return; shown = true;
@@ -1107,7 +1120,8 @@ function statCam(kind){
   let closed = false;
   // the camera off (the photos are taken): the reading goes on behind the card
   const camOff = () => { clearInterval(timer); cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; try { v.srcObject = null; } catch(e){} };
-  const stop = () => { closed = true; unshape(); camOff(); ov.remove(); unwatch(); };
+  const stop = () => { closed = true; unshape(); camOff(); ov.remove(); unwatch(); guard.done(); };
+  const guard = camGuard(ov, () => stop());
   const unwatch = camWatch(ov, v, () => stream, () => { stop(); statCam(kind); });
   // the stat window's small digits need pixels: ask for 4K video (phones that can't give it take the best they have)
   const big = ci ? {width:{ideal:1920}, height:{ideal:1080}} : {width:{ideal:3840}, height:{ideal:2160}};
@@ -1493,7 +1507,7 @@ function gearCam(resume){
     tipShown.forEach((q, i) => { const t = tipTarget[i]; for (let j = 0; j < 4; j++) q[j] += (t[j] - q[j]) * 0.3;
       x.strokeStyle = tipGood ? (i ? "rgba(34,197,94,.65)" : "rgba(34,197,94,.98)") : (i ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.85)"); x.lineWidth = i ? 1.5 : 3;
       x.strokeRect(q[0], q[1], q[2] - q[0], q[3] - q[1]); }); };
-  requestAnimationFrame(tipDraw); const tipTimer = setInterval(tipLook, 350);
+  requestAnimationFrame(tipDraw); const tipTimer = setInterval(tipLook, 250);
   // what this scan found, per slot — nothing is saved until you check the items at the end
   const found = {};   // slot → {g, pic (data URL of the photo), rank, reads:[st…]}
   const shots = {};   // slot → the last full-size cut-outs read for it (kept in memory only: they go along with feedback on the test site)
@@ -1517,12 +1531,16 @@ function gearCam(resume){
   if (resume && resume.found) setTimeout(() => { Object.entries(resume.found).forEach(([slot, f]) => { found[slot] = f;
       const d = document.createElement("div"); d.className = "gcth ok"; d.dataset.slot = slot; d.innerHTML = `<img class="gcpic" src="${f.pic}" alt=""><small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`;
       d.querySelector("small").innerHTML = tLabel(f); if (f.clear === false){ d.classList.add("pend"); f.t0 = Date.now(); } strip.appendChild(d); }); count(); if (resume.review) showReview(); }, 0);
-  const close = (keep) => { unshape(); clearInterval(timer); clearInterval(tipTimer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); unwatch(); if (!keep) scanSave({cam:null}); };
+  const close = (keep) => { unshape(); clearInterval(timer); clearInterval(tipTimer); camStop(); ov.remove(); unwatch(); guard.done(); if (!keep) scanSave({cam:null}); };
+  const guard = camGuard(ov, () => close());
   // paused by the phone: start again with the items scanned so far
   const unwatch = camWatch(ov, v, () => paused ? null : stream, () => { persist(true); close(true); gearCam({found}); });
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
-    .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 1100); })
-    .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "From gallery".`; });
+  // the camera is off while you check your items (Niels): back on with "Scan more" / "Scan again"; reading goes on meanwhile
+  const camStop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; v.srcObject = null; };
+  const camStart = () => { if (stream) return; navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
+    .then(st => { if (!ov.isConnected){ st.getTracks().forEach(t => t.stop()); return; } stream = st; v.srcObject = st; v.play().catch(() => {}); })
+    .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "From gallery".`; }); };
+  camStart(); timer = setInterval(tick, 300);
   const grab = () => {   // the part of the video under the guide box
     if (!v.videoWidth) return null;
     const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect();
@@ -1600,7 +1618,7 @@ function gearCam(resume){
   // marked to check (the check step at the end shows it)
   const groups = [];
   async function workGroup(gp){
-    for (let i = 0; i < gp.pics.length; i++){ if (!ov.isConnected) return; await work(gp.pics[i], false, true, i === 0 ? gp.ph : null); }
+    for (let i = 0; i < gp.pics.length; i++){ if (!ov.isConnected) return; await work(gp.pics[i], false, true, i === 0 ? gp.ph : null); await new Promise(r => setTimeout(r, 30)); }   // a breath between reads: the camera picture keeps moving
     const slot = gp.ph.dataset.slot || gp.ph.dataset.dup, f = slot && found[slot];
     (window.__gcLog = window.__gcLog || []).push({n:gp.pics.length, slot:slot || null, dup:!!gp.ph.dataset.dup});
     if (!f){ gp.ph.className = "gcth bad"; gp.ph.querySelector("small").textContent = "couldn't read — scan it again"; setTimeout(() => gp.ph.isConnected && gone(gp.ph), 4000); return; }
@@ -1611,7 +1629,7 @@ function gearCam(resume){
   }
   async function tick(){
     if (!paused && !touching()) dropPending();   // also while a read is still busy
-    if (busy || paused || !stream || touching()) return;
+    if (busy || touching()) return;
     busy = true; try { if (queue.length){ const c = queue.shift(); await work(c, !!c.__manual); } else if (groups.length) await workGroup(groups.shift()); } finally { busy = false; }
   }
   // the check at the end: every item with its stats, editable right here, then they go into your equipment
@@ -1621,7 +1639,7 @@ function gearCam(resume){
       + `<label><span>Slots left</span><input type="number" inputmode="numeric" ${ro} data-rv="${slot}|slots" value="${g.slots || 0}"></label>`; };
   const showReview = () => {
     Object.values(found).forEach(f => { if (!f.ok) ensureBase(f.g); });   // all standard stats on every item, also when the scan felt sure
-    paused = true; ov.classList.add("reviewing"); scanSave({cam:{found, review:true}});
+    paused = true; camStop(); ov.classList.add("reviewing"); scanSave({cam:{found, review:true}});
     const slots = Object.keys(found);
     rev.hidden = false;
     rev.innerHTML = `<div class="gcrhead"><b>✓ Check your items</b><small>Is every item right? Fix a name or number here if needed — then they go into your equipment.</small></div>
@@ -1718,7 +1736,7 @@ function gearCam(resume){
     const fbb = e.target.closest("[data-rfb]"); if (fbb) return feedbackPop(fbb.dataset.rfb);
     const ag = e.target.closest("[data-ragain]");
     if (ag){ readReview(); const slot = ag.dataset.ragain, f = found[slot]; if (f){ f.rescan = true; f.ok = false; } persist();
-      rev.hidden = true; ov.classList.remove("reviewing"); paused = false; last = "";
+      rev.hidden = true; ov.classList.remove("reviewing"); paused = false; last = ""; camStart();
       ov.querySelector(".gcstate").textContent = `↻ Scan your ${slotName(slot).toLowerCase()} again`; return; }
     const ad = e.target.closest("[data-radd]"); if (ad) return addPop(ad.dataset.radd);
     const d = e.target.closest("[data-rdel]"); if (d){ readReview(); delete found[d.dataset.rdel]; persist(); const t = strip.querySelector(`.gcth[data-slot="${d.dataset.rdel}"]`); if (t) t.remove(); count(); showReview(); return; }
@@ -1726,7 +1744,7 @@ function gearCam(resume){
     const a = b.dataset.gc;
     if (a === "close") return close();
     if (a === "check") return showReview();
-    if (a === "back"){ readReview(); scanSave({cam:{found}}); rev.hidden = true; ov.classList.remove("reviewing"); paused = false; Object.entries(found).forEach(([slot, f]) => { const t = strip.querySelector(`.gcth[data-slot="${slot}"] small`); if (t) t.innerHTML = tLabel(f); }); return; }
+    if (a === "back"){ readReview(); scanSave({cam:{found}}); rev.hidden = true; ov.classList.remove("reviewing"); paused = false; camStart(); Object.entries(found).forEach(([slot, f]) => { const t = strip.querySelector(`.gcth[data-slot="${slot}"] small`); if (t) t.innerHTML = tLabel(f); }); return; }
     if (a === "apply") return apply();
     if (a === "shot"){ const c = grab(); if (!c) return; c.__manual = true; queue.push(c); frame.classList.add("flash"); setTimeout(() => frame.classList.remove("flash"), 180); tick(); }
   });

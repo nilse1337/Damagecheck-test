@@ -73,7 +73,12 @@ function histDirty(){
   const ld = HIST.snaps.find(x => x.id === S.curSnap && skey(x) === k) || [...HIST.snaps].reverse().find(x => skey(x) === k);
   return ld && snapSig(ld) === snapSig(now) ? null : "changed";
 }
+// you deleted the character that's loaded now (all its rows): the automatic save must not put it straight back (it did, so
+// a random template couldn't be removed). Saving it yourself, or another character, lifts this
+const isCurKey = k => { try { return hasChar() && skey(snapNow("")) === k; } catch(e){ return false; } };
+function noAutoIfGone(wasCur, k){ try { if (wasCur && !HIST.snaps.some(s => skey(s) === k)) S.histNoAuto = skey(snapNow("")); } catch(e){} }
 function histSnapshot(why, force){
+  if (force && why !== "Saved automatically") S.histNoAuto = null;
   if (!hasChar()) return null;
   const snap = snapNow(why);
   // nothing changed since the last snapshot of this character: just move its time
@@ -155,13 +160,13 @@ document.addEventListener("click", ev => {
   const hsd = ev.target.closest("[data-histslotdel]"); if (hsd){   // two clicks: ✕ → "Delete all N?" → the whole character is gone
     const k = hsd.dataset.histslotdel, n = HIST.snaps.filter(s => skey(s) === k).length;
     if (!hsd.classList.contains("sure")){ document.querySelectorAll("[data-histslotdel].sure").forEach(x => { x.classList.remove("sure"); x.textContent = "✕"; }); hsd.classList.add("sure"); hsd.innerHTML = `✕ Delete ${n === 1 ? 'it' : 'all ' + n}?`; clearTimeout(hsd._t); hsd._t = setTimeout(() => { hsd.classList.remove("sure"); hsd.textContent = "✕"; }, 3500); return; }
-    const ids = new Set(HIST.snaps.filter(s => skey(s) === k).map(s => s.id)); HIST.snaps = HIST.snaps.filter(s => !ids.has(s.id)); if (S.histFav) ids.forEach(id => delete S.histFav[id]);
+    const wasCur = isCurKey(k), ids = new Set(HIST.snaps.filter(s => skey(s) === k).map(s => s.id)); HIST.snaps = HIST.snaps.filter(s => !ids.has(s.id)); if (S.histFav) ids.forEach(id => delete S.histFav[id]);
     const used = new Set(HIST.snaps.map(s => s.pic)); for (const p in HIST.pics) if (!used.has(p)) delete HIST.pics[p];
-    histSave(); S.histChar = null; save(); renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
+    noAutoIfGone(wasCur, k); histSave(); S.histChar = null; save(); renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
   const hf = ev.target.closest("[data-histfav]"); if (hf){ S.histFav = S.histFav || {}; if (S.histFav[hf.dataset.histfav]) delete S.histFav[hf.dataset.histfav]; else S.histFav[hf.dataset.histfav] = 1; save(); renderHistory(); return; }
   const hx = ev.target.closest("[data-histdel2]"); if (hx){   // two clicks: ✕ → "✕ Delete?" → gone
     if (!hx.classList.contains("sure")){ document.querySelectorAll("[data-histdel2].sure").forEach(x => { x.classList.remove("sure"); x.textContent = "✕"; }); hx.classList.add("sure"); hx.innerHTML = '<b class="blx">✕</b> Delete?'; clearTimeout(hx._t); hx._t = setTimeout(() => { hx.classList.remove("sure"); hx.textContent = "✕"; }, 3500); return; }
-    const id = hx.dataset.histdel2; HIST.snaps = HIST.snaps.filter(s => s.id !== id); if (S.histFav) delete S.histFav[id]; histSave(); save(); renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
+    const id = hx.dataset.histdel2, dk = HIST.snaps.find(s => s.id === id), dkk = dk && skey(dk), wasCur = dk && isCurKey(dkk); HIST.snaps = HIST.snaps.filter(s => s.id !== id); if (dk) noAutoIfGone(wasCur, dkk); if (S.histFav) delete S.histFav[id]; histSave(); save(); renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
   const hc = ev.target.closest("[data-histchar]"); if (hc){ S.histChar = hc.dataset.histchar; S.histOpen = null; save(); renderHistory(); return; }
   const ho = ev.target.closest("[data-histopen]"); if (ho){ S.histOpen = S.histOpen === ho.dataset.histopen ? null : ho.dataset.histopen; save(); renderHistory(); return; }
   const hu = ev.target.closest("[data-histuse]"); if (hu){ histUse(hu.dataset.histuse); return; }
