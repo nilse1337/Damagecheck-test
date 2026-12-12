@@ -67,6 +67,46 @@
   }
 
   /* ---- talk to the Worker ---- */
+  // nothing going on here right now (no window, scan or typing open), so the page may load the other device's data by itself
+  function quiet(){ if (document.hidden) return false; if (document.querySelector(".modal.open, .gcam, .dcmenu.open")) return false;
+    const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false; try { if (typeof LIVE !== "undefined" && LIVE.stream) return false; } catch(e){} return true; }
+  // the other open sessions follow: every 45 s a tiny check (only the save time) and a load when the account has something newer
+  setInterval(async () => { if (!auth || busy || pushT || document.hidden || !quiet()) return;
+    try { const me = await api("/me"); if (me.ok && me.updated && me.updated !== meta.base && !busy) pull("tick"); } catch(e){} }, 45e3);
+  // the other device's newer data: a small bar with Load (the account menu has the same button)
+  function offer(r){
+    newer = r; state = "newer"; draw();
+    if (document.querySelector(".dcnewer")) return;
+    const d = document.createElement("div"); d.className = "updtoast dcnewer";
+    d.innerHTML = `<span class="ui">🔄</span><div><b>Newer data from your other device</b><small>Load it here? What you see now is saved to your history first.</small></div><button class="btn primary small" data-dcload>Load</button><button class="updx" title="Later" aria-label="Close">✕</button>`;
+    document.body.appendChild(d); requestAnimationFrame(() => d.classList.add("on"));
+    d.querySelector("[data-dcload]").onclick = () => { d.remove(); if (newer) loadKeep(newer.data, newer.updated); };
+    d.querySelector(".updx").onclick = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 300); };
+  }
+  // snapshots the other device made: into this device's history without reloading the page
+  function addSnaps(m){
+    if (typeof HIST === "undefined" || !m.H) return;
+    const have = new Set(HIST.snaps.map(x => x.id)), add = (m.H.snaps || []).filter(x => !have.has(x.id)); if (!add.length) return;
+    add.forEach(x => { HIST.snaps.push(x); if (x.pic && m.H.pics && m.H.pics[x.pic] && !HIST.pics[x.pic]) HIST.pics[x.pic] = m.H.pics[x.pic]; });
+    HIST.snaps.sort((x, y) => (x.t || 0) - (y.t || 0));
+    applying = true; try { localStorage.setItem(HIST_KEY, JSON.stringify(HIST)); } catch(e){} applying = false;
+    meta.sig = sigOf(local()); keep();
+    try { if (typeof renderHistory === "function") renderHistory(); } catch(e){}
+  }
+  // load the other device's data, but keep what this device shows now in the history
+  function loadKeep(data, base){
+    try { if (typeof histSnapshot === "function" && typeof hasChar === "function" && hasChar()) histSnapshot("Saved before loading from your other device", true); } catch(e){}
+    const m = merge(local(), data); m.S = data.S; m.t = Math.max(m.t || 0, data.t || 0); apply(m, base);
+  }
+  // the phone scan via the QR code: the phone saves to the account at once, the computer loads it when the phone says it's done
+  window.__dcSync = {
+    on: () => !!auth, pull: () => pull(),
+    pushNow: async () => { if (!auth) return false; for (let i = 0; busy && i < 40; i++) await new Promise(r => setTimeout(r, 250)); meta.t = Date.now(); keep(); await push(true, local()); return state === "ok"; },
+    loadNow: async () => { if (!auth) return false; for (let i = 0; busy && i < 40; i++) await new Promise(r => setTimeout(r, 250));
+      const r = await api("/data"); if (!r.ok || !r.data) return false; loadKeep(r.data, r.updated); return true; }
+  };
+  // something was loaded into this device by hand (the phone scan via the QR code): it is the newest character now
+  window.__dcTouch = () => { meta.t = Date.now(); keep(); };
   async function pull(auto){
     if (!auth || busy) return; busy = true; state = "sync"; draw(); lastPull = Date.now();
     try {
@@ -81,16 +121,18 @@
         const m = merge(mine, r.data); meta.base = r.updated; keep(); await push(true, m); return apply(m);
       }
       if (r.updated === meta.base){ busy = false; if (dirty) await push(true); else { state = "ok"; draw(); } return; }
-      if (!dirty){
-        if (auto === "visible"){ newer = r; state = "newer"; busy = false; draw(); return; }   // don't pull the page away from under you
-        busy = false; return apply(r.data, r.updated);
-      }
-      const m = merge(mine, r.data); meta.base = r.updated; keep(); busy = false; await push(true, m); return apply(m);
+      // never reload the page by itself (two open devices kept reloading each other): newer data from the other device is
+      // offered with a Load button; when this device's character is the newest, only the other device's history is added
+      if (!dirty){ busy = false; return quiet() && auto ? apply(r.data, r.updated) : offer(r); }   // nothing changed here: follow the other device (when you're not busy on this page)
+      const m = merge(mine, r.data); busy = false;
+      if ((mine.t || 0) < (r.data.t || 0)) return offer({data: m, updated: r.updated});   // the other device's character is newer
+      meta.base = r.updated; keep(); await push(true, m); addSnaps(m); return;
     } catch(e){ state = "err"; } busy = false; draw();
   }
   async function push(now, data){
     clearTimeout(pushT); pushT = 0;
     if (!auth) return;
+    if (newer && !data) return;   // the other device's newer data is waiting to be loaded: don't save over it
     if (busy || !now){ pushT = setTimeout(() => push(true), busy ? 5e3 : PUSH_WAIT); return; }
     const d = data || local(), sig = sigOf(d);
     if (!data && sig === meta.sig && meta.base){ state = "ok"; draw(); return; }
@@ -98,8 +140,8 @@
     try {
       let r = await api("/data", "PUT", {data: shrink(d), base: meta.base || 0});
       if (r.status === 409 && r.data){                                                      // another device saved in between
-        const m = merge(d, r.data); r = await api("/data", "PUT", {data: shrink(m), base: r.updated});
-        if (r.ok){ meta.base = r.updated; meta.sig = sigOf(m); keep(); busy = false; return apply(m); }
+        const m = merge(d, r.data), otherNewer = (d.t || 0) < (r.data.t || 0); r = await api("/data", "PUT", {data: shrink(m), base: r.updated});
+        if (r.ok){ meta.base = r.updated; meta.sig = sigOf(m); keep(); busy = false; if (otherNewer) return offer({data: m, updated: r.updated}); addSnaps(m); state = "ok"; return draw(); }
       }
       if (!r.ok) throw new Error(r.error);
       meta.base = r.updated; meta.sig = sig; keep(); state = "ok"; newer = null;
@@ -216,6 +258,6 @@ body > header > .dcwrap{margin-left:8px}
 
   if (auth){
     if (meta.adopt){ delete meta.adopt; keep(); lastPull = Date.now(); state = "ok"; draw(); setTimeout(seen, 1500); }   // just loaded: only what the site adds on start-up (e.g. an automatic snapshot) is saved back
-    else { seenSig = sigOf(local()); pull(); }
+    else { seenSig = sigOf(local()); pull("load"); }
   }
 })();

@@ -10,7 +10,7 @@
     if (ny && !localStorage.getItem("msacc-ny27")){ if (cur === "9") cur = "1"; localStorage.setItem("msacc-ny27", "1"); localStorage.setItem(KEY, cur); }
   } catch(e){}
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
-  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button>`;
+  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button><i class="stmin" title="Hide the style picker" role="button" aria-label="Hide">‹</i>`;
   document.body.appendChild(box);
   let cv = null, raf = 0;
   const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "9":"family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
@@ -212,6 +212,10 @@
   // while scrolling, freeze the synthwave grid so the page itself gets every frame
   let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
   box.addEventListener("click", ev => { if (ev.target.tagName === "SPAN") box.classList.toggle("open"); });
+  // fold it away to a thin edge for a calmer page; tap the edge to bring it back (remembered)
+  const mini = on => { box.classList.toggle("mini", on); const m = box.querySelector(".stmin"); m.textContent = on ? "›" : "‹"; m.title = on ? "Show the style picker" : "Hide the style picker"; try { localStorage.setItem("msacc-stylemin", on ? "1" : "0"); } catch(e){} };
+  try { if (localStorage.getItem("msacc-stylemin") === "1") mini(true); } catch(e){}
+  box.addEventListener("click", ev => { if (ev.target.closest(".stmin")){ ev.stopPropagation(); mini(!box.classList.contains("mini")); box.classList.remove("open"); } else if (box.classList.contains("mini")){ mini(false); } }, true);
   box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
   apply(cur);
 })();

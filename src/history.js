@@ -106,6 +106,8 @@ function histUse(id){
   save(); renderAll(); renderHistory();
   try { toast(`✓ Switched to ${sn.name || "this character"} · Lv ${sn.lv} on every page`); } catch(e){}
 }
+// the one below it in the list (or above it, when it was the last one)
+function histNextIn(sel, key, v){ const L = [...document.querySelectorAll(sel)].map(x => x.dataset[key]).filter((x, i, A) => A.indexOf(x) === i), i = L.indexOf(v); return i < 0 ? null : L[i + 1] || L[i - 1] || null; }
 function histForget(name){ const k = charKey(name); HIST.snaps = HIST.snaps.filter(s => charKey(s.name) !== k); const used = new Set(HIST.snaps.map(s => s.pic)); for (const p in HIST.pics) if (!used.has(p)) delete HIST.pics[p]; histSave(); }
 function histClear(){ HIST = {snaps:[], pics:{}}; histSave(); }
 const HST = [["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],["acc","ACC"],["magic","Magic"],["critRate","Crit %"],["critDmg","Crit dmg %"]];
@@ -160,13 +162,18 @@ document.addEventListener("click", ev => {
   const hsd = ev.target.closest("[data-histslotdel]"); if (hsd){   // two clicks: ✕ → "Delete all N?" → the whole character is gone
     const k = hsd.dataset.histslotdel, n = HIST.snaps.filter(s => skey(s) === k).length;
     if (!hsd.classList.contains("sure")){ document.querySelectorAll("[data-histslotdel].sure").forEach(x => { x.classList.remove("sure"); x.textContent = "✕"; }); hsd.classList.add("sure"); hsd.innerHTML = `✕ Delete ${n === 1 ? 'it' : 'all ' + n}?`; clearTimeout(hsd._t); hsd._t = setTimeout(() => { hsd.classList.remove("sure"); hsd.textContent = "✕"; }, 3500); return; }
+    const nextK = histNextIn("[data-histchar]", "histchar", k);   // the character tab next to it, taken over when this one was selected
     const wasCur = isCurKey(k), ids = new Set(HIST.snaps.filter(s => skey(s) === k).map(s => s.id)); HIST.snaps = HIST.snaps.filter(s => !ids.has(s.id)); if (S.histFav) ids.forEach(id => delete S.histFav[id]);
     const used = new Set(HIST.snaps.map(s => s.pic)); for (const p in HIST.pics) if (!used.has(p)) delete HIST.pics[p];
-    noAutoIfGone(wasCur, k); histSave(); S.histChar = null; save(); renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
+    noAutoIfGone(wasCur, k); histSave(); S.histChar = null; save();
+    if (wasCur && nextK){ const all = HIST.snaps.filter(s => skey(s) === nextK).sort((x, y) => (y.t || 0) - (x.t || 0)); if (all[0]) return histUse(all[0].id); }
+    renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
   const hf = ev.target.closest("[data-histfav]"); if (hf){ S.histFav = S.histFav || {}; if (S.histFav[hf.dataset.histfav]) delete S.histFav[hf.dataset.histfav]; else S.histFav[hf.dataset.histfav] = 1; save(); renderHistory(); return; }
   const hx = ev.target.closest("[data-histdel2]"); if (hx){   // two clicks: ✕ → "✕ Delete?" → gone
     if (!hx.classList.contains("sure")){ document.querySelectorAll("[data-histdel2].sure").forEach(x => { x.classList.remove("sure"); x.textContent = "✕"; }); hx.classList.add("sure"); hx.innerHTML = '<b class="blx">✕</b> Delete?'; clearTimeout(hx._t); hx._t = setTimeout(() => { hx.classList.remove("sure"); hx.textContent = "✕"; }, 3500); return; }
-    const id = hx.dataset.histdel2, dk = HIST.snaps.find(s => s.id === id), dkk = dk && skey(dk), wasCur = dk && isCurKey(dkk); HIST.snaps = HIST.snaps.filter(s => s.id !== id); if (dk) noAutoIfGone(wasCur, dkk); if (S.histFav) delete S.histFav[id]; histSave(); save(); renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
+    const id = hx.dataset.histdel2, dk = HIST.snaps.find(s => s.id === id), dkk = dk && skey(dk), wasCur = dk && isCurKey(dkk), sel = id === S.curSnap, nextId = sel ? histNextIn("[data-histdel2]", "histdel2", id) : null; HIST.snaps = HIST.snaps.filter(s => s.id !== id); if (dk) noAutoIfGone(wasCur, dkk); if (S.histFav) delete S.histFav[id]; histSave(); save();
+    if (nextId && HIST.snaps.some(s => s.id === nextId)) return histUse(nextId);   // the selected save is gone: the save below it is selected
+    renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
   const hc = ev.target.closest("[data-histchar]"); if (hc){ S.histChar = hc.dataset.histchar; S.histOpen = null; save(); renderHistory(); return; }
   const ho = ev.target.closest("[data-histopen]"); if (ho){ S.histOpen = S.histOpen === ho.dataset.histopen ? null : ho.dataset.histopen; save(); renderHistory(); return; }
   const hu = ev.target.closest("[data-histuse]"); if (hu){ histUse(hu.dataset.histuse); return; }

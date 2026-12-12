@@ -142,7 +142,11 @@ async function remoteListen(code){
     if (msg.message === "hello"){ const s = $("remState"); if (s) s.textContent = "✓ Your phone is connected — scanning there…"; return; }
     let data = null; try { data = await remoteOpen(code, msg.message); } catch(e){ return; }
     if (!data || !data.S) return;
-    es.close(); REM_ES = null; remoteArrived(data);
+    es.close(); REM_ES = null;
+    // the phone is done: logged in on this computer too → load the account's copy straight away (it has everything)
+    if (data.cloud && window.__dcSync && window.__dcSync.on()){ const s = $("remState"); if (s) s.textContent = "✓ Your phone is done — loading…";
+      try { if (await window.__dcSync.loadNow()) return; } catch(e){} }
+    remoteArrived(data);
   };
   es.onerror = () => { const s = $("remState"); if (s && !/connected/.test(s.textContent)) s.textContent = "Waiting for your phone… (reconnecting)"; };
 }
@@ -151,6 +155,7 @@ function remoteArrived(data){
   const gear = Object.keys(data.S.gear || {}).length;
   box.innerHTML = `<p><b>✓ Your phone sent ${esc(name)}</b></p><p class="note">Lv ${esc(String(data.S.level || "?"))}${gear ? ` · ${gear} item${gear > 1 ? "s" : ""}` : ""}. Load it on this computer? Your current character is saved to your history first.</p>
     <div class="syncact"><button class="btn primary" id="remYes">Load it</button><button class="btn" data-close="syncModal">Not now</button></div>`;
+  setTimeout(() => { const y = $("remYes"); if (y) y.click(); }, 600);   // no question: the phone is done, so load it straight away
   $("remYes").onclick = () => {
     // your current character always keeps its own place in the history (also when it didn't change)
     try { if (typeof hasChar === "function" && hasChar()) histSnapshot("Saved before loading from your phone", true); } catch(e){}
@@ -161,6 +166,7 @@ function remoteArrived(data){
     try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){}
     try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, data.S, keep, {importDone:Date.now(), fromPhone:Date.now(), histChar:null}))); } catch(e){}
     try { sessionStorage.setItem("mf_newsnap", "From your phone"); } catch(e){}
+    try { if (window.__dcTouch) window.__dcTouch(); } catch(e){}   // logged in: the phone's character is the newest, the cloud copy must not replace it
     const go = () => location.reload();
     if (data.pic && typeof crAvatar === "function" && data.S.charName){ crAvatar(data.S.charName).then(p => { if (p){ try { const st = JSON.parse(localStorage.getItem(KEY)); st.charPic = p; localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} } go(); }, go); setTimeout(go, 6000); }
     else go();
@@ -196,7 +202,10 @@ async function remoteSend(tries){
   if (!REMOTE) return;
   const box = $("syncBody"); $("syncModal").classList.add("open"); { const t = $("syncTitle"); if (t) t.textContent = "🖥 To your computer"; } box.innerHTML = `<p class="note">📤 Sending to your computer…</p>`;
   try {
-    const {topic} = await remoteKeys(REMOTE.code), base = remoteData(); let body = await remoteSeal(REMOTE.code, base);
+    // logged in with Discord: the phone saves to your account first, the computer then loads it from there (the message
+    // below only says "done"; its copy of the character is the fallback for a computer that isn't logged in)
+    let cloud = false; try { if (window.__dcSync && window.__dcSync.on()) cloud = await window.__dcSync.pushNow(); } catch(e){}
+    const {topic} = await remoteKeys(REMOTE.code), base = Object.assign(remoteData(), cloud ? {cloud:1} : {}); let body = await remoteSeal(REMOTE.code, base);
     if (body.length > 4000) throw new Error("too big");
     // the character picture cut out of your photo goes along as a tiny copy when there's room (the computer uses
     // ClassicRank's picture when it has one, otherwise this one)
