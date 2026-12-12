@@ -177,17 +177,21 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-remotesc
 let REMOTE = null; try { const r = JSON.parse(localStorage.getItem(REMOTE_KEY) || "null"); if (r && Date.now() - r.t < 6 * 3600e3) REMOTE = r; else localStorage.removeItem(REMOTE_KEY); } catch(e){}
 async function remoteHash(onLoad){
   const m = location.hash.match(/^#remote=([A-Za-z0-9_-]{16,})/);
-  if (m){ REMOTE = {code:m[1], t:Date.now()}; try { localStorage.setItem(REMOTE_KEY, JSON.stringify(REMOTE)); localStorage.removeItem("mf_scan_v1"); } catch(e){}
+  if (m){ REMOTE = {code:m[1], t:Date.now(), start:1}; try { localStorage.setItem(REMOTE_KEY, JSON.stringify(REMOTE)); localStorage.removeItem("mf_scan_v1"); } catch(e){}
     history.replaceState(null, "", location.pathname + location.search);
     try { const {topic} = await remoteKeys(REMOTE.code); fetch(RELAY + topic, {method:"POST", body:"hello"}).catch(() => {}); } catch(e){}
     setTimeout(() => { const w = $("welcomeModal"); if (w) w.classList.remove("open"); const b = $("btnNewScan"); if (b) b.click(); remoteBanner();
       // straight to the live camera on the stat window (no scan menu first); the menu stays behind it as the fallback
-      let n = 0; const cam = () => { const c = document.querySelector('[data-statcam="stat"]'); if (c) c.click(); else if (++n < 10) setTimeout(cam, 200); }; setTimeout(cam, 250); }, 700);
-  } else if (REMOTE && onLoad) setTimeout(remoteBanner, 700);
+      let n = 0; const cam = () => { const c = document.querySelector('[data-statcam="stat"]'); if (c){ c.click(); remoteStarted(); } else if (++n < 10) setTimeout(cam, 200); }; setTimeout(cam, 250); }, 700);
+  } else if (REMOTE && onLoad){ setTimeout(remoteBanner, 700);
+    // the page loaded again before the scan could open (e.g. the account sync): open it now
+    if (REMOTE.start) setTimeout(() => { const w = $("welcomeModal"); if (w) w.classList.remove("open"); const b = $("btnNewScan"); if (b && !$("impModal").classList.contains("open")) b.click();
+      let n = 0; const cam = () => { const c = document.querySelector('[data-statcam="stat"]'); if (c){ c.click(); remoteStarted(); } else if (++n < 10) setTimeout(cam, 200); }; setTimeout(cam, 250); }, 900); }
 }
 remoteHash(true);
 // the QR code opened in a tab that already had the site open: only the #remote= part changes, the page doesn't load again
 addEventListener("hashchange", () => remoteHash(false));
+function remoteStarted(){ if (REMOTE && REMOTE.start){ delete REMOTE.start; try { localStorage.setItem(REMOTE_KEY, JSON.stringify(REMOTE)); } catch(e){} } }
 function remoteBanner(){
   if (!REMOTE || document.querySelector(".rembanner")) return;
   const d = document.createElement("div"); d.className = "rembanner";
