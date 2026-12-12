@@ -3272,7 +3272,8 @@ function statFromPhoto(pv, c, r){
     const photoOnly = n >= 8 || !statSane(r.res.values);
     if (pv.job && JOBS[pv.job] && JOBS[pv.job].cls === "magician" && pv.values.magic !== undefined && pv.values.int && pv.values.magic < pv.values.int * 0.5) delete pv.values.magic;
     let nm = pv.name || (photoOnly ? "" : r.res.name) || "";
-    try { const known = [...new Set([S.charName, ...HIST.snaps.map(x => x.name)].filter(Boolean))]; let best = null;
+    // …but not a name the camera is sure of (read alike in 3+ photos): then the saved one was the misread
+    if (!pv.nameSure) try { const known = [...new Set([S.charName, ...HIST.snaps.map(x => x.name)].filter(Boolean))]; let best = null;
       for (const k of known){ const sc = simil(nm.toLowerCase(), k.toLowerCase()); if (sc >= 0.7 && (!best || sc > best.sc)) best = {k, sc}; } if (best) nm = best.k; } catch(e){}
     const res = Object.assign({}, r.res, {values:photoOnly ? Object.assign({}, pv.values) : Object.assign({}, r.res.values, pv.values), name:nm, job:photoOnly ? null : r.res.job});
     // the job checked against the stats: a mage has the most INT, a thief the most LUK… Below Lv 30 it's always the 1st job
@@ -3304,7 +3305,7 @@ document.addEventListener("click", e => {
   const dl = (href, name) => { const a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
   const ov = document.createElement("div"); ov.className = "modal open scandbg"; ov.style.zIndex = 2147483600;
   ov.innerHTML = `<div class="panel" style="max-width:min(96vw,720px);max-height:92vh;overflow:auto"><h3 style="margin:0 0 8px">🐞 Scan debug</h3>
-    <p class="note" style="margin:0 0 10px">Save the photo(s) and the data and send them to Claude: the reader learns from them. The fields hold what you see in the form now (fix them first, then they're the right answers).</p>
+    <p class="note" style="margin:0 0 10px">Save the photo(s) and the data and send them in: the reader learns from them. The fields hold what you see in the form now (fix them first, then they're the right answers).</p>
     <div class="sdpics" style="display:flex;gap:8px;flex-wrap:wrap"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" class="btn go" data-sd="all">⬇ Save photos + data</button><button type="button" class="btn" data-sd="copy">📋 Copy data</button><button type="button" class="btn" data-sd="close">Close</button></div>
     <pre style="white-space:pre-wrap;font-size:11px;max-height:40vh;overflow:auto;background:rgba(0,0,0,.3);padding:8px;border-radius:8px"></pre></div>`;
@@ -3317,6 +3318,25 @@ document.addEventListener("click", e => {
     if (k === "all"){ urls.forEach((u, i) => u && setTimeout(() => dl(u, `scan-${stamp}-photo-${i + 1}.jpg`), i * 400));
       setTimeout(() => dl(URL.createObjectURL(new Blob([json], {type:"application/json"})), `scan-${stamp}-data.json`), urls.length * 400); } });
   document.body.appendChild(ov);
+  // and mail it straight away (like the scanner feedback): the site's contact form, once per scan, at most 20 a day.
+  // Web3Forms' free plan takes no attachments, so the photos ride along as small JPEGs written out as text (data URLs)
+  if (!D.mailed){
+    const st = document.createElement("p"); st.className = "note"; st.style.margin = "0 0 8px"; st.textContent = "📧 Sending…"; ov.querySelector(".sdpics").before(st);
+    const small = D.photos.map(p => { try { const k = Math.min(1, 640 / Math.max(p.pic.width, p.pic.height)), c = document.createElement("canvas"); c.width = Math.round(p.pic.width * k); c.height = Math.round(p.pic.height * k);
+      const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(p.pic, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.72); } catch(x){ return ""; } });
+    const send = async withPics => {
+      const day = new Date().toISOString().slice(0, 10); let log = {}; try { log = JSON.parse(localStorage.getItem("mf_dbg") || "{}"); } catch(x){}
+      if (log.d !== day) log = {d:day, n:0}; if (log.n >= 20) return "limit";
+      if (typeof CF_KEY === "undefined") return "nokey";
+      const msg = ["Phone scan debug (" + D.source + ")", "", json, ...(withPics ? ["", "PHOTOS (paste each line in a browser address bar to see it):", ...small.filter(Boolean)] : [])].join("\n");
+      const r = await fetch("https://api.web3forms.com/submit", {method:"POST", headers:{"Content-Type":"application/json", Accept:"application/json"},
+        body:JSON.stringify({access_key:CF_KEY, subject:`[Damage Check] Scan debug ${data.form.name || ""} ${stamp}`, from_name:"Damage Check scan debug", botcheck:"", message:msg})});
+      const j = await r.json().catch(() => ({})); if (!r.ok || j.success === false) return "fail";
+      log.n++; try { localStorage.setItem("mf_dbg", JSON.stringify(log)); } catch(x){} return "ok"; };
+    (async () => { let res = "fail"; try { res = await send(true); if (res === "fail") res = (await send(false)) === "ok" ? "nopics" : "fail"; } catch(x){ res = "fail"; }
+      if (res === "ok" || res === "nopics") D.mailed = true;
+      st.textContent = res === "ok" ? "📧 Sent, photos included ✓" : res === "nopics" ? "📧 Sent (data only, the photos were too big — save them below) ✓" : res === "limit" ? "Daily limit reached — save the photos and data below instead" : "Couldn't send — save the photos and data below instead"; })();
+  }
 });
 /* ↻ next to the name: read the name from the photo(s) three times and take, letter by letter, what most reads say.
    With fewer than three photos the same photo is read at a slightly different size each time */

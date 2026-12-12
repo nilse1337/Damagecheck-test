@@ -1204,7 +1204,7 @@ function statCam(kind){
     // only what's sure is filled in: the rest stays empty for you to type (a single read of a photo is too often wrong)
     const out = {values:{}, name:"", job:null, txt:{}, ang:0};
     for (const k of keys){ const val = sure[k];
-      if (!val) continue; if (k === "name") out.name = val.name; else if (k === "job") out.job = val.job; else Object.assign(out.values, val); }
+      if (!val) continue; if (k === "name"){ out.name = val.name; out.nameSure = nameReads.length >= 3 && nameReads.filter(x => x === val.name).length >= 2; } else if (k === "job") out.job = val.job; else Object.assign(out.values, val); }
     const best = pics.sort((a, b) => b.n - a.n)[0];
     if (best){ out.canvas = best.pv.canvas || best.pic; out.ang = best.pv.ang; }
     const nSure = keys.filter(k => sure[k]).length;
