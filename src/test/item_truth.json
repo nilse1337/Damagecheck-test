@@ -1,5 +1,5 @@
 {
- "_": "ground truth (st: every stat, as g.st + g.ex) of the item photos from the debug reports (items/<time>-<slot>): file in <siteDir>/phi → the item; null = not scored (blurry / another item); _reads: the read text the app sent with a report (item.read) → the item it must give",
+ "_": "ground truth (st: every stat, as g.st + g.ex) of the item photos from the debug reports (items/<time>-<slot>): file in <siteDir>/phi \u2192 the item; null = not scored (blurry / another item); _reads: the read text the app sent with a report (item.read) \u2192 the item it must give",
  "dbg07-46_earrings_photo-1.jpg": {
   "name": "Emerald Earrings",
   "plus": 4,
@@ -77,6 +77,42 @@
   },
   "slots": 7
  },
+ "dbg08-24_gloves_photo-1.jpg": {
+  "name": "Blue Arten",
+  "plus": 4,
+  "st": {
+   "int": 4,
+   "matk": 16,
+   "wdef": 8,
+   "mdef": 10,
+   "critRate": 2
+  },
+  "slots": 0
+ },
+ "dbg08-24_gloves_photo-2.jpg": {
+  "name": "Blue Arten",
+  "plus": 4,
+  "st": {
+   "int": 4,
+   "matk": 16,
+   "wdef": 8,
+   "mdef": 10,
+   "critRate": 2
+  },
+  "slots": 0
+ },
+ "dbg08-24_gloves_photo-3.jpg": {
+  "name": "Blue Arten",
+  "plus": 4,
+  "st": {
+   "int": 4,
+   "matk": 16,
+   "wdef": 8,
+   "mdef": 10,
+   "critRate": 2
+  },
+  "slots": 0
+ },
  "_reads": [
   {
    "from": "08-09-12-shoes",
@@ -115,6 +151,18 @@
     "wdef": 4
    },
    "slots": 7
+  },
+  {
+   "from": "08-24-21-gloves",
+   "read": "Biue Arten (+4)\nESTE\nREQLNK:S0\nBEGINER WARIOR MAGICIAN OUMAN THIEF\nINpefGloves\nWeapon Det.+8\nCricalRate-+2",
+   "name": "Blue Arten",
+   "plus": 4,
+   "st": {
+    "int": 4,
+    "wdef": 8,
+    "critRate": 2
+   },
+   "slots": 1
   }
  ]
 }

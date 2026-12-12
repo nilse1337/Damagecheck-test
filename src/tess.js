@@ -267,11 +267,19 @@ async function photoTip(src0){
   const m = photoTipMask(src); if (window.__tessDbg) window.__tessDbg.tip = m.toDataURL();
   const t = TESS.mode === "paddle" ? await paddleTip(src, m) : await tessText(m, {scale:0.8, invert:false, psm:6});
   if (t == null) return null;
-  const r = parseTipText(t);
-  { const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__bad && ph.__bad[k] !== undefined) (r.bad = r.bad || {})[k] = ph.__bad[k]; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } }
+  const tipRead = t => { const r = parseTipText(t);
+    const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__bad && ph.__bad[k] !== undefined) (r.bad = r.bad || {})[k] = ph.__bad[k]; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } }
+    r.raw = t; return r; };
+  let r = tipRead(t);
+  // no name or no last line (Remaining Enhancements): the lines were probably tied together (the box edge, the item
+  // picture's frame, specks of the stat window behind it). Find the lines again without those and keep the better read
+  if (TESS.mode === "paddle" && (!r.name || r.values.slots === undefined)){
+    const t2 = await paddleTip(src, m, {vrun:0.07, on:0.02});
+    if (t2 != null){ const r2 = tipRead(t2), sc = q => (q.name ? 3 : 0) + (q.values.slots !== undefined ? 1 : 0) + Object.keys(q.values).length * 0.1;
+      if (sc(r2) > sc(r)) r = r2; } }
   // the name was read but not the "Type:" line: the item list knows the type
   if (r.name && !r.values.type){ const it = ITEMS.find(i => i.name === r.name); const ty = it && Object.keys(TYPE_TO_SUB).find(k => TYPE_TO_SUB[k] === it.sub); if (ty) r.values.type = ty; }
-  r.raw = t; r.crop = src !== src0 ? src : null; r.box = box; return r;
+  r.crop = src !== src0 ? src : null; r.box = box; return r;
 }
 /* the CHARACTER STAT window: every value cell read on its own (dark text on light) */
 const STAT_NUMS = ["level","fame","wdef","magic","mdef","accuracy","evasion","critRate","critDamage","speed","jump"];
