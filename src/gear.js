@@ -1186,7 +1186,6 @@ function statCam(kind){
     const card = document.createElement("div"); card.className = "scread";
     const col = (g, list) => `<div class="scrcol ${g}">${list.map(([k, l]) => `<div class="scrrow" data-f="${k}"><span class="scrlab">${l}</span><span class="scrval"><i class="scrspin"></i></span></div>`).join("")}</div>`;
     card.innerHTML = `<div class="scrwin">${col("pink", FIELDS.pink)}${col("kh", FIELDS.kh)}</div><div class="scrdet">${col("blue", FIELDS.blue)}</div>`;
-    frame.appendChild(card); frame.classList.add("reading");
     const votes = {}, sure = {}, keys = [...FIELDS.pink, ...FIELDS.kh, ...FIELDS.blue].map(f => f[0]);
     const pics = [], nameReads = [], nSure = () => keys.filter(k => sure[k]).length;
     const fill = (k, val) => { const cell = card.querySelector(`[data-f="${k}"] .scrval`); if (cell){ cell.textContent = show(k, val); cell.parentElement.classList.add("ok"); } };
@@ -1212,10 +1211,14 @@ function statCam(kind){
       if (!stream && !closed) say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, status()); }); };
     say("good", "📸 Hold still — taking 3 photos", "");
     while (stream && shots.length < N && tries < 14){
-      tries++;
-      const full = await sharp(); if (!full || !stream) break;
+      // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
+      // stays live the whole time, so you can see what the camera sees if you moved away
+      const full = grab(2400); if (!full || !stream) break;
       const turned = turnCanvas(full, rot); let w = null; try { w = detect(turned); } catch(e){}
-      if (!w || !w.good){ say("bad", "Keep the whole window in the box", `${shots.length} of ${N} photos`); await new Promise(ok => setTimeout(ok, 250)); continue; }
+      try { target = w && w.cells && w.cells.length ? toView(w, full, turned.width, turned.height) : []; } catch(e){}
+      // window out of view (you moved away): wait for it, the live picture shows where it is
+      if (!w || !w.good){ say("bad", "Point at the window again", `${shots.length} of ${N} photos`); await new Promise(ok => setTimeout(ok, 250)); continue; }
+      tries++;
       const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
       const pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
       if (shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", `${shots.length} of ${N} photos`); continue; }   // much softer than the best one: again
@@ -1225,8 +1228,8 @@ function statCam(kind){
     }
     if (closed) return;
     if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't get a sharp photo", "Hold the phone still on the window."); return; }
-    // 2) camera off: only the reading is left
-    camOff(); ov.classList.add("camoff");
+    // 2) camera off: only the reading is left, the card with the fields shows up now
+    camOff(); ov.classList.add("camoff"); frame.appendChild(card); frame.classList.add("reading");
     say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, "You can put your phone down.");
     await queue; if (closed) return;
     // 3) what didn't agree yet: the clearest photo read once more, the careful (slower) way; it votes like a photo
