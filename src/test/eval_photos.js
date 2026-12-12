@@ -1,13 +1,15 @@
 // Phone stat-window test: put the build in a folder with ocr/ and the photos in ph/, then: node eval_photos.js <folder> [name-filter]
 // Env: MOBILE=1 emulates a phone (PaddleOCR path), NOD=1 turns the screen-grid filter off, DUMP=file.json saves every read, PORT=n.
-// Ground truth below: Tijgertje123 (Niels's photos, scanner-tests/stat_photos, and most debug photos); THR lists the debug photos of Thranduil.
+// Ground truth below: Tijgertje123 (Niels's photos, scanner-tests/stat_photos, and most debug photos); THR lists the debug photos of Thranduil, SZV those of SeizureVi.
 // usage: node eval.js <siteDir>   — runs the phone stat reader on every photo in <siteDir>/ph and scores it
 const {chromium,devices}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
 const DIR=process.argv[2]||'/home/claude/acc-sim', ONLY=process.argv[3];
 const GT0={level:76,hp:1550,maxHp:1550,mp:2831,maxMp:2831,exp:1509247,expPct:53,fame:27,str:5,dex:5,int:385,luk:50,attackMin:52,attackMax:70,wdef:161,magic:317,mdef:299,accuracy:151,evasion:21,critRate:7,critDamage:123,speed:100,jump:100};
 const THR=/^dbg05-3[1348]_/, GT1={level:17,hp:598,maxHp:598,mp:482,maxMp:482,exp:7110,expPct:64,fame:0,str:12,dex:10,int:4,luk:80,attackMin:31,attackMax:86,wdef:37,magic:2,mdef:1,accuracy:50,evasion:44,critRate:6,critDamage:120,speed:100,jump:100};
 const EXP56=/^(exp56_|dbg09-29_)/; // Tijgertje123 after 12 Dec 09:00: EXP 1611861 (56%)
-const truth=f=>EXP56.test(f)?{gt:{...GT0,exp:1611861,expPct:56},name:'Tijgertje123',job:'fpwizard'}:THR.test(f)?{gt:GT1,name:'Thranduil',job:'thief'}:{gt:GT0,name:'Tijgertje123',job:'fpwizard'};
+const SZV=/^dbg14-32_/, GT2={level:61,hp:1099,maxHp:1816,mp:289,maxMp:1480,exp:491125,expPct:38,fame:22,str:41,dex:31,int:5,luk:278,attackMin:310,attackMax:592,wdef:214,magic:2,mdef:36,accuracy:122,evasion:117,critRate:27,critDamage:122,speed:135,jump:110};
+const gtSzv=f=>({...GT2,...(/photo-1\./.test(f)?{hp:1410}:{}),...(/photo-3\./.test(f)?{attackMin:285,attackMax:567}:{})}); // SeizureVi (report 14-32): HP 1410 on photo 1, Attack 285-567 on photo 3
+const truth=f=>SZV.test(f)?{gt:gtSzv(f),name:'SeizureVi',job:'bandit'}:EXP56.test(f)?{gt:{...GT0,exp:1611861,expPct:56},name:'Tijgertje123',job:'fpwizard'}:THR.test(f)?{gt:GT1,name:'Thranduil',job:'thief'}:{gt:GT0,name:'Tijgertje123',job:'fpwizard'};
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext(process.env.MOBILE?{...devices['Pixel 7']}:{});const p=await ctx.newPage();
 const srv=http.createServer((q,r)=>{let f=path.join(DIR,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.statusCode=404;r.end();}else{if(f.endsWith('.js')||f.endsWith('.mjs'))r.setHeader('content-type','text/javascript');if(f.endsWith('.wasm'))r.setHeader('content-type','application/wasm');r.end(d);}});}).listen(+(process.env.PORT||8766));
 p.on('pageerror',e=>console.log('ERR',e.message));

@@ -2,12 +2,20 @@ import json, re
 GT = {"name":"Tijgertje123","level":"76","hp":"1550/1550","mp":"2831/2831","exp":"1509247(53%)","fame":"27","str":"5(4+1)","dex":"5(4+1)",
       "int":"385(343+42)","luk":"50(49+1)","attack":"52-70","wdef":"161","magic":"317","mdef":"299","accuracy":"151","evasion":"21",
       "critRate":"7%","critDamage":"123%","speed":"100%","jump":"100%"}
-# per character (scan debug reports: photos copied by test/debug_photos.sh as dbgHH-MM_photo-N.jpg, same split as eval_photos.js truth())
+# per character (scan debug reports; SeizureVi from report 14-32: photos copied by test/debug_photos.sh as dbgHH-MM_photo-N.jpg, same split as eval_photos.js truth())
 GT_EXP56 = dict(GT, exp="1611861(56%)")          # Tijgertje123 from 12 Dec 09:00 (report 09-29 on)
 GT_THR = {"name":"Thranduil","level":"17","hp":"598/598","mp":"482/482","exp":"7110(64%)","fame":"0","str":"12","dex":"10","int":"4",
           "luk":"80(79+1)","attack":"31-86","wdef":"37","magic":"2","mdef":"1","accuracy":"50","evasion":"44","critRate":"6%",
           "critDamage":"120%","speed":"100%","jump":"100%"}
+GT_SZV = {"name":"SeizureVi","level":"61","hp":"1099/1816","mp":"289/1480","exp":"491125(38%)","fame":"22","str":"41(40+1)",
+          "dex":"31(30+1)","int":"5(4+1)","luk":"278(251+27)","attack":"310-592","wdef":"214","magic":"2","mdef":"36",
+          "accuracy":"122","evasion":"117","critRate":"27%","critDamage":"122%","speed":"135%(+30%)","jump":"110%(+10%)"}
+def gt_szv(photo):   # SeizureVi, report 14-32: HP 1410 on photo 1, Attack 285-567 on photo 3
+    if "photo-1." in photo: return dict(GT_SZV, hp="1410/1816")
+    if "photo-3." in photo: return dict(GT_SZV, attack="285-567")
+    return GT_SZV
 def gt_for(photo):
+    if re.match(r"^dbg14-32_", photo): return gt_szv(photo)
     if re.match(r"^(exp56_|dbg09-29_)", photo): return GT_EXP56
     if re.match(r"^dbg05-3[1348]_", photo): return GT_THR
     return GT

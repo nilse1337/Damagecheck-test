@@ -595,13 +595,22 @@ function photoCells(c0){
   const colX = L => L.length ? {x0:med(L.map(b => b.x0)), x1:med(L.map(b => b.x1))} : null;
   // the columns by how they sit together: the pink NAME…FAME column straight above the khaki STR…LUK one (same left edge),
   // the blue column to the right at the same height. Pink-looking specks elsewhere (a photo tints things) can't win that way.
-  const clusters = k => { const L = out.filter(b => b.k === k).sort((a, b) => a.x0 - b.x0), C = [];
+  const clusters = (k, byRight) => { const L = out.filter(b => b.k === k).sort((a, b) => a.x0 - b.x0), C = [];
     for (const b of L){ const w = b.x1 - b.x0, c = C.find(c => Math.abs(c.ref - b.x0) < Math.max(6, w * 0.25) && Math.abs(c.w - w) < Math.max(8, w * 0.35)); if (c){ c.b.push(b); } else C.push({ref:b.x0, w, b:[b]}); }
     // labels that run together (thin, tinted gaps between them) make one tall box: it counts for as many labels as fit in it
     const nIn = b => k === 3 ? 1 : Math.min(7, Math.max(1, Math.round((b.y1 - b.y0 + (b.x1 - b.x0) * 0.06) / ((b.x1 - b.x0) * 0.38))));
-    return C.map(c => ({x0:med(c.b.map(b => b.x0)), x1:med(c.b.map(b => b.x1)), y0:Math.min(...c.b.map(b => b.y0)), y1:Math.max(...c.b.map(b => b.y1)), n:c.b.reduce((a, b) => a + nIn(b), 0)})); };
+    const R = C.map(c => ({x0:med(c.b.map(b => b.x0)), x1:med(c.b.map(b => b.x1)), y0:Math.min(...c.b.map(b => b.y0)), y1:Math.max(...c.b.map(b => b.y1)), n:c.b.reduce((a, b) => a + nIn(b), 0)}));
+    // big labels close to the camera: the white label text splits a row's colour run wider than the gap allowed, so the
+    // run found starts after the text and the left ends scatter. The right ends still line up: when nothing fits the
+    // usual way, group by those too; the left end is then the furthest left but one (one stray run can't stretch it)
+    if (!byRight) return R;
+    const Q = []; for (const b of L.slice().sort((a, b) => a.x1 - b.x1)){ const w = b.x1 - b.x0, q = Q.find(q => Math.abs(q.ref - b.x1) < Math.max(8, q.w * 0.2)); if (q){ q.b.push(b); q.w = Math.max(q.w, w); } else Q.push({ref:b.x1, w, b:[b]}); }
+    for (const q of Q){ if (q.b.length < 3) continue; const xs = q.b.map(b => b.x0).sort((a, b) => a - b), x0 = xs[q.b.length >= 5 ? 1 : 0], x1 = med(q.b.map(b => b.x1));
+      const c = {x0, x1, y0:Math.min(...q.b.map(b => b.y0)), y1:Math.max(...q.b.map(b => b.y1)), n:q.b.reduce((a, b) => a + nIn({x0, x1, y0:b.y0, y1:b.y1}), 0)};
+      const i = R.findIndex(r => Math.abs(r.x0 - x0) < 6 && Math.abs(r.x1 - x1) < 6); if (i < 0) R.push(c); else if (R[i].n < c.n) R[i] = c; }
+    return R; };
   let pick = null;
-  { const P = clusters(1).filter(c => c.n >= 2), K = clusters(2).filter(c => c.n >= 2), Bc = clusters(3).filter(c => c.n >= 3);
+  for (const byRight of [false, true]){ if (pick) break; const P = clusters(1, byRight).filter(c => c.n >= 2), K = clusters(2, byRight).filter(c => c.n >= 2), Bc = clusters(3, byRight).filter(c => c.n >= 3);
     for (const p of P) for (const k of K){ const pw = p.x1 - p.x0; if (Math.abs(p.x0 - k.x0) > pw * 0.4 || k.y0 < p.y1 - pw * 0.1 || k.y0 - p.y1 > pw * 0.6) continue;
       const bl = Bc.filter(b => b.x0 > p.x0 + pw * 0.8 && b.y1 > p.y0 && b.y0 < k.y1).sort((a, b) => b.n - a.n)[0];
       const sc2 = p.n + k.n + (bl ? bl.n : 0) - Math.abs(p.x0 - k.x0) / pw * 3;
@@ -982,7 +991,8 @@ async function photoStat(c, opt){
     // a pale label can reach further than it was measured: start the strip where the label's colour really stops
     let xs = x0;
     if (b.k === 3 || b.k === 2){ const g0 = c.getContext("2d", {willReadFrequently:true}), dd0 = g0.getImageData(x0, yy0, Math.max(1, Math.min(lw, x1 - x0)), Math.max(1, hh0)).data, cw0 = Math.max(1, Math.min(lw, x1 - x0));
-      const lab = (r, g, bb) => b.k === 3 ? bb - r > 10 && bb >= g : b.k === 1 ? r - g > 45 && r - bb > 15 : (g - bb > 25 && r - bb > 25 && g - bb > r - g + 10);   // khaki is more yellow than orange: a warm-tinted value field (252,193,149) isn't label
+      // (blue: a camera that makes the light value field cyan-ish, (231,243,243), mustn't count as label: b − r > 30)
+      const lab = (r, g, bb) => b.k === 3 ? bb - r > 30 && bb >= g : b.k === 1 ? r - g > 45 && r - bb > 15 : (g - bb > 25 && r - bb > 25 && g - bb > r - g + 10);   // khaki is more yellow than orange: a warm-tinted value field (252,193,149) isn't label
       for (let x = 0; x < cw0; x++){ let n = 0; for (let y = 0; y < hh0; y++){ const o = (y * cw0 + x) * 4; if (lab(dd0[o], dd0[o + 1], dd0[o + 2])) n++; } if (n < hh0 * 0.45) break; xs = x0 + x + 2; } }
     let w0 = Math.max(10, x1 - xs);
     // stop where the window ends: a run of mostly dark columns (the photo's background past the window's edge)
@@ -1017,7 +1027,13 @@ async function photoStat(c, opt){
       const on = hh * 0.1, tall = hh * 0.25; let x = 0, run = 0, real = false, gapAt = -1;
       for (; x < w; x++){ if (ink[x] >= on){ if (ink[x] >= tall) real = true; run = 0; } else if (real && ++run > hh * 1.1){ gapAt = x - run + 1; break; } }
       if (gapAt > 0) wEnd = gapAt + Math.round(hh * 0.2); }
-    for (let p = 0; p < w * hh; p++){ const v = lum[p] < th && p % w < wEnd ? 0 : 255; od.data[p * 4] = od.data[p * 4 + 1] = od.data[p * 4 + 2] = v; od.data[p * 4 + 3] = 255; }
+    // the label's own right edge can come along as a bar from top to bottom at the very left ("|289/1480" → "1289"):
+    // a digit is never as tall as the whole strip, so blank full-height columns there (SeizureVi 14-32)
+    let wSt = 0;
+    { const ink = new Uint16Array(w); for (let p = 0; p < w * hh; p++) if (lum[p] < th) ink[p % w]++;
+      let x = 0; while (x < w && x < 3 && ink[x] < hh * 0.9) x++;   // it touches the strip's left end; a 1 stands clear of it
+      if (x < 3 && ink[x] >= hh * 0.9){ while (x < w && ink[x] >= hh * 0.3) x++; if (x < hh * 0.4) wSt = x + 1; } }
+    for (let p = 0; p < w * hh; p++){ const v = lum[p] < th && p % w < wEnd && p % w >= wSt ? 0 : 255; od.data[p * 4] = od.data[p * 4 + 1] = od.data[p * 4 + 2] = v; od.data[p * 4 + 3] = 255; }
     ox.putImageData(od, pad, pad); o.__u = U; if (window.__tessDbg) window.__tessDbg[k] = o.toDataURL(); return o;
   };
   const out = {}, txt = {}, NUMWL = "0123456789()+-/%";
@@ -1079,6 +1095,11 @@ async function photoStat(c, opt){
             const n0 = reads.filter(r => Object.keys(r.o).length && dg(r) === d0).length;
             if (!Object.keys(r0.o).length || (n[dg(best)] >= 2 && n[dg(best)] > n0)) pick = best; }
         }
+        // HP/MP: a read with more now than max ("1099/1016") loses to another read of the cell that fits ("1099/1816"),
+        // if that one doesn't lose digits off the current value (most agreeing reads first)
+        if (k === "hp" || k === "mp"){ const mk = k === "hp" ? "maxHp" : "maxMp", cur = pick.o[k], mx = pick.o[mk];
+          if (cur !== undefined && mx !== undefined && cur > mx){ const ok = reads.filter(r => r.o[k] !== undefined && r.o[mk] !== undefined && r.o[k] <= r.o[mk] && String(r.o[k]).length >= String(cur).length - 1);
+            if (ok.length){ const n = {}; ok.forEach(r => n[r.o[k] + "/" + r.o[mk]] = (n[r.o[k] + "/" + r.o[mk]] || 0) + 1); pick = ok.sort((a, b) => n[b.o[k] + "/" + b.o[mk]] - n[a.o[k] + "/" + a.o[mk]])[0]; } } }
         txt[k] = pick.t; Object.assign(out, pick.o); (txt.reads = txt.reads || {})[k] = reads.map(r => r.t);
       }
     } catch(e){}

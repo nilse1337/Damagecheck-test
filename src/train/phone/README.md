@@ -17,3 +17,6 @@ Names are not read with mscwp: it only ever saw Tijgertje123's cells and turns o
 ("Thranduil" → "1hr304uyil", 2 of 12 photos right). The site reads the name with mscw (`model:"mscw"` in tessText, a second
 worker in paddle.js): 10 of 12 right, phone eval names 13 → 22/26, values unchanged. A retrain should add cells of other
 characters (the debug reports, e.g. Thranduil in 05-31…05-38) and needs tessdata_best eng.traineddata as the start.
+
+12 Dec 14:32 report (SeizureVi, Lv 61 bandit): common.gt_for() has its ground truth (HP differs on photo 1, Attack on photo 3);
+230 usable value cells (79 held out, photo-2). Still not retrained here: no lstmtraining / tessdata_best in the routine's environment.
