@@ -1031,7 +1031,7 @@ const CAM_SHAPES = {
   // window's top-left (CHARACTER STAT) and the DETAIL panel's bottom-right (the ← icon) and it fits; nothing is greyed out
   stat:{w:736, h:562, svg:`<path class="cfol" d="M10 0H726Q736 0 736 10V552Q736 562 726 562H10Q0 562 0 552V10Q0 0 10 0Z"/>
     <g class="cfcol"><rect x="16" y="65" width="95" height="266" fill="#d94c8a"/><rect x="16" y="349" width="95" height="138" fill="#b8c440"/><rect x="388" y="137" width="120" height="360" fill="#5a88b6"/></g>`},
-  gear:{w:235, h:300, svg:`<path class="cfol" d="M0 236V8Q0 0 8 0H227Q235 0 235 8V236"/><path class="cfol cfext" d="M0 236V292Q0 300 8 300H227Q235 300 235 292V236"/>`}
+  gear:{w:235, h:300, svg:`<path class="cfol" d="M8 0H227Q235 0 235 8V292Q235 300 227 300H8Q0 300 0 292V8Q0 0 8 0Z"/>`}
 };
 /* the camera picture under the box: paint what lies outside the window's shape (the game behind it, sky that looks like a
    blue label) a flat grey, so only the window itself is looked at */
@@ -1531,10 +1531,13 @@ function gearCam(resume){
     tipShown.forEach((q, i) => { const t = tipTarget[i]; q[0] += (t[0] - q[0]) * 0.35; q[1] += (t[1] - q[1]) * 0.35; });
     if (tipShown.length < 4) return;
     const P = tipShown; x.beginPath(); x.moveTo(P[0][0], P[0][1]); for (let i = 1; i < 4; i++) x.lineTo(P[i][0], P[i][1]); x.closePath();
-    x.lineWidth = 3; x.strokeStyle = tipGood ? "rgba(34,197,94,.95)" : P.length > 4 ? "rgba(168,85,247,.95)" : "rgba(255,255,255,.8)"; x.stroke();
+    // one colour for the lines and points (Niels): white = looking, orange = the tooltip found, green = locked on it
+    // and taking the photos
+    const col = capBusy || (tipGood && capRun >= 2 && capGone) ? "rgba(34,197,94,.95)" : P.length > 4 ? "rgba(249,115,22,.95)" : "rgba(255,255,255,.85)";
+    x.lineWidth = 3; x.strokeStyle = col; x.stroke();
     if (P.length > 4){
-      x.strokeStyle = "rgba(34,197,94,.95)"; x.lineWidth = 4; x.beginPath(); x.moveTo(P[4][0], P[4][1]); x.lineTo(P[5][0], P[5][1]); x.stroke();
-      x.lineWidth = 2.5; x.strokeStyle = "rgba(239,68,68,.95)"; for (let i = 0; i < 4; i++){ x.beginPath(); x.arc(P[i][0], P[i][1], 7, 0, Math.PI * 2); x.stroke(); } } };
+      x.lineWidth = 4; x.beginPath(); x.moveTo(P[4][0], P[4][1]); x.lineTo(P[5][0], P[5][1]); x.stroke();
+      x.lineWidth = 2.5; for (let i = 0; i < 4; i++){ x.beginPath(); x.arc(P[i][0], P[i][1], 7, 0, Math.PI * 2); x.stroke(); } } };
   requestAnimationFrame(tipDraw); const tipTimer = setInterval(tipLook, 250);
   // what this scan found, per slot — nothing is saved until you check the items at the end
   const found = {};   // slot → {g, pic (data URL of the photo), rank, reads:[st…]}
