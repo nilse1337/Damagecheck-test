@@ -54,7 +54,7 @@ function tessPrep(c, scale, invert){
   x.putImageData(id, 0, 0);
   return u;
 }
-async function tessText(c, {scale = 3, invert = true, psm = 6, wl = ""} = {}){
+async function tessText(c, {scale = 3, invert = true, psm = 6, wl = "", model = ""} = {}){
   if (TESS.state !== "ready") return null;
   scale = scale / (c.__u || 1);   // the picture was already blown up
   scale = Math.min(scale, Math.sqrt(1.6e6 / Math.max(1, c.width * c.height)));   // keep it quick: at most ~1.6 MP
@@ -62,7 +62,7 @@ async function tessText(c, {scale = 3, invert = true, psm = 6, wl = ""} = {}){
   // PNG bytes right away (toDataURL): canvas.toBlob waits for the browser to be idle, which can cost a second per cell
   const png = (() => { const b = atob(u.toDataURL("image/png").split(",")[1]), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; })();
   const t0 = performance.now();
-  const r = await Promise.race([tessCall({png, psm, wl}), new Promise((_, no) => setTimeout(() => no(new Error("slow")), TESS.mode === "paddle" ? 20000 : 6000))]);
+  const r = await Promise.race([tessCall(model ? {png, psm, wl, model} : {png, psm, wl}), new Promise((_, no) => setTimeout(() => no(new Error("slow")), TESS.mode === "paddle" ? 20000 : 6000))]);
   if (window.__tessLog) window.__tessLog.push({png, psm, wl, text: r.text || "", cell: TESS.cellK, ms: Math.round(performance.now() - t0)});   // test hook: what was read, and from which picture
   return r.text || "";
 }
@@ -711,7 +711,7 @@ async function photoStat(c, opt){
         // names are the hardest (small letters like j/i/l blur together): read it several ways and let them vote per letter
         const NWL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", reads = [];
         for (const [bp, ta, s2] of opt.fast ? [[1, 0, 1], [0, 0, 1], [1, 0, 1.4]] : [[1, 0, 1], [0, 0, 1], [2, 0, 1], [1, -15, 1], [1, 15, 1], [1, 0, 1.4], [0, -10, 0.8]]){
-          try { const t = ((await tessText(cut(b, k, bp, ta), {scale:sc * s2, invert:false, psm:7, wl:NWL})) || "").replace(/[^A-Za-z0-9]/g, ""); if (t.length >= 2) reads.push(t); } catch(e){}
+          try { const t = ((await tessText(cut(b, k, bp, ta), {scale:sc * s2, invert:false, psm:7, wl:NWL, model:"mscw"})) || "").replace(/[^A-Za-z0-9]/g, ""); if (t.length >= 2) reads.push(t); } catch(e){}
         }
         txt.nameReads = reads; txt.name = voteName(reads);
       }

@@ -1101,7 +1101,7 @@ function statCam(kind){
   const v = ov.querySelector("video"), frame = ov.querySelector(".gcframe"), guide = ov.querySelector(".gcguide"), dbg = ov.querySelector(".gcdbg");
   const unshape = camShape(frame, ci ? "" : "stat");
   // the readers load while you aim (on a phone the cell reader starts on its first cell otherwise)
-  try { (TESS.state === "ready" ? Promise.resolve() : tessStart()).then(() => { if (TESS.mode === "paddle" && typeof pdTessWorker === "function") pdTessWorker().catch(() => {}); }); } catch(e){}
+  try { (TESS.state === "ready" ? Promise.resolve() : tessStart()).then(() => { if (TESS.mode === "paddle" && typeof pdTessWorker === "function") { pdTessWorker().catch(() => {}); pdTessWorker("mscw").catch(() => {}); } }); } catch(e){}
   let stream = null, timer = 0, busy = false, paused = false, steady = 0, lastBox = null, rot = 0, miss = 0, raf = 0;
   const say = (state, big, small) => { frame.classList.toggle("good", state === "good"); frame.classList.toggle("bad", state === "bad");
     guide.className = "gcguide " + state; guide.innerHTML = `<b>${big}</b>${small ? `<small>${small}</small>` : ""}`; };
