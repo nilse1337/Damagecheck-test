@@ -3302,7 +3302,7 @@ document.addEventListener("click", e => {
   document.querySelectorAll("#impGrid [data-imp]").forEach(el => form[el.dataset.imp] = el.value);
   const nm = $("impName"), jb = $("impCls");
   const data = {when:new Date().toISOString(), source:D.source, ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
-    form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader,
+    form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader, video:D.video, crop:D.crop,
     photos:D.photos.map((p, i) => ({file:`scan-photo-${i + 1}.jpg`, size:[p.pic.width, p.pic.height], values:p.values, name:p.name, job:p.job, txt:p.txt}))};
   const json = JSON.stringify(data, null, 1), stamp = data.when.replace(/[:.]/g, "-").slice(0, 19);
   // with the relay: the button sends the report straight away and only says it's sent

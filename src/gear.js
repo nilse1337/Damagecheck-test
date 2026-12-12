@@ -1083,7 +1083,9 @@ function statCam(kind){
   // the camera off (the photos are taken): the reading goes on behind the card
   const camOff = () => { clearInterval(timer); cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; try { v.srcObject = null; } catch(e){} };
   const stop = () => { closed = true; unshape(); camOff(); ov.remove(); };
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
+  // the stat window's small digits need pixels: ask for 4K video (phones that can't give it take the best they have)
+  const big = ci ? {width:{ideal:1920}, height:{ideal:1080}} : {width:{ideal:3840}, height:{ideal:2160}};
+  navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:{ideal:"environment"}}, big), audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 420); })
     .catch(e => say("bad", "Couldn't open the camera", `${esc(e && e.name || "blocked")} — allow camera access for this site, or use "From gallery".`));
   // the part of the video under the guide box, and a margin around it (PADF of its size on each side, as far as the video
@@ -1108,7 +1110,7 @@ function statCam(kind){
     try {
       const tr = stream && stream.getVideoTracks()[0];
       if (window.ImageCapture && tr && v.videoWidth){
-        const bm = await createImageBitmap(await new ImageCapture(tr).takePhoto());
+        const bm = await createImageBitmap(await Promise.race([new ImageCapture(tr).takePhoto(), new Promise((ok, no) => setTimeout(no, 4000))]));
         const va = v.videoWidth / v.videoHeight, pa = bm.width / bm.height;
         const cw = pa > va ? bm.height * va : bm.width, ch = pa > va ? bm.height : bm.width / va, cx = (bm.width - cw) / 2, cy = (bm.height - ch) / 2, k = cw / v.videoWidth;
         const a = area(), ph = masked(shrinkCanvas(bm, cx + a.sx * k, cy + a.sy * k, a.sw * k, a.sh * k, 2400), a, k);
@@ -1117,6 +1119,8 @@ function statCam(kind){
     } catch(e){}
     return vid;
   };
+  // the window gets too few pixels from this video (the phone gave no 4K): a real camera photo has more
+  const lowRes = () => { try { return !!window.ImageCapture && area().sw < 1300; } catch(e){ return false; } };
   const check = full => {
     paused = true; say("good", "📸 Got it!", "");
     const turned = turnCanvas(full, rot);
@@ -1156,7 +1160,7 @@ function statCam(kind){
     try {
       const small = grab(720); if (!small) return;
       const turned = turnCanvas(small, rot), w = detect(turned);
-      target = w.cells && w.cells.length ? toView(w, small, turned.width, turned.height) : [];
+      target = w.good && w.cells && w.cells.length ? toView(w, small, turned.width, turned.height) : [];   // nothing found: draw nothing
       const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.45);   // big enough to read; it doesn't have to fill the outline   // the stat window should fill its outline
       const still = w.good && !far && lastBox && Math.abs(w.box.x - lastBox.x) < turned.width * 0.08 && Math.abs(w.box.y - lastBox.y) < turned.height * 0.08 && Math.abs(w.box.w - lastBox.w) < turned.width * 0.08;
       lastBox = w.good && !far ? w.box : null; steady = still ? steady + 1 : 0;
@@ -1189,9 +1193,11 @@ function statCam(kind){
     const votes = {}, sure = {}, keys = [...FIELDS.pink, ...FIELDS.kh, ...FIELDS.blue].map(f => f[0]);
     const pics = [], nameReads = [], nSure = () => keys.filter(k => sure[k]).length;
     const fill = (k, val) => { const cell = card.querySelector(`[data-f="${k}"] .scrval`); if (cell){ cell.textContent = show(k, val); cell.parentElement.classList.add("ok"); } };
-    const vote = (k, val, cmp) => { const key = JSON.stringify(cmp); const t = votes[k] = votes[k] || {}; t[key] = t[key] || {n:0, val}; t[key].n++;
+    let src = 0;   // which photo is voting: two reads of the same photo are one vote
+    const vote = (k, val, cmp) => { const key = JSON.stringify(cmp); const t = votes[k] = votes[k] || {}; t[key] = t[key] || {n:0, val, from:[]};
+      if (t[key].from.includes(src)) return; t[key].from.push(src); t[key].n++;
       if (!sure[k] && t[key].n >= 2){ sure[k] = t[key].val; fill(k, t[key].val); } };
-    const count = pv => { const v = pv.values;
+    const count = (pv, from) => { const v = pv.values; src = from;
       for (const k of keys){
         if (k === "name"){ if (pv.name && pv.name.length >= 3) nameReads.push(pv.name); continue; }
         if (k === "job"){ if (pv.job) vote(k, {job:pv.job}, pv.job); continue; }
@@ -1207,15 +1213,15 @@ function statCam(kind){
     const N = 3, shots = []; let tries = 0, queue = Promise.resolve();
     const status = () => `${nSure()} of ${keys.length} values sure`;
     const readPic = pic => { queue = queue.then(async () => { if (closed) return; let pv = null; try { pv = await photoStat(pic, {fast:true}); } catch(e){}
-      if (pv){ pics.push({pv, pic, n:Object.keys(pv.values).length}); count(pv); }
+      if (pv){ pics.push({pv, pic, n:Object.keys(pv.values).length, id:pics.length + 1}); count(pv, pics.length); }
       if (!stream && !closed) say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, status()); }); };
     say("good", "📸 Hold still — taking 3 photos", "");
     while (stream && shots.length < N && tries < 14){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
       // stays live the whole time, so you can see what the camera sees if you moved away
-      const full = grab(2400); if (!full || !stream) break;
+      const full = lowRes() ? await sharp() : grab(2400); if (!full || !stream) break;
       const turned = turnCanvas(full, rot); let w = null; try { w = detect(turned); } catch(e){}
-      try { target = w && w.cells && w.cells.length ? toView(w, full, turned.width, turned.height) : []; } catch(e){}
+      try { target = w && w.good && w.cells && w.cells.length ? toView(w, full, turned.width, turned.height) : []; } catch(e){}
       // window out of view (you moved away): wait for it, the live picture shows where it is
       if (!w || !w.good){ say("bad", "Point at the window again", `${shots.length} of ${N} photos`); await new Promise(ok => setTimeout(ok, 250)); continue; }
       tries++;
@@ -1229,6 +1235,7 @@ function statCam(kind){
     if (closed) return;
     if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't get a sharp photo", "Hold the phone still on the window."); return; }
     // 2) camera off: only the reading is left, the card with the fields shows up now
+    const vidInfo = {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
     camOff(); ov.classList.add("camoff"); frame.appendChild(card); frame.classList.add("reading");
     say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, "You can put your phone down.");
     await queue; if (closed) return;
@@ -1237,13 +1244,13 @@ function statCam(kind){
     if (need.some(k => k !== "name" && !sure[k]) && pics.length){
       say("good", "Checking the last values…", status());
       const best = pics.slice().sort((a, b) => b.n - a.n)[0]; let pv = null; try { pv = await photoStat(best.pic); } catch(e){}
-      if (pv && !closed) count(pv);
+      if (pv && !closed) count(pv, best.id);
     }
     if (closed) return;
     if (nameReads.length){ const nm = voteName(nameReads); sure.name = {name:nm}; fill("name", {name:nm}); }
     window.__statPics = pics.map(q => q.pic);   // for "↻ read again" on the name
     // test site: everything this scan saw, for the 🐞 button in the next step
-    window.__scanDebug = {source:"camera", photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt})), nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))};
+    window.__scanDebug = Object.assign({source:"camera"}, vidInfo, {photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt})), nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))});
     // only what's sure is filled in: the rest stays empty for you to type (a single read of a photo is too often wrong)
     const out = {values:{}, name:"", job:null, txt:{}, ang:0};
     for (const k of keys){ const val = sure[k];
