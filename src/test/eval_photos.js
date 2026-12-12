@@ -1,10 +1,12 @@
 // Phone stat-window test: put the build in a folder with ocr/ and the photos in ph/, then: node eval_photos.js <folder> [name-filter]
 // Env: MOBILE=1 emulates a phone (PaddleOCR path), NOD=1 turns the screen-grid filter off, DUMP=file.json saves every read, PORT=n.
-// Ground truth below is for Niels's photos of Tijgertje123 (project files, scanner-tests/stat_photos).
+// Ground truth below: Tijgertje123 (Niels's photos, scanner-tests/stat_photos, and most debug photos); THR lists the debug photos of Thranduil.
 // usage: node eval.js <siteDir>   — runs the phone stat reader on every photo in <siteDir>/ph and scores it
 const {chromium,devices}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
 const DIR=process.argv[2]||'/home/claude/acc-sim', ONLY=process.argv[3];
-const GT={level:76,hp:1550,maxHp:1550,mp:2831,maxMp:2831,exp:1509247,expPct:53,fame:27,str:5,dex:5,int:385,luk:50,attackMin:52,attackMax:70,wdef:161,magic:317,mdef:299,accuracy:151,evasion:21,critRate:7,critDamage:123,speed:100,jump:100};
+const GT0={level:76,hp:1550,maxHp:1550,mp:2831,maxMp:2831,exp:1509247,expPct:53,fame:27,str:5,dex:5,int:385,luk:50,attackMin:52,attackMax:70,wdef:161,magic:317,mdef:299,accuracy:151,evasion:21,critRate:7,critDamage:123,speed:100,jump:100};
+const THR=/^dbg05-3[13]_/, GT1={level:17,hp:598,maxHp:598,mp:482,maxMp:482,exp:7110,expPct:64,fame:0,str:12,dex:10,int:4,luk:80,attackMin:31,attackMax:86,wdef:37,magic:2,mdef:1,accuracy:50,evasion:44,critRate:6,critDamage:120,speed:100,jump:100};
+const truth=f=>THR.test(f)?{gt:GT1,name:'Thranduil',job:'thief'}:{gt:GT0,name:'Tijgertje123',job:'fpwizard'};
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext(process.env.MOBILE?{...devices['Pixel 7']}:{});const p=await ctx.newPage();
 const srv=http.createServer((q,r)=>{let f=path.join(DIR,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.statusCode=404;r.end();}else{if(f.endsWith('.js')||f.endsWith('.mjs'))r.setHeader('content-type','text/javascript');if(f.endsWith('.wasm'))r.setHeader('content-type','application/wasm');r.end(d);}});}).listen(+(process.env.PORT||8766));
 p.on('pageerror',e=>console.log('ERR',e.message));
@@ -19,8 +21,8 @@ for(const f of files){
   const small=shrink(bm,720); let w=null; try{w=window.__tess.win(small);}catch(e){}
   window.__noDescreen=!!NOD; const t1=performance.now(); const c=window.__shrink(bm,0,0,bm.width,bm.height,2200); const dms=Math.round(performance.now()-t1); const t0=performance.now(); const r=await window.__tess.photo(c);
   return {win:w&&{good:w.good,near:w.near,edge:w.edge},values:r&&r.values,name:r&&r.name,job:r&&r.job,jobTxt:r&&r.txt&&r.txt.job,ms:Math.round(performance.now()-t0),dms,grid:c.__grid};},['/ph/'+f,!!process.env.NOD]);
- const v=r.values||{};let ok=0;const bad=[];for(const[k,g] of Object.entries(GT)){if(v[k]===g)ok++;else bad.push(k+'='+v[k]);}
- tot+=ok;okAll+=ok===23;nm+=r.name==='Tijgertje123';jb+=r.job==='fpwizard';det+=!!(r.win&&r.win.good);
+ const v=r.values||{},T=truth(f);let ok=0;const bad=[];for(const[k,g] of Object.entries(T.gt)){if(v[k]===g)ok++;else bad.push(k+'='+v[k]);}
+ tot+=ok;okAll+=ok===23;nm+=r.name===T.name;jb+=r.job===T.job;det+=!!(r.win&&r.win.good);
  (globalThis.dump=globalThis.dump||[]).push({f,values:v,name:r.name,job:r.job});console.log(f,`${ok}/23`,'name='+r.name,'job='+r.job,JSON.stringify(r.jobTxt),'win='+JSON.stringify(r.win),r.ms+'ms','shrink'+r.dms+'ms','grid='+JSON.stringify(r.grid),bad.join(' '));
 }
 console.log(`TOTAL values ${tot}/${files.length*23}  perfect ${okAll}/${files.length}  name ${nm}  job ${jb}  camDetect ${det}`);

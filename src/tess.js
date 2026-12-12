@@ -292,6 +292,9 @@ function jobFromText(t){   // "MAGICIAN / WIZARD-FIRE/POISON" → fpwizard
     const sc = {};
     for (const [k, j] of Object.entries(JOBS)){ if (!j.sub || j.cls !== cls || (j.third && !THIRD_OUT)) continue;
       lines.forEach((ln, li) => { if (li === clsLn || simil(norm(ln), Object.keys(clsW).find(w => clsW[w] === cls)) >= 0.75) return; const s2 = simil(norm(ln), norm(j.sub)); if (!(sc[k] >= s2)) sc[k] = s2; }); }
+    // a 1st job's own beginner name on the second line, read badly ("THIEF / FOUE"): it competes like a sub-job
+    const firstW = {thief:"ROGUE", warrior:"SWORDSMAN", bowman:"ARCHER"}[cls];
+    if (firstW) lines.forEach((ln, li) => { if (li === clsLn) return; const s2 = simil(norm(ln), firstW); if (!(sc[cls] >= s2)) sc[cls] = s2; });
     const r = Object.entries(sc).sort((a, b) => b[1] - a[1]);
     if (r.length && (r[0][1] >= 0.45 || (r[0][1] >= 0.3 && r[0][1] - (r[1] ? r[1][1] : 0) >= 0.15))) return r[0][0];
   }
@@ -640,10 +643,18 @@ async function photoStat(c, opt){
   // value strip: right of the label; stop before the other window / the +/- buttons
   const cut = (b, k, blurPx, thAdj, down) => {
     // label width: at least what the row pitch says (a label cut off by the picture's edge measures too short)
-    const lw = Math.max(b.x1 - b.x0, Math.round(L.pitch * (b.k === 3 ? 3.3 : 2.45))), h = b.y1 - b.y0 + 1, x0 = b.x1 + Math.round(lw * 0.06), lim = b.k === 3 ? c.width : right;
+    const lw = Math.max(b.x1 - b.x0, Math.round(L.pitch * (b.k === 3 ? 3.3 : 2.45))), h = b.y1 - b.y0 + 1; let x0 = b.x1 + Math.round(lw * 0.06);
+    const lim = b.k === 3 ? c.width : right;
     // the DETAIL panel is empty to the right of its values: a wide strip there (a pale label can look narrower than it is)
     const x1 = Math.min(lim - 4, b.x1 + Math.round(lw * (b.k === 3 ? 1.6 : k === "name" || k === "job" || k === "exp" ? 1.9 : ["str","dex","int","luk"].includes(k) ? 1.72 : 1.55)));
     const yy0 = b.y0 + 2, hh0 = h - 4;
+    // a warm-tinted value field (246,180,132) can pass for pink and stretch the pink column into the values: the strip
+    // then starts after the first digit ("17" → "7", "7110" → "110"). Start after the last column that is really pink.
+    if (b.k === 1){ const a = Math.round(b.x0 + (b.x1 - b.x0) * 0.75), n = b.x1 - a + 1;
+      if (n > 3 && hh0 > 4){ const d = g.getImageData(a, yy0, n, hh0).data; let seen = 0, stop = -1;
+        for (let x = 0; x < n; x++){ let m = 0; for (let y = 0; y < hh0; y++){ const o = (y * n + x) * 4; if (d[o] - d[o + 1] > 110 && d[o] - d[o + 2] > 60) m++; }
+          if (m > hh0 * 0.6) seen++; else if (seen >= 3 && m < hh0 * 0.3){ stop = x; break; } }
+        if (stop >= 0 && a + stop < b.x1 - 4) x0 = a + stop + Math.round(lw * 0.06); } }
     // a pale label can reach further than it was measured: start the strip where the label's colour really stops
     let xs = x0;
     if (b.k === 3 || b.k === 2){ const g0 = c.getContext("2d", {willReadFrequently:true}), dd0 = g0.getImageData(x0, yy0, Math.max(1, Math.min(lw, x1 - x0)), Math.max(1, hh0)).data, cw0 = Math.max(1, Math.min(lw, x1 - x0));
@@ -675,7 +686,14 @@ async function photoStat(c, opt){
     const ox = o.getContext("2d"); ox.fillStyle = "#fff"; ox.fillRect(0, 0, o.width, o.height);
     const od = ox.createImageData(w, hh);
     if (thAdj) th += thAdj;
-    for (let p = 0; p < w * hh; p++){ const v = lum[p] < th ? 0 : 255; od.data[p * 4] = od.data[p * 4 + 1] = od.data[p * 4 + 2] = v; od.data[p * 4 + 3] = 255; }
+    // a number stands on its own at the left: after a wide empty gap there's only junk (a dark smear or glare at the right
+    // end, the +/- buttons) that would be read as more digits ("2" → "223", "6%" → "65%"). Blank it from that gap on.
+    let wEnd = w;
+    if (k !== "name" && k !== "job"){ const ink = new Uint16Array(w); for (let p = 0; p < w * hh; p++) if (lum[p] < th) ink[p % w]++;
+      const on = hh * 0.1, tall = hh * 0.25; let x = 0, run = 0, real = false, gapAt = -1;
+      for (; x < w; x++){ if (ink[x] >= on){ if (ink[x] >= tall) real = true; run = 0; } else if (real && ++run > hh * 1.1){ gapAt = x - run + 1; break; } }
+      if (gapAt > 0) wEnd = gapAt + Math.round(hh * 0.2); }
+    for (let p = 0; p < w * hh; p++){ const v = lum[p] < th && p % w < wEnd ? 0 : 255; od.data[p * 4] = od.data[p * 4 + 1] = od.data[p * 4 + 2] = v; od.data[p * 4 + 3] = 255; }
     ox.putImageData(od, pad, pad); o.__u = U; if (window.__tessDbg) window.__tessDbg[k] = o.toDataURL(); return o;
   };
   const out = {}, txt = {}, NUMWL = "0123456789()+-/%";
