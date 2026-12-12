@@ -764,7 +764,7 @@ function liveTick(){
           statDoubleCheck(got, dj);
           // test site: the 🐞 button for the PC scan too (the stat window it read + the whole shared screen, smaller)
           try { const pics = [{pic:got.c, values:v, job:got.res.job}]; if (W > 0) pics.push({pic:shrinkCanvas(f, 0, 0, W, H, 1600), values:{}});
-            window.__scanDebug = {source:"screen", session:scanSession(true), pixelReader:v, video:[W, H], photos:pics}; scanDebugBtn(); } catch(e){}
+            window.__scanDebug = {source:"screen", session:scanSession(true), pixelReader:v, video:[W, H], capSize:LIVE.capSize, soft:!!got.res.soft, photos:pics}; scanDebugBtn(); } catch(e){}
         }
       }
       LIVE.busy = false; return;
@@ -835,7 +835,9 @@ async function liveStart(mode){
   if (LIVE.stream){ renderLive(); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ alert("Your browser can't share a screen here. Use Chrome or Edge on a computer."); return; }
   try {
-    const st = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:10, width:{ideal:3840}, height:{ideal:2160}, displaySurface:"window", cursor:"never"}, audio:false, preferCurrentTab:false, selfBrowserSurface:"exclude", surfaceSwitching:"include", monitorTypeSurfaces:"exclude"});   // opens the picker on the Window tab; the browser doesn't let a site pick MapleStory.exe itself
+    const st = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:10, width:{ideal:7680}, height:{ideal:4320}, resizeMode:"none", displaySurface:"window", cursor:"never"}, audio:false, preferCurrentTab:false, selfBrowserSurface:"exclude", surfaceSwitching:"include", monitorTypeSurfaces:"exclude"});   // opens the picker on the Window tab; the browser doesn't let a site pick MapleStory.exe itself
+    // the game window at its own full size (2560×1600, 4K…): no scaling down by the browser, the reader needs every pixel
+    try { const tr = st.getVideoTracks()[0], s0 = tr.getSettings(); await tr.applyConstraints({frameRate:10, width:{ideal:7680}, height:{ideal:4320}, resizeMode:"none"}); LIVE.capSize = [s0.width, s0.height, tr.getSettings().width, tr.getSettings().height]; } catch(e){}
     LIVE.stream = st; LIVE.video = document.createElement("video"); LIVE.video.muted = true; LIVE.video.playsInline = true; LIVE.video.srcObject = st; await LIVE.video.play();
     LIVE.last = ""; LIVE.n = 0; LIVE.msg = "";
     st.getVideoTracks()[0].addEventListener("ended", liveStop);

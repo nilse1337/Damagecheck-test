@@ -3237,7 +3237,18 @@ function statRead(src, W, H, mode){
       if (nv(cut.full) > nv(res)) res = cut.full, c = null; }   // the cut-out read worse: use the whole picture
     if (!c){ c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d", {willReadFrequently:true}).drawImage(src, 0, 0); }
     if (!res){ try { res = StatOCR.read(c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, c.width, c.height)); } catch(err){ res = {values:{}, found:{pink:0,green:0,blue:0}}; } }
+    try { if (res && statSoft(c)) res.soft = true; } catch(e){}
     return {res, c, sc};
+}
+/* a soft (smoothly upscaled) capture: the game runs at a low resolution and the screen stretches it with blur, e.g. 2560×1600.
+   Crisp pixel art has flat runs (neighbour difference 0) and hard edges; a blurred stretch has lots of tiny steps instead.
+   The pixel reader then drops thin "1"s, so Tesseract gets a bigger say (tessStat / mergeStat) */
+function statSoft(c){
+  const d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, c.width, c.height).data, W = c.width;
+  let z = 0, s = 0;
+  for (let i = 0; i + 4 < d.length; i += 4){ if ((i >> 2) % W === W - 1) continue;
+    const df = Math.abs(d[i] - d[i + 4]) + Math.abs(d[i + 1] - d[i + 5]) + Math.abs(d[i + 2] - d[i + 6]); if (df === 0) z++; else if (df <= 12) s++; }
+  return s / Math.max(1, z + s) > 0.25;
 }
 window.__mfStat = {get statRead(){ return statRead; }, get statCrop(){ return statCrop; }, get detectJob(){ return detectJob; }};
 /* do the numbers make sense together? (a photo can fool the pixel reader into reading nonsense like ACC 5171) */
@@ -3251,11 +3262,11 @@ function statSane(v){
   return true;
 }
 window.__statFromImage = (...a) => statFromImage(...a);
-window.__statLive = {read:(...a) => statRead(...a), show:(...a) => statShow(...a), dbl:(...a) => statDoubleCheck(...a)};   // test hook: the PC live scan steps
+window.__statLive = {read:(...a) => statRead(...a), show:(...a) => statShow(...a), dbl:(...a) => statDoubleCheck(...a), tess:(...a) => tessStat(...a)};   // test hook: the PC live scan steps
 function statFromImage(src, W, H){
   const r = statRead(src, W, H); const ok = statShow(r.res, r.c, r.sc);
   if (ok >= 8 && statSane(r.res.values)){ statDoubleCheck(r, null);
-    try { if (r.c){ window.__scanDebug = {source:"screenshot", session:scanSession(true), pixelReader:r.res.values, photos:[{pic:r.c, values:r.res.values, job:r.res.job}]}; scanDebugBtn(); } } catch(e){}   // test site: 🐞 for screenshots too
+    try { if (r.c){ window.__scanDebug = {source:"screenshot", session:scanSession(true), pixelReader:r.res.values, soft:!!r.res.soft, photos:[{pic:r.c, values:r.res.values, job:r.res.job}]}; scanDebugBtn(); } } catch(e){}   // test site: 🐞 for screenshots too
     return ok; }
   // few values: probably a photo of a screen → read it the photo way (label colours + text recognition)
   const st = $("impStatus"); if (st) st.insertAdjacentHTML("beforeend", ' <span class="note" id="impPh">· reading it as a photo…</span>');
@@ -3319,7 +3330,7 @@ document.addEventListener("click", e => {
   document.querySelectorAll("#impGrid [data-imp]").forEach(el => form[el.dataset.imp] = el.value);
   const nm = $("impName"), jb = $("impCls");
   const data = {when:new Date().toISOString(), source:D.source, session:D.session || scanSession(), discord:typeof dbgUser === "function" ? dbgUser() : undefined, ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
-    form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader, video:D.video, crop:D.crop,
+    form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader, video:D.video, capSize:D.capSize, soft:D.soft, crop:D.crop,
     photos:D.photos.map((p, i) => ({file:`scan-photo-${i + 1}.jpg`, size:[p.pic.width, p.pic.height], values:p.values, name:p.name, job:p.job, txt:p.txt, careful:p.careful || undefined,
       // every cut-out read: which field, how, what came out, and its picture's name in cells.json (the first two per field)
       reads:(p.log || []).map((e, j) => ({cell:e.cell || "", psm:e.psm, text:e.text, png:e.png && (p.log || []).slice(0, j).filter(x => x.cell === e.cell).length < 2 ? `p${i + 1}_${e.cell || "x"}_${j}.png` : undefined}))}))};
@@ -3327,14 +3338,18 @@ document.addEventListener("click", e => {
   // with the relay: the button sends the report straight away and only says it's sent
   if (DBG_RELAY){
     if (D.sent || b.disabled) return; b.disabled = true; b.textContent = "Sending…";
-    const pics = D.photos.map(p => { try { return p.pic.toDataURL("image/jpeg", 0.92).split(",")[1] || ""; } catch(x){ return ""; } }).filter(Boolean);
+    // a PC scan (shared screen / screenshot): the stat window cut-out goes as a full-size PNG, no JPEG blur; the rest as JPEG
+    const pc = D.source === "screen" || D.source === "screenshot", jpg = p => p.pic.toDataURL("image/jpeg", 0.92).split(",")[1] || "";
+    const pngOk = !D.noPng; let pics = D.photos.map((p, i) => { try { if (pc && pngOk && i === 0){ const u = p.pic.toDataURL("image/png").split(",")[1] || ""; if (u && u.length < 2.4e6) return u; } return jpg(p); } catch(x){ return ""; } }).filter(Boolean);
+    data.photos.forEach((p, i) => { if (pics[i] && pics[i].startsWith("iVBOR")) p.file = `scan-photo-${i + 1}.png`; });
     const cells = {}; D.photos.forEach((p, i) => (p.log || []).forEach(e => { const r = data.photos[i].reads.find(x => x.png && x.text === e.text && x.cell === (e.cell || "") && !cells[x.png]);
       if (r && e.png){ let b = ""; for (let k = 0; k < e.png.length; k += 8192) b += String.fromCharCode.apply(null, e.png.subarray(k, k + 8192)); if (b.length < 1.4e5) cells[r.png] = btoa(b); } }));
     fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pics, cells})})
       .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok || !j.ok) throw new Error(j.error || r.status); D.sent = true;
         // the relay also says whether it woke the improve-the-scanner task
         b.textContent = j.task === "started" ? "✓ Sent · task started" : j.task ? "✓ Sent · task not started" : "✓ Sent"; if (j.task && j.task !== "started") b.title = "Task: " + j.task; }))
-      .catch(x => { b.disabled = false; b.textContent = "🐞 Couldn't send — tap to retry"; console.warn("debug report:", x && x.message); });
+      .catch(x => { b.disabled = false; b.textContent = "🐞 Couldn't send — tap to retry"; console.warn("debug report:", x && x.message);
+        if (x && /bad photo/.test(x.message) && !D.noPng){ D.noPng = true; b.click(); } });   // an older relay takes JPEGs only: send again as JPEG
     return;
   }
   const dl = (href, name) => { const a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };

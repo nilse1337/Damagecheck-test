@@ -473,7 +473,15 @@ function jobFromText(t){   // "MAGICIAN / WIZARD-FIRE/POISON" → fpwizard
 async function tessStat(c, res){
   if (TESS.state !== "ready" || !res || !res.cells) return null;
   const out = {}, txt = {};
-  const cut = r => { const pad = 1, w = r.x1 - r.x0 + 1 + pad*2, h = r.y1 - r.y0 + 1; const o = document.createElement("canvas"); o.width = w + 8; o.height = h + 8;
+  // soft (blurred, stretched) capture: the cell also holds the label's edge (read as "1") and the ↑ buttons (read as "00"),
+  // so cut it down to the first run of dark text, up to a gap wider than the line is tall
+  const trim = r => { if (!res.soft) return r; const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1; if (w < 8 || h < 6) return r;
+    const d = c.getContext("2d", {willReadFrequently:true}).getImageData(r.x0, r.y0, w, h).data, col = [];
+    for (let x = 0; x < w; x++){ let n = 0; for (let y = 0; y < h; y++){ const i = (y * w + x) * 4; if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 110) n++; } col.push(x >= 2 && n > 0 && n < h * 0.9); }
+    let a = col.indexOf(true); if (a < 0) return r; let b = a, gap = 0;
+    for (let x = a; x < w; x++){ if (col[x]){ b = x; gap = 0; } else if (++gap > h * 0.6) break; }
+    const m = Math.round(h * 0.15); return {x0:r.x0 + Math.max(0, a - m), x1:r.x0 + Math.min(w - 1, b + m), y0:r.y0, y1:r.y1}; };
+  const cut = r0 => { const r = trim(r0), pad = 1, w = r.x1 - r.x0 + 1 + pad*2, h = r.y1 - r.y0 + 1; const o = document.createElement("canvas"); o.width = w + 8; o.height = h + 8;
     const x = o.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, o.width, o.height); x.drawImage(c, r.x0 - pad, r.y0, w, h, 4, 4, w, h); return o; };
   const lh = Object.entries(res.cells).filter(([k]) => k !== "job").map(([, r]) => r.y1 - r.y0 + 1).sort((a, b) => a - b), mh = lh[lh.length >> 1] || 14;
   const sc = Math.max(1.5, Math.min(6, 40 / mh));   // ~40 px tall lines read best
@@ -485,16 +493,30 @@ async function tessStat(c, res){
     } catch(e){}
   }
   for (const [k, t] of Object.entries(txt)) if (k !== "name" && k !== "job") statCellVals(k, t, out);
+  // soft capture: the name read at a few sizes, with and without the trim; the read closest to all the others wins
+  if (res.soft && res.cells.name && typeof nameMedoid === "function"){ const R = [], r = res.cells.name, NWL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    for (const [f, tr] of [[1,1],[0.7,1],[1.35,1],[1,0],[0.7,0],[1.35,0]]){
+      try { res.soft = !!tr; const o = cut(r); res.soft = true; const t = ((await tessText(o, {scale:Math.max(1, sc * f), invert:false, psm:7, wl:NWL})) || "").replace(/[^A-Za-z0-9]/g, ""); if (t.length >= 2) R.push(t); } catch(e){ res.soft = true; } }
+    if (R.length) txt.name = nameMedoid(R); }
   // where the two readers disagree, read that cell once more at another size: the majority wins
-  const third = {}, pv = res.values || {};
+  const third = {}, soft = {}, pv = res.values || {};
   for (const [k, r] of Object.entries(res.cells)){
     if (k === "name" || k === "job") continue;
     const keys = CELL_KEYS[k] || [k];
     if (keys.every(q => pv[q] === out[q])) continue;
-    if (keys.every(q => pv[q] !== undefined) && k !== "int" && k !== "str" && k !== "dex" && k !== "luk") continue;   // only when the pixel read is missing a value
+    if (!res.soft && keys.every(q => pv[q] !== undefined) && k !== "int" && k !== "str" && k !== "dex" && k !== "luk") continue;   // only when the pixel read is missing a value
     try { statCellVals(k, (await tessText(cut(r), {scale:sc * 1.35, invert:false, psm:7, wl:NUMWL})) || "", third); } catch(e){}
+    if (res.soft){   // soft capture: one more size, then the value most reads agree on (the pixel read counts as one)
+      const fourth = {}; try { statCellVals(k, (await tessText(cut(r), {scale:Math.max(1, sc * 0.7), invert:false, psm:7, wl:NUMWL})) || "", fourth); } catch(e){}
+      for (const q of keys){ const n = {}; [pv, out, third, fourth].forEach(src => { const x = src[q]; if (x !== undefined) n[x] = (n[x] || 0) + 1; });
+        // a tie between the pixel read and a read with extra 1s ("1" vs "11"): the pixel reader drops thin 1s on a soft capture
+        const thin = x => pv[q] !== undefined && x !== String(pv[q]) && x.replace(/1/g, "") === String(pv[q]).replace(/1/g, "") && x.length > String(pv[q]).length;
+        const best = Object.entries(n).sort((x, y) => y[1] - x[1] || thin(y[0]) - thin(x[0]))[0];
+        if (best && best[1] >= 2 && +best[0] !== pv[q] && (thin(best[0]) || !Object.entries(n).some(([v, m]) => m === best[1] && v !== best[0]))){
+          const src = [out, third, fourth].find(o => o[q] === +best[0]); soft[q] = src; } }
+    }
   }
-  return {values:out, third, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt};
+  return {values:out, third, soft, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt};
 }
 /* pixel reader + Tesseract → one answer per field. The pixel reader is exact on clean windows; Tesseract wins on blurry ones. */
 function mergeStat(res, tv){
@@ -513,6 +535,7 @@ function mergeStat(res, tv){
     const okA = ok(k, a[k], a), okB = ok(k, b[k], b), okC = ok(k, c3[k], c3);
     const take = src => { v[k] = src[k]; if (src[k+"Base"] !== undefined){ v[k+"Base"] = src[k+"Base"]; v[k+"Bonus"] = src[k+"Bonus"]; } };
     if (okA && okB && a[k] === b[k]) continue;
+    if (res.soft && tv.soft && tv.soft[k] && ok(k, tv.soft[k][k], tv.soft[k])){ take(tv.soft[k]); continue; }   // soft capture: what most reads agree on
     if (okA) continue;                                   // otherwise the pixel read, if it passes the checks
     if (["str","dex","int","luk"].includes(k) && a[k] !== undefined && b[k+"Base"] === undefined && c3[k+"Base"] === undefined) continue;   // no (base+bonus) to back Tesseract up
     if (okB) take(b); else if (okC) take(c3);
