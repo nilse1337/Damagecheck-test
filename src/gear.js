@@ -1463,20 +1463,28 @@ function gearCam(resume){
       const t = document.createElement("canvas"); t.width = 16; t.height = 20; const x = t.getContext("2d", {willReadFrequently:true});
       x.drawImage(v, (fr.left - vr.left - ox + b.x) / kk, (fr.top - vr.top - oy + b.y) / kk, b.w / kk, b.h / kk, 0, 0, 16, 20);
       const d = x.getImageData(0, 0, 16, 20).data, o = []; for (let i = 0; i < d.length; i += 4) o.push(0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]); return o; } catch(e){ return null; } };
+  // three good looks in a row (whole, sharp, a real tooltip) at about the same place: ~0.75 s of holding still
+  let capRun = 0;
   const capCheck = (b, fr) => {
-    const near = capPrev && Math.abs(b.x - capPrev.x) < fr.width * 0.06 && Math.abs(b.y - capPrev.y) < fr.width * 0.06 && Math.abs(b.w - capPrev.w) < fr.width * 0.06;
-    capPrev = b; if (!near || capBusy || touching() || rev.hidden === false) return;
+    const near = capPrev && Math.abs(b.x - capPrev.x) < fr.width * 0.04 && Math.abs(b.y - capPrev.y) < fr.width * 0.04 && Math.abs(b.w - capPrev.w) < fr.width * 0.04;
+    capPrev = b; capRun = near ? capRun + 1 : 1; if (capRun < 3 || capBusy || touching() || rev.hidden === false) return;
     const sg = boxSig(b, fr);
     if (!capGone && capSig && sg){ let dd = 0; for (let i = 0; i < sg.length; i++) dd += Math.abs(sg[i] - capSig[i]); if (dd / sg.length < 22 || Date.now() - capT < 1500) return; }   // still the item just taken
     if (!capGone && !capSig) return;
     capture(sg); };
-  const nextMsg = ov.querySelector(".gcnext");
+  const nextMsg = ov.querySelector(".gcnext"), hintEl = frame.querySelector("span");
+  const tipHint = q => { const t = !q ? "Put the item tooltip in this box" : q.why === "edge" ? "Get the whole tooltip in the box" : q.why === "blur" ? "Hold still…" : q.ok ? "" : "Put the item tooltip in this box";
+    if (hintEl.textContent !== t) hintEl.textContent = t; hintEl.style.display = t ? "" : "none"; };
   const capture = async sg => {
     capBusy = true; capGone = false; capSig = sg; capT = Date.now();
     try {
       const pics = []; let best = 0;
-      for (let i = 0; i < 3; i++){ if (i) await new Promise(r => setTimeout(r, 220)); const c = grab(); if (!c) continue; const sh = camSharpness(c); if (pics.length && sh < best * 0.6) continue; best = Math.max(best, sh); pics.push(c); }
-      if (!pics.length) return;
+      // each photo checked again at full size: the whole tooltip sharp in it (a photo taken while the phone moved is dropped);
+      // fewer than 2 good ones → nothing is taken, and it tries again on the next looks
+      for (let i = 0; i < 3; i++){ if (i) await new Promise(r => setTimeout(r, 220)); const c = grab(); if (!c) continue;
+        let q = null; try { const s = shrinkCanvas(c, 0, 0, c.width, c.height, 560); q = tipQuality(s, tipBox(s), {noEdge:true}); } catch(e){}
+        if (!q || !q.ok) continue; const sh = q.sharp; if (pics.length && sh < best * 0.6) continue; best = Math.max(best, sh); pics.push(c); }
+      if (pics.length < 2){ capGone = true; capSig = null; capRun = 0; return; }
       const ph = thumb(pics[0], "wait pend proc"); ph.querySelector("small").innerHTML = SKEL;
       try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 400);
       nextMsg.classList.remove("on"); void nextMsg.offsetWidth; nextMsg.classList.add("on"); clearTimeout(nextMsg.__t); nextMsg.__t = setTimeout(() => nextMsg.classList.remove("on"), 1600);
@@ -1486,17 +1494,18 @@ function gearCam(resume){
     if (paused || !stream || !v.videoWidth) return;
     const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect(), kk = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * kk) / 2, oy = (vr.height - v.videoHeight * kk) / 2;
     const sx = Math.max(0, (fr.left - vr.left - ox) / kk), sy = Math.max(0, (fr.top - vr.top - oy) / kk), sw = Math.min(v.videoWidth - sx, fr.width / kk), sh = Math.min(v.videoHeight - sy, fr.height / kk);
-    let b = null; try { const c = shrinkCanvas(v, sx, sy, sw, sh, 360); b = tipRegion(c);
-      if (b){   // tighten it to the navy box itself: its top and bottom are the first / last rows that are mostly navy
-        const W = c.width, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, c.height).data, x0 = Math.round(b.x + b.w * 0.1), x1 = Math.round(b.x + b.w * 0.9);
-        const navy = y => { let n = 0; for (let X = x0; X < x1; X++){ const i = (y * W + X) * 4, r = d[i], g = d[i + 1], bb = d[i + 2]; if (0.3 * r + 0.59 * g + 0.11 * bb < 125 && bb >= g + 8 && bb >= r - 15) n++; } return n / Math.max(1, x1 - x0); };
-        let y0 = Math.round(b.y), y1 = Math.min(c.height - 1, Math.round(b.y + b.h)); while (y0 < y1 && navy(y0) < 0.45) y0++; while (y1 > y0 && navy(y1) < 0.3) y1--;
-        if (y1 - y0 > b.w * 0.4){ b.y = y0; b.h = y1 - y0 + 1; }
-        const f = fr.width / c.width; b = {x:b.x * f, y:b.y * f, w:b.w * f, h:b.h * f}; } } catch(e){}
+    // look a bit around the box too (10% each side), so a tooltip that fills the box isn't taken for one cut off at its edge
+    const mx = sw * 0.1, my = sh * 0.1, ex = Math.max(0, sx - mx), ey = Math.max(0, sy - my), ew = Math.min(v.videoWidth - ex, sw + 2 * mx), eh = Math.min(v.videoHeight - ey, sh + 2 * my);
+    let b = null, q = null; try { const c = shrinkCanvas(v, ex, ey, ew, eh, 560); b = tipBox(c); q = tipQuality(c, b);
+      const f = c.width / ew, g = fr.width / (sw * f), toFr = r => ({x:(r.x - (sx - ex) * f) * g, y:(r.y - (sy - ey) * f) * g, w:r.w * g, h:r.h * g});
+      if (b) b = toFr(b);
+      // the photos are of the box itself: the tooltip (as its line places it) has to be inside the box, give or take 3%
+      if (q && q.ok && q.box){ const t = toFr(q.box), e = fr.width * 0.03; if (t.x < -e || t.y < -e || t.x + t.w > fr.width + e || t.y + t.h > fr.height + e) q = Object.assign({}, q, {ok:false, why:"edge"}); } } catch(e){}
     const ok = b && b.w > fr.width * 0.3 && b.h > b.w * 0.45 && b.h < b.w * 2.2;
-    if (!ok){ capPrev = null; if (++tipLost > 2){ tipTarget = []; tipGood = false; capGone = true; } return; }
-    capCheck(b, fr);
-    tipLost = 0; tipGood = true; const u = b.w / 235, X = q => b.x + q * u, Y = q => b.y + q * u, R = (x, y, w, h) => [X(x), Y(y), X(x + w), Y(y + h)];
+    tipHint(ok ? q : null); window.__gcQ = q;   // test hook: the last look
+    if (!ok){ capPrev = null; capRun = 0; if (++tipLost > 2){ tipTarget = []; tipGood = false; capGone = true; } return; }
+    if (q && q.ok) capCheck(b, fr); else { capPrev = null; capRun = 0; }
+    tipLost = 0; tipGood = !!(q && q.ok); const u = b.w / 235, X = q => b.x + q * u, Y = q => b.y + q * u, R = (x, y, w, h) => [X(x), Y(y), X(x + w), Y(y + h)];
     const parts = [R(0, 0, 235, b.h / u), R(8, 9, 160, 18), R(10, 32, 68, 68), R(92, 30, 120, 72), R(6, 110, 223, 14)];
     for (let y = 137; y + 12 <= b.h / u; y += 16) parts.push(R(8, y, 200, 14));
     tipTarget = parts; };
@@ -1541,12 +1550,13 @@ function gearCam(resume){
     .then(st => { if (!ov.isConnected){ st.getTracks().forEach(t => t.stop()); return; } stream = st; v.srcObject = st; v.play().catch(() => {}); })
     .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "From gallery".`; }); };
   camStart(); timer = setInterval(tick, 300);
-  const grab = () => {   // the part of the video under the guide box
+  const grab = pad => {   // the part of the video under the guide box (pad: and that much of its size around it, as the look sees it)
     if (!v.videoWidth) return null;
     const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect();
     const k = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * k) / 2, oy = (vr.height - v.videoHeight * k) / 2;   // object-fit: cover
-    const sx = Math.max(0, (fr.left - vr.left - ox) / k), sy = Math.max(0, (fr.top - vr.top - oy) / k), sw = Math.min(v.videoWidth - sx, fr.width / k), sh = Math.min(v.videoHeight - sy, fr.height / k);
-    return shrinkCanvas(v, sx, sy, sw, sh, 1400);
+    let sx = Math.max(0, (fr.left - vr.left - ox) / k), sy = Math.max(0, (fr.top - vr.top - oy) / k), sw = Math.min(v.videoWidth - sx, fr.width / k), sh = Math.min(v.videoHeight - sy, fr.height / k);
+    if (pad){ const mx = sw * pad, my = sh * pad, ex = Math.max(0, sx - mx), ey = Math.max(0, sy - my); sw = Math.min(v.videoWidth - ex, sw + 2 * mx); sh = Math.min(v.videoHeight - ey, sh + 2 * my); sx = ex; sy = ey; }
+    return shrinkCanvas(v, sx, sy, sw, sh, pad ? 1600 : 1400);
   };
   const thumb = (c, cls) => { const d = document.createElement("div"); d.className = "gcth " + (cls || ""); const t = document.createElement("canvas"); t.width = 72; t.height = Math.round(72 * c.height / c.width); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height); d.appendChild(t);
     d.insertAdjacentHTML("beforeend", `<small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`); strip.prepend(d);

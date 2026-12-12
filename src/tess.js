@@ -200,6 +200,50 @@ function tipRegion(src){
   const mg = 1.5;
   return {x:Math.max(0, (ax - mg) / k), y:Math.max(0, (ay - mg) / k), w:Math.min(W0, (bx - ax + 1 + 2 * mg) / k), h:Math.min(H0, (by - ay + 1 + 2 * mg) / k)};
 }
+/* the item camera's look: the tooltip box in a small picture of the guide box, tightened to the navy box itself (its top
+   and bottom are the first / last rows that are mostly navy) */
+function tipBox(c){
+  const b = tipRegion(c); if (!b) return null;
+  const W = c.width, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, c.height).data, x0 = Math.round(b.x + b.w * 0.1), x1 = Math.round(b.x + b.w * 0.9);
+  const navy = y => { let n = 0; for (let X = x0; X < x1; X++){ const i = (y * W + X) * 4, r = d[i], g = d[i + 1], bb = d[i + 2]; if (0.3 * r + 0.59 * g + 0.11 * bb < 125 && bb >= g + 8 && bb >= r - 15) n++; } return n / Math.max(1, x1 - x0); };
+  let y0 = Math.round(b.y), y1 = Math.min(c.height - 1, Math.round(b.y + b.h)); while (y0 < y1 && navy(y0) < 0.45) y0++; while (y1 > y0 && navy(y1) < 0.3) y1--;
+  if (y1 - y0 > b.w * 0.4){ b.y = y0; b.h = y1 - y0 + 1; }
+  return b;
+}
+/* is this really a whole, sharp item tooltip? (so the camera only takes its photos then — not of half a tooltip coming
+   into view, a blurry one while the phone moves, or a dark keyboard). On the box scaled to the tooltip's own 235 px width:
+   - whole: the box keeps clear of the picture's edges, and is as tall as a tooltip with a few stat lines
+   - a tooltip: mostly navy, with the thin light line under the job bar (about 110–150 px down, across the box)
+   - sharp: that line is crisp (a blurry picture smears it out) and the letters have hard edges (variance of the Laplacian)
+   Returns {ok, why, sharp, line, navy}. o.noEdge: the picture is already the cut-out (the photos taken). */
+function tipQuality(c, b, o){
+  if (!b) return {ok:false, why:"none"};
+  const W0 = c.width, H0 = c.height, m = Math.max(2, W0 * 0.012), d0 = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W0, H0).data;
+  const L0 = new Float32Array(W0 * H0), gr = new Uint8Array(W0 * H0); for (let i = 0, q = 0; q < W0 * H0; q++, i += 4){ L0[q] = 0.3 * d0[i] + 0.59 * d0[i + 1] + 0.11 * d0[i + 2]; gr[q] = Math.max(d0[i], d0[i + 1], d0[i + 2]) - Math.min(d0[i], d0[i + 1], d0[i + 2]) < 70; }   // gr: greyish (the line is white, the job labels orange)
+  // the line under the job bar (in a clean tooltip: 129 px down, from x 6 to 229 of 235): the longest run of a row that is
+  // clearly lighter than 2 px above and below it. It gives the tooltip's real left, width and top — the navy box found
+  // around it can run on into dark game parts next to it
+  let ln = null; const yA = Math.max(3, Math.round(b.y)), yB = Math.min(H0 - 3, Math.round(b.y + b.h * 0.85));
+  for (let y = yA; y < yB; y++){ let run = 0, st = -1, gap = 0, bs = 0, bL = 0;
+    for (let X = Math.max(0, Math.round(b.x - b.w * 0.1)); X < Math.min(W0, b.x + b.w * 1.1); X++){ const i = y * W0 + X, v = L0[i];
+      if (v > 130 && gr[i] && v - L0[i - 2 * W0] > 25 && v - L0[i + 2 * W0] > 25){ if (st < 0) st = X; run = X - st + 1; gap = 0; if (run > bs){ bs = run; bL = st; } }
+      else if (st >= 0 && ++gap > 4){ st = -1; run = 0; gap = 0; } }
+    if (bs > (ln ? ln.n : b.w * 0.6)) ln = {y, x:bL, n:bs}; }
+  if (!ln) return {ok:false, why:"line"};
+  const u = ln.n / 223; b = {x:ln.x - 6 * u, y:ln.y - 129 * u, w:235 * u, h:b.y + b.h - (ln.y - 129 * u)};
+  if (!(o && o.noEdge) && (b.x < m || b.y < m || b.x + b.w > W0 - m || b.y + b.h > H0 - m)) return {ok:false, why:"edge", line:ln.n / W0};
+  if (b.h < b.w * 0.68 || b.h > b.w * 2.3) return {ok:false, why:"shape"};
+  const w = 235, h = Math.max(8, Math.round(b.h * w / b.w)), t = document.createElement("canvas"); t.width = w; t.height = h;
+  const x = t.getContext("2d", {willReadFrequently:true}); x.imageSmoothingQuality = "high"; x.drawImage(c, b.x, b.y, b.w, b.h, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, L = new Float32Array(w * h); let nv = 0;
+  for (let i = 0, q = 0; q < w * h; q++, i += 4){ const r = d[i], g = d[i + 1], bb = d[i + 2]; L[q] = 0.3 * r + 0.59 * g + 0.11 * bb; if (L[q] < 125 && bb >= g + 8 && bb >= r - 15) nv++; }
+  const navy = nv / (w * h);
+  let s = 0, s2 = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let X = 1; X < w - 1; X++){ const i = y * w + X, l = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - w] - L[i + w]; s += l; s2 += l * l; n++; }
+  const sharp = n ? s2 / n - (s / n) * (s / n) : 0;
+  const why = navy < 0.3 ? "navy" : sharp < (window.__tipSharp || 850) ? "blur" : "";
+  return {ok:!why, why, sharp:Math.round(sharp), navy:+navy.toFixed(2), box:b, ln};
+}
 /* an item tooltip in a phone-camera picture: the tooltip is see-through, so instead of finding its box, keep only its
    text — white letters clearly brighter than what's right around them, and the orange item name — as black on white */
 function photoTipMask(src){
@@ -977,4 +1021,4 @@ async function photoStat(c, opt){
   for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
   return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:statWinCut(L, c), ang:L.ang};
 }
-window.__tess = {corners: c => { const L = photoCells(c), H = statHomography(L); if (!H) return {why:L.hWhy}; const r = statCorners(L, H, window.__cornR || 50); const off = {}; const want = {tl:[0,0], tr:[736,0], bl:[0,556], br:[736,556], dtr:[736,(74-16)*CLK[1]]}; for (const k in r.C) if (r.C[k]){ const b = H.map(...want[k]); off[k] = +Math.hypot(r.C[k][0]-b[0], r.C[k][1]-b[1]).toFixed(1); } const ln = {}; for (const k in r.lines) ln[k] = {found:r.lines[k].found, res:+r.lines[k].res.toFixed(2)}; return {off, ln, unit:36 * L.tpl.ky, bad:L.badLines, pts:L.__allPts, C:r.C}; }, region: c => tipRegion(c), win: c => photoWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
+window.__tess = {corners: c => { const L = photoCells(c), H = statHomography(L); if (!H) return {why:L.hWhy}; const r = statCorners(L, H, window.__cornR || 50); const off = {}; const want = {tl:[0,0], tr:[736,0], bl:[0,556], br:[736,556], dtr:[736,(74-16)*CLK[1]]}; for (const k in r.C) if (r.C[k]){ const b = H.map(...want[k]); off[k] = +Math.hypot(r.C[k][0]-b[0], r.C[k][1]-b[1]).toFixed(1); } const ln = {}; for (const k in r.lines) ln[k] = {found:r.lines[k].found, res:+r.lines[k].res.toFixed(2)}; return {off, ln, unit:36 * L.tpl.ky, bad:L.badLines, pts:L.__allPts, C:r.C}; }, region: c => tipRegion(c), tipq: c => { const b = tipBox(c); return Object.assign({b}, tipQuality(c, b)); }, win: c => photoWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
