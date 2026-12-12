@@ -1166,6 +1166,13 @@ function statCam(kind){
   // the lines stay up through a frame or two where the window isn't found (they'd blink otherwise); a fitted template counts.
   // Once the window is found (green) they stick: a new find only moves them when the window really moved, so a steady
   // phone gives steady lines — and they're green exactly when the window counts as found (the photos are taken then)
+  // the window is always inside the outline (Niels): a find that pokes out of it is wrong (half a window can't be read)
+  const inside = (w, src, tw, th) => {
+    if (ci || !w || !(w.shape || w.box || w.ol)) return true;
+    try { const ol = toView(Object.assign({}, w, {cells:[]}), src, tw, th)[0]; if (!ol || ol[0] !== 9) return true;
+      const fr = frame.getBoundingClientRect(), mx = fr.width * 0.12, my = fr.height * 0.12;   // a little over the line is fine (the window filling the outline), half out is not
+      return ol.slice(1).every(([x, y]) => x >= -mx && y >= -my && x <= fr.width + mx && y <= fr.height + my); } catch(e){ return true; } };
+  const fence = (w, src, tw, th) => w && !inside(w, src, tw, th) ? Object.assign({}, w, {good:false, shape:null, box:null, ol:null, cells:[], outside:true}) : w;
   const aim = (w, src, tw, th) => {
     if (w && w.good && aimGood && target.length && (w.held || !w.cells || !w.cells.length)){ lost = 0; return; }   // the same view as the last find: keep it
     if (w && (w.good || w.shape) && w.cells && w.cells.length){
@@ -1215,7 +1222,7 @@ function statCam(kind){
     if (busy || paused || !stream) return; busy = true;
     try {
       const small = grab(720); if (!small) return;
-      const turned = turnCanvas(small, rot), real = detect(turned), w = held(real, turned);
+      const turned = turnCanvas(small, rot), real = fence(detect(turned), small, turned.width, turned.height), w = held(real, turned);
       aim(w, small, turned.width, turned.height);
       if (w.good && w.box) winFrac = w.box.w / turned.width;
       const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.35);   // big enough to read; it doesn't have to fill the outline, smaller is fine
@@ -1279,7 +1286,7 @@ function statCam(kind){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
       // stays live the whole time, so you can see what the camera sees if you moved away
       const full = lowRes() ? await sharp() : grab(2400); if (!full || !stream) break;
-      const turned = turnCanvas(full, rot); let w = null; try { w = held(detect(turned), turned, true); } catch(e){}
+      const turned = turnCanvas(full, rot); let w = null; try { w = held(fence(detect(turned), full, turned.width, turned.height), turned, true); } catch(e){}
       try { aim(w, full, turned.width, turned.height); } catch(e){}
       // window out of view (you moved away): wait for it, the live picture shows where it is
       if (w && w.good && w.box) winFrac = w.box.w / turned.width;
