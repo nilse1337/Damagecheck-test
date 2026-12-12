@@ -250,9 +250,18 @@ async function photoTip(src0){
 /* the CHARACTER STAT window: every value cell read on its own (dark text on light) */
 const STAT_NUMS = ["level","fame","wdef","magic","mdef","accuracy","evasion","critRate","critDamage","speed","jump"];
 function statCellVals(k, t, out){
-  { const tk = (t || "").trim().split(/\s+/); if (tk.length > 1 && tk.slice(1).every(x => x.replace(/\D/g, "").length <= 1) && tk[0].replace(/\D/g, "").length >= 2) t = tk[0]; }   // "161 1": a stray speck after the number
+  { const tk = (t || "").trim().split(/\s+/); if (tk.length > 1 && !/^\(/.test(tk[1]) && tk.slice(1).every(x => x.replace(/\D/g, "").length <= 1) && tk[0].replace(/\D/g, "").length >= 2) t = tk[0]; }   // "161 1": a stray speck after the number
   t = (t || "").replace(/\s+/g, ""); const nums = (t.match(/\d+/g) || []).map(Number);
-  if (STAT_NUMS.includes(k)){ if (nums[0] !== undefined) out[k] = nums[0]; return; }
+  // a buff or debuff shows in another colour behind the number: "342 (+25)", "21 (-3)". The first number is what you have
+  // now (it counts); the bracket is kept apart, it never becomes the value
+  if (STAT_NUMS.includes(k)){
+    // the thin brackets of a buff often get lost: "342 (+25)" read as "342425" or "342(25" — a number no window can show.
+    // Split it where a sensible value is followed by what's left of "(+": the value, and the buff behind it
+    const MAXV = {level:200, fame:30000, wdef:2000, magic:2000, mdef:2000, accuracy:999, evasion:999, critRate:100, critDamage:400, speed:140, jump:123};
+    if (nums[0] !== undefined && nums[0] > MAXV[k] && /^\d{4,}/.test(t)){ const d = t.match(/^\d+/)[0];
+      for (let i = Math.min(4, d.length - 2); i >= 1; i--){ const v = +d.slice(0, i), rest = d.slice(i);
+        if (v <= MAXV[k] && (v >= 10 || MAXV[k] <= 100) && /^[4+]/.test(rest) && rest.length >= 2 && rest.length <= 4){ out[k] = v; out[k + "Buff"] = +rest.slice(1); return; } } }
+    if (nums[0] !== undefined) out[k] = nums[0]; const bf = t.match(/^\d+\(([+\-])(\d+)\)?/); if (bf) out[k + "Buff"] = (bf[1] === "-" ? -1 : 1) * +bf[2]; return; }
   if (["str","dex","int","luk"].includes(k)){ const m = t.match(/^(\d+)(?:\((\d+)[+\-](\d+)\)?)?/); if (m){ out[k] = +m[1]; if (m[2] !== undefined){ out[k+"Base"] = +m[2]; out[k+"Bonus"] = +m[3]; } } return; }
   if (k === "hp" && nums.length >= 2){ out.hp = nums[0]; out.maxHp = nums[1]; }
   if (k === "mp" && nums.length >= 2){ out.mp = nums[0]; out.maxMp = nums[1]; }
@@ -512,7 +521,57 @@ function statTemplateFit(L){
   const ux = ex.reduce((a, b) => a + b, 0) / ex.length, tb = {};
   for (const [g, kk] of groups) tb[g] = STAT_TPL[g].map(t => box(t, kk, fy.k, ux));
   L.tplBoxes = tb; L.tplShape = STAT_SHAPE.map(([x, y]) => [fy.k * x + ux, fy.k * y + fy.t]);
-  L.tpl = {kx, ky:fy.k, tx, ty:fy.t};
+  L.tpl = {kx, ky:fy.k, tx, ty:fy.t}; L.tplGood = [...good];
+  try { statAnchors(L); } catch(e){}
+}
+/* three fixed marks of the window (Niels): the ✕ at the right of the CHARACTER STAT title, the yellow-green DETAIL button
+   next to ABILITY POINT, and the small yellow-green ◂ button bottom right of the DETAIL panel. Each is looked for near where
+   the layout says it is; found marks confirm it's really the window, and three of them give the window's tilt and
+   perspective (an affine map), so its outline and boxes are drawn on the window even when the phone is at an angle */
+const STAT_ANCHORS = [{x:343.5, y:23.5, w:20, h:20, c:"cy"}, {x:290.5, y:529.5, w:86, h:28, c:"yg"}, {x:702.5, y:532.5, w:22, h:18, c:"yg"}];
+function statAnchors(L){
+  const c = L.canvas, T = L.tpl; if (!c || !T) return;
+  const W = c.width, H = c.height, x = c.getContext("2d", {willReadFrequently:true}), R = 36 * T.ky * 1.1, found = [];
+  for (const a of STAT_ANCHORS){
+    const px = T.kx * a.x + T.tx, py = T.ky * a.y + T.ty, x0 = Math.max(0, Math.round(px - R - a.w * T.kx / 2)), y0 = Math.max(0, Math.round(py - R - a.h * T.ky / 2));
+    const x1 = Math.min(W, Math.round(px + R + a.w * T.kx / 2)), y1 = Math.min(H, Math.round(py + R + a.h * T.ky / 2)), w = x1 - x0, h = y1 - y0;
+    if (w < 4 || h < 4){ found.push(null); continue; }
+    const d = x.getImageData(x0, y0, w, h).data, m = new Uint8Array(w * h);
+    for (let i = 0, q = 0; q < w * h; q++, i += 4){ const r = d[i], g = d[i + 1], b = d[i + 2];
+      m[q] = a.c === "yg" ? (g > 100 && g - b > 55 && r > g * 0.55 && r < g * 1.25) : (b > 110 && b - r > 45 && b >= g - 10); }
+    // the blob of that colour closest to where it should be, of about the right size
+    const want = a.w * a.h * T.kx * T.ky, seen = new Uint8Array(w * h); let best = null;
+    for (let i = 0; i < w * h; i++){ if (!m[i] || seen[i]) continue;
+      const st = [i]; seen[i] = 1; let n = 0, sx = 0, sy = 0, ax = w, ay = h, bx = 0, by = 0;
+      while (st.length){ const p = st.pop(), X = p % w, Y = (p / w) | 0; n++; sx += X; sy += Y; if (X < ax) ax = X; if (X > bx) bx = X; if (Y < ay) ay = Y; if (Y > by) by = Y;
+        if (X > 0 && m[p - 1] && !seen[p - 1]){ seen[p - 1] = 1; st.push(p - 1); } if (X < w - 1 && m[p + 1] && !seen[p + 1]){ seen[p + 1] = 1; st.push(p + 1); }
+        if (Y > 0 && m[p - w] && !seen[p - w]){ seen[p - w] = 1; st.push(p - w); } if (Y < h - 1 && m[p + w] && !seen[p + w]){ seen[p + w] = 1; st.push(p + w); } }
+      const bw = bx - ax + 1, bh = by - ay + 1, area = bw * bh;
+      if (area < want * 0.3 || area > want * 2.6 || n < area * 0.3) continue;
+      const ar = (bw / bh) / (a.w / a.h); if (ar < 0.55 || ar > 1.8) continue;
+      const cx = x0 + (ax + bx) / 2, cy = y0 + (ay + by) / 2, dist = Math.hypot(cx - px, cy - py);
+      if (!best || dist < best.dist) best = {x:cx, y:cy, dist}; }
+    found.push(best);
+  }
+  L.anchors = found; L.anchorN = found.filter(Boolean).length;
+  if (L.anchorN === 3){
+    // the affine map from the layout to the photo through the three marks (solved exactly: 3 points, 6 unknowns)
+    const [p, q, r] = STAT_ANCHORS, [P, Q, Rr] = found;
+    const det = (q.x - p.x) * (r.y - p.y) - (r.x - p.x) * (q.y - p.y); if (Math.abs(det) < 1e-6) return;
+    const sol = (u0, u1, u2) => { const a = ((u1 - u0) * (r.y - p.y) - (u2 - u0) * (q.y - p.y)) / det, b = ((u2 - u0) * (q.x - p.x) - (u1 - u0) * (r.x - p.x)) / det; return [a, b, u0 - a * p.x - b * p.y]; };
+    const AX = sol(P.x, Q.x, Rr.x), AY = sol(P.y, Q.y, Rr.y), map = (X, Y) => [AX[0] * X + AX[1] * Y + AX[2], AY[0] * X + AY[1] * Y + AY[2]];
+    // only when it's a sensible map (no mirror, no wild squeeze) and agrees with the rows the labels gave
+    const sx = Math.hypot(AX[0], AY[0]), sy = Math.hypot(AX[1], AY[1]);
+    if (AX[0] * AY[1] - AX[1] * AY[0] <= 0 || sx / sy < 0.7 || sx / sy > 1.4 || Math.abs(sy / T.ky - 1) > 0.25) return;
+    // and it has to land on the labels that were found well (a mark found a little off tilts everything)
+    let err = 0, n = 0;
+    for (const g of L.tplGood || []) L[g].forEach((b, i) => { const t = STAT_TPL[g][i], [ex, ey] = map((t[0] + t[2]) / 2, (t[1] + t[3]) / 2); err += Math.hypot(ex - (b.x0 + b.x1) / 2, ey - (b.y0 + b.y1) / 2); n++; });
+    if (!n || err / n > 36 * T.ky * 0.3) return;
+    L.affine = {AX, AY};
+    L.tplShape = STAT_SHAPE.map(([X, Y]) => map(X, Y));
+    const tb = {}; for (const [g, kk] of [["pink", 1], ["kh", 2], ["blue", 3]]) tb[g] = STAT_TPL[g].map(t => { const [a0, b0] = map(t[0], t[1]), [a1, b1] = map(t[2], t[3]); return {k:kk, x0:Math.round(Math.min(a0, a1)), y0:Math.round(Math.min(b0, b1)), x1:Math.round(Math.max(a0, a1)), y1:Math.round(Math.max(b0, b1))}; });
+    L.tplBoxes = tb;
+  }
 }
 /* the stat window's outline on the (straightened) photo, from the label columns: a little margin around the labels,
    the values right of the blue column included */
@@ -526,7 +585,10 @@ function photoBoxCut(c, r){ const o = document.createElement("canvas"); o.width 
 /* is a whole stat window in this camera frame? all three label columns found clearly (pink, khaki, blue) and not cut off at an edge */
 function photoWindow(c){
   const L = photoCells(c), q = L.q || {};
-  const good = q.b > 0.3 && q.k > 0.2 && q.p > 0.45 && q.b + q.k + q.p > 1.55 && L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
+  // the label colours all clear, or the layout fits and at least two of the window's fixed marks are where it says (a
+  // camera at an angle or a washed-out screen pales the labels, the marks are still there)
+  const full = L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
+  const good = full && ((q.b > 0.3 && q.k > 0.2 && q.p > 0.45 && q.b + q.k + q.p > 1.55) || (L.tplShape && L.anchorN >= 2 && q.b + q.k + q.p > 0.9 && Math.max(q.b, q.k, q.p) > 0.4));
   const box = good ? photoBox(L) : null, cv = L.canvas || c;
   const edge = good && (Math.min(...L.blue.map(b => b.y0)) < 2 || Math.max(...L.kh.map(b => b.y1), ...L.blue.map(b => b.y1)) > cv.height - 3 || Math.min(...L.pink.map(b => b.x0)) < 2);
   // for the camera's debug view: the value field right of every label (kind 4) and the window's outline, also while

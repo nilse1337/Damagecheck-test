@@ -1955,8 +1955,9 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
       <div><canvas id="impCanvas"></canvas><div class="status" id="impStatus"></div></div>
       <div>
         <div class="impgrid" id="impGrid"></div>
+        <div id="impBuffs"></div>
         <div id="impCheck"></div>
-        <div class="note" style="margin-top:10px">Check the values (red = not found). If ACC buffs were active in the screenshot, they're already inside ACCURACY.</div>
+        <div class="note" style="margin-top:10px">Check the values (red = not found). Buffs or potions on while you scanned? Pick them above: they're taken off, so your own stats are saved.</div>
         <div class="impbtns" style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="impRetry" title="Not right? Read the CHARACTER STAT window again">↻ Read again</button><button class="btn" data-close="impModal" style="margin-left:auto">Cancel</button><button class="btn primary" id="impApply">Apply</button><button class="btn primary" id="impNext" style="display:none">Looks good — next: equipment ▸</button></div>
       </div>
     </div>
@@ -3309,13 +3310,17 @@ document.addEventListener("click", e => {
   const nm = $("impName"), jb = $("impCls");
   const data = {when:new Date().toISOString(), source:D.source, ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
     form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader, video:D.video, crop:D.crop,
-    photos:D.photos.map((p, i) => ({file:`scan-photo-${i + 1}.jpg`, size:[p.pic.width, p.pic.height], values:p.values, name:p.name, job:p.job, txt:p.txt}))};
+    photos:D.photos.map((p, i) => ({file:`scan-photo-${i + 1}.jpg`, size:[p.pic.width, p.pic.height], values:p.values, name:p.name, job:p.job, txt:p.txt, careful:p.careful || undefined,
+      // every cut-out read: which field, how, what came out, and its picture's name in cells.json (the first two per field)
+      reads:(p.log || []).map((e, j) => ({cell:e.cell || "", psm:e.psm, text:e.text, png:e.png && (p.log || []).slice(0, j).filter(x => x.cell === e.cell).length < 2 ? `p${i + 1}_${e.cell || "x"}_${j}.png` : undefined}))}))};
   const json = JSON.stringify(data, null, 1), stamp = data.when.replace(/[:.]/g, "-").slice(0, 19);
   // with the relay: the button sends the report straight away and only says it's sent
   if (DBG_RELAY){
     if (D.sent || b.disabled) return; b.disabled = true; b.textContent = "Sending…";
     const pics = D.photos.map(p => { try { return p.pic.toDataURL("image/jpeg", 0.92).split(",")[1] || ""; } catch(x){ return ""; } }).filter(Boolean);
-    fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pics})})
+    const cells = {}; D.photos.forEach((p, i) => (p.log || []).forEach(e => { const r = data.photos[i].reads.find(x => x.png && x.text === e.text && x.cell === (e.cell || "") && !cells[x.png]);
+      if (r && e.png){ let b = ""; for (let k = 0; k < e.png.length; k += 8192) b += String.fromCharCode.apply(null, e.png.subarray(k, k + 8192)); if (b.length < 1.4e5) cells[r.png] = btoa(b); } }));
+    fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pics, cells})})
       .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok || !j.ok) throw new Error(j.error || r.status); D.sent = true;
         // the relay also says whether it woke the improve-the-scanner task
         b.textContent = j.task === "started" ? "✓ Sent · task started" : j.task ? "✓ Sent · task not started" : "✓ Sent"; if (j.task && j.task !== "started") b.title = "Task: " + j.task; }))
@@ -3416,6 +3421,7 @@ function statShow(res, pic, sc, djIn){
         if (k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) !== null) return `<div><label>${l} <span class="note">(from your stats)</span></label><input class="txt mono" data-imp="accuracy" value="${accFromStatsV(v, dj.job)}" inputmode="numeric"></div>`;
         return `<div><label>${l}</label><input class="txt mono ${v[k]===undefined && !ph?'miss':''}" data-imp="${k}" value="${v[k] ?? ''}" placeholder="${ph}" inputmode="numeric"></div>`; }).join("");
     $("impResult").style.display = "";
+    IMP_BUFFS = null; try { renderImpBuffs(); } catch(e){}
     try { impMageFields(); } catch(e){}
     try { renderImpCheck(); } catch(e){}
     return n;
@@ -3548,12 +3554,47 @@ function impNewCharGear(){
   try { const sn = [...HIST.snaps].reverse().find(x => newName && norm(x.name || "") === norm(newName));
     if (sn && sn.gear) for (const [k, g] of Object.entries(sn.gear)){ const it = g.sub === undefined && g.name ? ITEMS.find(i => i.name === g.name) : null; S.gear[k] = Object.assign({}, g, it ? {sub:it.sub} : {}); } } catch(e){}
 }
+/* buffs and potions that were on while the window was scanned: they change MAGIC and ACCURACY in the window (a buff shows
+   as "342 (+25)"). Picked here, they're taken off again, so the saved stats are your own — the buffs themselves are switched
+   on under More stats & buffs. Only what the job can get; a buff the scan saw ("+25" on a mage) is picked already */
+let IMP_BUFFS = null;
+function impBuffList(job){
+  const j = JOBS[job] || {}, cls = j.cls || "", tg = j.tags || [], out = [];
+  const fpil = tg.includes("F/P") || tg.includes("I/L") || tg.includes("F/P Mage") || tg.includes("I/L Mage"), il = tg.includes("I/L") || tg.includes("I/L Mage");
+  if (fpil) out.push({id:"meditation", name:"Meditation", icon:itIcon(il ? 2201001 : 2101001, "🧘", "skill"), magic:25});
+  if (cls === "magician" || !cls) POTIONS.filter(p => p[2] === "matk" || p[2] === "both").forEach(p => out.push({id:"pot_" + p[0], name:p[1], icon:itIcon(POT_ICON[p[0]], POT_EMO[p[0]] || "🧪", "item"), magic:p[3].matk || 0}));
+  const BUFF_FOR = {nimble:["thief"], focus:["bowman"], precise:["warrior"], mastery:["warrior","bowman","thief"]};
+  BUFFS.filter(([k]) => !BUFF_FOR[k] || !cls || BUFF_FOR[k].includes(cls)).forEach(([k, n, v]) => out.push({id:"buff_" + k, name:n, icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
+  POTIONS.filter(p => p[2] === "acc").forEach(p => out.push({id:"pot_" + p[0], name:p[1], icon:itIcon(POT_ICON[p[0]], POT_EMO[p[0]] || "🧪", "item"), acc:p[3].acc}));
+  return out;
+}
+function renderImpBuffs(){
+  const box = $("impBuffs"); if (!box) return;
+  const job = ($("impCls") || {}).value || "", list = impBuffList(job);
+  if (IMP_BUFFS === null){ IMP_BUFFS = new Set();   // first time after a scan: what the window itself showed as a buff
+    const mb = impLast && impLast.magicBuff;
+    if (mb > 0){ const pick = [[25, ["meditation"]], [10, ["pot_magicpot"]], [12, ["pot_sap"]], [30, ["pot_cranberry"]], [35, ["meditation", "pot_magicpot"]], [37, ["meditation", "pot_sap"]]].find(x => x[0] === mb);
+      if (pick) pick[1].filter(id => list.some(b => b.id === id)).forEach(id => IMP_BUFFS.add(id)); } }
+  const fx = b => [b.magic ? `+${b.magic} Magic` : "", b.acc ? `+${b.acc} ACC` : ""].filter(Boolean).join(" · ");
+  const seen = impLast && Object.keys(impLast).some(k => /Buff$/.test(k) && impLast[k]);
+  box.innerHTML = `<div class="impbufhead"><b>Buffs on while you scanned?</b> <span class="note">${seen ? "The window showed a buff — check it's the right one." : "Pick any that were on — they're taken off your stats."}</span></div>
+    <div class="impbuftiles">${list.map(b => `<button type="button" class="ittile ${IMP_BUFFS.has(b.id) ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${fx(b)}</small></span>${IMP_BUFFS.has(b.id) ? '<i class="itok">✓</i>' : ""}</button>`).join("")}</div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-impbuff]"); if (!b) return; const id = b.dataset.impbuff; if (IMP_BUFFS.has(id)) IMP_BUFFS.delete(id); else IMP_BUFFS.add(id); renderImpBuffs(); });
+document.addEventListener("change", e => { if (e.target.id === "impCls") renderImpBuffs(); });
+function impBuffTake(v, job){
+  if (!IMP_BUFFS || !IMP_BUFFS.size) return;
+  const list = impBuffList(job).filter(b => IMP_BUFFS.has(b.id)), mg = list.reduce((t, b) => t + (b.magic || 0), 0), ac = list.reduce((t, b) => t + (b.acc || 0), 0);
+  if (mg && Number.isFinite(v.magic)) v.magic = Math.max(0, v.magic - mg);
+  if (ac && Number.isFinite(v.accuracy)) v.accuracy = Math.max(0, v.accuracy - ac);
+}
 function applyImpFields(){
   try { impNewCharGear(); } catch(e){}
   const v = {}; ["str","dex","int","luk"].forEach(k => { if (impLast[k+"Base"] !== undefined) v[k+"Base"] = impLast[k+"Base"]; });
   document.querySelectorAll("[data-imp]").forEach(el => { const n = parseInt(el.value, 10); if (Number.isFinite(n)) v[el.dataset.imp] = n; });
   ["str","dex","int","luk"].forEach(k => { if (v[k] !== impLast[k]) delete v[k+"Base"]; });
   if (impLast.exp !== undefined && v.expPct === impLast.expPct) v.exp = impLast.exp;   // the raw EXP number goes along when the % wasn't changed
+  impBuffTake(v, $("impCls").value);
   applyStatValues(v, $("impCls").value);
   const nm = $("impName"); if (nm){ const n = nm.value.trim(); if (n !== (S.charName || "")){ S.charName = n; S.charLook = null; } }
 }
@@ -3900,6 +3941,8 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   .mfold{display:none}.mfold.open{display:block}
   /* import window on phones: camera / picture buttons */
   #impLive .mphoto{display:flex;flex-direction:column;gap:8px;width:100%}
+  #impLive .mphoto.mpnext{border:2px solid var(--accent);border-radius:12px;padding:12px;background:color-mix(in srgb,var(--accent) 8%,transparent)}
+  #impLive .mpstep{align-self:flex-start;font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
   #impLive .mphoto > b{font-size:15px}#impLive .mphoto small{color:var(--muted);font-size:12.5px;line-height:1.4}
   #impLive .mpbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   #impLive .mpbtns .btn{min-height:52px;justify-content:center;font-size:14.5px;cursor:pointer}
@@ -4079,6 +4122,11 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcaddc label{display:flex;flex-direction:column;font-size:12px;opacity:.95;margin-bottom:10px}.gcaddc select,.gcaddc input{margin-top:4px;padding:10px;border-radius:10px;background:#0d111c;color:#fff;border:1px solid rgba(255,255,255,.25);font:inherit;font-size:16px}
 .gcaddc .gcaddhas{margin:-4px 0 10px;color:#fcd34d}.gcaddc .gcaddhas:empty{display:none}.gcaddb{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}.gcaddb .btn{min-height:44px;flex:1}
 .gcth .gcpic{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block}
+/* buffs on while the stat window was scanned */
+#impBuffs{margin-top:10px}.impbufhead{margin-bottom:6px}.impbuftiles{display:flex;flex-wrap:wrap;gap:6px}
+/* the camera was paused by the phone: a restart button in the middle */
+.gcpause{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
+.gcpause .btn{display:flex;flex-direction:column;gap:4px;padding:16px 22px;font-size:17px}.gcpause small{font-weight:500;opacity:.85}
 /* stat camera: 1 2 3 at the top of the outline, each lights up when its photo is taken */
 .gcnum{position:absolute;left:0;right:0;top:8px;display:flex;justify-content:center;gap:10px;z-index:3;pointer-events:none}
 .gcnum i{font:800 15px/28px system-ui;font-style:normal;width:28px;height:28px;border-radius:50%;text-align:center;color:#fff;background:rgba(0,0,0,.55);box-shadow:0 0 0 2px rgba(255,255,255,.5);transition:background .15s,box-shadow .15s,transform .15s}

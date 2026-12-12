@@ -24,12 +24,17 @@ export default {
     if (photos.length > MAX_PHOTOS) return out({ok: false, error: "too many photos"}, 400);
     // only JPEGs, as base64 (a JPEG starts with FF D8 FF = "/9j/")
     if (photos.some(p => typeof p !== "string" || p.length > MAX_PHOTO || !p.startsWith("/9j/") || !/^[A-Za-z0-9+/]+=*$/.test(p))) return out({ok: false, error: "bad photo"}, 400);
+    // the cut-outs the reader read (one small PNG per value cell, keyed by name): kept together in cells.json, one file
+    // (a Worker may only make so many calls, so not a file each)
+    const cells = body.cells && typeof body.cells === "object" && !Array.isArray(body.cells) ? body.cells : null;
+    if (cells && (Object.keys(cells).length > 400 || Object.entries(cells).some(([k, v]) => !/^[\w.\-]{1,60}$/.test(k) || typeof v !== "string" || v.length > 2e5 || !v.startsWith("iVBOR") || !/^[A-Za-z0-9+/]+=*$/.test(v)))) return out({ok: false, error: "bad cells"}, 400);
     if (!env.GH_TOKEN || !env.REPO) return out({ok: false, error: "relay not set up"}, 500);
 
     const when = new Date().toISOString(), id = when.replace(/[:.]/g, "-").slice(0, 19) + "-" + crypto.randomUUID().slice(0, 6);
     const dir = `reports/${id}`, name = String(data.form && data.form.name || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
     const files = [{path: `${dir}/data.json`, content: JSON.stringify(Object.assign({received: when}, data), null, 1), encoding: "utf-8"},
-      ...photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.jpg`, content: p, encoding: "base64"}))];
+      ...photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.jpg`, content: p, encoding: "base64"})),
+      ...(cells ? [{path: `${dir}/cells.json`, content: JSON.stringify(cells), encoding: "utf-8"}] : [])];
     try { await commit(env, files, `Scan debug ${name} ${when.slice(0, 16)} (${photos.length} photo${photos.length === 1 ? "" : "s"})`); }
     catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
     // wake Claude's scheduled task (it only runs when a report arrives)

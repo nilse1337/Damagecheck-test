@@ -856,14 +856,14 @@ function impNextGear(){
   if (IMPW.only !== "gear" && !IMPW.gearStash){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; }
   IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive(); }
 /* phones: no screen sharing; take a photo of the game window on your screen with the phone camera, or pick a picture */
-function phoneShot(kind){
+function phoneShot(kind, next){
   const what = kind === "gear" ? "an item tooltip (hover the item in game)" : kind === "cinfo" ? "your CHARACTER INFO window (double-click your character)" : "your CHARACTER STAT window (with DETAIL open)";
-  return `<div class="mphoto"><b>📸 Scan with your phone</b><small>Take a photo of ${what} on your computer screen, or pick a screenshot.</small>
+  return `<div class="mphoto${next ? " mpnext" : ""}">${next ? `<span class="mpstep">✓ Stats done · Step 3 · Equipment</span><b>🛡 Next: scan your equipment</b><small>Hover an item in MapleStory so its tooltip shows, then scan it. Do this item after item — choose how:</small>` : `<b>📸 Scan with your phone</b><small>Take a photo of ${what} on your computer screen, or pick a screenshot.</small>`}
     ${kind === "gear" && phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-gearcam="1">🎥 Live scan <span class="beta">bèta</span><small>hover item after item, no going back and forth</small></button>` : ""}
     ${kind !== "gear" && phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-statcam="${kind === "cinfo" ? "cinfo" : "stat"}">🎥 Live scan <span class="beta">bèta</span><small>point at your ${kind === "cinfo" ? "character info" : "stat"} window — the picture is taken by itself</small></button>` : ""}
     <div class="mpbtns"><button type="button" class="btn" data-mphelp="${kind}">📷 Take a photo</button>
     <label class="btn">🖼 From gallery<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label></div>
-    ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the photo.</small>' : `<small class="mptip">After the photo you drag a box around the window.</small>`}</div>`;
+    ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the photo.</small>' : ''}</div>`;
 }
 /* "Take a photo": first a short example of a good photo, then the camera */
 function photoHelp(kind){
@@ -1065,6 +1065,24 @@ function camSharpness(c){
   for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++){ const i = y * w + xx, l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; s += l; s2 += l * l; n++; }
   return n ? s2 / n - (s / n) * (s / n) : 0;
 }
+/* the phone paused the camera (another app, screen off): the picture freezes and the scan hangs. Notice it — the page
+   comes back into view, the camera track ended or was muted, or the video stopped moving — and offer a restart in the
+   middle of the screen */
+function camWatch(ov, v, getStream, restart){
+  let lastT = -1, still = 0, shown = false;
+  const show = () => { if (shown || !ov.isConnected) return; shown = true;
+    const d = document.createElement("div"); d.className = "gcpause";
+    d.innerHTML = `<button type="button" class="btn primary"><b>⏸ Camera paused</b><small>You've been away — tap to restart</small></button>`;
+    d.addEventListener("click", e => { e.stopPropagation(); stopWatch(); restart(); }); ov.appendChild(d); };
+  const check = () => { if (!ov.isConnected) return stopWatch(); const st = getStream(); if (!st || shown) return;   // camera off on purpose (reading): nothing to watch
+    const tr = st.getVideoTracks()[0];
+    if (!tr || tr.readyState === "ended" || tr.muted || v.paused){ show(); return; }
+    if (v.currentTime === lastT){ if (++still >= 3) show(); } else { still = 0; lastT = v.currentTime; } };
+  const vis = () => { if (document.visibilityState === "visible") setTimeout(check, 700); else { lastT = -1; still = 0; } };
+  const iv = setInterval(check, 1000); document.addEventListener("visibilitychange", vis);
+  const stopWatch = () => { clearInterval(iv); document.removeEventListener("visibilitychange", vis); };
+  return stopWatch;
+}
 function statCam(kind){
   const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam";
@@ -1084,7 +1102,8 @@ function statCam(kind){
   let closed = false;
   // the camera off (the photos are taken): the reading goes on behind the card
   const camOff = () => { clearInterval(timer); cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; try { v.srcObject = null; } catch(e){} };
-  const stop = () => { closed = true; unshape(); camOff(); ov.remove(); };
+  const stop = () => { closed = true; unshape(); camOff(); ov.remove(); unwatch(); };
+  const unwatch = camWatch(ov, v, () => stream, () => { stop(); statCam(kind); });
   // the stat window's small digits need pixels: ask for 4K video (phones that can't give it take the best they have)
   const big = ci ? {width:{ideal:1920}, height:{ideal:1080}} : {width:{ideal:3840}, height:{ideal:2160}};
   navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:{ideal:"environment"}}, big), audio:false})
@@ -1161,11 +1180,25 @@ function statCam(kind){
     else if (w.box || w.ol){ const b = w.ol || w.box; cells.unshift([9, back(b.x, b.y), back(b.x + b.w, b.y), back(b.x + b.w, b.y + b.h), back(b.x, b.y + b.h)]); }   // the window's outline
     return cells;
   };
+  // once the window is found it stays found: a frame where it isn't (the hand shakes a little, a blink of glare) keeps the
+  // last find as long as the picture hardly changed — only a real move lets go
+  let lock = null;
+  const sig = c => { const t = document.createElement("canvas"); t.width = 24; t.height = 18; const x = t.getContext("2d", {willReadFrequently:true}); x.drawImage(c, 0, 0, 24, 18);
+    const d = x.getImageData(0, 0, 24, 18).data, o = new Float32Array(24 * 18); for (let i = 0; i < o.length; i++) o[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]; return o; };
+  const held = (w, c, cap) => {
+    if (ci) return w;
+    if (w && w.good){ lock = {w, sig:sig(c), t:Date.now(), W:c.width, H:c.height}; return w; }
+    if (!lock || Date.now() - lock.t > 3000 || c.width !== lock.W || c.height !== lock.H) return w;
+    const s2 = sig(c); let dsum = 0; for (let i = 0; i < s2.length; i++) dsum += Math.abs(s2[i] - lock.sig[i]);
+    if (dsum / s2.length > 14) { lock = null; return w; }   // the picture changed a lot: really moved
+    // the same view: the last find, on this frame (when it wasn't turned straight, its own straightened frame)
+    if (cap && Math.abs(lock.w.ang || 0) >= 0.6) return w;   // a photo must be this frame's own picture
+    return Object.assign({}, lock.w, {canvas:Math.abs(lock.w.ang || 0) < 0.6 ? c : lock.w.canvas, held:true}); };
   async function tick(){
     if (busy || paused || !stream) return; busy = true;
     try {
       const small = grab(720); if (!small) return;
-      const turned = turnCanvas(small, rot), w = detect(turned);
+      const turned = turnCanvas(small, rot), w = held(detect(turned), turned);
       aim(w, small, turned.width, turned.height);
       if (w.good && w.box) winFrac = w.box.w / turned.width;
       const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.35);   // big enough to read; it doesn't have to fill the outline, smaller is fine
@@ -1219,15 +1252,17 @@ function statCam(kind){
     //    it's taken, one after the other, while the next photo is being made
     const N = 3, shots = []; let tries = 0, queue = Promise.resolve();
     const status = () => `${nSure()} of ${keys.length} values sure`;
-    const readPic = pic => { queue = queue.then(async () => { if (closed) return; let pv = null; try { pv = await photoStat(pic, {fast:true}); } catch(e){}
-      if (pv){ pics.push({pv, pic, n:Object.keys(pv.values).length, id:pics.length + 1}); count(pv, pics.length); }
+    // every cut-out the reader read and what it made of it, for the 🐞 report (training pairs: picture → text)
+    const logged = async (pic, opt) => { window.__tessLog = []; let pv = null; try { pv = await photoStat(pic, opt); } catch(e){} const log = window.__tessLog || []; window.__tessLog = null; return {pv, log}; };
+    const readPic = pic => { queue = queue.then(async () => { if (closed) return; const {pv, log} = await logged(pic, {fast:true});
+      if (pv){ pics.push({pv, pic, log, n:Object.keys(pv.values).length, id:pics.length + 1}); count(pv, pics.length); }
       if (!stream && !closed) say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, status()); }); };
     say("good", "📸 Hold still", ""); lit(0);
     while (stream && shots.length < N && tries < 14){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
       // stays live the whole time, so you can see what the camera sees if you moved away
       const full = lowRes() ? await sharp() : grab(2400); if (!full || !stream) break;
-      const turned = turnCanvas(full, rot); let w = null; try { w = detect(turned); } catch(e){}
+      const turned = turnCanvas(full, rot); let w = null; try { w = held(detect(turned), turned, true); } catch(e){}
       try { aim(w, full, turned.width, turned.height); } catch(e){}
       // window out of view (you moved away): wait for it, the live picture shows where it is
       if (w && w.good && w.box) winFrac = w.box.w / turned.width;
@@ -1251,14 +1286,14 @@ function statCam(kind){
     const need = keys.filter(k => k !== "job");
     if (need.some(k => k !== "name" && !sure[k]) && pics.length){
       say("good", "Checking the last values…", status());
-      const best = pics.slice().sort((a, b) => b.n - a.n)[0]; let pv = null; try { pv = await photoStat(best.pic); } catch(e){}
-      if (pv && !closed) count(pv, best.id);
+      const best = pics.slice().sort((a, b) => b.n - a.n)[0]; const {pv, log} = await logged(best.pic);
+      if (pv && !closed){ count(pv, best.id); best.log = (best.log || []).concat(log); best.careful = {values:pv.values, name:pv.name, job:pv.job}; }
     }
     if (closed) return;
     if (nameReads.length){ const nm = voteName(nameReads); sure.name = {name:nm}; fill("name", {name:nm}); }
     window.__statPics = pics.map(q => q.pic);   // for "↻ read again" on the name
     // test site: everything this scan saw, for the 🐞 button in the next step
-    window.__scanDebug = Object.assign({source:"camera"}, vidInfo, {photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt})), nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))});
+    window.__scanDebug = Object.assign({source:"camera"}, vidInfo, {photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt, log:q.log || [], careful:q.careful || null})), nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))});
     // only what's sure is filled in: the rest stays empty for you to type (a single read of a photo is too often wrong)
     const out = {values:{}, name:"", job:null, txt:{}, ang:0};
     for (const k of keys){ const val = sure[k];
@@ -1270,6 +1305,8 @@ function statCam(kind){
       const top = Object.values(t).sort((a, b) => b.n - a.n)[0]; if (!top) continue;
       if (k === "job"){ if (!out.job) out.job = top.val.job; continue; }
       for (const [q, x] of Object.entries(top.val)) if (out.values[q] === undefined){ out.values[q] = x; out.unsureKeys.push(q); } }
+    // a buff the window showed ("342 (+25)"): the check step offers to take it off
+    { const mb = pics.map(q => q.pv.values.magicBuff).filter(x => x > 0); if (mb.length) out.values.magicBuff = mb.sort((a, b) => mb.filter(x => x === b).length - mb.filter(x => x === a).length)[0]; }
     const best = pics.sort((a, b) => b.n - a.n)[0];
     if (best){ out.canvas = best.pv.canvas || best.pic; out.ang = best.pv.ang; }
     const ns = nSure();
@@ -1372,7 +1409,9 @@ function gearCam(resume){
   if (resume && resume.found) setTimeout(() => { Object.entries(resume.found).forEach(([slot, f]) => { found[slot] = f;
       const d = document.createElement("div"); d.className = "gcth ok"; d.dataset.slot = slot; d.innerHTML = `<img class="gcpic" src="${f.pic}" alt=""><small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`;
       d.querySelector("small").innerHTML = tLabel(f); if (f.clear === false) d.classList.add("pend"); strip.appendChild(d); }); count(); if (resume.review) showReview(); }, 0);
-  const close = (keep) => { unshape(); clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); if (!keep) scanSave({cam:null}); };
+  const close = (keep) => { unshape(); clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); unwatch(); if (!keep) scanSave({cam:null}); };
+  // paused by the phone: start again with the items scanned so far
+  const unwatch = camWatch(ov, v, () => paused ? null : stream, () => { persist(); close(true); gearCam({found}); });
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 1100); })
     .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "From gallery".`; });
@@ -1792,7 +1831,7 @@ function renderImp(){
     { const q = qState(); if (q.pendingGear && q.pendingGear.length){ const fs = q.pendingGear; q.pendingGear = null; setTimeout(() => handleGearFiles(fs, null).then(rs => { if ((rs || []).some(r => r && r.ok)) gearFlash(rs); renderLive(); }), 30); } }
     const phone = matchMedia("(max-width:900px)").matches;
     im.className = "implive";
-    if (phone) set("impLive", phoneShot("gear"));
+    if (phone) set("impLive", phoneShot("gear", true));
     else { im.className = "implive gearopts"; const q = qState(), n = Object.values(S.gear || {}).filter(Boolean).length, flash = q.gflash && Date.now() - q.gflash < 1600;
       set("impLive", `<div class="gearpaste qslot gearbox split ${flash ? "ok" : ""}">
           ${flash ? `<div class="gpleft gpdone"><span class="gpcheck">✓</span><b>Item added!</b>${q.glast ? `<small>${esc(q.glast.slot)}${q.glast.name ? " · " + esc(q.glast.name) : ""}</small>` : ""}</div>`
@@ -1861,7 +1900,8 @@ function renderImp(){
         <div class="chopts">${g.alts.map(n => { const it = ITEMS.find(x => x.name === n) || {st:{}, lv:0, slots:0}, id = itemIconId(n);
           return `<button class="chopt" data-impname="${ch}|${esc(n)}">${id ? `<img src="https://cdn.meowdb.com/icons/${id}.png" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">` : ''}<span><b>${esc(n)}</b><small>Lv ${it.lv} · ${esc(statLine(it.st))} · ${it.slots} slots</small></span></button>`; }).join("")}
         <button class="chopt none" data-impname="${ch}|">None of these — keep it without a name</button></div></div>`; })() : '';
-    const head = !got.length
+    const head = !got.length && !seen.length && shotFull ? ''   // nothing read yet: the scan block above already says what to do next
+      : !got.length
       ? `<div class="impcheck" style="border-color:var(--accent)"><span class="livedot"></span><div><b>${seen.length ? `Found your equipment window — ${seen.length} item${seen.length > 1 ? 's' : ''} recognised` : 'Waiting for your items…'}</b><div class="note">${shotFull ? 'Add a photo or screenshot of each item tooltip (hover the item in game first). Each item shows up here.' : seen.length ? 'Now hover each item in MapleStory so its exact stats (scrolls included) are read.' : 'Hover each item in your EQUIPMENT inventory in MapleStory.'}</div></div></div>`
       : `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>${got.length} item${got.length > 1 ? 's' : ''} read — please check</b><div class="note">${shotFull ? 'Add more items, or the same item again to fix it.' : 'Hover more items to add them, or the same item again to fix it.'}${LIVE.msg ? '<br>' + esc(LIVE.msg) : ''}</div></div></div>`;
     set("impGear", `<div class="impgearwrap ${shotFull && !got.length ? 'noeq' : ''}">${shotFull && !got.length ? '' : `<div class="impeq ${seen.length ? 'lit' : ''}">${(() => {
