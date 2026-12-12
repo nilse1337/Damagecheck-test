@@ -174,16 +174,17 @@ function remoteArrived(data){
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-remotescan]")){ ev.preventDefault(); $("impModal").classList.remove("open"); openRemote(); } });
 // phone: opened through the code → scan here, send the result at the end
-let REMOTE = null; try { const r = JSON.parse(localStorage.getItem(REMOTE_KEY) || "null"); if (r && Date.now() - r.t < 6 * 3600e3) REMOTE = r; else localStorage.removeItem(REMOTE_KEY); } catch(e){}
+let REMOTE = null; try { const r = JSON.parse(localStorage.getItem(REMOTE_KEY) || "null"); if (r && Date.now() - r.t < 3600e3) REMOTE = r; else localStorage.removeItem(REMOTE_KEY); } catch(e){}
 async function remoteHash(onLoad){
   const m = location.hash.match(/^#remote=([A-Za-z0-9_-]{16,})/);
+  if (m && document.hidden){ const go = () => { if (document.hidden) return; document.removeEventListener("visibilitychange", go); remoteHash(onLoad); }; document.addEventListener("visibilitychange", go); return; }
   if (m){ REMOTE = {code:m[1], t:Date.now(), start:1}; try { localStorage.setItem(REMOTE_KEY, JSON.stringify(REMOTE)); localStorage.removeItem("mf_scan_v1"); } catch(e){}
     history.replaceState(null, "", location.pathname + location.search);
     try { const {topic} = await remoteKeys(REMOTE.code); fetch(RELAY + topic, {method:"POST", body:"hello"}).catch(() => {}); } catch(e){}
-    setTimeout(() => { const w = $("welcomeModal"); if (w) w.classList.remove("open"); const b = $("btnNewScan"); if (b) b.click(); remoteBanner();
+    setTimeout(() => { const w = $("welcomeModal"); if (w) w.classList.remove("open"); const b = $("btnNewScan"); if (b) b.click();
       // straight to the live camera on the stat window (no scan menu first); the menu stays behind it as the fallback
       let n = 0; const cam = () => { const c = document.querySelector('[data-statcam="stat"]'); if (c){ c.click(); remoteStarted(); } else if (++n < 10) setTimeout(cam, 200); }; setTimeout(cam, 250); }, 700);
-  } else if (REMOTE && onLoad){ setTimeout(remoteBanner, 700);
+  } else if (REMOTE && onLoad){
     // the page loaded again before the scan could open (e.g. the account sync): open it now
     if (REMOTE.start) setTimeout(() => { const w = $("welcomeModal"); if (w) w.classList.remove("open"); const b = $("btnNewScan"); if (b && !$("impModal").classList.contains("open")) b.click();
       let n = 0; const cam = () => { const c = document.querySelector('[data-statcam="stat"]'); if (c){ c.click(); remoteStarted(); } else if (++n < 10) setTimeout(cam, 200); }; setTimeout(cam, 250); }, 900); }
@@ -216,7 +217,7 @@ async function remoteSend(tries){
     if (S.charPic){ const room = Math.floor((3990 - body.length) / 1.4); if (room > 500){ try { const pic = await tinyPic(S.charPic, room); const b2 = await remoteSeal(REMOTE.code, Object.assign({}, base, {pic})); if (b2.length <= 4000) body = b2; } catch(e){} } }
     const r = await fetch(RELAY + topic, {method:"POST", body});
     if (!r.ok) throw new Error("relay " + r.status);
-    box.innerHTML = `<p><b>✓ Sent to your computer</b></p><p class="note">Press <b>Load it</b> on your computer. You can close this page now.</p><div class="syncact"><button class="btn" data-close="syncModal">OK</button></div>`;
+    box.innerHTML = `<p><b>✓ Sent to your computer</b></p><p class="note">Your computer loads it by itself. You can close this page now.</p><div class="syncact"><button class="btn" data-close="syncModal">OK</button></div>`;
     REMOTE = null; try { localStorage.removeItem(REMOTE_KEY); } catch(e){} const b = document.querySelector(".rembanner"); if (b) b.remove();
   } catch(e){
     box.innerHTML = `<p><b>Couldn't send it yet</b></p><p class="note">${esc(e && e.message || "no connection")}. Check your internet and try again.</p><div class="syncact"><button class="btn primary" id="remRetry">↻ Try again</button><button class="btn" data-close="syncModal">Later</button></div>`;

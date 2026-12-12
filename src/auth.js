@@ -70,7 +70,7 @@
   // nothing going on here right now (no window, scan or typing open), so the page may load the other device's data by itself
   function quiet(){ if (document.hidden) return false;
     // a phone scan for your computer (QR code) is starting or running here: a reload would throw the scan away
-    if (/^#remote=/.test(location.hash)) return false; try { if (localStorage.getItem("mf_remote_v1")) return false; } catch(e){} if (document.querySelector(".modal.open, .gcam, .dcmenu.open")) return false;
+    if (/^#remote=/.test(location.hash)) return false; try { const r = JSON.parse(localStorage.getItem("mf_remote_v1") || "null"); if (r && Date.now() - r.t < 1800e3) return false; } catch(e){} if (document.querySelector(".modal.open, .gcam, .dcmenu.open")) return false;
     const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false; try { if (typeof LIVE !== "undefined" && LIVE.stream) return false; } catch(e){} return true; }
   // the other open sessions follow: every 45 s a tiny check (only the save time) and a load when the account has something newer
   setInterval(async () => { if (!auth || busy || pushT || document.hidden || !quiet()) return;
