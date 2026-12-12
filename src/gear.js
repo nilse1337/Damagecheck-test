@@ -1181,7 +1181,7 @@ function statCam(kind){
       const moved = !aimGood || !w.good || !target.length || target[0][0] !== 9 || nt[0][0] !== 9 || nt[0].length !== target[0].length
         || nt[0].slice(1).some((p, i) => Math.hypot(p[0] - target[0][i + 1][0], p[1] - target[0][i + 1][1]) > fr.width * 0.035);
       if (moved) target = nt; aimGood = !!w.good; lost = 0;
-    } else if (++lost > 3){ target = []; aimGood = false; } else aimGood = false; };
+    } else if (++lost > 6){ target = []; aimGood = false; } else if (lost > 2) aimGood = false; };   // a miss or two keeps it green (Niels: it let go too fast)
   const lit = n => ov.querySelectorAll(".gcnum i").forEach((el, i) => { const was = el.classList.contains("on"); el.classList.toggle("on", i < n);
     if (i < n && !was){   // just taken: pop + a poof of little puffs
       el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
@@ -1192,9 +1192,9 @@ function statCam(kind){
     const x = dbg.getContext("2d"); x.clearRect(0, 0, dbg.width, dbg.height);
     if (shown.length !== target.length || shown.some((q, i) => q.length !== target[i].length)) shown = target.map(t => t.map(p => p.slice ? p.slice() : p));
     shown.forEach((q, i) => { const t = target[i]; if (!t || t.length !== q.length) return; for (let j = 1; j < q.length; j++){ q[j][0] += (t[j][0] - q[j][0]) * 0.25; q[j][1] += (t[j][1] - q[j][1]) * 0.25; }
-      x.strokeStyle = aimGood ? (q[0] === 9 ? "rgba(34,197,94,.98)" : "rgba(34,197,94,.6)")   // found: all green
-        : q[0] === 9 ? "rgba(255,255,255,.8)" : q[0] === 4 ? "rgba(255,255,255,.55)" : q[0] === 1 ? "rgba(255,105,180,.4)" : q[0] === 2 ? "rgba(220,210,90,.4)" : "rgba(90,170,255,.4)";
-      x.lineWidth = q[0] === 9 ? 4 : 1.5; if (q[0] === 9 && !aimGood) x.setLineDash([10, 6]); else x.setLineDash([]); x.beginPath(); x.moveTo(q[1][0], q[1][1]); for (let j = 2; j < q.length; j++) x.lineTo(q[j][0], q[j][1]); x.closePath(); x.stroke(); });
+      // one grid that only changes colour: white while looking, green once the window is found (the photos are taken then)
+      x.strokeStyle = aimGood ? (q[0] === 9 ? "rgba(34,197,94,.98)" : "rgba(34,197,94,.6)") : (q[0] === 9 ? "rgba(255,255,255,.85)" : "rgba(255,255,255,.5)");
+      x.lineWidth = q[0] === 9 ? 4 : 1.5; x.setLineDash([]); x.beginPath(); x.moveTo(q[1][0], q[1][1]); for (let j = 2; j < q.length; j++) x.lineTo(q[j][0], q[j][1]); x.closePath(); x.stroke(); });
   };
   raf = requestAnimationFrame(draw);
   // label boxes (on the straightened, quarter-turned picture) back onto the camera view
@@ -1216,9 +1216,10 @@ function statCam(kind){
   const held = (w, c, cap) => {
     if (ci) return w;
     if (w && w.good){ lock = {w, sig:sig(c), t:Date.now(), W:c.width, H:c.height}; return w; }
-    if (!lock || Date.now() - lock.t > 3000 || c.width !== lock.W || c.height !== lock.H) return w;
+    // held up to 8 s after the last real find while the picture stays alike (Niels hardly moves, yet it let go after 3 s)
+    if (!lock || Date.now() - lock.t > 8000 || c.width !== lock.W || c.height !== lock.H) return w;
     const s2 = sig(c); let dsum = 0; for (let i = 0; i < s2.length; i++) dsum += Math.abs(s2[i] - lock.sig[i]);
-    if (dsum / s2.length > 14) { lock = null; return w; }   // the picture changed a lot: really moved
+    if (dsum / s2.length > 16) { lock = null; return w; }   // the picture changed a lot: really moved
     // the same view: the last find, on this frame (when it wasn't turned straight, its own straightened frame)
     if (cap && Math.abs(lock.w.ang || 0) >= 0.6) return w;   // a photo must be this frame's own picture
     return Object.assign({}, lock.w, {canvas:Math.abs(lock.w.ang || 0) < 0.6 ? c : lock.w.canvas, held:true}); };
