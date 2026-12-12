@@ -182,7 +182,9 @@ async function paddleTip(src, mask, o){
   for (const [a, b, x0, x1] of rows){
     if (x1 <= x0) continue;
     const h = b - a, pad = h * 0.3;
-    const sx = Math.max(0, (x0 - h * 0.4) / k), sy = Math.max(0, (a - pad) / k), sw = Math.min(src.width - sx, (x1 - x0 + h * 0.8) / k), sh = Math.min(src.height - sy, (h + 2 * pad) / k);
+    // little room on the right: the stat window behind the box shows through right after a value ("Magic Def.: +7" over
+    // the window's "151" was read "+751"); the mask has only the tooltip's own white text, so its right edge is the line's end
+    const sx = Math.max(0, (x0 - h * 0.4) / k), sy = Math.max(0, (a - pad) / k), sw = Math.min(src.width - sx, (x1 - x0 + h * 0.6) / k), sh = Math.min(src.height - sy, (h + 2 * pad) / k);
     if (sw < 4 || sh < 4) continue;
     const r = document.createElement("canvas"); r.width = Math.max(1, Math.round(sw * 4)); r.height = Math.max(1, Math.round(sh * 4));
     const rx = r.getContext("2d"); rx.imageSmoothingQuality = "high"; rx.drawImage(src, sx, sy, sw, sh, 0, 0, r.width, r.height);

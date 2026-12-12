@@ -113,6 +113,42 @@
   },
   "slots": 0
  },
+ "dbg08-24_shoes_photo-1.jpg": {
+  "name": "Squishy Shoes",
+  "st": {
+   "str": 1,
+   "dex": 1,
+   "int": 1,
+   "luk": 1,
+   "wdef": 17,
+   "mdef": 7
+  },
+  "slots": 5
+ },
+ "dbg08-24_shoes_photo-2.jpg": {
+  "name": "Squishy Shoes",
+  "st": {
+   "str": 1,
+   "dex": 1,
+   "int": 1,
+   "luk": 1,
+   "wdef": 17,
+   "mdef": 7
+  },
+  "slots": 5
+ },
+ "dbg08-24_shoes_photo-3.jpg": {
+  "name": "Squishy Shoes",
+  "st": {
+   "str": 1,
+   "dex": 1,
+   "int": 1,
+   "luk": 1,
+   "wdef": 17,
+   "mdef": 7
+  },
+  "slots": 5
+ },
  "dbg08-23_overall_photo-1.jpg": {
   "name": "Blue Calas",
   "plus": 3,
@@ -193,6 +229,20 @@
     "critRate": 2
    },
    "slots": 1
+  },
+  {
+   "from": "08-24-50-shoes",
+   "read": "squishy shoes\nREQ LEU 28\nREQ STP: O\nREQLUK\nREQ FAM\nBEGINNER WARRIOR MAGICIAN BOUMAN THIEF\nType: Shoes\nSTR1\nDEX+1\nINT.+1\nLUK+1\nWeapon Def2+17(18-1)\nMagic Def:+75\nRemaining Enhancements:5\nCRIT. ATE",
+   "name": "Squishy Shoes",
+   "st": {
+    "str": 1,
+    "dex": 1,
+    "int": 1,
+    "luk": 1,
+    "wdef": 17,
+    "mdef": 7
+   },
+   "slots": 5
   },
   {
    "from": "08-23-54-overall",

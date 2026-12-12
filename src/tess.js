@@ -99,6 +99,9 @@ function tipGlued(rest){
     if (+T === (add ? +B + S : +B - S) && +T > 0) return {v:+T, base:+B}; }
   return null;
 }
+/* "Weapon Def.: +17 (18 -1)" over the stat window's "299" reads "Weapon Def2+17(18-1)": a number with no sign right before
+   the "+N" is the window behind (the tooltip always writes the sign), so it's dropped */
+const tipJunk = rest => { const j = (rest || "").match(/^([^0-9(+#*\-]*?)\d{1,3}\s*([+#*]\s*\d.*)$/); return j ? j[1] + j[2] : rest; };
 function parseTipText(text){
   const out = {values:{}, name:"", plus:undefined, lines:[]};
   const L = text.split(/\n+/).map(s => s.trim()).filter(Boolean); out.lines = L;
@@ -128,7 +131,7 @@ function parseTipText(text){
     const lab = normTxt(m[1]); let bk = null, bs = 0;
     for (const [n, k] of TIP_LABELS){ const s = simil(lab, n); if (s > bs){ bs = s; bk = k; } }
     if (!bk || bs < (lab.length <= 3 ? 0.99 : 0.72)) continue;
-    const rest = m[2];
+    const rest = bk === "type" ? m[2] : tipJunk(m[2]);
     if (bk === "type"){ const t = normTxt(rest); let tb = null, ts = 0; for (const ty of types){ const s = simil(t, normTxt(ty)); if (s > ts){ ts = s; tb = ty; } } if (tb && ts >= 0.66) out.values.type = tb; continue; }
     if (bk === "atkSpeed") continue;
     const nm = rest.replace(/[Oo](?=\d|\b)/g, "0").match(/^[^0-9(]*?([+#*\-])?\s*(\d{1,4})/);   // the first number is the item's total; "(83 +14)" is base + scrolls
@@ -291,7 +294,7 @@ function photoTipLines(lines){
           const sc = simil(L.substr(i, len), n); if (sc >= 0.72 && (!best || sc > best.sim)) best = {k, sim:sc, at:pos[i + len - 1] + 1}; } }
     }
     if (!best || out[best.k] !== undefined) continue;
-    const rest = raw.slice(best.at).replace(/[Oo](?=\d)/g, "0"), nm = rest.match(/^[^0-9(]*?([+#*\-])?\s*(\d{1,4})/);
+    const rest = tipJunk(raw.slice(best.at).replace(/[Oo](?=\d)/g, "0")), nm = rest.match(/^[^0-9(]*?([+#*\-])?\s*(\d{1,4})/);
     if (!nm) continue;
     let v = +nm[2]; if (nm[1] === "-") v = -v;
     // "+19 (10 +9)" / "+17 (18 -1)": the first number is the stat; the bracket only checks it
