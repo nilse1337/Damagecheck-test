@@ -906,10 +906,10 @@ function photoCrop(img, done, kind, opt){
   ov.innerHTML = opt.check
     ? `<div class="mpctop"><b>Is the whole window sharp and inside the green box?</b><small>Drag the corners if not. Then Accept — the numbers are read after this.</small></div>
     <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
-    <div class="mpcbtns"><button type="button" class="btn bad" data-mpc="cancel">✕ Reject</button><button type="button" class="btn" data-mpc="rot" aria-label="Turn 90°">⟳ Turn</button><button type="button" class="btn primary" data-mpc="ok">✓ Accept</button></div>`
+    <div class="mpcbtns"><button type="button" class="btn bad" data-mpc="cancel">✕ Reject</button><button type="button" class="btn" data-mpc="rotl" aria-label="Turn 90° left">⟲ 90°</button><button type="button" class="btn" data-mpc="rot" aria-label="Turn 90° right">90° ⟳</button><button type="button" class="btn primary" data-mpc="ok">✓ Accept</button></div>`
     : `<div class="mpctop"><b>✂ Drag the box around the ${kind === "gear" ? "item tooltip" : "stat window"}</b><small>Only what's inside the box is read.</small></div>
     <div class="mpcstage"><canvas></canvas><div class="mpcbox"><i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i></div></div>
-    <div class="mpcbtns"><button type="button" class="btn" data-mpc="cancel">Cancel</button><button type="button" class="btn" data-mpc="rot" aria-label="Turn 90°">⟳ Turn</button><button type="button" class="btn" data-mpc="all">Whole picture</button><button type="button" class="btn go" data-mpc="ok">✓ Read this part</button></div>`;
+    <div class="mpcbtns"><button type="button" class="btn" data-mpc="cancel">Cancel</button><button type="button" class="btn" data-mpc="rotl" aria-label="Turn 90° left">⟲ 90°</button><button type="button" class="btn" data-mpc="rot" aria-label="Turn 90° right">90° ⟳</button><button type="button" class="btn" data-mpc="all">Whole picture</button><button type="button" class="btn go" data-mpc="ok">✓ Read this part</button></div>`;
   document.body.appendChild(ov);
   const st = ov.querySelector(".mpcstage"), cv = ov.querySelector("canvas"), bx = ov.querySelector(".mpcbox");
   const maxW = Math.min(innerWidth - 24, 900), maxH = innerHeight - 190, k = Math.min(maxW / W, maxH / H);
@@ -939,10 +939,10 @@ function photoCrop(img, done, kind, opt){
   st.addEventListener("pointerup", () => drag = null); st.addEventListener("pointercancel", () => drag = null);
   ov.addEventListener("click", e => {
     const b = e.target.closest("[data-mpc]"); if (!b) return; const a = b.dataset.mpc;
-    if (a === "rot"){   // turn the picture a quarter and start the box over
+    if (a === "rot" || a === "rotl"){   // turn the picture a quarter (right or left) and start the box over
       const src = img.naturalWidth ? (() => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(img, 0, 0); return c; })() : img;
       ov.remove(); let box = null;
-      const t = turnCanvas(src, 90);
+      const t = turnCanvas(src, a === "rotl" ? 270 : 90);
       try { const det = kind === "cinfo" ? photoCharInfoFind(t) : kind === "gear" ? null : photoWindow(t); if (det && det.good && det.box && det.canvas === t) box = det.box; } catch(err){}
       if (!box && kind === "gear"){ try { box = tipRegion(t); } catch(err){} }
       return photoCrop(t, done, kind, Object.assign({}, opt, {box})); }
@@ -1031,8 +1031,7 @@ const CAM_SHAPES = {
   // window's top-left (CHARACTER STAT) and the DETAIL panel's bottom-right (the ← icon) and it fits; nothing is greyed out
   stat:{w:736, h:562, svg:`<path class="cfol" d="M10 0H726Q736 0 736 10V552Q736 562 726 562H10Q0 562 0 552V10Q0 0 10 0Z"/>
     <g class="cfcol"><rect x="16" y="65" width="95" height="266" fill="#d94c8a"/><rect x="16" y="349" width="95" height="138" fill="#b8c440"/><rect x="388" y="137" width="120" height="360" fill="#5a88b6"/></g>`},
-  gear:{w:235, h:300, svg:`<path class="cfol" d="M0 236V8Q0 0 8 0H227Q235 0 235 8V236"/><path class="cfol cfext" d="M0 236V292Q0 300 8 300H227Q235 300 235 292V236"/>
-    <g class="cfcol"><rect x="40" y="4" width="155" height="13" fill="#f59e0b"/><rect x="8" y="24" width="70" height="70" fill="#fff"/><rect x="118" y="26" width="105" height="80" fill="#fff"/><rect x="6" y="110" width="223" height="14" fill="#f59e0b"/><rect x="10" y="132" width="60" height="8" fill="#fff"/><rect x="10" y="148" width="95" height="8" fill="#fff"/><rect x="10" y="164" width="140" height="8" fill="#fff"/><rect x="10" y="180" width="120" height="8" fill="#fff"/><rect x="10" y="196" width="110" height="8" fill="#fff"/><rect x="10" y="212" width="170" height="8" fill="#fff"/><rect x="10" y="228" width="130" height="8" class="ext" fill="#fff"/><rect x="10" y="244" width="100" height="8" class="ext" fill="#fff"/><rect x="10" y="260" width="150" height="8" class="ext" fill="#fff"/><rect x="10" y="276" width="90" height="8" class="ext" fill="#fff"/></g>`}
+  gear:{w:235, h:300, svg:`<path class="cfol" d="M0 236V8Q0 0 8 0H227Q235 0 235 8V236"/><path class="cfol cfext" d="M0 236V292Q0 300 8 300H227Q235 300 235 292V236"/>`}
 };
 /* the camera picture under the box: paint what lies outside the window's shape (the game behind it, sky that looks like a
    blue label) a flat grey, so only the window itself is looked at */
@@ -1428,7 +1427,7 @@ document.addEventListener("click", async ev => {
 function gearCam(resume){
   const ov = document.createElement("div"); ov.className = "gcam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
-    <div class="gcframe"><span>Put the item tooltip in this box</span></div>
+    <div class="gcframe"><canvas class="gcdbg"></canvas><span>Put the item tooltip in this box</span></div>
     <div class="gctop"><button type="button" class="btn small" data-gc="close" aria-label="Close">✕</button>
       <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
@@ -1439,6 +1438,35 @@ function gearCam(resume){
   document.body.appendChild(ov);
   const v = ov.querySelector("video"), strip = ov.querySelector(".gcstrip"), frame = ov.querySelector(".gcframe"), rev = ov.querySelector(".gcrev");
   const unshape = camShape(frame, "gear");
+  // debug lines, like the stat window's: the tooltip found in the picture (its outline, the name, picture and
+  // requirement parts, the line under them, then one box per stat line, 16 px apart on a 235 px wide tooltip),
+  // white while looking, green once it's found and big enough. Its own quick look every 0.35 s, also while a read runs
+  const dbgC = ov.querySelector(".gcdbg"); let tipShown = [], tipTarget = [], tipGood = false, tipLost = 0;
+  const tipLook = () => {
+    if (paused || !stream || !v.videoWidth) return;
+    const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect(), kk = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * kk) / 2, oy = (vr.height - v.videoHeight * kk) / 2;
+    const sx = Math.max(0, (fr.left - vr.left - ox) / kk), sy = Math.max(0, (fr.top - vr.top - oy) / kk), sw = Math.min(v.videoWidth - sx, fr.width / kk), sh = Math.min(v.videoHeight - sy, fr.height / kk);
+    let b = null; try { const c = shrinkCanvas(v, sx, sy, sw, sh, 360); b = tipRegion(c);
+      if (b){   // tighten it to the navy box itself: its top and bottom are the first / last rows that are mostly navy
+        const W = c.width, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, c.height).data, x0 = Math.round(b.x + b.w * 0.1), x1 = Math.round(b.x + b.w * 0.9);
+        const navy = y => { let n = 0; for (let X = x0; X < x1; X++){ const i = (y * W + X) * 4, r = d[i], g = d[i + 1], bb = d[i + 2]; if (0.3 * r + 0.59 * g + 0.11 * bb < 125 && bb >= g + 8 && bb >= r - 15) n++; } return n / Math.max(1, x1 - x0); };
+        let y0 = Math.round(b.y), y1 = Math.min(c.height - 1, Math.round(b.y + b.h)); while (y0 < y1 && navy(y0) < 0.45) y0++; while (y1 > y0 && navy(y1) < 0.3) y1--;
+        if (y1 - y0 > b.w * 0.4){ b.y = y0; b.h = y1 - y0 + 1; }
+        const f = fr.width / c.width; b = {x:b.x * f, y:b.y * f, w:b.w * f, h:b.h * f}; } } catch(e){}
+    const ok = b && b.w > fr.width * 0.3 && b.h > b.w * 0.45 && b.h < b.w * 2.2;
+    if (!ok){ if (++tipLost > 2){ tipTarget = []; tipGood = false; } return; }
+    tipLost = 0; tipGood = true; const u = b.w / 235, X = q => b.x + q * u, Y = q => b.y + q * u, R = (x, y, w, h) => [X(x), Y(y), X(x + w), Y(y + h)];
+    const parts = [R(0, 0, 235, b.h / u), R(8, 9, 160, 18), R(10, 32, 68, 68), R(92, 30, 120, 72), R(6, 110, 223, 14)];
+    for (let y = 137; y + 12 <= b.h / u; y += 16) parts.push(R(8, y, 200, 14));
+    tipTarget = parts; };
+  const tipDraw = () => { if (!ov.isConnected) return; requestAnimationFrame(tipDraw);
+    const fr = frame.getBoundingClientRect(); if (dbgC.width !== Math.round(fr.width)){ dbgC.width = Math.round(fr.width); dbgC.height = Math.round(fr.height); }
+    const x = dbgC.getContext("2d"); x.clearRect(0, 0, dbgC.width, dbgC.height);
+    if (tipShown.length !== tipTarget.length) tipShown = tipTarget.map(t => t.slice());
+    tipShown.forEach((q, i) => { const t = tipTarget[i]; for (let j = 0; j < 4; j++) q[j] += (t[j] - q[j]) * 0.3;
+      x.strokeStyle = tipGood ? (i ? "rgba(34,197,94,.65)" : "rgba(34,197,94,.98)") : (i ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.85)"); x.lineWidth = i ? 1.5 : 3;
+      x.strokeRect(q[0], q[1], q[2] - q[0], q[3] - q[1]); }); };
+  requestAnimationFrame(tipDraw); const tipTimer = setInterval(tipLook, 350);
   // what this scan found, per slot — nothing is saved until you check the items at the end
   const found = {};   // slot → {g, pic (data URL of the photo), rank, reads:[st…]}
   const shots = {};   // slot → the last full-size cut-outs read for it (kept in memory only: they go along with feedback on the test site)
@@ -1462,7 +1490,7 @@ function gearCam(resume){
   if (resume && resume.found) setTimeout(() => { Object.entries(resume.found).forEach(([slot, f]) => { found[slot] = f;
       const d = document.createElement("div"); d.className = "gcth ok"; d.dataset.slot = slot; d.innerHTML = `<img class="gcpic" src="${f.pic}" alt=""><small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`;
       d.querySelector("small").innerHTML = tLabel(f); if (f.clear === false){ d.classList.add("pend"); f.t0 = Date.now(); } strip.appendChild(d); }); count(); if (resume.review) showReview(); }, 0);
-  const close = (keep) => { unshape(); clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); unwatch(); if (!keep) scanSave({cam:null}); };
+  const close = (keep) => { unshape(); clearInterval(timer); clearInterval(tipTimer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); unwatch(); if (!keep) scanSave({cam:null}); };
   // paused by the phone: start again with the items scanned so far
   const unwatch = camWatch(ov, v, () => paused ? null : stream, () => { persist(true); close(true); gearCam({found}); });
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
@@ -1749,7 +1777,12 @@ document.addEventListener("change", e => {
     const out = [];
     for (const f of fs){
       const im = await one(f); if (!im){ continue; }
-      if (kind === "cinfo"){ handleCinfoPhoto(shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200)); return; }   // found by its labels: no box to draw
+      if (kind === "cinfo"){   // CHARACTER INFO may be photographed with the phone sideways: turned the way the window is found
+        // (or, found nowhere, a tall picture laid on its long side), then shown with ⟲ / ⟳ and the box to fix it yourself
+        const c0 = shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200); let t = null, box = null;
+        for (const deg of [0, 180, 90, 270]){ const tt = turnCanvas(c0, deg); let f = null; try { f = photoCharInfoFind(tt); } catch(e){} if (f && f.lx){ t = tt; if (f.box && f.canvas === tt) box = f.box; break; } }
+        if (!t) t = c0.height > c0.width ? turnCanvas(c0, 90) : c0;
+        photoCrop(t, cc => { if (cc) handleCinfoPhoto(cc); }, "cinfo", {check:true, box}); return; }
       const big = Math.max(im.naturalWidth, im.naturalHeight) > 2200;
       // camera photos and big pictures: crop first; normal screenshots go straight in
       // a tooltip photo: the box starts around the blue see-through tooltip (you can still move it)
