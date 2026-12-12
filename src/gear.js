@@ -1090,7 +1090,7 @@ function statCam(kind){
     .catch(e => say("bad", "Couldn't open the camera", `${esc(e && e.name || "blocked")} — allow camera access for this site, or use "From gallery".`));
   // the part of the video under the guide box, and a margin around it (PADF of its size on each side, as far as the video
   // goes): the window doesn't have to sit exactly in the outline
-  const PADF = ci ? 0 : 0.1;
+  const PADF = ci ? 0 : 0.03;   // the window is always somewhere inside the outline (Niels): only a hair of margin
   const area = () => {
     const vr = v.getBoundingClientRect(), fr = frame.getBoundingClientRect();
     const k = Math.max(vr.width / v.videoWidth, vr.height / v.videoHeight), ox = (vr.width - v.videoWidth * k) / 2, oy = (vr.height - v.videoHeight * k) / 2;
@@ -1113,14 +1113,15 @@ function statCam(kind){
         const bm = await createImageBitmap(await Promise.race([new ImageCapture(tr).takePhoto(), new Promise((ok, no) => setTimeout(no, 4000))]));
         const va = v.videoWidth / v.videoHeight, pa = bm.width / bm.height;
         const cw = pa > va ? bm.height * va : bm.width, ch = pa > va ? bm.height : bm.width / va, cx = (bm.width - cw) / 2, cy = (bm.height - ch) / 2, k = cw / v.videoWidth;
-        const a = area(), ph = masked(shrinkCanvas(bm, cx + a.sx * k, cy + a.sy * k, a.sw * k, a.sh * k, 2400), a, k);
+        const a = area(), ph = masked(shrinkCanvas(bm, cx + a.sx * k, cy + a.sy * k, a.sw * k, a.sh * k, 3600), a, k);   // more room: the window may be well smaller than the outline
         if (detect(shrinkCanvas(turnCanvas(ph, rot), 0, 0, (rot % 180 ? ph.height : ph.width), (rot % 180 ? ph.width : ph.height), 720)).good) return ph;
       }
     } catch(e){}
     return vid;
   };
   // the window gets too few pixels from this video (the phone gave no 4K): a real camera photo has more
-  const lowRes = () => { try { return !!window.ImageCapture && area().sw < 1300; } catch(e){ return false; } };
+  let winFrac = 1;   // how much of the outline's width the window took, last time it was found
+  const lowRes = () => { try { return !!window.ImageCapture && area().sw * winFrac < 1300; } catch(e){ return false; } };
   const check = full => {
     paused = true; say("good", "📸 Got it!", "");
     const turned = turnCanvas(full, rot);
@@ -1161,12 +1162,13 @@ function statCam(kind){
       const small = grab(720); if (!small) return;
       const turned = turnCanvas(small, rot), w = detect(turned);
       target = w.good && w.cells && w.cells.length ? toView(w, small, turned.width, turned.height) : [];   // nothing found: draw nothing
-      const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.45);   // big enough to read; it doesn't have to fill the outline   // the stat window should fill its outline
+      if (w.good && w.box) winFrac = w.box.w / turned.width;
+      const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.35);   // big enough to read; it doesn't have to fill the outline, smaller is fine
       const still = w.good && !far && lastBox && Math.abs(w.box.x - lastBox.x) < turned.width * 0.08 && Math.abs(w.box.y - lastBox.y) < turned.height * 0.08 && Math.abs(w.box.w - lastBox.w) < turned.width * 0.08;
       lastBox = w.good && !far ? w.box : null; steady = still ? steady + 1 : 0;
       if (w.good || w.near || !ci) miss = 0; else if (++miss >= 2){ miss = 0; rot = [0, 90, 270, 180][([0, 90, 270, 180].indexOf(rot) + 1) % 4]; }   // nothing: maybe the phone is sideways / upside down (CHARACTER INFO only: the stat window is always read upright)
       if (w.good && !far) say("good", steady ? "Hold still…" : "Found it — hold still", rot ? `Your phone is ${rot === 180 ? "upside down" : "sideways"} — that's fine, I turn the picture.` : "");
-      else if (far) say("bad", "Come closer", ci ? "Let the window fill most of the box." : "Line the window up with the outline.");
+      else if (far) say("bad", "Come closer", ci ? "Let the window fill most of the box." : "The window may be smaller than the outline — just not this small.");
       else if (w.near) say("bad", "Keep the whole window inside the box", "Part of it is outside the box.");
       else say("", `Point at your ${WN} window`, ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory");
       if (steady >= 1){ try { navigator.vibrate && navigator.vibrate(40); } catch(e){} paused = true;
@@ -1223,6 +1225,7 @@ function statCam(kind){
       const turned = turnCanvas(full, rot); let w = null; try { w = detect(turned); } catch(e){}
       try { target = w && w.good && w.cells && w.cells.length ? toView(w, full, turned.width, turned.height) : []; } catch(e){}
       // window out of view (you moved away): wait for it, the live picture shows where it is
+      if (w && w.good && w.box) winFrac = w.box.w / turned.width;
       if (!w || !w.good){ say("bad", "Point at the window again", `${shots.length} of ${N} photos`); await new Promise(ok => setTimeout(ok, 250)); continue; }
       tries++;
       const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
