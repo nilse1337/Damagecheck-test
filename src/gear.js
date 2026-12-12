@@ -1296,7 +1296,14 @@ function statCam(kind){
     const logged = async (pic, opt) => { window.__tessLog = []; let pv = null; try { pv = await photoStat(pic, opt); } catch(e){} const log = window.__tessLog || []; window.__tessLog = null; return {pv, log}; };
     const readPic = pic => { queue = queue.then(async () => { if (closed) return; const {pv, log} = await logged(pic, {fast:true});
       if (pv){ pics.push({pv, pic, log, n:Object.keys(pv.values).length, id:pics.length + 1}); count(pv, pics.length); }
-      if (!stream && !closed) say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, status()); }); };
+      if (!stream && !closed) prog(15 * pics.length, 15 * Math.min(N, pics.length + 1), status()); }); };
+    // after the photos: one percentage for all the reading (Niels: instead of "photo 1, 2, 3"). Each step has its share
+    // (3 photos 15% each, the careful check 25%, the name 2 × 15%); within a step it creeps on so it never stands still
+    let pDone = 0, pNext = 0, pShown = 0, pSub = "", pT = 0;
+    const pShow = () => { if (closed){ clearInterval(pT); return; } const goal = pDone + (pNext - pDone) * 0.9; pShown = Math.max(pShown, pShown + (goal - pShown) * 0.12);
+      say("good", `Reading… ${Math.min(100, Math.round(pShown))}%`, pSub); };
+    const prog = (done, next, sub) => { pDone = Math.max(pDone, done); pNext = Math.max(pDone, next); if (sub !== undefined) pSub = sub; pShown = Math.max(pShown, pDone);
+      if (!pT) pT = setInterval(pShow, 120); pShow(); };
     lit(0);
     while (stream && shots.length < N && tries < 14){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
@@ -1320,12 +1327,12 @@ function statCam(kind){
     // 2) camera off: only the reading is left, the card with the fields shows up now
     const vidInfo = {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
     camOff(); ov.classList.add("camoff"); frame.appendChild(card); frame.classList.add("reading");
-    say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, "You can put your phone down.");
+    prog(15 * pics.length, 15 * Math.min(N, pics.length + 1), "You can put your phone down.");
     await queue; if (closed) return;
     // 3) what didn't agree yet: the clearest photo read once more, the careful (slower) way; it votes like a photo
     const need = keys.filter(k => k !== "job");
     if (need.some(k => k !== "name" && !sure[k]) && pics.length){
-      say("good", "Checking the last values…", status());
+      prog(45, 70, "Checking the last values…");
       const best = pics.slice().sort((a, b) => b.n - a.n)[0]; const {pv, log} = await logged(best.pic);
       if (pv && !closed){ count(pv, best.id); best.log = (best.log || []).concat(log); best.careful = {values:pv.values, name:pv.name, job:pv.job}; }
     }
@@ -1333,10 +1340,11 @@ function statCam(kind){
     // 4) the name matters most: read it again the careful way (more ways of cutting and sharpening) on the two sharpest
     //    photos, and vote over every read of every photo. It takes a moment longer, that's fine
     if (pics.length){
-      say("good", "Reading your name…", status());
+      prog(70, 85, "Reading your name…"); let nr = 0;
       for (const q of pics.slice().sort((a, b) => (shots[b.id - 1] || {sh:0}).sh - (shots[a.id - 1] || {sh:0}).sh).slice(0, 2)){
         if (closed) return; const {pv, log} = await logged(q.pic, {only:"name"});
         if (pv){ if (pv.name && pv.name.length >= 3) nameReads.push(pv.name); ((pv.txt && pv.txt.nameReads) || []).forEach(r => r.length >= 3 && nameRaw.push(r)); q.log = (q.log || []).concat(log); }
+        nr++; prog(70 + 15 * nr, 70 + 15 * Math.min(2, nr + 1));
       }
     }
     if (closed) return;
@@ -1361,7 +1369,7 @@ function statCam(kind){
     { const mb = pics.map(q => q.pv.values.magicBuff).filter(x => x > 0); if (mb.length) out.values.magicBuff = mb.sort((a, b) => mb.filter(x => x === b).length - mb.filter(x => x === a).length)[0]; }
     const best = pics.sort((a, b) => b.n - a.n)[0];
     if (best){ out.canvas = best.pv.canvas || best.pic; out.ang = best.pv.ang; }
-    const ns = nSure();
+    const ns = nSure(); clearInterval(pT); pT = 0; if (pDone) say("good", "Reading… 100%", "");
     say(ns >= 4 ? "good" : "bad", ns >= 4 ? `✓ ${ns} of ${keys.length} values sure` : "Couldn't read the window", ns >= 4 && ns < keys.length ? "Fill in the rest in the next step." : "");
     await new Promise(ok => setTimeout(ok, 700)); if (closed) return;
     if (ns < 4){ stop(); statCam(kind); toast("Couldn't read the window — come a bit closer and hold still"); return; }
