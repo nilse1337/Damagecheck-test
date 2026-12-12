@@ -283,6 +283,7 @@ function noobGear(){
   if (ws.length){ const w = ws[Math.floor(Math.random() * ws.length)]; g.weapon = {sub:w.sub, st:{}, slots:0, name:w.name}; }
   return g;
 }
+const EQ_POPPED = {};   // slot → the picture that already popped in
 function equipWindow(demo, extra){
   const sel = demo ? null : S.gearSel, GR = demo || (extra ? Object.assign({}, extra, S.gear) : S.gear);
   const cells = EQUIP_LAYOUT.map(([slot, col, row, label]) => {
@@ -292,7 +293,9 @@ function equipWindow(demo, extra){
     const im = demo ? null : IMGS[key];
     const inner = g ? (g.pic ? `<img src="${g.pic}" alt="">` : im && im.icon ? `<img src="${im.icon}" alt="">` : itemIconId(g.name) ? iconImg(itemIconId(g.name), SLOT_ICON[key], "eqico") : `<span class="eqemo">${SLOT_ICON[key]}</span>`) : blocked ? "" : `<span class="eqlbl">${label}</span>`;
     const tip = g && g.pic ? `${g.name || label} — seen in your equipment window, hover it in game for its stats` : demo ? (g ? `Example: ${g.name}` : label) : g ? `${SUBTYPES[g.sub]}: ${statLine(g.st)}${g.slots ? ' · ' + g.slots + ' slots left' : ''}` : blocked ? "Covered by your overall" : `Empty — paste a ${label.toLowerCase()} tooltip or click to fill in`;
-    return `<div class="eqcell ${g ? 'has' : ''} ${g && g.pic ? 'seenc' : ''} ${blocked ? 'blocked' : ''} ${sel === key ? 'sel' : ''}" style="grid-column:${col};grid-row:${row}" data-gsel="${key}" data-gslot="${key}" title="${esc(tip)}">${inner}${g && g.slots ? `<span class="eqslots">${g.slots}</span>` : ''}${blocked ? '<span class="eqlbl">BOTTOM</span>' : ''}</div>`;
+    // the pop-in only the first time this picture shows in this slot (Niels: every redraw played it again, as if all were added again)
+    const seenNew = g && g.pic && !demo && EQ_POPPED[key] !== g.pic.length + "|" + (g.name || ""); if (seenNew) EQ_POPPED[key] = g.pic.length + "|" + (g.name || "");
+    return `<div class="eqcell ${g ? 'has' : ''} ${g && g.pic ? (seenNew || demo ? 'seenc' : 'seenc seenq') : ''} ${blocked ? 'blocked' : ''} ${sel === key ? 'sel' : ''}" style="grid-column:${col};grid-row:${row}" data-gsel="${key}" data-gslot="${key}" title="${esc(tip)}">${inner}${g && g.slots ? `<span class="eqslots">${g.slots}</span>` : ''}${blocked ? '<span class="eqlbl">BOTTOM</span>' : ''}</div>`;
   }).join("");
   return `<div class="eqwin"><div class="eqtitle">EQUIPMENT INVENTORY</div>
     <div class="eqbody">
