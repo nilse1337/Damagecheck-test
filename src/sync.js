@@ -174,7 +174,9 @@ let REMOTE = null; try { const r = JSON.parse(localStorage.getItem(REMOTE_KEY) |
   if (m){ REMOTE = {code:m[1], t:Date.now()}; try { localStorage.setItem(REMOTE_KEY, JSON.stringify(REMOTE)); localStorage.removeItem("mf_scan_v1"); } catch(e){}
     history.replaceState(null, "", location.pathname + location.search);
     try { const {topic} = await remoteKeys(REMOTE.code); fetch(RELAY + topic, {method:"POST", body:"hello"}).catch(() => {}); } catch(e){}
-    setTimeout(() => { const w = $("welcomeModal"); if (w) w.classList.remove("open"); const b = $("btnNewScan"); if (b) b.click(); remoteBanner(); }, 700);
+    setTimeout(() => { const w = $("welcomeModal"); if (w) w.classList.remove("open"); const b = $("btnNewScan"); if (b) b.click(); remoteBanner();
+      // straight to the live camera on the stat window (no scan menu first); the menu stays behind it as the fallback
+      let n = 0; const cam = () => { const c = document.querySelector('[data-statcam="stat"]'); if (c) c.click(); else if (++n < 10) setTimeout(cam, 200); }; setTimeout(cam, 250); }, 700);
   } else if (REMOTE) setTimeout(remoteBanner, 700);
 })();
 function remoteBanner(){
