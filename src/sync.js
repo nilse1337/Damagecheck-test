@@ -205,7 +205,7 @@ document.addEventListener("click", ev => {
 }, true);
 async function remoteSend(tries){
   if (!REMOTE) return;
-  const box = $("syncBody"); $("syncModal").classList.add("open"); { const t = $("syncTitle"); if (t) t.textContent = "🖥 To your computer"; } box.innerHTML = `<p class="note">📤 Sending to your computer…</p>`;
+  const box = $("syncBody"); $("syncModal").classList.add("open"); { const t = $("syncTitle"); if (t) t.textContent = "🖥 To your computer"; } box.innerHTML = `<p><b>✓ Scanning done</b></p><p class="note">Account is updating…</p>`;
   try {
     // logged in with Discord: the phone saves to your account first, the computer then loads it from there (the message
     // below only says "done"; its copy of the character is the fallback for a computer that isn't logged in)
@@ -217,7 +217,7 @@ async function remoteSend(tries){
     if (S.charPic){ const room = Math.floor((3990 - body.length) / 1.4); if (room > 500){ try { const pic = await tinyPic(S.charPic, room); const b2 = await remoteSeal(REMOTE.code, Object.assign({}, base, {pic})); if (b2.length <= 4000) body = b2; } catch(e){} } }
     const r = await fetch(RELAY + topic, {method:"POST", body});
     if (!r.ok) throw new Error("relay " + r.status);
-    box.innerHTML = `<p><b>✓ Sent to your computer</b></p><p class="note">Your computer loads it by itself. You can close this page now.</p><div class="syncact"><button class="btn" data-close="syncModal">OK</button></div>`;
+    box.innerHTML = `<p><b>✓ Scanning done</b></p><p class="note">Account updated. You can close this page now.</p><div class="syncact"><button class="btn" data-close="syncModal">OK</button></div>`;
     REMOTE = null; try { localStorage.removeItem(REMOTE_KEY); } catch(e){} const b = document.querySelector(".rembanner"); if (b) b.remove();
   } catch(e){
     box.innerHTML = `<p><b>Couldn't send it yet</b></p><p class="note">${esc(e && e.message || "no connection")}. Check your internet and try again.</p><div class="syncact"><button class="btn primary" id="remRetry">↻ Try again</button><button class="btn" data-close="syncModal">Later</button></div>`;
