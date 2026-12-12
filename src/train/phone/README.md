@@ -12,3 +12,8 @@ made from glyphs of those photos with random values.
 5. `mk.sh out/p_checkpoint` → int model without the big word list (1.5 MB); `python3 evalcells.py td1 mscwp test`.
 
 12 Dec 2026: test cells exact 61.4% (mscw) → 69.1% (mscwp); camera photos 3/3 perfect (were 22, 23, 22 of 23).
+
+Names are not read with mscwp: it only ever saw Tijgertje123's cells and turns other names' letters into digits
+("Thranduil" → "1hr304uyil", 2 of 12 photos right). The site reads the name with mscw (`model:"mscw"` in tessText, a second
+worker in paddle.js): 10 of 12 right, phone eval names 13 → 22/26, values unchanged. A retrain should add cells of other
+characters (the debug reports, e.g. Thranduil in 05-31…05-38) and needs tessdata_best eng.traineddata as the start.
