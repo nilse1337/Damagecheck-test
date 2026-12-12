@@ -274,7 +274,8 @@ function jobFromText(t){   // "MAGICIAN / WIZARD-FIRE/POISON" → fpwizard
   }
   // only the class line (1st job / beginner)
   const cl = {BEGINNER:"beginner", WARRIOR:"warrior", MAGICIAN:"magician", BOWMAN:"bowman", THIEF:"thief"};
-  if (lines.length === 1) for (const [w, k] of Object.entries(cl)) if (simil(norm(lines[0]), w) >= 0.75) return k;
+  // (a beginner's window shows BEGINNER twice; a 1st job shows its class on both lines too)
+  for (const [w, k] of Object.entries(cl)) if (lines.every(ln => simil(norm(ln), w) >= 0.75)) return k;
   return null;
 }
 async function tessStat(c, res){
@@ -362,7 +363,7 @@ function photoCells(c0){
     const r = d[i], g = d[i + 1], b = d[i + 2];
     if (r > 150 && r - g > 70 && r - b > 40) cls[p] = 1;
     else if (g > 130 && r - b > 40 && g - b > 35 && Math.abs(r - g) < 45) cls[p] = 2;
-    else if (b > r + 12 && b > g && r < 175 && b - r < 90) cls[p] = 3;
+    else if (b > r + 12 && b > g && r < 175 && b - r < 105) cls[p] = 3;   // a clean screenshot's label is (90,136,182): b - r = 92
   }
   const minW = Math.max(16, W * 0.025), out = [];
   for (const k of [1, 2, 3]){
