@@ -1029,8 +1029,10 @@ const CAM_SHAPES = {
   stat:{w:736, h:562, out:[[368, 0, 368, 113], [368, 556, 368, 6]], svg:`<path class="cfdim" d="M368 0H736V113H368ZM368 556H736V562H368Z"/>
     <path class="cfol" d="M10 0H358Q368 0 368 10V113H726Q736 113 736 123V546Q736 556 726 556H368V552Q368 562 358 562H10Q0 562 0 552V10Q0 0 10 0Z"/>
     <g class="cfcol"><rect x="16" y="65" width="95" height="266" fill="#d94c8a"/><rect x="16" y="349" width="95" height="138" fill="#b8c440"/><rect x="388" y="137" width="120" height="360" fill="#5a88b6"/></g>`},
-  gear:{w:300, h:390, svg:`<path class="cfol" d="M10 0H290Q300 0 300 10V380Q300 390 290 390H10Q0 390 0 380V10Q0 0 10 0Z"/>
-    <g class="cfcol"><rect x="70" y="14" width="160" height="16" fill="#f59e0b"/><rect x="16" y="64" width="72" height="72" fill="#fff"/><rect x="104" y="70" width="170" height="60" fill="#fff"/><rect x="16" y="160" width="250" height="200" fill="#fff"/></g>`}
+  // an item tooltip as in game (235 px wide): name, picture + REQ lines, the job bar, then one 16 px line per stat. The solid
+  // part fits 6 stat lines; items with more lines (or a description) run into the dashed part, which is read too
+  gear:{w:235, h:300, svg:`<path class="cfol" d="M0 236V8Q0 0 8 0H227Q235 0 235 8V236"/><path class="cfol cfext" d="M0 236V292Q0 300 8 300H227Q235 300 235 292V236"/>
+    <g class="cfcol"><rect x="40" y="4" width="155" height="13" fill="#f59e0b"/><rect x="8" y="24" width="70" height="70" fill="#fff"/><rect x="118" y="26" width="105" height="80" fill="#fff"/><rect x="6" y="110" width="223" height="14" fill="#f59e0b"/><rect x="10" y="132" width="60" height="8" fill="#fff"/><rect x="10" y="148" width="95" height="8" fill="#fff"/><rect x="10" y="164" width="140" height="8" fill="#fff"/><rect x="10" y="180" width="120" height="8" fill="#fff"/><rect x="10" y="196" width="110" height="8" fill="#fff"/><rect x="10" y="212" width="170" height="8" fill="#fff"/><rect x="10" y="228" width="130" height="8" class="ext" fill="#fff"/><rect x="10" y="244" width="100" height="8" class="ext" fill="#fff"/><rect x="10" y="260" width="150" height="8" class="ext" fill="#fff"/><rect x="10" y="276" width="90" height="8" class="ext" fill="#fff"/></g>`}
 };
 /* the camera picture under the box: paint what lies outside the window's shape (the game behind it, sky that looks like a
    blue label) a flat grey, so only the window itself is looked at */
@@ -1394,7 +1396,7 @@ function gearCam(resume){
     <div class="gctop"><button type="button" class="btn small" data-gc="close" aria-label="Close">✕</button>
       <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
-    <div class="gchint">Hover an item in game and hold the phone still — it's added by itself.</div>
+    <div class="gchint">Hover an item in game and hold the phone still — it's added by itself. Long tooltips reach into the dashed part.</div>
     <div class="gcstrip"></div>
     <div class="gcbot"><button type="button" class="btn go" data-gc="check">Continue</button></div>
     <div class="gcrev" hidden></div>`;
@@ -1438,7 +1440,9 @@ function gearCam(resume){
     return shrinkCanvas(v, sx, sy, sw, sh, 1400);
   };
   const thumb = (c, cls) => { const d = document.createElement("div"); d.className = "gcth " + (cls || ""); const t = document.createElement("canvas"); t.width = 72; t.height = Math.round(72 * c.height / c.width); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height); d.appendChild(t);
-    d.insertAdjacentHTML("beforeend", `<small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`); strip.prepend(d); return d; };
+    d.insertAdjacentHTML("beforeend", `<small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`); strip.prepend(d);
+    if (!touching() && strip.scrollLeft > 4) strip.scrollTo({left:0, behavior:"smooth"});   // the newest item comes in on the left: keep it in view
+    return d; };
   // read one picture → a candidate item, WITHOUT touching your saved gear
   const read = async c => {
     let tv = null; try { if (TESS.state !== "ready") await tessStart(); tv = await photoTip(c); } catch(e){}
@@ -1500,8 +1504,8 @@ function gearCam(resume){
     if (clear && !wasClear){ try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 500); }
   }
   async function tick(){
+    if (!paused && !touching()) dropPending();   // also while a read is still busy
     if (busy || paused || !stream || touching()) return;
-    dropPending();
     busy = true; try { const c = queue.length ? queue.shift() : grab(); if (c) await work(c, !!c.__manual); } finally { busy = false; }
   }
   // the check at the end: every item with its stats, editable right here, then they go into your equipment
