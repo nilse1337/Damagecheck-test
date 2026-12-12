@@ -470,6 +470,8 @@ function photoCells(c0){
 const STAT_TPL = (() => { const P = [65, 101, 158, 194, 230, 265, 301].map((y, i) => [16, y, 111, i === 1 ? y + 51 : y + 30]);
   const K = [349, 385, 421, 457].map(y => [16, y, 111, y + 30]), B = Array.from({length:10}, (_, i) => [388, 135 + 36 * i, 509, 165 + 36 * i]);
   return {pink:P, kh:K, blue:B}; })();
+// the outline of the stat window with its DETAIL panel, in the same units (the camera guide's shape)
+const STAT_SHAPE = [[0, 0], [368, 0], [368, 113], [736, 113], [736, 556], [0, 556]];
 function statTemplateFit(L){
   // the rows (top and bottom of every label) are found reliably; the labels' left and right ends less so. So: the height
   // scale and place from the rows, a column whose rows don't fit the rest is left out (a slipped or wrong column); the
@@ -494,10 +496,14 @@ function statTemplateFit(L){
   // the layout's boxes: what the camera's debug view draws. For reading, a column that was found well keeps its own boxes
   // (a photo at a slight angle isn't perfectly even, and the reader is tuned on those); a column that was off or missing
   // takes the layout's boxes
-  const tb = {}; for (const [g, , kk] of [["pink", 7, 1], ["kh", 4, 2], ["blue", 10, 3]])
-    tb[g] = STAT_TPL[g].map(t => ({k:kk, x0:Math.round(kx * t[0] + tx), y0:Math.round(fy.k * t[1] + fy.t), x1:Math.round(kx * t[2] + tx), y1:Math.round(fy.k * t[3] + fy.t)}));
-  L.tplBoxes = tb;
-  for (const g of ["pink", "kh", "blue"]) if (!good.has(g)) L[g] = tb[g];
+  const box = (t, kk, sx, ox) => ({k:kk, x0:Math.round(sx * t[0] + ox), y0:Math.round(fy.k * t[1] + fy.t), x1:Math.round(sx * t[2] + ox), y1:Math.round(fy.k * t[3] + fy.t)});
+  const groups = [["pink", 1], ["kh", 2], ["blue", 3]];
+  for (const [g, kk] of groups) if (!good.has(g)) L[g] = STAT_TPL[g].map(t => box(t, kk, kx, tx));
+  // what's drawn: the window's exact proportions, one scale for width and height, placed on the labels' right ends
+  const ex = []; if (left !== null) ex.push(left - fy.k * 111); if (right !== null) ex.push(right - fy.k * 509);
+  const ux = ex.reduce((a, b) => a + b, 0) / ex.length, tb = {};
+  for (const [g, kk] of groups) tb[g] = STAT_TPL[g].map(t => box(t, kk, fy.k, ux));
+  L.tplBoxes = tb; L.tplShape = STAT_SHAPE.map(([x, y]) => [fy.k * x + ux, fy.k * y + fy.t]);
   L.tpl = {kx, ky:fy.k, tx, ty:fy.t};
 }
 /* the stat window's outline on the (straightened) photo, from the label columns: a little margin around the labels,
@@ -518,10 +524,11 @@ function photoWindow(c){
   // for the camera's debug view: the value field right of every label (kind 4) and the window's outline, also while
   // only part of the window is found
   // (drawn from the fixed layout when it could be fitted: the window's real shape, only bigger or smaller)
-  const T = L.tplBoxes ? Object.assign({}, L, L.tplBoxes) : L;
+  // nothing is drawn until the layout fits: loose boxes from half a window only confuse
+  const T = L.tplBoxes ? Object.assign({}, L, L.tplBoxes) : {pink:[], kh:[], blue:[]};
   const lab = [...T.pink, ...T.kh, ...T.blue], vals = lab.map(b => { const w = b.x1 - b.x0; return [4, b.x1 + 2, b.y0, b.x1 + 2 + w * (b.k === 3 ? 1.65 : 2.5), b.y1]; });
-  const ol = L.tplBoxes ? photoBox(T) : box || (lab.length >= 6 ? photoBox(L) : null);
-  return {good:good && !edge, near:good, edge, canvas:cv, box, ol, ang:L.ang, cells:[...lab.map(b => [b.k, b.x0, b.y0, b.x1, b.y1]), ...vals]};
+  const ol = L.tplBoxes ? photoBox(T) : box;
+  return {good:good && !edge, near:good, edge, canvas:cv, box, ol, shape:L.tplShape || null, ang:L.ang, cells:[...lab.map(b => [b.k, b.x0, b.y0, b.x1, b.y1]), ...vals]};
 }
 /* several reads of one name → one answer: the most common length, then per position the most common letter */
 function voteName(reads){

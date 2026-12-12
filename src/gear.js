@@ -1070,7 +1070,7 @@ function statCam(kind){
     <div class="gcframe"><canvas class="gcdbg"></canvas></div>
     <div class="gctop"><button type="button" class="btn small" data-sc="close" aria-label="Close">✕</button></div>
     <div class="gcguide"><b>Point at your ${WN} window</b><small>${ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory"}</small></div>
-    <div class="gchint">Line the window up once and hold still — 3 photos are taken by themselves.</div>`;
+    ${ci ? `<div class="gchint">Hold your phone steady — the photo is taken by itself.</div>` : ""}`;
   document.body.appendChild(ov);
   const v = ov.querySelector("video"), frame = ov.querySelector(".gcframe"), guide = ov.querySelector(".gcguide"), dbg = ov.querySelector(".gcdbg");
   const unshape = camShape(frame, ci ? "" : "stat");
@@ -1135,9 +1135,9 @@ function statCam(kind){
     raf = requestAnimationFrame(draw);
     const fr = frame.getBoundingClientRect(); if (dbg.width !== Math.round(fr.width)) { dbg.width = Math.round(fr.width); dbg.height = Math.round(fr.height); }
     const x = dbg.getContext("2d"); x.clearRect(0, 0, dbg.width, dbg.height);
-    if (shown.length !== target.length) shown = target.map(t => t.map(p => p.slice ? p.slice() : p));
-    shown.forEach((q, i) => { const t = target[i]; for (let j = 1; j < 5; j++){ q[j][0] += (t[j][0] - q[j][0]) * 0.25; q[j][1] += (t[j][1] - q[j][1]) * 0.25; }
-      x.strokeStyle = q[0] === 9 ? "rgba(255,255,255,.95)" : q[0] === 4 ? "rgba(255,255,255,.75)" : q[0] === 1 ? "rgba(255,105,180,.55)" : q[0] === 2 ? "rgba(220,210,90,.55)" : "rgba(90,170,255,.55)"; x.lineWidth = q[0] === 9 ? 4 : 1.5; if (q[0] === 9) x.setLineDash([10, 6]); else x.setLineDash([]); x.beginPath(); x.moveTo(q[1][0], q[1][1]); for (let j = 2; j < 5; j++) x.lineTo(q[j][0], q[j][1]); x.closePath(); x.stroke(); });
+    if (shown.length !== target.length || shown.some((q, i) => q.length !== target[i].length)) shown = target.map(t => t.map(p => p.slice ? p.slice() : p));
+    shown.forEach((q, i) => { const t = target[i]; if (!t || t.length !== q.length) return; for (let j = 1; j < q.length; j++){ q[j][0] += (t[j][0] - q[j][0]) * 0.25; q[j][1] += (t[j][1] - q[j][1]) * 0.25; }
+      x.strokeStyle = q[0] === 9 ? "rgba(255,255,255,.95)" : q[0] === 4 ? "rgba(255,255,255,.75)" : q[0] === 1 ? "rgba(255,105,180,.55)" : q[0] === 2 ? "rgba(220,210,90,.55)" : "rgba(90,170,255,.55)"; x.lineWidth = q[0] === 9 ? 4 : 1.5; if (q[0] === 9) x.setLineDash([10, 6]); else x.setLineDash([]); x.beginPath(); x.moveTo(q[1][0], q[1][1]); for (let j = 2; j < q.length; j++) x.lineTo(q[j][0], q[j][1]); x.closePath(); x.stroke(); });
   };
   raf = requestAnimationFrame(draw);
   // label boxes (on the straightened, quarter-turned picture) back onto the camera view
@@ -1147,7 +1147,8 @@ function statCam(kind){
     const back = (px, py) => { let X = px - cr.width / 2, Y = py - cr.height / 2; let x1 = X * cs - Y * sn + turnedW / 2, y1 = X * sn + Y * cs + turnedH / 2;   // undo the straightening
       X = x1 - turnedW / 2; Y = y1 - turnedH / 2; return [(X * cr2 - Y * sr2 + small.width / 2 - pd[0]) * k, (X * sr2 + Y * cr2 + small.height / 2 - pd[1]) * k]; };   // undo the quarter turn
     const cells = (w.cells || []).map(([kk, x0, y0, x1, y1]) => [kk, back(x0, y0), back(x1, y0), back(x1, y1), back(x0, y1)]);
-    if (w.box || w.ol){ const b = w.ol || w.box; cells.unshift([9, back(b.x, b.y), back(b.x + b.w, b.y), back(b.x + b.w, b.y + b.h), back(b.x, b.y + b.h)]); }   // the window's outline
+    if (w.shape) cells.unshift([9, ...w.shape.map(([px, py]) => back(px, py))]);   // the window's outline, in its own shape
+    else if (w.box || w.ol){ const b = w.ol || w.box; cells.unshift([9, back(b.x, b.y), back(b.x + b.w, b.y), back(b.x + b.w, b.y + b.h), back(b.x, b.y + b.h)]); }   // the window's outline
     return cells;
   };
   async function tick(){
