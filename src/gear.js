@@ -1162,9 +1162,18 @@ function statCam(kind){
       }, ci ? "cinfo" : "stat", {check:true, box}), 200);
   };
   // debug lines: the labels it sees, drawn over the camera and eased from place to place so they don't jump around
-  let shown = [], target = [], lost = 0;
-  // the lines stay up through a frame or two where the window isn't found (they'd blink otherwise); a fitted template counts
-  const aim = (w, src, tw, th) => { if (w && (w.good || w.shape) && w.cells && w.cells.length){ target = toView(w, src, tw, th); lost = 0; } else if (++lost > 3) target = []; };
+  let shown = [], target = [], lost = 0, aimGood = false;
+  // the lines stay up through a frame or two where the window isn't found (they'd blink otherwise); a fitted template counts.
+  // Once the window is found (green) they stick: a new find only moves them when the window really moved, so a steady
+  // phone gives steady lines — and they're green exactly when the window counts as found (the photos are taken then)
+  const aim = (w, src, tw, th) => {
+    if (w && w.good && aimGood && target.length && (w.held || !w.cells || !w.cells.length)){ lost = 0; return; }   // the same view as the last find: keep it
+    if (w && (w.good || w.shape) && w.cells && w.cells.length){
+      const nt = toView(w, src, tw, th), fr = frame.getBoundingClientRect();
+      const moved = !aimGood || !w.good || !target.length || target[0][0] !== 9 || nt[0][0] !== 9 || nt[0].length !== target[0].length
+        || nt[0].slice(1).some((p, i) => Math.hypot(p[0] - target[0][i + 1][0], p[1] - target[0][i + 1][1]) > fr.width * 0.035);
+      if (moved) target = nt; aimGood = !!w.good; lost = 0;
+    } else if (++lost > 3){ target = []; aimGood = false; } else aimGood = false; };
   const lit = n => ov.querySelectorAll(".gcnum i").forEach((el, i) => el.classList.toggle("on", i < n));
   const draw = () => {
     raf = requestAnimationFrame(draw);
@@ -1172,7 +1181,9 @@ function statCam(kind){
     const x = dbg.getContext("2d"); x.clearRect(0, 0, dbg.width, dbg.height);
     if (shown.length !== target.length || shown.some((q, i) => q.length !== target[i].length)) shown = target.map(t => t.map(p => p.slice ? p.slice() : p));
     shown.forEach((q, i) => { const t = target[i]; if (!t || t.length !== q.length) return; for (let j = 1; j < q.length; j++){ q[j][0] += (t[j][0] - q[j][0]) * 0.25; q[j][1] += (t[j][1] - q[j][1]) * 0.25; }
-      x.strokeStyle = q[0] === 9 ? "rgba(255,255,255,.95)" : q[0] === 4 ? "rgba(255,255,255,.75)" : q[0] === 1 ? "rgba(255,105,180,.55)" : q[0] === 2 ? "rgba(220,210,90,.55)" : "rgba(90,170,255,.55)"; x.lineWidth = q[0] === 9 ? 4 : 1.5; if (q[0] === 9) x.setLineDash([10, 6]); else x.setLineDash([]); x.beginPath(); x.moveTo(q[1][0], q[1][1]); for (let j = 2; j < q.length; j++) x.lineTo(q[j][0], q[j][1]); x.closePath(); x.stroke(); });
+      x.strokeStyle = aimGood ? (q[0] === 9 ? "rgba(34,197,94,.98)" : "rgba(34,197,94,.6)")   // found: all green
+        : q[0] === 9 ? "rgba(255,255,255,.8)" : q[0] === 4 ? "rgba(255,255,255,.55)" : q[0] === 1 ? "rgba(255,105,180,.4)" : q[0] === 2 ? "rgba(220,210,90,.4)" : "rgba(90,170,255,.4)";
+      x.lineWidth = q[0] === 9 ? 4 : 1.5; if (q[0] === 9 && !aimGood) x.setLineDash([10, 6]); else x.setLineDash([]); x.beginPath(); x.moveTo(q[1][0], q[1][1]); for (let j = 2; j < q.length; j++) x.lineTo(q[j][0], q[j][1]); x.closePath(); x.stroke(); });
   };
   raf = requestAnimationFrame(draw);
   // label boxes (on the straightened, quarter-turned picture) back onto the camera view
@@ -1204,12 +1215,12 @@ function statCam(kind){
     if (busy || paused || !stream) return; busy = true;
     try {
       const small = grab(720); if (!small) return;
-      const turned = turnCanvas(small, rot), w = held(detect(turned), turned);
+      const turned = turnCanvas(small, rot), real = detect(turned), w = held(real, turned);
       aim(w, small, turned.width, turned.height);
       if (w.good && w.box) winFrac = w.box.w / turned.width;
       const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.35);   // big enough to read; it doesn't have to fill the outline, smaller is fine
-      const still = w.good && !far && lastBox && Math.abs(w.box.x - lastBox.x) < turned.width * 0.08 && Math.abs(w.box.y - lastBox.y) < turned.height * 0.08 && Math.abs(w.box.w - lastBox.w) < turned.width * 0.08;
-      lastBox = w.good && !far ? w.box : null; steady = still ? steady + 1 : 0;
+      const still = real.good && w.good && !far && lastBox && Math.abs(w.box.x - lastBox.x) < turned.width * 0.08 && Math.abs(w.box.y - lastBox.y) < turned.height * 0.08 && Math.abs(w.box.w - lastBox.w) < turned.width * 0.08;
+      lastBox = real.good && !far ? w.box : (w.good && !far ? lastBox : null); steady = still ? steady + 1 : w.held ? steady : 0;   // the photos start only after two frames that found it themselves
       if (w.good || w.near || !ci) miss = 0; else if (++miss >= 2){ miss = 0; rot = [0, 90, 270, 180][([0, 90, 270, 180].indexOf(rot) + 1) % 4]; }   // nothing: maybe the phone is sideways / upside down (CHARACTER INFO only: the stat window is always read upright)
       if (w.good && !far) say("good", steady ? "Hold still…" : "Found it — hold still", rot ? `Your phone is ${rot === 180 ? "upside down" : "sideways"} — that's fine, I turn the picture.` : "");
       else if (far) say("bad", "Come closer", ci ? "Let the window fill most of the box." : "The window may be smaller than the outline — just not this small.");
@@ -1263,7 +1274,7 @@ function statCam(kind){
     const readPic = pic => { queue = queue.then(async () => { if (closed) return; const {pv, log} = await logged(pic, {fast:true});
       if (pv){ pics.push({pv, pic, log, n:Object.keys(pv.values).length, id:pics.length + 1}); count(pv, pics.length); }
       if (!stream && !closed) say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, status()); }); };
-    say("good", "📸 Hold still", ""); lit(0);
+    lit(0);
     while (stream && shots.length < N && tries < 14){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
       // stays live the whole time, so you can see what the camera sees if you moved away
@@ -1273,7 +1284,7 @@ function statCam(kind){
       // window out of view (you moved away): wait for it, the live picture shows where it is
       if (w && w.good && w.box) winFrac = w.box.w / turned.width;
       if (!w || !w.good){ say("bad", "Point at the window again", ""); await new Promise(ok => setTimeout(ok, 250)); continue; }
-      tries++;
+      say("good", "📸 Hold still", ""); tries++;
       const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
       const pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
       if (shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", ""); continue; }   // much softer than the best one: again
