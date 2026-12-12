@@ -762,6 +762,9 @@ function liveTick(){
         if (L.filter(x => x === sig).length >= 2 || L.length >= 6){
           LIVE.statOk = statShow(got.res, got.c, got.sc, dj); LIVE.mode = "idle"; LIVE.sreads = []; IMPW.step = "check"; renderLive();
           statDoubleCheck(got, dj);
+          // test site: the 🐞 button for the PC scan too (the stat window it read + the whole shared screen, smaller)
+          try { const pics = [{pic:got.c, values:v, job:got.res.job}]; if (W > 0) pics.push({pic:shrinkCanvas(f, 0, 0, W, H, 1600), values:{}});
+            window.__scanDebug = {source:"screen", session:scanSession(true), pixelReader:v, video:[W, H], photos:pics}; scanDebugBtn(); } catch(e){}
         }
       }
       LIVE.busy = false; return;
@@ -783,9 +786,11 @@ function liveTick(){
     const sig = Array.from(sx.getImageData(0, 0, 24, 24).data.filter((_, i) => i % 4 === 1), v => v >> 5).join("");
     if (sig === LIVE.last){ LIVE.busy = false; return; }
     LIVE.last = sig;
-    readTipCanvas(trimTip(c), null, r => {
+    const tc = trimTip(c);
+    readTipCanvas(tc, null, r => {
       LIVE.busy = false;
       if (!r.ok) return;
+      if (r.slot) (LIVE.tipShot = LIVE.tipShot || {})[r.slot] = tc;   // the tooltip it read, for 🐞 on the test site
       if (r.slot && S.gear[r.slot]){   // several reads of the same item: keep the stats read most often
         const g = S.gear[r.slot], k = r.slot + "|" + g.sub, now = Date.now();   // not the name: a changing guess must not reset the count
         const h = (LIVE.hist = LIVE.hist || {})[r.slot];
@@ -2119,7 +2124,8 @@ function renderImp(){
     const itemRow = k => { const g = S.gear[k];
       const alts = (g.alts || []).filter(n => n !== g.name);
       return `<div><b>${esc(SLOTS.find(x => x[0] === k)[1])}</b>${g.name ? ' · ' + esc(g.name) : ' · <i class="near">name unknown</i>'} <span class="s">${esc([GSTATS.filter(([q]) => g.st[q]).map(([q,l]) => `${l} ${g.st[q] > 0 ? '+' : ''}${g.st[q]}`).join(' · '), EXSTATS.filter(([q]) => g.ex && g.ex[q]).map(([q,l]) => `${l} +${g.ex[q]}`).join(' · ')].filter(Boolean).join(' · ') || 'no stats')}${g.slots ? ' · ' + g.slots + ' slots' : ''}</span>
-        <button class="btn ghost small impedit" data-impedit="${k}" title="Change the name or stats">✎ Edit</button>
+        <button class="btn ghost small impedit" data-impedit="${k}" title="Change the name or stats">✎ Edit</button>${typeof phoneScanOn === "function" && phoneScanOn() && LIVE.tipShot && LIVE.tipShot[k] ? `<button class="btn ghost small impedit" data-pcfb="${k}" title="Read wrong? Send this tooltip to the scanner (test site)">🐞</button>` : ""}
+        ${IMPW.pcfbDone && IMPW.pcfbDone[k] ? `<div class="pcfb note">${esc(IMPW.pcfbDone[k])}</div>` : IMPW.pcfb === k ? `<div class="pcfb"><input class="txt" maxlength="200" placeholder="What's wrong? (optional)" data-pcfbnote><button type="button" class="btn small go" data-pcfbsend="${k}">Send</button><span class="note" data-pcfbmsg></span></div>` : ""}
         ${g.unsure && g.unsureKeys && g.unsureKeys.length ? `<div class="impunsure">🤔 I couldn't read ${esc(g.unsureKeys.map(q => (GSTATS.concat(EXSTATS).find(x => x[0] === q) || [q, q])[1]).join(', '))} on this ${esc(SLOTS.find(x => x[0] === k)[1].toLowerCase())}, so I filled in the item's standard value. Could you check it? Tap <b>✎ Edit</b> to fix it, or scan it again.</div>` : ''}
         ${alts.length && (!g.name || g.alts.length > 1) && !(LIVE.mode === "choose" && IMPW.choose === k) ? `<div class="impalts"><span class="near">Not sure which item this is — pick it:</span> ${(g.name ? [g.name] : []).concat(alts).map(n => `<button class="altpick ${n === g.name ? 'on' : ''}" data-impname="${k}|${esc(n)}">${itemIconId(n) ? `<img src="https://cdn.meowdb.com/icons/${itemIconId(n)}.png" referrerpolicy="no-referrer" alt="" onerror="this.style.display='none'">` : ''}${esc(n)}</button>`).join('')}</div>` : ''}
         ${IMPW.edit === k ? `<div class="impform">${slotCard(k, SLOTS.find(x => x[0] === k)[1], SLOTS.find(x => x[0] === k)[2])}</div>` : ''}</div>`; };
@@ -2473,6 +2479,16 @@ function scanSession(fresh){ if (fresh || !window.__scanSess) window.__scanSess 
 // who sent it, when logged in with Discord (window.mfDiscord = {id, name}, set by the login code); only used to tell Niels who wrote a hostile note
 function dbgUser(){ const u = window.mfDiscord; return u && u.id ? {id:String(u.id), name:String(u.name || "")} : undefined; }
 const relayOn = () => typeof DBG_RELAY !== "undefined" && !!DBG_RELAY && phoneScanOn();
+/* PC scan, test site: 🐞 on an item row sends the tooltip it read (and your note) to the debug relay, like the phone's feedback */
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-pcfb]"); if (t){ IMPW.pcfb = IMPW.pcfb === t.dataset.pcfb ? null : t.dataset.pcfb; renderImp(); return; }
+  const b = e.target.closest("[data-pcfbsend]"); if (!b || b.disabled) return;
+  const k = b.dataset.pcfbsend, g = S.gear[k], box = b.closest(".pcfb"), note = (box.querySelector("[data-pcfbnote]") || {}).value || "", msg = box.querySelector("[data-pcfbmsg]");
+  if (!g || !LIVE.tipShot || !LIVE.tipShot[k]) return; b.disabled = true; b.textContent = "Sending…";
+  const r = await sendScanFeedback({slot:k, item:g.name || "", plus:g.plus, stats:g.st, sure:!!g.nameSure, score:null, note:note.trim(), reason:"pc", read:"", shots:[LIVE.tipShot[k]]});
+  (IMPW.pcfbDone = IMPW.pcfbDone || {})[k] = r === true ? "🐞 Sent — thanks!" : (r || "Couldn't send"); if (r !== true) setTimeout(() => { delete IMPW.pcfbDone[k]; renderImp(); }, 4000);
+  IMPW.pcfb = null; renderImp();
+});
 async function sendScanFeedback(info){
   if (relayOn()){
     const jpg = c => { try { return c.toDataURL("image/jpeg", 0.9).split(",")[1] || ""; } catch(e){ return ""; } };

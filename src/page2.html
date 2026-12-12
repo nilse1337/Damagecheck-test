@@ -3253,7 +3253,9 @@ function statSane(v){
 window.__statFromImage = (...a) => statFromImage(...a);
 function statFromImage(src, W, H){
   const r = statRead(src, W, H); const ok = statShow(r.res, r.c, r.sc);
-  if (ok >= 8 && statSane(r.res.values)){ statDoubleCheck(r, null); return ok; }
+  if (ok >= 8 && statSane(r.res.values)){ statDoubleCheck(r, null);
+    try { if (r.c){ window.__scanDebug = {source:"screenshot", session:scanSession(true), pixelReader:r.res.values, photos:[{pic:r.c, values:r.res.values, job:r.res.job}]}; scanDebugBtn(); } } catch(e){}   // test site: 🐞 for screenshots too
+    return ok; }
   // few values: probably a photo of a screen → read it the photo way (label colours + text recognition)
   const st = $("impStatus"); if (st) st.insertAdjacentHTML("beforeend", ' <span class="note" id="impPh">· reading it as a photo…</span>');
   let c = src; if (!(src instanceof HTMLCanvasElement)){ c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(src, 0, 0, W, H); }
@@ -3785,7 +3787,7 @@ renderAll();
 /* import equipment step: the window lights up once the game's EQUIPMENT window is recognised */
 .impeq.lit .eqwin{box-shadow:0 0 0 2px var(--good,#22c55e),0 0 22px rgba(34,197,94,.45);transition:box-shadow .4s}
 .eqcell.seenc{animation:eqSeen .45s cubic-bezier(.2,.9,.3,1.3) both;box-shadow:0 0 0 2px rgba(34,197,94,.8),0 0 10px rgba(34,197,94,.5)}
-.eqcell.seenc img{opacity:.92}.seenc.seenq{animation:none}
+.eqcell.seenc img{opacity:.92}.seenc.seenq{animation:none}.pcfb{display:flex;gap:6px;align-items:center;margin-top:6px}.pcfb input{flex:1;min-width:0}
 @keyframes eqSeen{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 
 
