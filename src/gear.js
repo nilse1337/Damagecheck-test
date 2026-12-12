@@ -395,7 +395,7 @@ function photoItem(tv){
   const NN = NAME_NORM(); let best = null, second = null;
   ITEMS.forEach((it, i) => {
     const nn = NN[i]; let ns = 0;
-    for (const l of lines){ const sc = l.includes(nn) && nn.length >= 5 ? 1 : (Math.abs(l.length - nn.length) <= 6 ? simil(l, nn) : 0); if (sc > ns) ns = sc; }
+    for (const l of lines){ const sc = l.includes(nn) && nn.length >= 5 ? 1 : (Math.abs(l.length - nn.length) <= 6 ? nameSimil(l, nn) : 0); if (sc > ns) ns = sc; }
     let s = ns >= 0.6 ? (ns - 0.6) * 25 : 0;
     if (sub !== undefined) s += it.sub === sub ? 4 : -5;
     if (req.lv !== undefined){ const d = Math.abs(it.lv - req.lv); s += d === 0 ? 4 : d <= 2 ? 1.5 : -Math.min(4, d / 4); }

@@ -71,6 +71,9 @@ function editDist(a, b){ const m = a.length, n = b.length; if (!m) return n; if 
   for (let i = 1; i <= m; i++){ const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); prev = cur; } return prev[n]; }
 const simil = (a, b) => 1 - editDist(a, b) / Math.max(a.length, b.length, 1);
 const normTxt = t => t.toLowerCase().replace(/[^a-z0-9']/g, "");
+// an item name with junk after it (a misread "(M)": "EronCotton shortslwl"): also try the line cut to about the name's length
+const nameSimil = (l, n) => { let s = simil(l, n); if (n.length >= 6 && l.length > n.length && l.length - n.length <= 5)
+  for (let k = n.length - 2; k < l.length; k++){ const t = simil(l.slice(0, k), n) - 0.02 * (l.length - k); if (t > s) s = t; } return s; };
 /* "+86 (73 +13)" read as "+8613+13)": a stat on an item is never that big (HP/MP aside), so keep the leading digits that fit */
 const tipCap = (k, v) => { if (k === "hp" || k === "mp" || !Number.isFinite(v) || Math.abs(v) < 400) return v; let s = String(Math.abs(v)); while (s.length > 1 && +s > 300) s = s.slice(0, -1); return Math.sign(v) * +s; };
 const TIP_LABELS = [["str","str"],["dex","dex"],["int","int"],["luk","luk"],["hp","hp"],["mp","mp"],["weaponattack","watk"],["magicattack","matk"],["weapondef","wdef"],["magicdef","mdef"],
@@ -108,17 +111,19 @@ function parseTipText(text){
     { const rq = ns.match(/RE[QG@O0]?.?(LEV|LE|STR|DEX|INT|LUK|FAM)[^0-9]{0,4}(\d{1,3})/i);   // REQ LEV : 50 → out.req.lv = 50
       if (rq){ const kk = {LEV:"lv", LE:"lv", STR:"str", DEX:"dex", INT:"int", LUK:"luk", FAM:"fam"}[rq[1].toUpperCase()]; out.req = out.req || {}; if (kk && out.req[kk] === undefined) out.req[kk] = +rq[2]; } }
     if (/^RE.?(LE|ST|DE|IN|LU|FA|PO)/i.test(ns) || (best && /RE[QG@O0](LEV|STR|DEX|INT|LUK|FAM)/i.test(ns))){ reqSeen = true; continue; }   // REQ LEV / REQ STR … (often read as REG, RE@; in a photo with junk in front)
-    if (/^(Type|Typ|Tyoe|Tyne|Tvpe|Tyge)[:;.]/i.test(ns)) reqSeen = true;
+    if (/^(Type|Typ|Tyoe|Tyne|Tvpe|Tyge)[:;.]/i.test(ns) || /^[A-Za-z]{3,6}[:;.]/.test(ns) && simil(normTxt(ns.split(/[:;.]/)[0]), "type") >= 0.75) reqSeen = true;   // "tlype.Bottom"
+    if ((ns.match(/BEGIN|WARRI|MAGIC|BOW|BOU|THIEF|PIRAT/gi) || []).length >= 3) reqSeen = true;   // the job line comes after the name (and REQ) lines
     // the item's name (above the REQ lines): "Blue Arten (+3)"
     if (!reqSeen){
       // "(+4)"; on a phone the thin "+" is often lost: "Emerald arrn(4)" — a bare "(4)" closing the name line counts too
       const pm = line.match(/\(\s*[+#*t]\s*(\d{1,2})\s*\)?/) || line.match(/[A-Za-z]{2}\s*\(\s*(\d{1,2})\s*\)\s*$/); const nm = normTxt(line.replace(/\(.*$/, ""));
       if (pm && +pm[1] <= 15 && nm.length >= 3 && linePlus === undefined) linePlus = +pm[1];
-      if (nm.length >= 3) for (const [n, name] of ITEM_NORM){ if (Math.abs(n.length - nm.length) > 4) continue; const s = simil(nm, n); if (s >= 0.8 && (!best || s > best.s)) best = {s, name, plus: pm ? +pm[1] : undefined}; }
+      if (nm.length >= 3) for (const [n, name] of ITEM_NORM){ if (n.length - nm.length > 4 || nm.length - n.length > 5) continue; const s = nameSimil(nm, n); if (s >= 0.8 && (!best || s > best.s)) best = {s, name, plus: pm ? +pm[1] : undefined}; }
       continue;
     }
     const m = line.match(/^([A-Za-z][A-Za-z .\-]{1,30}?)\s*[:;.,'’`!|]*\s*([+#*\-]\s*\d.*)$/) || line.match(/^([A-Za-z][A-Za-z .'\-]{1,30}?)\s*[:;.,]?\s*[:;]\s*(.*)$/)
-      || line.match(/([A-Za-z][A-Za-z .\-]{1,30}?)\s*[:;.,'’`!|]*\s*([+#]\s*\d.*)$/);   // a photo: junk in front of the label ("“A” INT: +4")
+      || line.match(/([A-Za-z][A-Za-z .\-]{1,30}?)\s*[:;.,'’`!|]*\s*([+#]\s*\d.*)$/)   // a photo: junk in front of the label ("“A” INT: +4")
+      || line.match(/^([A-Za-z][A-Za-z ]{3,30}?)\s*[.,]\s*([A-Za-z0-9].*)$/);   // ":" read as "." ("tlype.Bottom", "Remaining Enhancerents.7")
     if (!m) continue;
     const lab = normTxt(m[1]); let bk = null, bs = 0;
     for (const [n, k] of TIP_LABELS){ const s = simil(lab, n); if (s > bs){ bs = s; bk = k; } }

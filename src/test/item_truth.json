@@ -48,5 +48,26 @@
    "matk": 109
   },
   "slots": 0
+ },
+ "dbg08-08_bottom_photo-1.jpg": {
+  "name": "Brown Cotton Shorts",
+  "st": {
+   "wdef": 4
+  },
+  "slots": 7
+ },
+ "dbg08-08_bottom_photo-2.jpg": {
+  "name": "Brown Cotton Shorts",
+  "st": {
+   "wdef": 4
+  },
+  "slots": 7
+ },
+ "dbg08-08_bottom_photo-3.jpg": {
+  "name": "Brown Cotton Shorts",
+  "st": {
+   "wdef": 4
+  },
+  "slots": 7
  }
 }
