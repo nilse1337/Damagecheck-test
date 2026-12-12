@@ -1,6 +1,6 @@
 // Damage Check scan-debug relay (Cloudflare Worker).
 // The test site's "Send Debug Report" button POSTs {data, photos:[base64 JPEG]} here. The Worker saves it as one commit in a
-// private GitHub repo (reports/<time>-<id>/data.json + photo-N.jpg) and then starts Claude's scheduled task, which only runs
+// private GitHub repo (reports/<session>/data.json + photo-N.jpg; item feedback in reports/<session>/items/<time>-<slot>/) and then starts Claude's scheduled task, which only runs
 // when a report comes in. Keys live only in the Worker's secrets, never in the page or a repo:
 //   GH_TOKEN    fine-grained GitHub token: only the debug repo, "Contents: read and write"
 //   REPO        e.g. nilse1337/damagecheck-debug           (plain variable)
@@ -30,12 +30,15 @@ export default {
     if (cells && (Object.keys(cells).length > 400 || Object.entries(cells).some(([k, v]) => !/^[\w.\-]{1,60}$/.test(k) || typeof v !== "string" || v.length > 2e5 || !v.startsWith("iVBOR") || !/^[A-Za-z0-9+/]+=*$/.test(v)))) return out({ok: false, error: "bad cells"}, 400);
     if (!env.GH_TOKEN || !env.REPO) return out({ok: false, error: "relay not set up"}, 500);
 
-    const when = new Date().toISOString(), id = when.replace(/[:.]/g, "-").slice(0, 19) + "-" + crypto.randomUUID().slice(0, 6);
+    // one folder per scan session: the stat window report in it, item feedback in its items/ folder
+    const when = new Date().toISOString(), stamp = when.replace(/[:.]/g, "-").slice(0, 19), sess = /^[\w-]{8,40}$/.test(String(data.session || "")) ? data.session : stamp + "-" + crypto.randomUUID().slice(0, 6);
+    const item = data.source === "item-feedback", slot = String(data.item && data.item.slot || "item").replace(/[^a-z]/gi, "").slice(0, 12) || "item";
+    const id = item ? `${sess}/items/${stamp.slice(11)}-${slot}` : sess;
     const dir = `reports/${id}`, name = String(data.form && data.form.name || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
     const files = [{path: `${dir}/data.json`, content: JSON.stringify(Object.assign({received: when}, data), null, 1), encoding: "utf-8"},
       ...photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.jpg`, content: p, encoding: "base64"})),
       ...(cells ? [{path: `${dir}/cells.json`, content: JSON.stringify(cells), encoding: "utf-8"}] : [])];
-    try { await commit(env, files, `Scan debug ${name} ${when.slice(0, 16)} (${photos.length} photo${photos.length === 1 ? "" : "s"})`); }
+    try { await commit(env, files, `${item ? "Item feedback " + slot : "Scan debug"} ${name} ${when.slice(0, 16)} (${photos.length} photo${photos.length === 1 ? "" : "s"})`); }
     catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
     // wake Claude's scheduled task (it only runs when a report arrives)
     // and say whether that worked, so the button can show it ("task": started / not set up / the error)

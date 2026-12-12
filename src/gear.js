@@ -1297,7 +1297,7 @@ function statCam(kind){
     if (nameReads.length){ const nm = voteName(nameReads); sure.name = {name:nm}; fill("name", {name:nm}); }
     window.__statPics = pics.map(q => q.pic);   // for "↻ read again" on the name
     // test site: everything this scan saw, for the 🐞 button in the next step
-    window.__scanDebug = Object.assign({source:"camera"}, vidInfo, {photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt, log:q.log || [], careful:q.careful || null})), nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))});
+    window.__scanDebug = Object.assign({source:"camera", session:scanSession(true)}, vidInfo, {photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt, log:q.log || [], careful:q.careful || null})), nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))});
     // only what's sure is filled in: the rest stays empty for you to type (a single read of a photo is too often wrong)
     const out = {values:{}, name:"", job:null, txt:{}, ang:0};
     for (const k of keys){ const val = sure[k];
@@ -1548,15 +1548,18 @@ function gearCam(resume){
     readReview(); const f = found[slot]; if (!f || f.fb) return;
     const pop = document.createElement("div"); pop.className = "gcadd";
     pop.innerHTML = `<div class="gcaddc"><b>💬 What's off with this ${esc(slotName(slot).toLowerCase())}?</b><small>Your note and what the scanner read are sent to the maker of this site, so the scanner gets better. ${relayOn() ? "The scanner's photos of this item go along." : "No photos are sent."}</small>
+      <div class="gcfbr"><span>Reason (optional)</span>${["Wrong item", "Wrong stats", "Missing stat", "Wrong type / slot", "Other"].map(t => `<button type="button" class="chip" data-fbr="${t}">${t}</button>`).join("")}</div>
       <label>What should it be? (optional)<textarea data-fbtxt maxlength="300" rows="3" placeholder="e.g. it's a Blue Calas (M), INT +19"></textarea></label>
       <div class="gcaddb"><button type="button" class="btn" data-addno>Cancel</button><button type="button" class="btn primary" data-fbok>Send</button></div></div>`;
     ov.appendChild(pop);
     pop.addEventListener("click", async ev => {
       if (ev.target === pop || ev.target.closest("[data-addno]")) return pop.remove();
-      const ok = ev.target.closest("[data-fbok]"); if (!ok) return;
-      const r = await sendScanFeedback({slot, item:f.g.name || "(unknown)", stats:Object.assign({}, f.g.st, f.g.ex, {slots:f.g.slots}), plus:f.g.plus, sure:f.rank, score:f.score, read:f.raw, note:pop.querySelector("[data-fbtxt]").value.trim(), shots:(shots[slot] || []).slice(), pic:f.pic});
+      const rb = ev.target.closest("[data-fbr]"); if (rb){ const on = !rb.classList.contains("on"); pop.querySelectorAll("[data-fbr]").forEach(x => x.classList.remove("on")); rb.classList.toggle("on", on); return; }
+      const ok = ev.target.closest("[data-fbok]"); if (!ok) return; ok.disabled = true; ok.textContent = "Sending…";
+      const rsel = pop.querySelector("[data-fbr].on");
+      const r = await sendScanFeedback({slot, item:f.g.name || "(unknown)", stats:Object.assign({}, f.g.st, f.g.ex, {slots:f.g.slots}), plus:f.g.plus, sure:f.rank, score:f.score, read:f.raw, reason:rsel ? rsel.dataset.fbr : "", note:pop.querySelector("[data-fbtxt]").value.trim(), shots:(shots[slot] || []).slice(), pic:f.pic});
       if (r === true){ f.fb = true; persist(); pop.remove(); showReview(); }
-      else { ok.disabled = true; ok.textContent = r; }
+      else { ok.disabled = !/try/i.test(r); ok.textContent = r; }
     });
   };
   // ＋ Add stat: a small pop-up — which stat (the likely one already picked) and how much
@@ -2252,6 +2255,8 @@ new MutationObserver(() => document.documentElement.classList.toggle("camopen", 
 
 /* feedback from the scanner → the site's contact form (Web3Forms). Once per item (the button is gone after), and at most
    8 a day from one device, so it can't be used to spam */
+// one scan session: a stats scan starts a new one, the items scanned after it belong to it (same folder in the debug repo)
+function scanSession(fresh){ if (fresh || !window.__scanSess) window.__scanSess = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19) + "-" + Math.random().toString(36).slice(2, 8); return window.__scanSess; }
 // the test site has the debug relay: feedback goes there with the item's photos, so the scanner can learn from them
 const relayOn = () => typeof DBG_RELAY !== "undefined" && !!DBG_RELAY && phoneScanOn();
 async function sendScanFeedback(info){
@@ -2259,8 +2264,8 @@ async function sendScanFeedback(info){
     const jpg = c => { try { return c.toDataURL("image/jpeg", 0.9).split(",")[1] || ""; } catch(e){ return ""; } };
     let photos = (info.shots || []).map(jpg).filter(Boolean).slice(-3);
     if (!photos.length && info.pic) photos = [await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(jpg(c)); }; im.onerror = () => res(""); im.src = info.pic; })].filter(Boolean);   // after a restart: the small picture on its card
-    const data = {when:new Date().toISOString(), source:"item-feedback", ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
-      form:{name:"", job:jobOf().label, level:S.level}, item:{slot:info.slot, chose:info.item, plus:info.plus, stats:info.stats, rank:info.sure, score:info.score, note:info.note || "", read:info.read || ""},
+    const data = {when:new Date().toISOString(), source:"item-feedback", session:scanSession(), ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
+      form:{name:"", job:jobOf().label, level:S.level}, item:{slot:info.slot, reason:info.reason || "", chose:info.item, plus:info.plus, stats:info.stats, rank:info.sure, score:info.score, note:info.note || "", read:info.read || ""},
       photos:photos.map((p, i) => ({file:`photo-${i + 1}.jpg`}))};
     try { const r = await fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos})});
       const j = await r.json().catch(() => ({})); if (r.ok && j.ok) return true; } catch(e){}
@@ -2271,7 +2276,7 @@ async function sendScanFeedback(info){
   if (log.n >= 8) return "Thanks — that's enough feedback for today";
   if (typeof CF_KEY === "undefined") return "Couldn't send";
   const lines = [`Scanner feedback — ${info.slot}`, `Item it chose: ${info.item}${Number.isFinite(info.plus) ? ` (+${info.plus})` : ""}`, `Stats it ended with: ${JSON.stringify(info.stats)}`, `Confidence: rank ${info.sure}, score ${Math.round((info.score || 0) * 10) / 10}`,
-    `Note: ${info.note || "(none)"}`, `Job / level: ${jobOf().label} · Lv ${S.level}`, `Device: ${navigator.userAgent.slice(0, 160)}`, "", "What the text reader saw:", info.read || "(nothing)"];
+    `Reason: ${info.reason || "(none)"}`, `Note: ${info.note || "(none)"}`, `Job / level: ${jobOf().label} · Lv ${S.level}`, `Device: ${navigator.userAgent.slice(0, 160)}`, "", "What the text reader saw:", info.read || "(nothing)"];
   try {
     const r = await fetch("https://api.web3forms.com/submit", {method:"POST", headers:{"Content-Type":"application/json", Accept:"application/json"},
       body:JSON.stringify({access_key:CF_KEY, subject:"[Damage Check] Scanner feedback: " + info.item, from_name:"Damage Check scanner", botcheck:"", message:lines.join("\n")})});
