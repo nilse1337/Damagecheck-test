@@ -494,7 +494,37 @@ async function tessStat(c, res){
     if (keys.every(q => pv[q] !== undefined) && k !== "int" && k !== "str" && k !== "dex" && k !== "luk") continue;   // only when the pixel read is missing a value
     try { statCellVals(k, (await tessText(cut(r), {scale:sc * 1.35, invert:false, psm:7, wl:NUMWL})) || "", third); } catch(e){}
   }
-  return {values:out, third, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt};
+  let name = (txt.name || "").replace(/[^A-Za-z0-9]/g, "");
+  try { if (res.cells.name) name = nameCaseFix(c, res.cells.name, name, res.nameL); } catch(e){}
+  return {values:out, third, name, job:jobFromText(txt.job), txt};
+}
+/* Tesseract (mscw) reads a small letter at the start of a name as a capital or drops it ("xEris" → "IEris", "KEris",
+   "Eris"). The letters' own heights tell: a glyph that starts well below the capitals' top is a small letter (a c e m
+   n o r s u v w x z), so a capital or digit there is wrong. Fix it from the shape (X→x, S→s…) or the pixel reader's letter
+   for that glyph; a glyph Tesseract skipped at either end gets the pixel reader's letter when that is a fitting one. */
+function nameCaseFix(c, R, t, pixL){
+  const W = R.x1 - R.x0 + 1, H = R.y1 - R.y0 + 1; if (W < 8 || H < 6 || !t) return t;
+  const g = c.getContext("2d", {willReadFrequently:true}).getImageData(R.x0, R.y0, W, H).data;
+  const ink = (x, y) => { const o = (y * W + x) * 4, l = (g[o] + g[o+1] + g[o+2]) / 3, sat = Math.max(g[o], g[o+1], g[o+2]) - Math.min(g[o], g[o+1], g[o+2]); return l < 140 && sat < 45; };
+  const cols = []; for (let x = 0; x < W; x++){ let n = 0; for (let y = 0; y < H; y++) n += ink(x, y); cols.push(n); }
+  const segs = []; let st = -1; cols.forEach((n, i) => { if (n && st < 0) st = i; if (!n && st >= 0){ segs.push([st, i - 1]); st = -1; } }); if (st >= 0) segs.push([st, W - 1]);
+  const gl = segs.map(([a, b]) => { let y0 = 1e9, y1 = -1; for (let x = a; x <= b; x++) for (let y = 0; y < H; y++) if (ink(x, y)){ if (y < y0) y0 = y; if (y > y1) y1 = y; } return {a, b, y0, y1}; })
+    .filter(q => q.y1 - q.y0 >= 3);
+  if (gl.length < 2 || gl.length > 16) return t;
+  const top = Math.min(...gl.map(q => q.y0)), bs = gl.map(q => q.y1).sort((a, b) => a - b), base = bs[bs.length >> 1], capH = base - top + 1;
+  if (capH < 6) return t;
+  const short = gl.map(q => (q.y0 - top) / capH > 0.18 && Math.abs(q.y1 - base) <= Math.max(1, capH * 0.1));
+  const SMALL = "acemnorsuvwxz", TALL = /[A-Z0-9bdfhkl]/, LOWER = {X:"x", K:"x", C:"c", O:"o", "0":"o", S:"s", "5":"s", V:"v", W:"w", Z:"z", U:"u", T:"r"};
+  const pl = pixL && pixL.length === gl.length ? pixL.map(q => q.ch) : null;
+  const clash = (ch, i) => (short[i] && TALL.test(ch)) || (!short[i] && SMALL.includes(ch));
+  const fix = (ch, i) => { if (!short[i] || !TALL.test(ch)) return ch; if (LOWER[ch]) return LOWER[ch]; return pl && SMALL.includes(pl[i]) ? pl[i] : ch; };
+  if (t.length === gl.length) return [...t].map(fix).join("");
+  if (t.length === gl.length - 1 && pl){   // one glyph skipped: the first or the last one?
+    const n = off => [...t].filter((ch, i) => clash(ch, i + off)).length;
+    const off = n(1) < n(0) ? 1 : n(0) < n(1) ? 0 : -1, miss = off === 1 ? 0 : gl.length - 1;
+    if (off >= 0 && pl[miss] && /[A-Za-z0-9]/.test(pl[miss]) && !clash(pl[miss], miss)){ const s2 = [...t].map((ch, i) => fix(ch, i + off)).join(""); return off ? pl[miss] + s2 : s2 + pl[miss]; }
+  }
+  return t;
 }
 /* pixel reader + Tesseract → one answer per field. The pixel reader is exact on clean windows; Tesseract wins on blurry ones. */
 function mergeStat(res, tv){
@@ -518,7 +548,9 @@ function mergeStat(res, tv){
     if (okB) take(b); else if (okC) take(c3);
   }
   if (v.attackMin !== undefined && v.attackMax !== undefined && v.attackMin > v.attackMax){ if (ok("attackMin", b.attackMin, b) && ok("attackMax", b.attackMax, b)){ v.attackMin = b.attackMin; v.attackMax = b.attackMax; } }
-  const name = (res.nameD === undefined || res.nameD > 0.25) && tv.name && tv.name.length >= 2 ? tv.name : (res.name || tv.name || "");
+  // the pixel reader splits a wide "m" into "rn" ("Liam" → "Liarn"): Tesseract's "m" wins there
+  const rnM = res.name && tv.name && res.name !== tv.name && res.name.replace(/rn/g, "m") === tv.name.replace(/rn/g, "m");
+  const name = (rnM || res.nameD === undefined || res.nameD > 0.25) && tv.name && tv.name.length >= 2 ? tv.name : (res.name || tv.name || "");
   return Object.assign({}, res, {values:v, name, tess:true, tessJob:tv.job || null});
 }
 /* ---------- photos of a screen (phone camera): the pixel reader can't match its exact pixels there, so find the
@@ -1126,4 +1158,5 @@ async function photoStat(c, opt){
   for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
   return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:statWinCut(L, c), ang:L.ang};
 }
+window.__tessStat = {read:(...a) => tessStat(...a), merge:(...a) => mergeStat(...a)};   // test hook: the PC double-check (Tesseract over the stat window) and its merge
 window.__tess = {corners: c => { const L = photoCells(c), H = statHomography(L); if (!H) return {why:L.hWhy}; const r = statCorners(L, H, window.__cornR || 50); const off = {}; const want = {tl:[0,0], tr:[736,0], bl:[0,556], br:[736,556], dtr:[736,(74-16)*CLK[1]]}; for (const k in r.C) if (r.C[k]){ const b = H.map(...want[k]); off[k] = +Math.hypot(r.C[k][0]-b[0], r.C[k][1]-b[1]).toFixed(1); } const ln = {}; for (const k in r.lines) ln[k] = {found:r.lines[k].found, res:+r.lines[k].res.toFixed(2)}; return {off, ln, unit:36 * L.tpl.ky, bad:L.badLines, pts:L.__allPts, C:r.C}; }, region: c => tipRegion(c), tipq: c => { const b = tipBox(c); const q = tipQuality(c, b); return Object.assign({b, cor:q.ln ? tipCorners(c, q.ln) : null}, q); }, straight: (c, C, k) => tipStraight(c, C, k), sphoto: (c, k) => tipStraightPhoto(c, k), win: c => photoWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};

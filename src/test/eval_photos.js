@@ -1,6 +1,6 @@
 // Phone stat-window test: put the build in a folder with ocr/ and the photos in ph/, then: node eval_photos.js <folder> [name-filter]
 // Env: MOBILE=1 emulates a phone (PaddleOCR path), NOD=1 turns the screen-grid filter off, DUMP=file.json saves every read, PORT=n.
-// Ground truth below: Tijgertje123 (Niels's photos, scanner-tests/stat_photos, and most debug photos); THR lists the debug photos of Thranduil, SZV those of SeizureVi.
+// Ground truth below: Tijgertje123 (Niels's photos, scanner-tests/stat_photos, and most debug photos); THR lists the debug photos of Thranduil, SZV those of SeizureVi, ERIS those of xEris.
 // usage: node eval.js <siteDir>   — runs the phone stat reader on every photo in <siteDir>/ph and scores it
 const {chromium,devices}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
 const DIR=process.argv[2]||'/home/claude/acc-sim', ONLY=process.argv[3];
@@ -9,7 +9,8 @@ const THR=/^dbg05-3[1348]_/, GT1={level:17,hp:598,maxHp:598,mp:482,maxMp:482,exp
 const EXP56=/^(exp56_|dbg09-29_)/; // Tijgertje123 after 12 Dec 09:00: EXP 1611861 (56%)
 const SZV=/^dbg14-32_/, GT2={level:61,hp:1099,maxHp:1816,mp:289,maxMp:1480,exp:491125,expPct:38,fame:22,str:41,dex:31,int:5,luk:278,attackMin:310,attackMax:592,wdef:214,magic:2,mdef:36,accuracy:122,evasion:117,critRate:27,critDamage:122,speed:135,jump:110};
 const gtSzv=f=>({...GT2,...(/photo-1\./.test(f)?{hp:1410}:{}),...(/photo-3\./.test(f)?{attackMin:285,attackMax:567}:{})}); // SeizureVi (report 14-32): HP 1410 on photo 1, Attack 285-567 on photo 3
-const truth=f=>SZV.test(f)?{gt:gtSzv(f),name:'SeizureVi',job:'bandit'}:EXP56.test(f)?{gt:{...GT0,exp:1611861,expPct:56},name:'Tijgertje123',job:'fpwizard'}:THR.test(f)?{gt:GT1,name:'Thranduil',job:'thief'}:{gt:GT0,name:'Tijgertje123',job:'fpwizard'};
+const ERIS=/^dbg17-07_/, GT3={level:53,hp:2360,maxHp:2360,mp:929,maxMp:929,exp:105570,expPct:12,fame:66,str:241,dex:71,int:4,luk:4,attackMin:343,attackMax:811,wdef:314,magic:2,mdef:40,accuracy:126,evasion:21,critRate:11,critDamage:122,speed:127,jump:100}; // xEris (report 17-07, PC screen share: photo-1 the cut window, photo-2 the whole screen)
+const truth=f=>ERIS.test(f)?{gt:GT3,name:'xEris',job:'spearman'}:SZV.test(f)?{gt:gtSzv(f),name:'SeizureVi',job:'bandit'}:EXP56.test(f)?{gt:{...GT0,exp:1611861,expPct:56},name:'Tijgertje123',job:'fpwizard'}:THR.test(f)?{gt:GT1,name:'Thranduil',job:'thief'}:{gt:GT0,name:'Tijgertje123',job:'fpwizard'};
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext(process.env.MOBILE?{...devices['Pixel 7']}:{});const p=await ctx.newPage();
 const srv=http.createServer((q,r)=>{let f=path.join(DIR,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.statusCode=404;r.end();}else{if(f.endsWith('.js')||f.endsWith('.mjs'))r.setHeader('content-type','text/javascript');if(f.endsWith('.wasm'))r.setHeader('content-type','application/wasm');r.end(d);}});}).listen(+(process.env.PORT||8766));
 p.on('pageerror',e=>console.log('ERR',e.message));

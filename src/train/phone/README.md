@@ -21,6 +21,9 @@ characters (the debug reports, e.g. Thranduil in 05-31…05-38) and needs tessda
 12 Dec 14:32 report (SeizureVi, Lv 61 bandit): common.gt_for() has its ground truth (HP differs on photo 1, Attack on photo 3);
 230 usable value cells (79 held out, photo-2). Still not retrained here: no lstmtraining / tessdata_best in the routine's environment.
 
+12 Dec 17:07 report (xEris, Lv 53 spearman, a PC screen-share scan): common.gt_for() has its ground truth (GT_ERIS);
+119 usable value cells (60 held out, photo-2). Not retrained (1 stat report since the 16h try; retrain from 5).
+
 ## Retraining (one command)
 `bash src/train/phone/retrain.sh <damagecheck-debug clone> [iterations]` after building the site (build.py → /home/claude/acc-sim).
 It installs lstmtraining if missing, takes the start model and Niels's training photos from the private debug repo
