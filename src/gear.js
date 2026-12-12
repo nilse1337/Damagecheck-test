@@ -2399,13 +2399,15 @@ function nameMedoid(reads){
 // one scan session: a stats scan starts a new one, the items scanned after it belong to it (same folder in the debug repo)
 function scanSession(fresh){ if (fresh || !window.__scanSess) window.__scanSess = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19) + "-" + Math.random().toString(36).slice(2, 8); return window.__scanSess; }
 // the test site has the debug relay: feedback goes there with the item's photos, so the scanner can learn from them
+// who sent it, when logged in with Discord (window.mfDiscord = {id, name}, set by the login code); only used to tell Niels who wrote a hostile note
+function dbgUser(){ const u = window.mfDiscord; return u && u.id ? {id:String(u.id), name:String(u.name || "")} : undefined; }
 const relayOn = () => typeof DBG_RELAY !== "undefined" && !!DBG_RELAY && phoneScanOn();
 async function sendScanFeedback(info){
   if (relayOn()){
     const jpg = c => { try { return c.toDataURL("image/jpeg", 0.9).split(",")[1] || ""; } catch(e){ return ""; } };
     let photos = (info.shots || []).map(jpg).filter(Boolean).slice(-3);
     if (!photos.length && info.pic) photos = [await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(jpg(c)); }; im.onerror = () => res(""); im.src = info.pic; })].filter(Boolean);   // after a restart: the small picture on its card
-    const data = {when:new Date().toISOString(), source:"item-feedback", session:scanSession(), ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
+    const data = {when:new Date().toISOString(), source:"item-feedback", session:scanSession(), discord:dbgUser(), ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
       form:{name:"", job:jobOf().label, level:S.level}, item:{slot:info.slot, reason:info.reason || "", chose:info.item, plus:info.plus, stats:info.stats, rank:info.sure, score:info.score, note:info.note || "", read:info.read || ""},
       photos:photos.map((p, i) => ({file:`photo-${i + 1}.jpg`}))};
     try { const r = await fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos})});

@@ -3309,7 +3309,7 @@ document.addEventListener("click", e => {
   const D = window.__scanDebug, form = {};
   document.querySelectorAll("#impGrid [data-imp]").forEach(el => form[el.dataset.imp] = el.value);
   const nm = $("impName"), jb = $("impCls");
-  const data = {when:new Date().toISOString(), source:D.source, session:D.session || scanSession(), ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
+  const data = {when:new Date().toISOString(), source:D.source, session:D.session || scanSession(), discord:typeof dbgUser === "function" ? dbgUser() : undefined, ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
     form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader, video:D.video, crop:D.crop,
     photos:D.photos.map((p, i) => ({file:`scan-photo-${i + 1}.jpg`, size:[p.pic.width, p.pic.height], values:p.values, name:p.name, job:p.job, txt:p.txt, careful:p.careful || undefined,
       // every cut-out read: which field, how, what came out, and its picture's name in cells.json (the first two per field)
