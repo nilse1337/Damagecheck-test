@@ -1127,20 +1127,22 @@ function statCam(kind){
   };
   if (window.__camTest) window.__camTest = {grab: m => grab(m), detect: c => detect(c)};   // test hook
   const masked = (g, a, kk) => !ci && !rot ? camMask(g, "stat", a.pad.map(q => q * g.width / (a.sw * kk))) : g;
-  const grab = max => {
+  // raw: no grey mask (the photos to read): the window only has to be roughly in the outline, so the mask's corner can lie
+  // over a part of it (it hid the ATTACK row of a window held a bit high)
+  const grab = (max, raw) => {
     if (!v.videoWidth) return null;
-    const a = area(), g = shrinkCanvas(v, a.sx, a.sy, a.sw, a.sh, max); g.__pad = a.pad.map(q => q * g.width / a.sw); return masked(g, a, 1);
+    const a = area(), g = shrinkCanvas(v, a.sx, a.sy, a.sw, a.sh, max); g.__pad = a.pad.map(q => q * g.width / a.sw); return raw ? g : masked(g, a, 1);
   };
   // the sharpest picture we can get: a real photo at full resolution where the browser allows it, else the video frame
   const sharp = async () => {
-    const vid = grab(2400);
+    const vid = grab(2400, true);
     try {
       const tr = stream && stream.getVideoTracks()[0];
       if (window.ImageCapture && tr && v.videoWidth){
         const bm = await createImageBitmap(await Promise.race([new ImageCapture(tr).takePhoto(), new Promise((ok, no) => setTimeout(no, 4000))]));
         const va = v.videoWidth / v.videoHeight, pa = bm.width / bm.height;
         const cw = pa > va ? bm.height * va : bm.width, ch = pa > va ? bm.height : bm.width / va, cx = (bm.width - cw) / 2, cy = (bm.height - ch) / 2, k = cw / v.videoWidth;
-        const a = area(), ph = masked(shrinkCanvas(bm, cx + a.sx * k, cy + a.sy * k, a.sw * k, a.sh * k, 3600), a, k);   // more room: the window may be well smaller than the outline
+        const a = area(), ph = shrinkCanvas(bm, cx + a.sx * k, cy + a.sy * k, a.sw * k, a.sh * k, 3600);   // more room: the window may be well smaller than the outline
         if (detect(shrinkCanvas(turnCanvas(ph, rot), 0, 0, (rot % 180 ? ph.height : ph.width), (rot % 180 ? ph.width : ph.height), 720)).good) return ph;
       }
     } catch(e){}
@@ -1181,7 +1183,10 @@ function statCam(kind){
         || nt[0].slice(1).some((p, i) => Math.hypot(p[0] - target[0][i + 1][0], p[1] - target[0][i + 1][1]) > fr.width * 0.035);
       if (moved) target = nt; aimGood = !!w.good; lost = 0;
     } else if (++lost > 3){ target = []; aimGood = false; } else aimGood = false; };
-  const lit = n => ov.querySelectorAll(".gcnum i").forEach((el, i) => el.classList.toggle("on", i < n));
+  const lit = n => ov.querySelectorAll(".gcnum i").forEach((el, i) => { const was = el.classList.contains("on"); el.classList.toggle("on", i < n);
+    if (i < n && !was){   // just taken: pop + a poof of little puffs
+      el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
+      for (let j = 0; j < 7; j++){ const p = document.createElement("span"), a = j / 7 * Math.PI * 2; p.className = "gcpuff"; p.style.setProperty("--dx", Math.round(Math.cos(a) * 26) + "px"); p.style.setProperty("--dy", Math.round(Math.sin(a) * 26) + "px"); el.appendChild(p); setTimeout(() => p.remove(), 700); } } });
   const draw = () => {
     raf = requestAnimationFrame(draw);
     const fr = frame.getBoundingClientRect(); if (dbg.width !== Math.round(fr.width)) { dbg.width = Math.round(fr.width); dbg.height = Math.round(fr.height); }
@@ -1255,7 +1260,7 @@ function statCam(kind){
     const col = (g, list) => `<div class="scrcol ${g}">${list.map(([k, l]) => `<div class="scrrow" data-f="${k}"><span class="scrlab">${l}</span><span class="scrval"><i class="scrspin"></i></span></div>`).join("")}</div>`;
     card.innerHTML = `<div class="scrwin">${col("pink", FIELDS.pink)}${col("kh", FIELDS.kh)}</div><div class="scrdet">${col("blue", FIELDS.blue)}</div>`;
     const votes = {}, sure = {}, keys = [...FIELDS.pink, ...FIELDS.kh, ...FIELDS.blue].map(f => f[0]);
-    const pics = [], nameReads = [], nSure = () => keys.filter(k => sure[k]).length;
+    const pics = [], nameReads = [], nameRaw = [], nSure = () => keys.filter(k => sure[k]).length;
     const fill = (k, val) => { const cell = card.querySelector(`[data-f="${k}"] .scrval`); if (cell){ cell.textContent = show(k, val); cell.parentElement.classList.add("ok"); } };
     let src = 0;   // which photo is voting: two reads of the same photo are one vote
     const vote = (k, val, cmp) => { const key = JSON.stringify(cmp); const t = votes[k] = votes[k] || {}; t[key] = t[key] || {n:0, val, from:[]};
@@ -1263,7 +1268,7 @@ function statCam(kind){
       if (!sure[k] && t[key].n >= 2){ sure[k] = t[key].val; fill(k, t[key].val); } };
     const count = (pv, from) => { const v = pv.values; src = from;
       for (const k of keys){
-        if (k === "name"){ if (pv.name && pv.name.length >= 3) nameReads.push(pv.name); continue; }
+        if (k === "name"){ if (pv.name && pv.name.length >= 3) nameReads.push(pv.name); ((pv.txt && pv.txt.nameReads) || []).forEach(r => r.length >= 3 && nameRaw.push(r)); continue; }
         if (k === "job"){ if (pv.job) vote(k, {job:pv.job}, pv.job); continue; }
         const ps = parts(k), needQ = k === "exp" || ["str","dex","int","luk"].includes(k) ? [ps[0]] : ps;
         if (needQ.some(q => v[q] === undefined)) continue;
@@ -1285,7 +1290,7 @@ function statCam(kind){
     while (stream && shots.length < N && tries < 14){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
       // stays live the whole time, so you can see what the camera sees if you moved away
-      const full = lowRes() ? await sharp() : grab(2400); if (!full || !stream) break;
+      const full = lowRes() ? await sharp() : grab(2400, true); if (!full || !stream) break;
       const turned = turnCanvas(full, rot); let w = null; try { w = held(fence(detect(turned), full, turned.width, turned.height), turned, true); } catch(e){}
       try { aim(w, full, turned.width, turned.height); } catch(e){}
       // window out of view (you moved away): wait for it, the live picture shows where it is
@@ -1314,7 +1319,19 @@ function statCam(kind){
       if (pv && !closed){ count(pv, best.id); best.log = (best.log || []).concat(log); best.careful = {values:pv.values, name:pv.name, job:pv.job}; }
     }
     if (closed) return;
-    if (nameReads.length){ const nm = voteName(nameReads); sure.name = {name:nm}; fill("name", {name:nm}); }
+    // 4) the name matters most: read it again the careful way (more ways of cutting and sharpening) on the two sharpest
+    //    photos, and vote over every read of every photo. It takes a moment longer, that's fine
+    if (pics.length){
+      say("good", "Reading your name…", status());
+      for (const q of pics.slice().sort((a, b) => (shots[b.id - 1] || {sh:0}).sh - (shots[a.id - 1] || {sh:0}).sh).slice(0, 2)){
+        if (closed) return; const {pv, log} = await logged(q.pic, {only:"name"});
+        if (pv){ if (pv.name && pv.name.length >= 3) nameReads.push(pv.name); ((pv.txt && pv.txt.nameReads) || []).forEach(r => r.length >= 3 && nameRaw.push(r)); q.log = (q.log || []).concat(log); }
+      }
+    }
+    if (closed) return;
+    // a digit between letters ("T1ir3014duil") is a misread letter: those reads only count when nothing cleaner was read
+    const clean = r => !/[A-Za-z][0-9]+[A-Za-z]/.test(r), pool = [...nameReads, ...nameRaw], cl = pool.filter(clean);
+    if (pool.length){ const nm = nameMedoid(cl.length >= 2 ? cl : pool); sure.name = {name:nm}; fill("name", {name:nm}); nameReads.splice(0, nameReads.length, ...(cl.length >= 2 ? cl : pool)); }
     window.__statPics = pics.map(q => q.pic);   // for "↻ read again" on the name
     // test site: everything this scan saw, for the 🐞 button in the next step
     window.__scanDebug = Object.assign({source:"camera", session:scanSession(true)}, vidInfo, {photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt, log:q.log || [], careful:q.careful || null})), nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))});
@@ -2277,6 +2294,14 @@ new MutationObserver(() => document.documentElement.classList.toggle("camopen", 
 
 /* feedback from the scanner → the site's contact form (Web3Forms). Once per item (the button is gone after), and at most
    8 a day from one device, so it can't be used to spam */
+/* the name from many reads: the read closest to all the others (fewest letters to change, summed). A misread usually adds or
+   swaps one letter, each in its own way ("Thiranduil", "Thrandulil", "Thranduyil"), so the true name sits in the middle */
+function nameMedoid(reads){
+  if (!reads.length) return "";
+  const lev = (a, b) => { const d = Array.from({length:b.length + 1}, (_, j) => j); for (let i = 1; i <= a.length; i++){ let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++){ const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return d[b.length]; };
+  const uniq = [...new Set(reads)], n = r => reads.filter(x => x === r).length;
+  return uniq.map(u => ({u, s:reads.reduce((t, r) => t + lev(u, r), 0)})).sort((a, b) => a.s - b.s || n(b.u) - n(a.u))[0].u;
+}
 // one scan session: a stats scan starts a new one, the items scanned after it belong to it (same folder in the debug repo)
 function scanSession(fresh){ if (fresh || !window.__scanSess) window.__scanSess = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19) + "-" + Math.random().toString(36).slice(2, 8); return window.__scanSess; }
 // the test site has the debug relay: feedback goes there with the item's photos, so the scanner can learn from them
