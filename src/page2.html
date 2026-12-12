@@ -1734,7 +1734,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <div class="fwrap"><button class="fbtn qfun" id="btnFilters" type="button" title="All filters and columns" aria-label="All filters"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 2h13l-5 6.2V13l-3 1.5V8.2z"/></svg><b id="fCount"></b></button>
           <div class="fpanel" id="fPanel">
             <div class="fsec"><h4>Filter</h4>
-              <label class="ftoggle"><input type="checkbox" id="fSpecial"> Show job test &amp; (alt) monsters</label>
+              <label class="ftoggle"><input type="checkbox" id="fSpecial"> Show job test, tutorial &amp; (alt) monsters</label>
               <label class="flab">Region</label><select id="fRegion">
           <option value="all">All regions</option><option value="mv">Maple &amp; Victoria</option><option value="fh">Forgotten Hollow</option>
           <option value="pq">PQ / Job Test</option><option value="boss">Bosses</option><option value="undead">Undead</option><option value="pinned">★ Pinned</option>
@@ -2099,7 +2099,8 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ttfold]"
   if (S.topList) requestAnimationFrame(() => { const l = [...document.querySelectorAll(".ttlist")].find(x => x.offsetParent); if (!l) return; const box = l.parentElement || l, hd = document.querySelector("body > header"), off = (hd ? hd.getBoundingClientRect().height : 0) + 14;
     window.scrollTo({top:box.getBoundingClientRect().top + scrollY - off, behavior:"smooth"}); }); } }, true);
 document.addEventListener("click", ev => { if (ev.target.closest("[data-unbl-all]")){ S.blacklist = []; renderAll(); renderBlacklist(); } });
-const isSpecialMob = e => /\(alt\d*\)|job test/i.test(e.name);   // "(alt)" copies and 2nd job test monsters
+// Tutorial monsters (Tutorial Jr. Sentinel) only matter to a Beginner, so for any other job they count as special too
+const isSpecialMob = e => /\(alt\d*\)|job test/i.test(e.name) || (/^tutorial /i.test(e.name) && (S.char.job || S.char.cls) !== "beginner");
 function passFilters(e){
   if (!S.showSpecial && isSpecialMob(e)) return false;   // hidden unless you turn them on under Filters
   const ex = S.exclude || [];
@@ -2416,7 +2417,7 @@ function renderList(){
   $("thead").innerHTML = [["name","Monster"], ...cols].map(([k,l]) => `<th data-sort="${k}" class="c-${k} ${sKey===k?'sorted':''}">${l} ${sKey===k?`<span class="arr">${+sDir>0?'▲':'▼'}</span>`:''}</th>`).join("");
   const rows0 = EVAL.filter(passFilters).sort(sorter()), rows = [...rows0.filter(e => S.pinned[e.id]), ...rows0.filter(e => !S.pinned[e.id])];   // pinned ★ monsters first
   const nSpec = S.showSpecial ? 0 : EVAL.filter(isSpecialMob).length;
-  $("countNote").innerHTML = `${rows.length} of ${EVAL.length} monsters${nSpec ? ` · ${nSpec} job test / (alt) hidden` : ''}${rows.length < EVAL.length ? ' · <a href="#" data-resetf="1" style="color:var(--accent)">show all</a>' : ''}`;
+  $("countNote").innerHTML = `${rows.length} of ${EVAL.length} monsters${nSpec ? ` · ${nSpec} job test / tutorial / (alt) hidden` : ''}${rows.length < EVAL.length ? ' · <a href="#" data-resetf="1" style="color:var(--accent)">show all</a>' : ''}`;
   if (!rows.length){ $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">No monsters match these filters.</td></tr>`; return; }
   const mine = myElements(), ELK = ["fire","ice","lightning","holy","poison"];
   const isW = (m, k) => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1);
