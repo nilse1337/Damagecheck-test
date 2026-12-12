@@ -78,9 +78,13 @@ function paddleRows(c, o){
   // rows of text inside a box; columns that are ink almost all the way down (a frame edge, a scrollbar, a line) don't count
   // a tooltip: specks along the box edge (the game, the stat window behind it) are not a line of text; a row needs more ink
   const onMin = o && o.on || 0.004;
-  const rowsIn = (x0, x1, y0, y1) => {
+  const rowsIn = (x0, x1, y0, y1, raise) => {
     const h = y1 - y0, colOn = new Uint8Array(W); for (let X = x0; X < x1; X++){ let n = 0; for (let y = y0; y < y1; y++) n += INK[y * W + X]; colOn[X] = n > h * 0.45 ? 0 : 1; }
-    const on = new Uint8Array(h); for (let y = y0; y < y1; y++){ let n = 0; for (let X = x0; X < x1; X++) if (colOn[X]) n += INK[y * W + X]; on[y - y0] = n / (x1 - x0) > onMin && n >= 2; }
+    const cnt = new Uint32Array(h); for (let y = y0; y < y1; y++){ let n = 0; for (let X = x0; X < x1; X++) if (colOn[X]) n += INK[y * W + X]; cnt[y - y0] = n; }
+    // raise: the gaps between the lines aren't empty (broken window edges, specks of the game down the sides of a see-through
+    // tooltip): a row needs clearly more ink than the gaps (the quietest quarter of the rows)
+    let need = 2; if (raise){ const srt = Array.from(cnt).sort((a, b) => a - b); need = Math.max(need, srt[srt.length >> 2] * 1.5 + 4); }
+    const on = new Uint8Array(h); for (let y = 0; y < h; y++) on[y] = cnt[y] / (x1 - x0) > onMin && cnt[y] >= need;
     const rows = []; let s = -1; for (let y = 0; y <= h; y++){ if (y < h && on[y]){ if (s < 0) s = y; } else if (s >= 0){ if (y - s >= 4) rows.push([y0 + s, y0 + y]); s = -1; } }
     // the ink's left and right edge in each row
     // the row's text: runs of ink split by wide gaps (stray marks at the window edge, the game behind it); keep the run with the most ink
@@ -95,6 +99,8 @@ function paddleRows(c, o){
   let rows = rowsIn(0, W, 0, H);
   const medOf = rs => { const hs = rs.map(r => r[1] - r[0]).sort((a, b) => a - b); return hs[hs.length >> 1] || 0; };
   let med = medOf(rows);
+  // the whole picture came out as a few tall rows (no gap between the lines was empty): find them again with a raised ink level
+  if ((o && o.raise) || med > H * 0.08){ const r2 = rowsIn(0, W, 0, H, true), m2 = medOf(r2); if (r2.length > rows.length && m2 < med){ rows = r2; med = m2; } }
   // a row much taller than a line holds more than one: an item picture with the REQ lines beside it, two lines tied together by a
   // stray stroke. Split it into column blocks (separated by empty columns) and find the lines in each block on its own.
   const out = [];
@@ -108,7 +114,9 @@ function paddleRows(c, o){
     for (const [x0, x1] of blocks){ if (x1 - x0 < med * 0.8) continue; for (const q of rowsIn(x0, x1, a, b)) sub.push(q); }
     // keep the pieces that look like lines of text (a picture stays one tall piece)
     const good = sub.filter(q => q[1] - q[0] <= med * 1.6 && q[1] - q[0] >= med * 0.4);
-    if (good.length >= 2) good.sort((p, q) => p[0] - q[0] || p[2] - q[2]).forEach(q => out.push(q)); else out.push(r);
+    // pieces that all sit side by side at one height were one line after all (a tall name line: "Blue Calas (M) (+3)")
+    const oneLine = good.length >= 2 && good.every(q => Math.min(q[1], good[0][1]) - Math.max(q[0], good[0][0]) > Math.min(q[1] - q[0], good[0][1] - good[0][0]) * 0.5);
+    if (oneLine) out.push(r); else if (good.length >= 2) good.sort((p, q) => p[0] - q[0] || p[2] - q[2]).forEach(q => out.push(q)); else out.push(r);
   }
   // pieces side by side on the same line (a label and its value, words) are one line again
   out.sort((p, q) => p[2] - q[2]); const lines = [];
@@ -134,7 +142,7 @@ async function paddleText(c, psm, wl){
    that were found, then put a line on every step of it — a line the mask lost (pale text over a bright game) is read
    anyway, and specks between the lines (other players, the game behind the see-through box) are dropped. Above the first
    stat line (the name, REQ lines, job names) the rows stay as they were found. */
-function tipGrid(rows, H){
+function tipGrid(rows, H, noUp){
   if (!window.__noGrid && rows.length >= 4){
     const hs = rows.map(r => r[1] - r[0]).sort((a, b) => a - b), mh = hs[hs.length >> 1];
     const cand = rows.filter(r => { const h = r[1] - r[0]; return h >= mh * 0.55 && h <= mh * 1.5; }), ctr = r => (r[0] + r[1]) / 2;
@@ -153,11 +161,15 @@ function tipGrid(rows, H){
       // and upwards: where the lines above were lost in one big blob (a bright game behind the box glued them together)
       // or not found at all, the grid goes on up — it stops at a real line of another size (the job names, the REQ block)
       let k0 = best.k0;
-      while (best.k0 - k0 < 4){ const c = o + (k0 - 1) * p; if (c - th / 2 < 0) break;
+      while (!noUp && best.k0 - k0 < 4){ const c = o + (k0 - 1) * p; if (c - th / 2 < 0) break;
         const there = rows.filter(r => r[0] < c + th / 2 && r[1] > c - th / 2);
         if (there.some(r => r[1] - r[0] <= mh * 1.5)) break; k0--; }
       const top = o + k0 * p - p * 0.5, out = rows.filter(r => ctr(r) < top && r[1] - r[0] <= mh * 2.5);
-      for (let k = k0; k <= k1; k++){ const c = o + k * p, r = hit.find(q => Math.abs(ctr(q) - c) < p * 0.16);
+      const used = new Set();
+      for (let k = k0; k <= k1; k++){ const c = o + k * p; let r = hit.find(q => Math.abs(ctr(q) - c) < p * 0.16);
+        // off the grid but a real, somewhat taller line there (the item name): read that one, not an empty step
+        if (!r) r = rows.filter(q => !used.has(q) && !hit.includes(q) && Math.abs(ctr(q) - c) < p * 0.5 && q[1] - q[0] >= th * 1.15 && q[1] - q[0] <= th * 1.7 && q[3] - q[2] > (X1 - X0) * 0.3).sort((a, b) => Math.abs(ctr(a) - c) - Math.abs(ctr(b) - c))[0];
+        if (r && used.has(r)) continue; if (r) used.add(r);
         out.push(r ? r.slice() : [Math.round(c - th / 2), Math.round(c + th / 2), X0, X1]); }
       return out;
     }
@@ -166,7 +178,7 @@ function tipGrid(rows, H){
 }
 async function paddleTip(src, mask, o){
   const k = mask.width / src.width, md = mask.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, mask.width, mask.height).data, MW = mask.width;
-  const lines = [], rows = tipGrid(paddleRows(mask, o), mask.height); window.__pdLast = {mask, rows, src};
+  const lines = [], rows = tipGrid(paddleRows(mask, o), mask.height, o && o.raise); window.__pdLast = {mask, rows, src};
   for (const [a, b, x0, x1] of rows){
     if (x1 <= x0) continue;
     const h = b - a, pad = h * 0.3;
@@ -211,4 +223,4 @@ async function paddleMain(d){
   const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0);
   return {ok:true, text: await paddleText(c, d.psm || 6, d.wl || "")};
 }
-window.__pd = {rows: (c, o) => paddleRows(c, o), line: (c, wl) => paddleLine(c, wl), tip: (s, m) => paddleTip(s, m), start: () => paddleStart()};
+window.__pd = {rows: (c, o) => paddleRows(c, o), line: (c, wl) => paddleLine(c, wl), tip: (s, m, o) => paddleTip(s, m, o), start: () => paddleStart()};

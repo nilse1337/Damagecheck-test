@@ -1,5 +1,5 @@
 {
- "_": "ground truth (st: every stat, as g.st + g.ex) of the item photos from the debug reports (items/<time>-<slot>): file in <siteDir>/phi \u2192 the item; null = not scored (blurry / another item); _reads: the read text the app sent with a report (item.read) \u2192 the item it must give",
+ "_": "ground truth (st: every stat, as g.st + g.ex) of the item photos from the debug reports (items/<time>-<slot>): file in <siteDir>/phi → the item; null = not scored (blurry / another item); _reads: the read text the app sent with a report (item.read) → the item it must give",
  "dbg07-46_earrings_photo-1.jpg": {
   "name": "Emerald Earrings",
   "plus": 4,
@@ -113,6 +113,36 @@
   },
   "slots": 0
  },
+ "dbg08-23_overall_photo-1.jpg": {
+  "name": "Blue Calas",
+  "plus": 3,
+  "st": {
+   "int": 19,
+   "wdef": 69,
+   "mdef": 80
+  },
+  "slots": 0
+ },
+ "dbg08-23_overall_photo-2.jpg": {
+  "name": "Blue Calas",
+  "plus": 3,
+  "st": {
+   "int": 19,
+   "wdef": 69,
+   "mdef": 80
+  },
+  "slots": 0
+ },
+ "dbg08-23_overall_photo-3.jpg": {
+  "name": "Blue Calas",
+  "plus": 3,
+  "st": {
+   "int": 19,
+   "wdef": 69,
+   "mdef": 80
+  },
+  "slots": 0
+ },
  "_reads": [
   {
    "from": "08-09-12-shoes",
@@ -163,6 +193,16 @@
     "critRate": 2
    },
    "slots": 1
+  },
+  {
+   "from": "08-23-54-overall",
+   "read": "Blue Calas (M) (+3)\nAL\nINT:+19(10+9)",
+   "name": "Blue Calas",
+   "plus": 3,
+   "st": {
+    "int": 19
+   },
+   "slots": 0
   }
  ]
 }

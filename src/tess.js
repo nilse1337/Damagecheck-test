@@ -320,7 +320,12 @@ async function photoTip(src0){
   if (TESS.mode === "paddle" && (!r.name || r.values.slots === undefined)){
     const t2 = await paddleTip(src, m, {vrun:0.07, on:0.02});
     if (t2 != null){ const r2 = tipRead(t2), sc = q => (q.name ? 3 : 0) + (q.values.slots !== undefined ? 1 : 0) + Object.keys(q.values).length * 0.1;
-      if (sc(r2) > sc(r)) r = r2; } }
+      if (sc(r2) > sc(r)) r = r2; }
+    // still no last line: the gaps between the lines hold ink too (specks of the game, a broken window edge) — find the
+    // lines where a row has clearly more ink than the quietest rows
+    if (r.values.slots === undefined){ const t3 = await paddleTip(src, m, {raise:true});
+      if (t3 != null){ const r3 = tipRead(t3), sc = q => (q.name ? 3 : 0) + (q.values.slots !== undefined ? 1 : 0) + Object.keys(q.values).length * 0.1;
+        if (sc(r3) > sc(r)) r = r3; } } }
   // the name was read but not the "Type:" line: the item list knows the type
   if (r.name && !r.values.type){ const it = ITEMS.find(i => i.name === r.name); const ty = it && Object.keys(TYPE_TO_SUB).find(k => TYPE_TO_SUB[k] === it.sub); if (ty) r.values.type = ty; }
   r.crop = src !== src0 ? src : null; r.box = box; return r;
