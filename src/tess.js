@@ -613,6 +613,18 @@ function photoWindow(c){
   const ol = L.tplBoxes ? photoBox(T) : box;
   return {good:good && !edge, near:good, edge, canvas:cv, box, ol, shape:L.tplShape || null, ang:L.ang, cells:[...lab.map(b => [b.k, b.x0, b.y0, b.x1, b.y1]), ...vals]};
 }
+/* the NAME value strip as a plain grey picture (no black/white step), contrast stretched: dark text on white */
+function nameGray(c, b, pitch, right, pad){
+  const lw = Math.max(b.x1 - b.x0, Math.round(pitch * 2.45)), x0 = b.x1 + Math.round(lw * 0.06), x1 = Math.min(right - 4, c.width - 2, b.x1 + Math.round(lw * 1.9));
+  const y0 = b.y0 + 2, w = Math.max(8, x1 - x0), h = Math.max(4, b.y1 - b.y0 - 3);
+  const o = document.createElement("canvas"); o.width = w + 2 * pad; o.height = h + 2 * pad; const g = o.getContext("2d", {willReadFrequently:true});
+  g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, x0, y0, w, h, pad, pad, w, h);
+  const id = g.getImageData(0, 0, o.width, o.height), d = id.data, n = d.length >> 2, l = new Float32Array(n);
+  for (let q = 0, i = 0; q < n; q++, i += 4) l[q] = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+  const st = Array.from(l).sort((a, z) => a - z), lo = st[Math.floor(n * 0.02)], hi = st[Math.floor(n * 0.7)];   // the text is the darkest few %, the field most of it
+  for (let q = 0, i = 0; q < n; q++, i += 4) d[i] = d[i + 1] = d[i + 2] = Math.max(0, Math.min(255, (l[q] - lo) / (hi - lo + 1) * 255));
+  g.putImageData(id, 0, 0); return o;
+}
 /* several reads of one name → one answer: the most common length, then per position the most common letter */
 function voteName(reads){
   if (!reads.length) return "";
@@ -773,7 +785,15 @@ async function photoStat(c, opt){
         for (const [bp, ta, s2] of opt.fast ? [[1, 0, 1], [0, 0, 1], [1, 0, 1.4]] : [[1, 0, 1], [0, 0, 1], [2, 0, 1], [1, -15, 1], [1, 15, 1], [1, 0, 1.4], [0, -10, 0.8]]){
           try { const t = ((await tessText(cut(b, k, bp, ta), {scale:sc * s2, invert:false, psm:7, wl:NWL, model:"mscw"})) || "").replace(/[^A-Za-z0-9]/g, ""); if (t.length >= 2) reads.push(t); } catch(e){}
         }
-        txt.nameReads = reads; txt.name = voteName(reads);
+        // phone (PaddleOCR): the black/white strip turns this pixel font's "Th" into "1"/"11" and "an" into "04"/"30".
+        // Paddle was trained on ordinary pictures: the plain grey strip, contrast stretched, reads those letters right
+        // ("Thranduil" 8 of 12 debug photos against 2). It reads "j" as "i" more often, so it only joins the vote: the read
+        // closest to all others (medoid) of the clean ones (no digit before a letter), 2 grey reads added → 22 of 23
+        if (TESS.mode === "paddle"){
+          for (const pad of [0, 8]){ try { const t = ((await paddleLine(nameGray(c, b, L.pitch, right, pad), NWL)) || "").replace(/[^A-Za-z0-9]/g, ""); if (t.length >= 2) reads.push(t); } catch(e){} }
+          const cl = reads.filter(r => r.length >= 3 && /[A-Za-z]/.test(r) && !/[0-9][A-Za-z]/.test(r));
+          txt.nameReads = reads; txt.name = cl.length ? nameMedoid(cl) : voteName(reads);
+        } else { txt.nameReads = reads; txt.name = voteName(reads); }
       }
       else {
         // read it normally; a photo makes digits bold (5 looks like 6), so STR…LUK whose total doesn't match its
