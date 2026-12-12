@@ -965,6 +965,31 @@ function turnCanvas(c, deg){
   if (!deg) return c; const o = document.createElement("canvas"), q = deg % 180 !== 0; o.width = q ? c.height : c.width; o.height = q ? c.width : c.height;
   const x = o.getContext("2d", {willReadFrequently:true}); x.translate(o.width / 2, o.height / 2); x.rotate(deg * Math.PI / 180); x.drawImage(c, -c.width / 2, -c.height / 2); return o;
 }
+/* the camera's guide box in the shape of what you scan: the CHARACTER STAT window with its DETAIL panel next to it
+   (an L-shaped outline, the label columns shown faintly), or an item tooltip. The box is as big as fits on the screen,
+   with the window's own proportions, so the window fills it when it lines up */
+const CAM_SHAPES = {
+  stat:{w:736, h:562, svg:`<path class="cfdim" d="M368 0H736V113H368ZM368 515H736V562H368Z"/>
+    <path class="cfol" d="M10 0H358Q368 0 368 10V113H726Q736 113 736 123V505Q736 515 726 515H368V552Q368 562 358 562H10Q0 562 0 552V10Q0 0 10 0Z"/>
+    <g class="cfcol"><rect x="16" y="65" width="95" height="266" fill="#d94c8a"/><rect x="16" y="349" width="95" height="138" fill="#b8c440"/><rect x="388" y="137" width="120" height="360" fill="#5a88b6"/></g>`},
+  gear:{w:300, h:390, svg:`<path class="cfol" d="M10 0H290Q300 0 300 10V380Q300 390 290 390H10Q0 390 0 380V10Q0 0 10 0Z"/>
+    <g class="cfcol"><rect x="70" y="14" width="160" height="16" fill="#f59e0b"/><rect x="16" y="64" width="72" height="72" fill="#fff"/><rect x="104" y="70" width="170" height="60" fill="#fff"/><rect x="16" y="160" width="250" height="200" fill="#fff"/></g>`}
+};
+function camShape(frame, kind){
+  const sh = CAM_SHAPES[kind]; if (!sh) return () => {};
+  frame.classList.add("shaped");
+  frame.insertAdjacentHTML("afterbegin", `<svg class="cfshape" viewBox="0 0 ${sh.w} ${sh.h}" preserveAspectRatio="none" aria-hidden="true">${sh.svg}</svg>`);
+  const fit = () => {
+    // the room the stylesheet gives the box, then the biggest box with the window's proportions in its middle
+    ["left", "top", "width", "height", "right", "bottom"].forEach(k => frame.style.removeProperty(k));
+    const r = frame.getBoundingClientRect(), par = frame.offsetParent ? frame.offsetParent.getBoundingClientRect() : {left:0, top:0};
+    if (!r.width || !r.height) return;
+    const a = sh.w / sh.h, w = Math.min(r.width, r.height * a), h = w / a;
+    Object.assign(frame.style, {left:(r.left - par.left + (r.width - w) / 2) + "px", top:(r.top - par.top + (r.height - h) / 2) + "px", width:w + "px", height:h + "px", right:"auto", bottom:"auto"});
+  };
+  requestAnimationFrame(fit); addEventListener("resize", fit);
+  return () => removeEventListener("resize", fit);
+}
 function statCam(kind){
   const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam";
@@ -975,10 +1000,11 @@ function statCam(kind){
     <div class="gchint">Hold your phone steady — the photo is taken by itself.</div>`;
   document.body.appendChild(ov);
   const v = ov.querySelector("video"), frame = ov.querySelector(".gcframe"), guide = ov.querySelector(".gcguide"), dbg = ov.querySelector(".gcdbg");
+  const unshape = camShape(frame, ci ? "" : "stat");
   let stream = null, timer = 0, busy = false, paused = false, steady = 0, lastBox = null, rot = 0, miss = 0, raf = 0;
   const say = (state, big, small) => { frame.classList.toggle("good", state === "good"); frame.classList.toggle("bad", state === "bad");
     guide.className = "gcguide " + state; guide.innerHTML = `<b>${big}</b>${small ? `<small>${small}</small>` : ""}`; };
-  const stop = () => { clearInterval(timer); cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); };
+  const stop = () => { unshape(); clearInterval(timer); cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); };
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 420); })
     .catch(e => say("bad", "Couldn't open the camera", `${esc(e && e.name || "blocked")} — allow camera access for this site, or use "From gallery".`));
@@ -1136,6 +1162,7 @@ function gearCam(resume){
     <div class="gcrev" hidden></div>`;
   document.body.appendChild(ov);
   const v = ov.querySelector("video"), strip = ov.querySelector(".gcstrip"), frame = ov.querySelector(".gcframe"), rev = ov.querySelector(".gcrev");
+  const unshape = camShape(frame, "gear");
   // what this scan found, per slot — nothing is saved until you check the items at the end
   const found = {};   // slot → {g, pic (data URL of the photo), rank, reads:[st…]}
   let stream = null, busy = false, timer = 0, queue = [], last = "", paused = false;
@@ -1148,7 +1175,7 @@ function gearCam(resume){
   if (resume && resume.found) setTimeout(() => { Object.entries(resume.found).forEach(([slot, f]) => { found[slot] = f;
       const d = document.createElement("div"); d.className = "gcth ok"; d.dataset.slot = slot; d.innerHTML = `<img class="gcpic" src="${f.pic}" alt=""><small></small><button type="button" class="gcx" data-gcx="1" aria-label="Remove">✕</button>`;
       d.querySelector("small").innerHTML = label(f.g); strip.appendChild(d); }); count(); if (resume.review) showReview(); }, 0);
-  const close = (keep) => { clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); if (!keep) scanSave({cam:null}); };
+  const close = (keep) => { unshape(); clearInterval(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); if (!keep) scanSave({cam:null}); };
   navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 1100); })
     .catch(e => { ov.querySelector(".gchint").innerHTML = `<b>Couldn't open the camera</b> (${esc(e && e.name || "blocked")}). Allow camera access for this site, or use "From gallery".`; });
