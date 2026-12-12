@@ -52,7 +52,7 @@ get anything back; the Worker checks this on every call, so the page itself (whi
 - **Accounts**: every account with its saved character (name, level, job), number of snapshots, size, last save, last login, active logins,
   number of scanner reports. Search and sort. Click an account for everything linked to it: character, equipment, the whole character
   history (with pictures), its logins and the scanner reports sent while logged in as it.
-- Actions per account (each written to the **Admin log**): download its data, log out everywhere, delete its saved character + history
+- Actions per account (each written to the **Admin log**): **edit character** (every saved value: name, level, job, stats, each item with its stats, or the whole character as raw JSON; devices take it over when they sync, refused if a device saved after you opened the account), download its data, log out everywhere, delete its saved character + history
   (also logs it out, or a device would save its copy again), delete one history snapshot, block from logging in / unblock, delete the account.
 - **Scanner reports**: needs the debug relay Worker (`damagecheck-debug`) to have a D1 binding `DB` → `damagecheck-users`. Each report is then
   listed with the Discord user the browser sent (unverified) and a link to its photos in the debug repo.

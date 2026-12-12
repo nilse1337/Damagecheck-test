@@ -189,6 +189,18 @@ async function admin(req, url, env, me, out){
       await db.prepare("UPDATE users SET data = ?, updated = ? WHERE id = ?").bind(JSON.stringify(d), now, id).run();
       await log(a, id, (sn.name || "") + " Lv " + (sn.lv || "?") + " " + new Date(sn.t || 0).toISOString().slice(0, 16)); return out({ok: true});
     }
+    if (a === "setchar"){   // the admin page's editor: the whole character state (S); history untouched. Newest "t", so devices take it over when they sync
+      const S = b.S; if (!S || typeof S !== "object" || Array.isArray(S)) return out({ok: false, error: "no character data"}, 400);
+      const r = await db.prepare("SELECT data, updated FROM users WHERE id = ?").bind(id).first(); if (!r) return out({ok: false, error: "no account"}, 404);
+      if ((r.updated || 0) !== (+b.base || 0)) return out({ok: false, error: "changed meanwhile: a device saved after you opened this. Reload and edit again."}, 409);
+      const d = r.data ? JSON.parse(r.data) : {v: 1, H: {snaps: [], pics: {}}, gone: []}, old = d.S || {};
+      if (!("charPic" in S) && old.charPic) S.charPic = old.charPic;   // the editor leaves the big picture out; keep it unless it was removed on purpose
+      if (S.charPic === null) delete S.charPic;
+      const keys = new Set([...Object.keys(old), ...Object.keys(S)]), changed = [...keys].filter(k => JSON.stringify(old[k]) !== JSON.stringify(S[k]));
+      d.S = S; d.t = now; const t = JSON.stringify(d); if (t.length > MAX_DATA) return out({ok: false, error: "too big"}, 413);
+      await db.prepare("UPDATE users SET data = ?, updated = ? WHERE id = ?").bind(t, now, id).run();
+      await log(a, id, changed.length ? "changed: " + changed.join(", ") : "no changes"); return out({ok: true, updated: now});
+    }
     if (a === "delete"){
       await db.batch([db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM users WHERE id = ?").bind(id),
         ...(b.reports ? [db.prepare("DELETE FROM reports WHERE user = ?").bind(id)] : [])]);
