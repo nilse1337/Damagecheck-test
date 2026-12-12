@@ -17,9 +17,15 @@ for(const f of files){const T=TRUTH[f];
   const c=window.__shrink(bm,0,0,bm.width,bm.height,1400); const t0=performance.now(); const tv=await window.__tess.tip(c); const pi=window.__tess.item(tv);
   return {ms:Math.round(performance.now()-t0),raw:tv&&tv.raw,plusRead:tv&&tv.plus,g:pi&&pi.g,sure:pi&&pi.sure};},'/phi/'+f);
  const g=r.g||{},chk=[['name',g.name,T.name],['plus',g.plus,T.plus],['slots',g.slots,T.slots]];
- const all={...(g.st||{}),...(g.ex||{})};for(const[k,v] of Object.entries(T.st))chk.push([k,all[k],v]);
+ const all={...(g.st||{}),...(g.ex||{})};for(const[k,v] of Object.entries(T.st))chk.push([k,all[k],v]);for(const k of Object.keys(all))if(!(k in T.st)&&all[k])chk.push([k,all[k],undefined]);   // a stat the item hasn't (read from the stat window behind it)
  const bad=chk.filter(([,a,e])=>a!==e);tot+=chk.length-bad.length;max+=chk.length;perfect+=!bad.length;ms+=r.ms;dump.push({f,...r});
  console.log(f,`${chk.length-bad.length}/${chk.length}`,'sure='+r.sure,r.ms+'ms',bad.map(([k,a,e])=>`${k}=${a}(want ${e})`).join(' '),'| '+JSON.stringify((r.raw||'').split('\n')[0]));
 }
+// the read texts the app sent with the reports (item.read): parse → item, scored the same way (no OCR, so the same on every run)
+let rt=0,rm=0;for(const R of TRUTH._reads||[]){const g=await p.evaluate(t=>{const tv=window.__tess.parse(t);tv.raw=t;const pi=window.__tess.item(tv);return pi&&pi.g;},R.read)||{};
+ const chk=[['slots',g.slots,R.slots]];if(R.name)chk.push(['name',g.name,R.name]);if(R.plus!==undefined)chk.push(['plus',g.plus,R.plus]);const all={...(g.st||{}),...(g.ex||{})};
+ for(const[k,v] of Object.entries(R.st))chk.push([k,all[k],v]);for(const k of Object.keys(all))if(!(k in R.st)&&all[k])chk.push([k,all[k],undefined]);
+ const bad=chk.filter(([,a,e])=>a!==e);rt+=chk.length-bad.length;rm+=chk.length;console.log('read',R.from,`${chk.length-bad.length}/${chk.length}`,bad.map(([k,a,e])=>`${k}=${a}(want ${e})`).join(' '));}
+if(rm)console.log(`TOTAL read texts ${rt}/${rm}`);
 console.log(`TOTAL item fields ${tot}/${max}  perfect ${perfect}/${files.length}  avg ${Math.round(ms/Math.max(1,files.length))}ms`);
 if(process.env.DUMP)fs.writeFileSync(process.env.DUMP,JSON.stringify(dump));await b.close();srv.close();})();
