@@ -10,7 +10,8 @@
 set -e
 DBG=${1:?damagecheck-debug clone}; IT=${2:-4000}; HERE=$(cd "$(dirname "$0")" && pwd); SITE=/home/claude/acc-sim; TR=/home/claude/tr
 export OMP_THREAD_LIMIT=1
-command -v lstmtraining >/dev/null || { (sudo -n true 2>/dev/null && S=sudo) ; $S apt-get update -qq && $S apt-get install -y -qq tesseract-ocr >/dev/null; }
+S=""; sudo -n true 2>/dev/null && S=sudo
+command -v lstmtraining >/dev/null || { $S apt-get update -qq && $S apt-get install -y -qq tesseract-ocr >/dev/null; }
 command -v lstmtraining >/dev/null || { echo "lstmtraining missing (apt install tesseract-ocr)"; exit 1; }
 mkdir -p $TR/scripts $SITE/ph && cp $HERE/*.py $HERE/*.sh $TR/scripts/
 [ -f $TR/eng_best.traineddata ] || cp $DBG/train/eng_best.traineddata $TR/
