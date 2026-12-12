@@ -3,7 +3,7 @@
 //   DISCORD_CLIENT_ID      the Discord app's Client ID          (plain variable)
 //   DISCORD_CLIENT_SECRET  the Discord app's Client Secret      (secret)
 //   DB                     D1 database binding (damagecheck-users, tables in schema.sql)
-//   ADMIN_IDS              Discord user id(s) allowed into the admin page (admin.html), comma separated  (plain variable)
+//   ADMIN_IDS              Discord user id(s) of the owner(s): always admin, and the only ones who can make others admin  (plain variable)
 //   GH_TOKEN, DEBUG_REPO   optional: read-only GitHub token (secret) + "nilse1337/damagecheck-debug" (plain), so the admin page
 //                          can show reports/flagged.txt and scans.txt from the debug repo
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
@@ -31,10 +31,10 @@ export default {
       if (!user) return out({ok: false, error: "not logged in"}, 401);
       if (url.pathname.startsWith("/admin/")){
         // only the Discord ids in ADMIN_IDS (a Worker setting): checked here on every call, the page itself proves nothing
-        if (!isAdmin(env, user.id)) return out({ok: false, error: "not allowed"}, 403);
+        if (!await isAdmin(env, user.id)) return out({ok: false, error: "not allowed"}, 403);
         return await admin(req, url, env, user, out);
       }
-      if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0, admin: isAdmin(env, user.id)});
+      if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0, admin: await isAdmin(env, user.id), owner: isOwner(env, user.id)});
       if (url.pathname === "/data" && req.method === "GET"){
         const r = await env.DB.prepare("SELECT data, updated FROM users WHERE id = ?").bind(user.id).first();
         return out({ok: true, data: r && r.data ? JSON.parse(r.data) : null, updated: r ? r.updated || 0 : 0});
@@ -121,12 +121,15 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS bans (id TEXT PRIMARY KEY, name TEXT, reason TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user TEXT, name TEXT, kind TEXT, slot TEXT, item TEXT, reason TEXT, note TEXT, t INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_user ON reports(user)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, name TEXT, by TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   ready = true;
 }
 
 /* ---------- admin (admin.html): see every account and what is linked to it, and clean up ---------- */
-const isAdmin = (env, id) => String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(x => /^\d{5,25}$/.test(x)).includes(String(id));
+// owners: the ids in the Worker setting ADMIN_IDS (can't be changed from the page). Admins: owners + whoever an owner made admin (table admins)
+const isOwner = (env, id) => String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(x => /^\d{5,25}$/.test(x)).includes(String(id));
+const isAdmin = async (env, id) => isOwner(env, id) || !!(await env.DB.prepare("SELECT 1 FROM admins WHERE id = ?").bind(String(id)).first());
 const okId = id => /^\d{5,25}$/.test(String(id || ""));
 async function admin(req, url, env, me, out){
   const p = url.pathname.slice(7), db = env.DB, now = Date.now();
@@ -139,19 +142,22 @@ async function admin(req, url, env, me, out){
         (SELECT COUNT(*) FROM sessions s WHERE s.user = u.id AND s.expires > ?1) AS sessions,
         (SELECT MAX(expires) FROM sessions s WHERE s.user = u.id) AS lastexp,
         (SELECT COUNT(*) FROM reports r WHERE r.user = u.id) AS reports,
-        (SELECT COALESCE(reason, '') FROM bans b WHERE b.id = u.id) AS banned
+        (SELECT COALESCE(reason, '') FROM bans b WHERE b.id = u.id) AS banned,
+        (SELECT 1 FROM admins a WHERE a.id = u.id) AS admin
       FROM users u ORDER BY COALESCE(NULLIF(u.updated, 0), u.created) DESC LIMIT 2000`).bind(now).all();
     const bans = (await db.prepare("SELECT id, name, reason, t FROM bans ORDER BY t DESC").all()).results;
-    return out({ok: true, me: me.id, users: results.map(r => Object.assign(r, {avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined})), bans});
+    const admins = (await db.prepare("SELECT id, name, by, t FROM admins ORDER BY t").all()).results;
+    return out({ok: true, me: me.id, owner: isOwner(env, me.id), owners: String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), admins, users: results.map(r => Object.assign(r, {role: isOwner(env, r.id) ? "owner" : r.admin ? "admin" : "",avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined})), bans});
   }
   if (p === "user" && req.method === "GET"){
     const id = url.searchParams.get("id"); if (!okId(id)) return out({ok: false, error: "bad id"}, 400);
     const u = await db.prepare("SELECT id, name, avatar, created, updated, data FROM users WHERE id = ?").bind(id).first();
     const sessions = (await db.prepare("SELECT expires FROM sessions WHERE user = ? ORDER BY expires DESC").bind(id).all()).results.map(s => ({start: s.expires - SESSION_DAYS * 864e5, expires: s.expires}));
     const reports = (await db.prepare("SELECT * FROM reports WHERE user = ? ORDER BY t DESC LIMIT 300").bind(id).all()).results;
-    const ban = await db.prepare("SELECT reason, t FROM bans WHERE id = ?").bind(id).first();
+    const ban = await db.prepare("SELECT reason, t FROM bans WHERE id = ?").bind(id).first(), adm = await db.prepare("SELECT by, t FROM admins WHERE id = ?").bind(id).first();
+    const role = isOwner(env, id) ? "owner" : adm ? "admin" : "";
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
-    return out({ok: true, user: u ? Object.assign(pub(u), {created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, ban});
+    return out({ok: true, user: u ? Object.assign(pub(u), {created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
   }
   if (p === "reports" && req.method === "GET"){
     const {results} = await db.prepare("SELECT * FROM reports ORDER BY t DESC LIMIT 300").all();
@@ -172,7 +178,20 @@ async function admin(req, url, env, me, out){
     const a = String(b.action || ""), id = String(b.id || "");
     if (a === "delreport"){ await db.prepare("DELETE FROM reports WHERE id = ?").bind(String(b.report || "")).run(); await log(a, b.report); return out({ok: true}); }
     if (!okId(id)) return out({ok: false, error: "bad id"}, 400);
-    if (id === me.id && (a === "ban" || a === "delete")) return out({ok: false, error: "not on your own account"}, 400);
+    if (id === me.id && ["ban", "delete", "removeadmin"].includes(a)) return out({ok: false, error: "not on your own account"}, 400);
+    // owners can't be touched from here; other admins only by an owner
+    const tOwner = isOwner(env, id), tAdmin = tOwner || !!(await db.prepare("SELECT 1 FROM admins WHERE id = ?").bind(id).first()), owner = isOwner(env, me.id);
+    if (tOwner && id !== me.id && a !== "logout") return out({ok: false, error: "that's an owner (set in the Worker's ADMIN_IDS)"}, 403);
+    if (tAdmin && !owner && id !== me.id) return out({ok: false, error: "only an owner can change another admin"}, 403);
+    if ((a === "makeadmin" || a === "removeadmin") && !owner) return out({ok: false, error: "only an owner can make or remove admins"}, 403);
+    if (a === "makeadmin"){
+      if (tOwner) return out({ok: false, error: "already owner"}, 400);
+      const u = await db.prepare("SELECT name FROM users WHERE id = ?").bind(id).first(); if (!u) return out({ok: false, error: "they have to log in once first"}, 404);
+      if (await db.prepare("SELECT 1 FROM bans WHERE id = ?").bind(id).first()) return out({ok: false, error: "unban them first"}, 400);
+      await db.prepare("INSERT OR REPLACE INTO admins (id, name, by, t) VALUES (?, ?, ?, ?)").bind(id, u.name, me.id, now).run();
+      await log(a, id, u.name); return out({ok: true});
+    }
+    if (a === "removeadmin"){ await db.prepare("DELETE FROM admins WHERE id = ?").bind(id).run(); await log(a, id); return out({ok: true}); }
     if (a === "logout"){ const r = await db.prepare("DELETE FROM sessions WHERE user = ?").bind(id).run(); await log(a, id, r.meta.changes + " sessions"); return out({ok: true}); }
     if (a === "wipe"){   // saved character + history gone, and logged out everywhere (or a logged-in device would just save its copy again)
       await db.batch([db.prepare("UPDATE users SET data = NULL, updated = ? WHERE id = ?").bind(now, id), db.prepare("DELETE FROM sessions WHERE user = ?").bind(id)]);
@@ -202,14 +221,14 @@ async function admin(req, url, env, me, out){
       await log(a, id, changed.length ? "changed: " + changed.join(", ") : "no changes"); return out({ok: true, updated: now});
     }
     if (a === "delete"){
-      await db.batch([db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM users WHERE id = ?").bind(id),
+      await db.batch([db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM users WHERE id = ?").bind(id), db.prepare("DELETE FROM admins WHERE id = ?").bind(id),
         ...(b.reports ? [db.prepare("DELETE FROM reports WHERE user = ?").bind(id)] : [])]);
       await log(a, id, b.reports ? "with reports" : ""); return out({ok: true});
     }
     if (a === "ban"){
       const u = await db.prepare("SELECT name FROM users WHERE id = ?").bind(id).first(), reason = String(b.reason || "").slice(0, 200);
       await db.batch([db.prepare("INSERT INTO bans (id, name, reason, t) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET reason = excluded.reason").bind(id, u ? u.name : String(b.name || "").slice(0, 40), reason, now),
-        db.prepare("DELETE FROM sessions WHERE user = ?").bind(id)]);
+        db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM admins WHERE id = ?").bind(id)]);   // a banned admin is no admin any more
       await log(a, id, reason); return out({ok: true});
     }
     if (a === "unban"){ await db.prepare("DELETE FROM bans WHERE id = ?").bind(id).run(); await log(a, id); return out({ok: true}); }

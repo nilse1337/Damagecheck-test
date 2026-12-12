@@ -58,4 +58,5 @@ get anything back; the Worker checks this on every call, so the page itself (whi
   listed with the Discord user the browser sent (unverified) and a link to its photos in the debug repo.
 - **Flagged notes**: shows `reports/flagged.txt` and `reports/scans.txt` from the private debug repo. Needs on this Worker: `DEBUG_REPO` (Text)
   = `nilse1337/damagecheck-debug` and `GH_TOKEN` (Secret) = a fine-grained GitHub token for only that repo with **Contents: Read-only**.
-- New tables (`bans`, `reports`, `audit`) are made by the Worker itself; `schema.sql` doesn't have to be run again.
+- **Owners and admins**: the ids in `ADMIN_IDS` are owners (can't be changed from the page). An owner can press **⭐ Make this user admin** on an account (they must have logged in once); admins can do everything except manage other admins or touch owners. Listed under **Admins**. **🔨 Ban account** logs them out everywhere and stops them logging in (and takes away admin).
+- New tables (`bans`, `admins`, `reports`, `audit`) are made by the Worker itself; `schema.sql` doesn't have to be run again.
