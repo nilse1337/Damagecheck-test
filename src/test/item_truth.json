@@ -149,6 +149,14 @@
   },
   "slots": 5
  },
+ "dbg09-34_shield_photo-1.jpg": {
+  "name": "Mystic Shield",
+  "st": {
+   "wdef": 20,
+   "mdef": 43
+  },
+  "slots": 7
+ },
  "_reads": [
   {
    "from": "08-09-12-shoes",
