@@ -426,6 +426,26 @@ function photoItem(tv){
   if (!sure) g.alts = [it.name, ...(second && second.it.sub === it.sub ? [second.it.name] : [])];
   return {g, score:best.s, sure};
 }
+/* the live item camera reads the same item many times. itemReal: the stats a read really caught (st + ex, without the ones
+   photoItem filled in from the item list); itemVote: every stat by majority over those reads, so a later read that only
+   caught the name can't put the list's base value over a stat read right before (Mystic Shield MDef 43 → 42, 12 Dec);
+   a stat no read caught keeps the filled-in value and stays unsure */
+function itemReal(g){ const o = Object.assign({}, g.st, g.ex); (g.unsureKeys || []).forEach(k => delete o[k]); return o; }
+function itemVote(reads, g){
+  const st = Object.assign({}, g.st), ex = Object.assign({}, g.ex), miss = [];
+  const keys = new Set([...reads.flatMap(o => Object.keys(o)), ...Object.keys(st), ...Object.keys(ex)]);
+  for (const q of keys){
+    const cnt = {}; let n = 0; reads.forEach((o, i) => { if (o[q] !== undefined){ n++; cnt[o[q]] = (cnt[o[q]] || 0) + 1 + i * 0.01; } });
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], into = q in g.st || (!(q in g.ex) && GSTATS.some(([k]) => k === q)) ? st : ex;
+    if (top && n * 2 >= reads.length){ into[q] = +top[0]; continue; }
+    if (top && (g.unsureKeys || []).includes(q)){ into[q] = +top[0]; continue; }   // only filled in this time, but read before
+    if ((g.unsureKeys || []).includes(q)){ miss.push(q); continue; }   // no read caught it: the filled-in value, unsure
+    delete st[q]; delete ex[q];   // caught by too few of the reads: a stray number
+  }
+  const out = Object.assign({}, g, {st, ex}); delete out.unsure; delete out.unsureKeys;
+  if (miss.length){ out.unsure = true; out.unsureKeys = miss; }
+  return out;
+}
 function gearFromTip(res){
   const v = res.values; const sub = TYPE_TO_SUB[v.type];
   if (sub === undefined) return null;
@@ -1618,12 +1638,9 @@ function gearCam(resume){
     // the same item read again (live keeps reading while you hold still): every stat goes by majority
     let g = r.g, agree = false;
     if (f && f.g.name === g.name){
-      agree = JSON.stringify(Object.entries(r.g.st || {}).sort()) === JSON.stringify(Object.entries(f.g.st || {}).sort());   // this read says the same as before
-      f.reads.push(Object.assign({}, g.st)); if (f.reads.length > 7) f.reads.shift();
-      const keys = new Set(f.reads.flatMap(o => Object.keys(o))), st = {};
-      for (const q of keys){ const cnt = {}; f.reads.forEach((o, i) => { if (o[q] !== undefined) cnt[o[q]] = (cnt[o[q]] || 0) + 1 + i * 0.01; });
-        const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (top && f.reads.filter(o => o[q] !== undefined).length * 2 >= f.reads.length) st[q] = +top[0]; }
-      g = Object.assign({}, g, {st}); if (!r.g.unsure) delete g.unsure; else if (!f.g.unsure) delete g.unsure;
+      agree = JSON.stringify(Object.entries(itemReal(r.g)).sort()) === JSON.stringify(Object.entries(itemReal(f.g)).sort());   // this read says the same as before
+      f.reads.push(itemReal(g)); if (f.reads.length > 7) f.reads.shift();
+      g = itemVote(f.reads, g);
     }
     // the stats are shown only once they're clear: two reads of the same item that agree (or a sure photo you took)
     const same = f && f.g.name === g.name, clear = !!g.name && !g.unsure && (agree || (manual && r.sure) || (same && f.clear === true));
@@ -1633,7 +1650,7 @@ function gearCam(resume){
     const wasClear = same && f.clear === true;
     // a new photo only for a new item or the moment its stats became clear (making one each read slowed the scan down)
     const pic = same && f.pic && !(clear && !wasClear) ? f.pic : snapshot(c);
-    found[slot] = {ok:false, raw:r.raw || "", score:r.score, g, pic, clear, manual:!!manual || !!grp || (same && f.manual), t0:same && f.t0 || Date.now(), rank:Math.max(rk, same ? f.rank : -9), reads:same ? f.reads : [Object.assign({}, g.st)]};
+    found[slot] = {ok:false, raw:r.raw || "", score:r.score, g, pic, clear, manual:!!manual || !!grp || (same && f.manual), t0:same && f.t0 || Date.now(), rank:Math.max(rk, same ? f.rank : -9), reads:same ? f.reads : [itemReal(g)]};
     // the item's card is updated where it is (no card taken away and put back: that flickered)
     const old = strip.querySelector(`.gcth[data-slot="${slot}"]`);
     let el = th || old;
