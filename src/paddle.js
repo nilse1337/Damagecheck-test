@@ -145,7 +145,7 @@ let PD_TESS = null, PD_W = null, PD_OK = false;
 function pdTessWorker(){
   if (PD_TESS) return PD_TESS;
   PD_TESS = new Promise((ok, no) => {
-    let w; try { w = PD_W = new Worker(OCR_BASE + "tworker.js"); } catch(e){ return no(e); }
+    let w; try { w = PD_W = new Worker(OCR_BASE + "tworker.js?m=" + (window.__pdModel || "mscwp")); } catch(e){ return no(e); }
     const wait = new Map(); let n = 0;
     const call = msg => new Promise((a, b) => { const id = ++n; wait.set(id, {a, b}); w.postMessage(Object.assign({id}, msg)); });
     w.onmessage = e => { const p = wait.get(e.data.id); if (p){ wait.delete(e.data.id); e.data.ok ? p.a(e.data) : p.b(new Error(e.data.err)); } };

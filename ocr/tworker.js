@@ -10,8 +10,11 @@ function start(){
     M = await TesseractCore({locateFile: f => f.endsWith(".wasm") ? core + ".wasm" : f});
     // "mscw": Tesseract trained on MapleStory Classic World's tooltips and stat windows at every UI scale (≈1.5 MB);
     // the general English model is only the fallback
+    // "?m=mscwp": the phone model, trained on phone photos of the stat window's value cells (falls back to mscw)
+    const want = (/[?&]m=(\w+)/.exec(self.location.search) || [])[1];
     let lang = "mscw", r = null;
-    for (const u of ["mscw.traineddata", "https://damagecheck.it/ocr/mscw.traineddata"]){ try { r = await fetch(u); if (r.ok) break; r = null; } catch(e){ r = null; } }
+    if (want && want !== "mscw"){ try { r = await fetch(want + ".traineddata"); if (r.ok) lang = want; else r = null; } catch(e){ r = null; } }
+    if (!r) for (const u of ["mscw.traineddata", "https://damagecheck.it/ocr/mscw.traineddata"]){ try { r = await fetch(u); if (r.ok) break; r = null; } catch(e){ r = null; } }
     if (!r){ lang = "eng"; try { r = await fetch("eng.traineddata"); if (!r.ok) r = null; } catch(e){} if (!r) r = await fetch("https://nilse1337.github.io/Mob-Filer/ocr/eng.traineddata"); }
     const buf = await r.arrayBuffer();
     M.FS.writeFile(lang + ".traineddata", new Uint8Array(buf));
