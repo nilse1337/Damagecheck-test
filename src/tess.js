@@ -207,6 +207,80 @@ function tipBox(c){
   if (y1 - y0 > b.w * 0.4){ b.y = y0; b.h = y1 - y0 + 1; }
   return b;
 }
+/* the item tooltip's own corner points (Niels, 12 Dec), so it can be straightened like the stat window:
+   - the white line under the job bar: fitted along its length (it may be tilted), its ends give the width and the
+     horizontal direction; in a clean tooltip it runs 223 px, 129 px down
+   - top left: the light-blue dot before the item name (111 px above the line, 5 px right of its left end)
+   - bottom left: the last orange bullet of the stat lines (on the same x as the dot, 16 px apart)
+   - right: the end of the white line (or the end of the job bar, about as far right, when the line's end is lost)
+   The four corners: left = the dot / bullets, top = the top of the dot, bottom = the bottom of the last bullet,
+   right = the line's end; always a parallelogram (affine: line ends + dot), so the right side is parallel to the left.
+   ln: {y, x, n} the line run tipQuality found. Returns {tl, tr, bl, br, dot, bul, lineL, lineR, A (layout→picture), h} or null */
+function tipCorners(c, ln){
+  if (!ln) return null;
+  const W = c.width, H = c.height, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, H).data;
+  const Lm = (X, y) => { X = Math.round(X); y = Math.round(y); if (X < 0 || y < 0 || X >= W || y >= H) return 0; const i = (y * W + X) * 4; return 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; };
+  const px = (X, y) => { X = Math.round(X); y = Math.round(y); if (X < 0 || y < 0 || X >= W || y >= H) return null; const i = (y * W + X) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  const s0 = ln.n / 223, r = Math.max(2, Math.round(s0 * 2));
+  // 1) the line: per column the row (near the run) that is most "a thin light line", then a straight fit
+  const lc = (X, y) => Lm(X, y) - (Lm(X, y - r) + Lm(X, y + r)) / 2;
+  const pts = []; for (let X = ln.x; X < ln.x + ln.n; X += Math.max(1, Math.round(s0))){ let by = -1, bv = 18; for (let y = ln.y - 3 * r; y <= ln.y + 3 * r; y++){ const v = lc(X, y); if (v > bv){ bv = v; by = y; } } if (by >= 0) pts.push([X, by]); }
+  if (pts.length < 10) return null;
+  const fit = P => { let n = P.length, sx = 0, sy = 0, sxx = 0, sxy = 0; for (const [x, y] of P){ sx += x; sy += y; sxx += x * x; sxy += x * y; } const b = (n * sxy - sx * sy) / Math.max(1e-6, n * sxx - sx * sx); return [(sy - b * sx) / n, b]; };
+  let [a0, b0] = fit(pts); const res = pts.filter(([x, y]) => Math.abs(y - (a0 + b0 * x)) <= 1.5); if (res.length >= 10) [a0, b0] = fit(res);
+  const onL = X => a0 + b0 * X;
+  // walk out from the run's ends while the fitted line stays a light line (a gap of a few px is fine)
+  const walk = (X, dir) => { let last = X, gap = 0; for (let x = X; x >= 0 && x < W; x += dir){ let ok = false; for (let dy = -1; dy <= 1 && !ok; dy++) ok = lc(x, onL(x) + dy) > 18 && Lm(x, onL(x) + dy) > 120; if (ok){ last = x; gap = 0; } else if (++gap > Math.max(3, s0 * 3)) break; } return last; };
+  const xL = walk(ln.x, -1), xR = walk(ln.x + ln.n - 1, 1);
+  const ux = 1 / Math.hypot(1, b0), uy = b0 * ux;           // along the line (to the right)
+  let lineL = [xL, onL(xL)], lineR = [xR, onL(xR)], s = Math.hypot(lineR[0] - lineL[0], lineR[1] - lineL[1]) / 223;
+  const nx = -uy, ny = ux;                                  // across (down)
+  const at = (P, a, b, k) => [P[0] + (ux * a + nx * b) * k, P[1] + (uy * a + ny * b) * k];
+  // 2) the dot before the name: the light-blue blob nearest to where it should be
+  const blob = (C, R, test) => { let n = 0, sx = 0, sy = 0; for (let y = Math.round(C[1] - R); y <= C[1] + R; y++) for (let x = Math.round(C[0] - R); x <= C[0] + R; x++){ const q = px(x, y); if (q && test(q)){ n++; sx += x; sy += y; } } return n >= 2 ? {n, p:[sx / n, sy / n]} : null; };
+  const cyan = ([R, G, B]) => B > 160 && B - R > 45 && G > 110 && G - R > 20;
+  let dot = blob(at(lineL, 5, -111, s), 9 * s, cyan); if (dot) dot = blob(dot.p, 4 * s, cyan) || dot;
+  // the scale from the dot: when the line's right end was lost (or ran on), its length doesn't match → the job bar's end
+  let est = false;
+  if (dot){ const sd = Math.abs((dot.p[0] - lineL[0]) * nx + (dot.p[1] - lineL[1]) * ny) / 111;
+    if (Math.abs(s / sd - 1) > 0.08){
+      // the job labels: dark boxes with orange / grey text, 6–19 px above the line; their last light pixel along that row
+      let end = -1; for (let a = 260; a > 150; a -= 0.5){ let lit = 0; for (let b = -17; b <= -8; b += 1.5){ const q = px(...at(lineL, a, b, sd)); if (q && Math.max(...q) > 150) lit++; } if (lit >= 2){ end = a; break; } }
+      s = sd; lineR = at(lineL, end > 200 && end < 240 ? end + 1 : 223, 0, s); est = end <= 200 || end >= 240; } }
+  // 3) the bullets down the left: orange specks, 16 px apart; the last one in an unbroken run is the bottom
+  const orange = ([R, G, B]) => R > 170 && G > 60 && G < 210 && B < 130 && R - B > 80;
+  let bul = null; for (let k = 0; k < 14; k++){ const e = blob(at(lineL, 5.5, 12 + 16 * k, s), 4 * s, orange); if (e) bul = e; else if (k > 0 && bul && k * 16 > 0) { if (!blob(at(lineL, 5.5, 12 + 16 * (k + 1), s), 4 * s, orange)) break; } }
+  if (!dot || !bul) return {lineL, lineR, dot:dot && dot.p, bul:bul && bul.p, s};
+  // layout → picture: lineL = (0,0), lineR = (223,0), dot = (5, −111), from the three points exactly
+  const D = [lineR[0] - lineL[0], lineR[1] - lineL[1]], E = [dot.p[0] - lineL[0], dot.p[1] - lineL[1]];
+  // P(x,y) = lineL + x*ex + y*ey with ex = D/223 and ey from the dot: E = 5*ex + (−111)*ey
+  const ex = [D[0] / 223, D[1] / 223], ey = [(E[0] - 5 * ex[0]) / -111, (E[1] - 5 * ex[1]) / -111];
+  const A = (x, y) => [lineL[0] + x * ex[0] + y * ey[0], lineL[1] + x * ex[1] + y * ey[1]];
+  // the bullet in layout units (its y), back through the inverse of [ex ey]
+  const det = ex[0] * ey[1] - ex[1] * ey[0], bx = bul.p[0] - lineL[0], by = bul.p[1] - lineL[1], bY = (ex[0] * by - ex[1] * bx) / det;
+  const top = -113, bot = bY + 2.5, left = 2.5, right = 223;
+  return {tl:A(left, top), tr:A(right, top), bl:A(left, bot), br:A(right, bot), dot:dot.p, bul:bul.p, lineL, lineR, A, s, est, h:bot - top};
+}
+/* the tooltip cut out straight: the corners' parallelogram (with pad layout px around it) onto a rectangle, `k` px per tooltip px */
+function tipStraight(c, C, k, pad){
+  pad = pad == null ? 10 : pad; k = k || 2;
+  const L0 = 2.5 - pad, T0 = -113 - pad, w = Math.round((223 - 2.5 + 2 * pad) * k), h = Math.round((C.h + 2 * pad) * k);
+  const o = document.createElement("canvas"); o.width = w; o.height = h; const x = o.getContext("2d");
+  const p0 = C.A(L0, T0), p1 = C.A(L0 + 1, T0), p2 = C.A(L0, T0 + 1);
+  // canvas transform: layout px → picture is affine; we want output px → picture, inverted onto the drawImage
+  const a = (p1[0] - p0[0]) / k, b = (p1[1] - p0[1]) / k, cc = (p2[0] - p0[0]) / k, dd = (p2[1] - p0[1]) / k, det = a * dd - b * cc;
+  const ia = dd / det, ib = -b / det, ic = -cc / det, id = a / det;
+  x.setTransform(ia, ib, ic, id, -(ia * p0[0] + ic * p0[1]), -(ib * p0[0] + id * p0[1]));
+  x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0);
+  return o;
+}
+/* a camera photo of a tooltip, straightened when its corner points are found (else null) */
+function tipStraightPhoto(c, k){
+  const s = shrinkCanvas(c, 0, 0, c.width, c.height, 560), b = tipBox(s), q = tipQuality(s, b, {noEdge:true});
+  const C = q.ln ? tipCorners(s, q.ln) : null; if (!C || !C.tl) return null;
+  const f = c.width / s.width, A = C.A, CC = Object.assign({}, C, {A:(x, y) => { const p = A(x, y); return [p[0] * f, p[1] * f]; }});
+  return tipStraight(c, CC, k || 3);
+}
 /* is this really a whole, sharp item tooltip? (so the camera only takes its photos then — not of half a tooltip coming
    into view, a blurry one while the phone moves, or a dark keyboard). On the box scaled to the tooltip's own 235 px width:
    - whole: the box keeps clear of the picture's edges, and is as tall as a tooltip with a few stat lines
@@ -1018,4 +1092,4 @@ async function photoStat(c, opt){
   for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
   return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:statWinCut(L, c), ang:L.ang};
 }
-window.__tess = {corners: c => { const L = photoCells(c), H = statHomography(L); if (!H) return {why:L.hWhy}; const r = statCorners(L, H, window.__cornR || 50); const off = {}; const want = {tl:[0,0], tr:[736,0], bl:[0,556], br:[736,556], dtr:[736,(74-16)*CLK[1]]}; for (const k in r.C) if (r.C[k]){ const b = H.map(...want[k]); off[k] = +Math.hypot(r.C[k][0]-b[0], r.C[k][1]-b[1]).toFixed(1); } const ln = {}; for (const k in r.lines) ln[k] = {found:r.lines[k].found, res:+r.lines[k].res.toFixed(2)}; return {off, ln, unit:36 * L.tpl.ky, bad:L.badLines, pts:L.__allPts, C:r.C}; }, region: c => tipRegion(c), tipq: c => { const b = tipBox(c); return Object.assign({b}, tipQuality(c, b)); }, win: c => photoWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
+window.__tess = {corners: c => { const L = photoCells(c), H = statHomography(L); if (!H) return {why:L.hWhy}; const r = statCorners(L, H, window.__cornR || 50); const off = {}; const want = {tl:[0,0], tr:[736,0], bl:[0,556], br:[736,556], dtr:[736,(74-16)*CLK[1]]}; for (const k in r.C) if (r.C[k]){ const b = H.map(...want[k]); off[k] = +Math.hypot(r.C[k][0]-b[0], r.C[k][1]-b[1]).toFixed(1); } const ln = {}; for (const k in r.lines) ln[k] = {found:r.lines[k].found, res:+r.lines[k].res.toFixed(2)}; return {off, ln, unit:36 * L.tpl.ky, bad:L.badLines, pts:L.__allPts, C:r.C}; }, region: c => tipRegion(c), tipq: c => { const b = tipBox(c); const q = tipQuality(c, b); return Object.assign({b, cor:q.ln ? tipCorners(c, q.ln) : null}, q); }, straight: (c, C, k) => tipStraight(c, C, k), sphoto: (c, k) => tipStraightPhoto(c, k), win: c => photoWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
