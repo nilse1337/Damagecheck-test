@@ -460,7 +460,45 @@ function photoCells(c0){
     if (rP){ const want = rP.s + 7.95 * rP.pp; if (Math.abs(rK.s - rK.pp - want) < Math.abs(rK.s - want) * 0.6){ rK = Object.assign({}, rK, {s:rK.s - rK.pp}); } }
     K = lab(xK, 2, mk(rK, oK));
   }
-  return {pink:P, kh:K, kh2:null, blue:B, pitch:(rB || rK || rP || {pp:pitch}).pp, canvas:c, ang:dk.ang, q:{b:rB ? rB.sc / 10 : 0, k:rK ? rK.sc / 4 : 0, p:rP ? rP.sc / 7 : 0}};
+  const res = {pink:P, kh:K, kh2:null, blue:B, pitch:(rB || rK || rP || {pp:pitch}).pp, canvas:c, ang:dk.ang, q:{b:rB ? rB.sc / 10 : 0, k:rK ? rK.sc / 4 : 0, p:rP ? rP.sc / 7 : 0}};
+  if (!window.__noTpl) statTemplateFit(res);
+  return res;
+}
+/* the stat window never changes shape, only size (the camera nearer or further): every label box comes from one fixed
+   layout, moved and scaled as a whole onto the columns that were found (least squares; a box far off is left out and
+   the fit done again). Measured on a clean 736 px wide screenshot */
+const STAT_TPL = (() => { const P = [65, 101, 158, 194, 230, 265, 301].map((y, i) => [16, y, 111, i === 1 ? y + 51 : y + 30]);
+  const K = [349, 385, 421, 457].map(y => [16, y, 111, y + 30]), B = Array.from({length:10}, (_, i) => [388, 135 + 36 * i, 509, 165 + 36 * i]);
+  return {pink:P, kh:K, blue:B}; })();
+function statTemplateFit(L){
+  // the rows (top and bottom of every label) are found reliably; the labels' left and right ends less so. So: the height
+  // scale and place from the rows, a column whose rows don't fit the rest is left out (a slipped or wrong column); the
+  // width scale from where the pink and the blue column start (a phone held a little tilted squeezes one way more)
+  const cols = [["pink", 7, 1], ["kh", 4, 2], ["blue", 10, 3]].filter(([g, n]) => L[g].length === n);
+  if (cols.length < 2) return;   // one column alone doesn't pin the layout down
+  const fitY = cs => { const ps = []; for (const [g] of cs) L[g].forEach((b, i) => { const t = STAT_TPL[g][i]; ps.push([t[1], b.y0], [t[3], b.y1]); });
+    const n = ps.length, mt = ps.reduce((a, p) => a + p[0], 0) / n, md = ps.reduce((a, p) => a + p[1], 0) / n; let num = 0, den = 0;
+    for (const p of ps){ num += (p[0] - mt) * (p[1] - md); den += (p[0] - mt) ** 2; } const k = den ? num / den : 0; return {k, t:md - k * mt}; };
+  const colErr = (f, g) => { const e = L[g].map((b, i) => Math.abs(f.k * STAT_TPL[g][i][1] + f.t - b.y0)).sort((a, b) => a - b); return e[e.length >> 1]; };
+  let use = cols, fy = fitY(use);
+  if (use.length === 3){ const errs = use.map(([g]) => colErr(fy, g)), worst = errs.indexOf(Math.max(...errs));
+    if (errs[worst] > 36 * fy.k * 0.3){ use = use.filter((_, i) => i !== worst); fy = fitY(use); } }
+  if (!(fy.k > 0) || use.some(([g]) => colErr(fy, g) > 36 * fy.k * 0.3)) return;   // nothing fits well: keep what was found
+  const good = new Set(use.map(c => c[0]));
+  const med = a => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
+  // (the labels' right ends, where the colour meets the value field, are sharper than their left ends)
+  const left = good.has("pink") ? med(L.pink.map(b => b.x1)) : good.has("kh") ? med(L.kh.map(b => b.x1)) : null, right = good.has("blue") ? med(L.blue.map(b => b.x1)) : null;
+  let kx = fy.k, tx;
+  if (left !== null && right !== null){ kx = (right - left) / (509 - 111); if (!(kx > fy.k * 0.8 && kx < fy.k * 1.2)) kx = fy.k; tx = left - kx * 111; }
+  else tx = left !== null ? left - kx * 111 : right - kx * 509;
+  // the layout's boxes: what the camera's debug view draws. For reading, a column that was found well keeps its own boxes
+  // (a photo at a slight angle isn't perfectly even, and the reader is tuned on those); a column that was off or missing
+  // takes the layout's boxes
+  const tb = {}; for (const [g, , kk] of [["pink", 7, 1], ["kh", 4, 2], ["blue", 10, 3]])
+    tb[g] = STAT_TPL[g].map(t => ({k:kk, x0:Math.round(kx * t[0] + tx), y0:Math.round(fy.k * t[1] + fy.t), x1:Math.round(kx * t[2] + tx), y1:Math.round(fy.k * t[3] + fy.t)}));
+  L.tplBoxes = tb;
+  for (const g of ["pink", "kh", "blue"]) if (!good.has(g)) L[g] = tb[g];
+  L.tpl = {kx, ky:fy.k, tx, ty:fy.t};
 }
 /* the stat window's outline on the (straightened) photo, from the label columns: a little margin around the labels,
    the values right of the blue column included */
@@ -479,8 +517,10 @@ function photoWindow(c){
   const edge = good && (Math.min(...L.blue.map(b => b.y0)) < 2 || Math.max(...L.kh.map(b => b.y1), ...L.blue.map(b => b.y1)) > cv.height - 3 || Math.min(...L.pink.map(b => b.x0)) < 2);
   // for the camera's debug view: the value field right of every label (kind 4) and the window's outline, also while
   // only part of the window is found
-  const lab = [...L.pink, ...L.kh, ...L.blue], vals = lab.map(b => { const w = b.x1 - b.x0; return [4, b.x1 + 2, b.y0, b.x1 + 2 + w * (b.k === 3 ? 1.65 : 2.5), b.y1]; });
-  const ol = box || (lab.length >= 6 ? photoBox(L) : null);
+  // (drawn from the fixed layout when it could be fitted: the window's real shape, only bigger or smaller)
+  const T = L.tplBoxes ? Object.assign({}, L, L.tplBoxes) : L;
+  const lab = [...T.pink, ...T.kh, ...T.blue], vals = lab.map(b => { const w = b.x1 - b.x0; return [4, b.x1 + 2, b.y0, b.x1 + 2 + w * (b.k === 3 ? 1.65 : 2.5), b.y1]; });
+  const ol = L.tplBoxes ? photoBox(T) : box || (lab.length >= 6 ? photoBox(L) : null);
   return {good:good && !edge, near:good, edge, canvas:cv, box, ol, ang:L.ang, cells:[...lab.map(b => [b.k, b.x0, b.y0, b.x1, b.y1]), ...vals]};
 }
 /* several reads of one name → one answer: the most common length, then per position the most common letter */
@@ -524,7 +564,7 @@ async function photoStat(c, opt){
     // a pale label can reach further than it was measured: start the strip where the label's colour really stops
     let xs = x0;
     if (b.k === 3 || b.k === 2){ const g0 = c.getContext("2d", {willReadFrequently:true}), dd0 = g0.getImageData(x0, yy0, Math.max(1, Math.min(lw, x1 - x0)), Math.max(1, hh0)).data, cw0 = Math.max(1, Math.min(lw, x1 - x0));
-      const lab = (r, g, bb) => b.k === 3 ? bb - r > 10 && bb >= g : (g - bb > 25 && r - bb > 25);
+      const lab = (r, g, bb) => b.k === 3 ? bb - r > 10 && bb >= g : b.k === 1 ? r - g > 45 && r - bb > 15 : (g - bb > 25 && r - bb > 25);
       for (let x = 0; x < cw0; x++){ let n = 0; for (let y = 0; y < hh0; y++){ const o = (y * cw0 + x) * 4; if (lab(dd0[o], dd0[o + 1], dd0[o + 2])) n++; } if (n < hh0 * 0.45) break; xs = x0 + x + 2; } }
     let w0 = Math.max(10, x1 - xs);
     // stop where the window ends: a run of mostly dark columns (the photo's background past the window's edge)
