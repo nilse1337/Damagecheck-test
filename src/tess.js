@@ -77,6 +77,14 @@ const TIP_LABELS = [["str","str"],["dex","dex"],["int","int"],["luk","luk"],["hp
   ["accuracy","acc"],["avoidability","avoid"],["speed","speed"],["jump","jump"],["criticalrate","critRate"],["criticaldamage","critDamage"],["remainingenhancements","slots"],["numberofupgradesavailable","slots"],["type","type"],["attackspeed","atkSpeed"]];
 let ITEM_NORM = null;
 /* read an item tooltip: {name, plus, values:{type, str, …, slots}} */
+/* "Weapon Def.: +25 (24 +1)" or "+17 (18 -1)": the first number is the stat; the bracket is the item's own number and
+   what scrolls added or took off. It only double-checks: when it adds up the stat is sure, when it doesn't the stat is
+   marked so the read isn't trusted (the stat itself stays the first number) */
+function tipBracket(rest, v, k, out){
+  const br = (rest || "").match(/\(\s*(\d{1,4})\s*([+\-\u2212\u2013])\s*(\d{1,4})/); if (!br) return;
+  const sum = br[2] === "+" ? +br[1] + +br[3] : +br[1] - +br[3];
+  if (sum === v) (out.ok = out.ok || {})[k] = true; else (out.bad = out.bad || {})[k] = sum;
+}
 function parseTipText(text){
   const out = {values:{}, name:"", plus:undefined, lines:[]};
   const L = text.split(/\n+/).map(s => s.trim()).filter(Boolean); out.lines = L;
@@ -108,7 +116,7 @@ function parseTipText(text){
     const nm = rest.replace(/[Oo](?=\d|\b)/g, "0").match(/^[^0-9(]*?([+#*\-])?\s*(\d{1,4})/);   // the first number is the item's total; "(83 +14)" is base + scrolls
     if (!nm) continue;
     let v = +nm[2]; if (nm[1] === "-") v = -v; v = tipCap(bk, v);
-    if (out.values[bk] === undefined) out.values[bk] = v;
+    if (out.values[bk] === undefined){ out.values[bk] = v; tipBracket(rest, v, bk, out); }
   }
   if (best){ out.name = best.name; out.plus = best.plus; }
   return out;
@@ -218,9 +226,9 @@ function photoTipLines(lines){
     const rest = raw.slice(best.at).replace(/[Oo](?=\d)/g, "0"), nm = rest.match(/^[^0-9(]*?([+#*\-])?\s*(\d{1,4})/);
     if (!nm) continue;
     let v = +nm[2]; if (nm[1] === "-") v = -v;
-    // "+19 (10 +9)": the bracket is base + scrolls; when the total doesn't add up, the bracket is right
-    const br = rest.match(/\(\s*(\d{1,3})\s*[+]\s*(\d{1,3})\s*\)?/); if (br && +br[1] + +br[2] !== v && +br[1] + +br[2] > 0) v = +br[1] + +br[2];
-    out[best.k] = tipCap(best.k, v);
+    // "+19 (10 +9)" / "+17 (18 -1)": the first number is the stat; the bracket only checks it
+    v = tipCap(best.k, v); out[best.k] = v;
+    const chk = {}; tipBracket(rest, v, best.k, chk); if (chk.bad) Object.defineProperty(out, "__bad", {value:Object.assign(out.__bad || {}, chk.bad), enumerable:false, writable:true, configurable:true});
   }
   return out;
 }
@@ -234,7 +242,7 @@ async function photoTip(src0){
   const t = TESS.mode === "paddle" ? await paddleTip(src, m) : await tessText(m, {scale:0.8, invert:false, psm:6});
   if (t == null) return null;
   const r = parseTipText(t);
-  { const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined) r.values[k] = val; }
+  { const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__bad && ph.__bad[k] !== undefined) (r.bad = r.bad || {})[k] = ph.__bad[k]; } }
   // the name was read but not the "Type:" line: the item list knows the type
   if (r.name && !r.values.type){ const it = ITEMS.find(i => i.name === r.name); const ty = it && Object.keys(TYPE_TO_SUB).find(k => TYPE_TO_SUB[k] === it.sub); if (ty) r.values.type = ty; }
   r.raw = t; r.crop = src !== src0 ? src : null; r.box = box; return r;

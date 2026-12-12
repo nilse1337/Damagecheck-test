@@ -123,9 +123,43 @@ async function paddleText(c, psm, wl){
 }
 /* an item tooltip in a phone photo: the line positions come from the cleaned-up mask (white/orange text only), the
    text itself is read from the photo — the network reads real pixels much better than a black-and-white mask */
+/* the stat lines of a tooltip are evenly spaced (Type, STR, DEX… Remaining Enhancements): find that spacing in the rows
+   that were found, then put a line on every step of it — a line the mask lost (pale text over a bright game) is read
+   anyway, and specks between the lines (other players, the game behind the see-through box) are dropped. Above the first
+   stat line (the name, REQ lines, job names) the rows stay as they were found. */
+function tipGrid(rows, H){
+  if (!window.__noGrid && rows.length >= 4){
+    const hs = rows.map(r => r[1] - r[0]).sort((a, b) => a - b), mh = hs[hs.length >> 1];
+    const cand = rows.filter(r => { const h = r[1] - r[0]; return h >= mh * 0.55 && h <= mh * 1.5; }), ctr = r => (r[0] + r[1]) / 2;
+    let best = null;
+    for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++){
+      const d = ctr(cand[j]) - ctr(cand[i]);
+      for (let n = 1; n <= 4; n++){ const p = d / n; if (p < mh * 1.15 || p > mh * 2.6) continue;
+        const o = ctr(cand[i]), hit = cand.filter(r => { const t = (ctr(r) - o) / p; return Math.abs(t - Math.round(t)) < 0.16; });
+        // most rows on the grid, and they should run on (a grid that only catches every other row is too fine)
+        const ks = [...new Set(hit.map(r => Math.round((ctr(r) - o) / p)))], span = Math.max(...ks) - Math.min(...ks) + 1, sc = ks.length - 0.35 * (span - ks.length);
+        if (ks.length >= 4 && (!best || sc > best.sc)) best = {sc, p, o, hit, k0:Math.min(...ks), k1:Math.max(...ks)}; } }
+    if (best){
+      const {p, o, hit} = best, x0s = hit.map(r => r[2]).sort((a, b) => a - b), X0 = x0s[x0s.length >> 1], X1 = Math.max(...hit.map(r => r[3]));
+      const th = hit.map(r => r[1] - r[0]).sort((a, b) => a - b)[hit.length >> 1];
+      let k1 = best.k1; while (o + (k1 + 1) * p + th / 2 < H && k1 - best.k1 < 2) k1++;   // a line or two under the last one found
+      // and upwards: where the lines above were lost in one big blob (a bright game behind the box glued them together)
+      // or not found at all, the grid goes on up — it stops at a real line of another size (the job names, the REQ block)
+      let k0 = best.k0;
+      while (best.k0 - k0 < 4){ const c = o + (k0 - 1) * p; if (c - th / 2 < 0) break;
+        const there = rows.filter(r => r[0] < c + th / 2 && r[1] > c - th / 2);
+        if (there.some(r => r[1] - r[0] <= mh * 1.5)) break; k0--; }
+      const top = o + k0 * p - p * 0.5, out = rows.filter(r => ctr(r) < top && r[1] - r[0] <= mh * 2.5);
+      for (let k = k0; k <= k1; k++){ const c = o + k * p, r = hit.find(q => Math.abs(ctr(q) - c) < p * 0.16);
+        out.push(r ? r.slice() : [Math.round(c - th / 2), Math.round(c + th / 2), X0, X1]); }
+      return out;
+    }
+  }
+  return rows;
+}
 async function paddleTip(src, mask){
   const k = mask.width / src.width, md = mask.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, mask.width, mask.height).data, MW = mask.width;
-  const lines = [], rows = paddleRows(mask); window.__pdLast = {mask, rows, src};
+  const lines = [], rows = tipGrid(paddleRows(mask), mask.height); window.__pdLast = {mask, rows, src};
   for (const [a, b, x0, x1] of rows){
     if (x1 <= x0) continue;
     const h = b - a, pad = h * 0.3;

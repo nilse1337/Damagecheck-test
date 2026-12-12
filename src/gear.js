@@ -414,6 +414,8 @@ function photoItem(tv){
   const slots = Number.isFinite(v.slots) && v.slots <= it.slots ? v.slots : Math.max(0, it.slots - (plus || 0));
   const g = {sub:it.sub, name:it.name, nameSure:sure, st, ex, slots};
   if (plus !== null) g.plus = plus;
+  // a stat whose bracket didn't add up ("+25 (24 +7)"): one of the numbers was misread, so it isn't sure
+  Object.keys(tv.bad || {}).forEach(k => { if ((st[k] !== undefined || ex[k] !== undefined) && !miss.includes(k)) miss.push(k); });
   if (miss.length){ g.unsure = true; g.unsureKeys = miss; }
   // armour always has defense, but MeowDB has no numbers for this one: say which one wasn't read (it can't be filled in)
   if (it.sub <= 8 && !it.st.wdef && !it.st.mdef){ const md = ["wdef", "mdef"].filter(k => !ex[k]); if (md.length) g.missDef = md; }
@@ -1067,7 +1069,7 @@ function statCam(kind){
   const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
-    <div class="gcframe"><canvas class="gcdbg"></canvas></div>
+    <div class="gcframe"><canvas class="gcdbg"></canvas>${ci ? "" : `<div class="gcnum"><i>1</i><i>2</i><i>3</i></div>`}</div>
     <div class="gctop"><button type="button" class="btn small" data-sc="close" aria-label="Close">✕</button></div>
     <div class="gcguide"><b>Point at your ${WN} window</b><small>${ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory"}</small></div>
     ${ci ? `<div class="gchint">Hold your phone steady — the photo is taken by itself.</div>` : ""}`;
@@ -1135,7 +1137,10 @@ function statCam(kind){
       }, ci ? "cinfo" : "stat", {check:true, box}), 200);
   };
   // debug lines: the labels it sees, drawn over the camera and eased from place to place so they don't jump around
-  let shown = [], target = [];
+  let shown = [], target = [], lost = 0;
+  // the lines stay up through a frame or two where the window isn't found (they'd blink otherwise); a fitted template counts
+  const aim = (w, src, tw, th) => { if (w && (w.good || w.shape) && w.cells && w.cells.length){ target = toView(w, src, tw, th); lost = 0; } else if (++lost > 3) target = []; };
+  const lit = n => ov.querySelectorAll(".gcnum i").forEach((el, i) => el.classList.toggle("on", i < n));
   const draw = () => {
     raf = requestAnimationFrame(draw);
     const fr = frame.getBoundingClientRect(); if (dbg.width !== Math.round(fr.width)) { dbg.width = Math.round(fr.width); dbg.height = Math.round(fr.height); }
@@ -1161,7 +1166,7 @@ function statCam(kind){
     try {
       const small = grab(720); if (!small) return;
       const turned = turnCanvas(small, rot), w = detect(turned);
-      target = w.good && w.cells && w.cells.length ? toView(w, small, turned.width, turned.height) : [];   // nothing found: draw nothing
+      aim(w, small, turned.width, turned.height);
       if (w.good && w.box) winFrac = w.box.w / turned.width;
       const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.35);   // big enough to read; it doesn't have to fill the outline, smaller is fine
       const still = w.good && !far && lastBox && Math.abs(w.box.x - lastBox.x) < turned.width * 0.08 && Math.abs(w.box.y - lastBox.y) < turned.height * 0.08 && Math.abs(w.box.w - lastBox.w) < turned.width * 0.08;
@@ -1217,23 +1222,23 @@ function statCam(kind){
     const readPic = pic => { queue = queue.then(async () => { if (closed) return; let pv = null; try { pv = await photoStat(pic, {fast:true}); } catch(e){}
       if (pv){ pics.push({pv, pic, n:Object.keys(pv.values).length, id:pics.length + 1}); count(pv, pics.length); }
       if (!stream && !closed) say("good", `Reading photo ${Math.min(N, pics.length + 1)} of ${N}…`, status()); }); };
-    say("good", "📸 Hold still — taking 3 photos", "");
+    say("good", "📸 Hold still", ""); lit(0);
     while (stream && shots.length < N && tries < 14){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
       // stays live the whole time, so you can see what the camera sees if you moved away
       const full = lowRes() ? await sharp() : grab(2400); if (!full || !stream) break;
       const turned = turnCanvas(full, rot); let w = null; try { w = detect(turned); } catch(e){}
-      try { target = w && w.good && w.cells && w.cells.length ? toView(w, full, turned.width, turned.height) : []; } catch(e){}
+      try { aim(w, full, turned.width, turned.height); } catch(e){}
       // window out of view (you moved away): wait for it, the live picture shows where it is
       if (w && w.good && w.box) winFrac = w.box.w / turned.width;
-      if (!w || !w.good){ say("bad", "Point at the window again", `${shots.length} of ${N} photos`); await new Promise(ok => setTimeout(ok, 250)); continue; }
+      if (!w || !w.good){ say("bad", "Point at the window again", ""); await new Promise(ok => setTimeout(ok, 250)); continue; }
       tries++;
       const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
       const pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
-      if (shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", `${shots.length} of ${N} photos`); continue; }   // much softer than the best one: again
+      if (shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", ""); continue; }   // much softer than the best one: again
       shots.push({pic, sh}); readPic(pic); try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
       frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
-      say("good", `📸 ${shots.length} of ${N}`, shots.length < N ? "Hold still" : "");
+      lit(shots.length); say("good", "📸 Hold still", "");
     }
     if (closed) return;
     if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't get a sharp photo", "Hold the phone still on the window."); return; }
@@ -1257,7 +1262,14 @@ function statCam(kind){
     // only what's sure is filled in: the rest stays empty for you to type (a single read of a photo is too often wrong)
     const out = {values:{}, name:"", job:null, txt:{}, ang:0};
     for (const k of keys){ const val = sure[k];
-      if (!val) continue; if (k === "name"){ out.name = val.name; out.nameSure = nameReads.length >= 3 && nameReads.filter(x => x === val.name).length >= 2; } else if (k === "job") out.job = val.job; else Object.assign(out.values, val); }
+      if (!val) continue; if (k === "name"){ out.name = val.name; out.nameSure = nameReads.length >= 3 && nameReads.filter(x => x === val.name).length >= 2; } else if (k === "job"){ out.job = val.job; out.jobSure = true; } else Object.assign(out.values, val); }
+    // which fields are sure (green in the check), and the best guess for the rest (orange: read once, or the photos disagreed)
+    out.sureKeys = Object.entries(sure).filter(([k]) => k !== "name" && k !== "job").flatMap(([, val]) => Object.keys(val));
+    out.unsureKeys = [];
+    for (const k of keys){ if (sure[k] || k === "name") continue; const t = votes[k]; if (!t) continue;
+      const top = Object.values(t).sort((a, b) => b.n - a.n)[0]; if (!top) continue;
+      if (k === "job"){ if (!out.job) out.job = top.val.job; continue; }
+      for (const [q, x] of Object.entries(top.val)) if (out.values[q] === undefined){ out.values[q] = x; out.unsureKeys.push(q); } }
     const best = pics.sort((a, b) => b.n - a.n)[0];
     if (best){ out.canvas = best.pv.canvas || best.pic; out.ang = best.pv.ang; }
     const ns = nSure();
@@ -1618,6 +1630,7 @@ function flyIn(cards){
   }));
 }
 document.addEventListener("click", e => { if (e.target.closest("[data-gearcam]")) gearCam(); });
+if (window.__tess) window.__tess.item = tv => photoItem(tv);   // test hook: a tooltip read → the item
 document.addEventListener("click", e => { const b = e.target.closest("[data-mphelp]"); if (b) photoHelp(b.dataset.mphelp); });
 document.addEventListener("change", e => {
   const inp = e.target.closest && e.target.closest("[data-mphoto]"); if (!inp) return;

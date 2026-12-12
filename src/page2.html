@@ -3283,6 +3283,12 @@ function statFromPhoto(pv, c, r){
     else if (clsS && lvj >= 10 && lvj < 30) dj = {job:clsS, conf:0.8};
     else if (clsS && lvj >= 30){ const firstSub = Object.entries(JOBS).filter(([k, j]) => j.cls === clsS && j.sub && !j.third); if (firstSub.length === 1) dj = {job:firstSub[0][0], conf:0.7}; }
     statShow(res, pv.canvas || c, 1, dj);
+    // a camera scan knows what it's sure of: green = sure, orange = a guess (read once, or the photos disagreed), red = nothing
+    if (pv.sureKeys){ const mark = (el, cls) => { if (!el) return; el.classList.remove("sure", "unsure", "miss"); el.classList.add(cls); };
+      document.querySelectorAll("#impGrid [data-imp]").forEach(el => { const k = el.dataset.imp; mark(el, !el.value.trim() ? "miss" : pv.sureKeys.includes(k) ? "sure" : "unsure"); });
+      const nm = $("impName"); if (nm) mark(nm, !nm.value.trim() ? "miss" : pv.nameSure ? "sure" : "unsure");
+      const jb = $("impCls"); if (jb) mark(jb, !jb.value ? "miss" : pv.jobSure ? "sure" : "unsure");
+      document.querySelectorAll("#impGrid .txt").forEach(el => el.addEventListener("input", () => el.classList.remove("sure", "unsure", "miss"), {once:true})); }
     const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· read as a photo${pv.ang ? ` (turned ${Math.abs(Math.round(pv.ang))}° straight)` : ''} — please check every value</span>`);
     try { scanDebugBtn(); } catch(x){}
 }
@@ -3310,7 +3316,9 @@ document.addEventListener("click", e => {
     if (D.sent || b.disabled) return; b.disabled = true; b.textContent = "Sending…";
     const pics = D.photos.map(p => { try { return p.pic.toDataURL("image/jpeg", 0.92).split(",")[1] || ""; } catch(x){ return ""; } }).filter(Boolean);
     fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pics})})
-      .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok || !j.ok) throw new Error(j.error || r.status); D.sent = true; b.textContent = "✓ Sent"; }))
+      .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok || !j.ok) throw new Error(j.error || r.status); D.sent = true;
+        // the relay also says whether it woke the improve-the-scanner task
+        b.textContent = j.task === "started" ? "✓ Sent · task started" : j.task ? "✓ Sent · task not started" : "✓ Sent"; if (j.task && j.task !== "started") b.title = "Task: " + j.task; }))
       .catch(x => { b.disabled = false; b.textContent = "🐞 Couldn't send — tap to retry"; console.warn("debug report:", x && x.message); });
     return;
   }
@@ -4071,6 +4079,13 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcaddc label{display:flex;flex-direction:column;font-size:12px;opacity:.95;margin-bottom:10px}.gcaddc select,.gcaddc input{margin-top:4px;padding:10px;border-radius:10px;background:#0d111c;color:#fff;border:1px solid rgba(255,255,255,.25);font:inherit;font-size:16px}
 .gcaddc .gcaddhas{margin:-4px 0 10px;color:#fcd34d}.gcaddc .gcaddhas:empty{display:none}.gcaddb{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}.gcaddb .btn{min-height:44px;flex:1}
 .gcth .gcpic{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block}
+/* stat camera: 1 2 3 at the top of the outline, each lights up when its photo is taken */
+.gcnum{position:absolute;left:0;right:0;top:8px;display:flex;justify-content:center;gap:10px;z-index:3;pointer-events:none}
+.gcnum i{font:800 15px/28px system-ui;font-style:normal;width:28px;height:28px;border-radius:50%;text-align:center;color:#fff;background:rgba(0,0,0,.55);box-shadow:0 0 0 2px rgba(255,255,255,.5);transition:background .15s,box-shadow .15s,transform .15s}
+.gcnum i.on{background:#22c55e;color:#06240f;box-shadow:0 0 0 2px #86efac,0 0 14px #22c55e;transform:scale(1.12)}
+.gcam.camoff .gcnum{display:none}
+/* the stat check after a camera scan: green = sure, orange = read but not sure, red = nothing read */
+.impgrid .txt.sure{border-color:#22c55e;box-shadow:0 0 0 1px #22c55e}.impgrid .txt.unsure{border-color:#f59e0b;box-shadow:0 0 0 1px #f59e0b}.impgrid .txt.miss{box-shadow:0 0 0 1px var(--bad)}
 /* live item scan: the item's photo in a square; until its stats are clear, three shimmering bars instead of the text */
 .gcth canvas,.gcth .gcpic{width:84px;height:84px;margin:0 auto;object-fit:contain;background:#000}
 .gcth.pend{border-color:#9aa3b2}

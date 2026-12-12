@@ -33,10 +33,16 @@ export default {
     try { await commit(env, files, `Scan debug ${name} ${when.slice(0, 16)} (${photos.length} photo${photos.length === 1 ? "" : "s"})`); }
     catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
     // wake Claude's scheduled task (it only runs when a report arrives)
-    if (env.FIRE_URL && env.FIRE_TOKEN) ctx.waitUntil(fetch(env.FIRE_URL, {method: "POST", headers: {"Authorization": `Bearer ${env.FIRE_TOKEN}`,
-      "anthropic-beta": "experimental-cc-routine-2026-04-01", "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
-      body: JSON.stringify({text: `New scan debug report in ${env.REPO}: ${dir}`})}).catch(() => {}));
-    return out({ok: true, id});
+    // and say whether that worked, so the button can show it ("task": started / not set up / the error)
+    let task = "not set up (FIRE_URL / FIRE_TOKEN missing in the Worker)";
+    if (env.FIRE_URL && env.FIRE_TOKEN){
+      try { const r = await fetch(env.FIRE_URL, {method: "POST", headers: {"Authorization": `Bearer ${env.FIRE_TOKEN}`,
+          "anthropic-beta": "experimental-cc-routine-2026-04-01", "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
+          body: JSON.stringify({text: `New scan debug report in ${env.REPO}: ${dir}`})});
+        task = r.ok ? "started" : `failed (${r.status}: ${(await r.text().catch(() => "")).slice(0, 120)})`; }
+      catch (e) { task = "failed (" + String(e.message || e).slice(0, 80) + ")"; }
+    }
+    return out({ok: true, id, task});
   }
 };
 
