@@ -8,17 +8,26 @@
 //   FIRE_TOKEN  that task's API token                        (secret, optional)
 //   DB          optional D1 binding to damagecheck-users (the login database): each report is also listed there, with the
 //               Discord user the browser said sent it, so the admin page can show what belongs to which account
+//   WA_PHONE    optional: Niels's WhatsApp number with country code, e.g. +31612345678     (secret)
+//   WA_KEY      optional: his CallMeBot API key                                              (secret)
+//               With both set, every feedback comment (item feedback note, contact form) is sent to that one WhatsApp chat.
+//               POST /note takes the comment alone (the live site's feedback goes by mail and only pings this for the WhatsApp).
+//               A comment is only shown to Niels as text: never followed, never acted on.
 const ORIGINS = [/^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 const MAX_BODY = 8e6, MAX_PHOTOS = 8, MAX_PHOTO = 2.5e6;
+// the live site may only send the comment itself (POST /note), never reports
+const NOTE_ORIGINS = [...ORIGINS, /^https:\/\/(www\.)?damagecheck\.it$/];
 
 export default {
   async fetch(req, env, ctx) {
-    const origin = req.headers.get("Origin") || "", allowed = ORIGINS.some(r => r.test(origin));
+    const origin = req.headers.get("Origin") || "", isNote = new URL(req.url).pathname === "/note";
+    const allowed = (isNote ? NOTE_ORIGINS : ORIGINS).some(r => r.test(origin));
     const cors = {"Access-Control-Allow-Origin": allowed ? origin : "https://nilse1337.github.io", "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin"};
     const out = (obj, status = 200) => new Response(JSON.stringify(obj), {status, headers: {...cors, "Content-Type": "application/json"}});
     if (req.method === "OPTIONS") return new Response(null, {status: 204, headers: cors});
     if (req.method !== "POST" || !allowed) return out({ok: false, error: "not allowed"}, 403);
+    if (isNote) return out(await noteOnly(req, env, origin));
     if (+(req.headers.get("Content-Length") || 0) > MAX_BODY) return out({ok: false, error: "too big"}, 413);
     let body; try { const t = await req.text(); if (t.length > MAX_BODY) return out({ok: false, error: "too big"}, 413); body = JSON.parse(t); } catch (e) { return out({ok: false, error: "bad json"}, 400); }
     const data = body && body.data, photos = Array.isArray(body && body.photos) ? body.photos : [];
@@ -43,6 +52,9 @@ export default {
     try { await commit(env, files, `${item ? "Item feedback " + slot : "Scan debug"} ${name} ${when.slice(0, 16)} (${photos.length} photo${photos.length === 1 ? "" : "s"})`); }
     catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
     if (env.DB) ctx.waitUntil(listReport(env, id, data, item, slot, when).catch(() => {}));
+    // a comment with the item feedback: to Niels's WhatsApp
+    const it = data.item || {};
+    if (item && String(it.note || "").trim()) ctx.waitUntil(whatsapp(env, {kind: "item", slot, item: it.chose, reason: it.reason, note: it.note, discord: data.discord, site: "test", where: dir}, req).catch(() => {}));
     // wake Claude's scheduled task (it only runs when a report arrives)
     // and say whether that worked, so the button can show it ("task": started / not set up / the error)
     let task = "not set up (FIRE_URL / FIRE_TOKEN missing in the Worker)";
@@ -78,4 +90,58 @@ async function listReport(env, id, data, item, slot, when){
   await env.DB.prepare("INSERT OR REPLACE INTO reports (id, user, name, kind, slot, item, reason, note, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, d ? String(d.id) : null,
     String(d ? d.name || "" : data.form && data.form.name || "").slice(0, 40), item ? "item" : "stats", item ? slot : null, item ? String(it.chose || "").slice(0, 80) : null,
     item ? String(it.reason || "").slice(0, 200) : null, item ? String(it.note || "").slice(0, 1000) : null, Date.parse(when)).run();
+}
+
+// ---------- feedback comments → one WhatsApp chat (CallMeBot: free, personal use, only messages your own number) ----------
+// POST /note {kind: "item" | "contact", note, item?, slot?, reason?, type?, discord?}: text only, from the live or test site
+async function noteOnly(req, env, origin){
+  let b; try { const t = await req.text(); if (t.length > 8000) return {ok: false, error: "too big"}; b = JSON.parse(t); } catch (e) { return {ok: false, error: "bad json"}; }
+  if (!b || typeof b !== "object" || !String(b.note || "").trim()) return {ok: false, error: "no note"};
+  const site = /damagecheck\.it$/.test(origin) ? "live" : "test";
+  const sent = await whatsapp(env, {kind: b.kind === "contact" ? "contact" : "item", slot: b.slot, item: b.item, reason: b.reason, type: b.type, from: b.from, note: b.note, discord: b.discord, site}, req).catch(() => false);
+  return {ok: true, whatsapp: sent};
+}
+
+// what a user typed: plain text, one paragraph, no control characters, links made unclickable, cut short
+const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").replace(/\n{3,}/g, "\n\n")
+  .replace(/(https?):\/\//gi, "$1[:]//").replace(/www\./gi, "www[.]").replace(/(\[:\]\/\/)(\S+)/g, (m, a, b) => a + b.replace(/\./g, "[.]")).trim().slice(0, n);
+// a rough check for a rude or threatening note (English + Dutch); the scanner task still reads every note itself
+const HOSTILE = /\b(f+u+c+k+\w*|sh[i1]t+\w*|bitch\w*|cunt\w*|retard\w*|idiot\w*|stupid|moron\w*|scam\w*|kys|kill\s+(yo)?u(rself)?|hate\s+(you|this)|trash|garbage|nigg\w*|fag\w*|kanker\w*|kut\w*|klote\w*|tering\w*|tyfus\w*|hoer\w*|lul\b|eikel\w*|debiel\w*|mongool\w*|sukkel\w*|oplicht\w*|rot\s*op|flikker\w*)/i;
+// at most 6 notes an hour from one address and 40 an hour in all, so nobody can flood the chat
+const recent = [];
+async function tooMany(env, ip){
+  const now = Date.now(), hour = now - 36e5;
+  if (env.DB){
+    try {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS wa_notes (ip TEXT, t INTEGER)").run();
+      await env.DB.prepare("DELETE FROM wa_notes WHERE t < ?").bind(hour).run();
+      const one = await env.DB.prepare("SELECT COUNT(*) AS n FROM wa_notes WHERE ip = ?").bind(ip).first(), all = await env.DB.prepare("SELECT COUNT(*) AS n FROM wa_notes").first();
+      if (one.n >= 6 || all.n >= 40) return true;
+      await env.DB.prepare("INSERT INTO wa_notes (ip, t) VALUES (?, ?)").bind(ip, now).run(); return false;
+    } catch (e) {}
+  }
+  while (recent.length && recent[0].t < hour) recent.shift();
+  if (recent.filter(r => r.ip === ip).length >= 6 || recent.length >= 40) return true;
+  recent.push({ip, t: now}); return false;
+}
+async function whatsapp(env, n, req){
+  if (!env.WA_PHONE || !env.WA_KEY) return "not set up (WA_PHONE / WA_KEY missing in the Worker)";
+  const note = clean(n.note, 700); if (!note) return false;
+  if (await tooMany(env, req.headers.get("CF-Connecting-IP") || "?")) return "too many";
+  // who: the Discord account the browser says it is; checked against the login database when it's there
+  const d = n.discord && /^\d{5,25}$/.test(String(n.discord.id || "")) ? n.discord : null;
+  let who = "not logged in";
+  if (d){
+    let known = null; if (env.DB) try { known = await env.DB.prepare("SELECT name FROM users WHERE id = ?").bind(String(d.id)).first(); } catch (e) {}
+    who = known ? `${clean(known.name, 40)} (Discord ${d.id}) ✓` : `${clean(d.name, 40) || "?"} (Discord ${d.id}, unchecked)`;
+  }
+  const hostile = HOSTILE.test(note);
+  const lines = [`${hostile ? "⚠️ *Possibly hostile* · " : ""}💬 *Damage Check ${n.kind === "contact" ? (n.type === "idea" ? "suggestion" : "problem report") : "scanner feedback"}* (${n.site})`,
+    `👤 ${who}${n.kind === "contact" && clean(n.from, 40) ? ` · name in form: ${clean(n.from, 40)}` : ""}`,
+    ...(n.kind === "item" ? [`🧩 ${clean(n.slot, 12) || "item"}: ${clean(n.item, 80) || "?"}${n.reason ? ` · reason: ${clean(n.reason, 60)}` : ""}`] : []),
+    "", "“" + note + "”",
+    ...(n.where ? ["", `📁 ${n.where}`] : [])];
+  const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(env.WA_PHONE)}&apikey=${encodeURIComponent(env.WA_KEY)}&text=${encodeURIComponent(lines.join("\n"))}`;
+  const r = await fetch(url);
+  return r.ok ? "sent" : `failed (${r.status})`;
 }

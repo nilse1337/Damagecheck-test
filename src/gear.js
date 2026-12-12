@@ -2477,6 +2477,7 @@ async function sendScanFeedback(info){
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.success === false) return "Couldn't send — try later";
     log.n++; try { localStorage.setItem("mf_fb", JSON.stringify(log)); } catch(e){}
+    if (info.note) waNote({kind:"item", slot:info.slot, item:info.item, reason:info.reason || "", note:info.note, discord:dbgUser()});
     return true;
   } catch(e){ return "No connection — try later"; }
 }

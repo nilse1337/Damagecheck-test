@@ -3035,7 +3035,8 @@ $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
       body: JSON.stringify({access_key:CF_KEY, subject:`[Damage Check] ${cfType === "idea" ? "Suggestion" : "Problem report"}`, from_name:"Damage Check site", botcheck:"",
         name: from || "anonymous", message: msg, page: location.href, character: `${jobOf().label} Lv ${S.level}`, browser: navigator.userAgent})});
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.success !== false){ sent.push(Date.now()); try { localStorage.setItem("msacc-cf", JSON.stringify(sent)); } catch(e){} $("cfMsg").value = ""; say("✓ Sent. Thank you!", "ok"); }
+    if (r.ok && j.success !== false){ sent.push(Date.now()); try { localStorage.setItem("msacc-cf", JSON.stringify(sent)); } catch(e){} $("cfMsg").value = ""; say("✓ Sent. Thank you!", "ok");
+      waNote({kind:"contact", type:cfType, from, note:msg, discord:typeof dbgUser === "function" ? dbgUser() : undefined}); }
     else say("Couldn't send right now — please try again later.", "bad");
   } catch(e){ say("Couldn't send right now — check your connection.", "bad"); }
   $("cfSend").disabled = false; });
@@ -3305,6 +3306,9 @@ function scanDebugBtn(){
 /* where "Send to Claude" posts a scan report: a small relay (Cloudflare Worker, src/relay/) that saves it in a private GitHub
    repo with its own key, so no key is in this page. Empty: the report goes by mail instead */
 const DBG_RELAY = "https://damagecheck-debug.damagecheck.workers.dev/";
+/* a feedback comment that went by mail (live site): the relay only passes its text on to Niels's WhatsApp (POST /note).
+   Plain text body, so no CORS preflight; nothing waits for it and nothing breaks if it fails */
+function waNote(o){ try { if (DBG_RELAY) fetch(DBG_RELAY + "note", {method:"POST", keepalive:true, headers:{"Content-Type":"text/plain"}, body:JSON.stringify(o)}).catch(() => {}); } catch(e){} }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-scandbg]"); if (!b || !window.__scanDebug) return;
   const D = window.__scanDebug, form = {};
