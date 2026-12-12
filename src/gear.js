@@ -1706,7 +1706,9 @@ function gearCam(resume){
   // marked to check (the check step at the end shows it)
   const groups = [];
   async function workGroup(gp){
-    for (let i = 0; i < gp.pics.length; i++){ if (!ov.isConnected) return; await work(gp.pics[i], false, true, i === 0 ? gp.ph : null); await new Promise(r => setTimeout(r, 30)); }   // a breath between reads: the camera picture keeps moving
+    for (let i = 0; i < gp.pics.length; i++){ if (!ov.isConnected) return;
+      for (let w = 0; capBusy && w < 100; w++) await new Promise(r => setTimeout(r, 100));   // the next item's 3 photos come first, then reading goes on
+      await work(gp.pics[i], false, true, i === 0 ? gp.ph : null); await new Promise(r => setTimeout(r, 30)); }   // a breath between reads: the camera picture keeps moving
     const slot = gp.ph.dataset.slot || gp.ph.dataset.dup, f = slot && found[slot];
     (window.__gcLog = window.__gcLog || []).push({n:gp.pics.length, slot:slot || null, dup:!!gp.ph.dataset.dup});
     if (!f){ gp.ph.className = "gcth bad"; gp.ph.querySelector("small").textContent = "couldn't read — scan it again"; setTimeout(() => gp.ph.isConnected && gone(gp.ph), 4000); return; }
@@ -1717,7 +1719,7 @@ function gearCam(resume){
   }
   async function tick(){
     if (!paused && !touching()) dropPending();   // also while a read is still busy
-    if (busy || touching()) return;
+    if (busy || touching() || capBusy) return;   // Niels: first the 3 photos of an item, then the processing
     busy = true; try { if (queue.length){ const c = queue.shift(); await work(c, !!c.__manual); } else if (groups.length) await workGroup(groups.shift()); } finally { busy = false; }
   }
   // the check at the end: every item with its stats, editable right here, then they go into your equipment
