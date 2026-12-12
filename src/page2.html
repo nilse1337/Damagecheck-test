@@ -3067,6 +3067,7 @@ document.addEventListener("click", ev => { if (!ev.target.closest("[data-savedis
 let AUTOSAVE_T = 0;
 function autoSave(){
   if (!hasChar() || $("impModal").classList.contains("open") || document.querySelector(".gcam")) return;
+  try { if (S.histNoAuto && skey(snapNow("")) === S.histNoAuto) return; } catch(e){}   // you deleted this one from the history
   let st = null; try { st = histDirty(); } catch(e){} if (!st) return;
   const ind = $("autoSave") || (() => { const d = document.createElement("div"); d.id = "autoSave"; d.className = "autosave"; d.setAttribute("aria-live", "polite"); document.body.appendChild(d); return d; })();
   ind.innerHTML = `<span class="asspin"></span><span>Saving ${esc(S.charName || "character")}…</span>`; ind.classList.remove("done"); ind.classList.add("on");
