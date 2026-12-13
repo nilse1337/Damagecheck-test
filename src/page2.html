@@ -249,6 +249,24 @@ svg text{font-family:var(--mono)}
 .nav a{padding:6px 12px;border-radius:7px;font-weight:700;font-size:13px;color:var(--muted);text-decoration:none;white-space:nowrap}
 .nav a.on{background:var(--panel);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .page{display:none}.page.on{display:grid}
+.nvs{display:none}@media (max-width:520px){header .nav .nvl{display:none}header .nav .nvs{display:inline}}   /* short nav labels on phones so Tools fits */
+/* tools page */
+#pageTools{justify-items:start;align-content:start}
+.toolgrid{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px}
+.toolcard{width:fit-content;max-width:min(760px,100%);box-sizing:border-box;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.tchead{display:flex;align-items:center;gap:12px}
+.tcico{font-size:24px;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:var(--panel2);border:1px solid var(--line);flex:none}
+.tcname h3{margin:0;font-size:18px;color:var(--text)}.tcname span{font-size:12px;color:var(--muted)}
+.tcblurb{margin:0;font-size:13.5px;line-height:1.55;color:var(--text);max-width:68ch}
+.tcchips{display:flex;flex-wrap:wrap;gap:6px}.tcchips span{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good);border:1px solid color-mix(in srgb,var(--good) 35%,transparent)}
+.tcgroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tcgroup{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tcgroup b{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--text)}
+.tcgroup ul{margin:6px 0 0;padding-left:16px;font-size:12.5px;line-height:1.5;color:var(--muted)}.tcgroup li+li{margin-top:3px}
+.tcextra{margin:0;max-width:68ch}
+.tcfoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.tcfoot .btn{text-decoration:none}.tchost{font-size:12px;color:var(--dim)}
+.toolnote{margin:4px 4px 0}.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline}
+@media (max-width:760px){.tcgroups{grid-template-columns:1fr}.toolcard{padding:14px}}
 .gearlayout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;align-items:start}
 .gpaste{display:block;border:2px dashed var(--line2);border-radius:12px;padding:18px;text-align:center;cursor:pointer;color:var(--muted);margin-bottom:12px}
 .gpaste:hover,.gpaste.over{border-color:var(--accent);color:var(--text)}
@@ -1644,7 +1662,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <header>
   <div class="logo" title="MS Classic Damage Check"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></div>
   <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span></h1>
-  <nav class="nav"><a href="#calc" id="navCalc">🎯 Monsters</a><a href="#gear" id="navGear">🛡 Gear &amp; Upgrades</a><a href="#history" id="navHist">📜 Character history</a></nav>
+  <nav class="nav"><a href="#calc" id="navCalc">🎯 Monsters</a><a href="#gear" id="navGear">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="#history" id="navHist">📜 <span class="nvl">Character h</span><span class="nvs">H</span>istory</a><a href="#tools" id="navTools">🧰 Tools</a></nav>
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
     <div class="worldsel" id="worldSel" title="World select"></div>
@@ -1797,6 +1815,11 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   <div class="sechead" data-c="char"><b>Saved character history</b><span class="sh-sub">a snapshot after every import or update — date, level, stats, gear and your character's picture. Click a row for its gear.</span></div>
   <div id="histSaveBar" class="histsave"></div>
   <div id="histBody"></div>
+</main>
+<main class="page" id="pageTools">
+  <div class="sechead" data-c="glance"><b>Tools</b><span class="sh-sub">other free fan-made tools for MapleStory Classic World that work well next to Damage Check</span></div>
+  <div class="toolgrid" id="toolList"></div>
+  <p class="note toolnote">Not made by Damage Check and not affiliated with Nexon. Know a tool that belongs here? <button type="button" class="linkbtn" data-sfpop="sfContact" data-cfopen="idea">Give a suggestion</button></p>
 </main>
 
 <footer class="sitefoot">
@@ -2766,12 +2789,38 @@ function showUpdate(){
 setTimeout(checkUpdate, 20000); setInterval(checkUpdate, 5 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
 try { document.getElementById("sfYear").textContent = new Date().getFullYear(); } catch(e){}
+/* Tools page: other fan-made tools. Add a tool by adding an entry to TOOLS. */
+const TOOLS = [
+  { name: "Maple Classic Tracker", url: "https://mapleclassictracker.app/", host: "mapleclassictracker.app", ico: "📈", by: "@Timmie",
+    tag: "EXP & mesos tracker",
+    blurb: "Tracks your EXP and mesos per hour while you train, and shows how long until your next level. It reads a picture of your game window, the same way Discord screen sharing does, and never touches the game itself. Nothing to install, and you can start tracking without logging in.",
+    chips: ["Free", "Runs in your browser", "No install", "No login needed to start"],
+    groups: [
+      ["⏱ While you train", ["EXP and mesos per hour, % per hour and time to your next level", "Pop-out window that stays on top of the game (windowed or fullscreen)", "Sessions are saved afterwards"]],
+      ["🌍 Community", ["Live board and world map: who is training where, and how fast", "Rankings, guilds with weekly goals, and weekly leagues from Bronze to Legend", "Find a party and EXP duels (15, 30 or 60 minutes)"]],
+      ["🗺 Game info", ["Free Market prices scanned by players", "Boss respawn timers per channel", "Training spots by level and an EXP table"]]
+    ],
+    extra: "Optional paid tiers (Lite, Plus, Supporter) add extras such as potion and profit tracking, alerts and an OBS overlay. Log in only if you want to keep your sessions and show up on the board." }
+];
+function renderTools(){
+  const el = $("toolList"); if (!el || el.dataset.done) return; el.dataset.done = "1";
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+  el.innerHTML = TOOLS.map(t => `<article class="panel toolcard">
+    <div class="tchead"><span class="tcico" aria-hidden="true">${t.ico}</span><div class="tcname"><h3>${esc(t.name)}</h3><span>${esc(t.tag)} · by ${esc(t.by)}</span></div></div>
+    <p class="tcblurb">${esc(t.blurb)}</p>
+    <div class="tcchips">${t.chips.map(c => `<span>✓ ${esc(c)}</span>`).join("")}</div>
+    <div class="tcgroups">${t.groups.map(([h, li]) => `<div class="tcgroup"><b>${esc(h)}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
+    ${t.extra ? `<p class="note tcextra">${esc(t.extra)}</p>` : ""}
+    <div class="tcfoot"><a class="btn primary" href="${esc(t.url)}" target="_blank" rel="noopener">Open ${esc(t.name)} ↗</a><span class="tchost">${esc(t.host)}</span></div>
+  </article>`).join("");
+}
 function renderPage(){
-  if (location.hash === "#gear" || location.hash === "#history") setDrawer(false);
-  const page = location.hash === "#gear" ? "gear" : location.hash === "#history" ? "hist" : "calc";
-  $("pageCalc").classList.toggle("on", page === "calc"); $("pageGear").classList.toggle("on", page === "gear"); $("pageHist").classList.toggle("on", page === "hist");
-  $("navCalc").classList.toggle("on", page === "calc"); $("navGear").classList.toggle("on", page === "gear"); $("navHist").classList.toggle("on", page === "hist");
+  if (location.hash === "#gear" || location.hash === "#history" || location.hash === "#tools") setDrawer(false);
+  const page = location.hash === "#gear" ? "gear" : location.hash === "#history" ? "hist" : location.hash === "#tools" ? "tools" : "calc";
+  $("pageCalc").classList.toggle("on", page === "calc"); $("pageGear").classList.toggle("on", page === "gear"); $("pageHist").classList.toggle("on", page === "hist"); $("pageTools").classList.toggle("on", page === "tools");
+  $("navCalc").classList.toggle("on", page === "calc"); $("navGear").classList.toggle("on", page === "gear"); $("navHist").classList.toggle("on", page === "hist"); $("navTools").classList.toggle("on", page === "tools");
   if (page === "hist") try { renderHistory(); } catch(e){ console.error(e); }
+  if (page === "tools") try { renderTools(); } catch(e){ console.error(e); }
   return page;
 }
 function renderAll(){
