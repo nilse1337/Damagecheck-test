@@ -257,9 +257,11 @@ svg text{font-family:var(--mono)}
 .tchead{display:flex;align-items:center;gap:12px}
 .tcico{font-size:24px;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:var(--panel2);border:1px solid var(--line);flex:none}
 .tcname h3{margin:0;font-size:18px;color:var(--text)}.tcname span{font-size:12px;color:var(--muted)}
-.tcshot{display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line2);background:var(--panel2);box-shadow:0 4px 14px rgba(0,0,0,.25);transition:transform .15s,box-shadow .15s}
+.tctop{display:flex;gap:16px;align-items:stretch}.tctext{display:flex;flex-direction:column;gap:12px;min-width:0;flex:1 1 auto}
+.toolcard.hasimg{width:min(1000px,100%);max-width:100%}
+.tcshot{position:relative;flex:0 0 46%;min-height:220px;display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line2);background:var(--panel2);box-shadow:0 4px 14px rgba(0,0,0,.25);transition:transform .15s,box-shadow .15s}
 .tcshot:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.35)}
-.tcshot img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:top}
+.tcshot img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:top left}
 .tcblurb{margin:0;font-size:13.5px;line-height:1.55;color:var(--text);max-width:68ch}
 .tcchips{display:flex;flex-wrap:wrap;gap:6px}.tcchips span{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good);border:1px solid color-mix(in srgb,var(--good) 35%,transparent)}
 .tcgroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -269,7 +271,7 @@ svg text{font-family:var(--mono)}
 .tcextra{margin:0;max-width:68ch}
 .tcfoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.tcfoot .btn{text-decoration:none}.tchost{font-size:12px;color:var(--dim)}
 .toolnote{margin:4px 4px 0}.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline}
-@media (max-width:760px){.tcgroups{grid-template-columns:1fr}.toolcard{padding:14px}}
+@media (max-width:760px){.tcgroups{grid-template-columns:1fr}.toolcard{padding:14px}.tctop{flex-direction:column}.tcshot{flex:none;min-height:0;aspect-ratio:3/2}}
 .gearlayout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;align-items:start}
 .gpaste{display:block;border:2px dashed var(--line2);border-radius:12px;padding:18px;text-align:center;cursor:pointer;color:var(--muted);margin-bottom:12px}
 .gpaste:hover,.gpaste.over{border-color:var(--accent);color:var(--text)}
@@ -2795,7 +2797,7 @@ try { document.getElementById("sfYear").textContent = new Date().getFullYear(); 
 /* Tools page: other fan-made tools. Add a tool by adding an entry to TOOLS. */
 const TOOLS = [
   { name: "Maple Classic Tracker", url: "https://mapleclassictracker.app/", host: "mapleclassictracker.app", ico: "📈", by: "@Timmie",
-    tag: "EXP & mesos tracker", img: "tools/mapleclassictracker.webp",
+    tag: "EXP & mesos tracker", img: "tools/mct-overview.webp",
     blurb: "Tracks your EXP and mesos per hour while you train, and shows how long until your next level. It reads a picture of your game window, the same way Discord screen sharing does, and never touches the game itself. Nothing to install, and you can start tracking without logging in.",
     chips: ["Free", "Runs in your browser", "No install", "No login needed to start"],
     groups: [
@@ -2808,11 +2810,12 @@ const TOOLS = [
 function renderTools(){
   const el = $("toolList"); if (!el || el.dataset.done) return; el.dataset.done = "1";
   const esc = x => String(x).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
-  el.innerHTML = TOOLS.map(t => `<article class="panel toolcard">
+  el.innerHTML = TOOLS.map(t => `<article class="panel toolcard${t.img ? " hasimg" : ""}">
+    <div class="tctop"><div class="tctext">
     <div class="tchead"><span class="tcico" aria-hidden="true">${t.ico}</span><div class="tcname"><h3>${esc(t.name)}</h3><span>${esc(t.tag)} · by ${esc(t.by)}</span></div></div>
-    ${t.img ? `<a class="tcshot" href="${esc(t.url)}" target="_blank" rel="noopener" title="Open ${esc(t.name)}"><img src="${esc(t.img)}" alt="${esc(t.name)} website" loading="lazy" decoding="async" width="1280" height="720"></a>` : ""}
     <p class="tcblurb">${esc(t.blurb)}</p>
     <div class="tcchips">${t.chips.map(c => `<span>✓ ${esc(c)}</span>`).join("")}</div>
+    </div>${t.img ? `<a class="tcshot" href="${esc(t.url)}" target="_blank" rel="noopener" title="Open ${esc(t.name)}"><img src="${esc(t.img)}" alt="${esc(t.name)} website" loading="lazy" decoding="async"></a>` : ""}</div>
     <div class="tcgroups">${t.groups.map(([h, li]) => `<div class="tcgroup"><b>${esc(h)}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
     ${t.extra ? `<p class="note tcextra">${esc(t.extra)}</p>` : ""}
     <div class="tcfoot"><a class="btn primary" href="${esc(t.url)}" target="_blank" rel="noopener">Open ${esc(t.name)} ↗</a><span class="tchost">${esc(t.host)}</span></div>
