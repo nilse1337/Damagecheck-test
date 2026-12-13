@@ -876,7 +876,7 @@ function renderLive(){
 }
 /* update only the stats or only the gear, with the same import window */
 function openUpdate(what){
-  IMPW.only = what; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false;
+  IMPW.only = what; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false;
   if (what === "gear"){ IMPW.live = true; IMPW.step = "gear"; if (LIVE.stream){ impNextGear(); } }
   else { IMPW.step = "stat"; IMPW.noob = null; IMPW.gearStash = null; if (LIVE.stream){ liveStart("stat"); } else IMPW.live = false; }
   $("impModal").classList.add("open"); try { renderLive(); } catch(e){}
@@ -895,8 +895,10 @@ function applyCinfo(ci){   // picture, fame and (when it differs) level and job 
 }
 document.addEventListener("click", ev => {   // closing the import mid-way with no items read: keep the old gear
   if (ev.target.closest('[data-close="impModal"]')){ scanClear(); setTimeout(() => { try { renderSaveSlot(); } catch(e){} }, 60); }
-  if (ev.target.closest('[data-close="impModal"]') && IMPW.gearStash){ if (!Object.keys(S.gear || {}).length) S.gear = IMPW.gearStash; IMPW.gearStash = null; }
+  if (ev.target.closest('[data-close="impModal"]') && IMPW.gearStash){ if (!Object.keys(S.gear || {}).length && stashFits()) S.gear = IMPW.gearStash; IMPW.gearStash = null; }
 }, true);
+// after "Add new character" the gear put aside belongs to the character you had before: only give it back to that one
+const stashFits = () => !IMPW.fromName || charKey(S.charName) === IMPW.fromName;
 function impNextGear(){
   // a full import starts the equipment from empty: only items hovered now count (old or another character's gear
   // stays out of the window and the totals). Skipping the step puts the old gear back.
@@ -2225,7 +2227,7 @@ document.addEventListener("click", ev => {
   const ib = ev.target.closest("[data-impbuild]");
   if (ib){ const [gk, k] = ib.dataset.impbuild.split(":"); S.builds = S.builds || {}; if (k === detectBuild()) delete S.builds[gk]; else S.builds[gk] = k; renderAll(); renderLive(); return; }
   if (go){ let st = go.dataset.impgo; if (st === "build" && !buildGroup()) st = "done"; IMPW.step = st;
-    if (go.dataset.impskip && IMPW.gearStash && !Object.keys(S.gear || {}).length) S.gear = IMPW.gearStash;
+    if (go.dataset.impskip && IMPW.gearStash && !Object.keys(S.gear || {}).length && stashFits()) S.gear = IMPW.gearStash;
     if (st === "build" || st === "done"){ IMPW.gearStash = null; IMPW.gearKept = true; }
     if (st === "check"){ LIVE.mode = "idle"; $("impResult").style.display = ""; }
     if (st === "gear"){ impNextGear(); return; }
@@ -2236,7 +2238,11 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-cinfook]")){ applyCinfo(IMPW.cinfo); if (IMPW.only === "stat"){ IMPW.step = "done"; LIVE.mode = "idle"; renderAll(); renderLive(); } else impNextGear(); return; }
   if (ev.target.closest("[data-liveupdgear]")){ IMPW.live = true; IMPW.step = "gear"; LIVE.mode = "gear"; liveStart("gear"); return; }
   if (ev.target.closest("#impFinish")){ scanClear(); const upd = IMPW.only; IMPW.only = null; IMPW.live = false; liveStop();
-    setTimeout(() => { try { histSnapshot(upd === "gear" ? "Gear updated" : upd === "stat" ? "Stats updated" : "Character imported"); } catch(e){} }, 0);
+    const addNew = !upd && IMPW.fromName !== undefined; IMPW.fromName = undefined;
+    setTimeout(() => { try { const known = HIST.snaps.some(x => skey(x) === skey(snapNow("")));
+      const sn = histSnapshot(upd === "gear" ? "Gear updated" : upd === "stat" ? "Stats updated" : known ? "Character updated" : "Character imported");
+      if (sn){ S.histChar = skey(sn); save(); try { renderHistory(); renderSaveSlot(); } catch(e){} }
+      if (addNew && sn) toast(known ? `🔁 ${sn.name || "Your character"} updated in your saved characters` : `➕ ${sn.name || "New character"} added to your saved characters`); } catch(e){} }, 0);
     if (upd){ $("impModal").classList.remove("open"); save(); renderAll(); toast(upd === "gear" ? "✓ Gear updated" : `✓ Stats updated: ${jobOf().label}, Lv ${S.level}`); return; } $("impModal").classList.remove("open"); renderAll(); if (!(typeof tourAfterImport === "function" && tourAfterImport())) gearNotice(); return; }
   if (ev.target.closest("[data-opengear]")){ location.hash = "#gear"; const n = $("setNotice"); if (n) n.remove(); return; }
   if (ev.target.closest("[data-closenote]")){ const n = $("setNotice"); if (n) n.remove(); return; }

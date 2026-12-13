@@ -114,7 +114,7 @@ const HST = [["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],["acc","ACC
 function renderHistory(){
   const box = $("histBody"); if (!box) return;
   const names = [...new Set([...HIST.snaps].sort((a, b) => a.t - b.t).map(s => skey(s)))];
-  if (!HIST.snaps.length){ box.innerHTML = `<div class="hempty"><div style="font-size:34px">📜</div><b>No history yet</b><div class="note">Every time you import or update your stats or gear, a snapshot is saved here — with the date, your stats, your gear and a picture of your character.</div>${hasChar() ? `<button class="btn savechar hsbig" data-histsave="1" style="margin-top:12px">💾 Save current character to history</button>` : `<button class="btn primary" data-newscan="1" style="margin-top:12px">📷 Make a new scan</button>`}</div>`; return; }
+  if (!HIST.snaps.length){ box.innerHTML = `<div class="hempty"><div style="font-size:34px">📜</div><b>No history yet</b><div class="note">Every time you import or update your stats or gear, a snapshot is saved here — with the date, your stats, your gear and a picture of your character.</div>${hasChar() ? `<button class="btn savechar hsbig" data-histsave="1" style="margin-top:12px">💾 Save current character to history</button>` : `<button class="btn primary" data-newscan="1" style="margin-top:12px">➕ Add new character</button>`}</div>`; return; }
   const flat = S.histView === "list";   // "list" = one list of every row · default = a slot per character
   const all = [...HIST.snaps].sort((a, b) => b.t - a.t || HIST.snaps.indexOf(b) - HIST.snaps.indexOf(a));
   if (!S.histChar || !names.includes(S.histChar)) S.histChar = names.includes(curKey()) ? curKey() : names[names.length - 1];

@@ -1666,7 +1666,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
     <div class="worldsel" id="worldSel" title="World select"></div>
-    <button class="btn newscan" id="btnNewScan" data-tip="<b>Make a new scan</b><br>Scan your character again — or another one.<br>💾 Your current character is saved to your history first, so nothing gets lost.">📷 <span class="lbltxt">Make a new scan</span></button>
+    <button class="btn newscan" id="btnNewScan" data-tip="<b>Add new character</b><br>Scan a character to add it to your saved characters.<br>💾 Your current character is saved first, so nothing gets lost.<br>🔁 Scan the same character again (same name) and it is only updated, not added twice.">➕ <span class="lbltxt">Add new character</span></button>
     <button class="btn resetbtn" id="btnImport">↺ <span class="lbltxt">Reset data</span></button>
     <button class="btn" id="btnSettings" title="Settings">⚙ <span class="lbltxt">Settings</span></button>
     <button class="btn" id="btnTheme" title="Toggle theme">☀</button>
@@ -2836,7 +2836,7 @@ function renderAll(){
   $("btnImport").dataset.tip = '<b style="color:#ff6b6b">Reset data</b><br>Clears your character, gear and choices so you can start over. Your saved character history stays.';   // the two header buttons always stay the same
   $("welcome").classList.toggle("on", !S.charImported && !S.charTemplate && !WELCOME_PEEK && !(typeof tourAt !== "undefined" && tourAt >= 0));
   { const nod = !S.charImported && !S.charTemplate; document.body.classList.toggle("nodata", nod);   // nothing scanned yet: one glowing "Get started!" instead of scan + reset
-    const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : "Make a new scan"; if (l.textContent !== t) l.textContent = t; } }
+    const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : "Add new character"; if (l.textContent !== t) l.textContent = t; } }
   if ($("tourOn")) $("tourOn").checked = S.tour === "on";
   RR = rawRange();
   EVAL = monsters().map(m => evaluate(m, RR));
@@ -2980,7 +2980,11 @@ $("btnResetAll").addEventListener("click", ev => { ev.stopImmediatePropagation()
 function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch(e){}   // a reset also forgets an unfinished scan
  window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
 var NEWSCAN_NOTOUR = false, FROM_WELCOME = false;
-$("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false; try { if (histDirty()){ histSnapshot("Saved before a new scan"); toast(`💾 ${S.charName || "Your character"} saved to your history`); } } catch(e){} $("resetNew").onclick(); };
+$("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false;
+  // "Add new character": the character you have now is saved first (unless you deleted it from your saved characters);
+  // the scan then becomes a new saved character, or only updates this one when it is the same character (see impFinish)
+  try { IMPW.fromName = hasChar() ? charKey(S.charName) : null; if (histDirty() && !(S.histNoAuto && skey(snapNow("")) === S.histNoAuto)){ histSnapshot("Saved before adding a new character"); toast(`💾 ${S.charName || "Your character"} saved to your saved characters`); } } catch(e){}
+  $("resetNew").onclick(); };
 $("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
@@ -2990,7 +2994,7 @@ const TOUR = [
   {page:"calc", sel:"#charbar", t:"Character", x:"Everything on the site is calculated from this character.<ul><li>Level, job, accuracy and skill — pick another skill to compare</li><li><b>More stats &amp; buffs</b> (on a phone: <b>Edit character &amp; buffs</b>): potions, buffs and <b>Update stat window</b></li><li><b>💾 Save</b> appears when something changed, so it lands in your history</li></ul>"},
   {page:"calc", sel:"#summary", t:"At a glance", x:"Quick answers for your character:<ul><li>How many monsters you hit 100%</li><li>Your next accuracy goal</li><li>The best EXP — <b>See top 5</b> for the list</li><li>The best monster weak to your element, or without an element: the highest one you can still hit</li></ul>"},
   {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Every MSCW monster with your hit rate and hits to kill.<ul><li>Search, or <b>⚙ Filters</b> for region, element and columns</li><li>★ pins a monster to the top</li><li>Click one for details, weaknesses and where it spawns</li></ul>"},
-  {page:"calc", sel:".hbtns", t:"Scan, reset & world", x:"<ul><li><b>📷 Make a new scan</b>: scan again or another character — the current one is saved first</li><li><b>↺ Reset data</b>: clear this character or everything. Your history stays unless you clear all</li><li><b>Windia / Zenith</b>: the world you play on. It sets the item and scroll prices on the <b>Gear &amp; Upgrades</b> page</li></ul>"},
+  {page:"calc", sel:".hbtns", t:"Scan, reset & world", x:"<ul><li><b>➕ Add new character</b>: scan another character to add it to your saved characters — the current one is saved first. Scan the same one again and it is only updated</li><li><b>↺ Reset data</b>: clear this character or everything. Your history stays unless you clear all</li><li><b>Windia / Zenith</b>: the world you play on. It sets the item and scroll prices on the <b>Gear &amp; Upgrades</b> page</li></ul>"},
   {page:"gear", sel:"#colScrHead", t:"Gear & Upgrades", x:"This page is about your equipment.<ul><li>Pick your <b>build</b> — the advice follows it</li><li><b>Most useful upgrades</b>: what adds the most damage, with item + scroll prices</li><li><b>Best possible set</b> for your level, folded away until you open it</li></ul>"},
   {page:"hist", sel:"#histBody", t:"Character history", x:"Every scan and random character gets a row.<ul><li><b>💾 Save current character</b> adds a new row</li><li><b>Per character</b> (slots) or <b>One list</b></li><li><b>⇄ Use this</b> switches every page to that character</li></ul>"}
 ];
