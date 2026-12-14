@@ -4395,6 +4395,11 @@ html body #summary .tile.tile .tbtxt .s{font-size:14.5px!important;margin-top:6p
 html body #summary .tile.t-hit .thchart{margin-right:0!important;margin-top:10px;flex:1 1 auto;min-height:44px}
 html body #summary .tile.t-hit .thsvg{min-height:44px}
 @media (max-width:900px){html body #summary .tile.tile .tbpic img{height:96px!important}html body #summary .tile.tile .tbtxt .v{font-size:24px!important}}
+/* at a glance pictures: every monster fills the same box (same width in every tile, so the names line up); wide monsters no longer grow huge, tall or small ones get bigger */
+html body #summary .tile.tile .tbpic{flex:0 0 40%!important;width:40%!important;max-width:170px!important;height:118px!important}
+html body #summary .tile.tile .tbpic .mobpic{width:100%!important;height:100%!important}
+html body #summary .tile.tile .tbpic img{width:100%!important;height:100%!important;max-width:none!important;object-fit:contain;object-position:center}
+@media (max-width:900px){html body #summary .tile.tile .tbpic{height:110px!important}}
 /* at a glance buttons: never clipped on hover, and a colour that stands out from its own tile while staying in the theme */
 html body #summary .tile.tile .th{overflow:visible}
 html body #summary .tile.tile .th .lbl{overflow:hidden;text-overflow:ellipsis}
