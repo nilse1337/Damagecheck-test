@@ -3911,7 +3911,8 @@ function toast(html){ const t = $("toast"); t.innerHTML = html; t.classList.add(
   const BULBS = [[3992013, "#ff4d4d"], [3992015, "#ffd84d"], [3992016, "#4dff7a"], [3992014, "#4da6ff"], [3992011, "#ff7ad9"], [3992012, "#ffa04d"]];
   let lw = 0;
   const draw = () => { const w = box.clientWidth; if (!w || w === lw) return; lw = w;
-    const gap = innerWidth < 700 ? 52 : 64, n = Math.max(2, Math.round(w / gap)), step = w / n, sag = 12; let path = "M0 4", html = "";
+    const zm = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, gap = (innerWidth < 700 ? 52 : 64) / zm,   // same spacing on screen as the admin page (PC page zoom 110 %)
+    n = Math.max(2, Math.round(w / gap)), step = w / n, sag = 12; let path = "M0 4", html = "";
     for (let i = 0; i < n; i++){ const x0 = i * step; path += ` Q${x0 + step / 2} ${4 + sag * 2} ${x0 + step} 4`; }
     for (let i = 0; i < n; i++){ const x = i * step + step / 2, [id, c] = BULBS[i % BULBS.length];
       html += `<img class="b${i % 2 ? " alt" : ""}" style="left:${x}px;top:${sag - 1}px;--c:${c}" src="https://maplestory.io/api/GMS/83/item/${id}/iconRaw" alt="" referrerpolicy="no-referrer" data-c="${c}">`; }
@@ -4646,9 +4647,9 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 /* Christmas lights on the top bar (season only, see script) */
 #xlights{position:absolute;left:0;right:0;top:100%;height:44px;pointer-events:none;overflow:hidden;z-index:1}
 #xlights svg{position:absolute;left:0;top:-6px;width:100%;height:30px}
-#xlights .b{position:absolute;width:auto;height:auto;transform:translate(-50%,0) scale(.75);transform-origin:50% 0;image-rendering:pixelated;animation:xtw 2.4s ease-in-out infinite}
+#xlights .b{position:absolute;width:auto;height:15px;transform:translate(-50%,0);image-rendering:pixelated;margin-top:2px;animation:xtw 2.4s ease-in-out infinite}
 #xlights .b.alt{animation-delay:1.2s}
-#xlights .b.css{width:13px;height:20px;border-radius:50% 50% 45% 45%;margin-top:4px}
+#xlights .b.css{width:10px;height:15px;border-radius:50% 50% 45% 45%;margin-top:4px}
 @keyframes xtw{0%,100%{filter:brightness(1.15) drop-shadow(0 0 6px var(--c))}50%{filter:brightness(.55) drop-shadow(0 0 0 transparent)}}
 @media (prefers-reduced-motion:reduce){#xlights .b{animation:none;filter:drop-shadow(0 0 4px var(--c))}}
 html.lite #xlights .b{filter:drop-shadow(0 0 4px var(--c))}
