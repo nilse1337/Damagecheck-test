@@ -2086,7 +2086,7 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-bl]");
   if (b){ ev.preventDefault(); ev.stopPropagation();
     // first click asks, second click hides
-    if (!b.classList.contains("sure")){ document.querySelectorAll("[data-bl].sure").forEach(x => { x.classList.remove("sure"); x.textContent = "✕"; }); b.classList.add("sure"); b.innerHTML = `<b class="blx">✕</b> Hide it?`; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("sure"); b.textContent = "✕"; }, 3500); return; }
+    if (!b.classList.contains("sure")){ document.querySelectorAll("[data-bl].sure").forEach(x => { x.classList.remove("sure"); x.textContent = "✕"; }); b.classList.add("sure"); b.innerHTML = b.classList.contains("tsx") ? `<b class="blx">✕</b><span>Filter out suggestion?</span>` : `<b class="blx">✕</b> Hide it?`; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("sure"); b.textContent = "✕"; }, 3500); return; }
     const id = b.dataset.bl, nm = (BYID.get(id) || {}).name || "this monster";
     S.blacklist = [...new Set([...(S.blacklist || []), id])]; renderAll(); renderBlacklist(); hiddenNotice(id, nm); return; }
   const un = ev.target.closest("[data-undohide]");
@@ -4403,7 +4403,7 @@ html body #summary .tile.has-split .th .tf{position:relative!important;z-index:3
 #summary .tsplit .tsv:not(:hover){opacity:0}
 #summary .tsplit .tsx{color:#f87171;font-size:22px;gap:6px}
 #summary .tsplit > span:hover,#summary .tile.has-split:has(.tf:hover) .tsx{background:rgba(6,8,14,.58);opacity:1}
-#summary .tsplit .tsx.sure{opacity:1;background:rgba(6,8,14,.7);color:#fff;font-size:15px;box-shadow:inset 0 0 0 2px #ef4444}
+#summary .tsplit .tsx.sure{opacity:1;background:rgba(6,8,14,.7);color:#fff;font-size:14px;line-height:1.2;text-align:center;flex-direction:column;gap:4px;padding:0 10px;box-shadow:inset 0 0 0 2px #ef4444}
 #summary .tsplit .tsx .blx{color:#f87171;font-size:20px}
 }
 /* top bar: the same font in every style; the two big action buttons always use the Christmas style's rounded font */
