@@ -2165,10 +2165,14 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k; const wasOpen = !!S.topList; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; if (!S.topList) window.__ttY0 = null; else if (!wasOpen) window.__ttY0 = scrollY; renderAll();
   // opened: scroll the list into view, just under the site's header, in step with the unfold (0.55 s, same easing)
   if (S.topList) requestAnimationFrame(() => { const t = $("topTrain"); if (!t || t.style.display === "none") return;
+    // scroll so the list's bottom edge (with the Close button) lines up with the bottom of the screen, where the next part / footer starts;
+    // measured before the unfold animation moves it. (Close always in view, also for a long list.)
+    // the footer sticks to the bottom of the screen: line the list's edge up with the footer's top edge
+    const r = t.getBoundingClientRect(), ft = document.querySelector("body > .sitefoot"), fp = ft && getComputedStyle(ft).position;
+    const fh = ft && (fp === "sticky" || fp === "fixed") ? ft.getBoundingClientRect().height : 0;
+    const yb = r.bottom + scrollY + 10 + fh - innerHeight;
     t.classList.remove("ttin"); void t.offsetWidth; t.classList.add("ttin"); setTimeout(() => t.classList.remove("ttin"), 700);
-    // scroll so the "At a glance" heading sits just under the site header: the tiles and the list both in view
-    const hd = document.querySelector("body > header"), off = (hd ? hd.getBoundingClientRect().height : 0) + 8, gh = document.querySelector('.sechead[data-c="glance"]') || t;
-    ttScroll(gh.getBoundingClientRect().top + scrollY - off, 550); }); } }, true);
+    ttScroll(yb, 550); }); } }, true);
 document.addEventListener("click", ev => { if (ev.target.closest("[data-unbl-all]")){ S.blacklist = []; renderAll(); renderBlacklist(); } });
 // Tutorial monsters (Tutorial Jr. Sentinel) only matter to a Beginner, so for any other job they count as special too
 const isSpecialMob = e => /\(alt\d*\)|job test/i.test(e.name) || (/^tutorial /i.test(e.name) && (S.char.job || S.char.cls) !== "beginner");
