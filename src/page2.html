@@ -2312,7 +2312,9 @@ function renderSummary(){
   const weakLbl = sk.el ? `${{fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el]} Weak to ${sk.el}` : "🔥/❄ weak monsters";
   const fwN = all.filter(e => e.fire === 1).length, iwN = all.filter(e => e.ice === 1).length;
   const moreBtn = (k, n) => `<button class="tmore" data-ttfold="${k}">${S.topList === k ? 'Hide list ▴' : n > 1 ? `See top ${n} ▾` : 'See details ▾'}</button>`;
-  const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic) => `<div class="panel tile ${cls}" ${attrs}><div class="th"><span class="ti">${ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}</div>`;
+  // hover split (the two right tiles): left half = View (the tile's own click), right half = red ✕ that hides the monster, asking first like in the top 5
+  const split = m => m ? `<div class="tsplit"><span class="tsv">View</span><span class="tsx" data-bl="${esc(m.id)}" title="Don't suggest ${esc(m.name)} any more (undo in Settings)">✕</span></div>` : '';
+  const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}" ${attrs}>${sp || ''}<div class="th"><span class="ti">${ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}</div>`;
   const vpic = m => m ? `<span class="tvpic">${mobPic(m)}</span>` : '';
   const vname = (m, cls) => `<span class="tvname ${cls || ''}">${m ? esc(m.name) : '—'}</span>`;
   // tile 1: one bar per monster (sorted by level): how sure you are to hit each one
@@ -2328,13 +2330,13 @@ function renderSummary(){
   $("summary").innerHTML =
     tile("t-hit", `data-quick="100"`, "🎯", "You hit 100%", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, all.length - hit100.length ? `${all.length - hit100.length} still miss sometimes` : "you hit everything", `<button class="tmore tgo">Show them ▸</button>`, hitChart) +
     tile(`t-acc ${S.topList === 'acc' ? 'open' : ''}`, `data-jump="${target?target.id:''}"`, "📈", "Next ACC goal", target ? vname(target, 'near') : `<span class="near">Everything!</span>`, target?`Lv ${target.level} · need <b>+${target.missing}</b> ACC`:'You hit every monster', target ? moreBtn("acc", accN) : '', '', target) +
-    tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${(() => { const ki = km === 'low' ? koInfo(train) : null; return ki && ki.two ? `${ki.plain} hits to kill (${ki.pct})` : `${train._ko} hit${train._ko>1?'s':''} to kill`; })()} · ${tg === 'mesos' ? `${train._mz.est ? '~' : ''}${fmt(Math.round(train._mph/100)*100)} mesos/hr` : `${fmt(train.exp)} EXP`}`:'Set your stats first', moreBtn("train", Math.max(1, Math.min(5, pool.length))), '', train) +
-    (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : '—', `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, weakPool.length ? moreBtn("weak", Math.min(5, weakPool.length)) : '', '', weakBest)
+    tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${(() => { const ki = km === 'low' ? koInfo(train) : null; return ki && ki.two ? `${ki.plain} hits to kill (${ki.pct})` : `${train._ko} hit${train._ko>1?'s':''} to kill`; })()} · ${tg === 'mesos' ? `${train._mz.est ? '~' : ''}${fmt(Math.round(train._mph/100)*100)} mesos/hr` : `${fmt(train.exp)} EXP`}`:'Set your stats first', moreBtn("train", Math.max(1, Math.min(5, pool.length))), '', train, split(train)) +
+    (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : '—', `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, weakPool.length ? moreBtn("weak", Math.min(5, weakPool.length)) : '', '', weakBest, split(weakBest))
       : (() => { // no element: the highest monster you can still hit at all (even at a low hit chance), and what you do to it
-          const nb = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e)).sort((a, b) => b.level - a.level || b.hit - a.hit)[0];
+          const nb = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit)[0];
           const pc = nb ? Math.round(nb.hit * 100) : 0, d = nb && nb.dmg;
           const sub = nb ? `Lv ${nb.level} · you hit it <b>${pc}%</b> of the time · <b>${fmt(Math.round(d.lo))}–${fmt(Math.round(d.hi))}</b> damage per hit` : "No monster you can hit yet";
-          return tile(`neutral`, nb ? `data-jump="${nb.id}"` : '', "⚪", "Highest monster you can hit", nb ? vname(nb) : '—', sub, '', '', nb || null); })());
+          return tile(`neutral`, nb ? `data-jump="${nb.id}"` : '', "⚪", "Highest monster you can hit", nb ? vname(nb) : '—', sub, '', '', nb || null, split(nb)); })());
   const top = pool.slice(0, 5);
   const wkOf = m => ["fire","ice","lightning","holy","poison"].filter(k => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1));
   const trRow = (e, i) => `<div class="ttrow ${wkOf(e).length ? 'elrow' : ''}" data-jump="${esc(e.id)}" ${wkOf(e).length ? `style="--ec:${WKC[wkOf(e)[0]]}"` : ''}>${wkOf(e).length ? wkBg(wkOf(e), true) : ''}
@@ -2982,7 +2984,7 @@ $("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPr
 { const RT = `<b>Reset everything</b><ul><li>Clears your character (stat window, class, level, skill), all gear you pasted, the best-set and upgrade choices, potions, buffs, filters and hidden monsters.</li><li>Keeps: pinned ★ monsters, monsters you edited and the light/dark theme.</li><li>Can't be undone — you'll need to paste your stat window and gear again.</li></ul>`;
   $("resetTip").dataset.tip = RT;
   $("dataTip").dataset.tip = `<b>Data &amp; formulas</b><ul><li>Monsters (level, avoid, HP, defense, elements) come from MeowDB, only monsters with a known MSCW location.</li><li>Damage uses MeowDB's MSCW formula: defense, element, level gap and crit.</li><li>Magic never misses in MSCW, so accuracy only matters for physical attacks.</li></ul>`;
-  $("blTip").dataset.tip = `<b>Hidden suggestions</b><ul><li>Monsters you removed with the ✕ (clicked twice) in "Best EXP per hit".</li><li>They still show in the monster list — only the top 5 suggestions skip them.</li><li>Click a name here to bring it back into the suggestions.</li></ul>`; }
+  $("blTip").dataset.tip = `<b>Hidden suggestions</b><ul><li>Monsters you removed with the ✕ (clicked twice) in a top 5 list or on an At a glance tile.</li><li>They still show in the monster list — only the suggestions skip them.</li><li>Click a name here to bring it back into the suggestions.</li></ul>`; }
 $("btnResetAll").addEventListener("click", ev => { ev.stopImmediatePropagation(); $("setModal").classList.remove("open"); $("resetModal").classList.add("open"); }, true);
 function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch(e){}   // a reset also forgets an unfinished scan
  window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
@@ -4390,6 +4392,20 @@ html body #summary .tile.tile .tmore.tmore:hover,html body #summary .tile.tile.o
 /* Christmas: snow-white buttons with cranberry text and a thin gold edge */
 html body.st9 #summary .tile.tile .tmore.tmore{background:linear-gradient(180deg,#ffffff,#e4ecfb)!important;color:#b3121b!important;box-shadow:0 0 0 1px rgba(245,197,66,.75),0 3px 10px rgba(0,0,20,.35)!important}
 html body.st9 #summary .tile.tile .tmore.tmore:hover,html body.st9 #summary .tile.tile.open .tmore.tmore{background:#fff!important;box-shadow:0 0 0 2px #f5c542,0 3px 12px rgba(245,197,66,.4)!important}
+/* at a glance: Best EXP / Weak to tiles split in two on hover: View (left) and a red ✕ that hides the monster (right); the top 5 button stays on top */
+html body #summary .tile.has-split .th .tf{position:relative!important;z-index:3}
+#summary .tsplit{display:none}
+@media (hover:hover){
+#summary .tsplit{display:flex;position:absolute;inset:0;z-index:2;border-radius:inherit;overflow:hidden;opacity:0;transition:opacity .15s}
+#summary .tile.has-split:hover .tsplit{opacity:1}
+#summary .tsplit > span{flex:1 1 50%;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,system-ui,sans-serif;letter-spacing:.02em;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);opacity:.55;transition:background .12s,opacity .12s}
+#summary .tsplit::after{content:"";position:absolute;left:50%;top:0;bottom:0;margin-left:-1px;border-left:2px dashed rgba(255,255,255,.75);pointer-events:none}
+#summary .tsplit .tsv:not(:hover){opacity:0}
+#summary .tsplit .tsx{color:#f87171;font-size:22px;gap:6px}
+#summary .tsplit > span:hover,#summary .tile.has-split:has(.tf:hover) .tsx{background:rgba(6,8,14,.58);opacity:1}
+#summary .tsplit .tsx.sure{opacity:1;background:rgba(6,8,14,.7);color:#fff;font-size:15px;box-shadow:inset 0 0 0 2px #ef4444}
+#summary .tsplit .tsx .blx{color:#f87171;font-size:20px}
+}
 /* top bar: the same font in every style; the two big action buttons always use the Christmas style's rounded font */
 html body header .nav a,html body header .btn,html body header .worldsel button,html body header .seg button,html body header .lbl{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif!important;font-weight:800!important;letter-spacing:0!important}
 html body header .btn.newscan,html body header .btn.resetbtn{font-family:Fredoka,Nunito,system-ui,sans-serif!important;font-weight:700!important;letter-spacing:.01em!important}
