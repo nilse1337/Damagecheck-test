@@ -2103,7 +2103,7 @@ document.addEventListener("click", ev => {
   if (b){ ev.preventDefault(); ev.stopPropagation();
     // first click asks, second click hides
     if (b.classList.contains("tskip")){ const tl = b.closest(".tile"); if (!tl || tl.classList.contains("skipping")) return; tl.classList.add("skipping");
-      const id = b.dataset.bl, nm = (BYID.get(id) || {}).name || "this monster"; window.__lastSkip = {k: b.dataset.k, id};
+      const id = b.dataset.bl, nm = (BYID.get(id) || {}).name || "this monster"; window.__blPulse = Date.now(); window.__lastSkip = {k: b.dataset.k, id};
       setTimeout(() => { S.blacklist = [...new Set([...(S.blacklist || []), id])]; renderAll(); renderBlacklist(); hiddenNotice(id, nm);
         const nt = document.querySelector(`#summary .tile.${[...tl.classList].find(c => /^t-|^fire$|^ice$|^neutral$/.test(c))}`); if (nt){ nt.classList.add("skipin"); setTimeout(() => nt.classList.remove("skipin"), 600); } }, 520);
       return; }
@@ -2166,13 +2166,13 @@ document.addEventListener("click", ev => {
   // opened: scroll the list into view, just under the site's header, in step with the unfold (0.55 s, same easing)
   if (S.topList) requestAnimationFrame(() => { const t = $("topTrain"); if (!t || t.style.display === "none") return;
     // scroll so the list's bottom edge (with the Close button) lines up with the bottom of the screen, where the next part / footer starts;
-    // measured before the unfold animation moves it. (Close always in view, also for a long list.)
+    // measured before the unfold animation moves it. (Close always in view, also for a long list; only ever scrolls down.)
     // the footer sticks to the bottom of the screen: line the list's edge up with the footer's top edge
     const r = t.getBoundingClientRect(), ft = document.querySelector("body > .sitefoot"), fp = ft && getComputedStyle(ft).position;
     const fh = ft && (fp === "sticky" || fp === "fixed") ? ft.getBoundingClientRect().height : 0;
     const yb = r.bottom + scrollY + 10 + fh - innerHeight;
     t.classList.remove("ttin"); void t.offsetWidth; t.classList.add("ttin"); setTimeout(() => t.classList.remove("ttin"), 700);
-    ttScroll(yb, 550); }); } }, true);
+    if (yb > scrollY + 4) ttScroll(yb, 550); }); } }, true);   // a short list that already fits: the screen stays where it is (never scrolls up)
 document.addEventListener("click", ev => { if (ev.target.closest("[data-unbl-all]")){ S.blacklist = []; renderAll(); renderBlacklist(); } });
 // Tutorial monsters (Tutorial Jr. Sentinel) only matter to a Beginner, so for any other job they count as special too
 const isSpecialMob = e => /\(alt\d*\)|job test/i.test(e.name) || (/^tutorial /i.test(e.name) && (S.char.job || S.char.cls) !== "beginner");
@@ -2421,7 +2421,7 @@ function renderSummary(){
       <button class="blbtn" data-bl="${esc(e.id)}" title="Don't suggest ${esc(e.name)} any more (undo in Settings)">✕</button></div>`;
   const mkCtrls = (P, km, hk, tg, G) => `    <span class="kmlbl">Damage range:</span><div class="seg kmode" title="Which part of your damage range to use for hits to kill">${[["low","Lowest hit"],["avg","Average hit"],["high","Highest hit"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}">${l}</button>`).join("")}</div>
     <span class="kmlbl">Hits to kill:</span><div class="seg kmode" title="Only suggest monsters you kill in this many hits">${[[0,"Any"],[1,"1 hit"],[2,"2 hits"],[3,"3+ hits"]].map(([k,l]) => `<button data-${P}hk="${k}" class="${hk===k?'on':''}">${l}</button>`).join("")}</div>
-    <span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${G.map(([k,l]) => `<button data-${P}tgoal="${k}" data-tip="${esc(k === "level" ? "<b>Level</b><br>Highest level first: the strongest weak monster you can take on." : k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : TIP_MESOS)}" class="${tg===k?'on':''}">${l}</button>`).join("")}</div>${(S.blacklist || []).length ? `<button type="button" class="blreset" data-blreset="1" data-tip="${esc(`Show the ${(S.blacklist || []).length} monster${(S.blacklist || []).length > 1 ? 's' : ''} you hid with ✕ again`)}" aria-label="Show hidden monsters again">↺<small>${(S.blacklist || []).length}</small></button>` : ''}`;
+    <span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${G.map(([k,l]) => `<button data-${P}tgoal="${k}" data-tip="${esc(k === "level" ? "<b>Level</b><br>Highest level first: the strongest weak monster you can take on." : k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : TIP_MESOS)}" class="${tg===k?'on':''}">${l}</button>`).join("")}</div>${(S.blacklist || []).length ? `<button type="button" class="blreset${Date.now() - (window.__blPulse || 0) < 1500 ? ' spin' : ''}" data-blreset="1" data-tip="${esc(`Show the ${(S.blacklist || []).length} monster${(S.blacklist || []).length > 1 ? 's' : ''} you hid with ✕ again`)}" aria-label="Show hidden monsters again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>${(S.blacklist || []).length}</span></button>` : ''}`;
   const trCtrls = mkCtrls("", km, hk, tg, [["exph","EXP / Hit"],["exp","EXP / Mob"],["mesos","Mesos"]]);
   const tc = S.topList !== "train";   // closed by default; opens from the "Best EXP per hit" tile
   if (S.topList === "acc" || S.topList === "weak"){   // the other two tiles: a simple top 5 about their own subject
@@ -2438,7 +2438,7 @@ function renderSummary(){
       return;
     }
     $("topTrain").style.display = "";
-    $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="${S.topList}" title="Hide the list">▴</button><b data-ttfold="${S.topList}" style="cursor:pointer">${isAcc ? '🎯 Next monsters to reach with more ACC' : weakLbl.replace(' · highest you hit', ' — highest you hit')}</b>${(S.blacklist || []).length ? `<button type="button" class="blreset" data-blreset="1" data-tip="${esc(`Show the ${(S.blacklist || []).length} monster${(S.blacklist || []).length > 1 ? 's' : ''} you hid with ✕ or Skip again`)}" aria-label="Show hidden monsters again">↺<small>${(S.blacklist || []).length}</small></button>` : ''}</div>
+    $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="${S.topList}" title="Hide the list">▴</button><b data-ttfold="${S.topList}" style="cursor:pointer">${isAcc ? '🎯 Next monsters to reach with more ACC' : weakLbl.replace(' · highest you hit', ' — highest you hit')}</b>${(S.blacklist || []).length ? `<button type="button" class="blreset${Date.now() - (window.__blPulse || 0) < 1500 ? ' spin' : ''}" data-blreset="1" data-tip="${esc(`Show the ${(S.blacklist || []).length} monster${(S.blacklist || []).length > 1 ? 's' : ''} you hid with ✕ or Skip again`)}" aria-label="Show hidden monsters again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>${(S.blacklist || []).length}</span></button>` : ''}</div>
       <div class="ttlist">${list.map((e, i) => `<div class="ttrow ttrow2 ${wkOf(e).length ? 'elrow' : ''}" data-jump="${esc(e.id)}" ${wkOf(e).length ? `style="--ec:${WKC[wkOf(e)[0]]}"` : ''}>${wkOf(e).length ? wkBg(wkOf(e), true) : ''}<span class="ttrank">${i+1}</span><span class="ttpic">${mobPic(e)}</span><span class="ttname"><span class="ttnm">${esc(e.name)}</span>${e.isBoss ? ' <span class="ttag">👑 boss</span>' : ''}<div class="note">${esc(e.region || '')}</div></span>
         <span class="ttstat"><b>${e.level}</b><small>level</small></span>
         ${isAcc ? `<span class="ttstat"><b class="near">+${e.missing}</b><small>ACC needed</small></span><span class="ttstat"><b>${Math.round(e.raw*100)}%</b><small>hit rate now</small></span><span class="ttstat"><b>${e.acc100}</b><small>ACC for 100%</small></span>`
@@ -4611,6 +4611,15 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:170px!important}
 .tile.ttback{animation:ttback .9s ease-out}
 @keyframes ttback{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 70%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
 @media (prefers-reduced-motion:reduce){#topTrain.ttout,.ttclose .tc1,.ttclose .tc2,.tile.ttback{animation:none!important}}
+/* reset (bring hidden monsters back): the same pill as Undo, its arrow turns once on hover and once after a Skip */
+.blreset.blreset,#topTrain .tthead .blreset.blreset{height:30px;min-height:30px;width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 11px 0 9px;border:1px solid var(--line2);border-radius:8px;background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text);font:800 13px/1 Nunito,system-ui,sans-serif;cursor:pointer;transition:background .2s,border-color .2s}
+.blreset.blreset:hover,#topTrain .tthead .blreset.blreset:hover{background:color-mix(in srgb,var(--text) 14%,transparent);border-color:var(--accent)}
+.blreset svg{width:16px;height:16px;flex:none}
+.blreset:hover svg,.blreset.spin svg,#summary .tile .tundo svg{animation:blspin .6s cubic-bezier(.3,1.4,.5,1) 1}
+.blreset.spin{animation:blglow 1.2s ease-out 1}
+@keyframes blspin{from{transform:none}to{transform:rotate(-360deg)}}
+@keyframes blglow{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 65%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+@media (prefers-reduced-motion:reduce){.blreset svg,.blreset.spin{animation:none!important}}
 #topTrain.ttin{animation:ttin .55s cubic-bezier(.2,.8,.3,1) both}
 @keyframes ttin{from{transform:translateY(-70px);opacity:0;clip-path:inset(70px 0 0 0 round 14px)}to{transform:none;opacity:1;clip-path:inset(0 0 0 0 round 14px)}}
 .glance:has(#topTrain:not([style*="none"]) .ttlist) #summary::after{content:"";position:absolute;left:2%;right:2%;bottom:-16px;height:16px;pointer-events:none;background:radial-gradient(60% 100% at 50% 0,rgba(0,0,0,.45),transparent);z-index:3}

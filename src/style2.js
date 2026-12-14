@@ -25,7 +25,7 @@
   let fro = null, fraf = 0;
   function piece(k, x, y, flip){ const [px,py,w,h] = PIECES[k]; return `<i class="p" style="left:${x};top:${y}px;width:${w}px;height:${h}px;background-position:-${px}px -${py}px${flip ? ";transform:scaleX(-1)" : ""}"></i>`; }
   function forestLayout(el){
-    el.style.height = "0px"; const H = Math.max(document.documentElement.scrollHeight, innerHeight); el.style.height = H + "px";
+    el.style.height = "0px"; const zm = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, H = Math.ceil(Math.max(document.documentElement.scrollHeight, innerHeight) / zm); el.style.height = H + "px";   // page zoom (PC 110 %): scrollHeight is in screen px, the height in page px
     const T = 600, rows = Math.ceil(H / T); let html = "";
     for (let k = 1; k < rows; k++){   // one cluster per tile row, alternating sides, so the page always has a ledge in view
       const y = k * T - 90, left = k % 2 === 1, j = (k * 53) % 7;
@@ -99,7 +99,7 @@
   const xhill = (sc, side, x, y) => `<i class="isl hill" style="${side}:${x}px;top:${y}px;width:1251px;height:712px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   const xcloud = (sc, side, x, y) => `<i class="xcloud" style="${side}:${x}px;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   function xmasLayout(el){
-    el.style.height = "0px"; const H = Math.max(document.documentElement.scrollHeight, innerHeight); el.style.height = H + "px";
+    el.style.height = "0px"; const zm = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, H = Math.ceil(Math.max(document.documentElement.scrollHeight, innerHeight) / zm); el.style.height = H + "px";   // page zoom (PC 110 %): scrollHeight is in screen px, the height in page px
     const narrow = innerWidth < 900, sc = narrow ? .5 : .85, town = narrow ? 420 : 722; let html = "", r = 11, fi = 0;
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let k = 0, y = 460; y < H - town - 620; k++, y += 950 + ((rnd() * 320) | 0)){
