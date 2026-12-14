@@ -4461,6 +4461,10 @@ html body #summary .tile.tile .ti svg{width:17px;height:17px;display:block}
 html body #summary .tile.tile .th .lbl{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif!important;font-size:14.5px!important;font-weight:800!important;letter-spacing:.01em!important;text-transform:none!important;color:rgba(255,255,255,.94)!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important}
 html body.day #summary .tile.tile .ti{color:color-mix(in srgb,var(--tc) 70%,#111);background:color-mix(in srgb,var(--tc) 18%,#fff)!important}
 html body.day #summary .tile.tile .th .lbl{color:color-mix(in srgb,var(--tc,var(--accent)) 55%,#1a1430)!important;text-shadow:none!important}
+/* PC screens: everything 10% bigger (like browser zoom 110%), only with a mouse and enough room */
+@media (min-width:1280px) and (pointer:fine){html{zoom:1.1}
+  /* pop-ups that are placed with screen coordinates (tooltips, menus, notices, tour, crop box) undo the zoom, so they land exactly where they belong */
+  .ftip,.dcmenu,.starpop2,.setnotice,#tour,.mpcrop{zoom:.909091}}
 /* top bar: the same font in every style; the two big action buttons always use the Christmas style's rounded font */
 html body header .nav a,html body header .btn,html body header .worldsel button,html body header .seg button,html body header .lbl{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif!important;font-weight:800!important;letter-spacing:0!important}
 html body header .btn.newscan,html body header .btn.resetbtn{font-family:Fredoka,Nunito,system-ui,sans-serif!important;font-weight:700!important;letter-spacing:.01em!important}
