@@ -1103,6 +1103,8 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .worldsel button:hover{opacity:.8;filter:none}.worldsel button.on{opacity:1;filter:none;background:color-mix(in srgb,var(--wc) 22%,transparent);box-shadow:inset 0 0 0 1.5px var(--wc)}
 .hbuild{display:inline-block;margin-top:4px;font-size:11px;font-weight:700;color:#c4b5fd;background:rgba(139,92,246,.14);padding:2px 7px;border-radius:6px;white-space:nowrap}.hbuild.chg{color:#fcd34d;background:rgba(245,158,11,.16)}.hbuild i{font-style:normal;opacity:.8;margin-left:3px}
 .worldsel button img{width:20px;height:20px;image-rendering:pixelated}
+.worldsel .wswap{display:none}.worldsel .wsw{font-size:15px;line-height:1;opacity:.85;margin-left:2px}
+@media (max-width:900px){.worldsel button:not(.wswap){display:none!important}.worldsel .wswap{display:inline-flex!important}}
 .mplist{max-height:min(60vh,520px);overflow:auto;display:grid;gap:4px;padding-right:4px}
 .mprow{display:grid;grid-template-columns:44px minmax(0,1fr) 52px 76px 52px;align-items:center;gap:10px;width:100%;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .mprow:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel2))}.mprow.on{border-color:var(--accent)}
@@ -1671,8 +1673,8 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
     <div class="worldsel" id="worldSel" title="World select"></div>
-    <button class="btn newscan" id="btnNewScan" data-tip="<b>Add new character</b><br>Scan a character to add it to your saved characters.<br>💾 Your current character is saved first, so nothing gets lost.<br>🔁 Scan the same character again (same name) and it is only updated, not added twice.">➕ <span class="lbltxt">Add new character</span></button>
-    <button class="btn resetbtn" id="btnImport">↺ <span class="lbltxt">Reset data</span></button>
+    <button class="btn newscan" id="btnNewScan" data-tip="<b>Add new character</b><br>Scan a character to add it to your saved characters.<br>💾 Your current character is saved first, so nothing gets lost.<br>🔁 Scan the same character again (same name) and it is only updated, not added twice.">➕ <span class="lbltxt">Add <span class="nsw">new </span>character</span></button>
+    <button class="btn resetbtn" id="btnImport" title="Reset data" aria-label="Reset data">↺ <span class="lbltxt">Reset data</span></button>
     <button class="btn" id="btnSettings" title="Settings">⚙ <span class="lbltxt">Settings</span></button>
     <button class="btn" id="btnTheme" title="Toggle theme">☀</button>
   </div>
@@ -2081,6 +2083,15 @@ document.addEventListener("click", ev => {
   if (!ev.target.closest("[data-resetf]")) return; ev.preventDefault();
   document.getElementById("btnResetFilters").click(); S.showSpecial = true; renderAll();
 });
+// At a glance split tiles on touch screens: first tap shows View | ✕, a tap anywhere else closes it again
+let lastPtr = "mouse"; document.addEventListener("pointerdown", ev => { lastPtr = ev.pointerType; }, true);
+document.addEventListener("click", ev => {
+  if (lastPtr !== "touch" && lastPtr !== "pen") return;
+  const tl = ev.target.closest("#summary .tile.has-split");
+  document.querySelectorAll("#summary .tile.split-on").forEach(x => { if (x !== tl) x.classList.remove("split-on"); });
+  if (!tl || tl.classList.contains("split-on") || ev.target.closest(".tf")) return;
+  ev.preventDefault(); ev.stopImmediatePropagation(); tl.classList.add("split-on");
+}, true);
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-blreset]")){ ev.preventDefault(); ev.stopPropagation(); S.blacklist = []; renderAll(); renderBlacklist(); return; }
   const b = ev.target.closest("[data-bl]");
@@ -2314,7 +2325,7 @@ function renderSummary(){
   const moreBtn = (k, n) => `<button class="tmore" data-ttfold="${k}">${S.topList === k ? 'Hide list ▴' : n > 1 ? `See top ${n} ▾` : 'See details ▾'}</button>`;
   // hover split (the two right tiles): left half = View (the tile's own click), right half = red ✕ that hides the monster, asking first like in the top 5
   const split = m => m ? `<div class="tsplit"><span class="tsv">View</span><span class="tsx" data-bl="${esc(m.id)}" title="Don't suggest ${esc(m.name)} any more (undo in Settings)">✕</span></div>` : '';
-  const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}" ${attrs}>${sp || ''}<div class="th"><span class="ti">${ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}</div>`;
+  const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}" ${attrs}><div class="th"><span class="ti">${ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}${sp || ''}</div>`;
   const vpic = m => m ? `<span class="tvpic">${mobPic(m)}</span>` : '';
   const vname = (m, cls) => `<span class="tvname ${cls || ''}">${m ? esc(m.name) : '—'}</span>`;
   // tile 1: one bar per monster (sorted by level): how sure you are to hit each one
@@ -2845,7 +2856,7 @@ function renderAll(){
   $("btnImport").dataset.tip = '<b style="color:#ff6b6b">Reset data</b><br>Clears your character, gear and choices so you can start over. Your saved character history stays.';   // the two header buttons always stay the same
   $("welcome").classList.toggle("on", !S.charImported && !S.charTemplate && !WELCOME_PEEK && !(typeof tourAt !== "undefined" && tourAt >= 0));
   { const nod = !S.charImported && !S.charTemplate; document.body.classList.toggle("nodata", nod);   // nothing scanned yet: one glowing "Get started!" instead of scan + reset
-    const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : "Add new character"; if (l.textContent !== t) l.textContent = t; } }
+    const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : 'Add <span class="nsw">new </span>character'; if (l.innerHTML !== t) l.innerHTML = t; } }
   if ($("tourOn")) $("tourOn").checked = S.tour === "on";
   RR = rawRange();
   EVAL = monsters().map(m => evaluate(m, RR));
@@ -4393,18 +4404,45 @@ html body #summary .tile.tile .tmore.tmore:hover,html body #summary .tile.tile.o
 html body.st9 #summary .tile.tile .tmore.tmore{background:linear-gradient(180deg,#ffffff,#e4ecfb)!important;color:#b3121b!important;box-shadow:0 0 0 1px rgba(245,197,66,.75),0 3px 10px rgba(0,0,20,.35)!important}
 html body.st9 #summary .tile.tile .tmore.tmore:hover,html body.st9 #summary .tile.tile.open .tmore.tmore{background:#fff!important;box-shadow:0 0 0 2px #f5c542,0 3px 12px rgba(245,197,66,.4)!important}
 /* at a glance: Best EXP / Weak to tiles split in two on hover: View (left) and a red ✕ that hides the monster (right); the top 5 button stays on top */
-html body #summary .tile.has-split .th .tf{position:relative!important;z-index:3}
-#summary .tsplit{display:none}
-@media (hover:hover){
-#summary .tsplit{display:flex;position:absolute;inset:0;z-index:2;border-radius:inherit;overflow:hidden;opacity:0;transition:opacity .15s}
-#summary .tile.has-split:hover .tsplit{opacity:1}
+html body #summary .tile.has-split .th .tf{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;z-index:3}
+#summary .tsplit{display:flex;position:absolute;inset:0;z-index:2;border-radius:inherit;overflow:hidden;opacity:0;pointer-events:none;transition:opacity .15s}
 #summary .tsplit > span{flex:1 1 50%;display:flex;align-items:center;justify-content:center;font:800 15px Nunito,system-ui,sans-serif;letter-spacing:.02em;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);opacity:.55;transition:background .12s,opacity .12s}
 #summary .tsplit::after{content:"";position:absolute;left:50%;top:0;bottom:0;margin-left:-1px;border-left:2px dashed rgba(255,255,255,.75);pointer-events:none}
-#summary .tsplit .tsv:not(:hover){opacity:0}
 #summary .tsplit .tsx{color:#f87171;font-size:22px;gap:6px}
-#summary .tsplit > span:hover,#summary .tile.has-split:has(.tf:hover) .tsx{background:rgba(6,8,14,.58);opacity:1}
 #summary .tsplit .tsx.sure{opacity:1;background:rgba(6,8,14,.7);color:#fff;font-size:14px;line-height:1.2;text-align:center;flex-direction:column;gap:4px;padding:0 10px;box-shadow:inset 0 0 0 2px #ef4444}
 #summary .tsplit .tsx .blx{color:#f87171;font-size:20px}
+/* mouse: hovering shows the split; the hovered half goes dark */
+#summary .tile.has-split:hover .tsplit{opacity:1;pointer-events:auto}
+#summary .tsplit .tsv:not(:hover){opacity:0}
+#summary .tsplit > span:hover,#summary .tile.has-split:has(.tf:hover) .tsx{background:rgba(6,8,14,.58);opacity:1}
+/* touch (phones / tablets): the first tap opens the split (class split-on, set by script), the second tap picks View or ✕ */
+#summary .tile.has-split.split-on .tsplit{opacity:1;pointer-events:auto}
+#summary .tile.split-on .tsplit > span{background:rgba(6,8,14,.5);opacity:1}
+#summary .tile.split-on .tsplit > span:active{background:rgba(6,8,14,.72)}
+/* narrow phones: the header buttons fit on one row (Reset shows only its icon, a bit less padding) */
+@media (max-width:560px){
+html body header .hbtns{gap:5px!important}
+html body header .btn.resetbtn .lbltxt{display:none!important}
+html body header .btn.resetbtn{padding-left:12px!important;padding-right:12px!important}
+html body header .btn.newscan{padding-left:10px!important;padding-right:10px!important}
+html body header .worldsel .wswap{padding:0 8px}
+}
+@media (max-width:400px){
+html body header .btn.newscan .nsw{display:none}
+html body header .hbtns{gap:4px!important}
+html body header .btn.resetbtn{padding-left:10px!important;padding-right:10px!important}
+html body header .worldsel .wswap{padding:0 6px;gap:4px}
+html body header .worldsel{padding:2px}
+html body header #btnSettings,html body header #btnTheme{padding-left:6px!important;padding-right:6px!important}
+html body header .btn.newscan{padding-left:8px!important;padding-right:8px!important}
+}
+/* touch screens: lighter work for the phone's graphics chip (against parts of the top bar vanishing and white flashes while scrolling):
+   the page background is a fixed layer of its own instead of a background-attachment:fixed repaint, no blur behind the top bar, no shadows under the snow islands */
+@media (pointer:coarse){
+html body{background-attachment:scroll!important}
+html body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:inherit;background-attachment:scroll!important;transform:translateZ(0)}
+html body > header{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.st9 #st9bg .isl,body.st9 #st9bg .xcloud{filter:none!important}
 }
 /* top bar: the same font in every style; the two big action buttons always use the Christmas style's rounded font */
 html body header .nav a,html body header .btn,html body header .worldsel button,html body header .seg button,html body header .lbl{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif!important;font-weight:800!important;letter-spacing:0!important}

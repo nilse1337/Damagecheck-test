@@ -485,7 +485,10 @@ function renderWorldSel(){
   const box = $("worldSel"); if (!box) return;
   const ws = PRICES.d && PRICES.d.w ? Object.keys(PRICES.d.w) : ["windia", "zenith"], cur = cozyWorld();
   const W = {windia:["Windia","#34d399"], zenith:["Zenith","#a78bfa"]};
-  box.innerHTML = ws.map(w => { const [nm, c] = W[w] || [w, "#94a3b8"]; return `<button data-cozyw="${w}" class="${cur === w ? 'on' : ''}" style="--wc:${c}" data-tip="${esc(`<b>World: ${nm}</b><br>Prices on the site use the ${nm} Free Market.`)}">${WORLD_ICON[w] ? `<img src="${WORLD_ICON[w]}" alt="">` : '<i></i>'}${nm}</button>`; }).join("");
+  box.innerHTML = ws.map(w => { const [nm, c] = W[w] || [w, "#94a3b8"]; return `<button data-cozyw="${w}" class="${cur === w ? 'on' : ''}" style="--wc:${c}" data-tip="${esc(`<b>World: ${nm}</b><br>Prices on the site use the ${nm} Free Market.`)}">${WORLD_ICON[w] ? `<img src="${WORLD_ICON[w]}" alt="">` : '<i></i>'}${nm}</button>`; }).join("")
+    // phones: one button with the current world and a swap icon; a tap switches to the other world
+    + (() => { const nx = ws[(ws.indexOf(cur) + 1) % ws.length] || ws[0], [nm, c] = W[cur] || [cur, "#94a3b8"], [nn] = W[nx] || [nx];
+      return `<button class="wswap on" data-cozyw="${nx}" style="--wc:${c}" aria-label="World: ${nm}. Tap to switch to ${nn}">${WORLD_ICON[cur] ? `<img src="${WORLD_ICON[cur]}" alt="">` : '<i></i>'}${nm}<span class="wsw">⇄</span></button>`; })();
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cozyw]"); if (!b) return; S.cozyWorld = b.dataset.cozyw; renderAll(); });
 /* the name links to MeowDB (like the monster panel), no separate button */
