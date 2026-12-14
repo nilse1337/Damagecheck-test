@@ -24,8 +24,15 @@
   const PIECES = {vineA:[912,1072,232,184], vineB:[912,1672,232,196], plain:[912,2272,228,120], stone:[1004,772,48,48]};
   let fro = null, fraf = 0;
   function piece(k, x, y, flip){ const [px,py,w,h] = PIECES[k]; return `<i class="p" style="left:${x};top:${y}px;width:${w}px;height:${h}px;background-position:-${px}px -${py}px${flip ? ";transform:scaleX(-1)" : ""}"></i>`; }
+  // page height in page px without collapsing the background first (that collapse + rebuild made the whole site flash on every list load)
+  function pageH(){ const b = document.body, cs = getComputedStyle(b), zm = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    return Math.ceil(Math.max(b.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0), innerHeight / zm)); }
+  // put the pieces in, but keep the ones already there: when the page only grows, just the new pieces are added
+  function setPieces(box, html){ const old = box._html || ""; if (html === old) return;
+    if (old.startsWith(html)) return;   // page got shorter: the extra pieces sit below the (clipped) end, leave them
+    if (old && html.startsWith(old)) box.insertAdjacentHTML("beforeend", html.slice(old.length)); else box.innerHTML = html; box._html = html; }
   function forestLayout(el){
-    el.style.height = "0px"; const zm = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, H = Math.ceil(Math.max(document.documentElement.scrollHeight, innerHeight) / zm); el.style.height = H + "px";   // page zoom (PC 110 %): scrollHeight is in screen px, the height in page px
+    const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
     const T = 600, rows = Math.ceil(H / T); let html = "";
     for (let k = 1; k < rows; k++){   // one cluster per tile row, alternating sides, so the page always has a ledge in view
       const y = k * T - 90, left = k % 2 === 1, j = (k * 53) % 7;
@@ -34,7 +41,7 @@
       for (let s = 0; s < 3; s++) html += piece("stone", left ? `calc(${1 + j}% + ${250 + s * 70}px)` : `calc(${97 - j}% - ${300 + s * 70}px)`, y - 50 - s * 55);
       html += piece("plain", left ? `calc(${96 - j}% - 228px)` : `calc(${3 + j}%)`, y + 300, left);
     }
-    el.querySelector(".plats").innerHTML = html;
+    setPieces(el.querySelector(".plats"), html);
   }
   function forest(on){
     let el = document.getElementById("st7bg");
@@ -55,6 +62,7 @@
   const KCLOUDS = [[12,12,791,273],[41,352,367,82],[27,463,326,86],[30,595,575,198],[27,830,417,272],[470,977,241,116],[324,1133,498,262],[21,1153,291,160],[20,1435,682,550]];
   let kL = 0;
   function kerningLayout(el){
+    if (el._W === innerWidth && Math.abs((el._vh || 0) - innerHeight) < 160) return; el._W = innerWidth; el._vh = innerHeight;   // phone URL bar: no rebuild
     const vh = innerHeight, narrow = innerWidth < 900, KSC = (narrow ? 2700 : 4600) / 5414; kL = Math.max(3800, vh * 4.2); el.style.height = kL + "px";
     let html = "", r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     const sc0 = narrow ? .45 : .8;
@@ -65,7 +73,7 @@
     for (let k = 0, y = vh * .45; y < kL - 1544 * KSC / .85 - 720; k++, y += vh * .8 + rnd() * 200){   // floating brick islands, alternating sides
       html += kpiece(k % 2 ? "hoof" : "mart", KSC, k % 2 ? "right" : "left", -((narrow ? 120 : 60 + rnd() * 120) | 0), y | 0);   // same scale as the street at the bottom
     }
-    el.querySelector(".deco").innerHTML = html; kerningScroll(el);
+    setPieces(el.querySelector(".deco"), html); kerningScroll(el);
   }
   // the scene is one tall picture that slides by as you scroll: top of the page = night sky, end of the page = the skyline
   // progress follows the scroll movement itself, so when the monster list grows below you the picture never snaps back
@@ -99,7 +107,7 @@
   const xhill = (sc, side, x, y) => `<i class="isl hill" style="${side}:${x}px;top:${y}px;width:1251px;height:712px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   const xcloud = (sc, side, x, y) => `<i class="xcloud" style="${side}:${x}px;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   function xmasLayout(el){
-    el.style.height = "0px"; const zm = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, H = Math.ceil(Math.max(document.documentElement.scrollHeight, innerHeight) / zm); el.style.height = H + "px";   // page zoom (PC 110 %): scrollHeight is in screen px, the height in page px
+    const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
     const narrow = innerWidth < 900, sc = narrow ? .5 : .85, town = narrow ? 420 : 722; let html = "", r = 11, fi = 0;
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let k = 0, y = 460; y < H - town - 620; k++, y += 950 + ((rnd() * 320) | 0)){
@@ -109,13 +117,13 @@
       // now and then a small snow cloud drifts nearby
       if (rnd() < .7) html += xcloud(narrow ? .6 : 1, side, (narrow ? 20 : 30 + ((rnd() * 140) | 0)), y - 150 - ((rnd() * 120) | 0));
     }
-    el.querySelector(".deco").innerHTML = html;
+    setPieces(el.querySelector(".deco"), html);
   }
   // northern lights: curtains of vertical rays (green at the bottom edge, purple at the top) that ripple slowly
   function aurora(cv){
     // keep the pixel aspect of the screen so rays are never stretched on tall or narrow windows
     const W = 360; let H = 200, ys = 1;
-    const fit = () => { if (!cv.isConnected && H !== 200) return removeEventListener("resize", fit); H = Math.max(110, Math.min(560, Math.round(W * innerHeight * .72 / Math.max(1, innerWidth)))); ys = Math.min(1, H / 200); cv.width = W; cv.height = H; };
+    let fw = 0; const fit = () => { if (!cv.isConnected && H !== 200) return removeEventListener("resize", fit); if (fw === innerWidth) return; fw = innerWidth; H = Math.max(110, Math.min(560, Math.round(W * innerHeight * .72 / Math.max(1, innerWidth)))); ys = Math.min(1, H / 200); cv.width = W; cv.height = H; };
     fit(); addEventListener("resize", fit);
     const g = cv.getContext("2d");
     const ray = document.createElement("canvas"); ray.width = 1; ray.height = 128;
@@ -181,7 +189,7 @@
     }
     const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     let a = 0, W = 0, H = 0, dpr = 1;
-    const size = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; };
+    let sw = 0, sh = 0; const size = () => { if (sw === innerWidth && Math.abs(sh - innerHeight) < 160) return; sw = innerWidth; sh = innerHeight; dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; };   // the phone URL bar coming and going does not clear the canvas
     size(); addEventListener("resize", size);
     const draw = () => {
       ctx.clearRect(0, 0, W, H);
@@ -202,7 +210,7 @@
   function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
   function apply(v){
     cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
-    document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9");
+    requestAnimationFrame(() => { const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim(); document.documentElement.style.backgroundColor = bg || ""; }); document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9");
     box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
     fonts(v);
     // light version (no hardware acceleration): skip every animated / layered background
