@@ -2815,7 +2815,7 @@ function renderTools(){
     <div class="tchead"><span class="tcico" aria-hidden="true">${t.ico}</span><div class="tcname"><h3>${esc(t.name)}</h3><span>${esc(t.tag)} · by ${esc(t.by)}</span></div></div>
     <p class="tcblurb">${esc(t.blurb)}</p>
     <div class="tcchips">${t.chips.map(c => `<span>✓ ${esc(c)}</span>`).join("")}</div>
-    </div>${t.img ? `<a class="tcshot" href="${esc(t.url)}" target="_blank" rel="noopener" title="Open ${esc(t.name)}"><img src="${esc(t.img)}?v=2" alt="${esc(t.name)} website" loading="lazy" decoding="async" width="1100" height="572"></a>` : ""}</div>
+    </div>${t.img ? `<a class="tcshot" href="${esc(t.url)}" target="_blank" rel="noopener" title="Open ${esc(t.name)}"><img src="${esc(t.img)}?v=3" alt="${esc(t.name)} website" loading="lazy" decoding="async" width="1100" height="565"></a>` : ""}</div>
     <div class="tcgroups">${t.groups.map(([h, li]) => `<div class="tcgroup"><b>${esc(h)}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
     ${t.extra ? `<p class="note tcextra">${esc(t.extra)}</p>` : ""}
     <div class="tcfoot"><a class="btn primary" href="${esc(t.url)}" target="_blank" rel="noopener">Open ${esc(t.name)} ↗</a><span class="tchost">${esc(t.host)}</span></div>
