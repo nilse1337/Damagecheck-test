@@ -4649,9 +4649,8 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 #xlights .b{position:absolute;width:24px;height:24px;transform:translate(-50%,0);image-rendering:pixelated;animation:xtw 2.4s ease-in-out infinite}
 #xlights .b.alt{animation-delay:1.2s}
 #xlights .b.css{width:10px;height:15px;border-radius:50% 50% 45% 45%;margin-top:4px}
-@keyframes xtw{0%,100%{filter:brightness(1.15) drop-shadow(0 0 6px var(--c))}50%{filter:brightness(.55) drop-shadow(0 0 0 transparent)}}
-@media (prefers-reduced-motion:reduce){#xlights .b{animation:none;filter:drop-shadow(0 0 4px var(--c))}}
-html.lite #xlights .b{filter:drop-shadow(0 0 4px var(--c))}
+@keyframes xtw{0%,100%{filter:brightness(1.15)}50%{filter:brightness(.55)}}
+@media (prefers-reduced-motion:reduce){#xlights .b{animation:none}}
 #topTrain.ttin{animation:ttin .55s cubic-bezier(.2,.8,.3,1) both}
 @keyframes ttin{from{transform:translateY(-70px);opacity:0;clip-path:inset(70px 0 0 0 round 14px)}to{transform:none;opacity:1;clip-path:inset(0 0 0 0 round 14px)}}
 .glance:has(#topTrain:not([style*="none"]) .ttlist) #summary::after{content:"";position:absolute;left:2%;right:2%;bottom:-16px;height:16px;pointer-events:none;background:radial-gradient(60% 100% at 50% 0,rgba(0,0,0,.45),transparent);z-index:3}
