@@ -4559,6 +4559,14 @@ html body #summary .tile.has-skip .th{padding-right:96px!important}
 #summary .tsplit .tst.isopen .unf-d{transform:rotate(180deg)}
 @keyframes chev{0%,100%{opacity:.25;transform:translateY(-2px)}45%{opacity:1;transform:translateY(1px)}}
 html.lite #summary .tsplit .tst .unf-d path{opacity:1}
+/* split 80/20 horizontal: View on top, See top N as a strip along the bottom */
+#summary .tsplit:not(.one){flex-direction:column}
+#summary .tsplit:not(.one) > .tsv{flex:0 0 80%}
+#summary .tsplit:not(.one) > .tst{flex:0 0 20%;min-height:34px;flex-direction:row;gap:8px;font-size:13px}
+#summary .tsplit:not(.one) > .tst svg{width:18px;height:18px}
+#summary .tsplit:not(.one) > .tst .unf-d{width:16px;height:10px}
+#summary .tsplit:not(.one)::after{left:0;right:0;top:80%;bottom:auto;margin:0;border-left:0;border-top:1px solid rgba(255,255,255,.28)}
+#summary .tsplit:not(.one) > .tst:hover{background:rgba(6,8,14,.68)}
 /* Skip (and Undo) in the top right corner: a small text button with an icon that moves */
 #summary .tile .tskipw{position:absolute;top:8px;right:8px;z-index:4;display:flex;gap:4px}
 #summary .tile .tskipw .tskip{position:static;width:auto;height:30px;padding:0 10px;align-items:center;border-radius:8px;transition:background .15s}
