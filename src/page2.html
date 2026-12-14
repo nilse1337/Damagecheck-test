@@ -2146,16 +2146,29 @@ document.addEventListener("click", ev => { const k = ev.target.closest("[data-km
 // the "Weak to …" list keeps its own choices
 document.addEventListener("click", ev => { const t = ev.target.closest("[data-wktgoal],[data-wkhk],[data-wkkmode]"); if (!t) return; ev.stopPropagation();
   if (t.dataset.wktgoal) S.wkGoal = t.dataset.wktgoal; if (t.dataset.wkhk != null) S.wkHk = +t.dataset.wkhk; if (t.dataset.wkkmode) S.wkKo = t.dataset.wkkmode; renderAll(); }, true);
-document.addEventListener("click", ev => { if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
-  // opened: scroll the list into view, just under the site's header
+// smooth page scroll to y over T ms (cubic ease-out), the same pace as the list's unfold / fold
+const ttScroll = (y1, T) => { const y0 = scrollY; y1 = Math.max(0, Math.min(y1, document.documentElement.scrollHeight - innerHeight)); const d = y1 - y0;
+  if (Math.abs(d) < 4) return; if (matchMedia("(prefers-reduced-motion:reduce)").matches){ scrollTo(0, y1); return; }
+  const ease = x => 1 - Math.pow(1 - x, 3), st = performance.now();
+  const step = now => { const k = Math.min(1, (now - st) / T); scrollTo(0, y0 + d * ease(k)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
+document.addEventListener("click", ev => {
+  // the close button under the list: fold it back up behind the tiles and bring the screen back to the tile button that opened it
+  if (ev.target.closest("[data-ttclose]")){ ev.stopPropagation(); const t = $("topTrain"); if (!t || t.classList.contains("ttout")) return;
+    const k = S.topList, opener = document.querySelector(`#summary .tst[data-ttfold="${k}"]`) || document.querySelector(`#summary .tst[data-ttfold="1"]`);
+    const hd = document.querySelector("body > header"), off = (hd ? hd.getBoundingClientRect().height : 0);
+    const tile = opener && opener.closest(".tile");
+    const y1 = window.__ttY0 != null ? window.__ttY0 : tile ? tile.getBoundingClientRect().top + scrollY - off - 14 : scrollY;
+    t.classList.remove("ttin"); t.classList.add("ttout"); ttScroll(y1, 450);
+    setTimeout(() => { t.classList.remove("ttout"); window.__ttY0 = null; if (S.topList === k){ S.topList = null; S.topCollapsed = true; renderAll(); }
+      const o = document.querySelector(`#summary .tile .tst[data-ttfold="${k}"]`); const tl = o && o.closest(".tile"); if (tl){ tl.classList.remove("ttback"); void tl.offsetWidth; tl.classList.add("ttback"); setTimeout(() => tl.classList.remove("ttback"), 900); } }, 450);
+    return; }
+  if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k; const wasOpen = !!S.topList; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; if (!S.topList) window.__ttY0 = null; else if (!wasOpen) window.__ttY0 = scrollY; renderAll();
+  // opened: scroll the list into view, just under the site's header, in step with the unfold (0.55 s, same easing)
   if (S.topList) requestAnimationFrame(() => { const t = $("topTrain"); if (!t || t.style.display === "none") return;
     t.classList.remove("ttin"); void t.offsetWidth; t.classList.add("ttin"); setTimeout(() => t.classList.remove("ttin"), 700);
-    const hd = document.querySelector("body > header"), off = (hd ? hd.getBoundingClientRect().height : 0) + 14, y0 = scrollY;
-    // only scroll when the list would end up below the screen: bring its head up just under the site header, in step with the unfold (0.55 s, same easing)
-    const y1 = Math.max(0, Math.min(t.getBoundingClientRect().top + scrollY - off, document.documentElement.scrollHeight - innerHeight)), d = y1 - y0;
-    if (Math.abs(d) < 4 || matchMedia("(prefers-reduced-motion:reduce)").matches){ if (Math.abs(d) >= 4) scrollTo(0, y1); return; }
-    const T = 550, ease = x => 1 - Math.pow(1 - x, 3), st = performance.now();
-    const step = now => { const k = Math.min(1, (now - st) / T); scrollTo(0, y0 + d * ease(k)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }); } }, true);
+    // scroll so the "At a glance" heading sits just under the site header: the tiles and the list both in view
+    const hd = document.querySelector("body > header"), off = (hd ? hd.getBoundingClientRect().height : 0) + 8, gh = document.querySelector('.sechead[data-c="glance"]') || t;
+    ttScroll(gh.getBoundingClientRect().top + scrollY - off, 550); }); } }, true);
 document.addEventListener("click", ev => { if (ev.target.closest("[data-unbl-all]")){ S.blacklist = []; renderAll(); renderBlacklist(); } });
 // Tutorial monsters (Tutorial Jr. Sentinel) only matter to a Beginner, so for any other job they count as special too
 const isSpecialMob = e => /\(alt\d*\)|job test/i.test(e.name) || (/^tutorial /i.test(e.name) && (S.char.job || S.char.cls) !== "beginner");
@@ -2282,6 +2295,7 @@ function placeTopList(){
   if (open && t.style.display !== "none") open.after(t); else if (sm.contains(t)) sm.after(t);
 }
 matchMedia("(max-width:900px)").addEventListener("change", () => placeTopList());
+const TTCLOSE = `<div class="ttclosew"><button type="button" class="ttclose" data-ttclose="1" aria-label="Close the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tc1" d="M6 15l6-6 6 6"/><path class="tc2" d="M6 20l6-6 6 6"/></svg><span>Close</span></button></div>`;
 function renderSummary(){
   const all = EVAL.filter(e => !/\(alt\d*\)/i.test(e.name));   // "(alt)" copies of a monster (job tests, PQs) never show up in these tiles or their top 5s
   const hit100 = all.filter(e => e.raw >= 1);
@@ -2416,7 +2430,7 @@ function renderSummary(){
       km = wkm; hk = whk; tg = wtg === "level" ? "exph" : wtg;   // the rows show this list's own choices
       $("topTrain").style.display = "";
       $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button><b data-ttfold="weak" style="cursor:pointer">${weakLbl}</b>${mkCtrls("wk", wkm, whk, wtg, [["level","Level"],["exph","EXP / Hit"],["exp","EXP / Mob"],["mesos","Mesos"]])}</div>
-        ${list.length ? `<div class="ttlist">${list.map(trRow).join("")}</div>` : `<div class="note" style="padding:10px">${hk ? `No weak monster you kill in ${hk}${hk>=3?'+':''} hit${hk>1?'s':''} (try another hits-to-kill option).` : 'No weak monster you can hit yet.'}</div>`}`;
+        ${list.length ? `<div class="ttlist">${list.map(trRow).join("")}</div>` : `<div class="note" style="padding:10px">${hk ? `No weak monster you kill in ${hk}${hk>=3?'+':''} hit${hk>1?'s':''} (try another hits-to-kill option).` : 'No weak monster you can hit yet.'}</div>`}${TTCLOSE}`;
       return;
     }
     $("topTrain").style.display = "";
@@ -2425,7 +2439,7 @@ function renderSummary(){
         <span class="ttstat"><b>${e.level}</b><small>level</small></span>
         ${isAcc ? `<span class="ttstat"><b class="near">+${e.missing}</b><small>ACC needed</small></span><span class="ttstat"><b>${Math.round(e.raw*100)}%</b><small>hit rate now</small></span><span class="ttstat"><b>${e.acc100}</b><small>ACC for 100%</small></span>`
           : `${(() => { const kc = koCell(e); return `<span class="ttstat ${kc.two ? 'kotwo' : ''}" title="${kc.tip}"><b>${kc.txt}</b><small>hits to kill</small></span>`; })()}<span class="ttstat"><b>${fmt(e.exp)}</b><small>EXP</small></span><span class="ttstat"><b>${Number.isFinite(e.dmg.ko) ? fmt(Math.round(e.exp / e.dmg.ko)) : '—'}</b><small>EXP / hit</small></span>`}
-        </div>`).join("") || '<div class="note" style="padding:10px">Nothing here.</div>'}</div>`;
+        </div>`).join("") || '<div class="note" style="padding:10px">Nothing here.</div>'}</div>${TTCLOSE}`;
     return;
   }
   $("topTrain").style.display = tc ? "none" : "";
@@ -2434,7 +2448,7 @@ function renderSummary(){
     <div class="ttopts ${window.TTOPTS ? "open" : ""}">${trCtrls}</div>
     </div>
     ${tc ? '' : top.length ? `<div class="ttlist">${top.map(trRow).join("")}</div>`
-    : `<div class="note">No monster within 15 levels that you can hit every time${(S.hitsKill||0) ? ` and kill in ${S.hitsKill}${S.hitsKill>=3?'+':''} hit${S.hitsKill>1?'s':''} (try another hits-to-kill option)` : ''}${bl.size ? ' (some are hidden — see Settings)' : ''}.</div>`}`;
+    : `<div class="note">No monster within 15 levels that you can hit every time${(S.hitsKill||0) ? ` and kill in ${S.hitsKill}${S.hitsKill>=3?'+':''} hit${S.hitsKill>1?'s':''} (try another hits-to-kill option)` : ''}${bl.size ? ' (some are hidden — see Settings)' : ''}.</div>`}${TTCLOSE}`;
 }
 
 /* ---------- render: list ---------- */
@@ -4563,6 +4577,19 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:170px!important}
 /* the top 5 list comes out from behind the tiles, with a shadow under them */
 #summary{position:relative;z-index:2}
 #topTrain{position:relative;z-index:1}
+#topTrain.ttout{animation:ttout .45s cubic-bezier(.5,0,.75,0) both;pointer-events:none}
+@keyframes ttout{from{transform:none;opacity:1;clip-path:inset(0 0 0 0 round 14px)}to{transform:translateY(-70px);opacity:0;clip-path:inset(70px 0 0 0 round 14px)}}
+.ttclosew{display:flex;justify-content:center;padding:10px 0 2px}
+.ttclose{display:inline-flex;align-items:center;gap:6px;padding:7px 18px 7px 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.ttclose svg{width:18px;height:18px;overflow:visible}
+.ttclose .tc2{opacity:.45}
+.ttclose:hover,.ttclose:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--panel2))}
+.ttclose:hover .tc1,.ttclose:focus-visible .tc1{animation:tcup .9s ease-in-out infinite}
+.ttclose:hover .tc2,.ttclose:focus-visible .tc2{animation:tcup .9s ease-in-out .15s infinite}
+@keyframes tcup{0%,100%{transform:none;opacity:1}50%{transform:translateY(-4px);opacity:.5}}
+.tile.ttback{animation:ttback .9s ease-out}
+@keyframes ttback{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 70%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+@media (prefers-reduced-motion:reduce){#topTrain.ttout,.ttclose .tc1,.ttclose .tc2,.tile.ttback{animation:none!important}}
 #topTrain.ttin{animation:ttin .55s cubic-bezier(.2,.8,.3,1) both}
 @keyframes ttin{from{transform:translateY(-70px);opacity:0;clip-path:inset(70px 0 0 0 round 14px)}to{transform:none;opacity:1;clip-path:inset(0 0 0 0 round 14px)}}
 .glance:has(#topTrain:not([style*="none"]) .ttlist) #summary::after{content:"";position:absolute;left:2%;right:2%;bottom:-16px;height:16px;pointer-events:none;background:radial-gradient(60% 100% at 50% 0,rgba(0,0,0,.45),transparent);z-index:3}
