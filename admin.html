@@ -220,6 +220,7 @@ async function showUser(id){
   </div>
   ${d ? `<div class="grid">
     <div class="card"><h3>Current character</h3>${pic ? `<img src="${esc(pic)}" alt="" style="max-width:220px;border-radius:8px;display:block;margin-bottom:8px">` : ""}
+      ${!locked && /^[A-Za-z0-9]{3,12}$/.test(S.charName || "") ? `<div class="row" style="margin:0 0 10px"><button class="btn" data-a="crpic">🔄 Refresh picture from ClassicRank</button></div><div id="crbox"></div>` : ""}
       <div class="kv"><span>Name</span><span>${esc(S.charName || "–")}</span><span>Level</span><span>${esc(S.level || "–")}</span><span>Job</span><span>${esc(c.job || "–")}</span><span>Fame</span><span>${esc(S.fame ?? "–")}</span>
       <span>STR / DEX / INT / LUK</span><span>${[c.str, c.dex, c.int, c.luk].map(x => esc(x ?? "–")).join(" / ")}</span><span>Attack</span><span>${esc(c.atkMin ?? "–")} – ${esc(c.atkMax ?? "–")}</span><span>Magic</span><span>${esc(c.magic ?? "–")}</span><span>Accuracy</span><span>${esc(S.baseAcc ?? "–")}</span>
       ${S.skill ? `<span>Skill</span><span>${esc(S.skill)}${S.skillLv ? " Lv " + esc(S.skillLv) : ""}</span>` : ""}</div></div>
@@ -232,6 +233,7 @@ async function showUser(id){
   <div class="card wide"><h3>Scanner reports sent while logged in as this account (${j.reports.length})</h3>${repTable(j.reports, false)}</div>`;
   main.querySelector("#acts").addEventListener("click", act);
   main.querySelectorAll('[data-a="delsnap"],[data-a="delrep"]').forEach(b => b.addEventListener("click", act));
+  { const cb = main.querySelector('[data-a="crpic"]'); if (cb) cb.closest(".card").addEventListener("click", act); }   // ClassicRank picture check
 }
 
 /* ---- editor: every saved value of the current character (S), as fields or as raw JSON ---- */
@@ -299,10 +301,30 @@ main.addEventListener("click", async e => {
   }
 });
 
+/* ClassicRank keeps a picture of every Classic World character (96×96, open to other sites); same as the site: as a data URL, or null */
+let CRPIC = null;
+function crAvatar(name, world){ return new Promise(res => {
+  const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; const to = setTimeout(() => res(null), 8000);
+  im.onload = () => { clearTimeout(to); try { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(c.toDataURL("image/png")); } catch(e){ res(null); } };
+  im.onerror = () => { clearTimeout(to); res(null); };
+  im.src = `https://classicrank.com/api/avatar/${encodeURIComponent(world)}/${encodeURIComponent(name)}?t=${Date.now()}`; }); }
+
 /* red buttons: first click arms, second click does it */
 async function act(e){
   const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a, id = cur && (cur.user ? cur.user.id : location.hash.split("=")[1]);
   if (a === "edit"){ editor(); return; }
+  // ClassicRank picture check: fetch a fresh picture of this character, show it next to the saved one, save only on "Use this picture"
+  if (a === "crpic"){ const S = cur.user.data.S || {}, w = String(S.cozyWorld || "windia").toLowerCase(), box = $("#crbox"); b.disabled = true; b.textContent = "Asking ClassicRank…";
+    const pic = await crAvatar(S.charName, w); b.disabled = false; b.textContent = "🔄 Refresh picture from ClassicRank";
+    box.innerHTML = pic ? `<div class="row" style="align-items:center;gap:14px;margin-bottom:10px">${imgOk(S.charPic) ? `<div class="muted small">Saved<br><img src="${esc(S.charPic)}" alt="" style="width:96px;image-rendering:pixelated;border-radius:8px"></div>` : ""}<div class="muted small">ClassicRank now (${esc(w)})<br><img src="${esc(pic)}" alt="" style="width:96px;image-rendering:pixelated;border-radius:8px"></div>
+      <div class="row" style="flex-direction:column;align-items:flex-start"><button class="btn acc" data-a="crsave">✓ Use this picture</button><button class="btn" data-a="crcancel">Cancel</button></div></div>`
+      : `<p class="muted small">ClassicRank has no picture of <b>${esc(S.charName)}</b> on ${esc(w)} right now.</p>`;
+    CRPIC = pic; return; }
+  if (a === "crcancel"){ $("#crbox").innerHTML = ""; CRPIC = null; return; }
+  if (a === "crsave"){ if (!CRPIC) return; b.disabled = true;
+    try { await api("/admin/action", "POST", {action: "setchar", id: cur.user.id, S: Object.assign({}, cur.user.data.S, {charPic: CRPIC}), base: cur.user.updated || 0}); CRPIC = null; toast("Picture updated"); route(); }
+    catch (x) { b.disabled = false; toast("Not saved: " + x.message); }
+    return; }
   if (a === "banask"){ $("#banbox").hidden = false; $("#banwhy").focus(); return; }
   if (a === "bancancel"){ $("#banbox").hidden = true; return; }
   if (a === "json"){ const blob = new Blob([JSON.stringify(cur.user.data, null, 1)], {type: "application/json"}); const l = document.createElement("a"); l.href = URL.createObjectURL(blob); l.download = `damagecheck-${id}.json`; l.click(); return; }
