@@ -214,7 +214,7 @@
   box.addEventListener("click", ev => { if (ev.target.tagName === "SPAN") box.classList.toggle("open"); });
   // fold it away to a thin edge for a calmer page; tap the edge to bring it back (remembered)
   const mini = on => { box.classList.toggle("mini", on); const m = box.querySelector(".stmin"); m.textContent = on ? "›" : "‹"; m.title = on ? "Show the style picker" : "Hide the style picker"; try { localStorage.setItem("msacc-stylemin", on ? "1" : "0"); } catch(e){} };
-  try { if (localStorage.getItem("msacc-stylemin") === "1") mini(true); } catch(e){}
+  { let open = false; try { open = localStorage.getItem("msacc-stylemin") === "0"; } catch(e){} if (!open) mini(true); }   // folded by default; stays open only for people who opened it themselves
   box.addEventListener("click", ev => { if (ev.target.closest(".stmin")){ ev.stopPropagation(); mini(!box.classList.contains("mini")); box.classList.remove("open"); } else if (box.classList.contains("mini")){ mini(false); } }, true);
   box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
   apply(cur);
