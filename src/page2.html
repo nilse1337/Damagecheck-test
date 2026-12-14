@@ -2119,10 +2119,12 @@ document.addEventListener("click", ev => {
 }, true);
 /* a notice that drops out of the Settings button: where to get a hidden monster back */
 function hiddenNotice(id, name){
+  // shown once per device: after that the Undo / ↺ buttons are enough
+  try { if (localStorage.getItem("msacc-hidnote")) return; localStorage.setItem("msacc-hidnote", "1"); } catch(e){}
   let n = $("setNotice"); if (n) n.remove();
   const btn = $("btnSettings"), r = btn.getBoundingClientRect();
   n = document.createElement("div"); n.id = "setNotice"; n.className = "setnotice";
-  n.innerHTML = `<b>${esc(name)}</b> is hidden from your suggestions.<div class="note">You can bring it back any time under ⚙ Settings → Hidden monsters.</div><div class="snbtns"><button class="btn small" data-undohide="${esc(id)}">Undo</button><button class="btn small ghost" data-openset="1">Open Settings</button></div>`;
+  n.innerHTML = `<b>${esc(name)}</b> is filtered out of your suggestions.<div class="note">Want just one filtered-out monster back later? Pick it under ⚙ Settings → Hidden monsters.</div><div class="snbtns"><button class="btn small" data-undohide="${esc(id)}">Undo</button><button class="btn small ghost" data-openset="1">Open Settings</button></div>`;
   n.style.top = (r.bottom + 10) + "px"; n.style.right = Math.max(10, window.innerWidth - r.right) + "px";
   document.body.appendChild(n); btn.classList.add("pulse"); setTimeout(() => btn.classList.remove("pulse"), 1600);
   requestAnimationFrame(() => n.classList.add("on"));
