@@ -1793,7 +1793,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
         </table>
       </div>
     </div>
-    <div class="mshade" id="mobShade" data-mclose="1"></div><div class="rcol" id="mobDrawer"><aside class="panel insp" id="insp"></aside><div class="rside"><section class="panel kside" id="killPanel"></section><section class="panel dside" id="dmgPanel" hidden></section></div></div>
+    <div class="mshade" id="mobShade" data-mclose="1"></div><button type="button" class="mdclose" data-mclose="1" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="rcol" id="mobDrawer"><aside class="panel insp" id="insp"></aside><div class="rside"><section class="panel kside" id="killPanel"></section><section class="panel dside" id="dmgPanel" hidden></section></div></div>
   </section>
 </main>
 
@@ -2093,7 +2093,7 @@ document.addEventListener("click", ev => {
   if (lastPtr !== "touch" && lastPtr !== "pen") return;
   const tl = ev.target.closest("#summary .tile.has-split");
   document.querySelectorAll("#summary .tile.split-on").forEach(x => { if (x !== tl) x.classList.remove("split-on"); });
-  if (!tl || tl.classList.contains("split-on") || ev.target.closest(".tf,.tskip")) return;
+  if (!tl || tl.classList.contains("split-on") || ev.target.closest(".tf,.tskipw")) return;
   ev.preventDefault(); ev.stopImmediatePropagation(); tl.classList.add("split-on");
 }, true);
 document.addEventListener("click", ev => {
@@ -2102,7 +2102,7 @@ document.addEventListener("click", ev => {
   if (b){ ev.preventDefault(); ev.stopPropagation();
     // first click asks, second click hides
     if (b.classList.contains("tskip")){ const tl = b.closest(".tile"); if (!tl || tl.classList.contains("skipping")) return; tl.classList.add("skipping");
-      const id = b.dataset.bl, nm = (BYID.get(id) || {}).name || "this monster";
+      const id = b.dataset.bl, nm = (BYID.get(id) || {}).name || "this monster"; window.__lastSkip = {k: b.dataset.k, id};
       setTimeout(() => { S.blacklist = [...new Set([...(S.blacklist || []), id])]; renderAll(); renderBlacklist(); hiddenNotice(id, nm);
         const nt = document.querySelector(`#summary .tile.${[...tl.classList].find(c => /^t-|^fire$|^ice$|^neutral$/.test(c))}`); if (nt){ nt.classList.add("skipin"); setTimeout(() => nt.classList.remove("skipin"), 600); } }, 520);
       return; }
@@ -2111,7 +2111,7 @@ document.addEventListener("click", ev => {
     const id = b.dataset.bl, nm = (BYID.get(id) || {}).name || "this monster";
     S.blacklist = [...new Set([...(S.blacklist || []), id])]; renderAll(); renderBlacklist(); hiddenNotice(id, nm); return; }
   const un = ev.target.closest("[data-undohide]");
-  if (un){ ev.preventDefault(); S.blacklist = (S.blacklist || []).filter(x => x !== un.dataset.undohide); renderAll(); renderBlacklist(); const n = $("setNotice"); if (n) n.remove(); return; }
+  if (un){ ev.preventDefault(); ev.stopPropagation(); window.__lastSkip = null; S.blacklist = (S.blacklist || []).filter(x => x !== un.dataset.undohide); renderAll(); renderBlacklist(); const n = $("setNotice"); if (n) n.remove(); return; }
   const u = ev.target.closest("[data-unbl]");
   if (u){ ev.preventDefault(); S.blacklist = (S.blacklist || []).filter(x => x !== u.dataset.unbl); renderAll(); renderBlacklist(); return; }
   if (ev.target.closest("[data-openset]")){ ev.preventDefault(); ev.stopPropagation(); renderBlacklist(); $("setModal").classList.add("open"); }
@@ -2148,8 +2148,14 @@ document.addEventListener("click", ev => { const t = ev.target.closest("[data-wk
   if (t.dataset.wktgoal) S.wkGoal = t.dataset.wktgoal; if (t.dataset.wkhk != null) S.wkHk = +t.dataset.wkhk; if (t.dataset.wkkmode) S.wkKo = t.dataset.wkkmode; renderAll(); }, true);
 document.addEventListener("click", ev => { if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
   // opened: scroll the list into view, just under the site's header
-  if (S.topList) requestAnimationFrame(() => { const l = [...document.querySelectorAll(".ttlist")].find(x => x.offsetParent); if (!l) return; const box = l.parentElement || l, hd = document.querySelector("body > header"), off = (hd ? hd.getBoundingClientRect().height : 0) + 14;
-    window.scrollTo({top:box.getBoundingClientRect().top + scrollY - off, behavior:"smooth"}); }); } }, true);
+  if (S.topList) requestAnimationFrame(() => { const t = $("topTrain"); if (!t || t.style.display === "none") return;
+    t.classList.remove("ttin"); void t.offsetWidth; t.classList.add("ttin"); setTimeout(() => t.classList.remove("ttin"), 700);
+    const hd = document.querySelector("body > header"), off = (hd ? hd.getBoundingClientRect().height : 0) + 14, y0 = scrollY;
+    // only scroll when the list would end up below the screen: bring its head up just under the site header, in step with the unfold (0.55 s, same easing)
+    const y1 = Math.max(0, Math.min(t.getBoundingClientRect().top + scrollY - off, document.documentElement.scrollHeight - innerHeight)), d = y1 - y0;
+    if (Math.abs(d) < 4 || matchMedia("(prefers-reduced-motion:reduce)").matches){ if (Math.abs(d) >= 4) scrollTo(0, y1); return; }
+    const T = 550, ease = x => 1 - Math.pow(1 - x, 3), st = performance.now();
+    const step = now => { const k = Math.min(1, (now - st) / T); scrollTo(0, y0 + d * ease(k)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }); } }, true);
 document.addEventListener("click", ev => { if (ev.target.closest("[data-unbl-all]")){ S.blacklist = []; renderAll(); renderBlacklist(); } });
 // Tutorial monsters (Tutorial Jr. Sentinel) only matter to a Beginner, so for any other job they count as special too
 const isSpecialMob = e => /\(alt\d*\)|job test/i.test(e.name) || (/^tutorial /i.test(e.name) && (S.char.job || S.char.cls) !== "beginner");
@@ -2334,11 +2340,11 @@ function renderSummary(){
   const weakLbl = sk.el ? `${{fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el]} Weak to ${sk.el}` : "🔥/❄ weak monsters";
   const fwN = all.filter(e => e.fire === 1).length, iwN = all.filter(e => e.ice === 1).length;
   // hover split (the three right tiles): left half = View (the tile's own click), right half = See top N (unfolds the list below)
-  const UNF = '<svg class="unf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="7" rx="2"/><path class="unf-l" d="M7 14h10M7 18h10"/><path class="unf-a" d="M9 19.5l3 2.5 3-2.5"/></svg>';
-  const split = (m, k, n) => m ? `<div class="tsplit${k ? '' : ' one'}"><span class="tsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>View</span>${k ? `<span class="tst" data-ttfold="${k}">${UNF}${S.topList === k ? 'Hide list' : n > 1 ? `See top ${n}` : 'See details'}</span>` : ''}</div>` : '';
+  const UNF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="17" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>', UNFD = '<svg class="unf-d" viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="c1" d="M6 2l6 5 6-5"/><path class="c2" d="M6 7l6 5 6-5"/></svg>';
+  const split = (m, k, n) => m ? `<div class="tsplit${k ? '' : ' one'}"><span class="tsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>View</span>${k ? `<span class="tst ${S.topList === k ? 'isopen' : ''}" data-ttfold="${k}">${UNF}<em>${S.topList === k ? 'Hide list' : n > 1 ? `See top ${n}` : 'See details'}</em>${UNFD}</span>` : ''}</div>` : '';
   // header button on those tiles: skip this monster, the next best one takes its place (asks first, undo in Settings)
   // Skip = the top right corner of the tile. Hover: the monster shows its death frame and the next one slides in; click: it falls out and the next takes its place
-  const skipBtn = (m, nx) => m ? `<button type="button" class="tskip" data-bl="${esc(m.id)}" aria-label="Skip ${esc(m.name)}${nx ? `, next: ${esc(nx.name)}` : ''}"><span>Skip</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h12M13 7l5 5-5 5"/><path d="M20 5v14"/></svg></button>`
+  const skipBtn = (m, nx, k) => m ? `<div class="tskipw">${window.__lastSkip && window.__lastSkip.k === k ? `<button type="button" class="tundo" data-undohide="${esc(window.__lastSkip.id)}" aria-label="Undo: bring ${esc((BYID.get(window.__lastSkip.id) || {}).name || 'it')} back">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>'}<span>Undo</span></button>` : ''}<button type="button" class="tskip" data-bl="${esc(m.id)}" data-k="${k}" aria-label="Skip ${esc(m.name)}${nx ? `, next: ${esc(nx.name)}` : ''}"><span>Skip</span><svg class="skf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="s1" d="M5 6l6 6-6 6"/><path class="s2" d="M12 6l6 6-6 6"/></svg></button></div>`
     + (nx ? `<div class="tnext" aria-hidden="true"><span class="tnpic">${mobPic(nx)}</span><span class="tntxt"><small>Next up</small><b>${esc(nx.name)}</b></span></div>` : '') : '';
   const mobDie = e => { const g = typeof MOB_GMS === "object" && MOB_GMS[String(e.name).replace(/\s*\(.*\)\s*$/, "").trim()]; return g ? `<img class="tdie" src="https://maplestory.io/api/GMS/83/mob/${g}/render/die1/1" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; };
   const TICO = {"🎯":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>', "📈":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>', "⭐":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 14.8 9 21 9.6 16.3 13.8 17.7 20 12 16.7 6.3 20 7.7 13.8 3 9.6 9.2 9"/></svg>', "💰":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-.8-1.5-1.2-2.8-1.2-1.7 0-2.8.8-2.8 2s1.1 1.7 2.8 2 2.8.8 2.8 2-1.1 2-2.8 2c-1.3 0-2.3-.4-2.8-1.2M12 6.5V8M12 16v1.5"/></svg>', "🔥":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.6 3.2 4.8 5 4.8 9.6A4.8 4.8 0 0 1 7.2 12.6c0-2.3 1.2-3.7 2.3-4.6.2 1.8 1 2.8 2.2 3.1-.6-3 .3-5.9.3-8.1z"/></svg>', "❄":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>', "⚡":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 4 14 11 14 10 22 20 9 13 9"/></svg>', "✨":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>', "☠":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/></svg>', "⚪":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 19 9.5 8 13.5 14 16.5 10 21 19"/><line x1="3" y1="19" x2="21" y2="19"/></svg>'};   // clean line icons instead of emoji in the tile headers
@@ -2357,14 +2363,14 @@ function renderSummary(){
   const accN = target ? Math.min(5, accPool().filter(e => !e.isPQ).length) : 0;
   $("summary").innerHTML =
     tile("t-hit", `data-quick="100"`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, all.length - hit100.length ? `${all.length - hit100.length} still miss sometimes` : "you hit everything", `<button class="tmore tgo">Show them ▸</button>`, hitChart) +
-    tile(`t-acc ${S.topList === 'acc' ? 'open' : ''}`, `data-jump="${target?target.id:''}"`, "📈", "Next ACC goal", target ? vname(target, 'near') : `<span class="near">Everything!</span>`, target?`Lv ${target.level} · need <b>+${target.missing}</b> ACC`:'You hit every monster', '', '', target, split(target, accN ? 'acc' : '', accN), skipBtn(target, accNext)) +
-    tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${(() => { const ki = km === 'low' ? koInfo(train) : null; return ki && ki.two ? `${ki.plain} hits to kill (${ki.pct})` : `${train._ko} hit${train._ko>1?'s':''} to kill`; })()} · ${tg === 'mesos' ? `${train._mz.est ? '~' : ''}${fmt(Math.round(train._mph/100)*100)} mesos/hr` : `${fmt(train.exp)} EXP`}`:'Set your stats first', '', '', train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1])) +
-    (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : '—', `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, '', '', weakBest, split(weakBest, weakPool.length ? 'weak' : '', Math.min(5, weakPool.length)), skipBtn(weakBest, weakSorted[1]))
+    tile(`t-acc ${S.topList === 'acc' ? 'open' : ''}`, `data-jump="${target?target.id:''}"`, "📈", "Next ACC goal", target ? vname(target, 'near') : `<span class="near">Everything!</span>`, target?`Lv ${target.level} · need <b>+${target.missing}</b> ACC`:'You hit every monster', '', '', target, split(target, accN ? 'acc' : '', accN), skipBtn(target, accNext, 'acc')) +
+    tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${(() => { const ki = km === 'low' ? koInfo(train) : null; return ki && ki.two ? `${ki.plain} hits to kill (${ki.pct})` : `${train._ko} hit${train._ko>1?'s':''} to kill`; })()} · ${tg === 'mesos' ? `${train._mz.est ? '~' : ''}${fmt(Math.round(train._mph/100)*100)} mesos/hr` : `${fmt(train.exp)} EXP`}`:'Set your stats first', '', '', train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train')) +
+    (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : '—', `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, '', '', weakBest, split(weakBest, weakPool.length ? 'weak' : '', Math.min(5, weakPool.length)), skipBtn(weakBest, weakSorted[1], 'weak'))
       : (() => { // no element: the highest monster you can still hit at all (even at a low hit chance), and what you do to it
           const nbL = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit), nb = nbL[0];
           const pc = nb ? Math.round(nb.hit * 100) : 0, d = nb && nb.dmg;
           const sub = nb ? `Lv ${nb.level} · you hit it <b>${pc}%</b> of the time · <b>${fmt(Math.round(d.lo))}–${fmt(Math.round(d.hi))}</b> damage per hit` : "No monster you can hit yet";
-          return tile(`neutral`, nb ? `data-jump="${nb.id}"` : '', "⚪", "Highest you can hit", nb ? vname(nb) : '—', sub, '', '', nb || null, split(nb), skipBtn(nb, nbL[1])); })());
+          return tile(`neutral`, nb ? `data-jump="${nb.id}"` : '', "⚪", "Highest you can hit", nb ? vname(nb) : '—', sub, '', '', nb || null, split(nb), skipBtn(nb, nbL[1], 'neutral')); })());
   const top = pool.slice(0, 5);
   const wkOf = m => ["fire","ice","lightning","holy","poison"].filter(k => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1));
   const trRow = (e, i) => `<div class="ttrow ${wkOf(e).length ? 'elrow' : ''}" data-jump="${esc(e.id)}" ${wkOf(e).length ? `style="--ec:${WKC[wkOf(e)[0]]}"` : ''}>${wkOf(e).length ? wkBg(wkOf(e), true) : ''}
@@ -2414,7 +2420,7 @@ function renderSummary(){
       return;
     }
     $("topTrain").style.display = "";
-    $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="${S.topList}" title="Hide the list">▴</button><b data-ttfold="${S.topList}" style="cursor:pointer">${isAcc ? '🎯 Next monsters to reach with more ACC' : weakLbl.replace(' · highest you hit', ' — highest you hit')}</b></div>
+    $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="${S.topList}" title="Hide the list">▴</button><b data-ttfold="${S.topList}" style="cursor:pointer">${isAcc ? '🎯 Next monsters to reach with more ACC' : weakLbl.replace(' · highest you hit', ' — highest you hit')}</b>${(S.blacklist || []).length ? `<button type="button" class="blreset" data-blreset="1" data-tip="${esc(`Show the ${(S.blacklist || []).length} monster${(S.blacklist || []).length > 1 ? 's' : ''} you hid with ✕ or Skip again`)}" aria-label="Show hidden monsters again">↺<small>${(S.blacklist || []).length}</small></button>` : ''}</div>
       <div class="ttlist">${list.map((e, i) => `<div class="ttrow ttrow2 ${wkOf(e).length ? 'elrow' : ''}" data-jump="${esc(e.id)}" ${wkOf(e).length ? `style="--ec:${WKC[wkOf(e)[0]]}"` : ''}>${wkOf(e).length ? wkBg(wkOf(e), true) : ''}<span class="ttrank">${i+1}</span><span class="ttpic">${mobPic(e)}</span><span class="ttname"><span class="ttnm">${esc(e.name)}</span>${e.isBoss ? ' <span class="ttag">👑 boss</span>' : ''}<div class="note">${esc(e.region || '')}</div></span>
         <span class="ttstat"><b>${e.level}</b><small>level</small></span>
         ${isAcc ? `<span class="ttstat"><b class="near">+${e.missing}</b><small>ACC needed</small></span><span class="ttstat"><b>${Math.round(e.raw*100)}%</b><small>hit rate now</small></span><span class="ttstat"><b>${e.acc100}</b><small>ACC for 100%</small></span>`
@@ -4504,7 +4510,6 @@ html body #summary .tile.has-skip .th{padding-right:96px!important}
 #summary .tile .tskip{position:absolute;top:0;right:0;z-index:4;width:104px;height:56px;margin:0;padding:12px 14px 0 0;display:flex;align-items:flex-start;justify-content:flex-end;gap:5px;border:0;border-radius:0;border-top-right-radius:inherit;background:none;color:#fff;font:800 13px/1 Nunito,system-ui,sans-serif;letter-spacing:.02em;text-shadow:0 1px 3px rgba(0,0,0,.55);cursor:pointer;transition:background .15s,border-color .15s}
 #summary .tile .tskip svg{width:15px;height:15px;flex:none;transition:transform .2s}
 #summary .tile .tskip:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:-4px}
-#summary .tile .tskip:hover svg{transform:translateX(3px)}
 #summary .tile:has(.tskip:hover) .tsplit{opacity:0!important;pointer-events:none!important}
 /* the death frame sits on top of the normal picture and only shows while you point at Skip */
 #summary .tile .tbpic{position:relative}
@@ -4531,6 +4536,45 @@ html body #summary .tile.has-skip .th{padding-right:96px!important}
 #summary .tile.skipin .tbpic,#summary .tile.skipin .tbtxt{animation:skin .45s ease-out}
 @keyframes skin{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#summary .tile.skipping .tbpic,#summary .tile.skipin .tbpic,#summary .tile.skipin .tbtxt{animation:none}}
+/* See top 5 half: a clear list icon, text, and below it chevrons that flow down (the list unfolds under the tiles) */
+#summary .tsplit .tst em{font-style:normal}
+#summary .tsplit .tst .unf-d{width:22px;height:13px}
+#summary .tsplit .tst .unf-d path{opacity:.25}
+#summary .tsplit .tst:hover .unf-d .c1,#summary .tile.split-on .tsplit .tst .unf-d .c1{animation:chev 1s ease-in-out infinite}
+#summary .tsplit .tst:hover .unf-d .c2,#summary .tile.split-on .tsplit .tst .unf-d .c2{animation:chev 1s ease-in-out .18s infinite}
+#summary .tsplit .tst.isopen .unf-d{transform:rotate(180deg)}
+@keyframes chev{0%,100%{opacity:.25;transform:translateY(-2px)}45%{opacity:1;transform:translateY(1px)}}
+html.lite #summary .tsplit .tst .unf-d path{opacity:1}
+/* Skip (and Undo) in the top right corner: a small text button with an icon that moves */
+#summary .tile .tskipw{position:absolute;top:8px;right:8px;z-index:4;display:flex;gap:4px}
+#summary .tile .tskipw .tskip{position:static;width:auto;height:30px;padding:0 10px;align-items:center;border-radius:8px;transition:background .15s}
+#summary .tile .tskipw .tskip:hover,#summary .tile .tundo:hover{background:rgba(6,8,14,.35)}
+#summary .tile .tskip .skf{width:16px;height:16px;overflow:visible}
+#summary .tile .tskip .skf .s2{opacity:.55}
+#summary .tile .tskip:hover .skf .s1,#summary .tile .tskip:focus-visible .skf .s1{animation:skf1 .8s ease-in-out infinite}
+#summary .tile .tskip:hover .skf .s2,#summary .tile .tskip:focus-visible .skf .s2{animation:skf2 .8s ease-in-out infinite}
+@keyframes skf1{0%{transform:translateX(0);opacity:1}60%{transform:translateX(7px);opacity:0}61%{transform:translateX(-5px);opacity:0}100%{transform:translateX(0);opacity:1}}
+@keyframes skf2{0%{transform:translateX(0);opacity:.55}60%{transform:translateX(5px);opacity:1}100%{transform:translateX(0);opacity:.55}}
+#summary .tile .tundo{height:30px;display:flex;align-items:center;gap:5px;padding:0 10px;border:0;border-radius:8px;background:rgba(6,8,14,.22);color:#fff;font:800 13px/1 Nunito,system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.55);cursor:pointer;animation:undoin .35s ease-out}
+#summary .tile .tundo svg{width:16px;height:16px;transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+#summary .tile .tundo:hover svg{transform:rotate(-360deg)}
+@keyframes undoin{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+html body #summary .tile.has-skip:has(.tundo) .th{padding-right:170px!important}
+/* the top 5 list comes out from behind the tiles, with a shadow under them */
+#summary{position:relative;z-index:2}
+#topTrain{position:relative;z-index:1}
+#topTrain.ttin{animation:ttin .55s cubic-bezier(.2,.8,.3,1) both}
+@keyframes ttin{from{transform:translateY(-70px);opacity:0;clip-path:inset(70px 0 0 0 round 14px)}to{transform:none;opacity:1;clip-path:inset(0 0 0 0 round 14px)}}
+.glance:has(#topTrain:not([style*="none"]) .ttlist) #summary::after{content:"";position:absolute;left:2%;right:2%;bottom:-16px;height:16px;pointer-events:none;background:radial-gradient(60% 100% at 50% 0,rgba(0,0,0,.45),transparent);z-index:3}
+@media (prefers-reduced-motion:reduce){#topTrain.ttin{animation:none}}
+/* phone monster window: nothing on top of it, the page behind it doesn't scroll, a close button that stays in the corner */
+.mdclose{display:none}
+.dbgstyle.dragging{box-shadow:0 0 0 2px var(--accent),0 8px 24px rgba(0,0,0,.6)!important;transition:none!important}
+body.mdrawer .dbgstyle{display:none!important}
+html:has(body.mdrawer),body.mdrawer{overflow:hidden!important;overscroll-behavior:none}
+#pageCalc .rcol{overscroll-behavior:contain}
+@media (max-width:900px){body.mdrawer .mdclose{display:grid;place-items:center;position:fixed;top:14px;right:14px;z-index:10001;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(10,14,24,.92);color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.5);cursor:pointer}
+  body.mdrawer .mdclose svg{width:22px;height:22px}}
 /* top bar: the same font in every style; the two big action buttons always use the Christmas style's rounded font */
 html body header .nav a,html body header .btn,html body header .worldsel button,html body header .seg button,html body header .lbl{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif!important;font-weight:800!important;letter-spacing:0!important}
 html body header .btn.newscan,html body header .btn.resetbtn{font-family:Fredoka,Nunito,system-ui,sans-serif!important;font-weight:700!important;letter-spacing:.01em!important}

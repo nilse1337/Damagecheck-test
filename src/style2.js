@@ -216,6 +216,16 @@
   const mini = on => { box.classList.toggle("mini", on); const m = box.querySelector(".stmin"); m.textContent = on ? "›" : "‹"; m.title = on ? "Show the style picker" : "Hide the style picker"; try { localStorage.setItem("msacc-stylemin", on ? "1" : "0"); } catch(e){} };
   { let open = false; try { open = localStorage.getItem("msacc-stylemin") === "0"; } catch(e){} if (!open) mini(true); }   // folded by default; stays open only for people who opened it themselves
   box.addEventListener("click", ev => { if (ev.target.closest(".stmin")){ ev.stopPropagation(); mini(!box.classList.contains("mini")); box.classList.remove("open"); } else if (box.classList.contains("mini")){ mini(false); } }, true);
+  // phones: press and hold the tab, then drag it up or down along the edge (the spot is remembered)
+  { const KY = "msacc-styley", put = y => { const m = innerHeight - box.offsetHeight - 8; y = Math.max(8, Math.min(m, y)); box.style.setProperty("top", y + "px", "important"); box.style.setProperty("bottom", "auto", "important"); return y; };
+    try { const y = +localStorage.getItem(KY); if (y && matchMedia("(max-width:700px)").matches) requestAnimationFrame(() => put(y)); } catch(e){}
+    let hold = null, drag = false, dy = 0, moved = false;
+    box.addEventListener("touchstart", ev => { const t = ev.touches[0]; moved = false; clearTimeout(hold);
+      hold = setTimeout(() => { drag = true; dy = t.clientY - box.getBoundingClientRect().top; box.classList.add("dragging"); try { navigator.vibrate && navigator.vibrate(15); } catch(e){} }, 420); }, {passive:true});
+    box.addEventListener("touchmove", ev => { if (!drag){ clearTimeout(hold); return; } ev.preventDefault(); moved = true; put(ev.touches[0].clientY - dy); }, {passive:false});
+    const end = () => { clearTimeout(hold); if (drag){ drag = false; box.classList.remove("dragging"); try { localStorage.setItem(KY, String(Math.round(box.getBoundingClientRect().top))); } catch(e){} } };
+    box.addEventListener("touchend", end); box.addEventListener("touchcancel", end);
+    document.addEventListener("click", ev => { if (moved && box.contains(ev.target)){ moved = false; ev.stopImmediatePropagation(); ev.preventDefault(); } }, true); }
   box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
   apply(cur);
 })();
