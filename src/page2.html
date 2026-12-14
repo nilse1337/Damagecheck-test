@@ -4646,9 +4646,9 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 /* Christmas lights on the top bar (season only, see script) */
 #xlights{position:absolute;left:0;right:0;top:100%;height:44px;pointer-events:none;overflow:hidden;z-index:1}
 #xlights svg{position:absolute;left:0;top:-6px;width:100%;height:30px}
-#xlights .b{position:absolute;width:24px;height:24px;transform:translate(-50%,0);image-rendering:pixelated;animation:xtw 2.4s ease-in-out infinite}
+#xlights .b{position:absolute;width:auto;height:auto;transform:translate(-50%,0) scale(.75);transform-origin:50% 0;image-rendering:pixelated;animation:xtw 2.4s ease-in-out infinite}
 #xlights .b.alt{animation-delay:1.2s}
-#xlights .b.css{width:10px;height:15px;border-radius:50% 50% 45% 45%;margin-top:4px}
+#xlights .b.css{width:13px;height:20px;border-radius:50% 50% 45% 45%;margin-top:4px}
 @keyframes xtw{0%,100%{filter:brightness(1.15) drop-shadow(0 0 6px var(--c))}50%{filter:brightness(.55) drop-shadow(0 0 0 transparent)}}
 @media (prefers-reduced-motion:reduce){#xlights .b{animation:none;filter:drop-shadow(0 0 4px var(--c))}}
 html.lite #xlights .b{filter:drop-shadow(0 0 4px var(--c))}
