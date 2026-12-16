@@ -1,2 +1,0 @@
-200 https://meowdb.com/msclassic/api/items?type=Equip&page=5&limit=500
-{"items":[],"page":5,"hasMore":false,"totalPages":5,"total":2000}
