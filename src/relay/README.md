@@ -14,7 +14,9 @@ Settings of the Worker (Settings → Variables and secrets):
 | `FIRE_TOKEN` | secret | the scheduled task's API token |
 | `WA_PHONE` | secret | optional: your WhatsApp number with country code, e.g. `+31612345678` |
 | `WA_KEY` | secret | optional: your CallMeBot API key |
-| `DB` | D1 binding (Settings → Bindings) | optional: `damagecheck-users`, so each report is listed on the admin page under the Discord user that sent it |
+| `DB` | D1 binding (Settings → Bindings) | `damagecheck-users`, so each report is listed on the admin page under the Discord user that sent it; every stat window scan also shows there per character, with a small picture |
+
+Every stat window scan on the test site is sent by itself when its values are applied (`data.auto`): it's saved and listed, but doesn't start the scheduled task. Pressing 🐞 sends it again and does start it.
 
 Then put the Worker's URL in `DBG_RELAY` in `page2.html`. Only pages on nilse1337.github.io and localhost may post to it.
 

@@ -6,8 +6,9 @@
 //   REPO        e.g. nilse1337/damagecheck-debug           (plain variable)
 //   FIRE_URL    the scheduled task's API "Fire URL"          (plain variable, optional)
 //   FIRE_TOKEN  that task's API token                        (secret, optional)
-//   DB          optional D1 binding to damagecheck-users (the login database): each report is also listed there, with the
-//               Discord user the browser said sent it, so the admin page can show what belongs to which account
+//   DB          D1 binding to damagecheck-users (the login database): each report is also listed there, with the
+//               Discord user the browser said sent it and the character name, so the admin page can show every stat window
+//               scan under the right account and character (with a small picture of the window)
 //   WA_PHONE    optional: Niels's WhatsApp number with country code, e.g. +31612345678     (secret)
 //   WA_KEY      optional: his CallMeBot API key                                              (secret)
 //               With both set, every feedback comment (item feedback note, contact form) is sent to that one WhatsApp chat.
@@ -52,14 +53,17 @@ export default {
       ...(cells ? [{path: `${dir}/cells.json`, content: JSON.stringify(cells), encoding: "utf-8"}] : [])];
     try { await commit(env, files, `${item ? "Item feedback " + slot : "Scan debug"} ${name} ${when.slice(0, 16)} (${photos.length} photo${photos.length === 1 ? "" : "s"})`); }
     catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
-    if (env.DB) ctx.waitUntil(listReport(env, id, data, item, slot, when).catch(() => {}));
+    // a small picture of the stat window (≤ 640 px JPEG) for the admin page, kept in the login database next to the report row
+    const thumb = typeof body.thumb === "string" && body.thumb.length < 2e5 && body.thumb.startsWith("/9j/") && /^[A-Za-z0-9+/]+=*$/.test(body.thumb) ? body.thumb : null;
+    if (env.DB) ctx.waitUntil(listReport(env, id, data, item, slot, when, thumb).catch(() => {}));
     // a comment with the item feedback: to Niels's WhatsApp
     const it = data.item || {};
     if (item && String(it.note || "").trim()) ctx.waitUntil(whatsapp(env, {kind: "item", slot, item: it.chose, reason: it.reason, note: it.note, discord: data.discord, site: "test", where: dir}, req).catch(() => {}));
     // wake Claude's scheduled task (it only runs when a report arrives)
-    // and say whether that worked, so the button can show it ("task": started / not set up / the error)
-    let task = "not set up (FIRE_URL / FIRE_TOKEN missing in the Worker)";
-    if (env.FIRE_URL && env.FIRE_TOKEN){
+    // and say whether that worked, so the button can show it ("task": started / not set up / the error).
+    // A stat scan that was sent by itself (data.auto: every finished stat window scan) is only saved: the task runs when someone presses 🐞
+    let task = data.auto ? "not started (automatic scan upload)" : "not set up (FIRE_URL / FIRE_TOKEN missing in the Worker)";
+    if (!data.auto && env.FIRE_URL && env.FIRE_TOKEN){
       try { const r = await fetch(env.FIRE_URL, {method: "POST", headers: {"Authorization": `Bearer ${env.FIRE_TOKEN}`,
           "anthropic-beta": "experimental-cc-routine-2026-04-01", "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
           body: JSON.stringify({text: `New scan debug report in ${env.REPO}: ${dir}`})});
@@ -84,13 +88,23 @@ async function commit(env, files, message) {
   }
 }
 
-// one row per report in the login database (table made by the login Worker too; same columns)
-async function listReport(env, id, data, item, slot, when){
-  const d = data.discord && /^\d{5,25}$/.test(String(data.discord.id || "")) ? data.discord : null, it = data.item || {};
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user TEXT, name TEXT, kind TEXT, slot TEXT, item TEXT, reason TEXT, note TEXT, t INTEGER)").run();
-  await env.DB.prepare("INSERT OR REPLACE INTO reports (id, user, name, kind, slot, item, reason, note, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, d ? String(d.id) : null,
-    String(d ? d.name || "" : data.form && data.form.name || "").slice(0, 40), item ? "item" : "stats", item ? slot : null, item ? String(it.chose || "").slice(0, 80) : null,
-    item ? String(it.reason || "").slice(0, 200) : null, item ? String(it.note || "").slice(0, 1000) : null, Date.parse(when)).run();
+// one row per report in the login database (table made by the login Worker too; same columns).
+// char = the character name, vals = the stat window values as the user applied them, auto = sent by itself, pic = small JPEG
+const COLS = ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"];
+let cols = false;
+async function listReport(env, id, data, item, slot, when, thumb){
+  const d = data.discord && /^\d{5,25}$/.test(String(data.discord.id || "")) ? data.discord : null, it = data.item || {}, f = data.form || {};
+  if (!cols){
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user TEXT, name TEXT, kind TEXT, slot TEXT, item TEXT, reason TEXT, note TEXT, t INTEGER)").run();
+    for (const c of COLS) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
+    cols = true;
+  }
+  const char = String(f.name || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20) || null;
+  const vals = item ? null : JSON.stringify(Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== "name" && /^[A-Za-z]{1,20}$/.test(k) && String(v).length < 40).slice(0, 40)));
+  await env.DB.prepare("INSERT OR REPLACE INTO reports (id, user, name, kind, slot, item, reason, note, t, char, vals, auto, pic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, d ? String(d.id) : null,
+    String(d ? d.name || "" : f.name || "").slice(0, 40), item ? "item" : "stats", item ? slot : null, item ? String(it.chose || "").slice(0, 80) : null,
+    item ? String(it.reason || "").slice(0, 200) : null, item ? String(it.note || "").slice(0, 1000) : null, Date.parse(when),
+    char, vals, data.auto ? 1 : 0, thumb ? "data:image/jpeg;base64," + thumb : null).run();
 }
 
 // ---------- feedback comments → one WhatsApp chat (CallMeBot: free, personal use, only messages your own number) ----------

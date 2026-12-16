@@ -123,6 +123,8 @@ async function ensure(env){
     env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_user ON reports(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, name TEXT, by TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
+  // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
+  for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
   ready = true;
 }
 
@@ -131,6 +133,8 @@ async function ensure(env){
 const isOwner = (env, id) => String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(x => /^\d{5,25}$/.test(x)).includes(String(id));
 const isAdmin = async (env, id) => isOwner(env, id) || !!(await env.DB.prepare("SELECT 1 FROM admins WHERE id = ?").bind(String(id)).first());
 const okId = id => /^\d{5,25}$/.test(String(id || ""));
+// report rows without their picture (fetched one by one with /admin/reportpic, so a list stays small)
+const REP = "SELECT id, user, name, kind, slot, item, reason, note, t, char, vals, auto, (pic IS NOT NULL) AS haspic FROM reports";
 async function admin(req, url, env, me, out){
   const p = url.pathname.slice(7), db = env.DB, now = Date.now();
   const log = (action, target, detail = "") => db.prepare("INSERT INTO audit (t, admin, action, target, detail) VALUES (?, ?, ?, ?, ?)").bind(now, me.id, action, String(target || ""), String(detail).slice(0, 300)).run();
@@ -153,15 +157,19 @@ async function admin(req, url, env, me, out){
     const id = url.searchParams.get("id"); if (!okId(id)) return out({ok: false, error: "bad id"}, 400);
     const u = await db.prepare("SELECT id, name, avatar, created, updated, data FROM users WHERE id = ?").bind(id).first();
     const sessions = (await db.prepare("SELECT expires FROM sessions WHERE user = ? ORDER BY expires DESC").bind(id).all()).results.map(s => ({start: s.expires - SESSION_DAYS * 864e5, expires: s.expires}));
-    const reports = (await db.prepare("SELECT * FROM reports WHERE user = ? ORDER BY t DESC LIMIT 300").bind(id).all()).results;
+    const reports = (await db.prepare(REP + " WHERE user = ? ORDER BY t DESC LIMIT 300").bind(id).all()).results;
     const ban = await db.prepare("SELECT reason, t FROM bans WHERE id = ?").bind(id).first(), adm = await db.prepare("SELECT by, t FROM admins WHERE id = ?").bind(id).first();
     const role = isOwner(env, id) ? "owner" : adm ? "admin" : "";
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
     return out({ok: true, user: u ? Object.assign(pub(u), {created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
   }
   if (p === "reports" && req.method === "GET"){
-    const {results} = await db.prepare("SELECT * FROM reports ORDER BY t DESC LIMIT 300").all();
+    const {results} = await db.prepare(REP + " ORDER BY t DESC LIMIT 300").all();
     return out({ok: true, reports: results, repo: env.DEBUG_REPO || ""});
+  }
+  if (p === "reportpic" && req.method === "GET"){
+    const r = await db.prepare("SELECT pic FROM reports WHERE id = ?").bind(String(url.searchParams.get("id") || "")).first();
+    return out({ok: true, pic: r && r.pic || null});
   }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
   if (p === "flagged" && req.method === "GET"){
