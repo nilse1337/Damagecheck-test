@@ -637,7 +637,7 @@ function findTooltip(c){
   while (y1 - y > 80 && frac(x, y1, x1, y1) < 0.45) y1--;
   return {x, y, w: x1 - x + 1, h: y1 - y + 1, n: best.n};
 }
-window.__mfGear = {S: () => S, crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), trimTip: c => trimTip(c), tipBest: c => tipBest(c)};
+window.__mfGear = {S: () => S, crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), trimTip: c => trimTip(c), tipBest: c => tipBest(c), eqLearn: () => equipLearn(), eqLearned: () => equipLearned(), encFeat: f => encodeFeat(f), decFeat: s => decodeFeat(s)};
 /* ---------- EQUIPMENT INVENTORY window: find it on the shared screen and name every worn item from its picture.
    Stats are NOT taken from here — only from the tooltip when you hover an item. ---------- */
 // cell (row, column) of each slot in the 5-wide grid; 33 px per cell at the game's own size
@@ -692,6 +692,53 @@ function invCellFeat(win, r, c){
   pctx.putImageData(id, 0, 0);
   return {f:fe, ar:(bx-ax+1)/(by-ay+1), pic:pc.toDataURL(), sig:fe.map(v => v ? (v[0] >> 5) + "" + (v[1] >> 5) + (v[2] >> 5) : "-").join("")};
 }
+/* ---------- the EQUIP window learns (Niels 14 Dec), like the stat window: every scan you finish with Apply teaches it.
+   A slot whose item you hovered (its tooltip named it, or you picked/fixed the name) is a known pair: this picture = this
+   item. That pair is kept on this device straight away (next scan knows it), and on the test site it goes to the debug
+   repo too, where src/train/equip/learn.js gathers everyone's pairs into equip_icons.json (shipped only when it reads
+   better than before). Matching uses the learned pictures first, then the MeowDB / maplestory.io icons. ---------- */
+const EQL_KEY = "mf_eqlearn_v1";
+function encodeFeat(fe){
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"; let o = Math.round(fe.ar * 100) + ":", run = 0;
+  const flush = () => { while (run > 0){ const n = Math.min(run, 63); o += "." + A[n]; run -= n; } };
+  for (const v of fe.f){ if (!v){ run++; continue; } flush(); const q = x => Math.max(0, Math.min(15, Math.round(x / 17))), w = (q(v[0]) << 8) | (q(v[1]) << 4) | q(v[2]); o += A[w >> 6] + A[w & 63]; }
+  return o;   // trailing empty cells are left out (decodeFeat fills them)
+}
+let EQ_LEARNED = null;
+function equipLearned(){
+  if (EQ_LEARNED) return EQ_LEARNED;
+  EQ_LEARNED = fetch("equip_icons.json").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(t => {
+    const L = {}; const add = (n, f) => { try { (L[n] = L[n] || []).push(decodeFeat(f)); } catch(e){} };
+    for (const [n, fs] of Object.entries((t && t.items) || {})) fs.forEach(f => add(n, f));
+    try { for (const [n, fs] of Object.entries(JSON.parse(localStorage.getItem(EQL_KEY) || "{}"))) fs.forEach(f => add(n, f)); } catch(e){}
+    return L; });
+  return EQ_LEARNED;
+}
+// the EQUIP window cut out of the shared screen (for the debug repo: the training material)
+function equipCrop(f, win){ const sc = win.sc, x = Math.max(0, Math.round(win.x0 - 12 * sc)), y = Math.max(0, Math.round(win.y0 - 40 * sc)),
+  w = Math.min(f.width - x, Math.round(196 * sc)), h = Math.min(f.height - y, Math.round(240 * sc)); const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(f, x, y, w, h, 0, 0, w, h); return c; }
+function equipLearn(){
+  const fe = LIVE.invFe; if (!fe || !IMPW.slots) return;
+  const pairs = [];
+  for (const [slot, cell] of Object.entries(fe)){
+    const g = (slot === "top" && S.gear && S.gear.overall && !S.gear.top) ? S.gear.overall : S.gear && S.gear[slot], hov = IMPW.slots[slot] || (slot === "top" && IMPW.slots.overall);
+    if (!g || !g.name || !hov || !ITEMS.some(i => i.name === g.name)) continue;
+    pairs.push({slot, name:g.name, f:encodeFeat(cell), sig:cell.sig});
+  }
+  if (!pairs.length) return;
+  try { const L = JSON.parse(localStorage.getItem(EQL_KEY) || "{}"); let n = 0;
+    for (const p of pairs){ const k = p.name.toLowerCase(), a = L[k] = (L[k] || []).filter(x => x !== p.f); a.unshift(p.f); L[k] = a.slice(0, 3); }
+    for (const k of Object.keys(L)) n += L[k].length; if (n > 400) for (const k of Object.keys(L).slice(0, Object.keys(L).length >> 2)) delete L[k];
+    localStorage.setItem(EQL_KEY, JSON.stringify(L)); } catch(e){}
+  EQ_LEARNED = null;
+  // test site: to the debug repo as well (the window cut-out as a PNG + the pairs)
+  try { if (typeof phoneScanOn !== "function" || !phoneScanOn() || typeof DBG_RELAY === "undefined" || !DBG_RELAY) return;
+    let pic = ""; try { pic = LIVE.invCrop ? LIVE.invCrop.toDataURL("image/png").split(",")[1] : ""; } catch(e){}
+    const data = {when:new Date().toISOString(), source:"equip-learn", session:scanSession() + "-eq", discord:dbgUser(), ua:navigator.userAgent, form:{name:S.charName || ""}, equip:pairs};
+    fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pic && pic.length < 2.4e6 ? [pic] : []})}).catch(() => {});
+  } catch(e){}
+}
+document.addEventListener("click", ev => { if (ev.target.closest("#impFinish")) try { equipLearn(); } catch(e){} }, true);   // before the import is cleared
 async function scanEquipWin(f){
   const win = findEquipWin(f); if (!win){ LIVE.invWin = false; return; }
   LIVE.invWin = true;
@@ -703,15 +750,20 @@ async function scanEquipWin(f){
   const prevCells = LIVE.invCells || {};
   for (const [slot, fe] of Object.entries(cells)) if (prevCells[slot] && prevCells[slot] !== fe.sig) forgetSlot(slot);
   LIVE.invCells = Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, v.sig]));
+  LIVE.invFe = cells; try { LIVE.invCrop = equipCrop(f, win); } catch(e){}
   LIVE.invSig = sig;
   await mscwIcons();
   const out = {};
   for (const [slot, fe] of Object.entries(cells)){
     const want = slot === "top" ? ["top", "overall"] : [slot];
-    let cands = ITEMS.filter(it => want.includes(SUB_TO_SLOT(it.sub)) && (!S.level || it.lv <= S.level + 10) && MSCW_K && MSCW_K[it.name.toLowerCase()]);
+    const EL = await equipLearned();
+    let cands = ITEMS.filter(it => want.includes(SUB_TO_SLOT(it.sub)) && (!S.level || it.lv <= S.level + 10) && ((MSCW_K && MSCW_K[it.name.toLowerCase()]) || EL[it.name.toLowerCase()]));
     if (S.char && S.char.cls && typeof usable === "function"){ const u = cands.filter(it => usable(it, S.char.cls)); if (u.length) cands = u; }   // items your job can wear
     const rk = [];
-    for (const it of cands){ const ft = await loadIconFeat(itemIconId(it.name)); if (ft) rk.push([featDist(fe, ft), it]); }
+    for (const it of cands){ const ft = MSCW_K && MSCW_K[it.name.toLowerCase()] ? await loadIconFeat(itemIconId(it.name)) : null; let d = ft ? featDist(fe, ft) : 9;
+      // what this item looked like in real EQUIP windows (learned from confirmed scans) counts first: it's the game's own drawing
+      for (const lf of EL[it.name.toLowerCase()] || []) d = Math.min(d, featDist(fe, lf) * 0.8);
+      if (d < 9) rk.push([d, it]); }
     rk.sort((a, b) => a[0] - b[0]); if (!rk.length) continue;
     const [d0, it0] = rk[0], d1 = rk[1] ? rk[1][0] : 9;
     if (d0 > 0.85) continue;   // nothing looks like it
