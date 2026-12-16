@@ -259,9 +259,11 @@ svg text{font-family:var(--mono)}
 .tcname h3{margin:0;font-size:18px;color:var(--text)}.tcname span{font-size:12px;color:var(--muted)}
 .tctop{display:flex;gap:20px;align-items:center}.tctext{display:flex;flex-direction:column;gap:12px;min-width:0;flex:1 1 auto}
 .toolcard.hasimg{width:min(1000px,100%);max-width:100%}
-.tcshot{flex:0 0 52%;display:block;padding:6px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);box-shadow:0 4px 14px rgba(0,0,0,.25);transition:transform .15s,box-shadow .15s}
+.tcshot{flex:0 0 52%;display:block;position:relative;padding:6px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);box-shadow:0 4px 14px rgba(0,0,0,.25);transition:transform .15s,box-shadow .15s}
 .tcshot:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.35)}
 .tcshot img{display:block;width:100%;height:auto;border-radius:7px}
+.tcurl{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:rgba(10,14,30,.82);border:1px solid rgba(255,255,255,.22);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);box-shadow:0 4px 14px rgba(0,0,0,.45);transition:background .15s,border-color .15s}
+.tcshot:hover .tcurl{background:var(--accent);border-color:transparent;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .tcblurb{margin:0;font-size:13.5px;line-height:1.55;color:var(--text);max-width:68ch}
 .tcchips{display:flex;flex-wrap:wrap;gap:6px}.tcchips span{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good);border:1px solid color-mix(in srgb,var(--good) 35%,transparent)}
 .tcgroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -2876,7 +2878,7 @@ function renderTools(){
     <div class="tchead"><span class="tcico" aria-hidden="true">${t.ico}</span><div class="tcname"><h3>${esc(t.name)}</h3><span>${esc(t.tag)} · by ${esc(t.by)}</span></div></div>
     <p class="tcblurb">${esc(t.blurb)}</p>
     <div class="tcchips">${t.chips.map(c => `<span>✓ ${esc(c)}</span>`).join("")}</div>
-    </div>${t.img ? `<a class="tcshot" href="${esc(t.url)}" target="_blank" rel="noopener" title="Open ${esc(t.name)}"><img src="${esc(t.img)}?v=3" alt="${esc(t.name)} website" loading="lazy" decoding="async" width="1100" height="565"></a>` : ""}</div>
+    </div>${t.img ? `<a class="tcshot" href="${esc(t.url)}" target="_blank" rel="noopener" title="Open ${esc(t.name)}"><img src="${esc(t.img)}?v=3" alt="${esc(t.name)} website" loading="lazy" decoding="async" width="1100" height="565"><span class="tcurl">🌐 ${esc(t.host)} ↗</span></a>` : ""}</div>
     <div class="tcgroups">${t.groups.map(([h, li]) => `<div class="tcgroup"><b>${esc(h)}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
     ${t.extra ? `<p class="note tcextra">${esc(t.extra)}</p>` : ""}
     <div class="tcfoot"><a class="btn primary" href="${esc(t.url)}" target="_blank" rel="noopener">Open ${esc(t.name)} ↗</a><span class="tchost">${esc(t.host)}</span></div>
