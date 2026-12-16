@@ -439,7 +439,7 @@ span.iicon.iemo{width:auto;height:auto;margin:0 2px 0 0;font-size:14px}
 .ttpic{display:flex;align-items:center;justify-content:center;align-self:stretch}.mobpic{display:flex;align-items:center;justify-content:center;width:64px;height:100%;min-height:56px}.mobpic img{height:50px;width:auto;max-width:62px;object-fit:contain;image-rendering:pixelated}.mobpic.none{display:none}
 .maplink{color:inherit;text-decoration:none;border-bottom:1px dashed var(--line2)}.maplink:hover{color:var(--accent);border-color:var(--accent)}.maplink:hover b{color:var(--accent)}
 .pchip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--text);white-space:nowrap;cursor:default}.pchip[data-tip]{cursor:help}
-.pchip.map{font-weight:700}.pchip.good{color:var(--good);border-color:color-mix(in srgb,var(--good) 35%,transparent)}.pchip.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}.pchip.slow{color:#f5a524;border-color:#f5a52455}.pchip.mate{color:var(--muted)}
+.pchip.map{font-weight:700}.pchip.good{color:var(--good);border-color:color-mix(in srgb,var(--good) 35%,transparent)}.pchip.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}.pchip.mate{color:var(--muted)}
 .ttplan .tpl{gap:4px 6px!important}
 .klv{font-size:12px;color:var(--muted);margin-top:3px}.klv b{color:#f5a524;font-family:var(--mono)}.qmark{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--line2);font-size:10px;font-weight:800;color:var(--muted);cursor:help;vertical-align:1px;margin-left:4px}.qmark:hover{color:var(--text);border-color:var(--accent)}
 .tag.t-el-fire{background:rgba(239,68,68,.15);color:#f87171}.tag.t-el-ice{background:rgba(56,189,248,.15);color:#7dd3fc}.tag.t-el-lightning{background:rgba(250,204,21,.15);color:#facc15}.tag.t-el-holy{background:rgba(241,245,249,.14);color:#f1f5f9}.tag.t-el-poison{background:rgba(132,204,22,.15);color:#a3e635}
@@ -2404,11 +2404,9 @@ function renderSummary(){
         const cond = t.cond.filter(([l]) => l !== "ok" || !/No special/.test(t.cond[0][1]));
         const T = (txt) => `data-tip="${esc(txt)}"`;
         const url = mapUrl(m), per = t.per >= 10 ? Math.round(t.per) : t.per.toFixed(1);
-        const rate = m.rate && m.rate !== 1 ? m.rate : null;
         const chips = [
           `<span class="pchip map" ${T(`<b>${esc(m.map)}</b> · ${esc(m.street)}<br>The map with the most ${esc(e.name)} (MeowDB).${url ? '<br>Click to open it on MeowDB.' : ''}`)}>📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(m.map)}</a>` : esc(m.map)}</span>`,
           `<span class="pchip pspawn" ${T(`${(() => { const mid = MAP_IDS[m.map + "~" + m.street]; return mid ? spawnMapHtml(mid, String(e.id).replace(/^m/, ""), (e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e")) : ""; })()}<b>${m.n} ${esc(e.name)}</b> spawn on ${esc(m.map)}${m.total > m.n ? ` (${m.total} monsters in total)` : ''}.`)}>👾 ${m.n} spawnpoints</span>`,
-          rate && rate < 1 ? `<span class="pchip ${rate > 1 ? 'good' : 'slow'}" ${T(`<b>Respawn speed ×${rate}</b><br>Monsters on this map come back ${rate > 1 ? Math.round((rate - 1)*100) + '% faster' : Math.round((1 - rate)*100) + '% slower'} than on a normal map.`)}>⏱ ${rate > 1 ? 'fast' : 'slow'} respawn</span>` : '',
           // (party size chip removed: keep the top 5 short)
         ].filter(Boolean).join('');
         const conds = cond.map(([l, x]) => `<span class="tcond ${l}">${esc(x)}</span>`).join('');
