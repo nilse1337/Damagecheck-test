@@ -1,9 +1,5 @@
-https://meowdb.com/msclassic/item-db/541
-https://meowdb.com/msclassic/item-db/5702
-https://meowdb.com/msclassic/item-db
-https://meowdb.com/msclassic/api/items
-https://meowdb.com/msclassic/api/item?itemId=541
-https://meowdb.com/msclassic/api/items/541
-https://meowdb.com/msclassic/api/item-db?page=1
-https://meowdb.com/msclassic/api/search?q=avenger
-https://meowdb.com/msclassic/item-db?search=avenger
+https://meowdb.com/_next/static/chunks/app/msclassic/%5Blocale%5D/item-db/page-78787f57b41042c7.js
+https://meowdb.com/msclassic/api/items?type=Equip
+https://meowdb.com/msclassic/api/items?type=Equip&page=2&limit=500
+https://meowdb.com/msclassic/api/items?category=Equip&pageSize=500
+https://meowdb.com/msclassic/api/items?page=2
