@@ -1522,6 +1522,15 @@ document.addEventListener("click", async ev => {
   if (pic){ S.charPic = pic; save(); const a = $("cbAva"); if (a) a.dataset.v = ""; try { renderAll(); } catch(e){} toast && toast("🔄 Picture updated from ClassicRank"); }
   else { try { toast("Couldn't get a new picture from ClassicRank right now"); } catch(e){} }
 }, true);
+/* the name on the character card was changed: ask ClassicRank right away for that character's picture (Niels, 15 Dec).
+   Only the spelling as typed, so a look-alike name can't bring someone else's picture; not found = the old picture stays */
+let CR_NAMETK = 0;
+async function crNameChanged(name){
+  const tk = ++CR_NAMETK; if (!/^[A-Za-z0-9]{3,12}$/.test(name || "")) return;
+  const pic = await crAvatar(name, null, true); if (tk !== CR_NAMETK || S.charName !== name) return;
+  if (pic){ S.charPic = pic; save(); const a = $("cbAva"); if (a) a.dataset.v = ""; try { renderAll(); } catch(e){} try { toast(`🔄 Picture of ${esc(name)} loaded from ClassicRank`); } catch(e){} }
+  else { try { toast(`${esc(name)} wasn't found on ClassicRank — your picture stays as it was`); } catch(e){} }
+}
 /* find you on ClassicRank even when the name was misread: the pixel font mixes up i/j/l/1/I and o/0, so a few
    look-alike spellings are tried too. Resolves to {pic, name} with the name as ClassicRank knows it, or null. */
 async function crFind(name){
@@ -2063,6 +2072,18 @@ function qCinfoBox(box){
   if (q.cr.st === "found") return `<div class="qslot ok"><img class="qcrpic" src="${q.cr.pic}" alt=""><b>2 · Your picture</b><small>Found ${esc(q.cr.name)} on ClassicRank — no screenshot needed</small></div>`;
   return box("cinfo", "🧍", "2 · CHARACTER INFO", "Not on ClassicRank — paste your CHARACTER INFO window for your picture");
 }
+/* look the name in the stat form up on ClassicRank; run again whenever the name is changed (Niels, 15 Dec),
+   only the newest lookup counts so a slow answer for an old spelling can't win */
+function qCrCheck(){
+  const q = qState(), nm = (($("impName") || {}).value || "").trim(), tk = q.crTk = (q.crTk || 0) + 1;
+  q.cr = {st:"busy"}; q.crName = nm; try { renderLive(); } catch(e){}
+  const done = f => { if (q.crTk !== tk || IMPW.q !== q) return; q.cr = f && f.pic ? {st:"found", pic:f.pic, name:f.name} : {st:"none"}; renderLive(); };
+  (nm ? crFind(nm) : Promise.resolve(null)).then(done, () => done(null));
+}
+let QCR_T = 0;
+document.addEventListener("input", ev => { if (!ev.target || ev.target.id !== "impName") return;
+  const q = IMPW.q; if (!q || q.stat.st !== "ok") return;
+  clearTimeout(QCR_T); QCR_T = setTimeout(() => { if (ev.target.value.trim() !== q.crName) qCrCheck(); }, 700); });
 function qCinfoDone(){ const q = qState(); return q.cinfo.st === "ok" || (q.cr && q.cr.st === "found"); }
 function qActive(){ const m = $("impModal"); return !!(m && m.classList.contains("open") && document.querySelector("#impLive .qopt, #impLive.scopts")); }
 function qTarget(){ const q = qState(); return q.sel || (q.stat.st !== "ok" ? "stat" : (q.cr && q.cr.st === "none" && q.cinfo.st !== "ok") ? "cinfo" : "gear"); }
@@ -2079,8 +2100,7 @@ async function qPaste(kind, files){
       statWarn(n < 8);
       q.stat = n >= 8 ? {st:"ok", txt:`Read ${n} values${v.level ? " · Lv " + v.level : ""}${J ? " · " + esc(J.label) : ""} — check them below`} : {st:"bad", txt:"Couldn't read the stat window — is DETAIL ▸ open and the whole window in the picture?"};
       if (n >= 8 && q.sel === "stat") q.sel = null;
-      if (n >= 8){ const nm = (($("impName") || {}).value || "").trim(); q.cr = {st:"busy"};
-        (nm ? crFind(nm) : Promise.resolve(null)).then(f => { q.cr = f && f.pic ? {st:"found", pic:f.pic, name:f.name} : {st:"none"}; renderLive(); }, () => { q.cr = {st:"none"}; renderLive(); }); }
+      if (n >= 8) qCrCheck();
     } else if (kind === "cinfo"){
       const im = await qImg(files[0]), c = shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200);
       let found = false; for (const deg of [0, 180, 90, 270]){ const f = photoCharInfoFind(turnCanvas(c, deg)); if (f && f.lx){ found = true; break; } }
@@ -2181,7 +2201,7 @@ function renderImp(){
       <button class="btn small" data-impgo="gear" style="margin-top:8px">Skip this step</button></div></div>`);
     // your picture from ClassicRank, when it has your character: one tap instead of a photo
     if (!phone && IMPW.q && IMPW.q.cinfoC && !IMPW.q.cinfoUsed){ IMPW.q.cinfoUsed = true; const qc = IMPW.q.cinfoC; setTimeout(() => handleCinfoPhoto(qc), 30); }
-    if (S.charName && !IMPW.crTried){ IMPW.crTried = S.charName; crFind(S.charName).then(f => { IMPW.crPic = f && f.pic; if (IMPW.step === "cinfo") renderLive(); }); }
+    if (S.charName && IMPW.crTried !== S.charName){ const nm = IMPW.crTried = S.charName; IMPW.crPic = null; crFind(nm).then(f => { if (IMPW.crTried !== nm) return; IMPW.crPic = f && f.pic; if (IMPW.step === "cinfo") renderLive(); }); }
     if (IMPW.crPic && IMPW.crTried === S.charName) im.insertAdjacentHTML("afterbegin", `<div class="crfound"><img src="${IMPW.crPic}" alt=""><div><b>Found ${esc(S.charName)} on ClassicRank</b><small>Use this picture — no photo needed.</small></div><button class="btn primary small" data-usecr="1">✓ Use this</button></div>`);
   }
   if (st === "cinfocheck"){

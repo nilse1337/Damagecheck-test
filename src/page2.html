@@ -3832,7 +3832,7 @@ document.addEventListener("click", ev => {
   const rh = ev.target.closest("[data-remindhide]"); if (rh){ S.remindHide = rh.dataset.remindhide; save(); renderRemind(); return; }
   const up = ev.target.closest("[data-update]"); if (up){ openUpdate(up.dataset.update); return; }
 });
-$("inName").addEventListener("change", e => { const n = e.target.value.trim(); if (n !== (S.charName || "")){ S.charName = n; S.charLook = null; save(); renderAll(); } });
+$("inName").addEventListener("change", e => { const n = e.target.value.trim(); if (n !== (S.charName || "")){ S.charName = n; S.charLook = null; save(); renderAll(); try { crNameChanged(n); } catch(x){} } });
 $("inName").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
 /* nothing (or too little) read and not filled in: don't save — empty fields would silently keep the previous character's numbers */
 function impReady(){
