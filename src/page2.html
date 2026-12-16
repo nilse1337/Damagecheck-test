@@ -439,6 +439,12 @@ span.iicon.iemo{width:auto;height:auto;margin:0 2px 0 0;font-size:14px}
 @media (max-width:1180px){.rcol{position:static;max-height:none}}
 .tag.t-fly{background:color-mix(in srgb,#7dd3fc 18%,transparent);color:#7dd3fc}
 .ttpic{display:flex;align-items:center;justify-content:center;align-self:stretch}.mobpic{display:flex;align-items:center;justify-content:center;width:64px;height:100%;min-height:56px}.mobpic img{height:50px;width:auto;max-width:62px;object-fit:contain;image-rendering:pixelated}.mobpic.none{display:none}
+/* monster animations (mapspawns.js mobSpr*): sprite over the still picture, which keeps its place */
+.mobpic.spr{position:relative;visibility:visible!important}.mobpic.spr>img{visibility:hidden!important}
+.mobspr{position:absolute;left:50%;transform:translateX(-50%);display:block;background-repeat:no-repeat;pointer-events:none}
+.mobspr.px{image-rendering:pixelated}.mobspr.gone{opacity:0}.mobspr.respawn{animation:mobRespawn .45s ease-out}
+@keyframes mobRespawn{from{opacity:0}to{opacity:1}}
+.piczoom .pzspr{display:block;position:relative;cursor:crosshair;overflow:visible}
 .maplink{color:inherit;text-decoration:none;border-bottom:1px dashed var(--line2)}.maplink:hover{color:var(--accent);border-color:var(--accent)}.maplink:hover b{color:var(--accent)}
 .pchip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--text);white-space:nowrap;cursor:default}.pchip[data-tip]{cursor:help}
 .pchip.map{font-weight:700}.pchip.good{color:var(--good);border-color:color-mix(in srgb,var(--good) 35%,transparent)}.pchip.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}.pchip.mate{color:var(--muted)}
@@ -3233,9 +3239,11 @@ document.addEventListener("click", ev => {
   if (z){ const img = z.querySelector("img"); if (!img || z.querySelector(".mobpic.none")) return;
     const e = BYID.get(S.selectedId), box = document.createElement("div"); box.className = "piczoom"; box.id = "picZoom";
     const nw = img.naturalWidth || img.width || 40, nh = img.naturalHeight || img.height || 40, k = Math.max(1, Math.min(4, Math.round(Math.min(innerWidth * .8, innerHeight * .65) / Math.max(nw, nh) / 2)));
-    box.innerHTML = `<div class="pzinner"><img src="${img.src}" alt="" style="width:${nw * k}px;height:${nh * k}px"><div class="pzcap">${e ? esc(e.name) : ''}<small>click outside the picture to close</small></div></div>`;
+    const sm = MOBSPR.d && e && MOBSPR.d.m[String(e.id).replace(/^m/, "")], ki = sm && Math.max(1, Math.min(4, Math.round(Math.min(innerWidth * .8, innerHeight * .65) / Math.max(sm.i[2], sm.i[3]) / 2)));
+    const pic = sm ? `<span class="mobpic pzspr" data-mob="${String(e.id).replace(/^m/, "")}" data-max="${ki}" style="width:${sm.i[2] * ki}px;height:${sm.i[3] * ki}px" title="Point at it to see it die"></span>` : `<img src="${img.src}" alt="" style="width:${nw * k}px;height:${nh * k}px">`;
+    box.innerHTML = `<div class="pzinner">${pic}<div class="pzcap">${e ? esc(e.name) : ''}<small>click outside the picture to close</small></div></div>`;
     document.body.appendChild(box); requestAnimationFrame(() => box.classList.add("on")); return; }
-  const pz = ev.target.closest("#picZoom"); if (pz){ ev.stopPropagation(); if (!ev.target.closest(".pzinner img")) pz.remove(); }
+  const pz = ev.target.closest("#picZoom"); if (pz){ ev.stopPropagation(); if (!ev.target.closest(".pzinner img, .pzinner .mobpic")) pz.remove(); }
 }, true);
 document.addEventListener("keydown", ev => { const pz = $("picZoom"); if (pz && ev.key === "Escape"){ pz.remove(); ev.stopImmediatePropagation(); } }, true);
 /* monster details drawer: slides over the list */

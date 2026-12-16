@@ -67,12 +67,75 @@ function killsPerHour(e, ko, plan){
 }
 
 /* monster pictures: maplestory.io by GMS id; MSCW-only monsters use MeowDB's sprite */
-const MOB_GMS = {"Axe Stump":1130100,"Blue Mushroom":2220100,"Blue Snail":100101,"Bubbling":1210103,"Clang":4230104,"Cold Eye":4230100,"Commander Skeleton":7130103,"Copper Drake":4130100,"Croco":5130103,"Curse Eye":3230100,"Dark Axe Stump":2130100,"Dark Stone Golem":5130102,"Dark Stump":1110101,"Drake":5130100,"Evil Eye":2230100,"Fire Boar":3210100,"Ghost Stump":1140100,"Green Mushroom":1110100,"Horny Mushroom":2110200,"Iron Hog":4230103,"Jr. Balrog":6400008,"Jr. Boogie 1":3230300,"Jr. Boogie 2":3230301,"Jr. Necki":2130103,"Jr. Wraith":3230101,"King Slime":9300003,"Ligator":3110100,"Lorang":3230102,"Lupin":3210800,"Malady":5300100,"Mano":2220000,"Mummydog":4230126,"Mushmom":6130101,"Octopus":1120100,"Officer Skeleton":6230602,"Orange Mushroom":1210102,"Pig":1210100,"Red Drake":6130100,"Red Snail":130101,"Ribbon Pig":1210101,"Rocky Mask":2230111,"Shade":5090000,"Shroom":120100,"Skeledog":4230125,"Skeleton Soldier":5150001,"Slime":210100,"Snail":100100,"Stirge":2300100,"Stone Golem":5130101,"Stump":130100,"Stumpy":3220000,"Tauromacis":7130100,"Taurospear":7130101,"Tortie":4130101,"Tutorial Jr. Sentinel":9300018,"Wild Boar":2230102,"Wild Kargo":6230100,"Wooden Mask":2230110,"Wraith":4230102,"Zombie Lupin":4230101,"Zombie Mushmom":6300005,"Zombie Mushroom":2230101};
+const MOB_GMS = {"Fairy":"95:3000001","Axe Stump":1130100,"Blue Mushroom":2220100,"Blue Snail":100101,"Bubbling":1210103,"Clang":4230104,"Cold Eye":4230100,"Commander Skeleton":7130103,"Copper Drake":4130100,"Croco":5130103,"Curse Eye":3230100,"Dark Axe Stump":2130100,"Dark Stone Golem":5130102,"Dark Stump":1110101,"Drake":5130100,"Evil Eye":2230100,"Fire Boar":3210100,"Ghost Stump":1140100,"Green Mushroom":1110100,"Horny Mushroom":2110200,"Iron Hog":4230103,"Jr. Balrog":6400008,"Jr. Boogie 1":3230300,"Jr. Boogie 2":3230301,"Jr. Necki":2130103,"Jr. Wraith":3230101,"King Slime":9300003,"Ligator":3110100,"Lorang":3230102,"Lupin":3210800,"Malady":5300100,"Mano":2220000,"Mummydog":4230126,"Mushmom":6130101,"Octopus":1120100,"Officer Skeleton":6230602,"Orange Mushroom":1210102,"Pig":1210100,"Red Drake":6130100,"Red Snail":130101,"Ribbon Pig":1210101,"Rocky Mask":2230111,"Shade":5090000,"Shroom":120100,"Skeledog":4230125,"Skeleton Soldier":5150001,"Slime":210100,"Snail":100100,"Stirge":2300100,"Stone Golem":5130101,"Stump":130100,"Stumpy":3220000,"Tauromacis":7130100,"Taurospear":7130101,"Tortie":4130101,"Tutorial Jr. Sentinel":9300018,"Wild Boar":2230102,"Wild Kargo":6230100,"Wooden Mask":2230110,"Wraith":4230102,"Zombie Lupin":4230101,"Zombie Mushmom":6300005,"Zombie Mushroom":2230101};
 function mobPic(e){
-  const base = String(e.name).replace(/\s*\(.*\)\s*$/, "").trim(), g = MOB_GMS[base];
-  const src = g ? `https://maplestory.io/api/GMS/83/mob/${g}/icon` : `https://meowdb.com/msclassic/monsters/sprites/mob_${String(e.id).replace(/^m/, "")}.png`;
-  return `<span class="mobpic"><img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('none')"></span>`;
+  const base = String(e.name).replace(/\s*\(.*\)\s*$/, "").trim(), g = String(MOB_GMS[base] || ""), id = String(e.id).replace(/^m/, "");
+  const [v, gid] = g.includes(":") ? g.split(":") : ["83", g];
+  const src = gid ? `https://maplestory.io/api/GMS/${v}/mob/${gid}/icon` : `https://meowdb.com/msclassic/monsters/sprites/mob_${id}.png`;
+  return `<span class="mobpic" data-mob="${id}"><img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.contains('spr')||this.parentNode.classList.add('none')"></span>`;
 }
+
+/* ---------- monster animations: idle on a loop, the death animation when you point at (or tap) the monster.
+   One sprite sheet (mobs/sprites.webp + .json, built from maplestory.io by scripts/build_mob_sprites.py).
+   Every .mobpic with a data-mob that the sheet knows gets a sprite over its picture; a single timer moves
+   the frames of the ones on screen. Without the sheet (or with reduced motion) the still pictures stay. ---------- */
+const MOBSPR = {d:null, vis:new WeakSet(), on:[], n:0};
+function mobSprStart(){
+  if (MOBSPR.started) return; MOBSPR.started = true;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  fetch("mobs/sprites.json").then(r => r.ok ? r.json() : null).catch(() => null).then(d => {
+    if (!d || !d.m) return;
+    const img = new Image();
+    img.onload = () => {
+      MOBSPR.d = d; MOBSPR.url = img.src;
+      MOBSPR.io = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? MOBSPR.vis.add(x.target) : MOBSPR.vis.delete(x.target)));
+      MOBSPR.ro = new ResizeObserver(es => es.forEach(x => { if (x.target._spr) x.target._spr.fit = 0; }));
+      document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el) mobSprDie(el); });
+      setInterval(mobSprTick, 40);
+    };
+    img.src = "mobs/sprites.webp";
+  });
+}
+function mobSprDie(el){ const s = el._spr; if (s && s.m.d && s.mode === "i") { s.mode = "d"; s.t0 = performance.now(); } }
+/* frame of an animation at time t (ms since it started); null when a one-shot animation is over */
+function mobSprFrame(a, t, loop){
+  const ds = a[4], tot = ds.reduce((x, y) => x + y, 0);
+  if (loop) t %= tot; else if (t >= tot) return null;
+  for (let k = 0; k < ds.length; k++){ if (t < ds[k]) return k; t -= ds[k]; }
+  return ds.length - 1;
+}
+function mobSprTick(){
+  const D = MOBSPR.d, now = performance.now(), gap = D.gap || 0;
+  if (++MOBSPR.n % 100 === 0) MOBSPR.on = MOBSPR.on.filter(el => el.isConnected || (MOBSPR.io.unobserve(el), MOBSPR.ro.unobserve(el), false));   // pictures a re-render threw away
+  for (const el of document.getElementsByClassName("mobpic")){
+    let s = el._spr;
+    if (!s){
+      const m = D.m[el.dataset.mob];
+      if (!m || !m.i) continue;
+      const sp = document.createElement("i"); sp.className = "mobspr"; sp.style.backgroundImage = `url("${MOBSPR.url}")`;
+      el.appendChild(sp); el.classList.add("spr"); el.classList.remove("none");
+      s = el._spr = {m, sp, mode:"i", t0:now - Math.random() * 2000, fit:0, k:-1, a:null};
+      MOBSPR.io.observe(el); MOBSPR.ro.observe(el); MOBSPR.on.push(el);
+      continue;   // the observers say on the next round whether it is on screen
+    }
+    if (!MOBSPR.vis.has(el)) continue;
+    if (!s.fit){   // scale to the box the picture had: the idle animation fills it (at most twice its size)
+      const cw = el.clientWidth, ch = el.clientHeight, i = s.m.i;
+      if (!cw || !ch) continue;
+      s.sc = Math.min(cw / i[2], ch / i[3], +el.dataset.max || 2); s.bot = Math.max(0, (ch - i[3] * s.sc) / 2); s.fit = 1; s.a = null;
+      s.sp.style.bottom = s.bot + "px"; s.sp.style.backgroundSize = `${D.W * s.sc}px ${D.H * s.sc}px`;
+      s.sp.classList.toggle("px", s.sc > 1.2);
+    }
+    let a = s.m[s.mode], k = mobSprFrame(a, now - s.t0, s.mode === "i");
+    if (k === null){   // death over: gone for a moment, then the monster comes back
+      if (now - s.t0 < a[4].reduce((x, y) => x + y, 0) + 700){ s.sp.classList.add("gone"); continue; }
+      s.mode = "i"; s.t0 = now; a = s.m.i; k = 0; s.sp.classList.remove("gone", "respawn"); void s.sp.offsetWidth; s.sp.classList.add("respawn");
+    }
+    if (a !== s.a){ s.a = a; s.sp.style.width = a[2] * s.sc + "px"; s.sp.style.height = a[3] * s.sc + "px"; s.k = -1; }
+    if (k !== s.k){ s.k = k; s.sp.style.backgroundPosition = `${-(a[0] + k * (a[2] + gap)) * s.sc}px ${-a[1] * s.sc}px`; }
+  }
+}
+if (typeof window !== "undefined") (window.requestIdleCallback || setTimeout)(mobSprStart, {timeout:1500});
 
 /* MeowDB map page ids (name~street) */
 const MAP_IDS = {"A Look-Out Shed Around the Beach~Florina Road":"010007010","Another Sanctuary~Deep Passage":"010006162","Ant Tunnel III~Dungeon":"010005062","Ant Tunnel IV~Dungeon":"010005063","Cabin of the Forsaken~Hidden Street":"010003112","Camp 1~Victoria Road":"010004140","Camp 3~Victoria Road":"010004142","Damp Tree-Forest~Dungeon":"010005030","Dangerous Croko II~Warning Street":"010003094","Dangerous Croko I~Warning Street":"010003093","Dangerous Valley II~Hidden Street":"010004102","Dilapidated Tomb~Deep Passage":"010006161","Drake's Meal Table~Dungeon":"010005090","East Rocky Mountain VII~Victoria Road":"010004056","East Rocky Mountain V~Victoria Road":"010004054","Excavation Site III~Victoria Road":"010004132","Excavation Site II~Victoria Road":"010004131","Excavation Site I~Victoria Road":"010004130","Forbidden Entrance~Shallow Passage":"010006080","Forgotten Entrance II~Shallow Passage":"010006050","Golem's Temple III~Victoria Road":"010001105","Hanging Gardens of Rot~Hidden Street":"010006022","Hot Sand~Florina Road":"010007040","L Forest I~Victoria Road":"010003020","Line 1 <Area 1>~Kerning City Subway":"010003061","Line 2 <Area 1>~Kerning City Subway":"010003066","Line 2 <Area 3>~Kerning City Subway":"010003068","Lingering Regret~Deep Passage":"010006150","Lorang and Clang~Florina Road":"010007030","Monkey Swamp III~Hidden Street":"010003097","Monkey Swamp I~Hidden Street":"010003095","Mushroom Garden~Hidden Street":"010001021","Mushroom Garden~Rainbow Street":"000001003","Parched Land~Victoria Road":"010004057","Pig Park II~Hidden Street":"010001004","Primeval Forest II~Shallow Passage":"010006020","Remains <Cliff>~Victoria Road":"010004138","Remains <Tomb> III~Victoria Road":"010004136","Remains <Tomb> I~Victoria Road":"010004134","Sanctuary Entrance IV~Dungeon":"010005104","Sanctuary Entrance I~Dungeon":"010005101","Sleepy Dungeon V~Dungeon":"010005054","Snail Hunting Ground III~Maple Road":"000000042","Snail Hunting Ground I~Maple Road":"000000040","Someone Else's Grave~Hidden Street":"010006121","Someone Else's House~Hidden Street":"010001005","The Blue Mushroom Forest~Hidden Street":"010001081","The Burnt Land V~Warning Street":"010004115","The Cave of Evil Eye III~Dungeon":"010005073","The Cursed Sanctuary~Dungeon":"010005105","The Field West of Amherst~Rainbow Street":"000001000","The Forest North of Ellinia~Victoria Road":"010002070","The Forest of Evil II~Hidden Street":"010002026","The Grave of Mushmom~Dungeon":"010005078","The Land of Wild Boar II~Hidden Street":"010004091","The Swamp of Despair I~Warning Street":"010003090","The Tree That Grew II~Victoria Road":"010002061","The Tunnel That Lost Light I~Dungeon":"010005076","Thicket Around the Beach III~Victoria Road":"010000013","Thicket Around the Beach II~Victoria Road":"010000012","Transfer Area~Kerning City Subway":"010003062","West Domain of Perion~Victoria Road":"010004030","West Rocky Mountain III~Victoria Road":"010004022","Wild Kargo's Area~Dungeon":"010005091","Ant Tunnel II~Dungeon":"010005061","Deep Ant Tunnel I~Dungeon":"010005066","Ant Tunnel Park~Dungeon":"010005070","Ant Tunnel I~Dungeon":"010005060","Deep Ant Tunnel II~Dungeon":"010005067","Perilous Descent I~Deep Passage":"010006090","Dark Cave~Dungeon":"010005064","The Valley of Death~Hidden Street":"010006031","Dangerous Steam~Dungeon":"010005065","Perilous Descent II~Deep Passage":"010006100","Precipice of Darkness~Deep Passage":"010006160","The Cave of Evil Eye II~Dungeon":"010005072","The Cave of Evil Eye IV~Dungeon":"010005074","The Cave of Evil Eye I~Dungeon":"010005071","Decayed Tunnel I~Deep Passage":"010006120","Tree Dungeon, Forest Up North IX~Victoria Road":"010002083","Hunting Ground in the Deep Forest II~Dungeon":"010005012","Tree Dungeon, Forest Up North VIII~Victoria Road":"010002082","Tree Dungeon, Forest Up North VI~Victoria Road":"010002080","Sleepy Dungeon IV~Dungeon":"010005053","Tree Dungeon, Forest Up North VII~Victoria Road":"010002081","Hunting Ground in the Deep Forest I~Dungeon":"010005011","Forgotten Entrance III~Shallow Passage":"010006060","Sleepy Dungeon III~Dungeon":"010005052","Tree Dungeon, Monkey Forest I~Victoria Road":"010002022","Forgotten Dungeon Tunnel~Shallow Passage":"010006071","Tree Dungeon, Monkey Forest II~Hidden Street":"010002024","Sleepy Dungeon I~Dungeon":"010005050","Sleepy Dungeon II~Dungeon":"010005051","Land of Wild Boar~Hidden Street":"010004041","B3 <Subway Depot>~Line 3 Construction Site":"010003109","B2 <Subway Depot>~Line 3 Construction Site":"010003105","The King's Sandbar~Hidden Street":"010007042","Drake Hunting Ground~Dungeon":"010005075","Decayed Tunnel II~Deep Passage":"010006130","Monkey Forest I~Hidden Street":"010002021","The Burnt Land IV~Warning Street":"010004114","Monkey Swamp II~Hidden Street":"010003096","Monkey Forest II~Victoria Road":"010002023","The Breathing Rock~Hidden Street":"010001101","Lorang Lorang~Florina Road":"010007020","Henesys Dungeon Entrance~Warning Street":"010001100","Golem's Temple II~Victoria Road":"010001104","Golem's Temple I~Victoria Road":"010001103","West Rocky Mountain IV~Victoria Road":"010004023","East Rocky Mountain VI~Victoria Road":"010004055","Downstairs at the Forest~Hidden Street":"010002027","L Forest II~Victoria Road":"010003030","The Forest of Evil I~Hidden Street":"010002025","The Faded Canopy~Shallow Passage":"010006072","Primeval Forest I~Shallow Passage":"010006010","The End of Fleeting Light~Shallow Passage":"010006070","Forgotten Entrance I~Shallow Passage":"010006040","Primeval Forest III~Shallow Passage":"010006030","Decayed Tunnel III~Deep Passage":"010006140","Perilous Descent III~Deep Passage":"010006110","Rotting Shaft I~Deep Passage":"010006141","Rotting Shaft II~Deep Passage":"010006142"};

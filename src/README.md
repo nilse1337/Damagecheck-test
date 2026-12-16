@@ -31,6 +31,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `items.json`, `extra_items.txt` | items (extra format: `name\|sub\|lv\|job\|slots\|spd\|code\|req`, separated by `;`) |
 | `build.py`, `minify.js` | build |
 | `../scripts/fetch_drops.py`, `../.github/workflows/drops.yml` | confirmed monster drops from MeowDB (`/msclassic/api/drops?monsterId=`, kept when voted up) into `drops.json`, 4× a day by a GitHub Action; the monster panel shows them |
+| `../scripts/build_mob_sprites.py`, `../mobs/` | monster animations: idle + death of every monster from maplestory.io (GMS) in one sheet `mobs/sprites.webp` + `mobs/sprites.json` (`mobs/missing.txt` = MSCW-only monsters maplestory.io doesn't have). Run it again after adding monsters; `mobSpr*` in `mapspawns.js` plays them |
 | `deploy/` | `deploy_test.sh` (test site) and `deploy_main.sh` (live site) |
 | `train/` | scripts for training the `mscw` Tesseract model (without the training data) |
 | `paddle-prep/` | script for preparing the PaddleOCR model |
