@@ -1,0 +1,2 @@
+200 https://meowdb.com/msclassic/api/items/541
+{"id":541,"name":"Sword","type":"Equip","subtype":"One-Handed Sword","description":"","flavorText":null,"colorTags":null,"stats":{"watk":17,"attackSpeed":4,"attackSpeedName":"Fast","slots":7,"price":0},"reqJob":null,"levelReq":0,"iconKey":"1302000","createdAt":"2026-04-09 04:30:39","updatedAt":"2026-04-09 04:30:39","npcSellBack":null,"displayName":"Sword","displaySubtype":"One-Handed Sword"}
