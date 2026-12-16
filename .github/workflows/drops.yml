@@ -1,0 +1,37 @@
+name: Update MeowDB drops
+
+on:
+  schedule:
+    # players vote on MeowDB all day; refresh four times a day
+    - cron: "41 1,7,13,19 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/drops.yml", "scripts/fetch_drops.py"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: drops
+  cancel-in-progress: false
+
+jobs:
+  drops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch confirmed drops
+        run: python3 scripts/fetch_drops.py
+      - name: Commit if changed
+        run: |
+          if [ -n "$(git status --porcelain drops.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+            git add drops.json
+            git commit -m "Update MeowDB drops"
+            git pull --rebase -q || true
+            git push
+          else
+            echo "No drop changes."
+          fi

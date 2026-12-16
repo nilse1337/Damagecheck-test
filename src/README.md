@@ -30,6 +30,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `../admin.html` | admin page (accounts, what is linked to them, scanner reports, flagged notes, blocking). Readable, not built; lives in the repo root. Only Discord ids in the Worker's `ADMIN_IDS` get data |
 | `items.json`, `extra_items.txt` | items (extra format: `name\|sub\|lv\|job\|slots\|spd\|code\|req`, separated by `;`) |
 | `build.py`, `minify.js` | build |
+| `../scripts/fetch_drops.py`, `../.github/workflows/drops.yml` | confirmed monster drops from MeowDB (`/msclassic/api/drops?monsterId=`, kept when voted up) into `drops.json`, 4× a day by a GitHub Action; the monster panel shows them |
 | `deploy/` | `deploy_test.sh` (test site) and `deploy_main.sh` (live site) |
 | `train/` | scripts for training the `mscw` Tesseract model (without the training data) |
 | `paddle-prep/` | script for preparing the PaddleOCR model |
