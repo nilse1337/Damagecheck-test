@@ -1,5 +1,12 @@
-https://meowdb.com/_next/static/chunks/app/msclassic/%5Blocale%5D/item-db/page-78787f57b41042c7.js
-https://meowdb.com/msclassic/api/items?type=Equip
+https://meowdb.com/msclassic/api/items?type=Equip&page=1&limit=500
 https://meowdb.com/msclassic/api/items?type=Equip&page=2&limit=500
-https://meowdb.com/msclassic/api/items?category=Equip&pageSize=500
-https://meowdb.com/msclassic/api/items?page=2
+https://meowdb.com/msclassic/api/items?type=Equip&page=3&limit=500
+https://meowdb.com/msclassic/api/items?type=Equip&page=4&limit=500
+https://meowdb.com/msclassic/api/items?type=Equip&page=5&limit=500
+https://meowdb.com/msclassic/api/items?type=Equip&page=6&limit=500
+https://meowdb.com/msclassic/api/items?type=Equip&page=7&limit=500
+https://meowdb.com/msclassic/api/items?type=Equip&page=8&limit=500
+https://meowdb.com/msclassic/api/items?type=Equip&page=9&limit=500
+https://meowdb.com/msclassic/api/items?type=Equip&page=10&limit=500
+https://meowdb.com/msclassic/api/items?type=Equip&page=11&limit=500
+https://meowdb.com/msclassic/api/items?type=Equip&page=12&limit=500
