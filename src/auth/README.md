@@ -56,6 +56,7 @@ get anything back; the Worker checks this on every call, so the page itself (whi
   (also logs it out, or a device would save its copy again), delete one history snapshot, block from logging in / unblock, delete the account.
 - **Scanner reports**: needs the debug relay Worker (`damagecheck-debug`) to have a D1 binding `DB` → `damagecheck-users`. Each report is then
   listed with the Discord user the browser sent (unverified) and a link to its photos in the debug repo.
+- **Photos**: the 📷 Photos button on a scan or report opens its full photos from the debug repo (same `DEBUG_REPO` + `GH_TOKEN` as below).
 - **Flagged notes**: shows `reports/flagged.txt` and `reports/scans.txt` from the private debug repo. Needs on this Worker: `DEBUG_REPO` (Text)
   = `nilse1337/damagecheck-debug` and `GH_TOKEN` (Secret) = a fine-grained GitHub token for only that repo with **Contents: Read-only**.
 - **Owners and admins**: the ids in `ADMIN_IDS` are owners (can't be changed from the page). An owner can press **⭐ Make this user admin** on an account (they must have logged in once); admins can do everything except manage other admins or touch owners. Listed under **Admins**. **🔨 Ban account** logs them out everywhere and stops them logging in (and takes away admin).

@@ -5,7 +5,7 @@
 //   DB                     D1 database binding (damagecheck-users, tables in schema.sql)
 //   ADMIN_IDS              Discord user id(s) of the owner(s): always admin, and the only ones who can make others admin  (plain variable)
 //   GH_TOKEN, DEBUG_REPO   optional: read-only GitHub token (secret) + "nilse1337/damagecheck-debug" (plain), so the admin page
-//                          can show reports/flagged.txt and scans.txt from the debug repo
+//                          can show reports/flagged.txt and scans.txt and every report's full photos from the debug repo
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
 const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -170,6 +170,24 @@ async function admin(req, url, env, me, out){
   if (p === "reportpic" && req.method === "GET"){
     const r = await db.prepare("SELECT pic FROM reports WHERE id = ?").bind(String(url.searchParams.get("id") || "")).first();
     return out({ok: true, pic: r && r.pic || null});
+  }
+  // a report's full photos from the private debug repo (read only, needs GH_TOKEN + DEBUG_REPO): the list, then one photo at a time
+  if ((p === "reportphotos" || p === "reportphoto") && req.method === "GET"){
+    if (!env.GH_TOKEN || !env.DEBUG_REPO) return out({ok: false, error: "not set up (GH_TOKEN / DEBUG_REPO missing in the login Worker)"}, 400);
+    const id = String(url.searchParams.get("id") || ""), f = String(url.searchParams.get("f") || "");
+    if (!/^[\w\-]+(\/items\/[\w\-]+)?$/.test(id) || id.length > 120) return out({ok: false, error: "bad id"}, 400);
+    const gh = (path, raw) => fetch(`https://api.github.com/repos/${env.DEBUG_REPO}/contents/reports/${id}${path}`, {headers: {"Authorization": `Bearer ${env.GH_TOKEN}`,
+      "Accept": raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28"}});
+    if (p === "reportphotos"){
+      const r = await gh(""); if (r.status === 404) return out({ok: true, photos: []}); if (!r.ok) return out({ok: false, error: "GitHub: " + r.status}, 502);
+      const list = (await r.json()).filter(x => x.type === "file" && /^photo-\d{1,2}\.(png|jpg)$/.test(x.name)).map(x => ({name: x.name, size: x.size}))
+        .sort((a, b) => parseInt(a.name.slice(6)) - parseInt(b.name.slice(6)));
+      return out({ok: true, photos: list});
+    }
+    if (!/^photo-\d{1,2}\.(png|jpg)$/.test(f)) return out({ok: false, error: "bad file"}, 400);
+    const r = await gh("/" + f, true); if (!r.ok) return out({ok: false, error: "GitHub: " + r.status}, r.status === 404 ? 404 : 502);
+    const u8 = new Uint8Array(await r.arrayBuffer()); let bin = ""; for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+    return out({ok: true, pic: `data:image/${f.endsWith(".png") ? "png" : "jpeg"};base64,` + btoa(bin)});
   }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
   if (p === "flagged" && req.method === "GET"){

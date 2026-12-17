@@ -89,6 +89,9 @@ h3{margin:0 0 10px;font-size:16px}
 .scans img.sp{width:132px;max-height:110px;object-fit:contain;border-radius:6px;background:#000;cursor:zoom-in;display:block}
 .scans .noimg{width:132px;height:60px;border-radius:6px;background:var(--panel2);display:grid;place-items:center;font-size:12px;color:var(--muted)}
 .scans .sv{font-size:13px;max-width:460px}
+.gal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:15;display:grid;place-items:center;padding:20px}
+.galbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:min(96vw,1200px);max-height:92vh;overflow:auto;width:max-content}
+.galpics{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}.galpics figure{margin:0}.galpics img{max-width:min(90vw,560px);max-height:70vh;border-radius:8px;background:#000;display:block;cursor:zoom-in}
 .zoomov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;z-index:20;cursor:zoom-out}.zoomov img{max-width:96vw;max-height:94vh;image-rendering:auto}
 textarea{width:min(900px,90vw);height:55vh;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
 a{color:#8ab4ff}
@@ -362,12 +365,12 @@ function scanCard(reports, curName, snaps){
   const by = {}; rows.forEach(r => (by[r.char || ""] = by[r.char || ""] || []).push(r));
   const low = x => String(x || "").toLowerCase(), hist = new Set((snaps || []).map(x => low(x.name)));
   const names = Object.keys(by).sort((a, b) => (low(b) === low(curName)) - (low(a) === low(curName)) || by[b][0].t - by[a][0].t);
-  return `<div class="card wide scans"><h3>Stat window scans (${rows.length})</h3><p class="muted small" style="margin-top:0">Every stat window scan this account sent from the test site, per character. Values are what the user applied (after fixing any misreads). Click a picture to see it big.</p>
+  return `<div class="card wide scans"><h3>Stat window scans (${rows.length})</h3><p class="muted small" style="margin-top:0">Every stat window scan this account sent from the test site, per character. Values are what the user applied (after fixing any misreads). Click a picture to see it big, 📷 Photos opens every photo of the scan.</p>
     ${names.map(n => `<div class="chead"><b>${esc(n || "No name read")}</b>${n && low(n) === low(curName) ? '<span class="tag ok">current character</span>' : n && hist.has(low(n)) ? '<span class="tag">in history</span>' : ""}<span class="muted small">${by[n].length} scan${by[n].length === 1 ? "" : "s"}</span></div>
       <table>${by[n].map(r => `<tr><td>${r.haspic ? `<img class="sp" data-pic="${esc(r.id)}" alt="">` : `<div class="noimg">no picture</div>`}</td>
         <td><div>${esc(when(r.t))}</div><div class="small">${r.auto ? '<span class="tag">auto</span>' : '<span class="tag warn">🐞 sent by user</span>'}</div></td>
         <td class="sv">${scanVals(r) || '<span class="muted">–</span>'}</td>
-        <td><a href="https://github.com/${esc(REPO)}/tree/main/reports/${encodeURI(r.id)}" target="_blank" rel="noopener">full photos</a></td></tr>`).join("")}</table>`).join("")}</div>`;
+        <td><button class="btn" data-photos="${esc(r.id)}">📷 Photos</button></td></tr>`).join("")}</table>`).join("")}</div>`;
 }
 const PICS = {};
 async function loadPics(){
@@ -377,6 +380,28 @@ async function loadPics(){
     if (PICS[id]) im.src = PICS[id]; else im.replaceWith(Object.assign(document.createElement("div"), {className: "noimg", textContent: "no picture"}));
   }
 }
+/* a report's full photos, from the debug repo through the login Worker: one window, photos one under the other, click = full size */
+async function showPhotos(id){
+  const o = document.createElement("div"); o.className = "gal";
+  o.innerHTML = `<div class="galbox"><div class="row" style="margin-bottom:10px"><h3 style="margin:0">Photos</h3><span class="muted small">${esc(id)}</span>
+    <a class="small" href="https://github.com/${esc(REPO)}/tree/main/reports/${encodeURI(id)}" target="_blank" rel="noopener">on GitHub</a><button class="btn" data-galclose style="margin-left:auto">Close</button></div><div class="galpics"><p class="muted">Loading…</p></div></div>`;
+  o.addEventListener("click", e => { if (e.target === o || e.target.closest("[data-galclose]")) o.remove(); });
+  document.body.appendChild(o);
+  const box = o.querySelector(".galpics");
+  try {
+    const j = await api("/admin/reportphotos?id=" + encodeURIComponent(id));
+    if (!j.photos.length){ box.innerHTML = `<p class="muted">No photos in this report.</p>`; return; }
+    box.innerHTML = j.photos.map(f => `<figure><img data-f="${esc(f.name)}" alt=""><figcaption class="muted small">${esc(f.name)} · ${kb(f.size)}</figcaption></figure>`).join("");
+    for (const im of [...box.querySelectorAll("img[data-f]")]){
+      if (!o.isConnected) return;
+      try { const r = await api("/admin/reportphoto?id=" + encodeURIComponent(id) + "&f=" + encodeURIComponent(im.dataset.f)); const src = imgOk(r.pic); if (src){ im.src = src; im.className = "sp"; } }
+      catch (e) { im.replaceWith(Object.assign(document.createElement("p"), {className: "err small", textContent: "Couldn't load: " + e.message})); }
+    }
+  } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-photos]"); if (b) showPhotos(b.dataset.photos); });
+document.addEventListener("click", e => { const im = e.target.closest(".gal img.sp"); if (!im || !im.src) return;
+  const o = document.createElement("div"); o.className = "zoomov"; o.innerHTML = `<img src="${esc(im.src)}" alt="">`; o.onclick = () => o.remove(); document.body.appendChild(o); });
 main.addEventListener("click", e => { const im = e.target.closest("img.sp"); if (!im || !im.src) return;
   const o = document.createElement("div"); o.className = "zoomov"; o.innerHTML = `<img src="${esc(im.src)}" alt="">`; o.onclick = () => o.remove(); document.body.appendChild(o); });
 function repTable(rows, withUser){
@@ -384,7 +409,7 @@ function repTable(rows, withUser){
   return `<table><tr><th>When</th>${withUser ? "<th>Sent by</th>" : ""}<th>Kind</th><th>Item / character</th><th>Reason / note</th><th></th></tr>${rows.map(r => `<tr><td>${esc(when(r.t))}</td>
     ${withUser ? `<td>${r.user ? `<a href="#user=${esc(r.user)}">${esc(r.name || r.user)}</a> <span class="tag warn" title="The Discord id the browser sent with the report, not checked by the server">unverified</span>` : `<span class="muted">${esc(r.name || "not logged in")}</span>`}</td>` : ""}
     <td>${esc(r.kind)}${r.slot ? " · " + esc(r.slot) : ""}${r.auto ? ' <span class="tag">auto</span>' : ""}</td><td>${esc(r.kind === "stats" ? r.char || "" : r.item || "")}</td><td class="note">${r.reason ? `<span class="muted">${esc(r.reason)}</span>\n` : ""}${esc(r.note || "")}</td>
-    <td class="row">${REPO ? `<a href="https://github.com/${esc(REPO)}/tree/main/reports/${encodeURI(r.id)}" target="_blank" rel="noopener">photos</a>` : ""}<button class="btn red" data-a="delrep" data-rep="${esc(r.id)}">Remove</button></td></tr>`).join("")}</table>`;
+    <td class="row"><button class="btn" data-photos="${esc(r.id)}">📷 Photos</button><button class="btn red" data-a="delrep" data-rep="${esc(r.id)}">Remove</button></td></tr>`).join("")}</table>`;
 }
 async function showReports(){
   const j = await api("/admin/reports"); REPO = j.repo || "nilse1337/damagecheck-debug";
