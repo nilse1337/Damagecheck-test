@@ -496,7 +496,7 @@ span.iicon.iemo{width:auto;height:auto;margin:0 2px 0 0;font-size:14px}
 .impsum .btn{margin-left:auto}
 .impgearwrap{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:16px;align-items:start;margin:0 0 12px}
 @media (max-width:700px){.impgearwrap{grid-template-columns:minmax(0,1fr);gap:12px}.impgearwrap .impeq{max-width:330px;width:100%;margin:0 auto}.impgearwrap>div{min-width:0}}
-.impeq{position:relative}.impeq .eqgrid{pointer-events:none}
+.impeq{position:relative}.impeq:not(.pick) .eqgrid{pointer-events:none}.impeq.pick .eqcell.has{cursor:pointer}.impeq.pick .eqcell.has:hover{outline:2px solid var(--accent);outline-offset:-2px}
 .impov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:18px;border-radius:10px;background:rgba(10,14,22,.82);border:2px solid var(--accent);animation:impPulse 1.8s ease-in-out infinite}
 .impov b{display:block;font-size:16px;margin-bottom:6px}.impov .note{font-size:13px}
 .impitems{display:grid;gap:5px;font-size:13px}.impitems div{padding:6px 9px;border-radius:8px;background:var(--panel2);border:1px solid var(--line)}

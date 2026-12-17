@@ -637,7 +637,7 @@ function findTooltip(c){
   while (y1 - y > 80 && frac(x, y1, x1, y1) < 0.45) y1--;
   return {x, y, w: x1 - x + 1, h: y1 - y + 1, n: best.n};
 }
-window.__mfGear = {S: () => S, crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), trimTip: c => trimTip(c), tipBest: c => tipBest(c), eqLearn: () => equipLearn(), eqLearned: () => equipLearned(), encFeat: f => encodeFeat(f), decFeat: s => decodeFeat(s)};
+window.__mfGear = {S: () => S, crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), tipPrint: c => tipPrint(c), tipSame: (a, b) => tipSame(a, b), trimTip: c => trimTip(c), tipBest: c => tipBest(c), eqLearn: () => equipLearn(), eqLearned: () => equipLearned(), encFeat: f => encodeFeat(f), decFeat: s => decodeFeat(s)};
 /* ---------- EQUIPMENT INVENTORY window: find it on the shared screen and name every worn item from its picture.
    Stats are NOT taken from here — only from the tooltip when you hover an item. ---------- */
 // cell (row, column) of each slot in the 5-wide grid; 33 px per cell at the game's own size
@@ -800,6 +800,19 @@ function invNameFor(slot, g){
 }
 /* how different two stat sets are: number of stats that differ by more than 1 (a misread is usually one digit of one stat) */
 function stDiff(a, b){ a = a || {}; b = b || {}; let n = 0; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (Math.abs((+a[k] || 0) - (+b[k] || 0)) > 1) n++; return n; }
+/* the tooltip's own pixels (grey), to see whether the same tooltip shows again */
+function tipPrint(c){ const w = c.width, h = c.height, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, w, h).data, g = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) g[i] = (d[i*4] * 3 + d[i*4+1] * 6 + d[i*4+2]) / 10; return {w, h, g}; }
+// same tooltip = same size and (allowing a 2 px shift of the box) hardly a text pixel differs; another item or other scrolls changes letters
+function tipSame(a, b){
+  if (Math.abs(a.w - b.w) > 3 || Math.abs(a.h - b.h) > 3) return false;
+  const w = Math.min(a.w, b.w) - 3, h = Math.min(a.h, b.h) - 3, LIM = 3;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++){ let n = 0;
+    for (let y = 3; y < h && n <= LIM; y++){ const ra = y * a.w, rb = (y + dy) * b.w + dx;
+      for (let x = 3; x < w; x++){ const p = a.g[ra + x], q = b.g[rb + x]; if ((p > 140 || q > 140) && Math.abs(p - q) > 70) n++; } }
+    if (n <= LIM) return true; }
+  return false;
+}
 function forgetSlot(slot){ for (const m of ["hist", "lock", "picked"]) if (LIVE[m]) delete LIVE[m][slot]; }
 function liveTick(){
   if (!LIVE.video || LIVE.busy || LIVE.video.readyState < 2) return;
@@ -849,10 +862,15 @@ function liveTick(){
     if (sig === LIVE.last){ LIVE.busy = false; return; }
     LIVE.last = sig;
     const tc = trimTip(c);
+    // an item read once is not read again (Niels: no refreshing after the first read) — only a swapped item, whose tooltip looks different, is read again
+    const tp = tipPrint(tc), done = (LIVE.tipDone || []).find(x => S.gear[x.slot] === x.g && !x.g.unsure && tipSame(tp, x.p));
+    if (done){ LIVE.busy = false; const sl = SLOTS.find(s => s[0] === done.slot), m = `✓ ${sl ? sl[1] : done.slot} already read — click it on the left to change it`;
+      if (LIVE.msg !== m){ LIVE.msg = m; if (IMPW.live && IMPW.step === "gear") renderLive(); } return; }
     readTipCanvas(tc, null, r => {
       LIVE.busy = false;
       if (!r.ok) return;
       if (r.slot) (LIVE.tipShot = LIVE.tipShot || {})[r.slot] = tc;   // the tooltip it read, for 🐞 on the test site
+      if (r.slot && S.gear[r.slot]) LIVE.tipDone = (LIVE.tipDone || []).filter(x => x.slot !== r.slot).concat([{slot:r.slot, g:S.gear[r.slot], p:tp}]);
       if (r.slot && S.gear[r.slot]){   // several reads of the same item: keep the stats read most often
         const g = S.gear[r.slot], k = r.slot + "|" + g.sub, now = Date.now();   // not the name: a changing guess must not reset the count
         const h = (LIVE.hist = LIVE.hist || {})[r.slot];
@@ -893,7 +911,7 @@ function liveTick(){
 }
 async function liveStart(mode){
   LIVE.mode = mode || "gear"; LIVE.statOk = 0; LIVE.sreads = [];
-  if (mode === "stat"){ IMPW.live = true; IMPW.step = "stat"; IMPW.slots = {}; IMPW.gearKept = false; }
+  if (mode === "stat"){ IMPW.live = true; IMPW.step = "stat"; IMPW.slots = {}; IMPW.gearKept = false; LIVE.tipDone = []; }
   if (LIVE.stream){ renderLive(); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ alert("Your browser can't share a screen here. Use Chrome or Edge on a computer."); return; }
   try {
@@ -928,7 +946,7 @@ function renderLive(){
 }
 /* update only the stats or only the gear, with the same import window */
 function openUpdate(what){
-  IMPW.only = what; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false;
+  IMPW.only = what; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false; LIVE.tipDone = [];
   if (what === "gear"){ IMPW.live = true; IMPW.step = "gear"; if (LIVE.stream){ impNextGear(); } }
   else { IMPW.step = "stat"; IMPW.noob = null; IMPW.gearStash = null; if (LIVE.stream){ liveStart("stat"); } else IMPW.live = false; }
   $("impModal").classList.add("open"); try { renderLive(); } catch(e){}
@@ -955,7 +973,7 @@ function impNextGear(){
   // a full import starts the equipment from empty: only items hovered now count (old or another character's gear
   // stays out of the window and the totals). Skipping the step puts the old gear back.
   // Back to this step later ("Change" on Equipment, after Continue): the items read in this import stay, to fix or add to
-  if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; }
+  if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; LIVE.tipDone = []; }
   IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive(); }
 /* phones: no screen sharing; take a photo of the game window on your screen with the phone camera, or pick a picture */
 function phoneShot(kind, next){
@@ -2248,8 +2266,8 @@ function renderImp(){
     const head = !got.length && !seen.length && shotFull ? ''   // nothing read yet: the scan block above already says what to do next
       : !got.length
       ? `<div class="impcheck" style="border-color:var(--accent)"><span class="livedot"></span><div><b>${seen.length ? `Found your equipment window — ${seen.length} item${seen.length > 1 ? 's' : ''} recognised` : 'Waiting for your items…'}</b><div class="note">${shotFull ? 'Add a photo or screenshot of each item tooltip (hover the item in game first). Each item shows up here.' : seen.length ? 'Now hover each item in MapleStory so its exact stats (scrolls included) are read.' : 'Hover each item in your EQUIPMENT inventory in MapleStory.'}</div></div></div>`
-      : `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>${got.length} item${got.length > 1 ? 's' : ''} read — please check</b><div class="note">${shotFull ? 'Add more items, or the same item again to fix it.' : 'Hover more items to add them, or the same item again to fix it.'}${LIVE.msg ? '<br>' + esc(LIVE.msg) : ''}</div></div></div>`;
-    set("impGear", `<div class="impgearwrap ${shotFull && !got.length ? 'noeq' : ''}">${shotFull && !got.length ? '' : `<div class="impeq ${seen.length ? 'lit' : ''}">${(() => {
+      : `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>${got.length} item${got.length > 1 ? 's' : ''} read — please check</b><div class="note">${shotFull ? 'Add more items, or the same item again to fix it.' : 'Hover more items to add them. Click an item on the left to change it.'}${LIVE.msg ? '<br>' + esc(LIVE.msg) : ''}</div></div></div>`;
+    set("impGear", `<div class="impgearwrap ${shotFull && !got.length ? 'noeq' : ''}">${shotFull && !got.length ? '' : `<div class="impeq ${seen.length ? 'lit' : ''} ${got.length ? 'pick' : ''}">${(() => {
         // items recognised in the game's EQUIPMENT window light up here with their own pictures; before that: example starter gear
         const sg = {}; seen.forEach(([k, v]) => { const it = ITEMS.find(i => i.name === v.name); sg[k] = {name:v.name, sub:it ? it.sub : 0, st:{}, pic:v.pic}; });
         return got.length ? equipWindow(null, sg) : seen.length ? equipWindow(sg) : equipWindow(IMPW.noob || (IMPW.noob = noobGear())); })()}${!got.length && !seen.length && !shotFull ? `<div class="impov"><div><b>${seen.length ? "✓ Equipment window found — now hover your items" : "👉 Open your EQUIPMENT inventory in MapleStory"}</b><div class="note">Press <kbd>E</kbd> in game, then hover your mouse over your items one by one${usesStars() ? ` (and your ${ammoName().toLowerCase()})` : ''}.<br>Each one is read and shows up here.</div></div></div>` : ''}</div>`}
@@ -2293,6 +2311,10 @@ document.addEventListener("click", ev => {
     if (g){ (LIVE.picked = LIVE.picked || {})[k] = {name: n, sub: g.sub, st: JSON.parse(JSON.stringify(g.st || {}))}; }
     if (LIVE.mode === "choose"){ LIVE.mode = "gear"; LIVE.last = ""; IMPW.choose = null; }   // go on scanning
     save(); renderAll(); renderLive(); return; }
+  const ec = ev.target.closest("#impGear .impeq.pick [data-gsel]");   // click an item in the equipment window = ✎ Edit on that item
+  if (ec){ ev.stopImmediatePropagation(); let k = ec.dataset.gsel; if (ec.classList.contains("blocked")) k = "overall"; if (!S.gear[k]) return;
+    IMPW.edit = IMPW.edit === k ? null : k; S.gearSel = k; S.gearEdit = IMPW.edit; renderLive();
+    if (IMPW.edit){ const f = document.querySelector("#impGear .impform"); if (f) f.scrollIntoView({block:"nearest", behavior:"smooth"}); } return; }
   const ie = ev.target.closest("[data-impedit]");
   if (ie){ const k = ie.dataset.impedit; IMPW.edit = IMPW.edit === k ? null : k; S.gearSel = k; S.gearEdit = IMPW.edit; renderLive(); return; }
   if (IMPW.live && ev.target.closest("#impGear [data-gsave], #impGear [data-gcancel]")){ setTimeout(() => { IMPW.edit = null; renderLive(); }, 0); }
