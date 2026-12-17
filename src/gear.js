@@ -226,10 +226,11 @@ function gearEditForm(slot, g){
   const subs = SLOT_SUBS[slot];
   // every MSCW item for this slot: the ones for your class/gender first, the rest after
   // only items your job can equip: your class (and gender), and for the weapon slot only your job's weapon types
-  const fits = it => usable(it, S.char.cls) && (slot !== "weapon" || weaponOK(it.sub));
+  // gender-locked clothes stay in the list (marked ♀/♂): you may want to look one up or plan for another character
+  const fits = it => (it.job === 0 || (it.job & (JOB_BIT[S.char.cls] || 0))) && (slot !== "weapon" || weaponOK(it.sub));
   const all = ITEMS.filter(it => subs.includes(it.sub) && fits(it)).sort((a,b) => a.lv - b.lv || a.name.localeCompare(b.name));
   const presets = all, others = [];
-  const OPT = (it => { const w = wearCheck(it, S.gear[slot]); return `<option value="${ITEMS.indexOf(it)}">${w.ok ? '' : '✕ '}${esc(it.name)} (Lv ${it.lv}${it.req.some(Boolean) ? ' · ' + it.req.map((r,j) => r ? REQ_LBL[j] + ' ' + r : '').filter(Boolean).join(' ') : ''})</option>`; });
+  const OPT = (it => { const w = wearCheck(it, S.gear[slot]), gx = itemGender(it); return `<option value="${ITEMS.indexOf(it)}">${w.ok ? '' : '✕ '}${gx ? (gx === "f" ? "♀ " : "♂ ") : ''}${esc(it.name)} (Lv ${it.lv}${it.req.some(Boolean) ? ' · ' + it.req.map((r,j) => r ? REQ_LBL[j] + ' ' + r : '').filter(Boolean).join(' ') : ''})</option>`; });
   return `<div class="gform">
     ${subs.length > 1 ? `<select id="gfSub">${subs.filter(s => slot !== "weapon" || weaponOK(s)).map(s => `<option value="${s}" ${s===g.sub?'selected':''}>${SUBTYPES[s]}</option>`).join("")}</select>` : ''}
     <select id="gfPreset"><option value="">Fill from MeowDB item… (${all.length})</option><optgroup label="For your job">${presets.map(OPT).join("")}</optgroup>${others.length ? `<optgroup label="Other class / gender">${others.map(it => OPT(it).replace('">', '">' + (itemGender(it) && itemGender(it) !== (S.gender || detectGender() || "m") ? (itemGender(it) === "f" ? "♀ " : "♂ ") : ""))).join("")}</optgroup>` : ''}</select>
