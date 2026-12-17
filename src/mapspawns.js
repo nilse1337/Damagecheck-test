@@ -78,7 +78,9 @@ function mobPic(e){
 /* ---------- monster animations: idle on a loop, the death animation when you point at (or tap) the monster.
    One sprite sheet (mobs/sprites.webp + .json, built from maplestory.io by scripts/build_mob_sprites.py).
    Every .mobpic with a data-mob that the sheet knows gets a sprite over its picture; a single timer moves
-   the frames of the ones on screen. Without the sheet (or with reduced motion) the still pictures stay. ---------- */
+   the frames of the ones on screen. Without the sheet (or with reduced motion) the still pictures stay.
+   The monster list (#tbody) and the monster picker keep still pictures. Self-contained: damagecheck.it gets
+   this part as its own script. ---------- */
 const MOBSPR = {d:null, vis:new WeakSet(), on:[], n:0};
 function mobSprStart(){
   if (MOBSPR.started) return; MOBSPR.started = true;
@@ -91,10 +93,20 @@ function mobSprStart(){
       MOBSPR.io = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? MOBSPR.vis.add(x.target) : MOBSPR.vis.delete(x.target)));
       MOBSPR.ro = new ResizeObserver(es => es.forEach(x => { if (x.target._spr) x.target._spr.fit = 0; }));
       document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el) mobSprDie(el); });
+      document.addEventListener("click", ev => { const z = ev.target.closest && ev.target.closest("[data-zoompic]"); if (z) setTimeout(() => mobSprZoom(z), 0); }, true);
       setInterval(mobSprTick, 40);
     };
     img.src = "mobs/sprites.webp";
   });
+}
+/* the big picture (click the monster picture in the details): the sprite in place of the still picture */
+function mobSprZoom(z){
+  const mp = z.querySelector(".mobpic[data-mob]"), img = document.querySelector("#picZoom .pzinner > img"), m = mp && MOBSPR.d.m[mp.dataset.mob];
+  if (!img || !m || !m.i) return;
+  const k = Math.max(1, Math.min(4, Math.round(Math.min(innerWidth * .8, innerHeight * .65) / Math.max(m.i[2], m.i[3]) / 2)));
+  const sp = document.createElement("span"); sp.className = "mobpic pzspr"; sp.dataset.mob = mp.dataset.mob; sp.dataset.max = k;
+  sp.title = "Point at it to see it die"; sp.style.width = m.i[2] * k + "px"; sp.style.height = m.i[3] * k + "px";
+  img.replaceWith(sp);
 }
 function mobSprDie(el){ const s = el._spr; if (s && s.m.d && s.mode === "i") { s.mode = "d"; s.t0 = performance.now(); } }
 /* frame of an animation at time t (ms since it started); null when a one-shot animation is over */
@@ -110,8 +122,9 @@ function mobSprTick(){
   for (const el of document.getElementsByClassName("mobpic")){
     let s = el._spr;
     if (!s){
+      if (el._still) continue;
       const m = D.m[el.dataset.mob];
-      if (!m || !m.i) continue;
+      if (!m || !m.i || el.closest("#tbody, .mppic")){ el._still = 1; continue; }
       const sp = document.createElement("i"); sp.className = "mobspr"; sp.style.backgroundImage = `url("${MOBSPR.url}")`;
       el.appendChild(sp); el.classList.add("spr"); el.classList.remove("none");
       s = el._spr = {m, sp, mode:"i", t0:now - Math.random() * 2000, fit:0, k:-1, a:null};

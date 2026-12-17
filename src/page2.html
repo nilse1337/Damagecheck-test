@@ -3239,9 +3239,7 @@ document.addEventListener("click", ev => {
   if (z){ const img = z.querySelector("img"); if (!img || z.querySelector(".mobpic.none")) return;
     const e = BYID.get(S.selectedId), box = document.createElement("div"); box.className = "piczoom"; box.id = "picZoom";
     const nw = img.naturalWidth || img.width || 40, nh = img.naturalHeight || img.height || 40, k = Math.max(1, Math.min(4, Math.round(Math.min(innerWidth * .8, innerHeight * .65) / Math.max(nw, nh) / 2)));
-    const sm = MOBSPR.d && e && MOBSPR.d.m[String(e.id).replace(/^m/, "")], ki = sm && Math.max(1, Math.min(4, Math.round(Math.min(innerWidth * .8, innerHeight * .65) / Math.max(sm.i[2], sm.i[3]) / 2)));
-    const pic = sm ? `<span class="mobpic pzspr" data-mob="${String(e.id).replace(/^m/, "")}" data-max="${ki}" style="width:${sm.i[2] * ki}px;height:${sm.i[3] * ki}px" title="Point at it to see it die"></span>` : `<img src="${img.src}" alt="" style="width:${nw * k}px;height:${nh * k}px">`;
-    box.innerHTML = `<div class="pzinner">${pic}<div class="pzcap">${e ? esc(e.name) : ''}<small>click outside the picture to close</small></div></div>`;
+    box.innerHTML = `<div class="pzinner"><img src="${img.src}" alt="" style="width:${nw * k}px;height:${nh * k}px"><div class="pzcap">${e ? esc(e.name) : ''}<small>click outside the picture to close</small></div></div>`;
     document.body.appendChild(box); requestAnimationFrame(() => box.classList.add("on")); return; }
   const pz = ev.target.closest("#picZoom"); if (pz){ ev.stopPropagation(); if (!ev.target.closest(".pzinner img, .pzinner .mobpic")) pz.remove(); }
 }, true);
