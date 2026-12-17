@@ -3781,7 +3781,11 @@ function impBuffList(job){
   out.push({id:"event", cat:"event", name:"Other event buff", icon:'<span class="itic">🎉</span>', custom:true});
   return out;
 }
-const impBuffAmt = (b, st) => b.id === "meditation" ? {magic:MED_MAGIC(st.med), acc:0} : b.custom ? {magic:st.ev.magic || 0, acc:st.ev.acc || 0} : {magic:b.magic || 0, acc:b.acc || 0};
+const impBuffAmt = (b, st) => b.id === "meditation" ? {magic:MED_MAGIC(st.med), acc:0} : b.custom ? Object.assign({}, st.ev, {magic:st.ev.magic || 0, acc:st.ev.acc || 0}) : {magic:b.magic || 0, acc:b.acc || 0};
+// Other event buff (Niels 14 Dec): a field per stat, the number typed in front of the stat's name; "+" picks another stat
+// from the window's right column
+const EV_STATS = [["attack","Attack"],["wdef","Weapon Def."],["magic","Magic"],["mdef","Magic Def."],["acc","Accuracy"],["evasion","Evasion"],["critRate","Crit. Rate"],["critDamage","Crit. Damage"],["speed","Speed"],["jump","Jump"]];
+const EV_FIELD = {acc:"accuracy"};   // the stat-window field each one comes off (the rest have the same name)
 // what the window showed as buffed ("342 (+25)"): the likeliest buffs that add up to it, fewest first
 function impBuffGuess(list, mb, ab){
   const st = {sel:new Set(), med:20, ev:{magic:0, acc:0}};
@@ -3799,6 +3803,14 @@ function impBuffGuess(list, mb, ab){
   fit(mb, "magic"); fit(ab, "acc");
   return st;
 }
+function evFields(st, mage){
+  if (!st.evKeys) st.evKeys = Object.keys(st.ev).filter(k => st.ev[k] > 0);
+  if (!st.evKeys.length) st.evKeys = [mage ? "magic" : "acc"];
+  const lab = k => (EV_STATS.find(x => x[0] === k) || [, k])[1];
+  return `<div class="impevbox">${st.evKeys.map(k => `<label class="impev"><input type="number" min="0" inputmode="numeric" data-impev="${k}" value="${st.ev[k] || ""}" placeholder="0"><span>${lab(k)}</span><button type="button" class="impevx" data-impevdel="${k}" title="Remove" aria-label="Remove">✕</button></label>`).join("")}
+    <button type="button" class="impevadd" data-impevpick="1" title="Add a stat" aria-label="Add a stat">+</button>
+    ${st.evPick ? `<div class="impevpick">${EV_STATS.filter(([k]) => !st.evKeys.includes(k)).map(([k, l]) => `<button type="button" data-impevaddk="${k}">${l}</button>`).join("")}</div>` : ""}</div>`;
+}
 function renderImpBuffs(){
   const box = $("impBuffs"); if (!box) return;
   const job = ($("impCls") || {}).value || "", list = impBuffList(job);
@@ -3811,13 +3823,13 @@ function renderImpBuffs(){
   if (!st.open){ box.innerHTML = `<button type="button" class="impbufbar" data-impbufopen="1" aria-expanded="false">✨ Buffs active? <small>${nSel ? `${nSel} picked — tap to change` : "tap if a buff or potion was on while you scanned"}</small><i class="impbufchev">▾</i></button>`; return; }
   const cats = [["skill", "Skill buff"], ["potion", "Potion buff"], ["event", "Event buff"]].filter(([c]) => list.some(b => b.cat === c));
   const tab = st.tab || (cats.find(([c]) => list.some(b => b.cat === c && st.sel.has(b.id))) || cats[0])[0];
-  const fx = a => [a.magic ? `+${a.magic} Magic` : "", a.acc ? `+${a.acc} ACC` : ""].filter(Boolean).join(" · ");
+  const fx = a => [a.magic ? `+${a.magic} Magic` : "", a.acc ? `+${a.acc} ACC` : "", ...EV_STATS.filter(([k]) => k !== "magic" && k !== "acc" && a[k] > 0).map(([k, l]) => `+${a[k]} ${l}`)].filter(Boolean).join(" · ");
   const mage = (JOBS[job] || {}).cls === "magician";
-  const tot = list.filter(b => st.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, st); t.magic += a.magic; t.acc += a.acc; return t; }, {magic:0, acc:0});
+  const tot = list.filter(b => st.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, st); for (const k in a) t[k] = (t[k] || 0) + (a[k] || 0); return t; }, {magic:0, acc:0});
   const row = b => { const on = st.sel.has(b.id), a = impBuffAmt(b, st);
     return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
       ${b.id === "meditation" && on ? `<label class="impbufin">Level<input type="number" min="1" max="20" inputmode="numeric" data-impmed value="${st.med}"></label>` : ""}
-      ${b.custom && on ? `${mage ? `<label class="impbufin">+ Magic<input type="number" min="0" inputmode="numeric" data-impev="magic" value="${st.ev.magic || ""}"></label>` : ""}<label class="impbufin">+ ACC<input type="number" min="0" inputmode="numeric" data-impev="acc" value="${st.ev.acc || ""}"></label>` : ""}</div>`; };
+      ${b.custom && on ? evFields(st, mage) : ""}</div>`; };
   box.innerHTML = `<div class="impbufbox"><button type="button" class="impbufbar open" data-impbufclose="1" aria-expanded="true">✨ ${seen ? "Were these buffs active?" : "Buffs active?"}<i class="impbufchev">▴</i></button><div class="impbufhead"><span class="note">${seen ? `The window showed ${fx({magic:mb, acc:ab})} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
     <div class="impbuftabs">${cats.map(([c, l]) => { const n = list.filter(b => b.cat === c && st.sel.has(b.id)).length; return `<button type="button" class="${c === tab ? "on" : ""}" data-impbuftab="${c}">${l}${n ? ` <i>${n}</i>` : ""}</button>`; }).join("")}</div>
     <div class="impbuflist">${list.filter(b => b.cat === tab).map(row).join("")}</div>
@@ -3827,6 +3839,10 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-impbufopen]")){ IMP_BUFFS.open = true; renderImpBuffs(); return; }
   if (e.target.closest("[data-impbufclose]")){ IMP_BUFFS.open = false; renderImpBuffs(); return; }   // only folds it: what's picked stays
   const t = e.target.closest("[data-impbuftab]"); if (t){ IMP_BUFFS.tab = t.dataset.impbuftab; renderImpBuffs(); return; }
+  if (e.target.closest("[data-impevpick]")){ IMP_BUFFS.evPick = !IMP_BUFFS.evPick; renderImpBuffs(); return; }
+  const ak = e.target.closest("[data-impevaddk]"); if (ak){ const k = ak.dataset.impevaddk; if (!IMP_BUFFS.evKeys.includes(k)) IMP_BUFFS.evKeys.push(k); IMP_BUFFS.evPick = false; renderImpBuffs();
+    const inp = document.querySelector(`[data-impev="${k}"]`); if (inp) inp.focus(); return; }
+  const dk = e.target.closest("[data-impevdel]"); if (dk){ const k = dk.dataset.impevdel; IMP_BUFFS.evKeys = IMP_BUFFS.evKeys.filter(x => x !== k); delete IMP_BUFFS.ev[k]; renderImpBuffs(); return; }
   const b = e.target.closest("[data-impbuff]"); if (!b) return; const id = b.dataset.impbuff, sel = IMP_BUFFS.sel;
   if (sel.has(id)) sel.delete(id); else sel.add(id);
   IMP_BUFFS.tab = (impBuffList(IMP_BUFFS.job).find(x => x.id === id) || {}).cat || IMP_BUFFS.tab; renderImpBuffs();
@@ -3835,14 +3851,15 @@ document.addEventListener("change", e => {
   if (e.target.id === "impCls") return renderImpBuffs();
   if (!IMP_BUFFS) return;
   if (e.target.matches("[data-impmed]")){ IMP_BUFFS.med = Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 20)); renderImpBuffs(); }
-  if (e.target.matches("[data-impev]")){ IMP_BUFFS.ev[e.target.dataset.impev] = Math.max(0, parseInt(e.target.value, 10) || 0); renderImpBuffs(); }
+  if (e.target.matches("[data-impev]")){ IMP_BUFFS.ev[e.target.dataset.impev] = Math.max(0, parseInt(e.target.value, 10) || 0); renderImpBuffs(); }   // (fields stay in evKeys even at 0)
 });
 window.__buffs = {set: l => { impLast = l; IMP_BUFFS = null; renderImpBuffs(); }, st: () => IMP_BUFFS, take: (v, j) => (impBuffTake(v, j), v)};   // test hook
 function impBuffTake(v, job){
   if (!IMP_BUFFS || !IMP_BUFFS.sel.size) return;
-  const t = impBuffList(job).filter(b => IMP_BUFFS.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, IMP_BUFFS); t.magic += a.magic; t.acc += a.acc; return t; }, {magic:0, acc:0});
-  if (t.magic && Number.isFinite(v.magic)) v.magic = Math.max(0, v.magic - t.magic);
-  if (t.acc && Number.isFinite(v.accuracy)) v.accuracy = Math.max(0, v.accuracy - t.acc);
+  const t = impBuffList(job).filter(b => IMP_BUFFS.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, IMP_BUFFS); for (const k in a) t[k] = (t[k] || 0) + (a[k] || 0); return t; }, {magic:0, acc:0});
+  for (const [k, n] of Object.entries(t)){ if (!(n > 0)) continue;
+    if (k === "attack"){ ["attackMin", "attackMax"].forEach(f => { if (Number.isFinite(v[f])) v[f] = Math.max(0, v[f] - n); }); continue; }   // an attack buff shifts the whole range
+    const f = EV_FIELD[k] || k; if (Number.isFinite(v[f])) v[f] = Math.max(0, v[f] - n); }
 }
 function applyImpFields(){
   try { impNewCharGear(); } catch(e){}
@@ -4405,7 +4422,11 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .impbufbox .impbufbar.open{margin:-2px -4px 8px;width:calc(100% + 8px)}.impbufbar small{font-weight:400;color:var(--muted)}
 .impbufbox{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;background:var(--panel)}.impbufhead{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.impbufhead b{font-size:15px}
 .impbuftabs{display:flex;gap:6px;margin-bottom:8px}.impbuftabs button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--text);font:600 13px system-ui;cursor:pointer}.impbuftabs button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}.impbuftabs i{font-style:normal;background:var(--good);color:#04220f;border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}
-.impbuflist{display:flex;flex-direction:column;gap:6px}.impbufrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.impbufrow .ittile{flex:1 1 200px}.impbufin{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted)}.impbufin input{width:70px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:var(--bg,#0b1020);color:var(--text);font:600 15px system-ui}.impbufsum{margin-top:8px;font-size:13px;color:var(--muted)}.impbufsum b{color:var(--text)}.linkbtn{background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;padding:0 4px}
+.impbuflist{display:flex;flex-direction:column;gap:6px}
+.impevbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:relative;width:100%}.impev{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 4px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);font-size:13px;font-weight:700}
+.impev input{width:58px;padding:6px 8px;border-radius:7px;border:1px solid var(--line2);background:var(--bg);color:var(--text);font:700 14px var(--mono)}.impevx{border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px}
+.impevadd{width:34px;height:34px;border-radius:10px;border:1px dashed var(--line2);background:none;color:var(--text);font:800 20px/1 system-ui;cursor:pointer}.impevadd:hover{border-style:solid;border-color:var(--accent)}
+.impevpick{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:8px;border:1px solid var(--line2);border-radius:10px;background:var(--panel)}.impevpick button{padding:6px 10px;border-radius:999px;border:1px solid #4b78c2;background:#1d3557;color:#dbe8ff;font:700 12.5px system-ui;cursor:pointer}.impbufrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.impbufrow .ittile{flex:1 1 200px}.impbufin{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted)}.impbufin input{width:70px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:var(--bg,#0b1020);color:var(--text);font:600 15px system-ui}.impbufsum{margin-top:8px;font-size:13px;color:var(--muted)}.impbufsum b{color:var(--text)}.linkbtn{background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;padding:0 4px}
 /* the camera was paused by the phone: a restart button in the middle */
 .gcpause{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
 .gcpause .btn{display:flex;flex-direction:column;gap:4px;padding:16px 22px;font-size:17px}.gcpause small{font-weight:500;opacity:.85}
