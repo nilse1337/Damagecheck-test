@@ -181,8 +181,7 @@ function dropsHtml(e){
   if (e.isCustom || !/^\d+$/.test(id)) return "";
   loadDrops();
   if (DROPS.st === "none") return "";
-  const mob = `https://meowdb.com/msclassic/monsters/${id}`;
-  const head = `<div class="idhead">🎁 Confirmed drops <a href="${mob}" target="_blank" rel="noopener" data-tip="${esc('Drops that players reported on MeowDB and voted up (more 👍 than 👎).<br>Updated a few times a day. Click to see all reports or add one.')}">MeowDB ↗</a></div>`;
+  const head = `<div class="idhead">🎁 Confirmed drops</div>`;
   const L = mobDrops(e);
   if (!L) return `<div class="idrops">${head}<div class="note">Loading drops…</div></div>`;
   if (!L.length) return `<div class="idrops">${head}<div class="note">No confirmed drops on MeowDB yet.</div></div>`;
