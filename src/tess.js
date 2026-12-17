@@ -1268,9 +1268,35 @@ async function statBarRead(c){
     qx.putImageData(id, pad, pad); q.__u = sc; return q; };
   const rd = async (o, wl, psm) => o ? ((await tessText(o, {scale:sc, invert:false, psm:psm || 7, wl})) || "").trim() : "";
   const NUM = "0123456789/,.%";
-  try { txt.hp = await rd(cut(g.r + 0.16 * P, g.b - 0.03 * P, ty, th, true), NUM); } catch(e){}
-  try { txt.mp = await rd(cut(g.b + 0.18 * P, g.b + 0.97 * P, ty, th, true), NUM); } catch(e){}
-  try { txt.exp = await rd(cut(g.b + 1.28 * P, g.b + 2.1 * P, ty, th, true), NUM); } catch(e){}
+  // Tesseract reads this font's "[", "]" and "/" badly (as 1s, or not at all). So the text is cut into its characters
+  // (ink runs) first: "[a/b]" → the outer brackets go, the slash (a narrow top, ink moving left going down) splits it, and
+  // each number is read on its own. EXP "a,bbb[c.dd%]": the last run is "]", the "[" (stem left, its top and bottom
+  // stroke only to the right) splits it
+  const blobs = q => { const w = q.width, h = q.height, d = q.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, w, h).data, ink = (x, y) => d[(y * w + x) * 4] < 128, R = [];
+    for (let x = 0; x < w;){ let on = false; for (let y = 0; y < h; y++) if (ink(x, y)){ on = true; break; } if (!on){ x++; continue; }
+      const a = x; let y0 = h, y1 = -1; for (; x < w; x++){ let any = false; for (let y = 0; y < h; y++) if (ink(x, y)){ any = true; if (y < y0) y0 = y; if (y > y1) y1 = y; } if (!any) break; }
+      const b = x - 1, row = y => { const xs = []; for (let xx = a; xx <= b; xx++) if (ink(xx, y)) xs.push(xx); return xs; };
+      // the ink of the top and bottom rows (a band of 15% of the height)
+      const band = (from, to) => { let xs = []; for (let y = from; y <= to; y++) xs = xs.concat(row(y)); return xs; }, bh = Math.max(1, Math.round((y1 - y0 + 1) * 0.15));
+      R.push({a, b, y0, y1, top:band(y0, y0 + bh - 1), bot:band(y1 - bh + 1, y1)}); }
+    const hs = R.map(r => r.y1 - r.y0 + 1).sort((p, q) => p - q), H = hs[hs.length >> 1] || 1;
+    for (const r of R){ const w = r.b - r.a + 1, mean = xs => xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length), span = xs => xs.length ? Math.max(...xs) - Math.min(...xs) + 1 : 0;
+      r.slash = r.y1 - r.y0 + 1 > H * 0.72 && mean(r.top) - mean(r.bot) > w * 0.3 && span(r.top) < w * 0.6 && span(r.bot) < w * 0.6;
+      // "[": a stem down its left side; top and bottom reach right of it, the middle doesn't
+      { const mid = []; for (let y = Math.round(r.y0 + (r.y1 - r.y0) * 0.35); y <= Math.round(r.y0 + (r.y1 - r.y0) * 0.65); y++) for (let xx = r.a; xx <= r.b; xx++) if (ink(xx, y)) mid.push(xx);
+        r.open = r.y1 - r.y0 + 1 > H * 0.85 && w < H * 0.6 && span(mid) <= Math.max(2, w * 0.6) && mean(mid) < r.a + w * 0.5 && Math.max(...r.top, 0) > Math.max(...mid, 0) + 1 && Math.max(...r.bot, 0) > Math.max(...mid, 0) + 1; } }
+    return R; };
+  const part = (q, a, b) => { if (b < a) return null; const pad = 8, o = document.createElement("canvas"); o.width = b - a + 1 + pad * 2; o.height = q.height; const x = o.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, o.width, o.height); x.drawImage(q, a, 0, b - a + 1, q.height, pad, 0, b - a + 1, q.height); o.__u = q.__u; return o; };
+  const pairRead = async q => { if (!q) return ""; const R = blobs(q); if (R.length < 5) return rd(q, NUM);
+    const s = R.findIndex((r, i) => i > 1 && i < R.length - 2 && r.slash); if (s < 0) return rd(q, NUM);
+    const L = await rd(part(q, R[1].a, R[s - 1].b), "0123456789"), Rt = await rd(part(q, R[s + 1].a, R[R.length - 2].b), "0123456789"); return L + "/" + Rt; };
+  const expRead = async q => { if (!q) return ""; const R = blobs(q); if (R.length < 5) return rd(q, NUM);
+    const o = R.findIndex((r, i) => i > 0 && i < R.length - 2 && r.open); if (o < 0) return rd(q, NUM);
+    const L = await rd(part(q, R[0].a, R[o - 1].b), "0123456789,"), Rt = await rd(part(q, R[o + 1].a, R[R.length - 2].b), "0123456789.%"); return L + "[" + Rt + "]"; };
+  try { txt.hp = await pairRead(cut(g.r + 0.16 * P, g.b - 0.03 * P, ty, th, false)); } catch(e){}
+  try { txt.mp = await pairRead(cut(g.b + 0.18 * P, g.b + 0.97 * P, ty, th, false)); } catch(e){}
+  try { txt.exp = await expRead(cut(g.b + 1.28 * P, g.b + 2.1 * P, ty, th, false)); } catch(e){}
   try { const NWL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", R = [];
     for (const k of [1, 0.75, 1.3]){ const o = cut(g.r - 1.32 * P, g.r - 0.1 * P, Math.max(0, g.top - Math.round(P * 0.03)), th, false);
       const t = o ? ((await tessText(o, {scale:sc * k, invert:false, psm:7, wl:NWL})) || "").replace(/[^A-Za-z0-9]/g, "") : ""; if (t.length >= 2) R.push(t); }
@@ -1281,7 +1307,7 @@ async function statBarRead(c){
   const fix = p => { if (p && p[0] > p[1] && String(p[0]).startsWith("1") && +String(p[0]).slice(1) <= p[1]) p[0] = +String(p[0]).slice(1); return p && p[0] <= p[1] ? p : null; };
   if (fix(hp)){ out.hp = hp[0]; out.maxHp = hp[1]; }
   if (fix(mp)){ out.mp = mp[0]; out.maxMp = mp[1]; }
-  { const m = (txt.exp || "").match(/^\D*(\d{1,3}(?:[,.]\d{3})*|\d+)\s*[\[(1l]?\s*(\d{1,2})(?:[.,]\d+)?\s*%/); if (m){ out.exp = +m[1].replace(/[,.]/g, ""); out.expPct = +m[2]; } }
+  { const m = (txt.exp || "").match(/^(\d{1,3}(?:,\d{3})*|\d+)\[(\d{1,2})[.,]?\d*%?\]$/) || (txt.exp || "").match(/^\D*(\d{1,3}(?:[,.]\d{3})*|\d+)\s*[\[(1l]?\s*(\d{1,2})(?:[.,]\d+)?\s*%/); if (m){ out.exp = +m[1].replace(/[,.]/g, ""); out.expPct = +m[2]; } }
   return {values:out, name:txt.name || "", txt, g};
 }
 /* the bar against the stat window. The bar's font reads less cleanly (its brackets come out as 1s, a "/" gets lost), so it
@@ -1297,7 +1323,7 @@ function statBarMerge(m, res, tv, bar){
   const check = (keys, txt, pat) => { const D = dg(txt); if (!D) return;
     const cand = srcs.filter(o => keys.every(k => o[k] !== undefined)), dist = o => keys.every(k => w[k] === o[k]) ? -1 : near(D, pat(o));
     const cur = keys.every(k => v[k] !== undefined) ? dist(v) : 99; let best = null, bd = cur;
-    for (const o of cand){ const d = dist(o); if (d < bd && d <= 1){ bd = d; best = o; } }
+    for (const o of cand){ const d = dist(o); if (d < bd && d <= 0){ bd = d; best = o; } }   // only a reading that is in the bar exactly
     if (best){ keys.forEach(k => v[k] = best[k]); used.push(...keys); }
     else if (cur === 99 && keys.every(k => w[k] !== undefined)){ keys.forEach(k => v[k] = w[k]); used.push(...keys); } };
   check(["hp", "maxHp"], T.hp, o => String(o.hp) + String(o.maxHp));
