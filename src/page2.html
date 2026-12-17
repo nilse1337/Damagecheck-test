@@ -3391,14 +3391,14 @@ function statRead(src, W, H, mode){
       const nx = n.getContext("2d", {willReadFrequently:true}); nx.imageSmoothingEnabled = true; nx.imageSmoothingQuality = "high"; nx.drawImage(src, 0, 0, n.width, n.height);
       const c2 = statCrop(n, n.width, n.height);
       if (c2){ let r2 = null; try { r2 = StatOCR.read(c2.c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, c2.c.width, c2.c.height)); } catch(e){}
-        if (mode === "shrink" || nv(r2) >= nv(cut.full)) return {res:r2, c:c2.c, sc:cut.sc}; }
+        if (mode === "shrink" || nv(r2) >= nv(cut.full)) return {res:r2, c:c2.c, sc:cut.sc, src, W, H}; }
     }
     if (cut){ c = cut.c; sc = cut.sc; try { res = StatOCR.read(c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, c.width, c.height)); } catch(err){ res = null; }
       if (nv(cut.full) > nv(res)) res = cut.full, c = null; }   // the cut-out read worse: use the whole picture
     if (!c){ c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d", {willReadFrequently:true}).drawImage(src, 0, 0); }
     if (!res){ try { res = StatOCR.read(c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, c.width, c.height)); } catch(err){ res = {values:{}, found:{pink:0,green:0,blue:0}}; } }
     try { if (res && statSoft(c)) res.soft = true; } catch(e){}
-    return {res, c, sc};
+    return {res, c, sc, src, W, H};   // src: the whole picture, for the status bar at the bottom (statDoubleCheck)
 }
 /* a soft (smoothly upscaled) capture: the game runs at a low resolution and the screen stretches it with blur, e.g. 2560×1600.
    Crisp pixel art has flat runs (neighbour difference 0) and hard edges; a blurred stretch has lots of tiny steps instead.
@@ -3600,16 +3600,20 @@ document.addEventListener("click", async e => {
 function statDoubleCheck(got, dj){
   if (!got || !got.res || TESS.state !== "ready") return;
   const st = $("impStatus"); if (st) st.insertAdjacentHTML("beforeend", ' <span class="note" id="impDbl">· double-checking…</span>');
-  tessStat(got.c, got.res).then(tv => {
+  // Tesseract over the stat window, then the game's status bar at the bottom of the same picture (name, HP, MP, EXP again)
+  tessStat(got.c, got.res).then(async tv => {
     if (!tv || !$("impModal").classList.contains("open")) return;
+    let bar = null; try { if (got.src && got.W) bar = await statBarRead(statBarCut(got.src, got.W, got.H)); } catch(e){}
+    if (window.__scanDebug && bar) try { window.__scanDebug.bar = {values:bar.values, name:bar.name, txt:bar.txt}; } catch(e){}
     const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#impGrid");
     if (typing) return;   // you're already fixing values yourself
-    const m = mergeStat(got.res, tv);
+    const m = statBarMerge(mergeStat(got.res, tv), got.res, tv, bar);
     let dj2 = dj || undefined;   // the job as Tesseract read it, if it fits your level
     if (tv.job && JOBS[tv.job]){ const J = JOBS[tv.job], lv = m.values.level || S.level; if (!(J.third && lv < 70) && !(J.sub && !J.third && lv < 30)) dj2 = {job:tv.job, conf:0.95}; }
     statShow(m, got.c, got.sc, dj2);
     const nv = IMP_FIELDS.filter(([k]) => m.values[k] !== undefined).length;   // only when something was actually read
     const s2 = $("impStatus"); if (s2 && nv) s2.insertAdjacentHTML("beforeend", ' <span class="ok">· double-checked ✓</span>');
+    if (s2 && nv && m.bar && m.bar.txt && (m.bar.txt.hp || m.bar.name)) s2.insertAdjacentHTML("beforeend", ' <span class="ok">· bottom bar ✓</span>');
     try { scanDebugBtn(); } catch(x){}   // statShow rewrote the status line: put the 🐞 back
   }).catch(() => { const d = $("impDbl"); if (d) d.remove(); });
 }

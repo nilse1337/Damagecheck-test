@@ -531,17 +531,9 @@ async function tessStat(c, res){
           const src = [out, third, fourth].find(o => o[q] === +best[0]); soft[q] = src; } }
     }
   }
-  // glyph matching (glyph.js) as a third opinion where the pixel reader and Tesseract disagree: when it sees what Tesseract
-  // saw, those two outvote the pixel read (mergeStat). Off: window.__glyphOff = 1
-  const glyph = {};
-  if (typeof GLYPH !== "undefined" && window.__glyphOff !== 1) for (const [k, r] of Object.entries(res.cells)){
-    if (k === "name" || k === "job") continue; const keys = CELL_KEYS[k] || [k];
-    if (keys.every(q => pv[q] === out[q])) continue;
-    try { const g = {}; statCellVals(k, GLYPH.read(cut(r), k).text, g); for (const q of keys) if (g[q] !== undefined && g[q] === out[q] && g[q] !== pv[q]) glyph[q] = out; } catch(e){}
-  }
   let name = (txt.name || "").replace(/[^A-Za-z0-9]/g, "");
   try { if (res.cells.name) name = nameCaseFix(c, res.cells.name, name, res.nameL); } catch(e){}
-  return {values:out, third, soft, glyph, name, job:jobFromText(txt.job), txt};
+  return {values:out, third, soft, name, job:jobFromText(txt.job), txt};
 }
 /* Tesseract (mscw) reads a small letter at the start of a name as a capital or drops it ("xEris" → "IEris", "KEris",
    "Eris"). The letters' own heights tell: a glyph that starts well below the capitals' top is a small letter (a c e m
@@ -589,7 +581,6 @@ function mergeStat(res, tv){
     const take = src => { v[k] = src[k]; if (src[k+"Base"] !== undefined){ v[k+"Base"] = src[k+"Base"]; v[k+"Bonus"] = src[k+"Bonus"]; } };
     if (okA && okB && a[k] === b[k]) continue;
     if (res.soft && tv.soft && tv.soft[k] && ok(k, tv.soft[k][k], tv.soft[k])){ take(tv.soft[k]); continue; }   // soft capture: what most reads agree on
-    if (tv.glyph && tv.glyph[k] && okB){ take(b); continue; }   // Tesseract and the glyph matcher agree against the pixel read
     if (okA) continue;                                   // otherwise the pixel read, if it passes the checks
     if (["str","dex","int","luk"].includes(k) && a[k] !== undefined && b[k+"Base"] === undefined && c3[k+"Base"] === undefined) continue;   // no (base+bonus) to back Tesseract up
     if (okB) take(b); else if (okC) take(c3);
@@ -1226,3 +1217,99 @@ async function photoStat(c, opt){
 }
 window.__tessStat = {read:(...a) => tessStat(...a), merge:(...a) => mergeStat(...a)};   // test hook: the PC double-check (Tesseract over the stat window) and its merge
 window.__tess = {corners: c => { const L = photoCells(c), H = statHomography(L); if (!H) return {why:L.hWhy}; const r = statCorners(L, H, window.__cornR || 50); const off = {}; const want = {tl:[0,0], tr:[736,0], bl:[0,556], br:[736,556], dtr:[736,(74-16)*CLK[1]]}; for (const k in r.C) if (r.C[k]){ const b = H.map(...want[k]); off[k] = +Math.hypot(r.C[k][0]-b[0], r.C[k][1]-b[1]).toFixed(1); } const ln = {}; for (const k in r.lines) ln[k] = {found:r.lines[k].found, res:+r.lines[k].res.toFixed(2)}; return {off, ln, unit:36 * L.tpl.ky, bad:L.badLines, pts:L.__allPts, C:r.C}; }, region: c => tipRegion(c), tipq: c => { const b = tipBox(c); const q = tipQuality(c, b); return Object.assign({b, cor:q.ln ? tipCorners(c, q.ln) : null}, q); }, straight: (c, C, k) => tipStraight(c, C, k), sphoto: (c, k) => tipStraightPhoto(c, k), win: c => photoWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state, inkRed: (c, a, b, x, y) => inkRed(c, a, b, x, y)};
+/* ---------- the status bar at the bottom of the game (PC scans): "LV. 53 | Spearman / xEris | HP[2360/2360] MP[929/929]
+   EXP 105,570[12.67%]". It shows the name, HP, MP and EXP again in another font, so it double-checks the stat window.
+   Found by its HP (red) and MP (blue) gauges: the MP gauge's left end minus the HP gauge's left end (P) sets the scale,
+   everything else sits at a fixed place from there ---------- */
+function statBarCut(src, W, H){   // the bottom quarter of the whole picture, kept for the double-check
+  try { const y0 = Math.floor(H * 0.75), c = document.createElement("canvas"); c.width = W; c.height = H - y0;
+    c.getContext("2d", {willReadFrequently:true}).drawImage(src, 0, y0, W, H - y0, 0, 0, W, H - y0); return c; } catch(e){ return null; }
+}
+function statBarFind(c){
+  const W = c.width, H = c.height, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, H).data;
+  const red = i => d[i] > 150 && d[i + 1] < 80 && d[i + 2] < 80 && d[i] - d[i + 1] > 110;
+  const blue = i => d[i + 2] > 150 && d[i] < 90 && d[i + 1] > 70 && d[i + 2] - d[i] > 100;
+  const runs = (y, f) => { const o = []; let a = -1; for (let x = 0; x <= W; x++){ const on = x < W && f((y * W + x) * 4); if (on && a < 0) a = x; if (!on && a >= 0){ o.push([a, x - 1]); a = -1; } } return o; };
+  let best = null;
+  for (let y = 0; y < H; y++){
+    const R = runs(y, red).filter(r => r[1] - r[0] >= W * 0.01), B = runs(y, blue).filter(r => r[1] - r[0] >= W * 0.01);
+    for (const r of R) for (const b of B){ const P = b[0] - r[0];
+      if (P < W * 0.03 || P > W * 0.25 || r[1] > b[0]) continue;   // the MP gauge starts right after the HP gauge
+      if (!best || (best.r === r[0] && best.b === b[0] ? false : b[1] - b[0] + r[1] - r[0] > best.len)) best = {y, r:r[0], b:b[0], P, len:b[1] - b[0] + r[1] - r[0]}; } }
+  if (!best) return null;
+  // the gauge's height: rows above and below that still have red at its left end
+  let t = best.y, u = best.y; const at = (x, y) => (y * W + x) * 4, x2 = best.r + 2;
+  while (t > 0 && red(at(x2, t - 1))) t--; while (u < H - 1 && red(at(x2, u + 1))) u++;
+  return Object.assign(best, {top:t, bot:u, gh:u - t + 1});
+}
+async function statBarRead(c){
+  if (!c || TESS.state !== "ready") return null;
+  const g = statBarFind(c); if (!g || g.gh < 4) return null;
+  // sizes from P (the gauge's red can fade at its edges, its height is less sure): the text line sits right above the gauges
+  const P = g.P, th = Math.max(6, Math.round(P * 0.16)), ty = Math.max(0, g.top - Math.round(P * 0.025) - th);
+  const sc = Math.max(1, Math.min(6, 40 / (P * 0.09))), out = {}, txt = {};
+  // cut out, blown up smoothly, light text on the dark bar → black on white (Otsu); rows that are ink almost all the way
+  // across (the gauge's frame) are wiped, and the square brackets (thin, taller than the digits) become gaps
+  const cut = (x0, x1, y0, h, brackets) => { x0 = Math.max(0, Math.round(x0)); x1 = Math.min(c.width - 1, Math.round(x1)); h = Math.min(h, c.height - y0); const w0 = x1 - x0 + 1; if (w0 < 6 || h < 4) return null;
+    const w = Math.round(w0 * sc), hh = Math.round(h * sc), o = document.createElement("canvas"); o.width = w; o.height = hh; const x = o.getContext("2d", {willReadFrequently:true});
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(c, x0, y0, w0, h, 0, 0, w, hh);
+    const id = x.getImageData(0, 0, w, hh), d = id.data, L = new Uint8Array(w * hh), hist = new Array(256).fill(0);
+    for (let p = 0; p < w * hh; p++){ const l = Math.round(0.3 * d[p * 4] + 0.59 * d[p * 4 + 1] + 0.11 * d[p * 4 + 2]); L[p] = l; hist[l]++; }
+    let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t]; let sB = 0, wB = 0, bv = 0, T = 128;
+    for (let t = 0; t < 256; t++){ wB += hist[t]; if (!wB) continue; const wF = w * hh - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > bv){ bv = v; T = t; } }
+    const m = new Uint8Array(w * hh); for (let p = 0; p < w * hh; p++) m[p] = L[p] > T ? 1 : 0;
+    for (let y = 0; y < hh; y++){ let n = 0; for (let xx = 0; xx < w; xx++) n += m[y * w + xx]; if (n > w * 0.5) for (let xx = 0; xx < w; xx++) m[y * w + xx] = 0; }
+    if (brackets){ const runs = []; for (let xx = 0; xx < w;){ let on = 0; for (let y = 0; y < hh; y++) on |= m[y * w + xx]; if (!on){ xx++; continue; } const a = xx; let y0 = hh, y1 = -1;
+        for (; xx < w; xx++){ let any = false; for (let y = 0; y < hh; y++) if (m[y * w + xx]){ any = true; if (y < y0) y0 = y; if (y > y1) y1 = y; } if (!any) break; } runs.push([a, xx - 1, y0, y1]); }
+      const hs = runs.map(r => r[3] - r[2] + 1).sort((p, q) => p - q), med = hs[hs.length >> 1] || 0;
+      for (const [a, b, y0, y1] of runs) if (y1 - y0 + 1 > med * 1.12 && b - a + 1 < med * 0.45) for (let y = 0; y < hh; y++) for (let xx = a; xx <= b; xx++) m[y * w + xx] = 0; }
+    const pad = Math.round(6 * sc), q = document.createElement("canvas"); q.width = w + pad * 2; q.height = hh + pad * 2; const qx = q.getContext("2d"); qx.fillStyle = "#fff"; qx.fillRect(0, 0, q.width, q.height);
+    for (let p = 0; p < w * hh; p++){ const v = m[p] ? 0 : 255; d[p * 4] = d[p * 4 + 1] = d[p * 4 + 2] = v; d[p * 4 + 3] = 255; }
+    qx.putImageData(id, pad, pad); q.__u = sc; return q; };
+  const rd = async (o, wl, psm) => o ? ((await tessText(o, {scale:sc, invert:false, psm:psm || 7, wl})) || "").trim() : "";
+  const NUM = "0123456789/,.%";
+  try { txt.hp = await rd(cut(g.r + 0.16 * P, g.b - 0.03 * P, ty, th, true), NUM); } catch(e){}
+  try { txt.mp = await rd(cut(g.b + 0.18 * P, g.b + 0.97 * P, ty, th, true), NUM); } catch(e){}
+  try { txt.exp = await rd(cut(g.b + 1.28 * P, g.b + 2.1 * P, ty, th, true), NUM); } catch(e){}
+  try { const NWL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", R = [];
+    for (const k of [1, 0.75, 1.3]){ const o = cut(g.r - 1.32 * P, g.r - 0.1 * P, Math.max(0, g.top - Math.round(P * 0.03)), th, false);
+      const t = o ? ((await tessText(o, {scale:sc * k, invert:false, psm:7, wl:NWL})) || "").replace(/[^A-Za-z0-9]/g, "") : ""; if (t.length >= 2) R.push(t); }
+    txt.nameReads = R; if (R.length) txt.name = typeof nameMedoid === "function" ? nameMedoid(R) : R[0]; } catch(e){}
+  const pair = t => { const m = (t || "").replace(/[,.]/g, "").match(/(\d{1,6})\s*\/\s*(\d{1,6})/); return m ? [+m[1], +m[2]] : null; };
+  const hp = pair(txt.hp), mp = pair(txt.mp);
+  // the "[" in front can come out as a 1 ("12360/2360"): a current value bigger than the max loses that 1
+  const fix = p => { if (p && p[0] > p[1] && String(p[0]).startsWith("1") && +String(p[0]).slice(1) <= p[1]) p[0] = +String(p[0]).slice(1); return p && p[0] <= p[1] ? p : null; };
+  if (fix(hp)){ out.hp = hp[0]; out.maxHp = hp[1]; }
+  if (fix(mp)){ out.mp = mp[0]; out.maxMp = mp[1]; }
+  { const m = (txt.exp || "").match(/^\D*(\d{1,3}(?:[,.]\d{3})*|\d+)\s*[\[(1l]?\s*(\d{1,2})(?:[.,]\d+)?\s*%/); if (m){ out.exp = +m[1].replace(/[,.]/g, ""); out.expPct = +m[2]; } }
+  return {values:out, name:txt.name || "", txt, g};
+}
+/* the bar against the stat window. The bar's font reads less cleanly (its brackets come out as 1s, a "/" gets lost), so it
+   mostly checks: each reading the stat window had (merged, pixel reader, Tesseract) is looked for in the bar's digits, and
+   the one the bar shows wins ("2360/2360" in "123602360"). Where the stat window has nothing, a clean bar read fills it in.
+   The name: the stat window's reading closest to the bar's name reads wins */
+function statBarMerge(m, res, tv, bar){
+  if (!bar || !m) return m; const v = Object.assign({}, m.values), w = bar.values || {}, used = [], T = bar.txt || {};
+  const srcs = [m.values, (res && res.values) || {}, (tv && tv.values) || {}], dg = t => (t || "").replace(/\D/g, "");
+  // how far a reading is from the closest stretch of the bar's digits (edits; 0 = it's in there as it is)
+  const near = (D, p) => { let prev = new Array(D.length + 1).fill(0); for (let i = 1; i <= p.length; i++){ const cur = [i];
+      for (let j = 1; j <= D.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (p[i - 1] === D[j - 1] ? 0 : 1)); prev = cur; } return Math.min(...prev); };
+  const check = (keys, txt, pat) => { const D = dg(txt); if (!D) return;
+    const cand = srcs.filter(o => keys.every(k => o[k] !== undefined)), dist = o => keys.every(k => w[k] === o[k]) ? -1 : near(D, pat(o));
+    const cur = keys.every(k => v[k] !== undefined) ? dist(v) : 99; let best = null, bd = cur;
+    for (const o of cand){ const d = dist(o); if (d < bd && d <= 1){ bd = d; best = o; } }
+    if (best){ keys.forEach(k => v[k] = best[k]); used.push(...keys); }
+    else if (cur === 99 && keys.every(k => w[k] !== undefined)){ keys.forEach(k => v[k] = w[k]); used.push(...keys); } };
+  check(["hp", "maxHp"], T.hp, o => String(o.hp) + String(o.maxHp));
+  check(["mp", "maxMp"], T.mp, o => String(o.mp) + String(o.maxMp));
+  check(["exp", "expPct"], T.exp, o => String(o.exp));
+  if (v.hp > v.maxHp) v.hp = v.maxHp; if (v.mp > v.maxMp) v.mp = v.maxMp;
+  let name = m.name; const R = (T.nameReads || []).filter(Boolean);
+  if (R.length){ const cand = [...new Set([m.name, res && res.name, tv && tv.name].filter(x => x && x.length >= 2))];
+    const cost = x => R.reduce((s, r) => s + editDist(x, r), 0) / R.length;
+    const best = cand.sort((p, q) => cost(p) - cost(q))[0];
+    if (best && best !== name && cost(best) < cost(name || "") && cost(best) <= 1.5){ name = best; used.push("name"); }
+    else if (!name && bar.name){ name = bar.name; used.push("name"); } }
+  return Object.assign({}, m, {values:v, name, bar:{values:w, name:bar.name, txt:T, used}});
+}
+window.__statBar = {find: c => statBarFind(c), read: c => statBarRead(c), cut: statBarCut, merge: statBarMerge};
