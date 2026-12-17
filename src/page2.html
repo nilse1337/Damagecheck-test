@@ -3490,7 +3490,7 @@ function scanDebugData(D){
   document.querySelectorAll("#impGrid [data-imp]").forEach(el => form[el.dataset.imp] = el.value);
   const nm = $("impName"), jb = $("impCls");
   const data = {when:new Date().toISOString(), source:D.source, session:D.session || scanSession(), discord:typeof dbgUser === "function" ? dbgUser() : undefined, ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
-    form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader, video:D.video, capSize:D.capSize, soft:D.soft, crop:D.crop,
+    form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader, bar:D.bar, video:D.video, capSize:D.capSize, soft:D.soft, crop:D.crop,
     photos:D.photos.map((p, i) => ({file:`scan-photo-${i + 1}.jpg`, size:[p.pic.width, p.pic.height], values:p.values, name:p.name, job:p.job, txt:p.txt, careful:p.careful || undefined,
       // every cut-out read: which field, how, what came out, and its picture's name in cells.json (the first two per field)
       reads:(p.log || []).map((e, j) => ({cell:e.cell || "", psm:e.psm, text:e.text, png:e.png && (p.log || []).slice(0, j).filter(x => x.cell === e.cell).length < 2 ? `p${i + 1}_${e.cell || "x"}_${j}.png` : undefined}))}))};
@@ -3603,11 +3603,13 @@ function statDoubleCheck(got, dj){
   // Tesseract over the stat window, then the game's status bar at the bottom of the same picture (name, HP, MP, EXP again)
   tessStat(got.c, got.res).then(async tv => {
     if (!tv || !$("impModal").classList.contains("open")) return;
-    let bar = null; try { if (got.src && got.W) bar = await statBarRead(statBarCut(got.src, got.W, got.H)); } catch(e){}
-    if (window.__scanDebug && bar) try { window.__scanDebug.bar = {values:bar.values, name:bar.name, txt:bar.txt}; } catch(e){}
+    let bar = null, barC = null; try { if (got.src && got.W){ barC = statBarCut(got.src, got.W, got.H); bar = await statBarRead(barC); } } catch(e){}
     const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#impGrid");
     if (typing) return;   // you're already fixing values yourself
     const m = statBarMerge(mergeStat(got.res, tv), got.res, tv, bar);
+    // the debug report (test site): what the bar said, and one picture of how it was read
+    const D = window.__scanDebug; if (D && bar && !D.bar) try { D.bar = {values:bar.values, name:bar.name, txt:bar.txt, used:m.bar ? m.bar.used : []};
+      const pic = statBarPic(barC, bar); if (pic && D.photos && !D.photos.some(p => p.bar)) D.photos.push({pic, values:bar.values, name:bar.name, bar:true}); } catch(e){}
     let dj2 = dj || undefined;   // the job as Tesseract read it, if it fits your level
     if (tv.job && JOBS[tv.job]){ const J = JOBS[tv.job], lv = m.values.level || S.level; if (!(J.third && lv < 70) && !(J.sub && !J.third && lv < 30)) dj2 = {job:tv.job, conf:0.95}; }
     statShow(m, got.c, got.sc, dj2);

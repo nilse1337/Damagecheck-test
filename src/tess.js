@@ -1308,7 +1308,8 @@ async function statBarRead(c){
   if (fix(hp)){ out.hp = hp[0]; out.maxHp = hp[1]; }
   if (fix(mp)){ out.mp = mp[0]; out.maxMp = mp[1]; }
   { const m = (txt.exp || "").match(/^(\d{1,3}(?:,\d{3})*|\d+)\[(\d{1,2})[.,]?\d*%?\]$/) || (txt.exp || "").match(/^\D*(\d{1,3}(?:[,.]\d{3})*|\d+)\s*[\[(1l]?\s*(\d{1,2})(?:[.,]\d+)?\s*%/); if (m){ out.exp = +m[1].replace(/[,.]/g, ""); out.expPct = +m[2]; } }
-  return {values:out, name:txt.name || "", txt, g};
+  const boxes = {name:[g.r - 1.32 * P, g.r - 0.1 * P, Math.max(0, g.top - Math.round(P * 0.03)), th], hp:[g.r + 0.16 * P, g.b - 0.03 * P, ty, th], mp:[g.b + 0.18 * P, g.b + 0.97 * P, ty, th], exp:[g.b + 1.28 * P, g.b + 2.1 * P, ty, th]};
+  return {values:out, name:txt.name || "", txt, g, boxes};
 }
 /* the bar against the stat window. The bar's font reads less cleanly (its brackets come out as 1s, a "/" gets lost), so it
    mostly checks: each reading the stat window had (merged, pixel reader, Tesseract) is looked for in the bar's digits, and
@@ -1338,4 +1339,21 @@ function statBarMerge(m, res, tv, bar){
     else if (!name && bar.name){ name = bar.name; used.push("name"); } }
   return Object.assign({}, m, {values:v, name, bar:{values:w, name:bar.name, txt:T, used}});
 }
-window.__statBar = {find: c => statBarFind(c), read: c => statBarRead(c), cut: statBarCut, merge: statBarMerge};
+/* one picture of the bar read, for the debug report: the bar blown up with a box round each piece that was read, and under
+   it what came out of each (name, HP, MP, EXP) */
+function statBarPic(c, bar){
+  if (!c || !bar || !bar.g) return null; const g = bar.g, P = g.P;
+  const x0 = Math.max(0, Math.round(g.r - 1.6 * P)), x1 = Math.min(c.width, Math.round(g.b + 2.25 * P)), y0 = Math.max(0, Math.round(g.top - 0.32 * P)), y1 = Math.min(c.height, Math.round(g.bot + 0.12 * P));
+  if (x1 - x0 < 10 || y1 - y0 < 4) return null;
+  const S = Math.max(1, Math.min(4, 1600 / (x1 - x0))), W = Math.round((x1 - x0) * S), Hb = Math.round((y1 - y0) * S), fs = Math.max(16, Math.round(W / 60)), o = document.createElement("canvas");
+  o.width = W; o.height = Hb + fs * 3.4; const x = o.getContext("2d"); x.fillStyle = "#141822"; x.fillRect(0, 0, o.width, o.height);
+  x.imageSmoothingEnabled = false; x.drawImage(c, x0, y0, x1 - x0, y1 - y0, 0, 0, W, Hb);
+  const col = {name:"#ffd700", hp:"#ff6e6e", mp:"#6eb4ff", exp:"#8ce678"}, v = bar.values || {}, T = bar.txt || {};
+  const said = {name:bar.name || "–", hp:v.hp !== undefined ? v.hp + "/" + v.maxHp : "– (" + (T.hp || "") + ")", mp:v.mp !== undefined ? v.mp + "/" + v.maxMp : "– (" + (T.mp || "") + ")", exp:v.exp !== undefined ? v.exp + " (" + v.expPct + "%)" : "– (" + (T.exp || "") + ")"};
+  x.lineWidth = Math.max(2, S); x.font = `bold ${fs}px sans-serif`;
+  ["name", "hp", "mp", "exp"].forEach((k, i) => { const b = (bar.boxes || {})[k]; x.strokeStyle = col[k];
+    if (b) x.strokeRect((b[0] - x0) * S, (b[2] - y0) * S, (b[1] - b[0]) * S, b[3] * S);
+    const tx = 12 + i * (W - 12) / 4; x.fillStyle = col[k]; x.fillText(k === "name" ? "NAME" : k.toUpperCase(), tx, Hb + fs * 1.3); x.fillStyle = "#fff"; x.fillText(String(said[k]).slice(0, 24), tx, Hb + fs * 2.7); });
+  return o;
+}
+window.__statBar = {pic: (c, b) => statBarPic(c, b), find: c => statBarFind(c), read: c => statBarRead(c), cut: statBarCut, merge: statBarMerge};
