@@ -531,9 +531,17 @@ async function tessStat(c, res){
           const src = [out, third, fourth].find(o => o[q] === +best[0]); soft[q] = src; } }
     }
   }
+  // glyph matching (glyph.js) as a third opinion where the pixel reader and Tesseract disagree: when it sees what Tesseract
+  // saw, those two outvote the pixel read (mergeStat). Off: window.__glyphOff = 1
+  const glyph = {};
+  if (typeof GLYPH !== "undefined" && window.__glyphOff !== 1) for (const [k, r] of Object.entries(res.cells)){
+    if (k === "name" || k === "job") continue; const keys = CELL_KEYS[k] || [k];
+    if (keys.every(q => pv[q] === out[q])) continue;
+    try { const g = {}; statCellVals(k, GLYPH.read(cut(r), k).text, g); for (const q of keys) if (g[q] !== undefined && g[q] === out[q] && g[q] !== pv[q]) glyph[q] = out; } catch(e){}
+  }
   let name = (txt.name || "").replace(/[^A-Za-z0-9]/g, "");
   try { if (res.cells.name) name = nameCaseFix(c, res.cells.name, name, res.nameL); } catch(e){}
-  return {values:out, third, soft, name, job:jobFromText(txt.job), txt};
+  return {values:out, third, soft, glyph, name, job:jobFromText(txt.job), txt};
 }
 /* Tesseract (mscw) reads a small letter at the start of a name as a capital or drops it ("xEris" → "IEris", "KEris",
    "Eris"). The letters' own heights tell: a glyph that starts well below the capitals' top is a small letter (a c e m
@@ -581,6 +589,7 @@ function mergeStat(res, tv){
     const take = src => { v[k] = src[k]; if (src[k+"Base"] !== undefined){ v[k+"Base"] = src[k+"Base"]; v[k+"Bonus"] = src[k+"Bonus"]; } };
     if (okA && okB && a[k] === b[k]) continue;
     if (res.soft && tv.soft && tv.soft[k] && ok(k, tv.soft[k][k], tv.soft[k])){ take(tv.soft[k]); continue; }   // soft capture: what most reads agree on
+    if (tv.glyph && tv.glyph[k] && okB){ take(b); continue; }   // Tesseract and the glyph matcher agree against the pixel read
     if (okA) continue;                                   // otherwise the pixel read, if it passes the checks
     if (["str","dex","int","luk"].includes(k) && a[k] !== undefined && b[k+"Base"] === undefined && c3[k+"Base"] === undefined) continue;   // no (base+bonus) to back Tesseract up
     if (okB) take(b); else if (okC) take(c3);
@@ -1168,6 +1177,20 @@ async function photoStat(c, opt){
             const n0 = reads.filter(r => Object.keys(r.o).length && dg(r) === d0).length;
             if (!Object.keys(r0.o).length || (n[dg(best)] >= 2 && n[dg(best)] > n0)) pick = best; }
         }
+        // glyph matching (glyph.js) as one more vote: it compares every character with pictures of the game's own digits, so it
+        // goes wrong in other places than Tesseract. It never decides alone: its value wins only together with another read
+        // that saw the same, and only when that pair outvotes the reads behind the current pick. Off: window.__glyph = 0
+        if (typeof GLYPH !== "undefined" && window.__glyphOff !== 1){ try {
+          const gr = GLYPH.read(cut(b, k), k), go = {}; statCellVals(k, gr.text, go); txt.glyph = txt.glyph || {}; txt.glyph[k] = gr.text;
+          const sig = o => (CELL_KEYS[k] || [k]).map(q => o[q]).join(",") + (four ? "|" + o[k + "Base"] + "+" + o[k + "Bonus"] : "");
+          const gs = sig(go), ps = sig(pick.o);
+          if (Object.keys(go).length && gs !== ps && !/undefined/.test(gs.split("|")[0])){
+            const same = reads.filter(r => sig(r.o) === gs), forPick = reads.filter(r => sig(r.o) === ps).length;
+            // STR…LUK: a glyph read whose total is base + bonus beats a pick that doesn't add up
+            if (four && !okFour(pick.o) && okFour(go)) pick = {t:gr.text, o:go};
+            else if (same.length && same.length + 1 > forPick) pick = same[0];
+          }
+        } catch(e){} }
         // HP/MP: a read with more now than max ("1099/1016") loses to another read of the cell that fits ("1099/1816"),
         // if that one doesn't lose digits off the current value (most agreeing reads first)
         if (k === "hp" || k === "mp"){ const mk = k === "hp" ? "maxHp" : "maxMp", cur = pick.o[k], mx = pick.o[mk];
