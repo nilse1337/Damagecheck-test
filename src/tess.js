@@ -476,6 +476,14 @@ function jobFromText(t){   // "MAGICIAN / WIZARD-FIRE/POISON" → fpwizard
   for (const [w, k] of Object.entries(cl)) if (lines.every(ln => simil(norm(ln), w) >= 0.75)) return k;
   return null;
 }
+/* a buffed ATTACK (Rage, an attack potion) shows red in the stat window: most of the text's ink in that cell is red */
+function inkRed(c, x0, y0, x1, y1){
+  x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); const w = Math.min(c.width, Math.round(x1)) - x0, h = Math.min(c.height, Math.round(y1)) - y0; if (w < 4 || h < 4) return false;
+  const d = c.getContext("2d", {willReadFrequently:true}).getImageData(x0, y0, w, h).data; let ink = 0, red = 0;
+  for (let i = 0; i < d.length; i += 4){ const r = d[i], g = d[i + 1], b = d[i + 2];
+    if (r >= 110 && r - g >= 50 && r - b >= 40){ red++; ink++; } else if (r * 0.3 + g * 0.59 + b * 0.11 < 110) ink++; }
+  return ink >= 15 && red / ink >= 0.4;
+}
 async function tessStat(c, res){
   if (TESS.state !== "ready" || !res || !res.cells) return null;
   const out = {}, txt = {};
@@ -499,6 +507,7 @@ async function tessStat(c, res){
     } catch(e){}
   }
   for (const [k, t] of Object.entries(txt)) if (k !== "name" && k !== "job") statCellVals(k, t, out);
+  try { const a = res.cells.attack; if (a && inkRed(c, a.x0, a.y0, a.x1 + 1, a.y1 + 1)) out.attackRed = true; } catch(e){}
   // soft capture: the name read at a few sizes, with and without the trim; the read closest to all the others wins
   if (res.soft && res.cells.name && typeof nameMedoid === "function"){ const R = [], r = res.cells.name, NWL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     for (const [f, tr] of [[1,1],[0.7,1],[1.35,1],[1,0],[0.7,0],[1.35,0]]){
@@ -576,6 +585,7 @@ function mergeStat(res, tv){
     if (["str","dex","int","luk"].includes(k) && a[k] !== undefined && b[k+"Base"] === undefined && c3[k+"Base"] === undefined) continue;   // no (base+bonus) to back Tesseract up
     if (okB) take(b); else if (okC) take(c3);
   }
+  if (b.attackRed) v.attackRed = true;   // (a flag, not a number: the loop above skips it)
   if (v.attackMin !== undefined && v.attackMax !== undefined && v.attackMin > v.attackMax){ if (ok("attackMin", b.attackMin, b) && ok("attackMax", b.attackMax, b)){ v.attackMin = b.attackMin; v.attackMax = b.attackMax; } }
   // the pixel reader splits a wide "m" into "rn" ("Liam" → "Liarn"): Tesseract's "m" wins there
   const rnM = res.name && tv.name && res.name !== tv.name && res.name.replace(/rn/g, "m") === tv.name.replace(/rn/g, "m");
@@ -1187,7 +1197,9 @@ async function photoStat(c, opt){
   for (const [k, z] of [["speed", 140], ["jump", 123], ["critRate", 100], ["critDamage", 400]]){ const v = out[k]; if (v > z && v % 10 === 5 && Math.floor(v / 10) <= z) out[k] = Math.floor(v / 10); }
   const rng = {level:[1,200], magic:[0,2000], wdef:[0,3000], mdef:[0,3000], accuracy:[0,999], evasion:[0,999], critRate:[0,100], critDamage:[100,400], speed:[100,140], jump:[100,123]};
   for (const [k, [a, z]] of Object.entries(rng)) if (out[k] !== undefined && (out[k] < a || out[k] > z)) delete out[k];
+  // a red ATTACK (weapon attack buff): the ink right of the ATTACK label
+  try { const b = cells.attack; if (b && !opt.only){ const lw = Math.max(b.x1 - b.x0, Math.round(L.pitch * 2.45)); if (inkRed(c, b.x1 + lw * 0.08, b.y0, b.x1 + lw * 2.2, b.y1 + 1)) out.attackRed = true; } } catch(e){}
   return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:statWinCut(L, c), ang:L.ang};
 }
 window.__tessStat = {read:(...a) => tessStat(...a), merge:(...a) => mergeStat(...a)};   // test hook: the PC double-check (Tesseract over the stat window) and its merge
-window.__tess = {corners: c => { const L = photoCells(c), H = statHomography(L); if (!H) return {why:L.hWhy}; const r = statCorners(L, H, window.__cornR || 50); const off = {}; const want = {tl:[0,0], tr:[736,0], bl:[0,556], br:[736,556], dtr:[736,(74-16)*CLK[1]]}; for (const k in r.C) if (r.C[k]){ const b = H.map(...want[k]); off[k] = +Math.hypot(r.C[k][0]-b[0], r.C[k][1]-b[1]).toFixed(1); } const ln = {}; for (const k in r.lines) ln[k] = {found:r.lines[k].found, res:+r.lines[k].res.toFixed(2)}; return {off, ln, unit:36 * L.tpl.ky, bad:L.badLines, pts:L.__allPts, C:r.C}; }, region: c => tipRegion(c), tipq: c => { const b = tipBox(c); const q = tipQuality(c, b); return Object.assign({b, cor:q.ln ? tipCorners(c, q.ln) : null}, q); }, straight: (c, C, k) => tipStraight(c, C, k), sphoto: (c, k) => tipStraightPhoto(c, k), win: c => photoWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state};
+window.__tess = {corners: c => { const L = photoCells(c), H = statHomography(L); if (!H) return {why:L.hWhy}; const r = statCorners(L, H, window.__cornR || 50); const off = {}; const want = {tl:[0,0], tr:[736,0], bl:[0,556], br:[736,556], dtr:[736,(74-16)*CLK[1]]}; for (const k in r.C) if (r.C[k]){ const b = H.map(...want[k]); off[k] = +Math.hypot(r.C[k][0]-b[0], r.C[k][1]-b[1]).toFixed(1); } const ln = {}; for (const k in r.lines) ln[k] = {found:r.lines[k].found, res:+r.lines[k].res.toFixed(2)}; return {off, ln, unit:36 * L.tpl.ky, bad:L.badLines, pts:L.__allPts, C:r.C}; }, region: c => tipRegion(c), tipq: c => { const b = tipBox(c); const q = tipQuality(c, b); return Object.assign({b, cor:q.ln ? tipCorners(c, q.ln) : null}, q); }, straight: (c, C, k) => tipStraight(c, C, k), sphoto: (c, k) => tipStraightPhoto(c, k), win: c => photoWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state, inkRed: (c, a, b, x, y) => inkRed(c, a, b, x, y)};

@@ -3766,29 +3766,42 @@ function impNewCharGear(){
 /* buffs and potions that were on while the window was scanned: they change MAGIC and ACCURACY in the window (a buff shows
    as "342 (+25)"). Picked here, they're taken off again, so the saved stats are your own — the buffs themselves are switched
    on under More stats & buffs. Only what the job can get; a buff the scan saw ("+25" on a mage) is picked already */
-let IMP_BUFFS = null;   // {sel:Set of ids, med:Meditation level, ev:{magic, acc}, tab, open}
+let IMP_BUFFS = null;   // {sel:Set of ids, lv:{skill id: level}, ask:{skill id: level unknown}, ev:{magic, acc}, tab, open}
 // Meditation (F/P and I/L wizard, MeowDB): +5 Magic at level 1, one more per level, +25 at level 20
 const MED_MAGIC = lv => lv >= 20 ? 25 : lv + 4;
 function impBuffList(job){
   const j = JOBS[job] || {}, cls = j.cls || "", tg = j.tags || [], mage = cls === "magician", out = [];
   const fpil = tg.includes("F/P") || tg.includes("I/L") || tg.includes("F/P Mage") || tg.includes("I/L Mage"), il = tg.includes("I/L") || tg.includes("I/L Mage");
   // skills: the job's own, and Bless from a cleric in your party
-  if (fpil) out.push({id:"meditation", cat:"skill", name:"Meditation", icon:itIcon(il ? 2201001 : 2101001, "🧘", "skill"), magic:25});
+  // party skills of other jobs count too (MeowDB): Meditation (F/P, I/L wizard) for every magician, Rage (fighter) for the
+  // physical jobs, Haste (assassin, bandit) for everyone; Iron Will is the spearman's own
+  if (mage) out.push({id:"meditation", cat:"skill", name:fpil ? "Meditation" : "Meditation (party)", icon:itIcon(il ? 2201001 : 2101001, "🧘", "skill"), magic:25, lv:20});
+  if (!mage) out.push({id:"rage", cat:"skill", name:job === "fighter" ? "Rage" : "Rage (party)", icon:itIcon(1101006, "😤", "skill"), lv:30});
+  if (job === "spearman") out.push({id:"ironwill", cat:"skill", name:"Iron Will", icon:itIcon(1301006, "🛡", "skill"), lv:30});
+  out.push({id:"haste", cat:"skill", name:cls === "thief" && j.sub ? "Haste" : "Haste (party)", icon:itIcon(4101004, "💨", "skill"), lv:20});
   const OWN = {nimble:["thief"], focus:["bowman"], precise:["warrior"], mastery:["warrior", "bowman", "thief"]};
   BUFFS.filter(([k]) => k !== "glove" && (k === "bless" || (OWN[k] && OWN[k].includes(cls)))).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", name:n + (k === "bless" ? " (party)" : ""), icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
   // potions: magic for a magician, accuracy for the others; "(event)" ones under event
-  POTIONS.filter(p => mage ? p[3].matk : p[2] === "acc").forEach(p => out.push({id:"pot_" + p[0], cat:/\(event\)/.test(p[1]) ? "event" : "potion", name:p[1].replace(/ \(event\)/, ""), icon:itIcon(POT_ICON[p[0]], POT_EMO[p[0]] || "🧪", "item"), magic:mage ? p[3].matk || 0 : 0, acc:mage ? 0 : p[3].acc || 0}));
+  // (W.ATK ones for the others too: they turn the ATTACK red like Rage, but leave W.Def alone)
+  POTIONS.filter(p => mage ? p[3].matk : p[2] === "acc" || p[3].watk).forEach(p => out.push({id:"pot_" + p[0], cat:/\(event\)/.test(p[1]) ? "event" : "potion", name:p[1].replace(/ \(event\)/, ""), icon:itIcon(POT_ICON[p[0]], POT_EMO[p[0]] || "🧪", "item"), magic:mage ? p[3].matk || 0 : 0, acc:mage ? 0 : p[3].acc || 0, watk:mage ? 0 : p[3].watk || 0}));
   out.push({id:"event", cat:"event", name:"Other event buff", icon:'<span class="itic">🎉</span>', custom:true});
   return out;
 }
-const impBuffAmt = (b, st) => b.id === "meditation" ? {magic:MED_MAGIC(st.med), acc:0} : b.custom ? Object.assign({}, st.ev, {magic:st.ev.magic || 0, acc:st.ev.acc || 0}) : {magic:b.magic || 0, acc:b.acc || 0};
+// skills with a level (MeowDB): Rage lv L +L+9 W.ATK and -L+9 W.Def (lv 30: 40); Haste lv L +L+9 Speed (lv 20: 30), +L/2 Jump
+// (at least 1); Iron Will lv L +L+19 W.Def (lv 30: 50)
+const BUFF_FX = {meditation: l => ({magic:MED_MAGIC(l)}), rage: l => { const n = l >= 30 ? 40 : l + 9; return {watk:n, wdef:-n}; },
+  haste: l => ({speed:l >= 20 ? 30 : l + 9, jump:Math.max(1, l >> 1)}), ironwill: l => ({wdef:l >= 30 ? 50 : l + 19})};
+const buffLv = (st, b) => Math.max(1, Math.min(b.lv, (st.lv && st.lv[b.id]) || b.lv));
+const impBuffAmt = (b, st) => Object.assign({magic:0, acc:0}, BUFF_FX[b.id] ? BUFF_FX[b.id](buffLv(st, b)) : b.custom ? st.ev : {magic:b.magic || 0, acc:b.acc || 0, watk:b.watk || 0});
+// the level of a skill that gives exactly this much of a stat (highest level first)
+const lvFor = (b, k, n) => { for (let l = b.lv; l >= 1; l--) if (BUFF_FX[b.id](l)[k] === n) return l; return 0; };
 // Other event buff (Niels 14 Dec): a field per stat, the number typed in front of the stat's name; "+" picks another stat
 // from the window's right column
 const EV_STATS = [["attack","Attack"],["wdef","Weapon Def."],["magic","Magic"],["mdef","Magic Def."],["acc","Accuracy"],["evasion","Evasion"],["critRate","Crit. Rate"],["critDamage","Crit. Damage"],["speed","Speed"],["jump","Jump"]];
 const EV_FIELD = {acc:"accuracy"};   // the stat-window field each one comes off (the rest have the same name)
 // what the window showed as buffed ("342 (+25)"): the likeliest buffs that add up to it, fewest first
-function impBuffGuess(list, mb, ab){
-  const st = {sel:new Set(), med:20, ev:{magic:0, acc:0}};
+function impBuffGuess(list, mb, ab, x){
+  const st = {sel:new Set(), lv:{}, ask:{}, ev:{magic:0, acc:0}}; x = x || {};
   const fit = (want, key) => { if (!(want > 0)) return;
     const its = list.filter(b => !b.custom && b.id !== "meditation" && b[key] > 0), med = key === "magic" && list.some(b => b.id === "meditation");
     const tries = [];
@@ -3797,10 +3810,18 @@ function impBuffGuess(list, mb, ab){
     if (med) its.forEach(b => { for (let lv = 20; lv >= 1; lv--) if (b[key] + MED_MAGIC(lv) === want) tries.push({ids:["meditation", b.id], med:lv}); });
     its.forEach((b, i) => its.slice(i + 1).forEach(c => { if (b.cat !== c.cat && b[key] + c[key] === want) tries.push({ids:[b.id, c.id]}); }));
     const t = tries[0];
-    if (t){ t.ids.forEach(id => st.sel.add(id)); if (t.med) st.med = t.med; }
+    if (t){ t.ids.forEach(id => st.sel.add(id)); if (t.med) st.lv.meditation = t.med; }
     else { st.sel.add("event"); st.ev[key] = want; }   // nothing known adds up: an event buff of that size, to be checked
   };
   fit(mb, "magic"); fit(ab, "acc");
+  const sk = id => list.find(b => b.id === id);
+  // W.Def lower ("274 (-40)"): Rage, and its level follows from how much (Niels 17 Dec: ask the level, or work it out)
+  const rage = sk("rage"), iw = sk("ironwill"), ha = sk("haste");
+  if (x.wb < 0 && rage){ const l = lvFor(rage, "wdef", x.wb); if (l){ st.sel.add("rage"); st.lv.rage = l; } else { st.sel.add("event"); st.ev.wdef = x.wb; } }
+  else if (x.wb > 0 && iw){ const l = lvFor(iw, "wdef", x.wb); if (l){ st.sel.add("ironwill"); st.lv.ironwill = l; } }
+  // a red ATTACK and no W.Def read: most likely Rage too (the W.Def bracket got lost) — which level is asked
+  else if (x.red && rage){ st.sel.add("rage"); const l = x.rageN ? lvFor(rage, "watk", x.rageN) : 0; if (l) st.lv.rage = l; else st.ask.rage = true; }
+  if (x.spb > 0 && ha){ const l = lvFor(ha, "speed", x.spb); if (l){ st.sel.add("haste"); st.lv.haste = l; } }
   return st;
 }
 function evFields(st, mage){
@@ -3814,8 +3835,9 @@ function evFields(st, mage){
 function renderImpBuffs(){
   const box = $("impBuffs"); if (!box) return;
   const job = ($("impCls") || {}).value || "", list = impBuffList(job);
-  const mb = impLast && impLast.magicBuff || 0, ab = impLast && impLast.accuracyBuff || 0, seen = mb > 0 || ab > 0;
-  if (IMP_BUFFS === null || IMP_BUFFS.job !== job){ const g = impBuffGuess(list, mb, ab); IMP_BUFFS = Object.assign(g, {job, tab:null, open:IMP_BUFFS ? IMP_BUFFS.open : seen}); }
+  const mb = impLast && impLast.magicBuff || 0, ab = impLast && impLast.accuracyBuff || 0, wb = impLast && impLast.wdefBuff || 0, spb = impLast && impLast.speedBuff || 0,
+    red = !!(impLast && impLast.attackRed) && (JOBS[job] || {}).cls !== "magician", seen = mb > 0 || ab > 0 || wb !== 0 || spb > 0 || red;
+  if (IMP_BUFFS === null || IMP_BUFFS.job !== job){ const g = impBuffGuess(list, mb, ab, {wb, spb, red, rageN:red && wb === 0 ? rageFromGear(impLast, job) : 0}); IMP_BUFFS = Object.assign(g, {job, tab:null, open:IMP_BUFFS ? IMP_BUFFS.open : seen}); }
   const st = IMP_BUFFS;
   // nothing buffed in the window: only a small bar, in case the scan missed one
   // closed: a real button (Niels: it didn't look like one), with what's picked; open: the same bar on top closes it again
@@ -3823,17 +3845,18 @@ function renderImpBuffs(){
   if (!st.open){ box.innerHTML = `<button type="button" class="impbufbar" data-impbufopen="1" aria-expanded="false">✨ Buffs active? <small>${nSel ? `${nSel} picked — tap to change` : "tap if a buff or potion was on while you scanned"}</small><i class="impbufchev">▾</i></button>`; return; }
   const cats = [["skill", "Skill buff"], ["potion", "Potion buff"], ["event", "Event buff"]].filter(([c]) => list.some(b => b.cat === c));
   const tab = st.tab || (cats.find(([c]) => list.some(b => b.cat === c && st.sel.has(b.id))) || cats[0])[0];
-  const fx = a => [a.magic ? `+${a.magic} Magic` : "", a.acc ? `+${a.acc} ACC` : "", ...EV_STATS.filter(([k]) => k !== "magic" && k !== "acc" && a[k] > 0).map(([k, l]) => `+${a[k]} ${l}`)].filter(Boolean).join(" · ");
+  const FXL = [["magic","Magic"],["acc","ACC"],["watk","W.ATK"],["attack","Attack"],["wdef","W.Def"],["mdef","M.Def"],["evasion","Evasion"],["critRate","Crit %"],["critDamage","Crit dmg"],["speed","Speed"],["jump","Jump"]];
+  const fx = a => FXL.filter(([k]) => a[k]).map(([k, l]) => `${a[k] > 0 ? "+" : "−"}${Math.abs(a[k])} ${l}`).join(" · ");
   const mage = (JOBS[job] || {}).cls === "magician";
-  const tot = list.filter(b => st.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, st); for (const k in a) t[k] = (t[k] || 0) + (a[k] || 0); return t; }, {magic:0, acc:0});
+  const tot = list.filter(b => st.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, st); for (const k in a) t[k] = (t[k] || 0) + (a[k] || 0); return t; }, {magic:0, acc:0}), anyTot = Object.values(tot).some(n => n);
   const row = b => { const on = st.sel.has(b.id), a = impBuffAmt(b, st);
     return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
-      ${b.id === "meditation" && on ? `<label class="impbufin">Level<input type="number" min="1" max="20" inputmode="numeric" data-impmed value="${st.med}"></label>` : ""}
+      ${b.lv && on ? `<label class="impbufin ${st.ask && st.ask[b.id] ? "ask" : ""}">${st.ask && st.ask[b.id] ? "Which level?" : "Level"}<input type="number" min="1" max="${b.lv}" inputmode="numeric" data-implv="${b.id}" value="${buffLv(st, b)}"></label>` : ""}
       ${b.custom && on ? evFields(st, mage) : ""}</div>`; };
-  box.innerHTML = `<div class="impbufbox"><button type="button" class="impbufbar open" data-impbufclose="1" aria-expanded="true">✨ ${seen ? "Were these buffs active?" : "Buffs active?"}<i class="impbufchev">▴</i></button><div class="impbufhead"><span class="note">${seen ? `The window showed ${fx({magic:mb, acc:ab})} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
+  box.innerHTML = `<div class="impbufbox"><button type="button" class="impbufbar open" data-impbufclose="1" aria-expanded="true">✨ ${seen ? "Were these buffs active?" : "Buffs active?"}<i class="impbufchev">▴</i></button><div class="impbufhead"><span class="note">${seen ? `The window showed ${[fx({magic:mb, acc:ab, wdef:wb, speed:spb}), red ? "a red ATTACK (a weapon attack buff)" : ""].filter(Boolean).join(" and ")} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
     <div class="impbuftabs">${cats.map(([c, l]) => { const n = list.filter(b => b.cat === c && st.sel.has(b.id)).length; return `<button type="button" class="${c === tab ? "on" : ""}" data-impbuftab="${c}">${l}${n ? ` <i>${n}</i>` : ""}</button>`; }).join("")}</div>
     <div class="impbuflist">${list.filter(b => b.cat === tab).map(row).join("")}</div>
-    <div class="impbufsum">${tot.magic || tot.acc ? `Taken off your stats: <b>${fx(tot)}</b>` : "No buffs picked — the stats stay as scanned."}</div></div>`;
+    <div class="impbufsum">${anyTot ? `Taken off your stats: <b>${fx(tot)}</b>` : "No buffs picked — the stats stay as scanned."}</div></div>`;
 }
 document.addEventListener("click", e => {
   if (e.target.closest("[data-impbufopen]")){ IMP_BUFFS.open = true; renderImpBuffs(); return; }
@@ -3850,16 +3873,36 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => {
   if (e.target.id === "impCls") return renderImpBuffs();
   if (!IMP_BUFFS) return;
-  if (e.target.matches("[data-impmed]")){ IMP_BUFFS.med = Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 20)); renderImpBuffs(); }
+  if (e.target.matches("[data-implv]")){ const id = e.target.dataset.implv, b = impBuffList(IMP_BUFFS.job).find(x => x.id === id), mx = b ? b.lv : 30;
+    IMP_BUFFS.lv[id] = Math.max(1, Math.min(mx, parseInt(e.target.value, 10) || mx)); delete IMP_BUFFS.ask[id]; renderImpBuffs(); }
   if (e.target.matches("[data-impev]")){ IMP_BUFFS.ev[e.target.dataset.impev] = Math.max(0, parseInt(e.target.value, 10) || 0); renderImpBuffs(); }   // (fields stay in evKeys even at 0)
 });
 window.__buffs = {set: l => { impLast = l; IMP_BUFFS = null; renderImpBuffs(); }, st: () => IMP_BUFFS, take: (v, j) => (impBuffTake(v, j), v)};   // test hook
 function impBuffTake(v, job){
   if (!IMP_BUFFS || !IMP_BUFFS.sel.size) return;
   const t = impBuffList(job).filter(b => IMP_BUFFS.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, IMP_BUFFS); for (const k in a) t[k] = (t[k] || 0) + (a[k] || 0); return t; }, {magic:0, acc:0});
-  for (const [k, n] of Object.entries(t)){ if (!(n > 0)) continue;
-    if (k === "attack"){ ["attackMin", "attackMax"].forEach(f => { if (Number.isFinite(v[f])) v[f] = Math.max(0, v[f] - n); }); continue; }   // an attack buff shifts the whole range
+  for (const [k, n] of Object.entries(t)){ if (!n) continue;
+    if (k === "watk"){ impAtkScale(v, job, n); continue; }
+    if (k === "attack"){ if (n < 0) continue; ["attackMin", "attackMax"].forEach(f => { if (Number.isFinite(v[f])) v[f] = Math.max(0, v[f] - n); }); continue; }   // an attack buff shifts the whole range
     const f = EV_FIELD[k] || k; if (Number.isFinite(v[f])) v[f] = Math.max(0, v[f] - n); }
+}
+/* a W.ATK buff (Rage, attack potions) widens the ATTACK range: both ends grow with your total W.ATK, so they shrink by
+   (W - n) / W. W follows from the range and your stats (the weapon you hold, or the average weapon of the job) */
+function atkWatk(v, job){
+  const j = JOBS[job] || {}, ws = j.weapons || [9], g = S.gear && S.gear.weapon && ws.includes(S.gear.weapon.sub) ? [S.gear.weapon.sub] : ws;
+  const st = {str:v.str || 0, dex:v.dex || 0, int:v.int || 0, luk:v.luk || 0};
+  const Ws = g.map(sub => { const wm = WEAPON_MODEL(sub), P = st[wm.P] || 0, Q = wm.Q.reduce((s, k) => s + (st[k] || 0), 0); return v.attackMax / (1 + (P * wm.W + Q) / 100); });
+  return Ws.reduce((a, b) => a + b, 0) / Ws.length;
+}
+function impAtkScale(v, job, n){
+  if (!(v.attackMax > 0)) return; const W = atkWatk(v, job); if (!(W > n + 1)) return;
+  const f = (W - n) / W; v.attackMax = Math.round(v.attackMax * f); if (v.attackMin > 0) v.attackMin = Math.round(v.attackMin * f);
+}
+// red ATTACK, W.Def bracket not read, gear already known (updating stats): the extra W.ATK = what the range says minus the gear's
+function rageFromGear(v, job){
+  try { if (!v || !(v.attackMax > 0) || !S.gear || !S.gear.weapon) return 0;
+    const gw = Object.values(S.gear).reduce((s, g) => s + (g && g.st && g.st.watk || 0), 0) + (typeof usesStars === "function" && usesStars() && S[ammoKey()] ? curStar()[1] : 0);
+    const n = Math.round(atkWatk(v, job) - gw); return n >= 10 && n <= 40 ? n : 0; } catch(e){ return 0; }
 }
 function applyImpFields(){
   try { impNewCharGear(); } catch(e){}
@@ -4426,7 +4469,7 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .impevbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:relative;width:100%}.impev{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 4px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);font-size:13px;font-weight:700}
 .impev input{width:58px;padding:6px 8px;border-radius:7px;border:1px solid var(--line2);background:var(--bg);color:var(--text);font:700 14px var(--mono)}.impevx{border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px}
 .impevadd{width:34px;height:34px;border-radius:10px;border:1px dashed var(--line2);background:none;color:var(--text);font:800 20px/1 system-ui;cursor:pointer}.impevadd:hover{border-style:solid;border-color:var(--accent)}
-.impevpick{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:8px;border:1px solid var(--line2);border-radius:10px;background:var(--panel)}.impevpick button{padding:6px 10px;border-radius:999px;border:1px solid #4b78c2;background:#1d3557;color:#dbe8ff;font:700 12.5px system-ui;cursor:pointer}.impbufrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.impbufrow .ittile{flex:1 1 200px}.impbufin{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted)}.impbufin input{width:70px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:var(--bg,#0b1020);color:var(--text);font:600 15px system-ui}.impbufsum{margin-top:8px;font-size:13px;color:var(--muted)}.impbufsum b{color:var(--text)}.linkbtn{background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;padding:0 4px}
+.impevpick{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:8px;border:1px solid var(--line2);border-radius:10px;background:var(--panel)}.impevpick button{padding:6px 10px;border-radius:999px;border:1px solid #4b78c2;background:#1d3557;color:#dbe8ff;font:700 12.5px system-ui;cursor:pointer}.impbufrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.impbufrow .ittile{flex:1 1 200px}.impbufin{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted)}.impbufin.ask{color:var(--accent);font-weight:700}.impbufin.ask input{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}.impbufin input{width:70px;padding:8px;border-radius:8px;border:1px solid var(--line2);background:var(--bg,#0b1020);color:var(--text);font:600 15px system-ui}.impbufsum{margin-top:8px;font-size:13px;color:var(--muted)}.impbufsum b{color:var(--text)}.linkbtn{background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;padding:0 4px}
 /* the camera was paused by the phone: a restart button in the middle */
 .gcpause{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
 .gcpause .btn{display:flex;flex-direction:column;gap:4px;padding:16px 22px;font-size:17px}.gcpause small{font-weight:500;opacity:.85}

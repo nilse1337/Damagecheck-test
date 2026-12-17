@@ -1485,7 +1485,9 @@ function statCam(kind){
       if (k === "job"){ if (!out.job) out.job = top.val.job; continue; }
       for (const [q, x] of Object.entries(top.val)) if (out.values[q] === undefined){ out.values[q] = x; out.unsureKeys.push(q); } }
     // a buff the window showed ("342 (+25)"): the check step offers to take it off
-    { const mb = pics.map(q => q.pv.values.magicBuff).filter(x => x > 0); if (mb.length) out.values.magicBuff = mb.sort((a, b) => mb.filter(x => x === b).length - mb.filter(x => x === a).length)[0]; }
+    // (also W.Def "(-40)" from Rage, Speed "(+30)" from Haste, and a red ATTACK when most photos saw it)
+    for (const bk of ["magicBuff", "accuracyBuff", "wdefBuff", "speedBuff"]){ const mb = pics.map(q => q.pv.values[bk]).filter(x => x && Number.isFinite(x) && (bk === "wdefBuff" || x > 0)); if (mb.length) out.values[bk] = mb.sort((a, b) => mb.filter(x => x === b).length - mb.filter(x => x === a).length)[0]; }
+    if (pics.filter(q => q.pv.values.attackRed).length * 2 > pics.length) out.values.attackRed = true;
     const best = pics.sort((a, b) => b.n - a.n)[0];
     if (best){ out.canvas = best.pv.canvas || best.pic; out.ang = best.pv.ang; }
     const ns = nSure(); clearInterval(pT); pT = 0; if (pDone) say("good", "Reading… 100%", "");
