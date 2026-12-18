@@ -2900,13 +2900,15 @@ const TOOLS = [
     ],
     extra: "Log in only if you want to keep your sessions and show up on the board." },
   { name: "86Hub", url: "https://86hub.app/", host: "86hub.app", ico: "🏰",
-    tag: "Guild management hub",
-    blurb: "Runs your guild in one place: the member list, ranks, monthly fees and the guild bank. New members can ask to join, and you can sign people up from a screenshot instead of typing names by hand. You log in with Discord.",
-    chips: ["Free", "Runs in your browser", "No install", "Log in with Discord"],
+    tag: "Guild management hub", img: "tools/86hub-overview.webp",
+    blurb: "One place to run your guild: the member list with roles, monthly fees and donations, and the guild bank. Players can find a guild and send a join request. You can try it on a made-up guild of 186 members without logging in; to run your own guild you log in with Discord.",
+    chips: ["Free", "Runs in your browser", "No install", "Demo without login"],
     groups: [
-      ["👥 Members", ["Roster with ranks", "Join requests to accept or decline", "Sign members up from a screenshot"]],
-      ["💰 Guild money", ["Track monthly fees per member", "Guild bank"]]
-    ] }
+      ["👥 Members", ["Member list with roles (leader, officer, treasurer, recruiter and more)", "Join requests and a list of inactive members", "Character profiles and player pages"]],
+      ["💰 Guild money", ["Monthly fee and entry fee per member, and who still has to pay", "Donations, top contributors and the guild bank", "Contribution store"]],
+      ["🌍 Guilds", ["Find a guild, verified guilds and guild emblems", "Guild gallery and guild log", "Discord bot and reading screenshots (still being built)"]]
+    ],
+    extra: "Still a work in progress. Its server sleeps when nobody uses it, so logging in can take one to three minutes the first time." }
 ];
 function renderTools(){
   const el = $("toolList"); if (!el || el.dataset.done) return; el.dataset.done = "1";
