@@ -198,7 +198,25 @@ async function admin(req, url, env, me, out){
       "Accept": "application/vnd.github+json", "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28"}});
     if (r.status === 404) return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans: []});
     if (!r.ok) return out({ok: false, error: "GitHub: " + r.status}, 502);
-    const scans = (await r.json()).filter(x => x.type === "dir" && /^[\w\-]{1,120}$/.test(x.name)).map(x => x.name).sort().reverse();
+    const ids = (await r.json()).filter(x => x.type === "dir" && /^[\w\-]{1,120}$/.test(x.name)).map(x => x.name).sort().reverse().slice(0, 1000);
+    // changed: the last commit that touched each folder (GitHub GraphQL, 100 folders per call)
+    const changed = {}, [owner, name] = String(env.DEBUG_REPO).split("/");
+    for (let i = 0; i < ids.length; i += 100){
+      const part = ids.slice(i, i + 100), q = `query($o:String!,$n:String!){repository(owner:$o,name:$n){ref(qualifiedName:"main"){target{... on Commit{${part.map((id, j) =>
+        `f${j}:history(first:1,path:${JSON.stringify("reports/" + id)}){nodes{committedDate}}`).join(" ")}}}}}}`;
+      try { const g = await fetch("https://api.github.com/graphql", {method: "POST", headers: {"Authorization": `Bearer ${env.GH_TOKEN}`, "User-Agent": "damagecheck-admin", "Content-Type": "application/json"},
+          body: JSON.stringify({query: q, variables: {o: owner, n: name}})}).then(x => x.json());
+        const t = g && g.data && g.data.repository && g.data.repository.ref && g.data.repository.ref.target || {};
+        part.forEach((id, j) => { const n = t["f" + j] && t["f" + j].nodes && t["f" + j].nodes[0]; if (n) changed[id] = Date.parse(n.committedDate); });
+      } catch (e) {}
+    }
+    // who sent it: the Discord user the browser named (from the report list the relay keeps), unverified
+    const who = {};
+    for (let i = 0; i < ids.length; i += 90){
+      const part = ids.slice(i, i + 90), rows = (await db.prepare(`SELECT id, user, name, t FROM reports WHERE id IN (${part.map(() => "?").join(",")})`).bind(...part).all()).results;
+      for (const x of rows) who[x.id] = x;
+    }
+    const scans = ids.map(id => ({id, changed: changed[id] || null, user: who[id] && who[id].user || null, uname: who[id] && who[id].user ? who[id].name || "" : "", created: who[id] && who[id].t || null}));
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
   }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
