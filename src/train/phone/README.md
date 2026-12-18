@@ -38,3 +38,7 @@ Better cells don't make better photos here; the misses are mostly finding the wi
 
 12 Dec 18:45 report (xEris again, Lv 53 spearman, phone photos, Weapon Def 364 (+50) buffed): common.gt_for() → GT_ERIS2;
 293 usable value cells (99 held out, photo-2). Not retrained (2 stat reports since the 16h try; retrain from 5).
+
+17 Dec 09:53 report (Tijgertje123 levelled to 77, PC screen scan; photo-1 is now a PNG, debug_photos.sh/dump_cells.js take it):
+common.gt_for() → GT_77; 52 usable value cells from photo-1 (training). photo-2 is the whole 1600-px screen where the phone
+reader finds no window, so its cells are junk crops: common.NOWIN drops them. Not retrained (3 stat reports since the 16h try).

@@ -5,8 +5,9 @@
 const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
 const DIR=process.argv[2]||'/home/claude/acc-sim', PORT=+(process.env.PORT||8767);
 const ERIS={level:53,hp:2360,maxHp:2360,mp:929,maxMp:929,exp:105570,expPct:12,fame:66,str:241,dex:71,int:4,luk:4,attackMin:343,attackMax:811,wdef:314,magic:2,mdef:40,accuracy:126,evasion:21,critRate:11,critDamage:122,speed:127,jump:100};
+const T77={level:77,hp:1566,maxHp:1566,mp:2858,maxMp:2858,exp:197578,expPct:6,fame:28,str:5,dex:5,int:390,luk:50,attackMin:52,attackMax:70,wdef:161,magic:320,mdef:300,accuracy:152,evasion:21,critRate:7,critDamage:123,speed:100,jump:100}; // Tijgertje123 Lv 77 (report 17 Dec 09-53)
 // photo-2 of a screen report is the whole screen at 1600 px wide: its window is too small for the pixel reader, only photo-1 counts
-const truth=f=>/^dbg17-07_photo-1\./.test(f)?{name:'xEris',gt:ERIS}:/^stat_liam/.test(f)?{name:'Liam',gt:{}}:null;
+const truth=f=>/^dbg17-07_photo-1\./.test(f)?{name:'xEris',gt:ERIS}:/^dbg09-53_photo-1\./.test(f)?{name:'Tijgertje123',gt:T77}:/^stat_liam/.test(f)?{name:'Liam',gt:{}}:null;
 (async()=>{const b=await chromium.launch();const p=await b.newPage();
 const srv=http.createServer((q,r)=>{let f=path.join(DIR,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.statusCode=404;r.end();}else{if(f.endsWith('.js')||f.endsWith('.mjs'))r.setHeader('content-type','text/javascript');if(f.endsWith('.wasm'))r.setHeader('content-type','application/wasm');r.end(d);}});}).listen(PORT);
 p.on('pageerror',e=>console.log('ERR',e.message));await p.route(/^https?:\/\/(?!localhost)/, r=>r.abort());

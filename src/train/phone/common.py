@@ -14,12 +14,15 @@ GT_ERIS = {"name":"xEris","level":"53","hp":"2360/2360","mp":"929/929","exp":"10
            "dex":"71(50+21)","int":"4","luk":"4","attack":"343-811","wdef":"314","magic":"2","mdef":"40","accuracy":"126",
            "evasion":"21","critRate":"11%","critDamage":"122%","speed":"127%","jump":"100%"}   # xEris, Lv 53 spearman (report 17-07, PC screen share)
 GT_ERIS2 = dict(GT_ERIS, wdef="364(+50)")    # xEris, report 18-45 (phone photos): Weapon Def 364 (+50) with a buff
+GT_77 = dict(GT, level="77", hp="1566/1566", mp="2858/2858", exp="197578(6%)", fame="28", int="390(348+42)", magic="320",
+             mdef="300", accuracy="152")   # Tijgertje123 Lv 77 (report 2026-12-17T09-53, PC screen: photo-1.png window, photo-2 whole screen)
 def gt_szv(photo):   # SeizureVi, report 14-32: HP 1410 on photo 1, Attack 285-567 on photo 3
     if "photo-1." in photo: return dict(GT_SZV, hp="1410/1816")
     if "photo-3." in photo: return dict(GT_SZV, attack="285-567")
     return GT_SZV
 def gt_for(photo):
     if re.match(r"^dbg14-32_", photo): return gt_szv(photo)
+    if re.match(r"^dbg09-53_", photo): return GT_77
     if re.match(r"^dbg17-07_", photo): return GT_ERIS
     if re.match(r"^dbg18-45_", photo): return GT_ERIS2
     if re.match(r"^(exp56_|dbg09-29_)", photo): return GT_EXP56
@@ -27,6 +30,8 @@ def gt_for(photo):
     return GT
 # held out (never trained on): Niels's photos 1000283275-281, the cam_ frames, and photo-2 of every debug report
 TEST = re.compile(r"^(100028327[5-9]|100028328[01]|cam_|dbg\d\d-\d\d_photo-2\.)")
+# photos where the phone reader does not find the stat window: their cells are crops of something else, never usable
+NOWIN = re.compile(r"^dbg09-53_photo-2\.")   # report 2026-12-17T09-53: the whole 1600-px PC screen, window ~300 px wide
 def ed(a, b):
     p = list(range(len(b) + 1))
     for i in range(1, len(a) + 1):
@@ -37,6 +42,7 @@ def ed(a, b):
 def usable(x):
     """a cell crop we can label with the ground truth: right field, not a sliver"""
     from PIL import Image
+    if NOWIN.match(x["photo"]): return False
     G = gt_for(x["photo"])
     if x["cell"] not in G or x["cell"] == "job": return False
     w, h = Image.open(f"/home/claude/tr/cells/{x['n']}.png").size

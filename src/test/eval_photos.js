@@ -10,15 +10,16 @@ const EXP56=/^(exp56_|dbg09-29_)/; // Tijgertje123 after 12 Dec 09:00: EXP 16118
 const SZV=/^dbg14-32_/, GT2={level:61,hp:1099,maxHp:1816,mp:289,maxMp:1480,exp:491125,expPct:38,fame:22,str:41,dex:31,int:5,luk:278,attackMin:310,attackMax:592,wdef:214,magic:2,mdef:36,accuracy:122,evasion:117,critRate:27,critDamage:122,speed:135,jump:110};
 const gtSzv=f=>({...GT2,...(/photo-1\./.test(f)?{hp:1410}:{}),...(/photo-3\./.test(f)?{attackMin:285,attackMax:567}:{})}); // SeizureVi (report 14-32): HP 1410 on photo 1, Attack 285-567 on photo 3
 const ERIS=/^dbg17-07_/, GT3={level:53,hp:2360,maxHp:2360,mp:929,maxMp:929,exp:105570,expPct:12,fame:66,str:241,dex:71,int:4,luk:4,attackMin:343,attackMax:811,wdef:314,magic:2,mdef:40,accuracy:126,evasion:21,critRate:11,critDamage:122,speed:127,jump:100}; // xEris (report 17-07, PC screen share: photo-1 the cut window, photo-2 the whole screen)
-const ERIS2=/^dbg18-45_/; // xEris again (report 18-45, phone photos): Weapon Def 364 (+50) with a buff
-const truth=f=>ERIS2.test(f)?{gt:{...GT3,wdef:364},name:'xEris',job:'spearman'}:ERIS.test(f)?{gt:GT3,name:'xEris',job:'spearman'}:SZV.test(f)?{gt:gtSzv(f),name:'SeizureVi',job:'bandit'}:EXP56.test(f)?{gt:{...GT0,exp:1611861,expPct:56},name:'Tijgertje123',job:'fpwizard'}:THR.test(f)?{gt:GT1,name:'Thranduil',job:'thief'}:{gt:GT0,name:'Tijgertje123',job:'fpwizard'};
+const ERIS2=/^dbg18-45_/;
+const LV77=/^dbg09-53_/, GT77={...GT0,level:77,hp:1566,maxHp:1566,mp:2858,maxMp:2858,exp:197578,expPct:6,fame:28,int:390,magic:320,mdef:300,accuracy:152}; // Tijgertje123 Lv 77 (report 2026-12-17T09-53, PC screen: photo-1.png the cut window, photo-2 the whole screen) // xEris again (report 18-45, phone photos): Weapon Def 364 (+50) with a buff
+const truth=f=>LV77.test(f)?{gt:GT77,name:'Tijgertje123',job:'fpwizard'}:ERIS2.test(f)?{gt:{...GT3,wdef:364},name:'xEris',job:'spearman'}:ERIS.test(f)?{gt:GT3,name:'xEris',job:'spearman'}:SZV.test(f)?{gt:gtSzv(f),name:'SeizureVi',job:'bandit'}:EXP56.test(f)?{gt:{...GT0,exp:1611861,expPct:56},name:'Tijgertje123',job:'fpwizard'}:THR.test(f)?{gt:GT1,name:'Thranduil',job:'thief'}:{gt:GT0,name:'Tijgertje123',job:'fpwizard'};
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext(process.env.MOBILE?{...devices['Pixel 7']}:{});const p=await ctx.newPage();
 const srv=http.createServer((q,r)=>{let f=path.join(DIR,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.statusCode=404;r.end();}else{if(f.endsWith('.js')||f.endsWith('.mjs'))r.setHeader('content-type','text/javascript');if(f.endsWith('.wasm'))r.setHeader('content-type','application/wasm');r.end(d);}});}).listen(+(process.env.PORT||8766));
 p.on('pageerror',e=>console.log('ERR',e.message));
 await p.route(/^https?:\/\/(?!localhost)/, r=>r.abort());
 await p.goto('http://localhost:'+(process.env.PORT||8766)+'/');await p.waitForTimeout(800);if(process.env.WM)await p.evaluate(m=>{window.__warpMode=m;},process.env.WM);if(process.env.WARP)await p.evaluate(k=>{window.__warp=1;if(+k>1)window.__warpK=+k;},process.env.WARP);
 await p.evaluate(()=>window.__tess.start());console.log('mode',await p.evaluate(()=>[window.__tess.state(), typeof TESS!=='undefined'?TESS.mode:'?']));
-const files=fs.readdirSync(DIR+'/ph').filter(f=>f.endsWith('.jpg')&&(!ONLY||f.includes(ONLY))).sort();
+const files=fs.readdirSync(DIR+'/ph').filter(f=>(f.endsWith('.jpg')||/^dbg.*\.png$/.test(f))&&(!ONLY||f.includes(ONLY))).sort();
 let tot=0,okAll=0,nm=0,jb=0,det=0;
 for(const f of files){
  const r=await p.evaluate(async([src,NOD])=>{const bm=await createImageBitmap(await (await fetch(src)).blob());
