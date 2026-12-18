@@ -3518,19 +3518,17 @@ function scanDebugData(D){
   return data;
 }
 /* send it to the relay. auto: every finished stat window scan goes by itself (only saved and listed on the admin page under
-   the account and character); the 🐞 button sends it again, and that wakes the improve-the-scanner task */
+   the account and character); the 🐞 button sends it again. Only the picture is kept (no read cut-outs) */
 function scanDebugSend(D, data, auto){
   // a PC scan (shared screen / screenshot): the stat window cut-out goes as a full-size PNG, no JPEG blur; the rest as JPEG
   const pc = D.source === "screen" || D.source === "screenshot", jpg = p => p.pic.toDataURL("image/jpeg", 0.92).split(",")[1] || "";
   const pngOk = !D.noPng; let pics = D.photos.map((p, i) => { try { if (pc && pngOk && i === 0){ const u = p.pic.toDataURL("image/png").split(",")[1] || ""; if (u && u.length < 2.4e6) return u; } return jpg(p); } catch(x){ return ""; } }).filter(Boolean);
   data.photos.forEach((p, i) => { if (pics[i] && pics[i].startsWith("iVBOR")) p.file = `scan-photo-${i + 1}.png`; });
-  const cells = {}; D.photos.forEach((p, i) => (p.log || []).forEach(e => { const r = data.photos[i].reads.find(x => x.png && x.text === e.text && x.cell === (e.cell || "") && !cells[x.png]);
-    if (r && e.png){ let b = ""; for (let k = 0; k < e.png.length; k += 8192) b += String.fromCharCode.apply(null, e.png.subarray(k, k + 8192)); if (b.length < 1.4e5) cells[r.png] = btoa(b); } }));
   // a small picture of the window for the admin page (at most 640 px wide or high)
   let thumb = ""; try { const p = D.photos[0].pic, k = Math.min(1, 640 / Math.max(p.width, p.height)), c = document.createElement("canvas"); c.width = Math.round(p.width * k); c.height = Math.round(p.height * k);
     const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(p, 0, 0, c.width, c.height); thumb = c.toDataURL("image/jpeg", 0.8).split(",")[1] || ""; if (thumb.length > 1.9e5) thumb = ""; } catch(x){}
   if (auto) data.auto = true;
-  return fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pics, cells, thumb})})
+  return fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pics, thumb})})
     .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok || !j.ok) throw new Error(j.error || r.status); return j; }))
     .catch(x => { if (x && /bad photo/.test(x.message) && !D.noPng){ D.noPng = true; return scanDebugSend(D, data, auto); } throw x; });   // an older relay takes JPEGs only: send again as JPEG
 }
@@ -3551,8 +3549,7 @@ document.addEventListener("click", e => {
   if (DBG_RELAY){
     if (D.sent || b.disabled) return; b.disabled = true; b.textContent = "Sending…";
     scanDebugSend(D, data, false).then(j => { D.sent = true;
-        // the relay also says whether it woke the improve-the-scanner task
-        b.textContent = j.task === "started" ? "✓ Sent · task started" : j.task ? "✓ Sent · task not started" : "✓ Sent"; if (j.task && j.task !== "started") b.title = "Task: " + j.task; })
+        b.textContent = "✓ Sent"; })
       .catch(x => { b.disabled = false; b.textContent = "🐞 Couldn't send — tap to retry"; console.warn("debug report:", x && x.message); });
     return;
   }

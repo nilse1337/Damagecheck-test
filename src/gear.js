@@ -732,12 +732,6 @@ function equipLearn(){
     for (const k of Object.keys(L)) n += L[k].length; if (n > 400) for (const k of Object.keys(L).slice(0, Object.keys(L).length >> 2)) delete L[k];
     localStorage.setItem(EQL_KEY, JSON.stringify(L)); } catch(e){}
   EQ_LEARNED = null;
-  // test site: to the debug repo as well (the window cut-out as a PNG + the pairs)
-  try { if (typeof phoneScanOn !== "function" || !phoneScanOn() || typeof DBG_RELAY === "undefined" || !DBG_RELAY) return;
-    let pic = ""; try { pic = LIVE.invCrop ? LIVE.invCrop.toDataURL("image/png").split(",")[1] : ""; } catch(e){}
-    const data = {when:new Date().toISOString(), source:"equip-learn", session:scanSession() + "-eq", discord:dbgUser(), ua:navigator.userAgent, form:{name:S.charName || ""}, equip:pairs};
-    fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pic && pic.length < 2.4e6 ? [pic] : []})}).catch(() => {});
-  } catch(e){}
 }
 document.addEventListener("click", ev => { if (ev.target.closest("#impFinish")) try { equipLearn(); } catch(e){} }, true);   // before the import is cleared
 async function scanEquipWin(f){
