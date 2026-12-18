@@ -92,7 +92,8 @@ function mobSprStart(){
       MOBSPR.d = d; MOBSPR.url = img.src;
       MOBSPR.io = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? MOBSPR.vis.add(x.target) : MOBSPR.vis.delete(x.target)));
       MOBSPR.ro = new ResizeObserver(es => es.forEach(x => { if (x.target._spr) x.target._spr.fit = 0; }));
-      document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el) mobSprDie(el); });
+      document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el) mobSprDie(el); mobSprSkip(ev, 1); });
+      document.addEventListener("pointerout", ev => mobSprSkip(ev, 0));
       document.addEventListener("click", ev => { const z = ev.target.closest && ev.target.closest("[data-zoompic]"); if (z) setTimeout(() => mobSprZoom(z), 0); }, true);
       setInterval(mobSprTick, 40);
     };
@@ -109,6 +110,15 @@ function mobSprZoom(z){
   img.replaceWith(sp);
 }
 function mobSprDie(el){ const s = el._spr; if (s && s.m.d && s.mode === "i") { s.mode = "d"; s.t0 = performance.now(); } }
+/* pointing at Skip on an At a glance tile: the tile's monster dies and stays on its last death frame until you move away */
+function mobSprSkip(ev, on){
+  const b = ev.target.closest && ev.target.closest("#summary .tskip");
+  if (!b || (!on && b.contains(ev.relatedTarget))) return;
+  const el = b.closest(".tile") && b.closest(".tile").querySelector(".tbpic .mobpic.spr"), s = el && el._spr;
+  if (!s) return;
+  s.hold = on;
+  if (on) mobSprDie(el);
+}
 /* frame of an animation at time t (ms since it started); null when a one-shot animation is over */
 function mobSprFrame(a, t, loop){
   const ds = a[4], tot = ds.reduce((x, y) => x + y, 0);
@@ -140,7 +150,8 @@ function mobSprTick(){
       s.sp.classList.toggle("px", s.sc > 1.2);
     }
     let a = s.m[s.mode], k = mobSprFrame(a, now - s.t0, s.mode === "i");
-    if (k === null){   // death over: gone for a moment, then the monster comes back
+    if (k === null && s.hold) k = a[4].length - 1;   // still pointing at Skip: keep the last death frame
+    else if (k === null){   // death over: gone for a moment, then the monster comes back
       if (now - s.t0 < a[4].reduce((x, y) => x + y, 0) + 700){ s.sp.classList.add("gone"); continue; }
       s.mode = "i"; s.t0 = now; a = s.m.i; k = 0; s.sp.classList.remove("gone", "respawn"); void s.sp.offsetWidth; s.sp.classList.add("respawn");
     }
