@@ -13,7 +13,7 @@ Every animation becomes one strip of equal-sized frames (cropped to what the ani
 the strips are packed into mobs/sprites.webp (lossless). mobs/sprites.json tells the site where:
   {"t": "<UTC time>", "W": sheet width, "H": sheet height,
    "m": {"<site monster id>": {"i": [x, y, w, h, [ms per frame...]], "d": [...]}}}
-Frame k of an animation is at (x + k*(w+GAP), y); GAP transparent pixels keep scaled frames from bleeding. "i" = idle, "d" = death, "dh" = death frame held while pointing at Skip (only when not the last),
+Frame k of an animation is at (x + k*(w+GAP), y); GAP transparent pixels keep scaled frames from bleeding. "i" = idle, "d" = death, "dh" = last death frame that has not faded out yet (only when not the last; spare, the site does not use it now),
 "io" / "do" = [x, y] of the monster's anchor point (feet, from the game data) in the idle / death frames: the site lines both up on it.
 
 Run by .github/workflows/mobsprites.yml (by hand, or when this script changes).
@@ -238,7 +238,7 @@ def main():
         meta.setdefault(mid, {})[key] = [px, py, w, h, delays]
         if (mid, key) in anchors:
             meta[mid][key + "o"] = anchors[(mid, key)]
-        if key == "d":   # "dh": the death frame the site holds while you point at Skip = the last one still mostly there (later ones fade out)
+        if key == "d":   # "dh": the last death frame still mostly there (later ones fade out)
             cnt = [sum(1 for v in im.getchannel("A").getdata() if v > 128) for im in imgs]
             ref = sorted(cnt)[len(cnt) // 2] or 1
             dh = max(k for k, c in enumerate(cnt) if c >= 0.6 * ref)

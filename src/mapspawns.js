@@ -94,6 +94,7 @@ function mobSprStart(){
       MOBSPR.ro = new ResizeObserver(es => es.forEach(x => { if (x.target._spr) x.target._spr.fit = 0; }));
       document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el) mobSprDie(el); mobSprSkip(ev, 1); });
       document.addEventListener("pointerout", ev => mobSprSkip(ev, 0));
+      document.addEventListener("click", ev => mobSprSkip(ev, 2), true);
       document.addEventListener("click", ev => { const z = ev.target.closest && ev.target.closest("[data-zoompic]"); if (z) setTimeout(() => mobSprZoom(z), 0); }, true);
       setInterval(mobSprTick, 40);
     };
@@ -110,14 +111,15 @@ function mobSprZoom(z){
   img.replaceWith(sp);
 }
 function mobSprDie(el){ const s = el._spr; if (s && s.m.d && s.mode === "i") { s.mode = "d"; s.t0 = performance.now(); } }
-/* pointing at Skip on an At a glance tile: the tile's monster dies and stays on its last death frame until you move away */
+/* Skip on an At a glance tile: pointing at it shows the first death frame (moving away = back to normal);
+   clicking it plays the whole death while the monster falls out of the tile */
 function mobSprSkip(ev, on){
   const b = ev.target.closest && ev.target.closest("#summary .tskip");
-  if (!b || (!on && b.contains(ev.relatedTarget))) return;
+  if (!b || (on !== 2 && b.contains(ev.relatedTarget))) return;   // moving between parts of the button
   const el = b.closest(".tile") && b.closest(".tile").querySelector(".tbpic .mobpic.spr"), s = el && el._spr;
-  if (!s) return;
-  s.hold = on;
-  if (on) mobSprDie(el);
+  if (!s || !s.m.d || s.skip) return;
+  if (on === 2){ s.skip = 1; s.hold = 0; s.mode = "d"; s.t0 = performance.now(); return; }
+  s.hold = on; s.mode = on ? "d" : "i"; s.t0 = performance.now();
 }
 /* frame of an animation at time t (ms since it started); null when a one-shot animation is over */
 function mobSprFrame(a, t, loop){
@@ -150,7 +152,8 @@ function mobSprTick(){
       s.sp.classList.toggle("px", s.sc > 1.2);
     }
     let a = s.m[s.mode], k = mobSprFrame(a, now - s.t0, s.mode === "i");
-    if (s.hold && s.mode === "d" && (k === null || k > (s.m.dh ?? 1e9))) k = Math.min(s.m.dh ?? 1e9, a[4].length - 1);   // still pointing at Skip: stop on the last death frame that hasn't faded out yet (dh in the sheet)
+    if (s.hold && s.mode === "d") k = 0;   // pointing at Skip: the first death frame
+    else if (k === null && s.skip){ s.sp.classList.add("gone"); continue; }   // skipped: stays gone until the tile is redrawn
     else if (k === null){   // death over: gone for a moment, then the monster comes back
       if (now - s.t0 < a[4].reduce((x, y) => x + y, 0) + 700){ s.sp.classList.add("gone"); continue; }
       s.mode = "i"; s.t0 = now; a = s.m.i; k = 0; s.sp.classList.remove("gone", "respawn"); void s.sp.offsetWidth; s.sp.classList.add("respawn");
