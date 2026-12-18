@@ -79,7 +79,7 @@ function mobPic(e){
    One sprite sheet (mobs/sprites.webp + .json, built from maplestory.io by scripts/build_mob_sprites.py).
    Every .mobpic with a data-mob that the sheet knows gets a sprite over its picture; a single timer moves
    the frames of the ones on screen. Without the sheet (or with reduced motion) the still pictures stay.
-   The monster list (#tbody) and the monster picker keep still pictures. Self-contained: damagecheck.it gets
+   The monster list (#tbody), the top 5 lists under the tiles (#topTrain) and the monster picker keep still pictures. Self-contained: damagecheck.it gets
    this part as its own script. ---------- */
 const MOBSPR = {d:null, vis:new WeakSet(), on:[], n:0};
 function mobSprStart(){
@@ -136,7 +136,7 @@ function mobSprTick(){
     if (!s){
       if (el._still) continue;
       const m = D.m[el.dataset.mob];
-      if (!m || !m.i || el.closest("#tbody, .mppic")){ el._still = 1; continue; }
+      if (!m || !m.i || el.closest("#tbody, #topTrain, .mppic")){ el._still = 1; continue; }
       const sp = document.createElement("i"); sp.className = "mobspr"; sp.style.backgroundImage = `url("${MOBSPR.url}")`;
       el.appendChild(sp); el.classList.add("spr"); el.classList.remove("none");
       s = el._spr = {m, sp, mode:"i", t0:now - Math.random() * 2000, fit:0, k:-1, a:null};
