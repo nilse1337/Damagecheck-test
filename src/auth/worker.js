@@ -180,9 +180,11 @@ async function admin(req, url, env, me, out){
       "Accept": raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28"}});
     if (p === "reportphotos"){
       const r = await gh(""); if (r.status === 404) return out({ok: true, photos: []}); if (!r.ok) return out({ok: false, error: "GitHub: " + r.status}, 502);
-      const list = (await r.json()).filter(x => x.type === "file" && /^photo-\d{1,2}\.(png|jpg)$/.test(x.name)).map(x => ({name: x.name, size: x.size}))
+      const j = await r.json(), list = j.filter(x => x.type === "file" && /^photo-\d{1,2}\.(png|jpg)$/.test(x.name)).map(x => ({name: x.name, size: x.size}))
         .sort((a, b) => parseInt(a.name.slice(6)) - parseInt(b.name.slice(6)));
-      return out({ok: true, photos: list});
+      // scan.txt: what the scanner read (written by the relay), shown above the photos
+      let text = ""; if (j.some(x => x.type === "file" && x.name === "scan.txt")){ const t = await gh("/scan.txt", true); if (t.ok) text = (await t.text()).slice(0, 20000); }
+      return out({ok: true, photos: list, text});
     }
     if (!/^photo-\d{1,2}\.(png|jpg)$/.test(f)) return out({ok: false, error: "bad file"}, 400);
     const r = await gh("/" + f, true); if (!r.ok) return out({ok: false, error: "GitHub: " + r.status}, r.status === 404 ? 404 : 502);

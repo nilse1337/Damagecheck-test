@@ -1,6 +1,6 @@
 // Damage Check scan-debug relay (Cloudflare Worker).
 // The test site and damagecheck.it POST {data, photos:[base64 JPEG/PNG]} here after every scan. The Worker saves only the picture(s), as one commit in a
-// private GitHub repo: reports/<YYYY-MM-DD>_<HH-MM-SS>_<character name>/photo-1.png (Dutch time; item feedback gets _<slot> at the end).
+// private GitHub repo: reports/<YYYY-MM-DD>_<HH-MM-SS>_<character name>/photo-1.png + scan.txt (what was read; Dutch time; item feedback gets _<slot> at the end).
 // No scheduled task is started. Keys live only in the Worker's secrets, never in the page or a repo:
 //   GH_TOKEN    fine-grained GitHub token: only the debug repo, "Contents: read and write"
 //   REPO        e.g. nilse1337/damagecheck-debug           (plain variable)
@@ -52,6 +52,7 @@ export default {
     const id = `${nl.replace(" ", "_").replace(/:/g, "-")}_${name}${item ? "_" + slot : ""}`, dir = `reports/${id}`;
     if (!photos.length) return out({ok: false, error: "no photo"}, 400);
     const files = photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.${p.startsWith("iVBOR") ? "png" : "jpg"}`, content: p, encoding: "base64"}));
+    files.push({path: `${dir}/scan.txt`, content: scanText(data, item, nl, site), encoding: "utf-8"});
     try { await commit(env, files, `${item ? "Item " + slot : "Scan"} ${name} ${nl.slice(0, 16)} (${site})`); }
     catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
     // a small picture of the stat window (≤ 640 px JPEG) for the admin page, kept in the login database next to the report row
@@ -65,6 +66,34 @@ export default {
     return out({ok: true, id, task});
   }
 };
+
+// scan.txt: what the scanner read and what was applied, one line per value (sent by a visitor: only short plain text kept)
+const FIELDS = [["level", "Level"], ["expPct", "EXP %"], ["accuracy", "Accuracy"], ["str", "STR"], ["dex", "DEX"], ["int", "INT"], ["luk", "LUK"],
+  ["attackMin", "Attack min"], ["attackMax", "Attack max"], ["magic", "Magic"], ["critRate", "Crit rate %"], ["critDamage", "Crit dmg %"]];
+const txt = (v, n = 40) => String(v == null ? "" : typeof v === "object" ? JSON.stringify(v) : v).replace(/[^\x20-\x7e]/g, "").trim().slice(0, n);
+function scanText(data, item, when, site){
+  const f = data.form || {}, p0 = Array.isArray(data.photos) && data.photos[0] || {}, read = p0.values && typeof p0.values === "object" ? p0.values : {};
+  const L = [`Damage Check scan · ${when} (Dutch time) · ${site} site · ${txt(data.source, 20) || "?"}`, ""];
+  if (item){
+    const it = data.item || {};
+    L.push(`Item slot:   ${txt(it.slot, 12)}`, `Item:        ${txt(it.chose, 60)}${Number.isFinite(+it.plus) && it.plus !== "" && it.plus != null ? ` (+${txt(it.plus, 3)})` : ""}`,
+      `Stats:       ${txt(it.stats, 300)}`, ...(txt(it.reason) ? [`Reason:      ${txt(it.reason, 60)}`] : []), ...(txt(it.note) ? [`Note:        ${txt(it.note, 300)}`] : []));
+    return L.join("\n") + "\n";
+  }
+  L.push(`Character:   ${txt(f.name, 20) || "?"}${p0.name && txt(p0.name, 20) !== txt(f.name, 20) ? `   (read: ${txt(p0.name, 20)})` : ""}`,
+    `Job:         ${txt(f.job, 30) || "?"}`, "",
+    `${"".padEnd(13)}${"Read".padEnd(16)}Applied`);
+  for (const [k, label] of FIELDS){
+    const r = txt(read[k], 9), a = txt(f[k], 9), split = read[k + "Base"] != null ? ` (${txt(read[k + "Base"], 5)}+${txt(read[k + "Bonus"], 5)})` : "";
+    L.push(`${label.padEnd(13)}${((r || "-") + split).padEnd(16)}${a || "-"}${r && a && r !== a ? "   (changed)" : ""}`);
+  }
+  // the rest of the window the scanner read (not in the form)
+  const both = (a, b) => read[a] != null ? txt(read[a], 9) + (read[b] != null ? " / " + txt(read[b], 9) : "") : "";
+  const more = [["HP", both("hp", "maxHp")], ["MP", both("mp", "maxMp")], ["EXP", txt(read.exp, 12)], ["Fame", txt(read.fame, 6)], ["Weapon Def", txt(read.wdef, 6)],
+    ["Magic Def", txt(read.mdef, 6)], ["Evasion", txt(read.evasion, 6)], ["Speed", txt(read.speed, 6)], ["Jump", txt(read.jump, 6)]].filter(x => x[1]);
+  if (more.length) L.push("", "Also read:", ...more.map(([l, v]) => `${l.padEnd(13)}${v}`));
+  return L.join("\n") + "\n";
+}
 
 // all files in one commit on main, through the Git data API (blobs -> tree -> commit -> move the branch)
 async function commit(env, files, message) {

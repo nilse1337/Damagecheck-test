@@ -390,8 +390,9 @@ async function showPhotos(id){
   const box = o.querySelector(".galpics");
   try {
     const j = await api("/admin/reportphotos?id=" + encodeURIComponent(id));
-    if (!j.photos.length){ box.innerHTML = `<p class="muted">No photos in this report.</p>`; return; }
-    box.innerHTML = j.photos.map(f => `<figure><img data-f="${esc(f.name)}" alt=""><figcaption class="muted small">${esc(f.name)} · ${kb(f.size)}</figcaption></figure>`).join("");
+    const pre = j.text ? `<pre style="flex:0 0 100%;margin:0;white-space:pre;font-size:12px;line-height:1.35;background:var(--panel2);padding:10px 12px;border-radius:8px;overflow:auto">${esc(j.text)}</pre>` : "";
+    if (!j.photos.length){ box.innerHTML = pre + `<p class="muted">No photos in this report.</p>`; return; }
+    box.innerHTML = pre + j.photos.map(f => `<figure><img data-f="${esc(f.name)}" alt=""><figcaption class="muted small">${esc(f.name)} · ${kb(f.size)}</figcaption></figure>`).join("");
     for (const im of [...box.querySelectorAll("img[data-f]")]){
       if (!o.isConnected) return;
       try { const r = await api("/admin/reportphoto?id=" + encodeURIComponent(id) + "&f=" + encodeURIComponent(im.dataset.f)); const src = imgOk(r.pic); if (src){ im.src = src; im.className = "sp"; } }
