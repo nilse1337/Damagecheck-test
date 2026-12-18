@@ -2898,14 +2898,22 @@ const TOOLS = [
       ["🌍 Community", ["Live board and world map: who is training where, and how fast", "Rankings, guilds with weekly goals, and weekly leagues from Bronze to Legend", "Find a party and EXP duels (15, 30 or 60 minutes)"]],
       ["🗺 Game info", ["Free Market prices scanned by players", "Boss respawn timers per channel", "Training spots by level and an EXP table"]]
     ],
-    extra: "Log in only if you want to keep your sessions and show up on the board." }
+    extra: "Log in only if you want to keep your sessions and show up on the board." },
+  { name: "86Hub", url: "https://86hub.app/", host: "86hub.app", ico: "🏰",
+    tag: "Guild management hub",
+    blurb: "Runs your guild in one place: the member list, ranks, monthly fees and the guild bank. New members can ask to join, and you can sign people up from a screenshot instead of typing names by hand. You log in with Discord.",
+    chips: ["Free", "Runs in your browser", "No install", "Log in with Discord"],
+    groups: [
+      ["👥 Members", ["Roster with ranks", "Join requests to accept or decline", "Sign members up from a screenshot"]],
+      ["💰 Guild money", ["Track monthly fees per member", "Guild bank"]]
+    ] }
 ];
 function renderTools(){
   const el = $("toolList"); if (!el || el.dataset.done) return; el.dataset.done = "1";
   const esc = x => String(x).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
   el.innerHTML = TOOLS.map(t => `<article class="panel toolcard${t.img ? " hasimg" : ""}">
     <div class="tctop"><div class="tctext">
-    <div class="tchead"><span class="tcico" aria-hidden="true">${t.ico}</span><div class="tcname"><h3>${esc(t.name)}</h3><span>${esc(t.tag)} · by ${esc(t.by)}</span></div></div>
+    <div class="tchead"><span class="tcico" aria-hidden="true">${t.ico}</span><div class="tcname"><h3>${esc(t.name)}</h3><span>${esc(t.tag)}${t.by ? ` · by ${esc(t.by)}` : ""}</span></div></div>
     <p class="tcblurb">${esc(t.blurb)}</p>
     <div class="tcchips">${t.chips.map(c => `<span>✓ ${esc(c)}</span>`).join("")}</div>
     </div>${t.img ? `<a class="tcshot" href="${esc(t.url)}" target="_blank" rel="noopener" title="Open ${esc(t.name)}"><img src="${esc(t.img)}?v=3" alt="${esc(t.name)} website" loading="lazy" decoding="async" width="1100" height="565"><span class="tcurl">🌐 ${esc(t.host)} ↗</span></a>` : ""}</div>
