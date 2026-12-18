@@ -68,11 +68,14 @@ function killsPerHour(e, ko, plan){
 
 /* monster pictures: maplestory.io by GMS id; MSCW-only monsters use MeowDB's sprite */
 const MOB_GMS = {"Fairy":"95:3000001","Axe Stump":1130100,"Blue Mushroom":2220100,"Blue Snail":100101,"Bubbling":1210103,"Clang":4230104,"Cold Eye":4230100,"Commander Skeleton":7130103,"Copper Drake":4130100,"Croco":5130103,"Curse Eye":3230100,"Dark Axe Stump":2130100,"Dark Stone Golem":5130102,"Dark Stump":1110101,"Drake":5130100,"Evil Eye":2230100,"Fire Boar":3210100,"Ghost Stump":1140100,"Green Mushroom":1110100,"Horny Mushroom":2110200,"Iron Hog":4230103,"Jr. Balrog":6400008,"Jr. Boogie 1":3230300,"Jr. Boogie 2":3230301,"Jr. Necki":2130103,"Jr. Wraith":3230101,"King Slime":9300003,"Ligator":3110100,"Lorang":3230102,"Lupin":3210800,"Malady":5300100,"Mano":2220000,"Mummydog":4230126,"Mushmom":6130101,"Octopus":1120100,"Officer Skeleton":6230602,"Orange Mushroom":1210102,"Pig":1210100,"Red Drake":6130100,"Red Snail":130101,"Ribbon Pig":1210101,"Rocky Mask":2230111,"Shade":5090000,"Shroom":120100,"Skeledog":4230125,"Skeleton Soldier":5150001,"Slime":210100,"Snail":100100,"Stirge":2300100,"Stone Golem":5130101,"Stump":130100,"Stumpy":3220000,"Tauromacis":7130100,"Taurospear":7130101,"Tortie":4130101,"Tutorial Jr. Sentinel":9300018,"Wild Boar":2230102,"Wild Kargo":6230100,"Wooden Mask":2230110,"Wraith":4230102,"Zombie Lupin":4230101,"Zombie Mushmom":6300005,"Zombie Mushroom":2230101};
+/* MSCW-only monsters (not on maplestory.io) whose MeowDB still picture is a poor pose: MeowDB's own animation instead (an animated WebP) */
+const MOB_MEOW_ANIM = {"56":"fly"};   // Golden Stirge flies
 function mobPic(e){
   const base = String(e.name).replace(/\s*\(.*\)\s*$/, "").trim(), g = String(MOB_GMS[base] || ""), id = String(e.id).replace(/^m/, "");
   const [v, gid] = g.includes(":") ? g.split(":") : ["83", g];
-  const src = gid ? `https://maplestory.io/api/GMS/${v}/mob/${gid}/icon` : `https://meowdb.com/msclassic/monsters/sprites/mob_${id}.png`;
-  return `<span class="mobpic" data-mob="${id}"><img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.contains('spr')||this.parentNode.classList.add('none')"></span>`;
+  const still = `https://meowdb.com/msclassic/monsters/sprites/mob_${id}.png`, an = !gid && MOB_MEOW_ANIM[id];
+  const src = gid ? `https://maplestory.io/api/GMS/${v}/mob/${gid}/icon` : an ? `https://meowdb.com/msclassic/monsters/anim/${id.padStart(7, "0")}.${an}.webp` : still;
+  return `<span class="mobpic" data-mob="${id}"><img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer"${an ? ` data-fb="${still}"` : ''} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else this.parentNode.classList.contains('spr')||this.parentNode.classList.add('none')"></span>`;
 }
 
 /* ---------- monster animations: idle on a loop, the death animation when you point at (or tap) the monster.
@@ -121,6 +124,13 @@ function mobSprSkip(ev, on){
   if (on === 2){ s.skip = 1; s.hold = 0; s.mode = "d"; s.t0 = performance.now(); return; }
   s.hold = on; s.mode = on ? "d" : "i"; s.t0 = performance.now();
 }
+/* a MeowDB animated picture in a place that keeps still pictures: show its first frame on a canvas */
+function mobFreeze(img){
+  if (!img) return;
+  const go = () => { if (!img.isConnected || !img.naturalWidth) return; const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.style.width = img.clientWidth + "px"; c.style.height = img.clientHeight + "px"; c.getContext("2d").drawImage(img, 0, 0); img.replaceWith(c); };
+  img.complete ? go() : img.addEventListener("load", go, {once:true});
+}
 /* frame of an animation at time t (ms since it started); null when a one-shot animation is over */
 function mobSprFrame(a, t, loop){
   const ds = a[4], tot = ds.reduce((x, y) => x + y, 0);
@@ -136,7 +146,7 @@ function mobSprTick(){
     if (!s){
       if (el._still) continue;
       const m = D.m[el.dataset.mob];
-      if (!m || !m.i || el.closest("#tbody, #topTrain, .mppic")){ el._still = 1; continue; }
+      if (!m || !m.i || el.closest("#tbody, #topTrain, .mppic")){ el._still = 1; if (el.closest("#tbody, #topTrain, .mppic")) mobFreeze(el.querySelector("img[src*='/monsters/anim/']")); continue; }
       const sp = document.createElement("i"); sp.className = "mobspr"; sp.style.backgroundImage = `url("${MOBSPR.url}")`;
       el.appendChild(sp); el.classList.add("spr"); el.classList.remove("none");
       s = el._spr = {m, sp, mode:"i", t0:now - Math.random() * 2000, fit:0, k:-1, a:null};
