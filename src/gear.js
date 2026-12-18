@@ -2618,6 +2618,8 @@ function scanSession(fresh){ if (fresh || !window.__scanSess) window.__scanSess 
 // who sent it, when logged in with Discord (window.mfDiscord = {id, name}, set by the login code); only used to tell Niels who wrote a hostile note
 function dbgUser(){ const u = window.mfDiscord; return u && u.id ? {id:String(u.id), name:String(u.name || "")} : undefined; }
 const relayOn = () => typeof DBG_RELAY !== "undefined" && !!DBG_RELAY && phoneScanOn();
+// every finished stat window scan is saved (only its picture) on the live site too
+const scanUploadOn = () => typeof DBG_RELAY !== "undefined" && !!DBG_RELAY;
 /* PC scan, test site: 🐞 on an item row sends the tooltip it read (and your note) to the debug relay, like the phone's feedback */
 document.addEventListener("click", async e => {
   const t = e.target.closest("[data-pcfb]"); if (t){ IMPW.pcfb = IMPW.pcfb === t.dataset.pcfb ? null : t.dataset.pcfb; renderImp(); return; }

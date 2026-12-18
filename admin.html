@@ -147,15 +147,15 @@ async function start(){
 }
 
 /* ---- navigation: #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
-const TABS = [["users", "Accounts"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
+const TABS = [["users", "Accounts"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
 function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${l}${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : ""}</button>`).join(""); }
 $("#nav").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) location.hash = b.dataset.v; });
 addEventListener("hashchange", () => { if (ME) route(); });
 function route(){
-  const h = location.hash.slice(1), m = h.match(/^user=(\d{5,25})$/);
+  const h = location.hash.slice(1).split("?")[0], m = h.match(/^user=(\d{5,25})$/);
   view = m ? "user" : TABS.some(t => t[0] === h) ? h : "users"; nav();
   main.innerHTML = `<p class="muted">Loading…</p>`;
-  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, flagged: showFlagged, admins: showAdmins, bans: showBans, log: showLog}[view];
+  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, scans: showScans, flagged: showFlagged, admins: showAdmins, bans: showBans, log: showLog}[view];
   f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
 const goUser = id => { location.hash = "user=" + id; };
@@ -416,6 +416,29 @@ async function showReports(){
   cur = null;
   main.innerHTML = `<div class="card wide"><h3>Latest scanner reports (${j.reports.length})</h3><p class="muted small" style="margin-top:0">Every stat scan debug report and item feedback the test site sent. "Remove" only takes it off this list; the photos stay in the debug repo.</p>${repTable(j.reports, true)}</div>`;
   main.querySelectorAll('[data-a="delrep"]').forEach(b => b.addEventListener("click", act));
+}
+
+/* ---- debug scans: every folder in the debug repo (reports/<date>_<time>_<character>[_<slot>]/), newest first ---- */
+async function showScans(){
+  const j = await api("/admin/debugscans"); cur = null;
+  if (!j.setup){ main.innerHTML = `<div class="card"><h3>Debug scans</h3><p class="muted">Not set up. Give the Worker <b>damagecheck-auth</b> a read-only GitHub token as secret <code>GH_TOKEN</code> and <code>DEBUG_REPO</code> = <code>nilse1337/damagecheck-debug</code> (see src/auth/README.md).</p></div>`; return; }
+  REPO = j.repo || REPO;
+  const parse = id => { const m = /^(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-(\d\d)_([A-Za-z0-9]+)(?:_([a-z]+))?$/i.exec(id); return m ? {day:m[1], time:`${m[2]}:${m[3]}:${m[4]}`, name:m[5], slot:m[6] || ""} : {day:"older", time:"", name:id, slot:""}; };
+  const q = (new URLSearchParams(location.hash.split("?")[1] || "").get("q") || "").toLowerCase();
+  const rows = j.scans.map(id => Object.assign({id}, parse(id))).filter(r => !q || r.name.toLowerCase().includes(q));
+  const days = [...new Set(rows.map(r => r.day))];
+  main.innerHTML = `<div class="card wide scans"><div class="row" style="gap:10px"><h3 style="margin:0">Debug scans (${rows.length})</h3>
+      <input id="scanQ" placeholder="Character…" value="${esc(q)}" style="max-width:200px"><span class="muted small">Dutch time · one folder per scan in ${esc(REPO)}</span></div>
+    ${days.map(d => `<div class="chead"><b>${esc(d)}</b><span class="muted small">${rows.filter(r => r.day === d).length}</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">${rows.filter(r => r.day === d).map(r => `<div style="width:140px"><div class="noimg" data-thumb="${esc(r.id)}">…</div>
+        <div class="small" style="margin-top:4px"><b>${esc(r.name)}</b>${r.slot ? ` · ${esc(r.slot)}` : ""}<br><span class="muted">${esc(r.time)}</span> <button class="btn small" data-photos="${esc(r.id)}">📷</button></div></div>`).join("")}</div>`).join("") || `<p class="muted">No scans yet.</p>`}</div>`;
+  const inp = $("#scanQ"); inp.addEventListener("change", () => { location.hash = "scans" + (inp.value.trim() ? "?q=" + encodeURIComponent(inp.value.trim()) : ""); });
+  // the first photo of each scan, a few at a time, while this page is open
+  const boxes = [...main.querySelectorAll("[data-thumb]")], view = main.firstElementChild;
+  const one = async b => { try { const id = b.dataset.thumb, l = await api("/admin/reportphotos?id=" + encodeURIComponent(id)); if (!l.photos.length){ b.textContent = "no photo"; return; }
+      const r = await api("/admin/reportphoto?id=" + encodeURIComponent(id) + "&f=" + encodeURIComponent(l.photos[0].name)); const src = imgOk(r.pic);
+      if (src){ const im = document.createElement("img"); im.className = "sp"; im.src = src; im.alt = ""; b.replaceWith(im); } else b.textContent = "no photo"; } catch (e) { b.textContent = "–"; } };
+  for (let i = 0; i < boxes.length && view.isConnected; i += 4) await Promise.all(boxes.slice(i, i + 4).map(one));
 }
 
 /* ---- flagged notes: reports/flagged.txt in the debug repo (written by the scanner task) ---- */

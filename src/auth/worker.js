@@ -189,6 +189,16 @@ async function admin(req, url, env, me, out){
     const u8 = new Uint8Array(await r.arrayBuffer()); let bin = ""; for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
     return out({ok: true, pic: `data:image/${f.endsWith(".png") ? "png" : "jpeg"};base64,` + btoa(bin)});
   }
+  // every saved scan folder in the debug repo (reports/<date>_<time>_<character>/), newest first, read only
+  if (p === "debugscans" && req.method === "GET"){
+    if (!env.GH_TOKEN || !env.DEBUG_REPO) return out({ok: true, setup: false});
+    const r = await fetch(`https://api.github.com/repos/${env.DEBUG_REPO}/contents/reports`, {headers: {"Authorization": `Bearer ${env.GH_TOKEN}`,
+      "Accept": "application/vnd.github+json", "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28"}});
+    if (r.status === 404) return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans: []});
+    if (!r.ok) return out({ok: false, error: "GitHub: " + r.status}, 502);
+    const scans = (await r.json()).filter(x => x.type === "dir" && /^[\w\-]{1,120}$/.test(x.name)).map(x => x.name).sort().reverse();
+    return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
+  }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
   if (p === "flagged" && req.method === "GET"){
     // from the private debug repo, read only: the hostile notes the scanner task wrote down, and the list of processed reports

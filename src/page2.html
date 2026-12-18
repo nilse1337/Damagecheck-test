@@ -2011,6 +2011,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
         <div id="impBuffs"></div>
         <div id="impCheck"></div>
         <div class="note" style="margin-top:10px">Check the values (red = not found). Buffs or potions on while you scanned? Pick them above: they're taken off, so your own stats are saved.</div>
+        <div class="note small" style="margin-top:6px;opacity:.75">When you apply, a picture of the scanned stat window is saved to help improve the scanner.</div>
         <div class="impbtns" style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="impRetry" title="Not right? Read the CHARACTER STAT window again">↻ Read again</button><button class="btn" data-close="impModal" style="margin-left:auto">Cancel</button><button class="btn primary" id="impApply">Apply</button><button class="btn primary" id="impNext" style="display:none">Looks good — next: equipment ▸</button></div>
       </div>
     </div>
@@ -3545,11 +3546,14 @@ function scanDebugSend(D, data, auto){
 // every stat window scan, as soon as its values are applied (Apply / next: equipment): to the debug repo + admin page
 document.addEventListener("click", e => {
   if (!e.target.closest("#impApply,#impNext")) return;
-  const D = window.__scanDebug; if (!D || D.autoSent || D.sent || !D.photos || !D.photos.length || typeof relayOn !== "function" || !relayOn()) return;
+  const D = window.__scanDebug; if (!D || D.autoSent || D.sent || !D.photos || !D.photos.length || typeof scanUploadOn !== "function" || !scanUploadOn()) return;
   const need = ["level","str","dex","int","luk"].every(k => { const el = document.querySelector(`[data-imp="${k}"]`); return el && Number.isFinite(parseInt(el.value, 10)); });
   if (!need) return;   // the form isn't complete yet: Apply won't go through
   D.autoSent = true;
-  try { scanDebugSend(D, scanDebugData(D), true).catch(x => { D.autoSent = false; console.warn("scan upload:", x && x.message); }); } catch(x){ D.autoSent = false; }
+  // only the stat window picture(s): not the whole shared screen a PC scan also keeps for 🐞
+  const A = Object.assign({}, D, {photos:D.photos.filter(p => !(p.values && typeof p.values === "object" && !Object.keys(p.values).length))});
+  if (!A.photos.length) return;
+  try { scanDebugSend(A, scanDebugData(A), true).catch(x => { D.autoSent = false; console.warn("scan upload:", x && x.message); }); } catch(x){ D.autoSent = false; }
 }, true);   // before the click handlers that close the form
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-scandbg]"); if (!b || !window.__scanDebug) return;

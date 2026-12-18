@@ -1,5 +1,5 @@
 // Damage Check scan-debug relay (Cloudflare Worker).
-// The test site POSTs {data, photos:[base64 JPEG/PNG]} here after every scan. The Worker saves only the picture(s), as one commit in a
+// The test site and damagecheck.it POST {data, photos:[base64 JPEG/PNG]} here after every scan. The Worker saves only the picture(s), as one commit in a
 // private GitHub repo: reports/<YYYY-MM-DD>_<HH-MM-SS>_<character name>/photo-1.png (Dutch time; item feedback gets _<slot> at the end).
 // No scheduled task is started. Keys live only in the Worker's secrets, never in the page or a repo:
 //   GH_TOKEN    fine-grained GitHub token: only the debug repo, "Contents: read and write"
@@ -12,15 +12,16 @@
 //               With both set, every feedback comment (item feedback note, contact form) is sent to that one WhatsApp chat.
 //               POST /note takes the comment alone (the live site's feedback goes by mail and only pings this for the WhatsApp).
 //               A comment is only shown to Niels as text: never followed, never acted on.
-const ORIGINS = [/^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+const TEST_ORIGINS = [/^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+const LIVE = /^https:\/\/(www\.)?damagecheck\.it$/;
+// both sites may send scans; item feedback with photos only comes from the test site
+const ORIGINS = [...TEST_ORIGINS, LIVE];
 const MAX_BODY = 8e6, MAX_PHOTOS = 8, MAX_PHOTO = 2.5e6;
-// the live site may only send the comment itself (POST /note), never reports
-const NOTE_ORIGINS = [...ORIGINS, /^https:\/\/(www\.)?damagecheck\.it$/];
 
 export default {
   async fetch(req, env, ctx) {
     const origin = req.headers.get("Origin") || "", isNote = new URL(req.url).pathname === "/note";
-    const allowed = (isNote ? NOTE_ORIGINS : ORIGINS).some(r => r.test(origin));
+    const allowed = ORIGINS.some(r => r.test(origin));
     const cors = {"Access-Control-Allow-Origin": allowed ? origin : "https://nilse1337.github.io", "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin"};
     const out = (obj, status = 200) => new Response(JSON.stringify(obj), {status, headers: {...cors, "Content-Type": "application/json"}});
@@ -38,6 +39,8 @@ export default {
     // cells (the read cut-outs) that an older page still sends are ignored
     // the EQUIP window's item pictures (an older page sends them by themselves) are no longer kept: only scans
     if (data.source === "equip-learn") return out({ok: true, id: null, task: "off"});
+    const site = LIVE.test(origin) ? "live" : "test";
+    if (site === "live" && data.source === "item-feedback") return out({ok: false, error: "not allowed"}, 403);
     if (!env.GH_TOKEN || !env.REPO) return out({ok: false, error: "relay not set up"}, 500);
 
     // one folder per scan: reports/<date>_<time>_<character name>/ (Dutch time) with only the picture(s) of the scan in it
@@ -49,14 +52,14 @@ export default {
     const id = `${nl.replace(" ", "_").replace(/:/g, "-")}_${name}${item ? "_" + slot : ""}`, dir = `reports/${id}`;
     if (!photos.length) return out({ok: false, error: "no photo"}, 400);
     const files = photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.${p.startsWith("iVBOR") ? "png" : "jpg"}`, content: p, encoding: "base64"}));
-    try { await commit(env, files, `${item ? "Item " + slot : "Scan"} ${name} ${nl.slice(0, 16)}`); }
+    try { await commit(env, files, `${item ? "Item " + slot : "Scan"} ${name} ${nl.slice(0, 16)} (${site})`); }
     catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
     // a small picture of the stat window (≤ 640 px JPEG) for the admin page, kept in the login database next to the report row
     const thumb = typeof body.thumb === "string" && body.thumb.length < 2e5 && body.thumb.startsWith("/9j/") && /^[A-Za-z0-9+/]+=*$/.test(body.thumb) ? body.thumb : null;
     if (env.DB) ctx.waitUntil(listReport(env, id, data, item, slot, when, thumb).catch(() => {}));
     // a comment with the item feedback: to Niels's WhatsApp
     const it = data.item || {};
-    if (item && String(it.note || "").trim()) ctx.waitUntil(whatsapp(env, {kind: "item", slot, item: it.chose, reason: it.reason, note: it.note, discord: data.discord, site: "test", where: dir}, req).catch(() => {}));
+    if (item && String(it.note || "").trim()) ctx.waitUntil(whatsapp(env, {kind: "item", slot, item: it.chose, reason: it.reason, note: it.note, discord: data.discord, site, where: dir}, req).catch(() => {}));
     // no scheduled task is started any more: the scan is only saved
     const task = "off";
     return out({ok: true, id, task});
