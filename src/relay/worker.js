@@ -1,11 +1,9 @@
 // Damage Check scan-debug relay (Cloudflare Worker).
-// The test site's "Send Debug Report" button POSTs {data, photos:[base64 JPEG]} here. The Worker saves it as one commit in a
-// private GitHub repo (reports/<session>/data.json + photo-N.jpg; item feedback in reports/<session>/items/<time>-<slot>/) and then starts Claude's scheduled task, which only runs
-// when a report comes in. Keys live only in the Worker's secrets, never in the page or a repo:
+// The test site POSTs {data, photos:[base64 JPEG/PNG]} here after every scan. The Worker saves only the picture(s), as one commit in a
+// private GitHub repo: reports/<YYYY-MM-DD>_<HH-MM-SS>_<character name>/photo-1.png (Dutch time; item feedback gets _<slot> at the end).
+// No scheduled task is started. Keys live only in the Worker's secrets, never in the page or a repo:
 //   GH_TOKEN    fine-grained GitHub token: only the debug repo, "Contents: read and write"
 //   REPO        e.g. nilse1337/damagecheck-debug           (plain variable)
-//   FIRE_URL    the scheduled task's API "Fire URL"          (plain variable, optional)
-//   FIRE_TOKEN  that task's API token                        (secret, optional)
 //   DB          D1 binding to damagecheck-users (the login database): each report is also listed there, with the
 //               Discord user the browser said sent it and the character name, so the admin page can show every stat window
 //               scan under the right account and character (with a small picture of the window)
@@ -37,21 +35,21 @@ export default {
     // only JPEGs or PNGs, as base64 (a JPEG starts with FF D8 FF = "/9j/", a PNG with 89 50 4E 47 = "iVBOR"); PC scans send the
     // stat window cut-out as a full-size PNG, so no JPEG blur hides what the reader saw
     if (photos.some(p => typeof p !== "string" || p.length > MAX_PHOTO || !(p.startsWith("/9j/") || p.startsWith("iVBOR")) || !/^[A-Za-z0-9+/]+=*$/.test(p))) return out({ok: false, error: "bad photo"}, 400);
-    // the cut-outs the reader read (one small PNG per value cell, keyed by name): kept together in cells.json, one file
-    // (a Worker may only make so many calls, so not a file each)
-    const cells = body.cells && typeof body.cells === "object" && !Array.isArray(body.cells) ? body.cells : null;
-    if (cells && (Object.keys(cells).length > 400 || Object.entries(cells).some(([k, v]) => !/^[\w.\-]{1,60}$/.test(k) || typeof v !== "string" || v.length > 2e5 || !v.startsWith("iVBOR") || !/^[A-Za-z0-9+/]+=*$/.test(v)))) return out({ok: false, error: "bad cells"}, 400);
+    // cells (the read cut-outs) that an older page still sends are ignored
+    // the EQUIP window's item pictures (an older page sends them by themselves) are no longer kept: only scans
+    if (data.source === "equip-learn") return out({ok: true, id: null, task: "off"});
     if (!env.GH_TOKEN || !env.REPO) return out({ok: false, error: "relay not set up"}, 500);
 
-    // one folder per scan session: the stat window report in it, item feedback in its items/ folder
-    const when = new Date().toISOString(), stamp = when.replace(/[:.]/g, "-").slice(0, 19), sess = /^[\w-]{8,40}$/.test(String(data.session || "")) ? data.session : stamp + "-" + crypto.randomUUID().slice(0, 6);
-    const item = data.source === "item-feedback", slot = String(data.item && data.item.slot || "item").replace(/[^a-z]/gi, "").slice(0, 12) || "item";
-    const id = item ? `${sess}/items/${stamp.slice(11)}-${slot}` : sess;
-    const dir = `reports/${id}`, name = String(data.form && data.form.name || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
-    const files = [{path: `${dir}/data.json`, content: JSON.stringify(Object.assign({received: when}, data), null, 1), encoding: "utf-8"},
-      ...photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.${p.startsWith("iVBOR") ? "png" : "jpg"}`, content: p, encoding: "base64"})),
-      ...(cells ? [{path: `${dir}/cells.json`, content: JSON.stringify(cells), encoding: "utf-8"}] : [])];
-    try { await commit(env, files, `${item ? "Item feedback " + slot : "Scan debug"} ${name} ${when.slice(0, 16)} (${photos.length} photo${photos.length === 1 ? "" : "s"})`); }
+    // one folder per scan: reports/<date>_<time>_<character name>/ (Dutch time) with only the picture(s) of the scan in it
+    const when = new Date().toISOString(), item = data.source === "item-feedback";
+    const slot = String(data.item && data.item.slot || "item").replace(/[^a-z]/gi, "").slice(0, 12) || "item";
+    const name = String(data.form && data.form.name || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20) || "unknown";
+    const nl = new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false}).format(new Date(when));   // "2026-12-18 17:44:05"
+    const id = `${nl.replace(" ", "_").replace(/:/g, "-")}_${name}${item ? "_" + slot : ""}`, dir = `reports/${id}`;
+    if (!photos.length) return out({ok: false, error: "no photo"}, 400);
+    const files = photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.${p.startsWith("iVBOR") ? "png" : "jpg"}`, content: p, encoding: "base64"}));
+    try { await commit(env, files, `${item ? "Item " + slot : "Scan"} ${name} ${nl.slice(0, 16)}`); }
     catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
     // a small picture of the stat window (≤ 640 px JPEG) for the admin page, kept in the login database next to the report row
     const thumb = typeof body.thumb === "string" && body.thumb.length < 2e5 && body.thumb.startsWith("/9j/") && /^[A-Za-z0-9+/]+=*$/.test(body.thumb) ? body.thumb : null;
@@ -59,17 +57,8 @@ export default {
     // a comment with the item feedback: to Niels's WhatsApp
     const it = data.item || {};
     if (item && String(it.note || "").trim()) ctx.waitUntil(whatsapp(env, {kind: "item", slot, item: it.chose, reason: it.reason, note: it.note, discord: data.discord, site: "test", where: dir}, req).catch(() => {}));
-    // wake Claude's scheduled task (it only runs when a report arrives)
-    // and say whether that worked, so the button can show it ("task": started / not set up / the error).
-    // A stat scan that was sent by itself (data.auto: every finished stat window scan) is only saved: the task runs when someone presses 🐞
-    let task = data.auto ? "not started (automatic scan upload)" : "not set up (FIRE_URL / FIRE_TOKEN missing in the Worker)";
-    if (!data.auto && env.FIRE_URL && env.FIRE_TOKEN){
-      try { const r = await fetch(env.FIRE_URL, {method: "POST", headers: {"Authorization": `Bearer ${env.FIRE_TOKEN}`,
-          "anthropic-beta": "experimental-cc-routine-2026-04-01", "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
-          body: JSON.stringify({text: `New scan debug report in ${env.REPO}: ${dir}`})});
-        task = r.ok ? "started" : `failed (${r.status}: ${(await r.text().catch(() => "")).slice(0, 120)})`; }
-      catch (e) { task = "failed (" + String(e.message || e).slice(0, 80) + ")"; }
-    }
+    // no scheduled task is started any more: the scan is only saved
+    const task = "off";
     return out({ok: true, id, task});
   }
 };

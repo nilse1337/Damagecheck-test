@@ -2898,14 +2898,22 @@ const TOOLS = [
       ["🌍 Community", ["Live board and world map: who is training where, and how fast", "Rankings, guilds with weekly goals, and weekly leagues from Bronze to Legend", "Find a party and EXP duels (15, 30 or 60 minutes)"]],
       ["🗺 Game info", ["Free Market prices scanned by players", "Boss respawn timers per channel", "Training spots by level and an EXP table"]]
     ],
-    extra: "Log in only if you want to keep your sessions and show up on the board." }
+    extra: "Log in only if you want to keep your sessions and show up on the board." },
+  { name: "86Hub", url: "https://86hub.app/", host: "86hub.app", ico: "🏰",
+    tag: "Guild management hub",
+    blurb: "Runs your guild in one place: the member list, ranks, monthly fees and the guild bank. New members can ask to join, and you can sign people up from a screenshot instead of typing names by hand. You log in with Discord.",
+    chips: ["Free", "Runs in your browser", "No install", "Log in with Discord"],
+    groups: [
+      ["👥 Members", ["Roster with ranks", "Join requests to accept or decline", "Sign members up from a screenshot"]],
+      ["💰 Guild money", ["Track monthly fees per member", "Guild bank"]]
+    ] }
 ];
 function renderTools(){
   const el = $("toolList"); if (!el || el.dataset.done) return; el.dataset.done = "1";
   const esc = x => String(x).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
   el.innerHTML = TOOLS.map(t => `<article class="panel toolcard${t.img ? " hasimg" : ""}">
     <div class="tctop"><div class="tctext">
-    <div class="tchead"><span class="tcico" aria-hidden="true">${t.ico}</span><div class="tcname"><h3>${esc(t.name)}</h3><span>${esc(t.tag)} · by ${esc(t.by)}</span></div></div>
+    <div class="tchead"><span class="tcico" aria-hidden="true">${t.ico}</span><div class="tcname"><h3>${esc(t.name)}</h3><span>${esc(t.tag)}${t.by ? ` · by ${esc(t.by)}` : ""}</span></div></div>
     <p class="tcblurb">${esc(t.blurb)}</p>
     <div class="tcchips">${t.chips.map(c => `<span>✓ ${esc(c)}</span>`).join("")}</div>
     </div>${t.img ? `<a class="tcshot" href="${esc(t.url)}" target="_blank" rel="noopener" title="Open ${esc(t.name)}"><img src="${esc(t.img)}?v=3" alt="${esc(t.name)} website" loading="lazy" decoding="async" width="1100" height="565"><span class="tcurl">🌐 ${esc(t.host)} ↗</span></a>` : ""}</div>
@@ -3518,19 +3526,17 @@ function scanDebugData(D){
   return data;
 }
 /* send it to the relay. auto: every finished stat window scan goes by itself (only saved and listed on the admin page under
-   the account and character); the 🐞 button sends it again, and that wakes the improve-the-scanner task */
+   the account and character); the 🐞 button sends it again. Only the picture is kept (no read cut-outs) */
 function scanDebugSend(D, data, auto){
   // a PC scan (shared screen / screenshot): the stat window cut-out goes as a full-size PNG, no JPEG blur; the rest as JPEG
   const pc = D.source === "screen" || D.source === "screenshot", jpg = p => p.pic.toDataURL("image/jpeg", 0.92).split(",")[1] || "";
   const pngOk = !D.noPng; let pics = D.photos.map((p, i) => { try { if (pc && pngOk && i === 0){ const u = p.pic.toDataURL("image/png").split(",")[1] || ""; if (u && u.length < 2.4e6) return u; } return jpg(p); } catch(x){ return ""; } }).filter(Boolean);
   data.photos.forEach((p, i) => { if (pics[i] && pics[i].startsWith("iVBOR")) p.file = `scan-photo-${i + 1}.png`; });
-  const cells = {}; D.photos.forEach((p, i) => (p.log || []).forEach(e => { const r = data.photos[i].reads.find(x => x.png && x.text === e.text && x.cell === (e.cell || "") && !cells[x.png]);
-    if (r && e.png){ let b = ""; for (let k = 0; k < e.png.length; k += 8192) b += String.fromCharCode.apply(null, e.png.subarray(k, k + 8192)); if (b.length < 1.4e5) cells[r.png] = btoa(b); } }));
   // a small picture of the window for the admin page (at most 640 px wide or high)
   let thumb = ""; try { const p = D.photos[0].pic, k = Math.min(1, 640 / Math.max(p.width, p.height)), c = document.createElement("canvas"); c.width = Math.round(p.width * k); c.height = Math.round(p.height * k);
     const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(p, 0, 0, c.width, c.height); thumb = c.toDataURL("image/jpeg", 0.8).split(",")[1] || ""; if (thumb.length > 1.9e5) thumb = ""; } catch(x){}
   if (auto) data.auto = true;
-  return fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pics, cells, thumb})})
+  return fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pics, thumb})})
     .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok || !j.ok) throw new Error(j.error || r.status); return j; }))
     .catch(x => { if (x && /bad photo/.test(x.message) && !D.noPng){ D.noPng = true; return scanDebugSend(D, data, auto); } throw x; });   // an older relay takes JPEGs only: send again as JPEG
 }
@@ -3551,8 +3557,7 @@ document.addEventListener("click", e => {
   if (DBG_RELAY){
     if (D.sent || b.disabled) return; b.disabled = true; b.textContent = "Sending…";
     scanDebugSend(D, data, false).then(j => { D.sent = true;
-        // the relay also says whether it woke the improve-the-scanner task
-        b.textContent = j.task === "started" ? "✓ Sent · task started" : j.task ? "✓ Sent · task not started" : "✓ Sent"; if (j.task && j.task !== "started") b.title = "Task: " + j.task; })
+        b.textContent = "✓ Sent"; })
       .catch(x => { b.disabled = false; b.textContent = "🐞 Couldn't send — tap to retry"; console.warn("debug report:", x && x.message); });
     return;
   }
