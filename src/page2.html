@@ -2121,13 +2121,13 @@ document.addEventListener("click", ev => {
     // first click asks, second click hides
     if (b.classList.contains("tskip")){ const tl = b.closest(".tile"); if (!tl || tl.classList.contains("skipping")) return; tl.classList.add("skipping");
       const id = b.dataset.bl, nm = (BYID.get(id) || {}).name || "this monster"; window.__blPulse = Date.now(); window.__lastSkip = {k: b.dataset.k, id};
-      setTimeout(() => { S.blacklist = [...new Set([...(S.blacklist || []), id])]; renderAll(); renderBlacklist(); hiddenNotice(id, nm);
+      setTimeout(() => { S.blacklist = [...new Set([...(S.blacklist || []), id])]; S.skipFrom = {...(S.skipFrom || {}), [id]: b.dataset.k}; renderAll(); renderBlacklist(); hiddenNotice(id, nm);
         const nt = document.querySelector(`#summary .tile.${[...tl.classList].find(c => /^t-|^fire$|^ice$|^neutral$/.test(c))}`); if (nt){ nt.classList.add("skipin"); setTimeout(() => nt.classList.remove("skipin"), 600); } }, 520);
       return; }
     const back = x => { x.classList.remove("sure"); x.innerHTML = x.dataset.orig || "✕"; };
     if (!b.classList.contains("sure")){ document.querySelectorAll("[data-bl].sure").forEach(back); if (!b.dataset.orig) b.dataset.orig = b.innerHTML; b.classList.add("sure"); b.innerHTML = b.classList.contains("tskip") ? `Filter out?` : `<b class="blx">✕</b> Hide it?`; clearTimeout(b._t); b._t = setTimeout(() => back(b), 3500); return; }
     const id = b.dataset.bl, nm = (BYID.get(id) || {}).name || "this monster";
-    S.blacklist = [...new Set([...(S.blacklist || []), id])]; renderAll(); renderBlacklist(); hiddenNotice(id, nm); return; }
+    S.blacklist = [...new Set([...(S.blacklist || []), id])]; if (S.topList) S.skipFrom = {...(S.skipFrom || {}), [id]: S.topList}; renderAll(); renderBlacklist(); hiddenNotice(id, nm); return; }
   const un = ev.target.closest("[data-undohide]");
   if (un){ ev.preventDefault(); ev.stopPropagation(); window.__lastSkip = null; S.blacklist = (S.blacklist || []).filter(x => x !== un.dataset.undohide); renderAll(); renderBlacklist(); const n = $("setNotice"); if (n) n.remove(); return; }
   const u = ev.target.closest("[data-unbl]");
@@ -2319,6 +2319,14 @@ function placeTopList(){
 }
 matchMedia("(max-width:900px)").addEventListener("change", () => placeTopList());
 const TTCLOSE = `<div class="ttclosew"><button type="button" class="ttclose" data-ttclose="1" aria-label="Close the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tc1" d="M6 15l6-6 6 6"/><path class="tc2" d="M6 20l6-6 6 6"/></svg><span>Close</span></button></div>`;
+/* put the At a glance tiles in place, but only swap the ones whose HTML changed: a Skip on one tile leaves the others (and their animations) alone */
+function setTiles(sm, html){
+  const tp = document.createElement("div"); tp.innerHTML = html;
+  const nw = [...tp.children], old = [...sm.children].filter(c => c.id !== "topTrain");
+  nw.forEach(n => n._src = n.outerHTML);
+  if (old.length === nw.length && old.every(o => o._src)) nw.forEach((n, i) => { if (old[i]._src !== n._src) old[i].replaceWith(n); });
+  else { old.forEach(o => o.remove()); sm.prepend(...nw); }
+}
 function renderSummary(){
   const all = EVAL.filter(e => !/\(alt\d*\)/i.test(e.name));   // "(alt)" copies of a monster (job tests, PQs) never show up in these tiles or their top 5s
   const hit100 = all.filter(e => e.raw >= 1);
@@ -2343,6 +2351,7 @@ function renderSummary(){
   // hidden monsters stay out by name too, so an "(alt)" copy of the same monster doesn't take its place
   const baseName = n => String(n).replace(/\s*\(.*\)\s*$/, "").trim().toLowerCase();
   const blNames = new Set(all.filter(e => bl.has(e.id)).map(e => baseName(e.name)));
+  const hidIds = (list, k) => { const ns = new Set(list.map(e => baseName(e.name))), fr = S.skipFrom || {}; return (S.blacklist || []).filter(id => { const e = BYID.get(id); return e && ns.has(baseName(e.name)) && (!fr[id] || fr[id] === k); }); };
   const noFly = jobOf().cls === "warrior";
   const accL = accPool().sort((a,b) => a.missing - b.missing || b.level - a.level), target = accL[0], accNext = accL[1];
   const okMob = e => !e.isPQ && !e.isBoss && !/\((?:[^)]*PQ|[^)]*Job Test)\)/i.test(e.name) && !(noFly && e.isFly) && !bl.has(e.id) && !blNames.has(baseName(e.name)) && (e.raw >= 1 || RR.type === "magic") && Number.isFinite(kof(e));
@@ -2383,7 +2392,7 @@ function renderSummary(){
   // header button on those tiles: skip this monster, the next best one takes its place (asks first, undo in Settings)
   // Skip = the top right corner of the tile. Hover: the monster shows its death frame and the next one slides in; click: it falls out and the next takes its place
   // Undo on a tile: shown while any monster of that tile is hidden, brings back the last one skipped there (one per click); all skipped: only the Undo stays
-  const lastHid = (list, k) => { if (window.__lastSkip && window.__lastSkip.k === k && (S.blacklist || []).includes(window.__lastSkip.id)) return window.__lastSkip.id; const ns = new Set(list.map(e => baseName(e.name))); return [...(S.blacklist || [])].reverse().find(id => { const e = BYID.get(id); return e && ns.has(baseName(e.name)); }); };
+  const lastHid = (list, k) => { const ids = hidIds(list, k); return window.__lastSkip && ids.includes(window.__lastSkip.id) ? window.__lastSkip.id : ids[ids.length - 1]; };
   const undoBtn = id => id ? `<button type="button" class="tundo" title="Undo" data-undohide="${esc(id)}" aria-label="Undo: bring ${esc((BYID.get(id) || {}).name || 'it')} back">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>'}</button>` : '';
   const skipBtn = (m, nx, k, hid) => !m ? (hid && hid.length && lastHid(hid, k) ? `<div class="tskipw">${undoBtn(lastHid(hid, k))}</div>` : '') : `<div class="tskipw">${hid && hid.length ? undoBtn(lastHid(hid, k)) : ''}<button type="button" class="tskip" data-bl="${esc(m.id)}" data-k="${k}" aria-label="Skip ${esc(m.name)}${nx ? `, next: ${esc(nx.name)}` : ''}"><span>Skip</span><svg class="skf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="s1" d="M5 6l6 6-6 6"/><path class="s2" d="M12 6l6 6-6 6"/></svg></button></div>`
     + (nx ? `<div class="tnext" aria-hidden="true"><span class="tnpic">${mobPic(nx)}</span><span class="tntxt"><small>Next up</small><b>${esc(nx.name)}</b></span></div>` : '');
@@ -2405,20 +2414,20 @@ function renderSummary(){
   const accHid = all.filter(e => e.raw < 1 && (bl.has(e.id) || blNames.has(baseName(e.name))));
   // the ↺ button of a top list brings back only the monsters hidden from that list (the other lists keep theirs); no hidden ones there = no button
   const trainHid = all.filter(e => (bl.has(e.id) || blNames.has(baseName(e.name))) && !e.isPQ && !e.isBoss && !(noFly && e.isFly) && (e.raw >= 1 || RR.type === "magic") && e.level <= S.level + 15);
-  const hidIds = list => { const ns = new Set(list.map(e => baseName(e.name))); return (S.blacklist || []).filter(id => { const e = BYID.get(id); return e && ns.has(baseName(e.name)); }); };
-  window.__hidIds = {acc: hidIds(accHid), weak: hidIds(weakHid), train: hidIds(trainHid)};
+  // hidden monsters belong to the tile / list they were skipped or ✕'d on (S.skipFrom); older ones without that count for every list they'd be in
+  window.__hidIds = {acc: hidIds(accHid, "acc"), weak: hidIds(weakHid, "weak"), train: hidIds(trainHid, "train")};
   const blReset = k => { const n = window.__hidIds[k].length; return n ? `<button type="button" class="blreset${Date.now() - (window.__blPulse || 0) < 1500 ? ' spin' : ''}" data-blreset="${k}" data-tip="${esc(`Show the ${n} monster${n > 1 ? 's' : ''} you hid from this list with ✕ or Skip again`)}" aria-label="Show hidden monsters again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>${n}</span></button>` : ''; };
-  $("summary").innerHTML =
+  setTiles($("summary"),
     tile("t-hit", `data-quick="100"`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, all.length - hit100.length ? `${all.length - hit100.length} still miss sometimes` : "you hit everything", `<button class="tmore tgo">Show them ▸</button>`, hitChart) +
     tile(`t-acc ${S.topList === 'acc' ? 'open' : ''}`, `data-jump="${target?target.id:''}"`, "📈", "Next ACC goal", target ? vname(target, 'near') : accHid.length ? `<span class="near">No next goal</span>` : `<span class="near">Everything!</span>`, target?`Lv ${target.level} · need <b>+${target.missing}</b> ACC`:accHid.length ? `You skipped all ${accHid.length === 1 ? 'the monster' : `${accHid.length} monsters`} you still miss` : 'You hit every monster', '', '', target, split(target, accN ? 'acc' : '', accN), skipBtn(target, accNext, 'acc', accHid)) +
-    tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${(() => { const ki = km === 'low' ? koInfo(train) : null; return ki && ki.two ? `${ki.plain} hits to kill (${ki.pct})` : `${train._ko} hit${train._ko>1?'s':''} to kill`; })()} · ${tg === 'mesos' ? `${train._mz.est ? '~' : ''}${fmt(Math.round(train._mph/100)*100)} mesos/hr` : `${fmt(train.exp)} EXP`}`:'Set your stats first', '', '', train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train')) +
+    tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${(() => { const ki = km === 'low' ? koInfo(train) : null; return ki && ki.two ? `${ki.plain} hits to kill (${ki.pct})` : `${train._ko} hit${train._ko>1?'s':''} to kill`; })()} · ${tg === 'mesos' ? `${train._mz.est ? '~' : ''}${fmt(Math.round(train._mph/100)*100)} mesos/hr` : `${fmt(train.exp)} EXP`}`:'Set your stats first', '', '', train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train', trainHid)) +
     (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : weakHid.length ? `<span class="near">No next goal</span>` : '—', !weakBest && weakHid.length ? `You skipped every weak monster you hit` : `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, '', '', weakBest, split(weakBest, weakPool.length ? 'weak' : '', Math.min(5, weakPool.length)), skipBtn(weakBest, weakSorted[1], 'weak', weakHid))
       : (() => { // no element: the highest monster you can still hit at all (even at a low hit chance), and what you do to it
           const nbL = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit), nb = nbL[0];
           const nbHid = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && (bl.has(e.id) || blNames.has(baseName(e.name))));
           const pc = nb ? Math.round(nb.hit * 100) : 0, d = nb && nb.dmg;
           const sub = nb ? `Lv ${nb.level} · you hit it <b>${pc}%</b> of the time · <b>${fmt(Math.round(d.lo))}–${fmt(Math.round(d.hi))}</b> damage per hit` : nbHid.length ? "You skipped every monster you can hit" : "No monster you can hit yet";
-          return tile(`neutral`, nb ? `data-jump="${nb.id}"` : '', "⚪", "Highest you can hit", nb ? vname(nb) : nbHid.length ? `<span class="near">No next goal</span>` : '—', sub, '', '', nb || null, split(nb), skipBtn(nb, nbL[1], 'neutral', nbHid)); })());
+          return tile(`neutral`, nb ? `data-jump="${nb.id}"` : '', "⚪", "Highest you can hit", nb ? vname(nb) : nbHid.length ? `<span class="near">No next goal</span>` : '—', sub, '', '', nb || null, split(nb), skipBtn(nb, nbL[1], 'neutral', nbHid)); })()));
   const top = pool.slice(0, 5);
   const wkOf = m => ["fire","ice","lightning","holy","poison"].filter(k => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1));
   const trRow = (e, i) => `<div class="ttrow ${wkOf(e).length ? 'elrow' : ''}" data-jump="${esc(e.id)}" ${wkOf(e).length ? `style="--ec:${WKC[wkOf(e)[0]]}"` : ''}>${wkOf(e).length ? wkBg(wkOf(e), true) : ''}
