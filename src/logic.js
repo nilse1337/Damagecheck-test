@@ -57,7 +57,7 @@ const MS_B = [1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10,10,10];
 SKILLS.forEach(s => { if (s.ms === "A") s.ms = MS_A; if (s.ms === "B") s.ms = MS_B; s.max = s.v.length; });
 const skillByKey = k => SKILLS.find(s => s.k === k) || SKILLS[0];
 
-const BUFFS = [["nimble","Nimble Body",15],["precise","Precise Strikes",20],["focus","Focus",20],["bless","Bless",20],["mastery","Weapon Mastery",20],["glove","Glove Scroll",10]];
+const BUFFS = [["nimble","Nimble Body",15],["precise","Precise Strikes",20],["focus","Focus",20],["bless","Bless",20],["mastery","Weapon Mastery",20]];
 const CLASSES = {
   warrior:{label:"Warrior",stat:"Total DEX",div:2.5,add:10},
   bowman:{label:"Bowman",stat:"Total DEX",div:4.8,add:20},

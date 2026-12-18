@@ -2261,7 +2261,7 @@ new MutationObserver(syncLightInv).observe(document.body, {attributes:true, attr
 const POT_ICON = {warrior:2002004, drake:2012000, cider:2022002, magicpot:2002002, sniper:2002005};
 const POT_EMO = {turkey:"🍗", sap:"🌳", cranberry:"🍒", inkwell:"✒️", ricecake:"🍡", ssniper:"🎯", sharp:"🗡️", keeneye:"👁️", destruct:"💥"};
 const BUFF_ICON = {nimble:4000000, focus:3001003, bless:2301004};
-const BUFF_EMO = {precise:"🎯", mastery:"📘", glove:"🧤"};
+const BUFF_EMO = {precise:"🎯", mastery:"📘"};
 const itIcon = (id, emo, kind) => id ? `<span class="itic"><img src="https://maplestory.io/api/GMS/83/${kind}/${id}/icon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${emo}'}))"></span>` : `<span class="itic"><i>${emo}</i></span>`;
 const potEffect = st => Object.entries(st).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v)} ${({watk:"W.ATK", matk:"M.ATK", acc:"ACC", critRate:"crit %", critDamage:"crit dmg %"})[k] || k}`).join(' · ');
 /* ---------- render: character ---------- */
@@ -2290,7 +2290,7 @@ function renderChar(){
   $("accSrc").innerHTML = sw ? tag(S.baseAcc, sw.acc, sw.accSrc, "baseAcc") : "";
   $("accNote").innerHTML = `Total ACC <b class="mono" style="color:var(--accent2)">${totalAcc()}</b>${extra ? ` <span class="note">(${S.baseAcc} + ${extra} from potions/buffs/gear)</span>` : ''}${sk.note ? ` · <span class="note">${sk.note}</span>` : ''}`;
   document.querySelectorAll("[data-char]").forEach(el => { if (document.activeElement !== el) el.value = ch[el.dataset.char]; });
-  // only the buffs your class can get: its own skills, plus Bless (a party buff from a Cleric) and the glove scroll anyone can use
+  // only the buffs your class can get: its own skills, plus Bless (a party buff from a Cleric)
   const BUFF_FOR = {nimble:["thief"], focus:["bowman"], precise:["warrior"], mastery:["warrior","bowman","thief"]};
   { let chg = false; BUFFS.forEach(([k]) => { if (BUFF_FOR[k] && !BUFF_FOR[k].includes(ch.cls) && S.buffs[k]){ S.buffs[k] = false; chg = true; } });
     const magic = RR && RR.type === "magic", okG = g => magic ? !["atk", "crit", "critd"].includes(g) : g !== "matk";
@@ -3786,7 +3786,7 @@ function impBuffList(job){
   if (job === "spearman") out.push({id:"ironwill", cat:"skill", name:"Iron Will", icon:itIcon(1301006, "🛡", "skill"), lv:30});
   out.push({id:"haste", cat:"skill", name:cls === "thief" && j.sub ? "Haste" : "Haste (party)", icon:itIcon(4101004, "💨", "skill"), lv:20});
   const OWN = {nimble:["thief"], focus:["bowman"], precise:["warrior"], mastery:["warrior", "bowman", "thief"]};
-  BUFFS.filter(([k]) => k !== "glove" && (k === "bless" || (OWN[k] && OWN[k].includes(cls)))).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", name:n + (k === "bless" ? " (party)" : ""), icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
+  BUFFS.filter(([k]) => (k === "bless" || (OWN[k] && OWN[k].includes(cls)))).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", name:n + (k === "bless" ? " (party)" : ""), icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
   // potions: magic for a magician, accuracy for the others; "(event)" ones under event
   // (W.ATK ones for the others too: they turn the ATTACK red like Rage, but leave W.Def alone)
   POTIONS.filter(p => mage ? p[3].matk : p[2] === "acc" || p[3].watk).forEach(p => out.push({id:"pot_" + p[0], cat:/\(event\)/.test(p[1]) ? "event" : "potion", name:p[1].replace(/ \(event\)/, ""), icon:itIcon(POT_ICON[p[0]], POT_EMO[p[0]] || "🧪", "item"), magic:mage ? p[3].matk || 0 : 0, acc:mage ? 0 : p[3].acc || 0, watk:mage ? 0 : p[3].watk || 0}));
