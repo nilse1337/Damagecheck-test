@@ -150,12 +150,16 @@ function mobSprTick(){
       s.sp.classList.toggle("px", s.sc > 1.2);
     }
     let a = s.m[s.mode], k = mobSprFrame(a, now - s.t0, s.mode === "i");
-    if (k === null && s.hold) k = a[4].length - 1;   // still pointing at Skip: keep the last death frame
+    if (s.hold && s.mode === "d" && (k === null || k > (s.m.dh ?? 1e9))) k = Math.min(s.m.dh ?? 1e9, a[4].length - 1);   // still pointing at Skip: stop on the last death frame that hasn't faded out yet (dh in the sheet)
     else if (k === null){   // death over: gone for a moment, then the monster comes back
       if (now - s.t0 < a[4].reduce((x, y) => x + y, 0) + 700){ s.sp.classList.add("gone"); continue; }
       s.mode = "i"; s.t0 = now; a = s.m.i; k = 0; s.sp.classList.remove("gone", "respawn"); void s.sp.offsetWidth; s.sp.classList.add("respawn");
     }
-    if (a !== s.a){ s.a = a; s.sp.style.width = a[2] * s.sc + "px"; s.sp.style.height = a[3] * s.sc + "px"; s.k = -1; }
+    if (a !== s.a){ s.a = a; s.sp.style.width = a[2] * s.sc + "px"; s.sp.style.height = a[3] * s.sc + "px"; s.k = -1;
+      // both animations share the monster's own anchor point (feet; "io"/"do" in the sheet): the death plays on the spot the idle stood on
+      const io = s.m.io, ao = s.mode === "d" ? s.m.do : io;
+      if (io && ao){ const i = s.m.i, ax = el.clientWidth / 2 + (io[0] - i[2] / 2) * s.sc, ay = s.bot + (i[3] - io[1]) * s.sc;
+        s.sp.style.left = ax - ao[0] * s.sc + "px"; s.sp.style.bottom = ay - (a[3] - ao[1]) * s.sc + "px"; s.sp.style.transform = "none"; } }
     if (k !== s.k){ s.k = k; s.sp.style.backgroundPosition = `${-(a[0] + k * (a[2] + gap)) * s.sc}px ${-a[1] * s.sc}px`; }
   }
 }

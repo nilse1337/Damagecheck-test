@@ -13,7 +13,8 @@ Every animation becomes one strip of equal-sized frames (cropped to what the ani
 the strips are packed into mobs/sprites.webp (lossless). mobs/sprites.json tells the site where:
   {"t": "<UTC time>", "W": sheet width, "H": sheet height,
    "m": {"<site monster id>": {"i": [x, y, w, h, [ms per frame...]], "d": [...]}}}
-Frame k of an animation is at (x + k*(w+GAP), y); GAP transparent pixels keep scaled frames from bleeding. "i" = idle, "d" = death.
+Frame k of an animation is at (x + k*(w+GAP), y); GAP transparent pixels keep scaled frames from bleeding. "i" = idle, "d" = death, "dh" = death frame held while pointing at Skip (only when not the last),
+"io" / "do" = [x, y] of the monster's anchor point (feet, from the game data) in the idle / death frames: the site lines both up on it.
 
 Run by .github/workflows/mobsprites.yml (by hand, or when this script changes).
 """
@@ -153,6 +154,26 @@ def animation(v, gid, info, names):
     return None, None
 
 
+def origin(v, gid, anim):
+    """the monster's anchor point (feet) in frame 0 of this animation, from the game data; follows a monster's link to another one's pictures"""
+    wz = f"https://maplestory.io/api/wz/GMS/{v}/Mob/{str(gid).zfill(7)}.img"
+    j = get_json(f"{wz}/{anim}/0/origin")
+    if not (j and j.get("value")):
+        l = get_json(f"{wz}/info/link")
+        if l and l.get("value"):
+            j = get_json(f"https://maplestory.io/api/wz/GMS/{v}/Mob/{str(l['value']).zfill(7)}.img/{anim}/0/origin")
+    return j and j.get("value")
+
+
+def anchor(v, gid, anim, first):
+    """the anchor point inside the cropped strip frames ([x, y]), so idle and death line up on the same spot; None when unknown"""
+    o, png = origin(v, gid, anim), png_frame(v, gid, anim, 0)
+    fb, pb = first.getbbox(), png.getbbox() if png else None
+    if not (o and fb and pb):
+        return None
+    return [fb[0] - pb[0] + o["x"], fb[1] - pb[1] + o["y"]]
+
+
 def crop_strip(frames):
     """equal-size frames cropped to the area the animation uses; None when empty"""
     boxes = [f.getbbox() for f, _ in frames]
@@ -168,6 +189,7 @@ def crop_strip(frames):
 def main():
     rows, gms = site_monsters()
     strips = []   # (mob id, key, w, h, imgs, delays)
+    anchors = {}   # (mob id, key) -> [x, y] of the monster's feet in its strip frames
     missing = []
     for mid, name in rows:
         b = base_name(name)
@@ -184,6 +206,9 @@ def main():
             if s:
                 strips.append((mid, key) + s)
                 got += 1
+                o = anchor(v, gid, anim, s[2][0])
+                if o:
+                    anchors[(mid, key)] = o
         print(f"m{mid} {name}: GMS v{v} {gid}, {got} animations", flush=True)
         if got < 2:
             missing.append(f"m{mid} {name}: {got}/2 animations")
@@ -211,6 +236,13 @@ def main():
         for k, im in enumerate(imgs):
             sheet.paste(im, (px + k * (w + GAP), py))
         meta.setdefault(mid, {})[key] = [px, py, w, h, delays]
+        if (mid, key) in anchors:
+            meta[mid][key + "o"] = anchors[(mid, key)]
+        if key == "d":   # "dh": the death frame the site holds while you point at Skip = the last one still mostly there (later ones fade out)
+            cnt = [sum(1 for v in im.getchannel("A").getdata() if v > 128) for im in imgs]
+            ref = sorted(cnt)[len(cnt) // 2] or 1
+            dh = max(k for k, c in enumerate(cnt) if c >= 0.6 * ref)
+            if dh != len(imgs) - 1: meta[mid]["dh"] = dh
 
     os.makedirs(OUT_DIR, exist_ok=True)
     sheet.save(os.path.join(OUT_DIR, "sprites.webp"), "WEBP", lossless=True, quality=100, method=6)
