@@ -36,7 +36,7 @@ Not logged in = the site works exactly as before (everything stays in the browse
 - Per user: Discord id, display name, avatar hash, the site data (character + history, at most about 1.4 MB; the pictures of the oldest snapshots are left out when it gets bigger), last-saved time.
 - Per login: only the SHA-256 of a random session token, valid 30 days. The token itself stays in the visitor's browser (localStorage).
 - No e-mail (scope `identify` only), no password, no Discord access token (used once to read the name and picture, then dropped).
-- "N online" under the logo: every open page sends a random browser id (no login, nothing personal) to `/online` about once a minute; table `online` keeps only id + last-seen time, rows older than 2.5 minutes are deleted on every call.
+- "N online" under the logo: `/online` returns the number of active logins (unexpired sessions), the same as "active logins" on the admin page. Nothing extra is stored.
 - **Delete my saved data** in the menu deletes the user's row and all sessions straight away.
 - The API only answers the site's own pages (damagecheck.it, the test site, localhost).
 

@@ -25,7 +25,7 @@ export default {
       await ensure(env);
       if (url.pathname === "/login") return login(url, env, redirect);
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
-      if (url.pathname === "/online") return await online(req, url, env, origin, out);
+      if (url.pathname === "/online") return await online(origin, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
       if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
       const user = await sessionUser(req, env);
@@ -116,18 +116,11 @@ async function sessionUser(req, env){
 
 // tables added after the first setup: made here once per Worker start, so the schema never has to be run again by hand
 let ready = false;
-// "N online" under the site's logo. Every open page sends a random browser id (no login, nothing personal) about once a minute;
-// whoever was seen in the last ONLINE_MS counts as online. A closing page says bye so it drops off right away.
-const ONLINE_MS = 150e3;
-async function online(req, url, env, origin, out){
+// "N online" under the site's logo = the number of active logins (unexpired sessions), the same number as "active logins" on the admin page.
+async function online(origin, env, out){
   if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
-  const id = url.searchParams.get("id") || "", now = Date.now(), db = env.DB;
-  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return out({ok: false, error: "bad id"}, 400);
-  if (url.searchParams.get("bye")){ await db.prepare("DELETE FROM online WHERE id = ?").bind(id).run(); return out({ok: true}); }
-  await db.batch([db.prepare("INSERT INTO online (id, t) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET t = excluded.t").bind(id, now),
-    db.prepare("DELETE FROM online WHERE t < ?").bind(now - ONLINE_MS)]);
-  const r = await db.prepare("SELECT COUNT(*) AS n FROM online").first();
-  return out({ok: true, n: r ? r.n : 1});
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires > ?").bind(Date.now()).first();
+  return out({ok: true, n: r ? r.n : 0});
 }
 
 async function ensure(env){
@@ -137,8 +130,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user TEXT, name TEXT, kind TEXT, slot TEXT, item TEXT, reason TEXT, note TEXT, t INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_user ON reports(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, name TEXT, by TEXT, t INTEGER)"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS online (id TEXT PRIMARY KEY, t INTEGER)")]);
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
   for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
   ready = true;
