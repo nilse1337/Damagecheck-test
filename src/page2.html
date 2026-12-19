@@ -96,6 +96,15 @@ main{max-width:1400px;margin:0 auto;padding:16px 20px 60px;display:grid;gap:14px
 select,.txt{width:100%;height:40px;background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:0 10px;outline:none}
 .txt.mono{font-family:var(--mono)}
 .txt:focus,select:focus,.step:focus-within{border-color:var(--accent)}
+/* skill picker: a select with the skill icon next to each name */
+.skdd{position:relative}.skdd>select{position:absolute;inset:0;opacity:0;pointer-events:none}
+.skddbtn{width:100%;height:40px;display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:0 10px;cursor:pointer;text-align:left;outline:none}
+.skddbtn:focus-visible,.skddbtn[aria-expanded="true"]{border-color:var(--accent)}
+.skddbtn>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.skddbtn::after{content:"▾";opacity:.7;font-size:12px}
+.skic{width:24px;height:24px;flex:0 0 24px;image-rendering:pixelated;object-fit:contain;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+.skddlist{position:absolute;z-index:60;left:0;top:calc(100% + 4px);min-width:100%;max-height:min(360px,60vh);overflow:auto;background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:4px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.skddlist button{display:flex;align-items:center;gap:8px;width:100%;padding:5px 8px;border:0;border-radius:6px;background:none;cursor:pointer;text-align:left;white-space:nowrap}
+.skddlist button:hover,.skddlist button.hi{background:rgba(255,255,255,.08)}.skddlist button.on{background:var(--accent);color:#fff}
 
 /* character bar */
 .charbar{padding:14px 16px}
@@ -1250,7 +1259,7 @@ body.st2 .panel,body.st2 .tile,body.st2 .hrow,body.st2 .gcard,body.st2 .fpanel,b
 body.st2 #summary .tile{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 22%,rgba(14,16,28,.9)),rgba(14,16,28,.9) 75%)!important;border-color:color-mix(in srgb,var(--tc) 60%,var(--line2))!important}
 body.st2 #summary .tile.t-hit{--tc:#3dff8b!important}body.st2 #summary .tile.t-acc{--tc:#3ef2ff!important}body.st2 #summary .tile.t-exp{--tc:#ff4fd8!important}body.st2 #summary .tile.neutral{--tc:#ffe04a!important}
 body.st2 #summary .tile .v,body.st2 .tvname{text-shadow:0 0 10px color-mix(in srgb,var(--tc,#ffe04a) 60%,transparent)}
-body.st2 .btn,body.st2 .seg,body.st2 .tmore,body.st2 .pchip,body.st2 .hslot,body.st2 input,body.st2 select{border-width:2px!important;font-family:var(--mono)}
+body.st2 .btn,body.st2 .seg,body.st2 .tmore,body.st2 .pchip,body.st2 .hslot,body.st2 input,body.st2 select,body.st2 .skddbtn,body.st2 .skddlist{border-width:2px!important;font-family:var(--mono)}
 body.st2 .btn:hover,body.st2 .seg button:hover{transform:translate(1px,-1px)}
 body.st2 .btn.primary,body.st2 .seg button.on{background:var(--accent)!important;color:#0b0b12!important;box-shadow:-2px 2px 0 #8a7410}
 body.st2 #tbody tr{background:linear-gradient(90deg,rgba(43,47,107,.35),rgba(14,16,28,.78))!important;border:2px solid var(--line)!important;box-shadow:-2px 2px 0 var(--sh)}
@@ -1287,7 +1296,7 @@ body.st3 .btn.primary,body.st3 .seg button.on{background:#f5b942!important;color
 body.st3 .btn{background:#211e42;border-color:#2f2a5c}
 body.st3 .btn:hover{border-color:#f5b942}
 body.st3 .seg{background:#100d27;border-color:#1d1940}
-body.st3 input.txt,body.st3 select{background:#100d27;border-color:#1d1940}
+body.st3 input.txt,body.st3 select,body.st3 .skddbtn,body.st3 .skddlist{background:#100d27;border-color:#1d1940}
 body.st3 #tbody tr{background:#1c1a3a;border-color:#2a2652}
 body.st3 #tbody tr:hover{background:#23204a;border-color:#f5b942}
 body.st3 .hrow{--hc:#a78bfa}
@@ -1316,7 +1325,7 @@ body.st4 .btn.resetbtn{border-color:#f87171;color:#f87171;background:#161d26}
 body.st4 .btn.newscan{border-color:#4ade80;color:#4ade80;animation:none}
 body.st4 .seg{background:#161d26;border:2px solid #42b4ff}
 body.st4 .seg button{color:#7cccff}
-body.st4 input.txt,body.st4 select{background:#11171f;border-color:#334152}
+body.st4 input.txt,body.st4 select,body.st4 .skddbtn,body.st4 .skddlist{background:#11171f;border-color:#334152}
 body.st4 .nav a{color:#c6c6cd}body.st4 .nav a.on{color:#42b4ff;background:rgba(66,180,255,.1)}
 body.st4 #tbody tr{background:#1a222d;border-color:#26313f}
 body.st4 #tbody tr:hover{background:#1f2936;border-color:#42b4ff}
@@ -1343,7 +1352,7 @@ body.st5 .btn:hover{border-color:#f0c869;background:#40301f}
 body.st5 .btn.primary,body.st5 .seg button.on{background:linear-gradient(180deg,#f0c869,#c48a2c)!important;color:#2a1a08!important;border-color:#f0c869!important}
 body.st5 .btn.resetbtn{background:linear-gradient(180deg,#b6402c,#7d2418);border-color:#d9573f}
 body.st5 .seg{background:#21170f;border-color:#6b4e2f}
-body.st5 input.txt,body.st5 select{background:#f1e2bf;color:#2b1d10;border-color:#8a6a3d;font-family:"Crimson Text",serif}
+body.st5 input.txt,body.st5 select,body.st5 .skddbtn,body.st5 .skddlist{background:#f1e2bf;color:#2b1d10;border-color:#8a6a3d;font-family:"Crimson Text",serif}
 body.st5 #tbody tr{background:linear-gradient(90deg,#33241a,#2a1d14)!important;border-color:#5a4228!important}
 body.st5 #tbody tr:hover{border-color:#d9a441!important;background:linear-gradient(90deg,#3d2b1d,#2a1d14)!important}
 body.st5 #summary .tile.t-hit{--tc:#7fa36b!important}body.st5 #summary .tile.t-acc{--tc:#4f7fa3!important}body.st5 #summary .tile.t-exp{--tc:#d9a441!important}body.st5 #summary .tile.neutral{--tc:#8a744f!important}
@@ -1372,7 +1381,7 @@ body.st7 .btn{background:linear-gradient(180deg,#5a4a28,#3f331b);border:1px soli
 body.st7 .btn:hover{border-color:#9bcf4a;box-shadow:0 0 10px rgba(155,207,74,.35)}
 body.st7 .btn.primary,body.st7 .seg button.on{background:linear-gradient(180deg,#a6d454,#6f9a34)!important;color:#142006!important;border-color:#c4e47c!important}
 body.st7 .seg{background:rgba(14,16,8,.85);border-color:#5c5f33}
-body.st7 input.txt,body.st7 select{background:rgba(12,14,7,.9);border-color:#5c5f33;color:#efe8cf}
+body.st7 input.txt,body.st7 select,body.st7 .skddbtn,body.st7 .skddlist{background:rgba(12,14,7,.9);border-color:#5c5f33;color:#efe8cf}
 body.st7 #tbody tr{background:rgba(24,26,13,.82)!important;border-color:#4a4d28!important}
 body.st7 #tbody tr:hover{border-color:#9bcf4a!important}
 body.st7 #summary .tile.t-hit{--tc:#9bcf4a!important}body.st7 #summary .tile.t-acc{--tc:#d8c06a!important}body.st7 #summary .tile.t-exp{--tc:#e08a3c!important}
@@ -1406,7 +1415,7 @@ body.st8 .btn{background:linear-gradient(180deg,#4a2a4c,#33193a);border:1px soli
 body.st8 .btn:hover{border-color:#ffb35a;box-shadow:0 0 10px rgba(255,160,90,.4)}
 body.st8 .btn.primary,body.st8 .seg button.on{background:linear-gradient(180deg,#ffb35a,#ff6f4a)!important;color:#2a0f1c!important;border-color:#ffd08a!important}
 body.st8 .seg{background:rgba(20,10,24,.85);border-color:#6e3d5e}
-body.st8 input.txt,body.st8 select{background:rgba(18,9,22,.9);border-color:#6e3d5e;color:#fbeee6}
+body.st8 input.txt,body.st8 select,body.st8 .skddbtn,body.st8 .skddlist{background:rgba(18,9,22,.9);border-color:#6e3d5e;color:#fbeee6}
 body.st8 #tbody tr{background:rgba(30,17,34,.84)!important;border-color:#55304f!important}
 body.st8 #tbody tr:hover{border-color:#ffb35a!important}
 body.st8 #summary .tile.t-hit{--tc:#8fd16a!important}body.st8 #summary .tile.t-acc{--tc:#c58cff!important}body.st8 #summary .tile.t-exp{--tc:#ff8a4a!important}
@@ -1610,7 +1619,7 @@ body.st9 .btn{background:linear-gradient(180deg,#22385f,#172946);border:1px soli
 body.st9 .btn:hover{border-color:#f5c542;box-shadow:0 0 10px rgba(245,197,66,.35)}
 body.st9 .btn.primary,body.st9 .seg button.on{background:linear-gradient(180deg,#ef5a5f,#c9262d)!important;color:#fff!important;border-color:#ff9a9d!important}
 body.st9 .seg{background:rgba(9,16,32,.85);border-color:#2f4a7a}
-body.st9 input.txt,body.st9 select{background:rgba(8,14,28,.9);border-color:#2f4a7a;color:#f2f6ff}
+body.st9 input.txt,body.st9 select,body.st9 .skddbtn,body.st9 .skddlist{background:rgba(8,14,28,.9);border-color:#2f4a7a;color:#f2f6ff}
 body.st9 #tbody tr{background:rgba(14,24,46,.86)!important;border-color:#26406b!important}
 body.st9 #tbody tr:hover{border-color:#f5c542!important}
 body.st9 #summary .tile.t-hit{--tc:#4cc77a!important}body.st9 #summary .tile.t-acc{--tc:#f5c542!important}body.st9 #summary .tile.t-exp{--tc:#e8434a!important}
@@ -1641,7 +1650,7 @@ body.st6 .btn{background:rgba(40,14,72,.9);border:1px solid #7a3fc0;color:#fbeaf
 body.st6 .btn:hover{border-color:#2ef5c8;box-shadow:0 0 12px rgba(46,245,200,.45)}
 body.st6 .btn.primary,body.st6 .seg button.on{background:linear-gradient(90deg,#ff2fb3,#ff9a3c)!important;color:#1a0430!important;border-color:transparent!important;box-shadow:0 0 14px rgba(255,47,179,.55)}
 body.st6 .seg{background:rgba(13,4,32,.85);border-color:#5b2a96}
-body.st6 input.txt,body.st6 select{background:rgba(13,4,32,.9);border-color:#5b2a96}
+body.st6 input.txt,body.st6 select,body.st6 .skddbtn,body.st6 .skddlist{background:rgba(13,4,32,.9);border-color:#5b2a96}
 body.st6 #tbody tr{background:rgba(28,10,52,.75)!important;border-color:#4a1f80!important}
 body.st6 #tbody tr:hover{border-color:#2ef5c8!important;box-shadow:0 0 16px rgba(46,245,200,.35)}
 body.st6 #summary .tile.t-hit{--tc:#2ef5c8!important}body.st6 #summary .tile.t-acc{--tc:#7a5cff!important}body.st6 #summary .tile.t-exp{--tc:#ff2fb3!important}body.st6 #summary .tile.neutral{--tc:#ffb13b!important}
@@ -1730,7 +1739,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
         </div></div>
       <div class="cb-grp"><div class="gh"><span>✨</span>Attack</div>
         <div class="gg g3b">
-          <div><label class="lbl">Skill</label><select id="cSkill"></select></div>
+          <div><label class="lbl">Skill</label><div class="skdd" id="cSkillDD"><select id="cSkill" tabindex="-1" aria-hidden="true"></select><button type="button" class="skddbtn" id="cSkillBtn" aria-haspopup="listbox" aria-expanded="false"></button><div class="skddlist" id="cSkillList" role="listbox" hidden></div></div></div>
           <div><label class="lbl">Skill Lv</label>
             <div class="step"><button data-step="skillLv:-1">−</button><input id="cSkillLv" inputmode="numeric"><button data-step="skillLv:1">+</button></div></div>
           <div><label class="lbl">Result</label><div class="skillinfo" id="skillInfo"></div></div>
@@ -2280,6 +2289,7 @@ function renderChar(){
     $("potChips").querySelectorAll(".itgh").forEach(h => { let n = h.nextElementSibling, vis = false; while (n && n.classList.contains("ittile")){ if (!n.classList.contains("evt")) vis = true; n = n.nextElementSibling; } h.classList.toggle("evt", !vis); }); } $("cCls").innerHTML = jobOptions(ch.job, statClass());
   const list = skillsForJob();
   $("cSkill").innerHTML = list.map(s => `<option value="${s.k}" ${s.k===S.skill?'selected':''}>${esc(s.name)} · ${esc(s.job)}</option>`).join("");
+  skillDD();
   $("skillInfo").innerHTML = `<b>${Math.round(at.S*100)}%</b>${at.hits>1?`×${at.hits}`:''} ${elPill(sk.el)} <span class="note">raw ${fmt(RR.min)}–${fmt(RR.max)}</span>`;
   const extra = totalAcc() - S.baseAcc;
   const sw = S.statWin, tag = (cur, ref, src, key) => {
@@ -3030,6 +3040,42 @@ document.querySelectorAll("[data-char]").forEach(el => {
   el.addEventListener("blur", () => { el.value = S.char[el.dataset.char]; });
 });
 $("cCls").onchange = e => { setJob(e.target.value); renderAll(); };
+/* skill picker with icons: the hidden #cSkill select keeps the value, the button + list show it */
+function skIcon(k){ return SKILL_ICONS[k] ? `<img class="skic" src="data:image/png;base64,${SKILL_ICONS[k]}" alt="">` : `<span class="skic">⚔️</span>`; }
+function skillDD(){
+  const sel = $("cSkill"), o = sel.options[sel.selectedIndex];
+  $("cSkillBtn").innerHTML = o ? `${skIcon(o.value)}<span>${esc(o.text)}</span>` : "";
+  if (!$("cSkillList").hidden) skillDDList();
+}
+function skillDDList(){
+  const sel = $("cSkill");
+  $("cSkillList").innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" data-skk="${o.value}" class="${i === sel.selectedIndex ? 'on hi' : ''}" aria-selected="${i === sel.selectedIndex}">${skIcon(o.value)}<span>${esc(o.text)}</span></button>`).join("");
+}
+function skillDDOpen(open){
+  const L = $("cSkillList"), B = $("cSkillBtn");
+  if (open === undefined) open = L.hidden;
+  if (open){ skillDDList(); L.hidden = false; B.setAttribute("aria-expanded", "true"); const on = L.querySelector(".on"); if (on) on.scrollIntoView({block:"nearest"}); }
+  else { L.hidden = true; B.setAttribute("aria-expanded", "false"); }
+}
+function skillDDPick(k){
+  const sel = $("cSkill"); skillDDOpen(false); $("cSkillBtn").focus();
+  if (sel.value === k) return;
+  sel.value = k; sel.dispatchEvent(new Event("change"));
+}
+$("cSkillBtn").addEventListener("click", () => skillDDOpen());
+$("cSkillList").addEventListener("click", e => { const b = e.target.closest("[data-skk]"); if (b) skillDDPick(b.dataset.skk); });
+$("cSkillDD").addEventListener("keydown", e => {
+  const L = $("cSkillList"), items = [...L.querySelectorAll("[data-skk]")];
+  if (e.key === "Escape" && !L.hidden){ e.preventDefault(); skillDDOpen(false); $("cSkillBtn").focus(); return; }
+  if (!["ArrowDown","ArrowUp","Enter"," "].includes(e.key)) return;
+  e.preventDefault();
+  if (L.hidden){ if (e.key === "Enter" || e.key === " ") skillDDOpen(true); else { const sel = $("cSkill"), i = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + (e.key === "ArrowDown" ? 1 : -1))); if (sel.options[i]) skillDDPick(sel.options[i].value); } return; }
+  let i = items.findIndex(b => b.classList.contains("hi"));
+  if (e.key === "Enter" || e.key === " "){ if (items[i]) skillDDPick(items[i].dataset.skk); return; }
+  i = Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+  items.forEach((b, j) => b.classList.toggle("hi", j === i)); items[i].scrollIntoView({block:"nearest"});
+});
+document.addEventListener("pointerdown", e => { if (!$("cSkillList").hidden && !e.target.closest("#cSkillDD")) skillDDOpen(false); });
 $("cSkill").onchange = e => { S.skill = e.target.value; S.skillLv = skillByKey(S.skill).max; renderAll(); };
 $("btnMore").onclick = () => { S.moreOpen = !S.moreOpen; renderAll(); };
 function addPotion(id){ const p = POTIONS.find(x => x[0] === id); if (!p) return;
@@ -4117,7 +4163,7 @@ body.st2.day #summary .tile{background:linear-gradient(180deg,color-mix(in srgb,
 body.st2.day #summary .tile .v,body.st2.day .tvname{text-shadow:none}
 body.st2.day .btn:not(.primary):not(.resetbtn){background:#bfb9e0;border-color:#867cbd;color:#17142f}
 body.st2.day .seg{background:#bfb9e0;border-color:#867cbd}
-body.st2.day input.txt,body.st2.day select{background:#d5d1ec;color:#17142f;border-color:#867cbd}
+body.st2.day input.txt,body.st2.day select,body.st2.day .skddbtn,body.st2.day .skddlist{background:#d5d1ec;color:#17142f;border-color:#867cbd}
 body.st2.day #tbody tr{background:#c9c4e6!important;border-color:#a39bcf!important}
 body.st2.day #tbody tr:hover{background:#bfb9e0!important}
 body.st2.day .kst,body.st2.day .heq,body.st2.day .hgi,body.st2.day .heqi{background:#bfb9e0;border-color:#a39bcf}
@@ -4132,7 +4178,7 @@ body.st3.day #summary .tile{background:linear-gradient(180deg,color-mix(in srgb,
 body.st3.day #summary .tile .v,body.st3.day .tvname{text-shadow:none}
 body.st3.day .btn:not(.primary):not(.resetbtn){background:#cec09e;border-color:#9c875a;color:#1e1833}
 body.st3.day .seg{background:#cec09e;border-color:#9c875a}
-body.st3.day input.txt,body.st3.day select{background:#e1d6bb;color:#1e1833;border-color:#9c875a}
+body.st3.day input.txt,body.st3.day select,body.st3.day .skddbtn,body.st3.day .skddlist{background:#e1d6bb;color:#1e1833;border-color:#9c875a}
 body.st3.day #tbody tr{background:#d7c9aa!important;border-color:#b6a37a!important}
 body.st3.day #tbody tr:hover{background:#cec09e!important}
 body.st3.day .kst,body.st3.day .heq,body.st3.day .hgi,body.st3.day .heqi{background:#cec09e;border-color:#b6a37a}
@@ -4147,7 +4193,7 @@ body.st4.day #summary .tile{background:linear-gradient(180deg,color-mix(in srgb,
 body.st4.day #summary .tile .v,body.st4.day .tvname{text-shadow:none}
 body.st4.day .btn:not(.primary):not(.resetbtn){background:#b9c7d3;border-color:#8196ab;color:#111b25}
 body.st4.day .seg{background:#b9c7d3;border-color:#8196ab}
-body.st4.day input.txt,body.st4.day select{background:#d1dbe4;color:#111b25;border-color:#8196ab}
+body.st4.day input.txt,body.st4.day select,body.st4.day .skddbtn,body.st4.day .skddlist{background:#d1dbe4;color:#111b25;border-color:#8196ab}
 body.st4.day #tbody tr{background:#c3cfda!important;border-color:#9daebf!important}
 body.st4.day #tbody tr:hover{background:#b9c7d3!important}
 body.st4.day .kst,body.st4.day .heq,body.st4.day .hgi,body.st4.day .heqi{background:#b9c7d3;border-color:#9daebf}
@@ -4162,7 +4208,7 @@ body.st5.day #summary .tile{background:linear-gradient(180deg,color-mix(in srgb,
 body.st5.day #summary .tile .v,body.st5.day .tvname{text-shadow:none}
 body.st5.day .btn:not(.primary):not(.resetbtn){background:#ceb483;border-color:#92733d;color:#24180c}
 body.st5.day .seg{background:#ceb483;border-color:#92733d}
-body.st5.day input.txt,body.st5.day select{background:#e0cca3;color:#24180c;border-color:#92733d}
+body.st5.day input.txt,body.st5.day select,body.st5.day .skddbtn,body.st5.day .skddlist{background:#e0cca3;color:#24180c;border-color:#92733d}
 body.st5.day #tbody tr{background:#d7bf91!important;border-color:#ae8f59!important}
 body.st5.day #tbody tr:hover{background:#ceb483!important}
 body.st5.day .kst,body.st5.day .heq,body.st5.day .hgi,body.st5.day .heqi{background:#ceb483;border-color:#ae8f59}
@@ -4197,7 +4243,7 @@ body.st6.day .btn{background:#ebbadc;border-color:#e79ad3;color:#2a0b4d}
 body.st6.day .btn:hover{border-color:#0aa886;box-shadow:0 0 10px rgba(10,168,134,.3)}
 body.st6.day .btn.primary,body.st6.day .seg button.on{background:linear-gradient(90deg,#ff2fb3,#ff9a3c)!important;color:#fff!important}
 body.st6.day .seg{background:#ebbadc;border-color:#d48dbf}
-body.st6.day input.txt,body.st6.day select{background:#f3cfe7;border-color:#e79ad3;color:#2a0b4d}
+body.st6.day input.txt,body.st6.day select,body.st6.day .skddbtn,body.st6.day .skddlist{background:#f3cfe7;border-color:#e79ad3;color:#2a0b4d}
 body.st6.day #tbody tr{background:rgba(240,196,227,.9)!important;border-color:#d48dbf!important}
 body.st6.day #tbody tr:hover{border-color:#0aa886!important;box-shadow:0 0 12px rgba(10,168,134,.25)}
 body.st6.day #summary .tile.t-hit{--tc:#0aa886!important}body.st6.day #summary .tile.t-acc{--tc:#6a4cff!important}body.st6.day #summary .tile.t-exp{--tc:#e0168f!important}body.st6.day #summary .tile.neutral{--tc:#d98200!important}
