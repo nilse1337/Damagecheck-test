@@ -1,0 +1,56 @@
+# Puts the Cloudflare Workers live whenever their code changes on main (or by hand: Actions → Deploy workers → Run workflow).
+#   src/auth/worker.js  → Worker "damagecheck-auth"
+#   src/relay/worker.js → Worker "damagecheck-debug"
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   CF_API_TOKEN   Cloudflare API token with "Workers Scripts: Edit" on the account
+#   CF_ACCOUNT_ID  the Cloudflare account id
+# Only the code is replaced: every binding, variable and secret set in the Cloudflare dashboard (DB, DISCORD_*, ADMIN_IDS, GH_TOKEN, ...)
+# is kept (keep_bindings), and the Worker keeps its own compatibility date.
+name: Deploy workers
+on:
+  push:
+    branches: [main]
+    paths: ["src/auth/worker.js", "src/relay/worker.js"]
+  workflow_dispatch:
+    inputs:
+      which:
+        description: Which Worker
+        type: choice
+        options: [both, damagecheck-auth, damagecheck-debug]
+        default: both
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Deploy changed Workers
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          WHICH: ${{ github.event.inputs.which }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ]; then echo "::error::Secrets CF_API_TOKEN and CF_ACCOUNT_ID are not set"; exit 1; fi
+          API="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts"
+          changed() {   # $1 = file; true when it changed in this push (or always for a manual run)
+            [ "$EVENT" = "workflow_dispatch" ] && return 0
+            if git cat-file -e "$BEFORE" 2>/dev/null; then ! git diff --quiet "$BEFORE" HEAD -- "$1"; else return 0; fi
+          }
+          deploy() {    # $1 = Worker name, $2 = file
+            local date
+            date=$(curl -fsS -H "Authorization: Bearer $CF_API_TOKEN" "$API/$1/settings" | jq -r '.result.compatibility_date // empty')
+            [ -n "$date" ] || date="2024-09-23"
+            jq -n --arg d "$date" '{main_module: "worker.js", compatibility_date: $d, keep_bindings: ["plain_text", "secret_text", "d1", "kv_namespace", "r2_bucket", "durable_object_namespace", "service", "queue", "analytics_engine", "ai", "browser", "vectorize", "hyperdrive", "version_metadata"]}' > meta.json
+            curl -fsS -X PUT "$API/$1" -H "Authorization: Bearer $CF_API_TOKEN" \
+              -F "metadata=@meta.json;type=application/json" \
+              -F "worker.js=@$2;filename=worker.js;type=application/javascript+module" | jq -e '.success' > /dev/null
+            echo "Deployed $1 from $2 (compatibility date $date)"
+          }
+          if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-debug" ]; } && changed src/auth/worker.js; then deploy damagecheck-auth src/auth/worker.js; fi
+          if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; } && changed src/relay/worker.js; then deploy damagecheck-debug src/relay/worker.js; fi
