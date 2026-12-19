@@ -75,6 +75,13 @@ header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px
 .title b.pxbrand i{font-style:normal;color:var(--accent)}
 body.st6 .title b.pxbrand i{-webkit-text-fill-color:#2ef5c8}
 .title b{display:block;font-size:15px}.title span{font-size:11.5px;color:var(--muted);white-space:nowrap}
+/* live "N online" under the logo */
+.title .onl{display:flex;align-items:center;gap:5px;font-size:10.5px;line-height:1.2;color:var(--muted);white-space:nowrap;margin-top:2px}
+.title .onl[hidden]{display:none}
+.title .onl em{font-style:normal;font-weight:800;color:var(--text,inherit)}
+.title .onl i{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:onlPulse 2s ease-out infinite;flex:none}
+@keyframes onlPulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}80%,100%{box-shadow:0 0 0 6px rgba(34,197,94,0)}}
+@media (prefers-reduced-motion:reduce){.title .onl i{animation:none}}
 .hbtns{margin-left:auto;display:flex;gap:8px}
 .btn{background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:7px 12px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap}
 .btn:hover{border-color:var(--accent)}
@@ -1697,7 +1704,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <body>
 <header>
   <div class="logo" title="MS Classic Damage Check"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></div>
-  <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span></h1>
+  <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span><small class="onl" id="onlineNow" hidden title="People on damagecheck.it right now"><i></i><em></em> online</small></h1>
   <nav class="nav"><a href="#calc" id="navCalc">🎯 Monsters</a><a href="#gear" id="navGear">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="#history" id="navHist">📜 <span class="nvl">Character h</span><span class="nvs">H</span>istory</a><a href="#tools" id="navTools">🧰 Tools</a></nav>
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
@@ -4091,6 +4098,23 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
   if (!why) return;
   setTimeout(async () => { try { if (!S.charPic && typeof crAvatar === "function"){ const pic = await crAvatar(S.charName); if (pic){ S.charPic = pic; save(); } } histSnapshot(why, true); renderAll(); } catch(e){} }, 800); })();
 /* the logo and the site's name lead home: damagecheck.it itself, without a page behind the # */
+/* live "N online" under the logo: each open, visible page checks in with the auth Worker once a minute (random browser id, nothing personal) */
+(function(){
+  const el = document.getElementById("onlineNow"), API = "https://damagecheck-auth.damagecheck.workers.dev/online";
+  if (!el || !/^((www\.)?damagecheck\.it|nilse1337\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  let id = ""; try { id = localStorage.getItem("dc_online_id") || ""; } catch(e){}
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)){ id = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join(""); try { localStorage.setItem("dc_online_id", id); } catch(e){} }
+  let last = 0, timer = 0;
+  const ping = () => { last = Date.now();
+    fetch(API + "?id=" + id, {method: "POST", cache: "no-store"}).then(r => r.json()).then(d => {
+      if (!d || !d.ok || !(d.n > 0)) return;
+      el.querySelector("em").textContent = d.n.toLocaleString("en-US"); el.title = d.n === 1 ? "You are the only one on damagecheck.it right now" : d.n.toLocaleString("en-US") + " people on damagecheck.it right now (you included)"; el.hidden = false;
+    }).catch(() => {}); };
+  const tick = () => { if (document.visibilityState === "visible") ping(); };
+  ping(); timer = setInterval(tick, 60e3);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - last > 20e3) ping(); });
+  addEventListener("pagehide", () => { try { navigator.sendBeacon(API + "?bye=1&id=" + id); } catch(e){} });
+})();
 document.querySelectorAll("body > header .logo, body > header .title").forEach(el => { el.setAttribute("role", "link"); el.setAttribute("tabindex", "0"); el.setAttribute("aria-label", "damagecheck.it — home");
   const go = () => { location.href = location.pathname + location.search; };
   el.addEventListener("click", go); el.addEventListener("keydown", e => { if (e.key === "Enter") go(); }); });
