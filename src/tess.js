@@ -588,7 +588,7 @@ function mergeStat(res, tv){
   if (b.attackRed) v.attackRed = true;   // (a flag, not a number: the loop above skips it)
   if (v.attackMin !== undefined && v.attackMax !== undefined && v.attackMin > v.attackMax){ if (ok("attackMin", b.attackMin, b) && ok("attackMax", b.attackMax, b)){ v.attackMin = b.attackMin; v.attackMax = b.attackMax; } }
   // the pixel reader splits a wide "m" into "rn" ("Liam" → "Liarn"): Tesseract's "m" wins there
-  const rnM = res.name && tv.name && res.name !== tv.name && res.name.replace(/rn/g, "m") === tv.name.replace(/rn/g, "m");
+  const rnM = !res.nameN && res.name && tv.name && res.name !== tv.name && res.name.replace(/rn/g, "m") === tv.name.replace(/rn/g, "m");
   const name = (rnM || res.nameD === undefined || res.nameD > 0.25) && tv.name && tv.name.length >= 2 ? tv.name : (res.name || tv.name || "");
   return Object.assign({}, res, {values:v, name, tess:true, tessJob:tv.job || null});
 }
@@ -1315,7 +1315,7 @@ async function statBarRead(c){
    mostly checks: each reading the stat window had (merged, pixel reader, Tesseract) is looked for in the bar's digits, and
    the one the bar shows wins ("2360/2360" in "123602360"). Where the stat window has nothing, a clean bar read fills it in.
    The name: the stat window's reading closest to the bar's name reads wins */
-function statBarMerge(m, res, tv, bar){
+function statBarMerge(m, res, tv, bar, c){
   if (!bar || !m) return m; const v = Object.assign({}, m.values), w = bar.values || {}, used = [], T = bar.txt || {};
   const srcs = [m.values, (res && res.values) || {}, (tv && tv.values) || {}], dg = t => (t || "").replace(/\D/g, "");
   // how far a reading is from the closest stretch of the bar's digits (edits; 0 = it's in there as it is)
@@ -1332,11 +1332,16 @@ function statBarMerge(m, res, tv, bar){
   check(["exp", "expPct"], T.exp, o => String(o.exp));
   if (v.hp > v.maxHp) v.hp = v.maxHp; if (v.mp > v.maxMp) v.mp = v.maxMp;
   let name = m.name; const R = (T.nameReads || []).filter(Boolean);
-  if (R.length){ const cand = [...new Set([m.name, res && res.name, tv && tv.name].filter(x => x && x.length >= 2))];
+  if (R.length && res && res.nameN && name === res.name){}   // the stat window's name was read letter-exact at the font's own size: the bar can't beat that
+  else if (R.length){ const cand = [...new Set([m.name, res && res.name, tv && tv.name].filter(x => x && x.length >= 2))];
     const cost = x => R.reduce((s, r) => s + editDist(x, r), 0) / R.length;
     const best = cand.sort((p, q) => cost(p) - cost(q))[0];
     if (best && best !== name && cost(best) < cost(name || "") && cost(best) <= 1.5){ name = best; used.push("name"); }
-    else if (!name && bar.name){ name = bar.name; used.push("name"); } }
+    else if (bar.name && (!name || (cost(best || "") > 1.5 && R.filter(r => r === bar.name).length >= 2))){
+      // none of the stat window's readings is close to what the bar says twice or more: the bar's name, with each letter's
+      // small/capital taken from the letter heights in the stat window ("XXLiebeXx" → "xXLiebeXx")
+      let nb = bar.name; try { if (c && res && res.cells && res.cells.name) nb = nameCaseFix(c, res.cells.name, nb, res.nameL) || nb; } catch(e){}
+      name = nb; used.push("name"); } }
   return Object.assign({}, m, {values:v, name, bar:{values:w, name:bar.name, txt:T, used}});
 }
 /* one picture of the bar read, for the debug report: the bar blown up with a box round each piece that was read, and under

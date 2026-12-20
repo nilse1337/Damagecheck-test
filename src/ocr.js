@@ -179,7 +179,9 @@ const StatOCR = (function(){
 
   /* ---- the character name (letters and digits, black pixel font) ---- */
   // MapleStory's small black pixel font (cap height 9, x-height 7, 2 below the line); glyph: [first row, rows]
-  const NAME_FONT = {"A": [0, "..#..|.#.#.|.#.#.|#...#|#...#|#####|#...#|#...#|#...#"], "B": [0, "####.|#...#|#...#|#...#|####.|#...#|#...#|#...#|####."], "C": [0, ".###.|#...#|#....|#....|#....|#....|#....|#...#|.###."], "D": [0, "####.|#...#|#...#|#...#|#...#|#...#|#...#|#...#|####."], "E": [0, "#####|#....|#....|#....|####.|#....|#....|#....|#####"], "F": [0, "#####|#....|#....|#....|####.|#....|#....|#....|#...."], "G": [0, ".###.|#...#|#....|#....|#.###|#...#|#...#|#..##|.##.#"], "H": [0, "#...#|#...#|#...#|#...#|#####|#...#|#...#|#...#|#...#"], "I": [0, "#|#|#|#|#|#|#|#|#"], "J": [0, "....#|....#|....#|....#|....#|....#|#...#|#...#|.###."], "K": [0, "#...#|#..#.|#.#..|##...|##...|#.#..|#..#.|#...#|#...#"], "L": [0, "#....|#....|#....|#....|#....|#....|#....|#....|#####"], "M": [0, "#.....#|##...##|##...##|#.#.#.#|#.#.#.#|#..#..#|#..#..#|#.....#|#.....#"], "N": [0, "#...#|##..#|##..#|#.#.#|#.#.#|#..##|#..##|#...#|#...#"], "O": [0, ".###.|#...#|#...#|#...#|#...#|#...#|#...#|#...#|.###."], "P": [0, "####.|#...#|#...#|#...#|####.|#....|#....|#....|#...."], "Q": [0, ".###.|#...#|#...#|#...#|#...#|#...#|#...#|#..#.|.##.#"], "R": [0, "####.|#...#|#...#|#...#|####.|#.#..|#..#.|#...#|#...#"], "S": [0, ".###.|#...#|#....|#....|.###.|....#|....#|#...#|.###."], "T": [0, "#######|...#...|...#...|...#...|...#...|...#...|...#...|...#...|...#..."], "U": [0, "#...#|#...#|#...#|#...#|#...#|#...#|#...#|#...#|.###."], "V": [0, "#...#|#...#|#...#|.#.#.|.#.#.|.#.#.|..#..|..#..|..#.."], "W": [0, "#.....#|#.....#|#.....#|#..#..#|#..#..#|#..#..#|.#.#.#.|.#.#.#.|.#...#."], "X": [0, "#...#|#...#|.#.#.|.#.#.|..#..|.#.#.|.#.#.|#...#|#...#"], "Y": [0, "#...#|#...#|.#.#.|.#.#.|..#..|..#..|..#..|..#..|..#.."], "Z": [0, "#####|....#|...#.|...#.|..#..|.#...|.#...|#....|#####"], "a": [2, ".###.|#...#|....#|.####|#...#|#..##|.##.#"], "b": [0, "#....|#....|#.##.|##..#|#...#|#...#|#...#|##..#|#.##."], "c": [2, ".###.|#...#|#....|#....|#....|#...#|.###."], "d": [0, "....#|....#|.##.#|#..##|#...#|#...#|#...#|#..##|.##.#"], "e": [2, ".###.|#...#|#...#|#####|#....|#...#|.###."], "f": [0, "..##|.#..|####|.#..|.#..|.#..|.#..|.#..|.#.."], "g": [2, ".##.#|#..##|#...#|#...#|#...#|#..##|.##.#|....#|.###."], "h": [0, "#....|#....|#.##.|##..#|#...#|#...#|#...#|#...#|#...#"], "i": [0, "#|.|#|#|#|#|#|#|#"], "j": [0, "..#|...|..#|..#|..#|..#|..#|..#|..#|..#|##."], "k": [0, "#...|#...|#..#|#.#.|##..|##..|#.#.|#..#|#..#"], "l": [0, "#|#|#|#|#|#|#|#|#"], "m": [2, "###.##.|#..#..#|#..#..#|#..#..#|#..#..#|#..#..#|#..#..#"], "n": [2, "#.##.|##..#|#...#|#...#|#...#|#...#|#...#"], "o": [2, ".###.|#...#|#...#|#...#|#...#|#...#|.###."], "p": [2, "#.##.|##..#|#...#|#...#|#...#|##..#|#.##.|#....|#...."], "q": [2, ".##.#|#..##|#...#|#...#|#...#|#..##|.##.#|....#|....#"], "r": [2, "#.##|##..|#...|#...|#...|#...|#..."], "s": [2, ".###.|#...#|#....|.###.|....#|#...#|.###."], "t": [0, ".#..|.#..|####|.#..|.#..|.#..|.#..|.#..|..##"], "u": [2, "#...#|#...#|#...#|#...#|#...#|#..##|.##.#"], "v": [2, "#...#|#...#|.#.#.|.#.#.|.#.#.|..#..|..#.."], "w": [2, "#.....#|#..#..#|#..#..#|.#.#.#.|.#.#.#.|.#.#.#.|..#.#.."], "x": [2, "#...#|.#.#.|.#.#.|..#..|.#.#.|.#.#.|#...#"], "y": [2, "#...#|#...#|#...#|.#.#.|.#.#.|..#..|..#..|.#...|#...."], "z": [2, "#####|....#|...#.|..#..|.#...|#....|#####"], "0": [0, ".###.|#...#|#...#|#...#|#...#|#...#|#...#|#...#|.###."], "1": [0, "..#|.##|#.#|..#|..#|..#|..#|..#|..#"], "2": [0, ".###.|#...#|....#|....#|...#.|..#..|.#...|#....|#####"], "3": [0, ".###.|#...#|....#|....#|..##.|....#|....#|#...#|.###."], "4": [0, "...#.|..##.|..##.|.#.#.|.#.#.|#..#.|#####|...#.|...#."], "5": [0, "#####|#....|#....|####.|....#|....#|....#|#...#|.###."], "6": [0, ".###.|#...#|#....|#.##.|##..#|#...#|#...#|#...#|.###."], "7": [0, "#####|....#|...#.|...#.|..#..|..#..|.#...|.#...|.#..."], "8": [0, ".###.|#...#|#...#|#...#|.###.|#...#|#...#|#...#|.###."], "9": [0, ".###.|#...#|#...#|#...#|#..##|.##.#|....#|#...#|.###."], "rt": [0, "....#.|....#.|#.####|##..#.|#...#.|#...#.|#...#.|#...#.|#...##"]};
+  // the name font: Arial 12 px without smoothing (checked letter by letter against the debug scans, Dec 2026); a row offset from
+  // the capitals' top + the rows of the letter. ("t" as the game draws it)
+  const NAME_FONT = {"A":[0,"...#...|..#.#..|..#.#..|..#.#..|.#...#.|.#####.|.#...#.|#.....#|#.....#"],"B":[0,"#####.|#....#|#....#|#....#|######|#....#|#....#|#....#|#####."],"C":[0,"..###..|.#...#.|#.....#|#......|#......|#......|#.....#|.#...#.|..###.."],"D":[0,"#####..|#....#.|#.....#|#.....#|#.....#|#.....#|#.....#|#....#.|#####.."],"E":[0,"######|#.....|#.....|#.....|######|#.....|#.....|#.....|######"],"F":[0,"#####|#....|#....|#....|####.|#....|#....|#....|#...."],"G":[0,"..###..|.#...#.|#.....#|#......|#...###|#.....#|#.....#|.#...#.|..###.."],"H":[0,"#.....#|#.....#|#.....#|#.....#|#######|#.....#|#.....#|#.....#|#.....#"],"I":[0,"#|#|#|#|#|#|#|#|#"],"J":[0,"....#|....#|....#|....#|....#|....#|#...#|#...#|.###."],"K":[0,"#.....#|#....#.|#...#..|#..#...|#.#....|##.#...|#...#..|#....#.|#.....#"],"L":[0,"#.....|#.....|#.....|#.....|#.....|#.....|#.....|#.....|######"],"M":[0,"#.....#|##...##|##...##|#.#.#.#|#.#.#.#|#.#.#.#|#.#.#.#|#..#..#|#..#..#"],"N":[0,"#.....#|##....#|#.#...#|#.#...#|#..#..#|#...#.#|#...#.#|#....##|#.....#"],"O":[0,"..###..|.#...#.|#.....#|#.....#|#.....#|#.....#|#.....#|.#...#.|..###.."],"P":[0,"#####.|#....#|#....#|#....#|#####.|#.....|#.....|#.....|#....."],"Q":[0,"..###..|.#...#.|#.....#|#.....#|#.....#|#.....#|#..##.#|.#...#.|..###.#"],"R":[0,"######.|#.....#|#.....#|#.....#|######.|#...#..|#....#.|#....#.|#.....#"],"S":[0,".####.|#....#|#....#|#.....|.####.|.....#|#....#|#....#|.####."],"T":[0,"#######|...#...|...#...|...#...|...#...|...#...|...#...|...#...|...#..."],"U":[0,"#.....#|#.....#|#.....#|#.....#|#.....#|#.....#|#.....#|.#...#.|..###.."],"V":[0,"#.....#|#.....#|.#...#.|.#...#.|.#...#.|..#.#..|..#.#..|...#...|...#..."],"W":[0,"#....#....#|#...#.#...#|#...#.#..#.|.#..#.#..#.|.#.#...#.#.|.#.#...#.#.|.#.#...#.#.|..#.....#..|..#.....#.."],"X":[0,"#.....#|.#...#.|.#...#.|..#.#..|...#...|..#.#..|.#...#.|.#...#.|#.....#"],"Y":[0,"#.....#|.#...#.|.#...#.|..#.#..|...#...|...#...|...#...|...#...|...#..."],"Z":[0,".######|.....#.|....#..|....#..|...#...|..#....|..#....|.#.....|#######"],"a":[2,".###.|#...#|....#|.####|#...#|#..##|.##.#"],"b":[0,"#....|#....|#.##.|##..#|#...#|#...#|#...#|##..#|#.##."],"c":[2,".##.|#..#|#...|#...|#...|#..#|.##."],"d":[0,"....#|....#|.##.#|#..##|#...#|#...#|#...#|#..##|.##.#"],"e":[2,".###.|#...#|#...#|#####|#....|#...#|.###."],"f":[0,"..##|.#..|###.|.#..|.#..|.#..|.#..|.#..|.#.."],"g":[2,".##.#|#..##|#...#|#...#|#...#|#..##|.##.#|....#|####."],"h":[0,"#....|#....|#.##.|##..#|#...#|#...#|#...#|#...#|#...#"],"i":[0,"#|.|#|#|#|#|#|#|#"],"j":[0,".#|..|.#|.#|.#|.#|.#|.#|.#|.#|#."],"k":[0,"#....|#....|#...#|#..#.|#.#..|###..|#..#.|#..#.|#...#"],"l":[0,"#|#|#|#|#|#|#|#|#"],"m":[2,"#.##..##.|##..##..#|#...#...#|#...#...#|#...#...#|#...#...#|#...#...#"],"n":[2,"#.##.|##..#|#...#|#...#|#...#|#...#|#...#"],"o":[2,".###.|#...#|#...#|#...#|#...#|#...#|.###."],"p":[2,"#.##.|##..#|#...#|#...#|#...#|##..#|#.##.|#....|#...."],"q":[2,".##.#|#..##|#...#|#...#|#...#|#..##|.##.#|....#|....#"],"r":[2,"#.#|##.|#..|#..|#..|#..|#.."],"s":[2,".###.|#...#|#....|.###.|....#|#...#|.###."],"t":[0,".#.|.#.|###|.#.|.#.|.#.|.#.|.#.|.##"],"u":[2,"#...#|#...#|#...#|#...#|#...#|#...#|.####"],"v":[2,"#...#|#...#|.#.#.|.#.#.|.#.#.|..#..|..#.."],"w":[2,"#...#...#|#...#...#|.#.#.#.#.|.#.#.#.#.|.#.#.#.#.|..#...#..|..#...#.."],"x":[2,"#...#|.#.#.|.#.#.|..#..|.#.#.|.#.#.|#...#"],"y":[2,"#...#|#...#|.#.#.|.#.#.|.#.#.|..#..|..#..|..#..|.#..."],"z":[2,"#####|...#.|...#.|..#..|.#...|.#...|#####"],"0":[0,".###.|#...#|#...#|#...#|#...#|#...#|#...#|#...#|.###."],"1":[0,"..#|.##|#.#|..#|..#|..#|..#|..#|..#"],"2":[0,".###.|#...#|....#|....#|...#.|...#.|..#..|.#...|#####"],"3":[0,".###.|#...#|....#|....#|..##.|....#|....#|#...#|.###."],"4":[0,"...#.|..##.|..##.|.#.#.|.#.#.|#..#.|#####|...#.|...#."],"5":[0,".####|.#...|#....|####.|#...#|....#|....#|#...#|.###."],"6":[0,".###.|#...#|#....|#.##.|##..#|#...#|#...#|#...#|.###."],"7":[0,"#####|...#.|...#.|..#..|..#..|..#..|.#...|.#...|.#..."],"8":[0,".###.|#...#|#...#|#...#|.###.|#...#|#...#|#...#|.###."],"9":[0,".###.|#...#|#...#|#...#|#..##|.##.#|....#|#...#|.###."]};
   let NAME_T = null;
   function nameTemplates(){
     if (NAME_T) return NAME_T;
@@ -192,6 +194,72 @@ const StatOCR = (function(){
       return {ch, g, ar:bw/bh, hr:bh/9, tr:(r0+y0)/9, br:(r0+y1-8)/9, w:bw}; });
     return NAME_T;
   }
+  /* a sharp capture (the game's pixels, blown up by a whole number: 1×, 2×, 3×…) is read at the font's own size: the cell is
+     shrunk back to one dot per font pixel, then every way of writing it with the font's letters is tried (letters may touch or
+     overlap a dot, like "yt" or "fy"), and the spelling that redraws the ink best wins. Exact on a clean name; null when the
+     picture isn't a clean whole-number blow-up (then the shape matcher below reads it). */
+  let NAME_N = null; const NAME_ALT = [["d", [0, "....#|....#|.##.#|#..##|#...#|#...#|#...#|#...#|.####"]]];   // other shapes the game draws too
+  function nameNativeT(){
+    if (NAME_N) return NAME_N;
+    NAME_N = Object.entries(NAME_FONT).concat(NAME_ALT).map(([ch, [r0, rows]]) => { const R = rows.split("|"), w = Math.max(...R.map(r => r.length)), cols = [];
+      for (let x = 0; x < w; x++){ let m = 0; R.forEach((r, y) => { if (r[x] === "#") m |= 1 << (r0 + y + 3); }); cols.push(m); }
+      return {ch, cols, w, ink:cols.reduce((s, m) => s + bits(m), 0)}; });
+    return NAME_N;
+  }
+  function bits(m){ let n = 0; while (m){ m &= m - 1; n++; } return n; }
+  function nameNative(px, W, cx0, cx1, yA, yB, isBlack){
+    const w0 = cx1 - cx0 + 1, h0 = yB - yA + 1; if (w0 < 6 || h0 < 6) return null;
+    const B = new Uint8Array(w0 * h0); let inkN = 0;
+    for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) if (isBlack(cx0 + x, yA + y)){ B[y * w0 + x] = 1; inkN++; }
+    if (inkN < 6) return null;
+    // the scale and the grid's offset: every s×s block all ink or all blank
+    let best = null;
+    for (let s = 4; s >= 1 && !best; s--) for (let oy = 0; oy < s; oy++) for (let ox = 0; ox < s; ox++){
+      let bad = 0, n = 0;
+      for (let by = oy; by + s <= h0; by += s) for (let bx = ox; bx + s <= w0; bx += s){ let k = 0; for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) k += B[(by + y) * w0 + bx + x]; if (k){ n++; if (k !== s * s) bad++; } }
+      if (n >= 6 && bad <= n * 0.02 && (!best || bad / n < best.r)) best = {s, ox, oy, r:bad / n};
+    }
+    if (!best) return null;
+    const {s, ox, oy} = best, nw = Math.floor((w0 - ox) / s), nh = Math.floor((h0 - oy) / s), N = new Uint8Array(nw * nh);
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++){ let k = 0; for (let yy = 0; yy < s; yy++) for (let xx = 0; xx < s; xx++) k += B[(oy + y * s + yy) * w0 + ox + x * s + xx]; N[y * nw + x] = k * 2 >= s * s ? 1 : 0; }
+    // the name: ink from the first column up to a gap no name has (names have no spaces), then the line it sits on
+    const colOn = x => { for (let y = 0; y < nh; y++) if (N[y * nw + x]) return true; return false; };
+    let a = 0; while (a < nw && !colOn(a)) a++; if (a >= nw) return null;
+    let b = a, gap = 0; for (let x = a; x < nw; x++){ if (colOn(x)){ b = x; gap = 0; } else if (++gap >= 5) break; }
+    const segs = []; for (let x = a; x <= b;){ if (!colOn(x)){ x++; continue; } const x0 = x; let y1 = -1; for (; x <= b && colOn(x); x++) for (let y = 0; y < nh; y++) if (N[y * nw + x] && y > y1) y1 = y; segs.push(y1); }
+    const cnt = {}; segs.forEach(y => cnt[y] = (cnt[y] || 0) + 1); const base = +Object.entries(cnt).sort((p, q) => q[1] - p[1] || p[0] - q[0])[0][0], top = base - 8;
+    // observed columns as bit masks (bit = row - top + 3; rows top-3 … top+12)
+    const O = []; let outside = 0;
+    for (let x = a; x <= b; x++){ let m = 0; for (let y = 0; y < nh; y++) if (N[y * nw + x]){ const r = y - top + 3; if (r >= 0 && r < 16) m |= 1 << r; else outside++; } O.push(m); }
+    if (outside > 3) return null;
+    const L = O.length, T = nameNativeT();
+    // beam search over spellings: a letter starts 1 dot left of where the last one ended (overlap) up to 4 dots after it (digits sit wider apart)
+    // (a spelling only keeps its last column open: a next letter can overlap that one, everything left of it is scored)
+    let beam = [{str:"", end:-1, last:0, cost:0}], done = null;
+    const GAPP = [1, 0.4, 0, 0, 0.4, 0.8];   // gap -1 … 4
+    for (let step = 0; step < 16 && beam.length; step++){
+      const next = [];
+      for (const h of beam){
+        for (let gi = 0; gi < 6; gi++){ const gp = gi - 1; if (!h.str && gp !== -1) continue;
+          const st = h.str ? h.end + 1 + gp : 0; if (st >= L) continue;
+          const pen = (h.str ? GAPP[gi] : 0) + 0.15;
+          for (const t of T){ const e1 = st + t.w - 1; if (e1 > L) continue;
+            if (st > h.end && bits(t.cols[0] ^ O[st]) > 5) continue;   // its first column is clearly not there
+            // columns from the open one (h.end) up to this letter's last column, which stays open
+            let c = h.cost + pen;
+            for (let x = Math.max(0, h.end); x < e1 && c < (done ? done.cost : 1e9); x++){ const m = (x === h.end ? h.last : 0) | (x >= st ? t.cols[x - st] : 0); c += bits(m ^ O[x]); }
+            if (done && c >= done.cost) continue;
+            const last = (e1 === h.end ? h.last : 0) | t.cols[t.w - 1];
+            if (e1 >= L - 1){ let f = c; if (e1 < L) f += bits(last ^ O[e1]); for (let x = e1 + 1; x < L; x++) f += bits(O[x]); if (!done || f < done.cost) done = {str:h.str + t.ch, cost:f}; }
+            else next.push({str:h.str + t.ch, end:e1, last, cost:c}); } } }
+      // spellings that end the same way (same column, same open ink) compete: only the best goes on ("I" and "l" look the same)
+      next.sort((p, q) => p.cost - q.cost); const seen = new Set(); beam = [];
+      for (const h of next){ const k = h.end + ":" + h.last; if (seen.has(k)) continue; seen.add(k); beam.push(h); if (beam.length >= 20) break; }
+    }
+    if (!done) return null;
+    const ink = O.reduce((s2, m) => s2 + bits(m), 0);
+    return {text:done.str, d:Math.max(0, done.cost - 0.15 * done.str.length) / Math.max(1, ink), s, x1:cx0 + ox + (b + 1) * s - 1};
+  }
   function readName(px, W, H, box){
     const ys = [box.y0 + Math.round(box.h*0.08)];
     const cellAt = xx => ys.some(yy => isCell(px,(yy*W+xx)*4));
@@ -202,6 +270,11 @@ const StatOCR = (function(){
     const cx1 = last;
     const isBlack = (xx, yy) => { const o = (yy*W+xx)*4; return lum(px,o) < 120 && Math.abs(px[o]-px[o+1]) < 40 && Math.abs(px[o+1]-px[o+2]) < 40; };
     const yA = box.y0, yB = box.y1;
+    readName.x1 = cx1;
+    try { const nn = nameNative(px, W, cx0, cx1, yA, yB, isBlack); if (typeof self !== "undefined" && self.__nndbg) self.__nndbg.push(nn);
+      if (nn && nn.d <= 0.06 && nn.text.length >= 2){ readName.d = nn.d; readName.x1 = nn.x1; readName.native = true;
+        readName.letters = [...nn.text].map(ch => ({ch, d:nn.d, low:"acemnorsuvwxz".includes(ch)})); return nn.text.replace(/I/g, "l").replace(/^l/, "I"); } } catch(e){}
+    readName.native = false;
     const cols = []; for (let xx = cx0; xx <= cx1; xx++){ let d = 0; for (let yy = yA; yy <= yB; yy++) if (isBlack(xx, yy)) d++; cols.push(d); }
     const segs = []; let st = -1;
     cols.forEach((d, i) => { if (d && st < 0) st = i; if (!d && st >= 0){ segs.push([st, i-1]); st = -1; } }); if (st >= 0) segs.push([st, cols.length-1]);
@@ -259,7 +332,7 @@ const StatOCR = (function(){
       boxes.forEach((b,i) => {
         const key = FIELDS[color][i]; if (!b) return;
         if (key === "job"){ try { jobInfo = readJob(px, W, H, b); } catch(e){} try { raw.__jobRect = readCell(px, W, H, b).rect; } catch(e){} }
-        if (key === "name"){ try { raw.__name = readName(px, W, H, b); raw.__nameD = readName.d; raw.__nameL = readName.letters; } catch(e){} try { raw.__nameRect = readCell(px, W, H, b).rect; } catch(e){} }
+        if (key === "name"){ try { raw.__name = readName(px, W, H, b); raw.__nameD = readName.d; raw.__nameL = readName.letters; raw.__nameN = !!readName.native; } catch(e){} try { raw.__nameRect = readCell(px, W, H, b).rect; const r = raw.__nameRect; if (r && readName.native && readName.x1 + b.h < r.x1) r.x1 = readName.x1 + b.h; } catch(e){} }   // (sharp capture: the cell ends a bit after the name, so nothing behind the window gets read with it)
         if (!key || key === "name" || key === "job") return;
         raw[key] = readCell(px, W, H, b);
       });
@@ -277,9 +350,9 @@ const StatOCR = (function(){
     let box = null; const all = [].concat(lab.pink||[], lab.green||[], lab.blue||[]);
     if (all.length >= 6){ const hs = all.map(b => b.h).sort((a,b) => a-b);
       box = {x0:Math.min(...all.map(b => b.x0)), y0:Math.min(...all.map(b => b.y0)), x1:Math.max(...all.map(b => b.x1)), y1:Math.max(...all.map(b => b.y1)), lh:hs[hs.length>>1], bw:(lab.blue&&lab.blue[0]) ? lab.blue[0].w : 0}; }
-    const name = raw.__name || "", nameD = raw.__nameD, nameL = raw.__nameL, cells = {}; if (raw.__nameRect) cells.name = raw.__nameRect; if (raw.__jobRect) cells.job = raw.__jobRect; delete raw.__name; delete raw.__nameRect; delete raw.__nameD; delete raw.__nameL; delete raw.__jobRect;
+    const name = raw.__name || "", nameD = raw.__nameD, nameL = raw.__nameL, nameN = raw.__nameN, cells = {}; if (raw.__nameRect) cells.name = raw.__nameRect; if (raw.__jobRect) cells.job = raw.__jobRect; delete raw.__name; delete raw.__nameRect; delete raw.__nameD; delete raw.__nameL; delete raw.__nameN; delete raw.__jobRect;
     for (const [k, r] of Object.entries(raw)) if (r && r.rect) cells[k] = r.rect;
-    return {values:v, name, nameD, nameL, cells, job:jobInfo, box, raw:Object.fromEntries(Object.entries(raw).map(([k,r]) => [k, r.text])), found, _glyphs:raw};
+    return {values:v, name, nameD, nameL, nameN, cells, job:jobInfo, box, raw:Object.fromEntries(Object.entries(raw).map(([k,r]) => [k, r.text])), found, _glyphs:raw};
   }
 
   return { read, setTemplates: t => { TEMPLATES = t; }, GW, GH };

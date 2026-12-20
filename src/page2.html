@@ -3690,7 +3690,7 @@ function statDoubleCheck(got, dj){
     let bar = null, barC = null; try { if (got.src && got.W){ barC = statBarCut(got.src, got.W, got.H); bar = await statBarRead(barC); } } catch(e){}
     const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#impGrid");
     if (typing) return;   // you're already fixing values yourself
-    const m = statBarMerge(mergeStat(got.res, tv), got.res, tv, bar);
+    const m = statBarMerge(mergeStat(got.res, tv), got.res, tv, bar, got.c);
     // the debug report (test site): what the bar said, and one picture of how it was read
     const D = window.__scanDebug; if (D && bar && !D.bar) try { D.bar = {values:bar.values, name:bar.name, txt:bar.txt, used:m.bar ? m.bar.used : []};
       const pic = statBarPic(barC, bar); if (pic && D.photos && !D.photos.some(p => p.bar)) D.photos.push({pic, values:bar.values, name:bar.name, bar:true}); } catch(e){}
