@@ -81,7 +81,15 @@ body.st6 .title b.pxbrand i{-webkit-text-fill-color:#2ef5c8}
 .title .onl em{font-style:normal;font-weight:800;color:var(--text,inherit)}
 .title .onl i{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:onlPulse 2s ease-out infinite;flex:none}
 @keyframes onlPulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}80%,100%{box-shadow:0 0 0 6px rgba(34,197,94,0)}}
-@media (prefers-reduced-motion:reduce){.title .onl i{animation:none}}
+/* "N scans" next to it: digits roll up like an odometer */
+.title .onl span{font-size:inherit;color:inherit}.title .onl>span{display:inline-flex;align-items:center;gap:5px}.title .onl>span[hidden]{display:none}
+.title .onl .onlp:not([hidden])+.scn::before{content:"·";margin-right:1px;opacity:.7}
+.title .onl .odo{display:inline-flex;font-weight:800;color:var(--text,inherit);font-variant-numeric:tabular-nums;line-height:1.2}
+.title .onl .odo span{display:inline-block}
+.title .onl .odo .od{height:1.2em;overflow:hidden;position:relative}
+.title .onl .odo .ods{display:flex;flex-direction:column;transition:transform .9s cubic-bezier(.25,.8,.3,1)}
+.title .onl .odo .ods>span{height:1.2em;line-height:1.2em;text-align:center}
+@media (prefers-reduced-motion:reduce){.title .onl i{animation:none}.title .onl .odo .ods{transition:none}}
 .hbtns{margin-left:auto;display:flex;gap:8px}
 .btn{background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:7px 12px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap}
 .btn:hover{border-color:var(--accent)}
@@ -1704,7 +1712,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <body>
 <header>
   <div class="logo" title="MS Classic Damage Check"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></div>
-  <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span><small class="onl" id="onlineNow" hidden title="People on damagecheck.it right now"><i></i><em></em> online</small></h1>
+  <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span><small class="onl" id="onlineNow" hidden><span class="onlp" hidden title="People on damagecheck.it right now"><i></i><em></em> online</span><span class="scn" hidden><em class="odo" aria-hidden="true"></em> scans</span></small></h1>
   <nav class="nav"><a href="#calc" id="navCalc">🎯 Monsters</a><a href="#gear" id="navGear">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="#history" id="navHist">📜 <span class="nvl">Character h</span><span class="nvs">H</span>istory</a><a href="#tools" id="navTools">🧰 Tools</a></nav>
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
@@ -3605,7 +3613,7 @@ document.addEventListener("click", e => {
   // only the stat window picture(s): not the whole shared screen a PC scan also keeps for 🐞
   const A = Object.assign({}, D, {photos:D.photos.filter(p => !(p.values && typeof p.values === "object" && !Object.keys(p.values).length))});
   if (!A.photos.length) return;
-  try { scanDebugSend(A, scanDebugData(A), true).catch(x => { D.autoSent = false; console.warn("scan upload:", x && x.message); }); } catch(x){ D.autoSent = false; }
+  try { scanDebugSend(A, scanDebugData(A), true).then(() => { if (window.dcScanBump) window.dcScanBump(); }).catch(x => { D.autoSent = false; console.warn("scan upload:", x && x.message); }); } catch(x){ D.autoSent = false; }
 }, true);   // before the click handlers that close the form
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-scandbg]"); if (!b || !window.__scanDebug) return;
@@ -4098,15 +4106,48 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
   if (!why) return;
   setTimeout(async () => { try { if (!S.charPic && typeof crAvatar === "function"){ const pic = await crAvatar(S.charName); if (pic){ S.charPic = pic; save(); } } histSnapshot(why, true); renderAll(); } catch(e){} }, 800); })();
 /* the logo and the site's name lead home: damagecheck.it itself, without a page behind the # */
-/* "N online" under the logo = active logins (same number as on the admin page), refreshed every minute while the page is visible */
+/* "N online" under the logo = active logins (same number as on the admin page), and "N scans" next to it = every stat window scan saved so far,
+   rolling up like an odometer. Refreshed every minute while the page is visible; your own scan adds one straight away. */
 (function(){
   const el = document.getElementById("onlineNow"), API = "https://damagecheck-auth.damagecheck.workers.dev/online";
   if (!el || !/^((www\.)?damagecheck\.it|nilse1337\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  const onl = el.querySelector(".onlp"), scn = el.querySelector(".scn"), odo = scn.querySelector(".odo");
+  const fmt = n => n.toLocaleString("en-US");
+  // one cell per digit: a strip 0-9 0-9 that only ever rolls up (9 → 0 goes on to the second 0, then jumps back without being seen)
+  const roll = (cell, d) => { const st = cell.firstChild, c = +cell.dataset.p;
+    if (d === c) return;
+    const still = parseFloat(getComputedStyle(st).transitionDuration) === 0;   // lite mode / less motion: no roll, just the number
+    const to = d > c || still ? d : d + 10; cell.dataset.p = d;
+    st.style.transform = `translateY(-${to * 1.2}em)`;
+    if (to > 9) st.addEventListener("transitionend", function f(){ st.removeEventListener("transitionend", f);
+      if (+cell.dataset.p !== d) return; st.style.transition = "none"; st.style.transform = `translateY(-${d * 1.2}em)`; void st.offsetHeight; st.style.transition = ""; }); };
+  const cellOf = () => { const c = document.createElement("span"); c.className = "od"; c.dataset.p = 0;
+    c.innerHTML = `<span class="ods">${"01234567890123456789".split("").map(x => `<span>${x}</span>`).join("")}</span>`; return c; };
+  let shown = null, target = null, tick = null;
+  const draw = n => { const str = fmt(n);
+    // rebuild only when the number gets longer/shorter; new front digits start at 0 and roll up too
+    if (odo.dataset.s !== str.replace(/\d/g, "9")){ const old = [...odo.querySelectorAll(".od")].reverse(); odo.textContent = "";
+      const ds = str.split(""), cells = []; let k = 0;
+      for (let i = ds.length - 1; i >= 0; i--){ if (!/\d/.test(ds[i])){ const sp = document.createElement("span"); sp.textContent = ds[i]; cells.unshift(sp); continue; }
+        const c = cellOf(), o = old[k++]; if (o){ c.dataset.p = o.dataset.p; c.firstChild.style.transform = `translateY(-${o.dataset.p * 1.2}em)`; } cells.unshift(c); }
+      cells.forEach(c => odo.appendChild(c)); odo.dataset.s = str.replace(/\d/g, "9"); void odo.offsetHeight; }
+    const digs = str.replace(/\D/g, "").split("").map(Number);
+    odo.querySelectorAll(".od").forEach((c, i) => roll(c, digs[i]));
+    scn.title = fmt(n) + (n === 1 ? " scan" : " scans") + " done on damagecheck.it"; scn.setAttribute("aria-label", scn.title); };
+  // a big jump rolls in one go; a few new scans tick up one by one, like a meter
+  const step = () => { tick = null; if (shown === null || target === null || shown >= target) return;
+    const gap = target - shown; shown = gap > 30 ? target : shown + 1; draw(shown);
+    if (shown < target) tick = setTimeout(step, Math.max(250, Math.min(1200, 6000 / gap))); };
+  const setScans = n => { if (!(n >= 0)) return; target = Math.max(target || 0, n);
+    if (shown === null){ shown = target; draw(0); scn.hidden = false; el.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => draw(shown))); return; }
+    if (!tick) step(); };
+  window.dcScanBump = () => { if (target !== null) setScans(target + 1); };
   let last = 0;
   const get = () => { last = Date.now();
     fetch(API, {cache: "no-store"}).then(r => r.json()).then(d => {
-      if (!d || !d.ok || !(d.n > 0)) return;
-      el.querySelector("em").textContent = d.n.toLocaleString("en-US"); el.title = d.n.toLocaleString("en-US") + (d.n === 1 ? " person" : " people") + " logged in on damagecheck.it"; el.hidden = false;
+      if (!d || !d.ok) return;
+      if (d.n > 0){ onl.querySelector("em").textContent = fmt(d.n); onl.title = fmt(d.n) + (d.n === 1 ? " person" : " people") + " logged in on damagecheck.it"; onl.hidden = false; el.hidden = false; }
+      if (typeof d.scans === "number") setScans(d.scans);
     }).catch(() => {}); };
   get(); setInterval(() => { if (document.visibilityState === "visible") get(); }, 60e3);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - last > 20e3) get(); });
