@@ -116,11 +116,14 @@ async function sessionUser(req, env){
 
 // tables added after the first setup: made here once per Worker start, so the schema never has to be run again by hand
 let ready = false;
-// "N online" under the site's logo = the number of active logins (unexpired sessions), the same number as "active logins" on the admin page.
+// "N online" under the site's logo = the number of active logins (unexpired sessions), the same number as "active logins" on the admin page,
+// plus "N scans" = how many stat window scans have been saved.
 async function online(origin, env, out){
   if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
   const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires > ?").bind(Date.now()).first();
-  return out({ok: true, n: r ? r.n : 0});
+  // scans: every stat window scan saved so far (the relay lists each one in reports, kind "stats"), shown next to it as a rolling counter
+  let scans = null; try { const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE kind = 'stats'").first(); scans = c ? c.n : 0; } catch (e) {}   // no reports table yet
+  return out({ok: true, n: r ? r.n : 0, scans});
 }
 
 async function ensure(env){
