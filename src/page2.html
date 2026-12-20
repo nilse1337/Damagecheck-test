@@ -4303,7 +4303,8 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 }
 /* monster list: no scroll box — it unrolls with the page; a fade at the bottom while more is coming */
 #pageCalc .tablewrap{max-height:none!important;overflow:clip!important}
-#pageCalc .tablewrap.hasmore{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 220px),transparent calc(100% - 20px));mask-image:linear-gradient(180deg,#000 calc(100% - 220px),transparent calc(100% - 20px))}
+/* the fade sits on the last few shown rows, not as a mask over the whole (very tall) list: a mask that big made phones flash the whole page while scrolling */
+#pageCalc .tablewrap.hasmore #tbody > tr.mf3{opacity:.75}#pageCalc .tablewrap.hasmore #tbody > tr.mf2{opacity:.45}#pageCalc .tablewrap.hasmore #tbody > tr.mf1{opacity:.18}
 #pageCalc .tablewrap.hasmore tr.mmore td{padding:0!important;height:40px}
 #pageCalc .tablewrap.hasmore tr.mmore .mmorebtn{opacity:0;pointer-events:none}
 /* ACC chart: preview reset button */
