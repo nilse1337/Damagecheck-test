@@ -14,8 +14,9 @@
     const items = [...box.querySelectorAll(":scope > " + L.item)];
     const first = L.half ? Math.max(L.first, Math.ceil(items.length / 2)) : L.first;
     const lim = shown[L.box] || first;
-    const on = isM() || L.all; items.forEach((e, i) => e.classList.toggle("mhid", on && i >= lim));
-    const rest = items.length - lim;
+    const on = isM() || L.all, rest = items.length - lim, fade = on && rest > 0 && !!L.auto;
+    // mf1..mf3: the last three shown rows fade out while more is coming
+    items.forEach((e, i) => { e.classList.toggle("mhid", on && i >= lim); for (let k = 1; k <= 3; k++) e.classList.toggle("mf" + k, fade && i === lim - k); });
     const wrap = box.closest(".tablewrap"); if (wrap) wrap.classList.toggle("hasmore", on && rest > 0 && !!L.auto);
     if (!on || rest <= 0) return;
     const n = Math.min(rest, L.step), lbl = `Show ${n === rest ? "all " : ""}${n} more ${L.what} ▾`;
