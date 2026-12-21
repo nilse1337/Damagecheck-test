@@ -1710,17 +1710,19 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 </script>
 </head>
 <body>
+<button type="button" class="skiplink" id="skipLink">Skip to content</button>
 <header>
   <div class="logo" title="MS Classic Damage Check"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></div>
   <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span><small class="onl" id="onlineNow" hidden><span class="onlp" hidden title="People on damagecheck.it right now"><i></i><em></em> online</span><span class="scn" hidden><em class="odo" aria-hidden="true"></em> scans</span></small></h1>
-  <nav class="nav"><a href="#calc" id="navCalc">🎯 Monsters</a><a href="#gear" id="navGear">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="#history" id="navHist">📜 <span class="nvl">Character h</span><span class="nvs">H</span>istory</a><a href="#tools" id="navTools">🧰 Tools</a></nav>
+  <nav class="nav" aria-label="Pages"><a href="#calc" id="navCalc" data-tip="<b>🎯 Monsters</b><br>Your character, quick answers and every monster with your hit rate, hits to kill and EXP.">🎯 Monsters</a><a href="#gear" id="navGear" data-tip="<b>🛡 Gear &amp; Upgrades</b><br>Your equipment, your build, and which upgrades add the most damage (with prices).">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="#history" id="navHist" data-tip="<b>📜 Character history</b><br>Every scan you made, per character. Switch between your characters here.">📜 <span class="nvl">Character h</span><span class="nvs">H</span>istory</a><a href="#tools" id="navTools" data-tip="<b>🧰 Tools</b><br>Other free fan-made tools for MapleStory Classic World.">🧰 Tools</a></nav>
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
     <div class="worldsel" id="worldSel" title="World select"></div>
     <button class="btn newscan" id="btnNewScan" data-tip="<b>Add new character</b><br>Scan a character to add it to your saved characters.<br>💾 Your current character is saved first, so nothing gets lost.<br>🔁 Scan the same character again (same name) and it is only updated, not added twice.">➕ <span class="lbltxt">Add <span class="nsw">new </span>character</span></button>
     <button class="btn resetbtn" id="btnImport" title="Reset data" aria-label="Reset data">↺ <span class="lbltxt">Reset data</span></button>
-    <button class="btn" id="btnSettings" title="Settings">⚙ <span class="lbltxt">Settings</span></button>
-    <button class="btn" id="btnTheme" title="Toggle theme">☀</button>
+    <button class="btn helpbtn" id="btnHelp" aria-label="Help: how the site works and where everything is" data-tip="<b>❓ Help</b><br>How the site works and where everything is. Shortcut: press <b>?</b>"><span class="hq" aria-hidden="true">?</span> <span class="lbltxt">Help</span></button>
+    <button class="btn" id="btnSettings" title="Settings" aria-label="Settings">⚙ <span class="lbltxt">Settings</span></button>
+    <button class="btn" id="btnTheme" title="Switch between dark and light" aria-label="Switch between dark and light">☀</button>
   </div>
 </header>
 <div class="litebar" id="liteBar">⚡ Light version: hardware acceleration is off in your browser, so the animated backgrounds are switched off to keep things fast. <button type="button" id="liteFull">Show the full version</button><button type="button" class="x" id="liteX" title="Hide this message">✕</button></div>
@@ -1877,6 +1879,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   <div class="sf-row">
     <span class="sf-brand">MS Classic Damage Check</span>
     <nav class="sf-links">
+      <button type="button" id="footHelp">❓ Help</button>
       <button type="button" data-sfpop="sfContact">✉ Contact</button>
       <button type="button" data-sfpop="sfContact" data-cfopen="idea">💡 <span class="sfl">Give a s</span><span class="sfs">S</span>uggestion</button>
       <button type="button" data-sfpop="sfAbout">About<span class="sfl"> &amp; credits</span></button>
@@ -1957,10 +1960,49 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
           <div class="note" id="estNote" style="margin-top:6px"></div></div>
         <div class="note">Where the numbers come from <span class="qmark" id="dataTip">?</span></div>
         <div><label class="lbl">Monsters you hid from the top 5 suggestions <span class="qmark" id="blTip">?</span></label><div id="blList" class="chips"></div><div class="note" style="margin-top:4px">Click one to suggest it again.</div></div>
-        <div><label class="tourtog"><input type="checkbox" id="tourOn"> Show the site tour <span class="note">(6 short steps — starts when you close Settings)</span></label></div>
+        <div><label class="tourtog"><input type="checkbox" id="tourOn"> Show the site tour <span class="note">(short steps — starts when you close Settings)</span></label></div>
         <div><button class="btn danger" id="btnResetAll">Reset everything</button> <span class="qmark" id="resetTip">?</span></div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- HELP -->
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="panel wide helppanel">
+    <div class="mhead"><h3 id="helpTitle">❓ How damagecheck.it works</h3><button class="btn small" data-close="helpModal" style="margin-left:auto" aria-label="Close help">✕</button></div>
+    <div class="hstart">
+      <div class="hsh">Quick start</div>
+      <ol class="hsteps">
+        <li><span class="wn">1</span><div><b>Import your stats</b><span>Your in-game CHARACTER STAT window: paste a screenshot or share your game screen. Everything is calculated from it.</span></div><button class="btn primary small" data-help="scan">Import</button></li>
+        <li><span class="wn">2</span><div><b>Pick where to train</b><span>Monsters page: <b>At a glance</b> gives quick answers, the list below has every monster.</span></div><button class="btn small" data-help="#calc">Monsters</button></li>
+        <li><span class="wn">3</span><div><b>Plan your upgrades</b><span>Gear &amp; Upgrades page: what to buy or scroll next for the most damage.</span></div><button class="btn small" data-help="#gear">Gear</button></li>
+      </ol>
+      <div class="hlpacts"><button class="btn" data-help="tour">🧭 Take the guided tour</button><button class="btn" data-help="random">🎲 Try an example character</button></div>
+    </div>
+    <div class="hsh">Where is what</div>
+    <div class="hmap">
+      <button type="button" class="hcard" data-help="#calc"><b>🎯 Monsters</b><span>Your character (level, ACC, job, skill), <b>At a glance</b> answers, and the full monster list. Click a monster for damage, drops and where it spawns.</span></button>
+      <button type="button" class="hcard" data-help="#gear"><b>🛡 Gear &amp; Upgrades</b><span>Your equipment and build, the most useful upgrades with prices, and the best possible set for your level.</span></button>
+      <button type="button" class="hcard" data-help="#history"><b>📜 Character history</b><span>Every scan, per character. Switch between your characters, or compare how you grew.</span></button>
+      <button type="button" class="hcard" data-help="#tools"><b>🧰 Tools</b><span>Other free fan-made MSCW tools that work well next to this one.</span></button>
+    </div>
+    <div class="hsh">Buttons at the top</div>
+    <ul class="hkeys">
+      <li><b>➕ Add new character</b> scan another character (or the same one again to update it).</li>
+      <li><b>↺ Reset data</b> start over. Your saved history stays.</li>
+      <li><b>Windia / Zenith</b> your world. It sets the market prices.</li>
+      <li><b>⚙ Settings</b> formulas, darkness, ACC estimate, hidden suggestions.</li>
+      <li><b>☀ / ☾</b> dark or light. <b>🎨 STYLE</b> (left edge) changes the look of the whole site.</li>
+      <li><b>Discord</b> (optional) keeps your character on every device.</li>
+    </ul>
+    <div class="hsh">Good to know</div>
+    <ul class="hkeys">
+      <li>Everything stays in this browser. Nothing to install, no account needed.</li>
+      <li>The site only reads pictures of your game window. It never touches the game.</li>
+      <li>Leveled up or new gear? Press <b>📷 Update stat window</b> under <b>More stats &amp; buffs</b>.</li>
+      <li>Keyboard: <kbd>?</kbd> opens this help, <kbd>Esc</kbd> closes a window.</li>
+    </ul>
   </div>
 </div>
 
@@ -1991,12 +2033,18 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 </div>
 
 <!-- IMPORT -->
-<div id="welcome" class="welcome">
-  <button class="wclose" id="welcomeClose" title="Just take a look">✕</button>
+<div id="welcome" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
   <div class="wcard">
-    <h2>Find the best monsters &amp; gear for your character</h2>
-    <p>Import your in-game <b>CHARACTER STAT</b> window first — everything on this site is calculated from it.</p>
+    <button class="wclose" id="welcomeClose" title="Just look around (Esc)" aria-label="Close and just look around">✕</button>
+    <div class="wkick">Free tool for MapleStory Classic World</div>
+    <h2 id="welcomeTitle">Find the best monsters &amp; gear for your character</h2>
+    <ol class="wsteps">
+      <li><span class="wn">1</span><b>Import your stats</b><span>Paste or screen-share your in-game <b>CHARACTER STAT</b> window. Takes about a minute.</span></li>
+      <li><span class="wn">2</span><b>See where to train</b><span>Hit rate, hits to kill and EXP for every monster, best spots first.</span></li>
+      <li><span class="wn">3</span><b>Upgrade your gear</b><span>Which items and scrolls add the most damage, with market prices.</span></li>
+    </ol>
     <button class="btn primary wgo" id="welcomeGo">Get started →</button>
+    <div class="walt"><button type="button" class="wlink" id="welcomeTry">🎲 Try it with an example character</button><span aria-hidden="true">·</span><button type="button" class="wlink" id="welcomeTour">🧭 Show me around first</button></div>
   </div>
 </div>
 <div id="tour" class="tour"><div class="tspot" id="tourSpot"></div>
@@ -3167,12 +3215,14 @@ const TOUR = [
   {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Every MSCW monster with your hit rate and hits to kill.<ul><li>Search, or <b>⚙ Filters</b> for region, element and columns</li><li>★ pins a monster to the top</li><li>Click one for details, weaknesses and where it spawns</li></ul>"},
   {page:"calc", sel:".hbtns", t:"Scan, reset & world", x:"<ul><li><b>➕ Add new character</b>: scan another character to add it to your saved characters — the current one is saved first. Scan the same one again and it is only updated</li><li><b>↺ Reset data</b>: clear this character or everything. Your history stays unless you clear all</li><li><b>Windia / Zenith</b>: the world you play on. It sets the item and scroll prices on the <b>Gear &amp; Upgrades</b> page</li></ul>"},
   {page:"gear", sel:"#colScrHead", t:"Gear & Upgrades", x:"This page is about your equipment.<ul><li>Pick your <b>build</b> — the advice follows it</li><li><b>Most useful upgrades</b>: what adds the most damage, with item + scroll prices</li><li><b>Best possible set</b> for your level, folded away until you open it</li></ul>"},
-  {page:"hist", sel:"#histBody", t:"Character history", x:"Every scan and random character gets a row.<ul><li><b>💾 Save current character</b> adds a new row</li><li><b>Per character</b> (slots) or <b>One list</b></li><li><b>⇄ Use this</b> switches every page to that character</li></ul>"}
+  {page:"hist", sel:"#histBody", t:"Character history", x:"Every scan and random character gets a row.<ul><li><b>💾 Save current character</b> adds a new row</li><li><b>Per character</b> (slots) or <b>One list</b></li><li><b>⇄ Use this</b> switches every page to that character</li></ul>"},
+  {page:"tools", sel:"#navTools", t:"Tools", x:"This page lists other free fan-made tools for MapleStory Classic World, like an EXP tracker. They open in a new tab."},
+  {page:"calc", sel:"#btnHelp", t:"Help is always here", x:"Not sure where something is? Press <b>❓ Help</b> (or the <b>?</b> key) for a map of the whole site. You can start this tour again from there."}
 ];
 let tourAt = -1; window.__tourShow = i => tourShow(i);
 function tourShow(i){
   if ($("impModal").classList.contains("open")) return;   // never during the import window
-  tourAt = i; const st = TOUR[i], want = {calc:"#calc", gear:"#gear", hist:"#history"}[st.page || "calc"];
+  tourAt = i; const st = TOUR[i], want = {calc:"#calc", gear:"#gear", hist:"#history", tools:"#tools"}[st.page || "calc"];
   if ((location.hash || "#calc") !== want){ location.hash = want; setTimeout(() => tourAt === i && tourShow(i), 180); return; }   // switch page first, then point at it
   const el0 = document.querySelector(st.sel); if (!el0){ tourEnd(true); return; }
   // point at the part together with its section title above it (YOUR CHARACTER, AT A GLANCE, MONSTERS), so you see what it is
@@ -3226,6 +3276,41 @@ function tourAfterImport(){ S.importDone = Date.now(); if (NEWSCAN_NOTOUR){ NEWS
 setTimeout(() => { if (S.importDone && tourPending() && !$("setModal").classList.contains("open") && !$("impModal").classList.contains("open")) tourShow(0); }, 400);
 var WELCOME_PEEK = false;
 $("welcomeClose").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); };
+/* ---------- first-time help: welcome choices, the ❓ Help window ("where is what"), keyboard and a header that always fits ---------- */
+$("welcomeTry").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); randomTemplate(); };
+$("welcomeTour").onclick = () => helpTour();
+function helpTour(){ WELCOME_PEEK = true; $("welcome").classList.remove("on"); $("helpModal").classList.remove("open"); $("tourSkip").checked = false; setTimeout(() => tourShow(0), 60); }
+function helpOpen(){ if (tourAt >= 0) return; $("helpModal").classList.add("open"); setTimeout(() => { const b = $("helpModal").querySelector("[data-close]"); b && b.focus(); }, 30); }
+$("btnHelp").onclick = helpOpen; $("footHelp").onclick = helpOpen;
+$("helpModal").addEventListener("click", ev => { const b = ev.target.closest("[data-help]"); if (!b) return; const h = b.dataset.help;
+  if (h === "tour") return helpTour();
+  $("helpModal").classList.remove("open");
+  if (h === "scan"){ WELCOME_PEEK = true; FROM_WELCOME = true; $("btnNewScan").click(); return; }
+  if (h === "random"){ WELCOME_PEEK = true; randomTemplate(); return; }
+  if (location.hash !== h) location.hash = h; else renderPage();
+  window.scrollTo({top: 0, behavior: "smooth"}); });
+// "?" opens help (not while typing), Esc closes the welcome screen like its ✕
+document.addEventListener("keydown", ev => {
+  if (ev.target.closest && ev.target.closest("input,select,textarea,[contenteditable]")) return;
+  if (ev.key === "?" && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !document.querySelector(".modal.open")){ ev.preventDefault(); helpOpen(); }
+  else if (ev.key === "Escape" && $("welcome").classList.contains("on")) $("welcomeClose").click(); });
+// skip link: straight to the content of the page you are on (for keyboard and screen reader users)
+$("skipLink").onclick = () => { const m = document.querySelector("main.page.on") || document.querySelector("main.page"); if (!m) return; m.setAttribute("tabindex", "-1"); m.focus({preventScroll: true}); window.scrollTo(0, 0); };
+// the open page is announced as the current one
+{ const cur = () => ["navCalc","navGear","navHist","navTools"].forEach(id => { const a = $(id); if (a) a.toggleAttribute("aria-current", a.classList.contains("on")); if (a && a.hasAttribute("aria-current")) a.setAttribute("aria-current", "page"); });
+  new MutationObserver(cur).observe(document.querySelector("header .nav"), {subtree: true, attributes: true, attributeFilter: ["class"]}); cur(); }
+/* header fit: when the top bar is too wide for the window (more buttons once a character is loaded, the 110% zoom on PC),
+   fold it step by step: Help / Settings / Reset show only their icon, then short page names, then the shorter scan label, then no subtitle */
+{ const H = document.querySelector("body > header"), LV = ["hc1","hc2","hc3","hc4","hc5"];
+  let busy = false;
+  const fit = () => { if (busy || !H) return; busy = true;
+    H.classList.remove(...LV);
+    if (getComputedStyle(H).flexWrap === "nowrap") for (const c of LV){ if (H.scrollWidth <= H.clientWidth + 1) break; H.classList.add(c); }
+    busy = false; };
+  let raf = 0; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
+  addEventListener("resize", later); addEventListener("load", later);
+  new MutationObserver(later).observe(H, {subtree: true, childList: true, characterData: true});
+  later(); setTimeout(later, 600); setTimeout(later, 2500); }
 $("welcomeGo").onclick = () => { FROM_WELCOME = true; $("btnNewScan").click(); };
 $("resetYes").onclick = () => { try { if (histDirty()) histSnapshot("Saved before a reset"); } catch(e){} resetEverything(); };   // the history is never touched here: only "Reset all characters" clears it
 $("btnFilters").onclick = ev => { ev.stopPropagation(); $("fPanel").classList.toggle("open"); };
@@ -4983,6 +5068,53 @@ html{scrollbar-gutter:stable}
 #pdLoad circle{fill:none;stroke-width:4}#pdLoad .bg{stroke:rgba(255,255,255,.15)}#pdLoad .fg{stroke:var(--accent,#f59e0b);stroke-linecap:round;stroke-dasharray:0 200;transition:stroke-dasharray .2s}
 #pdLoad b{display:block;font-size:14px;white-space:nowrap}#pdLoad small{display:block;color:#9ca3af;font-weight:500;margin-top:2px}
 #pdLoad .pct{position:absolute;left:12px;width:40px;text-align:center;font-size:11px;font-weight:800}
+
+/* ===== usability pass: welcome screen, ❓ Help window, header that always fits, keyboard focus ===== */
+/* welcome: a solid card (readable also in the light version, where the blur behind it is off) with 3 steps and two easy ways out */
+html body .welcome{background:rgba(5,8,15,.74);padding:16px;overflow:auto}
+html body .welcome .wcard{position:relative;max-width:640px;width:100%;padding:30px 30px 24px;border-radius:18px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line2);box-shadow:0 24px 70px rgba(0,0,0,.55)}
+html body .welcome .wclose{top:10px;right:12px;font-size:20px;color:var(--muted);border-radius:8px;width:36px;height:36px;padding:0}
+html body .welcome .wclose:hover{color:var(--text);background:rgba(255,255,255,.06)}
+.welcome .wkick{font:800 11.5px/1 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+html body .welcome h2{font-size:25px;line-height:1.25;margin:0 0 18px;color:var(--text)}
+.wsteps{list-style:none;margin:0 0 22px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:left}
+.wsteps li{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.wsteps li b{font-size:14px;color:var(--text)}.wsteps li span:not(.wn){font-size:12.5px;line-height:1.45;color:var(--muted)}
+.wn{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;flex:none;background:var(--accent);color:#111;font:900 13px/1 system-ui,sans-serif}
+.walt{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;color:var(--dim);font-size:13px}
+.wlink{background:none;border:0;padding:4px 2px;font:inherit;font-weight:700;color:var(--muted);cursor:pointer;text-decoration:underline;text-underline-offset:3px}.wlink:hover{color:var(--text)}
+html body .welcome .dcwel{margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+body.light .welcome .wsteps li,body.day .welcome .wsteps li{background:rgba(0,0,0,.035)}
+@media (max-width:640px){.wsteps{grid-template-columns:1fr;gap:8px}.wsteps li{display:grid;grid-template-columns:24px 1fr;column-gap:10px;padding:10px}.wsteps li .wn{grid-row:span 2}
+  html body .welcome .wcard{padding:24px 16px 18px}html body .welcome h2{font-size:21px;padding:0 24px}}
+@media (max-width:640px){.walt > span{display:none}.walt{flex-direction:column;gap:2px}}
+/* ❓ Help button + window */
+.helpbtn .hq{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;font:900 11.5px/1 system-ui,sans-serif}
+html body .modal .panel.helppanel{width:min(780px,100%);padding:20px 22px}
+.helppanel .hsh{font:800 11.5px/1 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:18px 0 8px}
+.helppanel .hstart .hsh{margin-top:6px}
+.hsteps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hsteps li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.hsteps li div{flex:1;display:flex;flex-direction:column;gap:2px}.hsteps li div span{font-size:12.5px;color:var(--muted);line-height:1.4}
+.hsteps li .btn{flex:none}
+.hlpacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hmap{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.hcard{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px;border-radius:12px;background:var(--panel2,rgba(255,255,255,.04));border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer;transition:border-color .15s,transform .15s}
+.hcard:hover{border-color:var(--accent);transform:translateY(-1px)}.hcard b{font-size:14px}.hcard span{font-size:12.5px;line-height:1.45;color:var(--muted)}
+.hkeys{margin:0;padding-left:18px;display:grid;gap:5px;font-size:13px;color:var(--muted);line-height:1.45}.hkeys b{color:var(--text)}
+.helppanel kbd{display:inline-block;padding:0 6px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;font:700 11px/1.5 system-ui;background:var(--panel);color:var(--text)}
+@media (max-width:640px){.hmap{grid-template-columns:1fr}.hsteps li{gap:10px;padding:10px}.hsteps li div{min-width:0}html body .modal .panel.helppanel{padding:16px 14px}}
+/* the top bar folds step by step when it doesn't fit (set by script) */
+html body header.hc1 #btnHelp .lbltxt,html body header.hc1 #btnSettings .lbltxt,html body header.hc1 .btn.resetbtn .lbltxt{display:none!important}
+html body header.hc2 .nav .nvl{display:none}html body header.hc2 .nav .nvs{display:inline}
+html body header.hc3 .btn.newscan .nsw{display:none}
+html body header.hc4 .title > span{display:none}
+html body header.hc5{flex-wrap:wrap;row-gap:8px}html body header.hc5 .nav{order:5;flex:1 1 100%;justify-content:center;margin:0}
+/* keyboard users always see where they are */
+.skiplink{position:fixed;left:12px;top:-60px;z-index:2147483647;padding:10px 16px;border-radius:10px;border:2px solid var(--accent);background:var(--panel);color:var(--text);font:700 14px system-ui,sans-serif;cursor:pointer;transition:top .15s}
+.skiplink:focus{top:12px}
+html body :is(a,button,select,summary,[role=button],[role=option],[tabindex]):focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px!important}
+main.page:focus{outline:none}
 </style>
 </body>
 </html>
