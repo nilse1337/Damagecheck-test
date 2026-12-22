@@ -452,6 +452,12 @@ function priceChip(p, what){
   const few = p[1] < 3, url = `https://cozy.markets/items/${p[3]}${cozyWorld() !== "windia" ? "?world=" + cozyWorld() : ""}`;
   return `<a class="pzchip ${few ? 'few' : ''}" href="${url}" target="_blank" rel="noopener" data-tip="${esc(`<b>${what || 'Usual price'}: ~${p[0].toLocaleString()} mesos</b><br>Usual Free Market price on ${worldName()} (${p[4] === 's' ? 'what it sold for' : 'what it is listed for'}) · ${p[1]} sold / ${p[2]} listed this week${few ? '<br>Few sales: a rough estimate.' : ''}<br>Prices from Cozy Markets. Click to open it there.`)}">💰 ~${fmtMz(p[0])}</a>`;
 }
+/* what one scroll of the picked % costs, next to that scroll ("~450k each"); the money chip on the right stays the total */
+function scrollEach(sc){
+  if (!PRICES.d || !sc) return "";
+  const p = scrollPrice(sc);
+  return p ? `<span class="sceach" title="Usual price of one scroll on ${worldName()}">~${fmtMz(p[0])} each</span>` : `<span class="sceach none" title="No usual price on ${worldName()} yet">no price yet</span>`;
+}
 /* cost of one upgrade row: the item (if you buy one) plus n scrolls */
 function upgradeCost(x){
   const ip = (x.kind === "item" || x.rebuy || x.kind === "stars") ? priceOf(x.name) : null;
@@ -587,7 +593,7 @@ function rowGrades(x){
   const have = [100, 60, 10].filter(r => sub !== undefined && scrollsFor(SCROLL_TARGET[sub], r).length);
   if (!have.length) return "";
   const warn = x.noGrade ? `<div class="note" style="flex:1 1 100%;color:var(--warn,#f59e0b)">No ${x.noGrade}% scroll adds this for your ${esc(SLOTS.find(s2 => s2[0] === x.slot)[1].toLowerCase())} — shown with ${x.altGrade}%.</div>` : "";
-  return `<div class="urgrade">${warn}<span class="note">Scroll %:</span>${have.map(r => `<button type="button" class="rg r${r} ${r === g ? 'on' : ''}" data-rgrade="${x.slot}:${r}">${r}%</button>`).join("")}${x.sc ? `<span class="rgsc">${scrollImg(x.sc.sc, "rgimg")}<i class="r${x.sc.rate}">${x.sc.rate}%</i></span>` : ''}</div>`;
+  return `<div class="urgrade">${warn}<span class="note">Scroll %:</span>${have.map(r => `<button type="button" class="rg r${r} ${r === g ? 'on' : ''}" data-rgrade="${x.slot}:${r}">${r}%</button>`).join("")}${x.sc ? `<span class="rgsc">${scrollImg(x.sc.sc, "rgimg")}<i class="r${x.sc.rate}">${x.sc.rate}%</i>${scrollEach(x.sc.sc)}</span>` : ''}</div>`;
 }
 const altOpen = slot => !!(S.altOpen && S.altOpen[slot]);
 function altRow(a, goal, R, max){
@@ -599,7 +605,7 @@ function altRow(a, goal, R, max){
     .map(([k, l]) => { const f = (a.from || {})[k] || 0, t = (a.to || {})[k] || 0; return `<span class="${t > f ? 'ok' : 'bad'}">${l} ${fmt(f)} → ${fmt(t)}</span>`; }).join(" · ");
   const it = a.g * (a.share === undefined ? 1 : a.share), scp = a.g - it;
   return `<div class="ualt"><div class="sname">${iconImg(a.id, "")}<b>${meowName(a.name, esc(a.name))}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
-    <div class="ufacts">${ch || 'same stats'}${a.sc ? ' · with ' + scShort(a.sc) : ''}</div>
+    <div class="ufacts">${ch || 'same stats'}${a.sc ? ' · with ' + scShort(a.sc) + ' ' + scrollEach(a.sc.sc) : ''}</div>
     <div class="ufacts">${[a.sc ? splitLine(Object.assign({kind:"item"}, a)) : '', reqLine(a.it, w), a.hit != null && R.base.hitP != null && a.hit - R.base.hitP > 0.004 ? `🎯 hit rate ${(R.base.hitP*100).toFixed(1)}% → ${(a.hit*100).toFixed(1)}%` : ''].filter(Boolean).join(' · ')}</div>
     <div class="ubar">${it > 0 ? `<i class="ui" style="width:${it/max*100}%"></i>` : ''}${scp > 0 ? `<i class="us" style="width:${Math.max(2, scp/max*100)}%"></i>` : ''}</div></div>`;
 }
