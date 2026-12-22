@@ -2317,7 +2317,7 @@ document.addEventListener("click", ev => {
   if (ie){ const k = ie.dataset.impedit; IMPW.edit = IMPW.edit === k ? null : k; S.gearSel = k; S.gearEdit = IMPW.edit; renderLive(); return; }
   if (IMPW.live && ev.target.closest("#impGear [data-gsave], #impGear [data-gcancel]")){ setTimeout(() => { IMPW.edit = null; renderLive(); }, 0); }
   const ib = ev.target.closest("[data-impbuild]");
-  if (ib){ const [gk, k] = ib.dataset.impbuild.split(":"); S.builds = S.builds || {}; if (k === detectBuild()) delete S.builds[gk]; else S.builds[gk] = k; renderAll(); renderLive(); return; }
+  if (ib){ const [gk, k] = ib.dataset.impbuild.split(":"); setBuild(gk, k); renderAll(); renderLive(); return; }
   if (go){ let st = go.dataset.impgo; if (st === "build" && !buildGroup()) st = "done"; IMPW.step = st;
     if (go.dataset.impskip && IMPW.gearStash && !Object.keys(S.gear || {}).length && stashFits()) S.gear = IMPW.gearStash;
     if (st === "build" || st === "done"){ IMPW.gearStash = null; IMPW.gearKept = true; }
@@ -2578,7 +2578,7 @@ function randomTemplate(){
   c.atkMax = Math.round(W * (1 + (P * wm.W + Q) / 100)); c.atkMin = Math.round(W * (0.8 + (P * m * wm.W + Q) / 100));
   c.magic = Math.floor(c.int / 2) + (gs.matk || 0);
   S.baseAcc = accFromStatWindow(cls, lv, c);
-  S.builds = Object.assign({}, S.builds, {[grp]: bk}); S.statWin = null; S.charTemplate = Date.now(); S.gearSel = null; S.charName = "Random template"; S.charPic = null; S.charLook = null;
+  S.builds = Object.assign({}, S.builds, {[grp]: bk}); S.buildTpl = grp; if (S.buildPick) delete S.buildPick[grp]; S.statWin = null; S.charTemplate = Date.now(); S.gearSel = null; S.charName = "Random template"; S.charPic = null; S.charLook = null;
   Object.keys(IMGS).forEach(k => delete IMGS[k]); saveImgs();
   renderAll();
   setTimeout(() => { try { histSnapshot("Random character"); renderSaveSlot(); renderHistory(); } catch(e){} }, 0);   // every random character gets a row in the history

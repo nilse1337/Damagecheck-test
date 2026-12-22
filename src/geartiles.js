@@ -63,7 +63,7 @@ const gChecks = () => gMemo("build", () => { const L = [], add = (t, x, bad) => 
     if (G && cb && cb.gk !== "bandit" && S.charImported){ const b = baseStats(), up = G.stat.toUpperCase(), M = G.main.toUpperCase(), have = b[G.stat], need = secReq(S.level), floor = cb.gk === "assassin" ? DEX_FLOOR : 4;
       if (cb.k === "std" && have < need) add(`${need - have} more ${up} for gear of Lv ${S.level}`, `Your build keeps ${up} at about your level − 10. You have ${have} without gear.`);
       else if (cb.k === "std" && have > need + 10) add(`${have - need} more ${up} than your gear needs`, `Put your next points in ${M}.`);
-      else if (cb.k === "none" && have > floor + 3) add(`${have} ${up} without gear`, `Your build keeps it at ${floor}.`); }
+      else if (cb.k === "none" && have > floor + 3) add(`You picked ${esc((G.list.find(x => x.k === "none") || {}).l || "")}, but have ${have} ${up}`, `That build keeps ${up} at ${floor}. Not your build? Pick another one on the Gear page.`); }
     const P = gPerfect(60, 0), w = P.rows.find(x => x.label === "Weapon" && x.p.it && !x.p.keep); if (w && w.g > 0.05) add(`A better weapon: ${esc(w.p.name)}`, `${gPc(w.g)} damage per hit with 60% scrolls that all work.`);
     const none = P.rows.filter(x => { const s = SLOTS.find(y => y[1] === x.label); return s && !S.gear[s[0]] && !((s[0] === "top" || s[0] === "bottom") && S.gear.overall) && !(s[0] === "overall" && (S.gear.top || S.gear.bottom)); }).map(x => x.label.toLowerCase());
     if (none.length) add(`Nothing on: ${none.join(", ")}`, "You can already wear something there that adds damage.");

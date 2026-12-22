@@ -58,7 +58,7 @@ function snapNow(why){
   for (const [k, g] of Object.entries(S.gear || {})) if (g) gear[k] = JSON.parse(JSON.stringify(g));
   let pic = ""; if (S.charPic){ pic = picKey(S.charPic); HIST.pics[pic] = S.charPic; }
   const snap = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:Date.now(), why:why || "", name:S.charName || "", pic, lv:S.level, job:c.job, fame:S.fame,
-    st:{str:c.str, dex:c.dex, int:c.int, luk:c.luk, acc:S.baseAcc, atkMin:c.atkMin, atkMax:c.atkMax, magic:c.magic, critRate:c.critRate, critDmg:c.critDmg}, gear, builds:S.builds ? JSON.parse(JSON.stringify(S.builds)) : null, build:curBuildLabel(), skill:S.skill, skillLv:S.skillLv};
+    st:{str:c.str, dex:c.dex, int:c.int, luk:c.luk, acc:S.baseAcc, atkMin:c.atkMin, atkMax:c.atkMax, magic:c.magic, critRate:c.critRate, critDmg:c.critDmg}, gear, builds:S.builds ? JSON.parse(JSON.stringify(S.builds)) : null, buildPick:S.buildPick ? {...S.buildPick} : null, build:curBuildLabel(), skill:S.skill, skillLv:S.skillLv};
   return snap;
 }
 const buildName = b => b === "DEX daggers" ? "LUK bandit" : b;   // older saves used another name
@@ -98,7 +98,7 @@ function histUse(id){
   S.statWin = {level:sn.lv, levelSrc:"stat", acc:st.acc, accSrc:"stat", cls:c.cls, job:c.job};
   S.gear = {};
   for (const [k, g] of Object.entries(sn.gear || {})){ const it = g.sub === undefined && g.name ? ITEMS.find(i => i.name === g.name) : null; S.gear[k] = Object.assign({}, g, it ? {sub:it.sub} : {}); }
-  if (sn.builds) S.builds = JSON.parse(JSON.stringify(sn.builds));
+  S.builds = sn.builds ? JSON.parse(JSON.stringify(sn.builds)) : {}; S.buildPick = {...(sn.buildPick || {})}; delete S.buildTpl;
   if (sn.skill) S.skill = sn.skill; if (sn.skillLv) S.skillLv = sn.skillLv;
   S.charImported = S.charImported || Date.now(); S.importDone = true; S.gearAt = sn.t;
   { const G = gearSums(), base = {}; MAINST.forEach(k => base[k] = st[k] != null ? st[k] - G[k] : null); S.statRef = {t: Date.now(), base, gear: G}; } S.gearLv = sn.lv; S.histChar = skey(sn);

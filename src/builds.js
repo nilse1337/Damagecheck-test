@@ -104,13 +104,21 @@ function buildCard0(gk, G, auto, cur){
 }
 document.addEventListener("click", ev => {
   const bt = ev.target.closest("[data-build]"); if (!bt) return;
-  const [gk, k] = bt.dataset.build.split(":"); S.builds = S.builds || {};
-  if (k === detectBuild()) delete S.builds[gk]; else S.builds[gk] = k; renderAll();
+  const [gk, k] = bt.dataset.build.split(":"); setBuild(gk, k); renderAll();
 });
 
 /* stats used for "can you wear it" in the suggestions, following the chosen build:
    Standard / STR bandit: the secondary stat is assumed at the gear level (≈ level − 10, you add AP for it)
    Low: your real stats · LUKless / DEXless / pure: secondary base stat at the minimum (+ what gear gives) */
+/* a build you pick yourself is marked (S.buildPick): one that came along with a random example character is not yours */
+function setBuild(gk, k){ S.builds = S.builds || {}; S.buildPick = S.buildPick || {}; if (S.buildTpl === gk) delete S.buildTpl;
+  if (k === detectBuild()){ delete S.builds[gk]; delete S.buildPick[gk]; } else { S.builds[gk] = k; S.buildPick[gk] = 1; } }
+/* a real character: the example's build goes. Saves from before the mark: a LUKless / DEXless / STRless build nobody picked, while your own stats say otherwise, goes too */
+function buildsClean(){
+  if (!S.charImported || !S.builds) return;
+  const gk = buildGroup(), G = gk && gk !== "bandit" ? BUILDS[gk] : null; if (!G || S.builds[gk] !== "none" || (S.buildPick || {})[gk]) return;
+  if (baseStats()[G.stat] > (gk === "assassin" ? DEX_FLOOR : 4) + 10) delete S.builds[gk];
+}
 function currentBuild(){ const gk = buildGroup(); if (!gk) return null; return {gk, k:(S.builds && S.builds[gk]) || detectBuild()}; }
 function wearChar(){
   const cb = currentBuild(); if (!cb || !(S.charImported || S.charTemplate)) return S.char;
