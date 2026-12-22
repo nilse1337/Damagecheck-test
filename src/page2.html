@@ -175,6 +175,7 @@ select,.txt{width:100%;height:40px;background:var(--panel2);border:1px solid var
   /* filters in the top-5 lists: label on its own line, the buttons full width and evenly spread */
   .tthead{gap:6px 8px}.tthead > b{flex:1;min-width:0}.tthead .kmlbl{flex-basis:100%;margin:4px 0 0}
   .tthead .seg.kmode{display:flex;width:100%}.tthead .seg.kmode button{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px;white-space:nowrap}
+  .tthead .seg .kexp{flex:3 1 0;min-width:0}
   .kmdmg button .dn,.kmdmg button .dn.high{display:flex;justify-content:center;width:max-content;margin:4px auto 0}
   .ttrow{grid-template-columns:18px 40px minmax(0,1fr) auto auto;gap:8px;padding:8px}.ttrow .ttstat{display:block!important}.ttrow .ttstat ~ .ttstat{display:none!important}.ttrank{font-size:12px}
   /* the style switch: a small tab on mobile, tap it to open */
@@ -449,7 +450,8 @@ span.iicon.iemo{width:auto;height:auto;margin:0 2px 0 0;font-size:14px}
 .eqcell.blocked .eqlbl{color:#7a2b2b}
 .eqslots{position:absolute;right:2px;bottom:1px;font:800 10px var(--mono);color:#0f8a5f;background:rgba(255,255,255,.85);border-radius:4px;padding:0 3px}
 .eqdetail .gcard{min-height:0}
-.kmlbl{font-size:12px;color:var(--muted,#9aa4b2);margin-right:2px;white-space:nowrap}
+.kmlbl{font-size:14px;font-weight:800;color:var(--text);margin-right:4px;white-space:nowrap}
+.kexp{display:inline-flex;align-items:center;gap:2px;padding:0 2px 0 10px;border-radius:8px;background:color-mix(in srgb,var(--text) 9%,transparent)}.kexp em{font:800 12.5px inherit;font-style:normal;font-weight:800;color:var(--text);margin-right:4px}
 .ttplan{display:flex!important;flex-direction:column;gap:2px!important;margin-top:3px!important}.tpl{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center}
 .ttag{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid var(--line2);color:var(--text);margin-left:4px;vertical-align:1px}
 .tcond{font-size:10.5px;font-weight:600;padding:0 6px;border-radius:6px;border:1px solid var(--line2)}.tcond.ok{color:var(--good);border-color:color-mix(in srgb,var(--good) 40%,transparent)}.tcond.warn{color:#f5a524;border-color:#f5a52466}.tcond.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
@@ -2626,10 +2628,11 @@ function renderSummary(){
   const dmgNum = k => `<span class="dn ${k}" role="img" aria-label="${fmt(dmgOf[k])}">${k === "high" ? '<span class="crit"></span>' : ''}${[...String(dmgOf[k])].map(c => `<i class="n${c}" style="--d:${c}"></i>`).join("")}</span>`;
   const hkLbl = k => k ? `${k}<i class="crit" aria-hidden="true"></i>` : "Any";
   const hkTip = {0:"Any number of hits", 1:"Kill it in 1 hit", 2:"Kill it in 2 hits", 3:"Kill it in 3 hits or more"};
-  const mkCtrls = (P, km, hk, tg, G) => `    <span class="kmgrp"><span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${G.map(([k,l]) => `<button data-${P}tgoal="${k}" data-tip="${esc(k === "level" ? "<b>Level</b><br>Highest level first: the strongest weak monster you can take on." : k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : k === "exphr" ? TIP_XPHR : TIP_MESOS)}" class="${tg===k?'on':''}">${l}</button>`).join("")}</div></span>
+  const mkCtrls = (P, km, hk, tg, G) => { const goal = g => G.filter(x => x[0] === g).map(([k,l]) => `<button aria-label="${k === "level" ? "Level" : k === "mesos" ? "Mesos" : "EXP / " + l}" data-${P}tgoal="${k}" data-tip="${esc(k === "level" ? "<b>Level</b><br>Highest level first: the strongest weak monster you can take on." : k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : k === "exphr" ? TIP_XPHR : TIP_MESOS)}" class="${tg===k?'on':''}">${l}</button>`).join("");   // EXP is one word with Hit / Hr / Mob behind it, the rest are loose options
+    return `    <span class="kmgrp"><span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${goal("level")}<span class="kexp"><em>EXP</em>${goal("exph")}${goal("exphr")}${goal("exp")}</span>${goal("mesos")}</div></span>
     <span class="kmgrp"><span class="kmlbl">Hits to kill:</span><div class="seg kmode">${[0,1,2,3].map(k => `<button data-${P}hk="${k}" class="${hk===k?'on':''}" title="${hkTip[k]}" aria-label="${hkTip[k]}">${hkLbl(k)}</button>`).join("")}</div></span>
-    <span class="kmgrp"><span class="kmlbl">Damage range:</span><div class="seg kmode kmdmg">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}" title="${dmgTip[k]} damage you do per hit with ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? ` (${RR.at.hits} hits per attack)` : ''}, before the monster's defense and without crits. Used to work out the hits to kill.">${l}${dmgNum(k)}</button>`).join("")}</div></span>${blReset(P === "wk" ? "weak" : "train")}`;
-  const trCtrls = mkCtrls("", km, hk, tg, [["exph","EXP / Hit"],["exphr","EXP / Hr"],["exp","EXP / Mob"],["mesos","Mesos"]]);
+    <span class="kmgrp"><span class="kmlbl">Damage range:</span><div class="seg kmode kmdmg">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}" title="${dmgTip[k]} damage you do per hit with ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? ` (${RR.at.hits} hits per attack)` : ''}, before the monster's defense and without crits. Used to work out the hits to kill.">${l}${dmgNum(k)}</button>`).join("")}</div></span>${blReset(P === "wk" ? "weak" : "train")}`; };
+  const trCtrls = mkCtrls("", km, hk, tg, [["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]);
   const tc = S.topList !== "train";   // closed by default; opens from the "Best EXP per hit" tile
   if (S.topList === "acc" || S.topList === "weak"){   // the other two tiles: a simple top 5 about their own subject
     const isAcc = S.topList === "acc";
@@ -2640,7 +2643,7 @@ function renderSummary(){
       list.forEach(e => { const w = wInfo.get(e); e._ko = w.ko; e._low = e.level < S.level - 15; e._mz = w.mz; e._mph = w.mph; });
       km = wkm; hk = whk; tg = wtg === "level" ? "exph" : wtg;   // the rows show this list's own choices
       $("topTrain").style.display = "";
-      $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button><b data-ttfold="weak" style="cursor:pointer">${weakLbl}</b>${mkCtrls("wk", wkm, whk, wtg, [["level","Level"],["exph","EXP / Hit"],["exphr","EXP / Hr"],["exp","EXP / Mob"],["mesos","Mesos"]])}</div>
+      $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button><b data-ttfold="weak" style="cursor:pointer">Filters:</b>${mkCtrls("wk", wkm, whk, wtg, [["level","Level"],["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]])}</div>
         ${list.length ? `<div class="ttlist">${list.map(trRow).join("")}</div>${list.some(e => mapExpRate(mobMap(e)) || mapMesoRate(mobMap(e))) ? EXPR_CREDIT : ""}` : `<div class="note" style="padding:10px">${hk ? `No weak monster you kill in ${hk}${hk>=3?'+':''} hit${hk>1?'s':''} (try another hits-to-kill option).` : 'No weak monster you can hit yet.'}</div>`}${TTCLOSE}`;
       return;
     }
@@ -2654,7 +2657,7 @@ function renderSummary(){
     return;
   }
   $("topTrain").style.display = tc ? "none" : "";
-  $("topTrain").innerHTML = tc ? "" : `<div class="tthead"><button class="ttfold" data-ttfold="1" title="Hide the list">▴</button><b data-ttfold="1" style="cursor:pointer">🏆 ${{exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"}[tg]}</b>
+  $("topTrain").innerHTML = tc ? "" : `<div class="tthead"><button class="ttfold" data-ttfold="1" title="Hide the list">▴</button><b data-ttfold="1" style="cursor:pointer">Filters:</b>
     <button type="button" class="ttoptbtn" data-ttopts="1"><em>⚙ ${{exph:"EXP / Hit", exphr:"EXP / Hr", exp:"EXP / Mob", mesos:"Mesos"}[tg] || ""} · ${hk ? hkLbl(hk) : "Any hits"} · ${{avg:"Average", high:"Highest"}[km] || "Lowest"} ${dmgNum(dmgOf[km] === undefined ? "low" : km)}</em> <span>${window.TTOPTS ? "▴" : "▾"}</span></button>
     <div class="ttopts ${window.TTOPTS ? "open" : ""}">${trCtrls}</div>
     </div>
