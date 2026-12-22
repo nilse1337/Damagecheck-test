@@ -1,44 +1,53 @@
 /* ================= "Show more info" under the Damage per hit tile =================
-   Left the numbers in full (normal hit, crit, whole attack), right what makes them or how the chosen monster takes them,
-   below that the monsters to choose from. x comes from renderSummary: {m, d, k, o, elB, sk, crC, crD, all, koOf, dOf, tip} */
-let DMI = {q:"", f:"near", more:false};   // search text, filter, every monster shown (not saved)
+   Two views: "All monsters" = your damage per hit on every monster in one list, "One monster" = the same list small on the left
+   and everything about the chosen monster on the right (phones: only the chosen one). Both share search, order, level and filter.
+   x comes from renderSummary: {m, d, k, o, sk, crC, crD, all, koOf, dOf} */
+let DMI = {v:"all", q:"", s:"name", f:"all", lo:"", hi:"", more:false, st:0};   // view, search, order, filter, level from / to, every row on phones, list position (not saved)
 const DMI_FIRST = 12;
-const dmiFilters = x => [["near", "Near my level"], ["one", "One hit to kill"], ...(x.sk.el ? [["weak", `Weak to ${x.sk.el}`]] : []), ["boss", "Bosses"], ["all", "All monsters"]];
+const DMI_SORT = [["name", "Name A–Z"], ["lvup", "Level, low to high"], ["lvdn", "Level, high to low"], ["dmg", "Most damage"], ["ko", "Fewest hits to kill"]];
+const dmiFilters = x => [["all", "All kinds"], ["near", "Near my level"], ["one", "One hit to kill"], ...(x.sk.el ? [["weak", `Weak to ${x.sk.el}`]] : []), ["boss", "Bosses"]];
 const dmiKo = (x, e) => { const n = x.koOf(e).n; return e.hit > 0.005 && Number.isFinite(n) ? n : null; };
+const dmiHits = n => `${fmt(n)} hit${n === 1 ? "" : "s"}`;
 function dmiMobs(x){
-  const q = DMI.q.trim().toLowerCase(), f = dmiFilters(x).some(a => a[0] === DMI.f) ? DMI.f : "near", base = x.all.filter(e => S.showSpecial || !isSpecialMob(e));
-  let L = q ? base.filter(e => e.name.toLowerCase().includes(q)) : f === "near" ? base.filter(e => !e.isBoss && Math.abs(e.level - S.level) <= 10) : f === "one" ? base.filter(e => dmiKo(x, e) === 1) : f === "weak" ? base.filter(e => elMult(x.sk, e) > 1) : f === "boss" ? base.filter(e => e.isBoss) : base;
-  const far = e => Math.abs(e.level - S.level);
-  L = [...L].sort(f === "all" && !q ? (a, b) => a.level - b.level : (a, b) => far(a) - far(b) || b.level - a.level);
-  const card = e => { const d = x.dOf(e, x.o), n = dmiKo(x, e), on = x.m && x.m.id === e.id;
-    return `<button type="button" class="dmcard${on ? " on" : ""}" data-dmpick="${esc(e.id)}" aria-pressed="${!!on}"><span class="mppic">${mobPic(e)}</span><span class="dmn"><b>${esc(e.name)}</b><small>Lv ${e.level}${monsterWeak(e).map(([k]) => ` <i style="--ec:${WKC[k]}">${k}</i>`).join("")}</small></span>
-      <span class="dms"><span><small>Average</small><b>${fmt(Math.round((d.lo + d.hi) / 2))}</b></span><span><small>Hit rate</small><b>${Math.round(e.hit * 100)}%</b></span><span><small>To kill</small><b>${n ? `${fmt(n)} hit${n === 1 ? "" : "s"}` : "—"}</b></span></span></button>`; };
-  const shown = DMI.more ? L : L.slice(0, DMI_FIRST);
-  return L.length ? `<div class="dmgrid">${shown.map(card).join("")}</div>${L.length > shown.length ? `<button type="button" class="btn dmmore" data-dmmore="1">Show all ${L.length} ▾</button>` : ""}` : `<div class="note" style="padding:12px">${q ? `No monster matches “${esc(DMI.q.trim())}”.` : "No monster here. Try another filter."}</div>`;
+  const q = DMI.q.trim().toLowerCase(), f = dmiFilters(x).some(a => a[0] === DMI.f) ? DMI.f : "all", lo = +DMI.lo || 0, hi = +DMI.hi || 999;
+  const ok = e => (S.showSpecial || !isSpecialMob(e)) && e.level >= lo && e.level <= hi && (!q || e.name.toLowerCase().includes(q))
+    && (f === "near" ? Math.abs(e.level - S.level) <= 10 : f === "one" ? dmiKo(x, e) === 1 : f === "weak" ? elMult(x.sk, e) > 1 : f === "boss" ? e.isBoss : true);
+  const nm = (a, b) => a.e.name.localeCompare(b.e.name), by = {name:nm, lvup:(a, b) => a.e.level - b.e.level, lvdn:(a, b) => b.e.level - a.e.level, dmg:(a, b) => b.av - a.av, ko:(a, b) => (a.n || Infinity) === (b.n || Infinity) ? 0 : (a.n || Infinity) - (b.n || Infinity)}[DMI.s];
+  const L = x.all.filter(ok).map(e => { const d = x.dOf(e, x.o); return {e, d, n:dmiKo(x, e), av:Math.round((d.lo + d.hi) / 2)}; }).sort((a, b) => by(a, b) || nm(a, b));
+  if (!L.length) return `<p class="dmnone">No monster matches. Try another name, level or kind.</p>`;
+  const row = ({e, d, n, av}) => { const on = !!x.m && x.m.id === e.id;
+    return `<button type="button" class="dmrow${on ? " on" : ""}" data-dmpick="${esc(e.id)}" aria-pressed="${on}"><span class="mppic">${mobPic(e)}</span><span class="dmn"><b>${esc(e.name)}</b><small>Lv ${e.level}${e.isBoss ? " · boss" : ""}</small></span><span class="dmw low">${fmt(d.lo)}</span><span class="avg">${fmt(av)}</span><span class="dmw high">${fmt(d.hi)}</span><span class="dmw">${Math.round(e.hit * 100)}%</span><span>${n ? dmiHits(n) : "can't hit"}</span></button>`; };
+  const cut = innerWidth <= 900 && !DMI.more && L.length > DMI_FIRST;
+  return `<div class="dmrow dmcols" aria-hidden="true"><span></span><span>Monster</span><span class="dmw">Lowest</span><span>Average</span><span class="dmw">Highest</span><span class="dmw">Hit rate</span><span>To kill</span></div>${(cut ? L.slice(0, DMI_FIRST) : L).map(row).join("")}${cut ? `<button type="button" class="btn dmmore" data-dmmore="1">Show all ${L.length} ▾</button>` : ""}`;
 }
 function dmiPanel(x, key){
-  const {m, d, k, sk, crC, crD} = x, kf = m ? d.k : k ? S.weakMul : 1, cm = crD / 100, n = RR.at.hits, lo = RR.min * kf, hi = RR.max * kf, V = v => fmt(clampDmg(v));
-  const mid = (a, b) => fmt(Math.round((clampDmg(a) + clampDmg(b)) / 2)), av = (clampDmg(lo) + clampDmg(hi)) / 2 * (1 + crC / 100 * (cm - 1));
-  const tr = (l, s, a, b, c) => `<tr><th scope="row">${l}${s ? `<small>${s}</small>` : ""}</th><td class="low">${a}</td><td>${b}</td><td class="high">${c}</td></tr>`, many = v => fmt(clampDmg(v) * n);
-  const nums = `<div class="dmbox"><h4>Your damage${m ? ` on ${esc(m.name)}` : k ? ` on monsters weak to ${k}` : " before defense"}</h4><table class="dmtab"><thead><tr><th></th><th>Lowest</th><th>Average</th><th>Highest</th></tr></thead><tbody>
-      ${tr("Normal hit", "", V(lo), mid(lo, hi), V(hi))}${crC > 0 && crD > 100 ? tr("Critical hit", `${crC}% of your hits`, V(lo * cm), mid(lo * cm, hi * cm), V(hi * cm)) : ""}${n > 1 ? tr("Whole attack", `${n} hits, no crits`, many(lo), fmt(Math.round((clampDmg(lo) + clampDmg(hi)) / 2 * n)), many(hi)) : ""}
-    </tbody></table><p>Average with crits counted: <b>${fmt(Math.round(av))}</b> per hit${n > 1 ? `, <b>${fmt(Math.round(av * n))}</b> per attack` : ""}</p></div>`;
-  const row = (l, v, s) => `<div><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`, pc = v => `${v > 1 ? "+" : "−"}${Math.abs(Math.round((v - 1) * 100))}%`;
-  let side;
-  if (m){ const ko = dmiKo(x, m), od = m.hit > 0.005 ? killOdds(d) : null, P = []; if (od){ let c = 0; for (let i = 1; i <= 99 && P.length < 4; i++){ c += od(i); if (c >= 0.01) P.push([i, c]); if (c > 0.995) break; } }
-    side = `<div class="dmbox"><h4><span class="mppic">${mobPic(m)}</span><span>${esc(m.name)}<small>Lv ${m.level}${m.isBoss ? " · boss" : ""}</small></span><button type="button" class="btn small" data-jump="${esc(m.id)}">View mob</button><button type="button" class="btn small" data-dmobx="1" title="Back to your damage without a monster">✕ Clear</button></h4><div class="dmfacts">
-      ${row("HP", fmt(m.hp))}${row("Hit rate", `${Math.round(m.hit * 100)}%`)}${row(sk.type === "magic" ? "Magic defense" : "Defense", d.def, d.defF < 0.995 ? `${pc(d.defF)} damage` : "")}${row("Level", d.ls < 0.995 ? pc(d.ls) : "no effect", d.ls < 0.995 ? "it is above your level" : "")}${row("Element", d.em === 0 ? "immune" : d.em === 1 ? "no effect" : pc(d.em))}${row("Hits to kill", ko ? fmt(ko) : "—")}</div>
-      ${P.length ? `<p class="dmodds">Dead within ${P.map(([i, c]) => `<span>${i} hit${i === 1 ? "" : "s"} <b>${c > 0.995 ? 100 : Math.min(99, Math.round(c * 100))}%</b></span>`).join("")}</p>` : m.hit > 0.005 ? "" : "<p>You can't hit it yet. The damage is what a hit would do.</p>"}</div>`; }
-  else side = `<div class="dmbox"><h4>${skIcon(S.skill)}<span>${esc(sk.name)}<small>Lv ${RR.at.lv}</small></span></h4><div class="dmfacts">
-      ${row("Skill damage", `${Math.round(RR.at.S * 100)}%`, n > 1 ? "per hit" : "")}${row("Hits per attack", n)}${row("Crit rate", `${crC}%`)}${row("Crit damage", `${crD}%`)}</div><p>Choose a monster below to see what its defense, level and element do to your damage, and how many hits it takes.</p></div>`;
+  const {m, d, k, sk, crC, crD} = x, kf = m ? d.k : k ? S.weakMul : 1, cm = crD / 100, n = RR.at.hits, lo = RR.min * kf, hi = RR.max * kf;
+  const pc = v => `${v > 1 ? "+" : "−"}${Math.abs(Math.round((v - 1) * 100))}%`, fact = (l, v, s) => `<div><dt>${l}</dt><dd>${v}${s ? ` <small>${s}</small>` : ""}</dd></div>`;
+  const nums = (l, f, h) => { const a = clampDmg(lo * f) * h, b = clampDmg(hi * f) * h; return `<tr><th scope="row">${l}</th><td class="low">${fmt(a)}</td><td>${fmt(Math.round((a + b) / 2))}</td><td class="high">${fmt(b)}</td></tr>`; };
+  let facts;
+  if (m){ const ko = dmiKo(x, m); let less = "";
+    if (ko > 1){ const od = killOdds(d); let c = 0; for (let i = 1; i < ko && i <= 99; i++){ c += od(i); if (c >= 0.01) less = `${Math.min(99, Math.round(c * 100))}% chance in ${i}`; } }
+    facts = fact("To kill", ko ? dmiHits(ko) : "you can't hit it yet", less) + (ko ? fact("Hit rate", `${Math.round(m.hit * 100)}%`) : "")
+      + (d.defF < 0.995 ? fact("Its defense", pc(d.defF), "damage") : "") + (d.ls < 0.995 ? fact("Its level is above yours", pc(d.ls), "damage") : "") + (d.em !== 1 ? fact(d.em > 1 ? `Weak to ${sk.el || k}` : d.em ? `Resists ${sk.el || k}` : `Immune to ${sk.el || k}`, d.em ? pc(d.em) : "no", "damage") : ""); }
+  else facts = fact("Skill damage", `${Math.round(RR.at.S * 100)}%`, n > 1 ? `per hit, ${n} hits` : "") + (crC > 0 && crD > 100 ? fact("Crits", `${crC}%`, `of your hits, for ${crD}% damage`) : "");
   window.__dmiMobs = () => dmiMobs(x);
-  return `<div class="tthead dmhead"><button class="ttfold" data-ttfold="${key}" title="Hide this">▴</button><b data-ttfold="${key}" style="cursor:pointer">💥 Damage per hit</b>${x.elB}</div><div class="dminfo"><div class="dmtop">${nums}${side}</div>
-    <div class="dmbar"><b>Choose a monster</b><input type="search" id="dmSearch" class="txt" placeholder="Search monster…" aria-label="Search monster" autocomplete="off" value="${esc(DMI.q)}"><span class="dmchips">${dmiFilters(x).map(([v, l]) => `<button type="button" data-dmf="${v}" aria-pressed="${!DMI.q && DMI.f === v}" class="${!DMI.q && DMI.f === v ? "on" : ""}">${l}</button>`).join("")}</span></div><div id="dmMobs">${dmiMobs(x)}</div></div>`;
+  const one = DMI.v === "one", pick = (id, L, cur, lbl) => `<select id="${id}" class="sel" aria-label="${lbl}">${L.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("")}</select>`, lv = (k, l) => `<input type="number" class="txt" data-dmlv="${k}" min="1" max="200" inputmode="numeric" placeholder="${l}" aria-label="Level ${l}" value="${esc(DMI[k])}">`;
+  const list = `<section class="dmpick"><div class="dmbar"><input type="search" id="dmSearch" class="txt" placeholder="Search monster…" aria-label="Search monster" autocomplete="off" value="${esc(DMI.q)}">${pick("dmSort", DMI_SORT, DMI.s, "Order")}${pick("dmFilter", dmiFilters(x), DMI.f, "Which monsters")}<span class="dmlv">Level ${lv("lo", "from")} – ${lv("hi", "to")}</span></div><div id="dmMobs">${dmiMobs(x)}</div></section>`;
+  const head = `<div class="tthead dmhead"><button class="ttfold" data-ttfold="${key}" title="Hide this">▴</button><b data-ttfold="${key}" style="cursor:pointer">💥 Damage per hit</b></div><div class="dminfo"><div class="dmtabs" role="tablist">${[["all", "All monsters"], ["one", "One monster"]].map(([v, l]) => `<button type="button" role="tab" data-dmv="${v}" aria-selected="${v === DMI.v}" class="${v === DMI.v ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  if (!one) return `${head}<div class="dmall">${list}</div></div>`;
+  return `${head}<div class="dmone${m ? " has" : ""}">${list}
+    <section class="dmres"><div class="dmhd">${m ? `<span class="mppic">${mobPic(m)}</span>` : skIcon(S.skill)}<h4>${esc(m ? m.name : sk.name)}<small>${m ? `Lv ${m.level} · ${esc(sk.name)}` : `Lv ${RR.at.lv} · ${k ? `on monsters weak to ${k}, ` : ""}before a monster's defense`}</small></h4>${m ? `<button type="button" class="btn small" data-dmobx="1" title="Back to your damage without a monster">✕ Clear</button>` : ""}</div>
+      <table class="dmtab"><thead><tr><th></th><th>Lowest</th><th>Average</th><th>Highest</th></tr></thead><tbody>${nums("Hit", 1, 1)}${crC > 0 && crD > 100 ? nums("Crit", cm, 1) : ""}${n > 1 ? nums(`All ${n} hits`, 1, n) : ""}</tbody></table>
+      <dl class="dmfacts">${facts}</dl>${m ? `<button type="button" class="dmview" data-jump="${esc(m.id)}">More about ${esc(m.name)} ›</button>` : `<p>Choose a monster to see your damage on it and how many hits it takes.</p>`}</section></div></div>`;
 }
-{ const list = () => { const b = $("dmMobs"); if (b && window.__dmiMobs) b.innerHTML = window.__dmiMobs(); document.querySelectorAll("[data-dmf]").forEach(c => { const on = !DMI.q && c.dataset.dmf === DMI.f; c.classList.toggle("on", on); c.setAttribute("aria-pressed", on); }); };
-  document.addEventListener("input", ev => { if (ev.target.id !== "dmSearch") return; DMI.q = ev.target.value; DMI.more = false; list(); });
+{ const list = () => { DMI.more = false; const b = $("dmMobs"); if (b && window.__dmiMobs){ b.innerHTML = window.__dmiMobs(); b.scrollTop = DMI.st = 0; } };
+  const draw = () => { renderAll(); const b = $("dmMobs"); if (b) b.scrollTop = DMI.st; };
+  document.addEventListener("scroll", ev => { if (ev.target.id === "dmMobs" && ev.target.isConnected) DMI.st = ev.target.scrollTop; }, true);
+  document.addEventListener("input", ev => { const t = ev.target; if (t.id === "dmSearch") DMI.q = t.value; else if (t.dataset && t.dataset.dmlv) DMI[t.dataset.dmlv] = t.value; else return; list(); });
+  document.addEventListener("change", ev => { const t = ev.target; if (t.id === "dmFilter") DMI.f = t.value; else if (t.id === "dmSort") DMI.s = t.value; else return; list(); });
   document.addEventListener("keydown", ev => { if (ev.target.id === "dmSearch" && ev.key === "Enter"){ ev.preventDefault(); const f = document.querySelector("#dmMobs [data-dmpick]"); if (f && DMI.q.trim()) f.click(); } });
-  document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-dmf],[data-dmmore],[data-dmpick]"); if (!b) return; ev.stopPropagation();
-    if (b.dataset.dmpick){ const T = S.dmgT = {...(S.dmgT || {})}, id = b.dataset.dmpick, y = b.getBoundingClientRect().top; if (T.mob === id) delete T.mob; else T.mob = id; renderAll();
-      const e = document.querySelector(`#dmMobs [data-dmpick="${CSS.escape(id)}"]`); if (e){ scrollBy({top:e.getBoundingClientRect().top - y, behavior:"instant"}); e.focus({preventScroll:true}); } return; }   // the card you clicked stays under your finger
-    if (b.dataset.dmf){ DMI.f = b.dataset.dmf; DMI.q = ""; DMI.more = false; if ($("dmSearch")) $("dmSearch").value = ""; } else DMI.more = true; list(); }, true); }
+  document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-dmmore],[data-dmpick],[data-dmv]"); if (!b) return; ev.stopPropagation();
+    if (b.dataset.dmmore){ const y = scrollY; DMI.more = true; $("dmMobs").innerHTML = window.__dmiMobs(); scrollTo({top:y, behavior:"instant"}); return; }
+    if (b.dataset.dmv) DMI.v = b.dataset.dmv; else { const id = b.dataset.dmpick, T = S.dmgT = {...(S.dmgT || {})}; if (DMI.v === "one" && T.mob === id) delete T.mob; else T.mob = id; DMI.v = "one"; }
+    const st = DMI.st; draw(); DMI.st = st; const p = document.querySelector(".dminfo"), h = document.querySelector("body > header"), top = (h ? Math.max(0, h.getBoundingClientRect().bottom) : 0) + 10;
+    if (p && p.getBoundingClientRect().top < top) scrollBy({top:p.getBoundingClientRect().top - top, behavior:"instant"}); }, true); }   // chosen far down the list: the result comes into view
