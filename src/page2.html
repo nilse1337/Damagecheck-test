@@ -463,9 +463,14 @@ html body .tthead .kddm button{display:flex;align-items:center;gap:14px;justify-
 .kddm small{font-size:11.5px;font-weight:600;opacity:.75}.kddm button:not(.on):hover{background:color-mix(in srgb,var(--line2) 45%,transparent)}
 #topTrain:has(.kdd.open){overflow:visible!important;z-index:6}.ttoptbtn[aria-expanded=true] .fsum{display:none}
 /* the filter groups: a frame around each name with its options; in Priority every option stands on its own, EXP with its Hit / Hour / Mob box attached */
-html body #topTrain .tthead .kmgrp{display:inline-flex;align-items:center;gap:6px;padding:4px 5px 4px 10px;border:1px solid var(--line2);border-radius:12px;background:color-mix(in srgb,var(--line2) 16%,transparent)}
+html body #topTrain .tthead .kmgrp{display:inline-flex;align-items:center;gap:6px;padding:4px 5px 4px 10px;border:1px solid var(--line2);border-radius:12px;background:color-mix(in srgb,var(--bg) 72%,transparent)}
 html body #topTrain .tthead .kmgrp .seg.seg{border:0;padding:0;gap:4px;background:none}
 html body #topTrain .tthead .kmgrp .seg > button,html body #topTrain .tthead .kmgrp .kxp,html body #topTrain .tthead .kmgrp .seg > .kdd > .kddb{border:1px solid var(--line2)!important;border-radius:8px}
+/* the options look like buttons: raised and lighter than the sunken frame they stand in; the picked one keeps the accent colour of the style */
+html body #topTrain .tthead .kmgrp{--kb:color-mix(in srgb,var(--panel2) 78%,var(--text))}html body.light:not(.st7):not(.st8):not(.st9) #topTrain .tthead .kmgrp,html body.day #topTrain .tthead .kmgrp{--kb:color-mix(in srgb,var(--panel) 45%,#fff)}html body.st9.light #topTrain .tthead .kmgrp{--kb:color-mix(in srgb,var(--panel2) 82%,#fff)}
+html body #topTrain .tthead .kmgrp .seg > button,html body #topTrain .tthead .kmgrp .kxp,html body #topTrain .tthead .kmgrp .seg > .kdd > .kddb{border-color:color-mix(in srgb,var(--kb) 72%,var(--text))!important;box-shadow:0 2px 0 rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.14)}
+html body #topTrain .tthead .kmgrp .seg > button:not(.on),html body #topTrain .tthead .kmgrp .kxp > button:not(.on),html body #topTrain .tthead .kmgrp .kddb:not(.on){background:var(--kb)!important;color:var(--text)!important}
+html body #topTrain .tthead .kmgrp .seg > button:not(.on):hover,html body #topTrain .tthead .kmgrp .kxp > button:not(.on):hover,html body #topTrain .tthead .kmgrp .kddb:not(.on):hover{background:color-mix(in srgb,var(--kb) 86%,var(--text))!important}
 .kxp{display:inline-flex;align-items:stretch}html body #topTrain .tthead .kmgrp .kxp.on{border-color:var(--accent)!important}
 html body #topTrain .tthead .kxp > button{border-radius:7px 0 0 7px}html body #topTrain .tthead .kxp .kddb{border-left:1px solid var(--line2);border-radius:0 7px 7px 0}html body #topTrain .tthead .kxp.on .kddb{border-left-color:var(--accent)}
 .kxi{display:inline-block;flex:none;width:16px;height:16px;margin:-3px 0 -3px 4px;vertical-align:middle}
