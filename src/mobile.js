@@ -65,7 +65,7 @@
     const h = document.querySelector("body > header, header"), n = h && h.querySelector(".nav"); if (!h || !n) return;
     document.documentElement.style.setProperty("--hdrHide", isM() ? Math.max(0, n.offsetTop - 6) + "px" : "0px");
     document.documentElement.style.setProperty("--navH", isM() ? (n.offsetHeight + 12) + "px" : "0px");
-    const f = document.querySelector("body > .sitefoot"); if (f) document.documentElement.style.setProperty("--footH", f.offsetHeight + "px");
+    const hu = document.getElementById("hud"), f = document.querySelector("body > .sitefoot"), fh = hu && hu.offsetHeight ? hu.offsetHeight : f ? f.offsetHeight : 0; if (fh) document.documentElement.style.setProperty("--footH", fh + "px");
   }
 
   /* an opened top-5 list (and other fold-outs) scrolls into view below the sticky tabs */
