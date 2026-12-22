@@ -2727,9 +2727,9 @@ document.addEventListener("click", ev => {
     if (def.k !== "mob"){ tileSet({...def}); return; }
     TPICK.mob = true; $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => $("mpSearch").focus(), 30); return; }   // the monster comes from the normal monster window
   if (q("[data-pickmob]")) TPICK = null;
-  if ((b = q("[data-dcrit],[data-delem],[data-dmob],[data-dmobx]"))){ ev.stopPropagation(); if (b.getAttribute("aria-disabled")) return; const T = S.dmgT = {...(S.dmgT || {})};   // the Damage per hit tile
+  if ((b = q("[data-dcrit],[data-delem],[data-dmob],[data-dmobx],[data-dmskk]"))){ ev.stopPropagation(); if (b.getAttribute("aria-disabled")) return; const T = S.dmgT = {...(S.dmgT || {})};   // the Damage per hit tile
     if (b.dataset.dmob){ TPICK = {dmg:true}; $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => { $("mpSearch").focus(); const on = $("mpList").querySelector(".on"); if (on) on.scrollIntoView({block:"center"}); }, 30); return; }
-    if (b.dataset.dcrit) T.cr = b.dataset.dcrit === "1"; else if (b.dataset.delem) T.el = elemVal(b.dataset.delem); else delete T.mob;
+    if (b.dataset.dcrit) T.cr = b.dataset.dcrit === "1"; else if (b.dataset.delem) T.el = elemVal(b.dataset.delem); else if (b.dataset.dmskk){ dmSkClose(); if (b.dataset.dmskk === S.skill) delete T.sk; else T.sk = b.dataset.dmskk; } else delete T.mob;
     renderAll(); return; }
   if ((b = q("[data-mppick]")) && TPICK && TPICK.dmg){ ev.stopPropagation(); TPICK = null; $("mobPick").classList.remove("open"); S.dmgT = {...(S.dmgT || {}), mob:b.dataset.mppick}; renderAll(); return; }
   if ((b = q("[data-mppick]")) && TPICK && TPICK.mob){ ev.stopPropagation(); $("mobPick").classList.remove("open"); tileSet({k:"mob", mob:b.dataset.mppick}); return; }
@@ -2814,12 +2814,14 @@ function renderSummary(){
   // x is on / off for skills with an element; a White Knight's element comes from the charge on the weapon: x = that element, or false
   const EXI = {fire:"🔥", ice:"❄", lightning:"⚡", holy:"✨", poison:"☠"}, CHARGES = ["fire", "ice", "lightning"], charger = S.char.job === "whiteknight";
   const elSkills = skillsForJob().filter(k => k.el), hasEl = charger || elSkills.length > 0;   // characters without elemental attacks don't get the box
-  const opts = (c, x) => ({c:c !== false, x:charger ? (CHARGES.includes(x) ? x : false) : x === true && !!sk.el});
+  const opts = (c, x, k = sk) => ({c:c !== false, x:charger ? (CHARGES.includes(x) ? x : false) : x === true && !!k.el});
   const wOpts = c => ({c:c !== false, x:charger ? sk.el || false : !!sk.el});   // the "Weak to …" lists: every monster there is weak to it, so always on
-  const elK = o => charger ? o.x || null : o.x ? sk.el : null, elOk = (e, o) => { const k = elK(o); return !k || e.el[k] === 1; };
+  const elK = (o, k = sk) => charger ? o.x || null : o.x ? k.el : null, elOk = (e, o) => { const k = elK(o); return !k || e.el[k] === 1; };
   let km = S.koMode || "low", cr = opts(S.crit, S.elem);
   // the monster's damage numbers with those switches
-  const VAR = new Map(), dOf = (e, o) => { const d = e.dmg; if (!o) return d;
+  const noCrit = o => o && o.c ? Object.assign({}, o, {c:false}) : o;   // + Crit only counts for Highest (Niels: that is how the game shows it), so Lowest and Average leave crits out
+  const calc = (RR, own) => {   // RR = the damage range of an attack, own(e) = its plain numbers on a monster
+  const VAR = new Map(), dOf = (e, o) => { const d = own(e); if (!o) return d;
     const em = charger ? (o.x ? elMult({el:o.x}, e) : 1) : d.em, c = o.c ? d.c : 0; if (em === d.em && c === d.c) return d;
     const key = e.id + "|" + c + "|" + em; let n = VAR.get(key); if (n) return n;
     const k = d.defF * em * d.ls, cm = c ? d.cm : 1, lo = clampDmg(RR.min * k), hi = clampDmg(RR.max * k), critHi = clampDmg(RR.max * k * cm), avgHit = (lo + hi) / 2 * (1 + c * (cm - 1)), perCast = avgHit * d.lines * d.hitP;
@@ -2827,7 +2829,6 @@ function renderSummary(){
   // hits to kill from the kill odds: the lowest count you really reach (2%+). 85%+ chance at that count → the tool counts on it;
   // less sure → both numbers it doubts between are shown (e.g. 2 (91%) – 3 (9%) → "2"; 2 (60%) – 3 (40%) → "2–3")
   const KOC = new Map();
-  const noCrit = o => o && o.c ? Object.assign({}, o, {c:false}) : o;   // + Crit only counts for Highest (Niels: that is how the game shows it), so Lowest and Average leave crits out
   const koInfo = (e, o) => { const d = dOf(e, noCrit(o)), key = e.id + "|" + d.c + "|" + d.em; if (KOC.has(key)) return KOC.get(key); let r = {n:d.ko, txt:Number.isFinite(d.ko) ? String(d.ko) : '∞', tip:''};
     if (Number.isFinite(d.ko) && d.ko <= 40){ let od = null; try { od = killOdds(d); } catch(x){}
       if (od){ let b = 1; while (b < 60 && od(b) < 0.02) b++; const n = d.ko, p = od(b), pc = v => Math.round(v * 100) + '%';
@@ -2835,6 +2836,8 @@ function renderSummary(){
         r = b < n && p >= 0.2 ? {n, txt:`${b} to ${n} <small class="kopct">(${pc(p)})</small>`, plain:`${b} to ${n}`, pct:pc(p), two:true, lowN:b, tip:`${b} hit${b > 1 ? 's' : ''} (${pc(p)}) – ${n} (${pc(od(n))}); counted as ${n}`}
           : {n, txt:String(n), tip:`${n} hit${n > 1 ? 's' : ''}: ${pc(od(n))}${b < n ? ` (${b}: ${pc(p)})` : ''}`}; } }
     KOC.set(key, r); return r; };
+  return {dOf, koInfo}; };
+  const {dOf, koInfo} = calc(RR, e => e.dmg);
   const koCell = (e) => koInfo(e, cr);
   const koTop = (e, o) => { const d = dOf(e, o), h = d.c > 0 ? d.critHi : d.hi; return h > 0 ? Math.ceil(e.hp / (h * RR.at.hits)) : Infinity; };
   const koN = (e, md, o) => md === "low" ? koInfo(e, o).n : md === "high" ? koTop(e, o) : dOf(e, noCrit(o)).koAvg;   // hits to kill for a pick under Damage range
@@ -2916,7 +2919,7 @@ function renderSummary(){
   const GOALI = {mesos:'<i class="kxi meso" aria-hidden="true"></i>', exph:'<i class="crit" aria-hidden="true"></i>', exp:'<i class="kxi mob" aria-hidden="true"></i>',
     exphr:'<svg class="kxi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="#fff" stroke="#c98a1b" stroke-width="1.8"/><g fill="none" stroke="#2a1a00" stroke-width="1.6" stroke-linecap="round"><path class="hh hm" d="M8 8V4.2"/><path class="hh" d="M8 8l2.6 1.7"/></g></svg>'};
   // the tile's little CV of its monster: what its map pays per hour, and its HP (which map: on mouseover of the EXP / hr, and in the list)
-  const cvRow = (l, v, tip, c = "mn") => `<span class="cvr ${c}"${tip ? ` title="${esc(tip)}"` : ""}><small>${l}</small><b${c === "mn" ? ' class="dval"' : ""}>${v}</b></span>`;
+  const cvRow = (l, v, tip, c = "mn") => `<span class="cvr ${c}"${tip ? ` title="${esc(tip)}"` : ""}><small>${l}</small><b${c === "mn" ? ` class="dval" style="--n:${String(v).length}"` : ""}>${v}</b></span>`;
   const tileLv = m => { const W = monsterWeak(m); return cvRow("Level", `${m.isUndead ? '<span class="cvwk" style="--ec:#a78bfa" title="Undead: Heal damages it">undead</span>' : ""}<span>${m.level}</span>`, "", "lv")
     + cvRow("Weak to", W.length ? W.map(([k]) => `<span class="cvwk" style="--ec:${WKC[k]}" title="Takes extra damage from ${k}">${k}</span>`).join("") : '<i class="cvno">nothing</i>', "", "wk"); };
   // the one number a training tile is about
@@ -2929,7 +2932,7 @@ function renderSummary(){
   // the element of the monster on the tile (what it resists): colours the tile. No element: silver, so red always means fire
   const TILE_EL = {fire:"#ef3b3b", ice:"#38bdf8", lightning:"#e0ac0c", holy:"#c9b98a", poison:"#74b01c", none:"#8c9bb8"};
   const tileEl = m => { if (!m) return ""; const k = (monsterElements(m)[0] || ["none"])[0]; return ` data-el="${k}" style="--elc:${TILE_EL[k]}"`; };
-  const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp, skp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}${skp ? ' has-skip' : ''}" ${attrs}${tileEl(pic)}><div class="th"><span class="ti">${TICO[ico] || ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}${skp ? mobDie(pic) : ''}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}${sp || ''}${skp || ''}</div>`;
+  const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp, skp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}${skp ? ' has-skip' : ''}" ${attrs}${tileEl(pic)}><i class="tgrip" aria-hidden="true"></i><div class="th"><span class="ti">${TICO[ico] || ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}${skp ? mobDie(pic) : ''}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}${sp || ''}${skp || ''}</div>`;
   const vpic = m => m ? `<span class="tvpic">${mobPic(m)}</span>` : '';
   const vname = (m, cls) => `<span class="tvname ${cls || ''}">${m ? esc(m.name) : '—'}</span>`;
   // tile 1: one bar per monster (sorted by level): how sure you are to hit each one
@@ -2985,7 +2988,7 @@ function renderSummary(){
           const sub = nb ? `${tileLv(nb)}${cvRow("Damage", `${fmt(Math.round(d.lo))}–${fmt(Math.round(d.hi))}`)}` : nbHid.length ? "You skipped every monster you can hit" : "No monster you can hit yet";
           return tile(`neutral`, (nb ? `data-jump="${nb.id}"` : '') + at, "⚪", "Highest you can hit", nb ? vname(nb) : nbHid.length ? `<span class="near">No next goal</span>` : '—', sub, '', ex, nb || null, split(nb), skipBtn(nb, nbL[1], key, nbHid)); };
   const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, `You now always hit ${hit100.length === all.length ? `all <b>${all.length}</b>` : `<b>${hit100.length}</b> of the <b>${all.length}</b>`} monsters in MapleStory Classic World.`, `<button class="tmore tgo">Show them ▸</button>`, hitChart + ex);
-  const tctl = t => `<div class="tctl"><button type="button" data-tilechange="${t.id}" title="Show something else on this tile">⇄ Change</button><button type="button" data-tiledel="${t.id}" title="Remove this tile">✕ Remove</button></div>`;
+  const tctl = t => `<div class="tctl"><button type="button" data-tilechange="${t.id}" title="Show something else on this tile" aria-label="Change this tile">⇄<span> Change</span></button><button type="button" data-tiledel="${t.id}" title="Remove this tile" aria-label="Remove this tile">✕</button></div>`;
   const noMob = (el, n) => `No monster${el ? ` weak to ${el}` : ""}${n ? ` you kill in ${n}${n >= 3 ? "+" : ""} hit${n > 1 ? "s" : ""}` : " you can hit yet"}`;
   const STD = {   // the four standard tiles
     dmg: () => dmgTile({id:"dmg"}, ' data-tid="dmg"'),
@@ -3006,7 +3009,13 @@ function renderSummary(){
   const vis = L => L.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name)));
   /* Damage per hit: before the monster's defense, or on the monster you selected (its defense, level and element counted) */
   let DMX = null;   // what the info under the tile needs (dmginfo.js)
-  const dmgTile = (t, at) => { const T = S.dmgT || {}, m = T.mob ? BYID.get(T.mob) : null, o = opts(T.cr === true, T.el), k = elK(o), d = m && dOf(m, o), noCr = !crC || crD <= 100, c = o.c && !noCr;
+  // the attack picked on the tile itself (S.dmgT.sk) only counts there, at its highest level; without a pick it is the attack at the top
+  const dmgSkill = () => { const k = (S.dmgT || {}).sk; if (!k || k === S.skill || !skillsForJob().some(x => x.k === k)) return {key:S.skill, RR, sk, dOf, koInfo, dmgOf, dmgCr};
+    const o = [S.skill, S.skillLv]; let R; S.skill = k; S.skillLv = skillByKey(k).max; try { R = rawRange(); } finally { [S.skill, S.skillLv] = o; }
+    const C = new Map(), own = e => { let d = C.get(e.id); if (!d) C.set(e.id, d = damageVs(e, R, e.hit)); return d; }, of = {low:clampDmg(R.min), avg:clampDmg((R.min + R.max) / 2), high:clampDmg(R.max)};
+    return {key:k, RR:R, sk:R.sk, ...calc(R, own), dmgOf:of, dmgCr:{low:of.low, avg:of.avg, high:clampDmg(R.max * (crC ? crD / 100 : 1))}}; };
+  const dmgTile = (t, at) => { const {key:skk, RR, sk, dOf, koInfo, dmgOf, dmgCr} = dmgSkill();
+    const T = S.dmgT || {}, m = T.mob ? BYID.get(T.mob) : null, o = opts(T.cr === true, T.el, sk), k = elK(o, sk), d = m && dOf(m, o), noCr = !crC || crD <= 100, c = o.c && !noCr;
     const row = d ? {low:d.lo, avg:Math.round((d.lo + d.hi) / 2), high:c ? d.critHi : d.hi} : null, N = x => x[0].toUpperCase() + x.slice(1);
     const sw = (a, on, dis, tip, h, lbl) => `<button type="button" ${a} class="${on ? "on" : ""}" role="switch" aria-checked="${on}" ${dis ? 'aria-disabled="true"' : ""} ${lbl ? `aria-label="${lbl}"` : ""} data-tip="${esc(tip)}">${h}</button>`;
     const crB = noCr ? "" : `<div class="seg kmode kmcr">${sw(`data-dcrit="${c ? 0 : 1}"`, c, false, `<b>+ Crit: ${c ? "on" : "off"}</b><br>You crit on <b>${crC}%</b> of your hits, for <b>${crD}%</b> damage. With + Crit on, Highest shows your highest crit. Lowest and Average stay the same.`, '+ Crit<i class="crit" aria-hidden="true"></i>')}</div>`;
@@ -3018,8 +3027,8 @@ function renderSummary(){
     const elName = charger ? o.x : sk.el, ko = d && koInfo(m, o), kn = ko && Number.isFinite(d.ko) ? fmt(ko.n) : "∞";
     const info = !m ? [`<b>${esc(sk.name)}</b> Lv ${RR.at.lv}`, RR.at.hits > 1 ? `${RR.at.hits} hits per attack` : "", k ? `on monsters weak to ${k}` : "", "before defense"] : m.hit > 0.005 ? [`<b>${Math.round(m.hit * 100)}%</b> hit`, `<b>${kn}</b> ${kn === "1" ? "hit" : "hits"} to kill`, on1 !== 1 && elName ? `${elName} <b>${on1 ? elPc(on1) : "immune"}</b>` : ""] : ["You can't hit it yet"];
     const D = c ? dmgCr : dmgOf, num = (q, l) => { const v = fmt(row ? row[q] : k ? clampDmg(D[q] * S.weakMul) : D[q]); return `<div class="dx ${q}" style="--n:${v.length}"><small>${l}</small><b class="dval">${v}</b></div>`; };
-    const key = t.id === "dmg" ? "dmg" : "x" + t.id, op = S.topList === key; DMX = {m, d, k, o, sk, crC, crD, all, koOf:e => koInfo(e, o), dOf};
-    return tile(`t-hit t-own ${op ? "open" : ""}`, `${at} data-el="none" style="--elc:#e11d2e"`, "💥", "Damage per hit", "", "", "", `<div class="dctl dmgx"><div class="dcard"><div class="dtop"><span class="dmpic${m ? "" : " sk"}">${m ? mobPic(m) : skIcon(S.skill)}</span><div class="dhero">${num("avg", "Average hit")}<p>${info.filter(Boolean).map((x, i, A) => `<span>${x}${i < A.length - 1 ? " ·" : ""}</span>`).join(" ")}</p></div></div>
+    const key = t.id === "dmg" ? "dmg" : "x" + t.id, op = S.topList === key; DMX = {rr:RR, skk, m, d, k, o, sk, crC, crD, all, koOf:e => koInfo(e, o), dOf};
+    return tile(`t-hit t-own ${op ? "open" : ""}`, `${at} data-el="none" style="--elc:#e11d2e"`, "💥", "Damage per hit", "", "", "", `<div class="dctl dmgx"><div class="dcard"><div class="dtop"><span class="dmpic${m ? "" : " sk"}">${m ? mobPic(m) : ""}<button type="button" class="dmsk" data-dmsk="1" aria-haspopup="listbox" title="${esc(sk.name)}: pick another attack" aria-label="${esc(sk.name)}: pick another attack">${skIcon(skk)}<i aria-hidden="true">▾</i></button></span><div class="dhero">${num("avg", "Average hit")}<p>${info.filter(Boolean).map((x, i, A) => `<span>${x}${i < A.length - 1 ? " ·" : ""}</span>`).join(" ")}</p></div></div>
       <div class="dlh">${num("low", "Lowest")}${num("high", "Highest")}</div></div>
       <div class="dsw">${m ? `<span class="dmob on"><button type="button" data-dmob="1" title="Select another monster">🎯 <b>${esc(m.name)}</b></button><button type="button" class="dmobx" data-dmobx="1" title="Back to your damage without a monster" aria-label="Clear the monster">✕</button></span>` : `<button type="button" class="dmob" data-dmob="1">🎯 <b>Select mob</b></button>`}${crB}${elB}</div></div>${tctl(t)}`, null, `<div class="tsplit dmsp"><span class="tst ${op ? "isopen" : ""}" data-ttfold="${key}">${UNF}<em>${op ? "Show less info" : "Show more info"}</em>${UNFD}</span></div>`); };
   const hitLine = m => cvRow("Hit rate", `${Math.round(m.hit * 100)}%`) + cvRow("Hits to kill", Number.isFinite(m.dmg.ko) ? fmt(koInfo(m).n) : "∞");
@@ -5707,16 +5716,16 @@ html body #summary.ttsrc .tile.open{opacity:1;outline:none;overflow:visible;tran
 /* a monster tile: big picture, name, level + weaknesses and the one number it is about; they fill the whole tile */
 /* the same places on every tile: the name on one line over the whole width, under it the picture and next to it one row per value (fitGlance makes a long name smaller) */
 #summary .cvwk{display:inline-block;padding:0 7px;border-radius:99px;font-size:12.5px;font-weight:800;white-space:nowrap;line-height:1.5;background:color-mix(in srgb,var(--ec) 30%,rgba(0,0,0,.55));color:color-mix(in srgb,var(--ec) 45%,#fff);border:1px solid color-mix(in srgb,var(--ec) 60%,transparent)}
-/* a monster tile has no box for its facts: under the name one line with its level and weaknesses, the monster fills the rest, and the one number the tile is about stands big in the bottom right corner */
-html body #summary .tile.tile .tbody{display:grid;grid-template:34px 26px minmax(118px,1fr)/minmax(0,1fr);gap:4px 0!important;align-items:stretch;flex:1 1 auto;padding:8px 0 2px!important}
+/* a monster tile has no box for its facts (design 3, Niels): on the left, under the name, the big number the tile is about, then level and weaknesses; on the right the monster */
+html body #summary .tile.tile .tbody{display:grid;grid-template:34px minmax(150px,1fr)/minmax(0,1fr);gap:4px 0!important;align-items:stretch;flex:1 1 auto;padding:8px 0 2px!important}
 html body #summary .tile.tile .tbtxt{display:contents}html body #summary .tile.tile .tbtxt .v{grid-area:1/1;height:34px;margin:0}html body #summary .tile.tile .tbody .tvname{white-space:nowrap}
-html body #summary .tile.tile .tbpic{grid-area:3/1;align-self:stretch!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0;margin:6px 112px 0 0}html body #summary .tile.tile .tbpic .mobpic{position:absolute;inset:0}
-html body #summary .tile.tile .tbtxt .s{grid-area:2/1/4/2;z-index:1;display:grid;grid-template:26px minmax(0,1fr) auto auto/auto minmax(0,1fr);gap:0 14px;margin:0;color:#fff;pointer-events:none}body.day #summary .tile .tbtxt .s{color:inherit!important}
-#summary .cvr{pointer-events:auto;white-space:nowrap}#summary .cvr small{font-size:13px;font-weight:600;opacity:.85}#summary .cvr b{font-weight:800}
-#summary .cvr.lv,#summary .cvr.wk{display:flex;align-items:center;gap:6px;grid-row:1;justify-self:start}#summary .cvr.lv b,#summary .cvr.wk b{display:flex;align-items:center;gap:5px;font-size:15px}#summary .cvr.lv b{flex-direction:row-reverse;gap:8px}#summary .cvno{font-style:normal;font-weight:600;opacity:.75}
-#summary .cvr.mn{grid-column:1/3;grid-row:4;justify-self:end;display:flex;flex-direction:column;align-items:flex-end;text-align:right}#summary .cvr.mn:nth-last-child(2){grid-row:3;margin-bottom:6px}#summary .cvr.mn b{font-size:38px;line-height:1}body.day #summary .cvr.mn b{color:inherit;text-shadow:none}
-@media (min-width:1001px){#summary:has(.tsplit:not(.one)) .tile.has-split:has(.tsplit.one) .tbtxt .s{padding-bottom:32px}}   /* the numbers stand on one line on every tile */
-#summary .tile{container:tile/inline-size}@container tile (max-width:310px){html body #summary .tile.tile .tbody{grid-template-rows:34px 50px minmax(112px,1fr)}html body #summary .tile.tile .tbtxt .s{grid-template-rows:25px 25px minmax(0,1fr) auto auto}#summary .cvr.wk{grid-area:2/1/3/3}#summary .cvr.mn{grid-row:5}#summary .cvr.mn:nth-last-child(2){grid-row:4}#summary .cvr.mn b{font-size:30px}html body #summary .tile.tile .tbpic{margin-right:84px}}@container tile (max-width:235px){html body #summary .tile.tile .tbpic{margin-right:62px}#summary .cvr small{font-size:12px}#summary .cvr.mn b{font-size:25px}#summary .cvwk{font-size:11px;padding:0 6px}html body #summary .tile.tile .th .lbl{font-size:12.5px!important}html body #summary .tile.tile .th{gap:7px}}
+html body #summary .tile.tile .tbpic{grid-area:2/1;align-self:stretch!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0;margin:4px 0 4px 142px}html body #summary .tile.tile .tbpic .mobpic{position:absolute;inset:0}
+html body #summary .tile.tile .tbtxt .s{grid-area:2/1;z-index:1;display:grid;grid-template-columns:auto auto;align-content:center;justify-content:start;gap:8px 14px;margin:0;color:#fff;pointer-events:none}body.day #summary .tile .tbtxt .s{color:inherit!important}
+#summary .cvr{pointer-events:auto;white-space:nowrap}#summary .cvr small{font-size:13px;line-height:17px;font-weight:600;opacity:.85}#summary .cvr b{font-weight:800}
+#summary .cvr.mn{order:-1;display:flex;flex-direction:column-reverse}#summary .cvr.mn b{display:flex;align-items:flex-end;height:44px;font-size:min(46px,calc(250px/var(--n)));line-height:1}body.day #summary .cvr.mn b{color:inherit;text-shadow:none}#summary .s:has(.mn + .mn) .mn b{font-size:32px}
+#summary .cvr.lv,#summary .cvr.wk{grid-column:1/3;display:flex;gap:6px}#summary .cvr.lv{align-items:center;height:24px}#summary .cvr.wk{flex-direction:column;align-items:flex-start;gap:3px}html body #summary .tile.tile .tbody:has(.mn + .mn) .tbpic{margin-left:176px}#summary .cvr.lv b,#summary .cvr.wk b{display:flex;align-items:center;gap:5px;height:22px;font-size:15px}#summary .cvr.lv b{flex-direction:row-reverse;gap:8px}#summary .cvno{font-style:normal;font-weight:600;opacity:.75}
+#summary .tile.has-split:has(.tsplit.one) .tbtxt .s{padding-bottom:32px}#summary .tile.has-split:has(.tsplit.one) .tbpic{margin-bottom:36px!important}   /* no strip at the bottom: the same lines as the other tiles, and room for Skip */
+#summary .tile{container:tile/inline-size}@container tile (max-width:310px){html body #summary .tile.tile .tbpic{margin-left:104px}html body #summary .tile.tile .tbody:has(.mn + .mn) .tbpic{margin-left:132px}#summary .cvr.mn b{font-size:min(36px,calc(180px/var(--n)))}#summary .s:has(.mn + .mn) .mn b{font-size:24px}#summary .cvr.lv small{font-size:0}#summary .cvr.lv small::before{content:"Lv";font-size:13px}#summary .cvr.lv b{gap:6px}#summary .cvwk{font-size:11px;padding:0 6px}#summary .tbtxt .s{column-gap:9px}}@container tile (max-width:235px){html body #summary .tile.tile .tbpic{margin-left:92px}html body #summary .tile.tile .tbody:has(.mn + .mn) .tbpic{margin-left:112px}#summary .cvr small{font-size:12px}#summary .cvr.mn b{font-size:min(30px,calc(160px/var(--n)))}#summary .s:has(.mn + .mn) .mn b{font-size:21px}html body #summary .tile.tile .th .lbl{font-size:12.5px!important}html body #summary .tile.tile .th{gap:7px}}
 body.day #summary .avgt{color:#8a4b00}
 html body #summary .tile.tile .th{margin-bottom:4px;height:34px}html body #summary .tile.tile .th .lbl{line-height:1.15}
 /* monster page: one line per map (name | how many | average EXP / hr), the best one on top and highlighted */
@@ -5773,11 +5782,18 @@ html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;paddin
 #summary .tile.tadd .tplus{font:300 76px/.9 system-ui,sans-serif;color:color-mix(in srgb,var(--text) 70%,transparent);transition:transform .25s,color .2s}
 #summary .tile.tadd b{font-size:15.5px}#summary .tile.tadd small{font-size:12px;color:var(--muted)}
 #summary .tile.tadd:hover{border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 10%,var(--panel))!important}#summary .tile.tadd:hover .tplus{color:var(--accent);transform:scale(1.12)}
-#summary .tctl{position:absolute;left:50%;top:-13px;transform:translateX(-50%);z-index:6;display:flex;white-space:nowrap;border-radius:99px;overflow:hidden;background:#0f1522;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 4px 12px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .15s}
-#summary .tctl button{border:0;background:none;color:#e8eefc;font:700 11.5px/1 Nunito,system-ui,sans-serif;padding:7px 11px;cursor:pointer}#summary .tctl button + button{border-left:1px solid rgba(255,255,255,.18);color:#fca5a5}#summary .tctl button:hover{background:rgba(255,255,255,.14)}
+#summary .tctl{position:absolute;top:10px;right:10px;z-index:6;display:flex;gap:4px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
+#summary .tctl button{height:28px;min-width:28px;padding:0 9px;border:0;border-radius:8px;background:rgba(6,8,14,.5);color:#fff;font:700 12px/1 Nunito,system-ui,sans-serif;cursor:pointer}#summary .tctl button + button{padding:0;font-size:14px}#summary .tctl button:hover{background:rgba(6,8,14,.8)}#summary .tctl button + button:hover{background:#b91c1c}
+/* six dots: here you pick a tile up to move it */
+#summary .tgrip{position:absolute;left:50%;top:6px;width:19px;height:11px;margin-left:-9.5px;z-index:3;background:radial-gradient(circle,#fff 1.6px,transparent 2px) 0 0/7px 6px;opacity:.5;pointer-events:none;transition:opacity .15s}#summary .tile:hover > .tgrip{opacity:1}#summary .tile:not([data-tid]) > .tgrip{display:none}body.day #summary .tgrip{background-image:radial-gradient(circle,#1a1430 1.6px,transparent 2px)}
+html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
+/* Skip in the bottom right corner, far from the cross */
+#summary .tile .tskipw{top:auto;bottom:4px;right:6px}#summary .tile .tnext{bottom:44px}
+@container tile (max-width:365px){#summary .has-skip .tsplit:not(.one) > .tst,#summary .tsplit:has(+ .tskipw):not(.one) > .tst{justify-content:flex-start;padding-left:14px}}
+@container tile (max-width:310px){#summary .tctl button span,#summary .tskip > span,#summary .tsplit:has(+ .tskipw) .unf-d{display:none}#summary .tile .tskipw .tskip{padding:0 7px}#summary .tctl{right:7px}html body #summary .tile.tile[data-tid] .th{padding-right:58px!important}}
 #summary .tile[data-tid]:hover .tctl{opacity:.2;pointer-events:auto}#summary .tile[data-tid] .tctl:is(.live,:has(:focus-visible)){opacity:1;pointer-events:auto}@media (hover:hover){#summary .tile[data-tid] .tctl:hover{opacity:1}}#summary .tile.skipping .tctl{display:none}
-@media (hover:none){#summary .tctl{opacity:.2;pointer-events:auto}#summary .tctl button{padding:9px 13px}}
-@media (max-width:1000px){#summary .tile[data-tid]{margin-top:16px}#summary .tctl{top:-22px}html body #summary .tile.tadd:is([data-tileadd="l"],.txtra){display:none}}
+@media (hover:none){#summary .tctl{opacity:.2;pointer-events:auto}#summary .tctl button{height:34px;min-width:36px}}
+@media (max-width:1000px){html body #summary .tile.tadd:is([data-tileadd="l"],.txtra){display:none}}
 #summary .tile.tnew{animation:tnew .45s cubic-bezier(.2,.9,.3,1.15)}@keyframes tnew{from{opacity:0;transform:scale(.88)}}
 #summary .tile.t-own .s b{white-space:nowrap}
 .xrows{display:grid;gap:5px;margin-top:auto;padding-top:8px}.xrows > div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;padding:3px 10px;border-radius:9px;background:rgba(0,0,0,.24);font-size:13px}.xrows .dn{margin:0;font-size:20px}.xrows .dn.high .crit{left:-22px}.xrows i.up{color:var(--good);font-style:normal}.xrows i.down{color:var(--bad);font-style:normal}
@@ -5810,7 +5826,12 @@ body.day .xrows > div{background:rgba(255,255,255,.38)}
 .dcard{flex:1 1 auto;display:flex;flex-direction:column;border-radius:11px;background:rgba(0,0,0,.28)}
 .dtop{flex:1 1 auto;display:flex;align-items:center;gap:12px;padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.13)}
 .dhero{flex:1 1 0;min-width:0;container-type:inline-size}.dhero p{margin:3px 0 0;font-size:12.5px;line-height:1.3;color:#ffe3df}.dhero p span{white-space:nowrap}.dhero p b{color:#fff}
-.dmpic{flex:0 0 68px;height:68px;display:grid;place-items:center;border-radius:10px;background:rgba(0,0,0,.24);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.dmpic:not(.sk){background:none;box-shadow:none}#summary .dmpic .mobpic{width:68px;height:68px;background:none;border:0;box-shadow:none;min-height:0;display:grid;place-items:center}.dmpic .mobpic img{max-width:100%;height:68px;max-height:68px;object-fit:contain}.dmpic .skic{width:48px;height:48px;font-size:34px;line-height:48px;text-align:center;image-rendering:pixelated}
+.dmpic{flex:0 0 68px;height:68px;display:grid;place-items:center;border-radius:10px;background:rgba(0,0,0,.24);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.dmpic:not(.sk){background:none;box-shadow:none}#summary .dmpic .mobpic{width:68px;height:68px;background:none;border:0;box-shadow:none;min-height:0;display:grid;place-items:center}.dmpic .mobpic img{max-width:100%;height:68px;max-height:68px;object-fit:contain}.dmpic{position:relative}.dmsk{display:grid;place-items:center;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:none;color:#fff;cursor:pointer}.dmsk:hover,.dmsk:focus-visible{box-shadow:0 0 0 2px #fff}.dmsk i{position:absolute;right:-5px;bottom:-5px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#fff;color:#7f1020;font:900 11px/1 system-ui,sans-serif}
+.dmpic:not(.sk) .dmsk{position:absolute;right:-1px;bottom:-7px;width:32px;height:32px;border-radius:8px;background:rgba(20,6,10,.85)}.dmpic:not(.sk) .dmsk .skic{width:26px!important;height:26px!important;font-size:18px;line-height:26px}.dmpic:not(.sk) .dmsk i{width:14px;height:14px;font-size:9px}.dmsk::after{content:"";position:absolute;inset:-6px}
+#dmSkMenu{position:fixed;z-index:90;display:grid;gap:2px;min-width:210px;max-height:min(420px,calc(100vh - 24px));overflow-y:auto;padding:6px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);box-shadow:0 12px 32px rgba(0,0,0,.5);scrollbar-width:thin;transform-origin:top;animation:dmskin .16s ease-out}@keyframes dmskin{from{opacity:0;transform:scaleY(.85)}}@media (prefers-reduced-motion:reduce){#dmSkMenu{animation:none}}
+#dmSkMenu button{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 12px 4px 6px;border:0;border-radius:8px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}#dmSkMenu button:hover,#dmSkMenu button:focus-visible{background:color-mix(in srgb,var(--text) 9%,transparent)}#dmSkMenu button.on{background:color-mix(in srgb,var(--accent) 24%,transparent)}#dmSkMenu .skic{width:32px;height:32px;flex:none;image-rendering:pixelated}#dmSkMenu small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.dmskl{height:42px;margin:0 0 12px 10px;vertical-align:top;display:inline-flex;align-items:center;gap:8px;padding:2px 12px 2px 7px;border:1px solid var(--line2);border-radius:11px;background:none;color:var(--text);font:inherit;font-weight:700;cursor:pointer}.dmskl:hover{border-color:var(--accent)}.dmskl .skic{width:28px!important;height:28px!important}
+.dmpic .skic{width:48px;height:48px;font-size:34px;line-height:48px;text-align:center;image-rendering:pixelated}
 .dx small{display:block;font-size:12px;font-weight:700;color:#ffe3df;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .dval{display:block;font-size:min(38px,calc(150cqw / var(--n)));font-weight:800;line-height:1;letter-spacing:-.01em;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)}.dhero small{margin-bottom:3px}
 .dlh{display:grid;grid-template-columns:1fr 1fr}.dlh .dx{container-type:inline-size;min-width:0;padding:4px 8px 6px;text-align:center}.dlh .dx + .dx{border-left:1px solid rgba(255,255,255,.13)}.dlh .dval{font-size:min(26px,calc(150cqw / var(--n)))}.dx.low .dval{color:#8fd3ff}.dx.high .dval{color:#ff9fbd}
@@ -5838,7 +5859,7 @@ body.day .xrows > div{background:rgba(255,255,255,.38)}
 .dmsecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 28px}.dmsec{margin-top:16px;min-width:0}.dmsec h5{margin:0;padding-bottom:6px;border-bottom:1px solid var(--line2);font-size:14px;font-weight:700}
 .dmfacts{margin:2px 0 0}.dmfacts > div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px}.dmfacts dt{flex:none;color:var(--muted)}.dmfacts dd{min-width:0;margin:0;text-align:right;font-weight:700}.dmfacts small{font-size:13px;font-weight:500;color:var(--muted)}.dmfacts a{color:inherit;text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:3px}
 .dmwk{display:inline-block;padding:1px 9px;border-radius:99px;background:color-mix(in srgb,var(--ec) 28%,transparent);color:color-mix(in srgb,var(--ec) 45%,var(--text));font-size:12.5px}.dmdrops:not(:has(a)){display:none}.dmdrops > div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.dmdrops a{display:grid;place-items:center;width:40px;height:40px;border-radius:9px;background:color-mix(in srgb,var(--text) 6%,transparent)}.dmdrops a:hover{background:color-mix(in srgb,var(--accent) 24%,transparent)}.dmdrops img{max-width:32px;max-height:32px}
-@media (max-width:900px){.dminfo{padding-inline:2px}.dmtabs{display:flex}.dmtabs button{flex:1;height:42px;padding:0 6px}.dmone{grid-template-columns:minmax(0,1fr);gap:18px}.dmone.has .dmpick{display:none}.dmres{order:-1;padding-left:0;border-left:0}#dmMobs{height:auto;overflow:visible}.dmcols{position:static}.dmbar #dmSearch{flex-basis:100%}.dmbar input,.dmbar select{height:44px;font-size:16px}.dmlv{flex:1 1 100%}.dmlv input{flex:1}}
+@media (max-width:900px){.dminfo{padding-inline:2px}.dmskl{margin-left:0;width:100%;justify-content:flex-start}.dmskl > span{margin-left:auto}.dmtabs{display:flex}.dmtabs button{flex:1;height:42px;padding:0 6px}.dmone{grid-template-columns:minmax(0,1fr);gap:18px}.dmone.has .dmpick{display:none}.dmres{order:-1;padding-left:0;border-left:0}#dmMobs{height:auto;overflow:visible}.dmcols{position:static}.dmbar #dmSearch{flex-basis:100%}.dmbar input,.dmbar select{height:44px;font-size:16px}.dmlv{flex:1 1 100%}.dmlv input{flex:1}}
 @media (max-width:640px){.dmhd{flex-wrap:wrap}.dmhd h4{flex-basis:calc(100% - 100px)}.dmhd .btn{flex:1;height:40px}.dminfo .dmrow{grid-template-columns:44px minmax(0,1fr) 60px 68px;gap:8px;padding-right:4px;font-size:14px}.dminfo .dmw{display:none}.dmtab tbody tr:first-child td{font-size:21px}}
 /* the scan box on the Time to level up tile */
 #summary .tile:has(.lvscan) .s{margin-bottom:8px}
