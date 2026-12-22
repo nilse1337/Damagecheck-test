@@ -2312,8 +2312,8 @@ function renderBlacklist(){
   const L = S.blacklist || [];
   el.innerHTML = L.length ? L.map(id => { const m = BYID.get(id); return `<button class="blchip" data-unbl="${esc(id)}" title="Show again">↺ ${esc(m ? m.name : id)}</button>`; }).join("") + (L.length > 1 ? `<button class="blchip" data-unbl-all="1">Show all again</button>` : '') : '<span class="note">None hidden.</span>';
 }
-document.addEventListener("click", ev => { const t = ev.target.closest("[data-tgoal]"); if (t){ ev.stopPropagation(); S.trainGoal = t.dataset.tgoal; renderAll(); } }, true);
-document.addEventListener("click", ev => { const h = ev.target.closest("[data-hk]"); if (h){ ev.stopPropagation(); S.hitsKill = +h.dataset.hk; renderAll(); } }, true);
+document.addEventListener("click", ev => { const t = ev.target.closest("[data-tgoal]"); if (t){ ev.stopPropagation(); if (tileDup({k:"train", g:t.dataset.tgoal, hk:S.hitsKill}, "train")) return; S.trainGoal = t.dataset.tgoal; renderAll(); } }, true);
+document.addEventListener("click", ev => { const h = ev.target.closest("[data-hk]"); if (h){ ev.stopPropagation(); if (tileDup({k:"train", g:S.trainGoal, hk:+h.dataset.hk}, "train")) return; S.hitsKill = +h.dataset.hk; renderAll(); } }, true);
 document.addEventListener("click", ev => { const k = ev.target.closest("[data-kmode]"); if (k){ ev.stopPropagation(); S.koMode = k.dataset.kmode; renderAll(); } }, true);
 document.addEventListener("click", ev => { const k = ev.target.closest("[data-crit],[data-wkcrit]"); if (!k) return; ev.stopPropagation(); if (k.getAttribute("aria-disabled")) return;   // + Crit on / off
   if (k.dataset.crit != null) S.crit = k.dataset.crit === "1"; else S.wkCrit = k.dataset.wkcrit === "1"; renderAll(); }, true);
@@ -2547,16 +2547,23 @@ function setTiles(sm, html){
    All tiles stand in one row, in the order you drag them to: the four standard ones (by name) and up to 4 of your own. The arrows move the row one tile.
    S.tiles = ["hit", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
 const TILE_MAX = 4, TILE_STD = ["hit", "acc", "train", "weak"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
-const myTiles = () => { let t = Array.isArray(S.tiles) ? S.tiles : TILE_STD; const seen = new Set(); let n = 0;   // whatever comes in: every standard tile once, at most 4 own ones
-  t = t.filter(x => { const id = typeof x === "string" ? x : x && x.id; if (!id || seen.has(id) || (typeof x === "string" ? !TILE_STD.includes(x) : !/^[a-z0-9]+$/.test(id) || TILE_STD.includes(id) || ++n > TILE_MAX)) return false; seen.add(id); return true; });
+const myTiles = () => { let t = Array.isArray(S.tiles) ? S.tiles : TILE_STD; const seen = new Set(), sigs = new Set(); let n = 0;   // whatever comes in: every standard tile once, your own ones never twice
+  t = t.filter(x => { const id = typeof x === "string" ? x : x && x.id; if (!id || seen.has(id) || (typeof x === "string" ? !TILE_STD.includes(x) : !/^[a-z0-9]+$/.test(id) || TILE_STD.includes(id) || ++n > 12 || sigs.has(tileSig(x)))) return false; seen.add(id); if (id === x.id) sigs.add(tileSig(x)); return true; });
   t = [...t, ...TILE_STD.filter(k => !seen.has(k))];
   // never dragged anything (S.tileMoved): the standard tiles follow the standard order, also when an older one was saved. Any other order without the mark was dragged before the mark existed
   if (!S.tileMoved){ const o = t.filter(x => typeof x === "string").join(); if (o !== TILE_STD.join() && o !== "hit,train,weak,acc") S.tileMoved = 1; else { let i = 0; t = t.map(x => typeof x === "string" ? TILE_STD[i++] : x); } }
   return S.tiles = t; };
 const tileId = x => typeof x === "string" ? x : x.id;
-const tileCount = () => myTiles().length - TILE_STD.length;
+/* no tile twice: this says what a tile shows (its Damage range doesn't make it another tile) */
+function tileSig(x){ const k = typeof x === "string" ? x : x.k; return k === "train" ? typeof x === "string" ? `train:${S.trainGoal || "exph"}:${S.hitsKill || 0}` : `train:${x.g || "exph"}:${x.hk || 0}` : k === "mob" ? "mob:" + x.mob : k; }
+/* what is on the page: magicians get no ACC tile (magic never misses), everyone else no element tile; both can still be added with the +. An own tile that shows the same as a standard one stays away as long as it does */
+const tilesOn = () => { const out = jobOf().cls === "magician" ? "acc" : "weak", t = myTiles().filter(x => x !== out), std = new Set(t.filter(x => typeof x === "string").map(tileSig)); let n = 0;
+  return t.filter(x => typeof x === "string" || !std.has(tileSig(x)) && ++n <= TILE_MAX); };
+const tileTaken = (x, but) => tilesOn().some(y => tileId(y) !== but && tileSig(y) === tileSig(x));
+const tileDup = (x, but) => { if (!tileTaken(x, but)) return false; toast("You already have a tile that shows this"); return true; };
+const tileCount = () => tilesOn().filter(x => typeof x !== "string").length;
 const tileById = id => myTiles().find(x => x.id === id) || null;
-const deckEnds = () => { const add = tileCount() < TILE_MAX ? 1 : 0; return [-add, tileCount() + add]; };
+const deckEnds = () => { const add = tileCount() < TILE_MAX ? 1 : 0; return [-add, Math.max(-add, tilesOn().length + add - 4)]; };   // the row ends with the open +, on screen from the start
 /* the choices behind the + : key, icon, name, what it shows, what the tile starts with */
 const TILE_KINDS = [
   ["Where to train", [
@@ -2605,12 +2612,12 @@ let TPICK = null, TILE_NOW = () => "";   // TPICK = {side} for a new tile, {id} 
 function tilePickOpen(o){
   TPICK = o; const left = TILE_MAX - tileCount();
   $("tpTitle").textContent = o.id ? "Change this tile" : "Add your own tile";
-  $("tpList").innerHTML = `<p class="note">${o.id ? "Pick what this tile should show." : `Pick what it should show. You can add ${left} more, and the same one twice is fine.`}</p>` + TILE_KINDS.map(([h, L]) => `<h4>${h}</h4><div class="tpgrid">${L.map(([k, ic, n, x, t]) => { if (k === "weak" && !(RR && RR.sk && RR.sk.el)){ ic = "⛰"; n = "Highest you can hit"; x = "The highest monster you can still hit, and your damage on it."; } let now = ""; try { now = TILE_NOW(t); } catch(e){}
-    return `<button type="button" class="tpcard" data-tilekind="${k}"><span class="tpi" aria-hidden="true">${ic}</span><span><b>${n}</b><small>${x}</small>${now ? `<em>Now: ${esc(now)}</em>` : ""}</span></button>`; }).join("")}</div>`).join("");
+  $("tpList").innerHTML = `<p class="note">${o.id ? "Pick what this tile should show." : `Pick what it should show. You can add ${left} more ${left === 1 ? "tile" : "tiles"}.`}</p>` + TILE_KINDS.map(([h, L]) => `<h4>${h}</h4><div class="tpgrid">${L.map(([k, ic, n, x, t]) => { if (k === "weak" && !(RR && RR.sk && RR.sk.el)){ ic = "⛰"; n = "Highest you can hit"; x = "The highest monster you can still hit, and your damage on it."; } const used = k !== "mob" && tileTaken(t, o.id); let now = ""; try { now = used ? "" : TILE_NOW(t); } catch(e){}
+    return `<button type="button" class="tpcard" data-tilekind="${k}" ${used ? "disabled" : ""}><span class="tpi" aria-hidden="true">${ic}</span><span><b>${n}</b><small>${x}</small>${used ? "<em>✓ Already on your page</em>" : now ? `<em>Now: ${esc(now)}</em>` : ""}</span></button>`; }).join("")}</div>`).join("");
   $("tilePick").classList.add("open"); $("tpList").parentElement.scrollTop = 0;
 }
 function tileSet(def){
-  const o = TPICK; TPICK = null; if (!o) return;
+  const o = TPICK; TPICK = null; if (!o || tileDup(def, o.id)) return;
   let id = o.id;
   if (id){ const t = tileById(id); if (!t) return; Object.keys(t).forEach(k => { if (k !== "id") delete t[k]; }); Object.assign(t, def); tileForget(id); }
   else { if (tileCount() >= TILE_MAX) return; id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); const t = Object.assign({id}, def); if (o.side === "l"){ S.tiles.unshift(t); S.tileAt = (S.tileAt || 0) + 1; } else S.tiles.push(t); }
@@ -2624,7 +2631,7 @@ document.addEventListener("click", ev => {
   if (b = q("[data-deck]")){ ev.stopPropagation(); deckGo(+b.dataset.deck); return; }
   if (b = q("[data-tileadd]")){ ev.stopPropagation(); tilePickOpen({side:b.dataset.tileadd}); return; }
   if (b = q("[data-tilechange]")){ ev.stopPropagation(); tilePickOpen({id:b.dataset.tilechange}); return; }
-  if (b = q("[data-tiledel]")){ ev.stopPropagation(); const id = b.dataset.tiledel, i = myTiles().findIndex(x => x.id === id); if (i < 0) return; S.tiles.splice(i, 1); if (i < S.tileAt) S.tileAt--; tileForget(id); renderAll(); return; }
+  if (b = q("[data-tiledel]")){ ev.stopPropagation(); const id = b.dataset.tiledel, i = tilesOn().findIndex(x => x.id === id); if (i < 0) return; S.tiles = S.tiles.filter(x => x.id !== id); if (i < S.tileAt) S.tileAt--; tileForget(id); renderAll(); return; }
   if (b = q("[data-tilego]")){ ev.stopPropagation(); location.hash = b.dataset.tilego; return; }
   if (b = q("[data-tilekind]")){ ev.stopPropagation(); const def = TILE_KINDS.flatMap(x => x[1]).find(x => x[0] === b.dataset.tilekind)[4]; $("tilePick").classList.remove("open");
     if (def.k !== "mob"){ tileSet({...def}); return; }
@@ -2632,6 +2639,7 @@ document.addEventListener("click", ev => {
   if (q("[data-pickmob]")) TPICK = null;
   if ((b = q("[data-mppick]")) && TPICK && TPICK.mob){ ev.stopPropagation(); $("mobPick").classList.remove("open"); tileSet({k:"mob", mob:b.dataset.mppick}); return; }
   if ((b = q("[data-xtgoal],[data-xhk],[data-xkmode],[data-xcrit]")) && S.topList){ ev.stopPropagation(); const t = tileById(S.topList.slice(1)); if (!t) return;   // the filters of your own tile's list
+    if (b.dataset.xtgoal || b.dataset.xhk != null){ const n = {...t}; if (b.dataset.xtgoal) n.g = b.dataset.xtgoal; else n.hk = +b.dataset.xhk; if (t.k === "train" && tileDup(n, t.id)) return; }
     if (b.dataset.xtgoal) t.g = b.dataset.xtgoal; if (b.dataset.xhk != null) t.hk = +b.dataset.xhk; if (b.dataset.xkmode) t.ko = b.dataset.xkmode; if (b.dataset.xcrit != null && !b.getAttribute("aria-disabled")) t.cr = b.dataset.xcrit === "1"; renderAll(); }
 }, true);
 /* hold a tile and drag it to another place. Mouse: hold or simply drag; touch: hold for 0.35 s first, moving earlier is normal scrolling */
@@ -2651,7 +2659,7 @@ function dragPlace(){ const d = DRAG, b = dragBox(d.el); d.el.style.translate = 
 function dragTick(now){
   const d = DRAG; if (!d) return; const sm = $("summary"), wide = DECK_MQ.matches;
   if (wide){   // over an arrow: the row moves on, one tile at a time
-    const v = $("tview").getBoundingClientRect(), pk = parseFloat($("tview").style.getPropertyValue("--pk")) || 46, in1 = d.y > v.top - 40 && d.y < v.bottom + 40, e = !in1 ? 0 : d.x < v.left + pk ? -1 : d.x > v.right - pk ? 1 : 0, lim = S.tiles.length - 4;
+    const v = $("tview").getBoundingClientRect(), pk = parseFloat($("tview").style.getPropertyValue("--pk")) || 46, in1 = d.y > v.top - 40 && d.y < v.bottom + 40, e = !in1 ? 0 : d.x < v.left + pk ? -1 : d.x > v.right - pk ? 1 : 0, lim = Math.max(0, tilesOn().length - 4);
     if (e !== d.edge){ d.edge = e; d.edgeT = now + 350; } else if (e && now > d.edgeT){ d.edgeT = now + 750; const to = S.tileAt + e; if (to >= 0 && to <= lim){ deckGo(e); d.wait = now + 440; } }
   } else { const m = 90, up = d.y < d.y0 - 12, dn = d.y > d.y0 + 12, e = up && d.y < m + 60 ? -1 : dn && d.y > innerHeight - m ? 1 : 0; if (e) scrollBy({top:e * 9, behavior:"instant"}); }   // phones: near the top or bottom the page scrolls along
   if (!(d.wait > now)){
@@ -2666,7 +2674,7 @@ function dragTick(now){
 }
 function dragDrop(){
   dragEnd0(); const d = DRAG; if (!d) return; DRAG = null; const sm = $("summary"), el = d.el, from = el.style.translate, by = new Map(myTiles().map(x => [tileId(x), x]));
-  const L = [...sm.children].filter(c => c.dataset.tid).map(c => by.get(c.dataset.tid)).filter(Boolean); if (L.length === S.tiles.length && L.some((x, i) => x !== S.tiles[i])){ S.tiles = L; S.tileMoved = 1; }
+  const L = [...sm.children].filter(c => c.dataset.tid).map(c => by.get(c.dataset.tid)).filter(Boolean); const V = tilesOn(); if (L.length === V.length && L.some((x, i) => x !== V[i])){ let i = 0; S.tiles = S.tiles.map(x => V.includes(x) ? L[i++] : x); S.tileMoved = 1; }   // a tile that isn't shown for this class keeps its spot
   el.style.translate = ""; sm.classList.remove("dragging"); document.documentElement.classList.remove("tiledrag");
   const an = el.animate([{translate:from || "0px 0px"}, {translate:"0px 0px"}], {duration:200, easing:"ease-out"}); an.onfinish = an.oncancel = () => el.classList.remove("drag");
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); }; addEventListener("click", stop, {capture:true, once:true}); setTimeout(() => removeEventListener("click", stop, true), 60);   // letting go is not a click on the tile
@@ -2885,7 +2893,7 @@ function renderSummary(){
     return plain(t, at, "❔", "#8c9bb8", "Empty tile", "—", "Use Change to pick what to show."); };
   TILE_NOW = t => { const nm = m => m ? m.name : ""; if (t.k === "train") return nm(xRank(t).L[0]); if (t.k === "weak") return sk.el ? nm(xRank(t).L[0]) : nm(all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit)[0]); if (t.k === "acc") return nm(target); if (t.k === "boss") return nm(vis(bosses())[0]);
     if (t.k === "lvl"){ const u = lvlUp(); return u && u.min != null ? "~" + dur(u.min) : ""; } if (t.k === "dmg") return `${fmt(dmgOf.low)}–${fmt(dmgOf.high)}`; if (t.k === "hit") return `${hit100.length} / ${all.length}`; return ""; };
-  const TT = myTiles(), freeT = TILE_MAX - tileCount(), addTile = side => freeT ? `<button type="button" class="panel tile tadd" data-tileadd="${side}"><span class="tplus" aria-hidden="true">+</span><b>Add your own tile</b><small>${freeT} of ${TILE_MAX} left</small></button>` : '';
+  const TT = tilesOn(), freeT = TILE_MAX - tileCount(), addTile = side => freeT ? `<button type="button" class="panel tile tadd" data-tileadd="${side}"><span class="tplus" aria-hidden="true">+</span><b>Add your own tile</b><small>${freeT} of ${TILE_MAX} left</small></button>` : '';
   const safe = t => { try { return xTile(t); } catch(e){ console.error(e); return plain(t, ` data-xt="${t.id}"`, "❔", "#8c9bb8", "This tile didn't load", "—", "Use Change to pick something else."); } };
   setTiles($("summary"), addTile("l") + TT.map(x => typeof x === "string" ? STD[x]() : safe(x)).join("") + addTile("r"));
   if (!DRAG) { deckFit(); deckApply(); }
@@ -3633,7 +3641,7 @@ $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $(
 /* ---------- site tour: 6 steps on the dimmed page; first visit only (or switched on again in Settings) ---------- */
 const TOUR = [
   {page:"calc", sel:"#charbar", t:"Character", x:"Everything on the site is calculated from this character.<ul><li>Level, job, accuracy and skill — pick another skill to compare</li><li><b>More stats &amp; buffs</b> (on a phone: <b>Edit character &amp; buffs</b>): potions, buffs and <b>Update stat window</b></li><li><b>💾 Save</b> appears when something changed, so it lands in your history</li></ul>"},
-  {page:"calc", sel:"#summary", t:"At a glance", x:"Quick answers for your character:<ul><li>How many monsters you hit 100%</li><li>Your next accuracy goal</li><li>The best EXP — <b>Show more info</b> for the top 5</li><li>The best monster weak to your element, or without an element: the highest one you can still hit</li></ul>"},
+  {page:"calc", sel:"#summary", t:"At a glance", x:"Quick answers for your character:<ul><li>How many monsters you hit 100%</li><li>Your next accuracy goal, or for magicians the best monster weak to your element</li><li>The best EXP — <b>Show more info</b> for the top 5</li><li><b>Add your own tile</b>: pick what else you want to see. Hold a tile to move it</li></ul>"},
   {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Every MSCW monster with your hit rate and hits to kill.<ul><li>Search, or <b>⚙ Filters</b> for region, element and columns</li><li>★ pins a monster to the top</li><li>Click one for details, weaknesses and where it spawns</li></ul>"},
   {page:"calc", sel:".hbtns", t:"Scan, reset & world", x:"<ul><li><b>➕ Add new character</b>: scan another character to add it to your saved characters — the current one is saved first. Scan the same one again and it is only updated</li><li><b>↺ Reset data</b>: clear this character or everything. Your history stays unless you clear all</li><li><b>Windia / Zenith</b>: the world you play on. It sets the item and scroll prices on the <b>Gear &amp; Upgrades</b> page</li></ul>"},
   {page:"gear", sel:"#colScrHead", t:"Gear & Upgrades", x:"This page is about your equipment.<ul><li>Pick your <b>build</b> — the advice follows it</li><li><b>Most useful upgrades</b>: what adds the most damage, with item + scroll prices</li><li><b>Best possible set</b> for your level, folded away until you open it</li></ul>"},
@@ -5616,7 +5624,7 @@ html.tiledrag,html.tiledrag *{cursor:grabbing!important}#summary.dragging .tile:
 #tilePick .panel{width:auto;max-width:min(860px,100%)}#tpList h4{margin:14px 0 7px;font-size:13px}#tpList > .note{margin:0}
 .tpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,250px));gap:8px}@media (max-width:820px){.tpgrid{grid-template-columns:1fr 1fr}}@media (max-width:560px){.tpgrid{grid-template-columns:1fr}}
 .tpcard{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
-.tpcard:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel2))}.tpi{font-size:22px;line-height:1.2}.tpcard b{display:block;font-size:13.5px}.tpcard small{display:block;font-size:12px;line-height:1.35;color:var(--muted);margin-top:2px}.tpcard em{display:block;font-style:normal;font-size:12px;font-weight:700;margin-top:4px;color:var(--accent2)}
+.tpcard:disabled{opacity:.5;cursor:default}.tpcard:not(:disabled):hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel2))}.tpi{font-size:22px;line-height:1.2}.tpcard b{display:block;font-size:13.5px}.tpcard small{display:block;font-size:12px;line-height:1.35;color:var(--muted);margin-top:2px}.tpcard em{display:block;font-style:normal;font-size:12px;font-weight:700;margin-top:4px;color:var(--accent2)}
 </style>
 </body>
 </html>
