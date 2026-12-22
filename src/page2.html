@@ -1901,7 +1901,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
         </table>
       </div>
     </div>
-    <div class="mshade" id="mobShade" data-mclose="1"></div><button type="button" class="mdclose" data-mclose="1" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="rcol" id="mobDrawer"><aside class="panel insp" id="insp"></aside><section class="panel drside" id="dropPanel" hidden></section><div class="rside"><section class="panel kside" id="killPanel"></section><section class="panel dside" id="dmgPanel" hidden></section></div></div>
+    <div class="mshade" id="mobShade" data-mclose="1"></div><button type="button" class="btn small iclose mdclose" data-mclose="1" aria-label="Close">✕</button><div class="rcol" id="mobDrawer"><aside class="panel insp" id="insp"></aside><section class="panel drside" id="dropPanel" hidden></section><div class="rside"><section class="panel kside" id="killPanel"></section><section class="panel dside" id="dmgPanel" hidden></section></div></div>
   </section>
 </main>
 
@@ -5198,13 +5198,15 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 html.lite #xlights .b{filter:drop-shadow(0 0 4px var(--c))}
 .glance:has(#topTrain:not([style*="none"]) .ttlist) #summary::after{content:"";position:absolute;left:2%;right:2%;bottom:-16px;height:16px;pointer-events:none;background:radial-gradient(60% 100% at 50% 0,rgba(0,0,0,.45),transparent);z-index:3}
 /* phone monster window: nothing on top of it, the page behind it doesn't scroll, a close button that stays in the corner */
-.mdclose{display:none}
+.mdclose{display:none!important}
 .dbgstyle.dragging{box-shadow:0 0 0 2px var(--accent),0 8px 24px rgba(0,0,0,.6)!important;transition:none!important}
 body.mdrawer .dbgstyle{display:none!important}
 html:has(body.mdrawer),body.mdrawer{overflow:hidden!important;overscroll-behavior:none}
 #pageCalc .rcol{overscroll-behavior:contain}
-@media (max-width:900px){body.mdrawer .mdclose{display:grid;place-items:center;position:fixed;top:14px;right:14px;z-index:10001;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(10,14,24,.92);color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.5);cursor:pointer}
-  body.mdrawer .mdclose svg{width:22px;height:22px}}
+/* one close button: this one lies exactly on the place of the ✕ next to the star (kept invisible to hold the space) and stays there while scrolling */
+@media (max-width:900px){.mdclose,.iact .btn{box-sizing:border-box!important;width:36px!important;min-width:36px!important;height:42px!important;padding:0!important}
+  .iact .iclose{visibility:hidden}
+  body.mdrawer .mdclose{display:grid!important;place-items:center;position:fixed!important;top:27px;right:25px;margin:0!important;z-index:10001;background-color:var(--panel2)!important}}
 /* top bar: the same font in every style; the two big action buttons always use the Christmas style's rounded font */
 html body header .nav a,html body header .btn,html body header .worldsel button,html body header .seg button,html body header .lbl{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif!important;font-weight:800!important;letter-spacing:0!important}
 html body header .btn.newscan,html body header .btn.resetbtn{font-family:Fredoka,Nunito,system-ui,sans-serif!important;font-weight:700!important;letter-spacing:.01em!important}
