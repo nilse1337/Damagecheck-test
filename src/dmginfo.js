@@ -7,7 +7,7 @@ const DMI_FIRST = 12;
 const DMI_SORT = [["name", "Name A–Z"], ["lvup", "Level, low to high"], ["lvdn", "Level, high to low"], ["dmg", "Most damage"], ["ko", "Fewest hits to kill"]];
 const dmiFilters = x => [["all", "All kinds"], ["near", "Near my level"], ["one", "One hit to kill"], ...(x.sk.el ? [["weak", `Weak to ${x.sk.el}`]] : []), ["boss", "Bosses"]];
 const dmiKo = (x, e) => { const n = x.koOf(e).n; return e.hit > 0.005 && Number.isFinite(n) ? n : null; };
-const dmiHit = () => RR.at.hits > 1 ? "attack" : "hit", dmiHits = n => `${fmt(n)} ${dmiHit()}${n === 1 ? "" : "s"}`;   // a skill of several hits kills per attack
+const dmiHit = () => DMI.rr.at.hits > 1 ? "attack" : "hit", dmiHits = n => `${fmt(n)} ${dmiHit()}${n === 1 ? "" : "s"}`;   // a skill of several hits kills per attack
 function dmiMobs(x){
   const q = DMI.q.trim().toLowerCase(), f = dmiFilters(x).some(a => a[0] === DMI.f) ? DMI.f : "all", lo = +DMI.lo || 0, hi = +DMI.hi || 999;
   const ok = e => (S.showSpecial || !isSpecialMob(e)) && e.level >= lo && e.level <= hi && (!q || e.name.toLowerCase().includes(q))
@@ -21,6 +21,7 @@ function dmiMobs(x){
   return `<div class="dmrow dmcols" aria-hidden="true"><span></span><span>Monster</span><span class="dmw">Lowest</span><span>Average</span><span class="dmw">Highest</span><span class="dmw">Hit rate</span><span>To kill</span></div>${(cut ? L.slice(0, DMI_FIRST) : L).map(row).join("")}${cut ? `<button type="button" class="btn dmmore" data-dmmore="1">Show all ${L.length} ▾</button>` : ""}`;
 }
 function dmiPanel(x, key){
+  const RR = DMI.rr = x.rr;   // the attack picked on the tile
   const {m, d, k, sk, crC, crD} = x, kf = m ? d.k : k ? S.weakMul : 1, cm = crD / 100, n = RR.at.hits, lo = RR.min * kf, hi = RR.max * kf;
   const pc = v => `${v > 1 ? "+" : "−"}${Math.abs(Math.round((v - 1) * 100))}%`, fact = (l, v, s) => `<div><dt>${l}</dt><dd>${v}${s ? ` <small>${s}</small>` : ""}</dd></div>`;
   const nums = (l, f, h) => { const a = clampDmg(lo * f) * h, b = clampDmg(hi * f) * h; return `<tr><th scope="row">${l}</th><td class="low">${fmt(a)}</td><td>${fmt(Math.round((a + b) / 2))}</td><td class="high">${fmt(b)}</td></tr>`; };
@@ -41,10 +42,10 @@ function dmiPanel(x, key){
   window.__dmiMobs = () => dmiMobs(x);
   const one = DMI.v === "one", pick = (id, L, cur, lbl) => `<select id="${id}" class="sel" aria-label="${lbl}">${L.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("")}</select>`, lv = (k, l) => `<input type="number" class="txt" data-dmlv="${k}" min="1" max="200" inputmode="numeric" placeholder="${l}" aria-label="Level ${l}" value="${esc(DMI[k])}">`;
   const list = `<section class="dmpick"><div class="dmbar"><input type="search" id="dmSearch" class="txt" placeholder="Search monster…" aria-label="Search monster" autocomplete="off" value="${esc(DMI.q)}">${pick("dmSort", DMI_SORT, DMI.s, "Order")}${pick("dmFilter", dmiFilters(x), DMI.f, "Which monsters")}<span class="dmlv">Level ${lv("lo", "from")} – ${lv("hi", "to")}</span></div><div id="dmMobs">${dmiMobs(x)}</div></section>`;
-  const head = `<div class="tthead dmhead"><button class="ttfold" data-ttfold="${key}" title="Hide this">▴</button><b data-ttfold="${key}" style="cursor:pointer">💥 Damage per hit</b></div><div class="dminfo"><div class="dmtabs" role="tablist">${[["all", "All monsters"], ["one", "One monster"]].map(([v, l]) => `<button type="button" role="tab" data-dmv="${v}" aria-selected="${v === DMI.v}" class="${v === DMI.v ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  const head = `<div class="tthead dmhead"><button class="ttfold" data-ttfold="${key}" title="Hide this">▴</button><b data-ttfold="${key}" style="cursor:pointer">💥 Damage per hit</b></div><div class="dminfo"><div class="dmtabs" role="tablist">${[["all", "All monsters"], ["one", "One monster"]].map(([v, l]) => `<button type="button" role="tab" data-dmv="${v}" aria-selected="${v === DMI.v}" class="${v === DMI.v ? "on" : ""}">${l}</button>`).join("")}</div><button type="button" class="dmskl" data-dmsk="1" aria-haspopup="listbox" title="Pick another attack">${skIcon(x.skk)}${esc(sk.name)} <span aria-hidden="true">▾</span></button>`;
   if (!one) return `${head}<div class="dmall">${list}</div></div>`;
   return `${head}<div class="dmone${m ? " has" : ""}">${list}
-    <section class="dmres"><div class="dmhd">${m ? `<button type="button" class="dmopen" data-jump="${esc(m.id)}" title="Open ${esc(m.name)}'s page" aria-label="Open ${esc(m.name)}'s page"><span class="mppic">${mobPic(m)}</span></button>` : skIcon(S.skill)}<h4>${esc(m ? m.name : sk.name)}<small>${m ? `Lv ${m.level}${m.isBoss ? " · boss" : ""}${m.isUndead ? " · undead" : ""} · your ${esc(sk.name)}` : `Lv ${RR.at.lv} · ${k ? `on monsters weak to ${k}, ` : ""}before a monster's defense`}</small></h4>${m ? `<button type="button" class="btn small" data-jump="${esc(m.id)}">View mob</button><button type="button" class="btn small" data-dmobx="1" title="Back to your damage without a monster">✕ Clear</button>` : ""}</div>
+    <section class="dmres"><div class="dmhd">${m ? `<button type="button" class="dmopen" data-jump="${esc(m.id)}" title="Open ${esc(m.name)}'s page" aria-label="Open ${esc(m.name)}'s page"><span class="mppic">${mobPic(m)}</span></button>` : skIcon(x.skk)}<h4>${esc(m ? m.name : sk.name)}<small>${m ? `Lv ${m.level}${m.isBoss ? " · boss" : ""}${m.isUndead ? " · undead" : ""}` : `Lv ${RR.at.lv} · ${k ? `on monsters weak to ${k}, ` : ""}before a monster's defense`}</small></h4>${m ? `<button type="button" class="btn small" data-jump="${esc(m.id)}">View mob</button><button type="button" class="btn small" data-dmobx="1" title="Back to your damage without a monster">✕ Clear</button>` : ""}</div>
       <table class="dmtab"><thead><tr><th></th><th>Lowest</th><th>Average</th><th>Highest</th></tr></thead><tbody>${nums("Hit", 1, 1)}${crC > 0 && crD > 100 ? nums("Crit", cm, 1) : ""}${n > 1 ? nums(`All ${n} hits`, 1, n) : ""}</tbody></table>
       ${more}</section></div></div>`;
 }
@@ -59,3 +60,15 @@ function dmiPanel(x, key){
     if (b.dataset.dmv) DMI.v = b.dataset.dmv; else { const id = b.dataset.dmpick, T = S.dmgT = {...(S.dmgT || {})}; if (DMI.v === "one" && T.mob === id) delete T.mob; else T.mob = id; DMI.v = "one"; }
     const st = DMI.st; draw(); DMI.st = st; const p = document.querySelector(".dminfo"), h = document.querySelector("body > header"), top = (h ? Math.max(0, h.getBoundingClientRect().bottom) : 0) + 10;
     if (p && p.getBoundingClientRect().top < top) scrollBy({top:p.getBoundingClientRect().top - top, behavior:"instant"}); }, true); }   // chosen far down the list: the result comes into view
+/* the attacks to choose from: a list with their icons that unfolds from the icon on the tile (or the button in the panel). The pick is S.dmgT.sk and only counts for this tile; page2.html handles it */
+function dmSkClose(){ const M = $("dmSkMenu"); if (M) M.remove(); }
+{ const open = b => { const was = $("dmSkMenu"); dmSkClose(); if (was && was._by === b) return;
+    const T = (S.dmgT || {}).sk, L = skillsForJob(), cur = L.some(k => k.k === T) ? T : S.skill, M = document.createElement("div"); M.id = "dmSkMenu"; M._by = b; M.setAttribute("role", "listbox"); M.setAttribute("aria-label", "Attack");
+    M.innerHTML = L.map(k => `<button type="button" role="option" data-dmskk="${k.k}" aria-selected="${k.k === cur}" class="${k.k === cur ? "on" : ""}">${skIcon(k.k)}<span>${esc(k.name)}<small>Lv ${k.k === S.skill ? S.skillLv : k.max}${k.k === S.skill ? " · your attack above" : ""}</small></span></button>`).join("");
+    document.body.appendChild(M); const r = b.getBoundingClientRect(), h = M.offsetHeight, w = M.offsetWidth, below = innerHeight - r.bottom - 12;
+    M.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; M.style.top = (h <= below || below > r.top ? Math.min(r.bottom + 8, Math.max(8, innerHeight - h - 8)) : Math.max(8, r.top - h - 8)) + "px";
+    const on = M.querySelector(".on"); if (on){ on.scrollIntoView({block:"nearest"}); on.focus({preventScroll:true}); } };
+  document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-dmsk]"); if (b){ ev.stopPropagation(); open(b); } }, true);
+  document.addEventListener("pointerdown", ev => { if ($("dmSkMenu") && !ev.target.closest("#dmSkMenu,[data-dmsk]")) dmSkClose(); }, true);
+  document.addEventListener("scroll", ev => { const M = $("dmSkMenu"); if (M && ev.target !== M) dmSkClose(); }, true); addEventListener("resize", dmSkClose);
+  document.addEventListener("keydown", ev => { const M = $("dmSkMenu"); if (!M) return; if (ev.key === "Escape"){ const b = M._by; dmSkClose(); b.focus(); } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp"){ ev.preventDefault(); const B = [...M.children], i = B.indexOf(document.activeElement); B[(i + (ev.key === "ArrowDown" ? 1 : -1) + B.length) % B.length].focus(); } }); }
