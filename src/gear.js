@@ -941,7 +941,7 @@ function renderLive(){
 }
 /* update only the stats or only the gear, with the same import window */
 function openUpdate(what){
-  IMPW.only = what; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false; LIVE.tipDone = [];
+  IMPW.only = what; IMPW.lvl = false; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false; LIVE.tipDone = [];
   if (what === "gear"){ IMPW.live = true; IMPW.step = "gear"; if (LIVE.stream){ impNextGear(); } }
   else { IMPW.step = "stat"; IMPW.noob = null; IMPW.gearStash = null; if (LIVE.stream){ liveStart("stat"); } else IMPW.live = false; }
   $("impModal").classList.add("open"); try { renderLive(); } catch(e){}
@@ -2151,7 +2151,7 @@ function renderImp(){
   set("impTitle", IMPW.only === "gear" ? "🛡 Update your gear" : IMPW.only === "stat" ? "📷 Update your stat window" : "📷 Import your character stats");
   { const nx = $("impNext"); if (nx){ const q = IMPW.q, boxes = !live && !IMPW.only && (IMPW.step === "stat" || IMPW.step === "check") && !matchMedia("(max-width:900px)").matches;
       const all = q && q.stat && q.stat.st === "ok" && qCinfoDone() && q.gear && q.gear.n > 0;
-      nx.textContent = boxes ? (all ? "All boxes done — next ▸" : "Skip the other boxes — next ▸") : live ? "Looks good — next: character ▸" : IMPW.only === "stat" ? "Looks good ▸" : "Looks good — next: character ▸";
+      nx.textContent = boxes ? (all ? "All boxes done — next ▸" : "Skip the other boxes — next ▸") : IMPW.only === "stat" && IMPW.lvl ? "Looks good ✓" : live ? "Looks good — next: character ▸" : IMPW.only === "stat" ? "Looks good ▸" : "Looks good — next: character ▸";
       nx.classList.toggle("primary", !boxes || !!all); nx.classList.toggle("qskip", boxes && !all); } }
   if (!live && IMPW.only === "gear"){   // update gear: share the screen first
     im.className = "implive"; im.style.display = "";
@@ -2181,7 +2181,7 @@ function renderImp(){
   const chip = (t, from, to) => `<span class="${at > to ? 'ok' : at >= from ? 'cur' : ''}">${at > to ? '✓ ' : ''}${t}</span>`;
   const badge = TESS.state === "ready" ? `<span class="tbadge ok" title="Text is read with Tesseract${TESS.mode === 'page' ? ' (on the page)' : ''}">🔬 Precise scanner on</span>`
     : TESS.state === "fail" ? `<span class="tbadge bad" title="${esc(TESS.err)}">⚠ Precise scanner couldn't start — basic reader</span>` : `<span class="tbadge">⏳ Loading precise scanner…</span>`;
-  set("impSteps", badge + (IMPW.only === "gear" ? chip("1 · Equipment", 3, 3) + chip("2 · All set", 5, 5) : IMPW.only === "stat" ? chip("1 · Stats", 0, 1) + chip("2 · Character", 2, 2) + chip("3 · All set", 5, 5)
+  set("impSteps", badge + (IMPW.only === "gear" ? chip("1 · Equipment", 3, 3) + chip("2 · All set", 5, 5) : IMPW.only === "stat" ? chip("1 · Stats", 0, 1) + (IMPW.lvl ? chip("2 · All set", 5, 5) : chip("2 · Character", 2, 2) + chip("3 · All set", 5, 5))
     : chip("1 · Stats", 0, 1) + chip(IMPW.crUsed ? "2 · Picture from ClassicRank" : "2 · Character", 2, 2) + chip("3 · Equipment", 3, 3) + chip("4 · Build", 4, 4) + chip("5 · All set", 5, 5)));
   ["impIntro","drop"].forEach(i => show(i, false)); show("impApply", false); show("impNext", st === "check");
   show("impResult", st === "check");
