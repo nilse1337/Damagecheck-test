@@ -5778,13 +5778,13 @@ html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;paddin
 /* six dots: here you pick a tile up to move it */
 #summary .tgrip{position:absolute;left:50%;top:6px;width:19px;height:11px;margin-left:-9.5px;z-index:3;background:radial-gradient(circle,#fff 1.6px,transparent 2px) 0 0/7px 6px;opacity:.5;pointer-events:none;transition:opacity .15s}#summary .tile:hover > .tgrip{opacity:1}#summary .tile:not([data-tid]) > .tgrip{display:none}body.day #summary .tgrip{background-image:radial-gradient(circle,#1a1430 1.6px,transparent 2px)}
 html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
-/* Skip = a round "next" button at the right edge, halfway up the monster: the next one comes in there. Undo stands right under it */
-#summary .tile .tskipw{top:calc(50% + 27px);bottom:auto;right:8px;display:block;width:44px;transform:translateY(-50%)}
-#summary .tile .tskipw .tskip{width:44px;height:auto;padding:0;flex-direction:column-reverse;gap:4px;border-radius:12px;background:none!important;font-size:12px}
-#summary .tile .tskip .skf{box-sizing:border-box;width:36px;height:36px;padding:8px;border-radius:50%;background:rgba(6,8,14,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);transition:background .15s}#summary .tile .tskip:hover .skf,#summary .tile .tskip:focus-visible .skf{background:rgba(6,8,14,.8)}
-#summary .tile .tskipw .tundo{position:absolute;left:7px;top:calc(100% + 6px);width:30px;height:30px;border-radius:50%}#summary .tile .tskipw .tundo:only-child{position:static;margin:auto}
+/* Skip = a "next" button in the style of the other tile buttons at the right edge, halfway up the monster: the next one comes in there. Undo stands right under it */
+#summary .tile .tskipw{top:calc(50% + 27px);bottom:auto;right:8px;display:block;width:46px;transform:translateY(-50%)}
+#summary .tile .tskipw .tskip,#summary .tile .tskipw .tundo{width:100%;padding:0;border:0;background:rgba(6,8,14,.34);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);transition:background .15s}#summary .tile .tskipw :is(.tskip,.tundo):is(:hover,:focus-visible){background:rgba(6,8,14,.72)}
+#summary .tile .tskipw .tskip{height:54px;flex-direction:column-reverse;justify-content:center;gap:5px;border-radius:12px;font-size:12px}#summary .tile .tskip .skf{width:20px;height:20px}
+#summary .tile .tskipw .tundo{position:absolute;left:0;top:calc(100% + 5px);height:28px;border-radius:10px}#summary .tile .tskipw .tundo:only-child{position:static}
 #summary .tile .tnext{right:58px;bottom:44px;max-width:calc(100% - 68px)}html body #summary .tile.tile.has-skip .tbpic{margin-right:40px}
-@container tile (max-width:310px){#summary .tctl button span{display:none}html body #summary .tile.tile.has-skip .tbpic{margin-right:26px}#summary .tile .tskipw{right:2px}#summary .tctl{right:7px}html body #summary .tile.tile[data-tid] .th{padding-right:58px!important}}
+@container tile (max-width:310px){#summary .tctl button span{display:none}html body #summary .tile.tile.has-skip .tbpic{margin-right:30px}#summary .tile .tskipw{right:4px;width:38px}#summary .tctl{right:7px}html body #summary .tile.tile[data-tid] .th{padding-right:58px!important}}
 #summary .tile[data-tid]:hover .tctl{opacity:.2;pointer-events:auto}#summary .tile[data-tid] .tctl:is(.live,:has(:focus-visible)){opacity:1;pointer-events:auto}@media (hover:hover){#summary .tile[data-tid] .tctl:hover{opacity:1}}#summary .tile.skipping .tctl{display:none}
 @media (hover:none){#summary .tctl{opacity:.2;pointer-events:auto}#summary .tctl button{height:34px;min-width:36px}}
 @media (max-width:1000px){html body #summary .tile.tadd:is([data-tileadd="l"],.txtra){display:none}}
