@@ -888,10 +888,10 @@ body.mdrawer #pageCalc .rcol{transform:none;opacity:1;visibility:visible;pointer
 .qchip:hover{border-color:color-mix(in srgb,var(--qc) 60%,transparent);background:color-mix(in srgb,var(--qc) 18%,transparent)}
 .qchip.on{background:var(--qc);border-color:var(--qc);color:#10131a;box-shadow:0 2px 12px color-mix(in srgb,var(--qc) 40%,transparent)}
 .qchip.on i{background:#10131a;box-shadow:none}
-.qchip.on::after{content:"✕";font-size:10px;font-weight:900;opacity:.65;margin-left:1px}
+.qchip.qweak{--qc:#fb7185}.qchip.on:not(.qweak)::after{content:"✕";font-size:10px;font-weight:900;opacity:.65;margin-left:1px}
 .qchip[data-qf=status]{--qc:#34d399}.qchip[data-qf=region]{--qc:#c084fc}
 .qchip[data-el=fire]{--qc:#fb923c}.qchip[data-el=ice]{--qc:#60c8ff}.qchip[data-el=holy]{--qc:#fde047}.qchip[data-el=lightning]{--qc:#facc15}.qchip[data-el=poison]{--qc:#a3e635}
-@media (max-width:760px){.toolbar.mtool{flex-wrap:nowrap;align-items:flex-start}.mtool .msearch{flex:1 1 0}.toolbar.mtool .msearch::before,.toolbar.mtool .msearch .sclear{top:21px}.mtool .msearch #inSearch{padding-right:46px}.mtool .msearch .sclear{right:7px}.qbar{position:static;transform:none;border:0;padding:0;margin-top:8px;flex-wrap:wrap}.qchip{font-size:12px}}
+@media (max-width:760px){.toolbar.mtool{flex-wrap:nowrap;align-items:flex-start}.mtool .msearch{flex:1 1 0}.toolbar.mtool .msearch::before,.toolbar.mtool .msearch .sclear{top:21px}.mtool .msearch #inSearch{padding-right:46px}.mtool .msearch .sclear{right:7px}.qbar{position:static;transform:none;border:0;padding:0;margin-top:8px;flex-wrap:wrap}.qchips{display:contents}.qchip{font-size:12px}}
 .mtool .msearch::before{content:"🔍";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.7;pointer-events:none}
 .mtool #inSearch{width:100%;height:42px;padding-left:40px;border-radius:12px;font-size:14px;max-width:none}
 .mtool .btn{height:42px;border-radius:12px;padding:0 16px;font-weight:700;white-space:nowrap}
@@ -2243,7 +2243,7 @@ function myElements(){
   return out;
 }
 function elIcons(m, all, words){
-  if (S.showElIcons === false) return "";
+  if (words && S.showElIcons === false) return "";   // the Weaknesses button above the monster list
   const mine = myElements(), w = k => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : m.el && m.el[k] === 1;
   const I = {fire:["🔥","fire"], ice:["❄","ice"], lightning:["⚡","lightning"], holy:["✨","holy"], poison:["☠","poison"]};
   // all = every weakness (monster list); otherwise only the elements your class can use. Usable ones are bright, the rest dimmed.
@@ -2322,6 +2322,7 @@ function hiddenNotice(id, name){
   setTimeout(() => { n.classList.remove("on"); setTimeout(() => n.remove(), 600); }, 7000);
 }
 $("btnExclude").onclick = ev => { ev.stopPropagation(); $("exPop").classList.toggle("open"); };
+document.addEventListener("click", ev => { if (ev.target.closest("[data-qweak]")){ S.showElIcons = S.showElIcons === false; renderAll(); } });
 document.addEventListener("change", ev => { const sh = ev.target.closest("[data-show]"); if (sh){ S[sh.dataset.show] = !sh.checked; renderAll(); $("exPop").classList.add("open"); } });
 document.addEventListener("change", ev => { const c = ev.target.closest("[data-ex]"); if (!c) return; const k = c.dataset.ex; S.exclude = (S.exclude || []).filter(x => x !== k); if (c.checked) S.exclude.push(k); renderAll(); $("exPop").classList.add("open"); });
 document.addEventListener("click", ev => {
@@ -3137,8 +3138,8 @@ function renderList(){
     $("exPop").innerHTML = `<div class="exmode"><button type="button" data-exmode="hide" class="${S.exMode !== "show" ? "on" : ""}">Hide</button><span class="exsw ${S.exMode === "show" ? "r" : ""}" data-exmode="${S.exMode === "show" ? "hide" : "show"}" role="switch" aria-checked="${S.exMode === "show"}"><i></i></span><button type="button" data-exmode="show" class="${S.exMode === "show" ? "on" : ""}">Show</button></div>
       <div class="note" style="padding:2px 4px 6px">${S.exMode === "show" ? "Only show these monsters:" : "Hide these monsters:"}</div>` + EXCLUDES.map(([k,l]) => `<label class="exrow"><input type="checkbox" data-ex="${k}" ${ex.includes(k)?'checked':''}> ${l}</label>`).join("") + (ex.length ? `<button class="btn small" data-exclear="1" style="margin-top:6px;width:100%">Clear</button>` : '')
       + `<div class="note" style="padding:8px 4px 6px;border-top:1px solid var(--line);margin-top:6px">Hide in the list:</div>`
-      + `<label class="exrow"><input type="checkbox" data-show="showElIcons" ${S.showElIcons === false ? 'checked' : ''}> 🔥 Weakness icons</label><label class="exrow"><input type="checkbox" data-show="showTypeTags" ${S.showTypeTags === false ? 'checked' : ''}> 🏷 Type & element words (BOSS, UNDEAD, FIRE…)</label>`;
-    $("exCount").textContent = (ex.length + (S.showElIcons === false) + (S.showTypeTags === false)) ? ` (${ex.length + (S.showElIcons === false) + (S.showTypeTags === false)})` : ""; }
+      + `<label class="exrow"><input type="checkbox" data-show="showTypeTags" ${S.showTypeTags === false ? 'checked' : ''}> 🏷 Type & element words (BOSS, UNDEAD, FIRE…)</label>`;
+    $("exCount").textContent = (ex.length + (S.showTypeTags === false)) ? ` (${ex.length + (S.showTypeTags === false)})` : ""; }
   $("fRegion").value = S.region; $("fStatus").value = S.status;
   const sk = RR.sk;
     if (["any","fs","is"].includes(S.elFilter)) S.elFilter = "all";   // removed options
@@ -3163,7 +3164,8 @@ function renderList(){
       const fall = ["status:100", "region:boss", "status:near", "region:fh", "region:pinned", "region:pq"];
       const pick = [...new Set([...active, ...job, ...used, ...fall])].filter(ok).slice(0, Math.max(3, active.length));
       $("qChips").innerHTML = pick.map(key => { const [k, v] = key.split(":"), [l, c] = QF[key];
-        return `<button type="button" class="qchip ${S[k] === v ? "on" : ""}" data-qf="${k}" data-qv="${v}" ${k === "elFilter" ? `data-el="${sk.el}"` : `style="--qc:${c}"`} aria-pressed="${S[k] === v}" title="Filter: ${l}${job.includes(key) ? " (fits your job)" : ""}"><i></i>${l}</button>`; }).join(""); }
+        return `<button type="button" class="qchip ${S[k] === v ? "on" : ""}" data-qf="${k}" data-qv="${v}" ${k === "elFilter" ? `data-el="${sk.el}"` : `style="--qc:${c}"`} aria-pressed="${S[k] === v}" title="Filter: ${l}${job.includes(key) ? " (fits your job)" : ""}"><i></i>${l}</button>`; }).join("")
+        + `<button type="button" class="qchip qweak ${S.showElIcons === false ? "" : "on"}" data-qweak="1" aria-pressed="${S.showElIcons !== false}" title="${S.showElIcons === false ? "Show" : "Hide"} the weakness colors and icons in the list. All monsters stay in the list."><i></i>Weaknesses</button>`; }
     
     { const q = document.querySelector(".qbar"); q.parentElement.style.setProperty("--qw", (innerWidth > 760 ? q.offsetWidth : 0) + "px"); } }
   const [sKey, sDir] = S.sort.split(":");
@@ -3181,7 +3183,7 @@ function renderList(){
     const d = e.dmg, ko = Number.isFinite(d.ko) ? d.ko : null;
     const kc = ko === null ? "bad" : ko <= 3 ? "ok" : ko <= 6 ? "near" : "bad";
     const eph = ko && e.exp ? e.exp / ko : 0;
-    const wks = ELK.filter(k => isW(e, k));
+    const wks = S.showElIcons === false ? [] : ELK.filter(k => isW(e, k));   // colors + icons, off with the Weaknesses button
     const cell = {
       level: () => `<td class="num c-level"><span class="lvpill ${e.level > S.level ? 'up' : ''}">${e.level}</span></td>`,
       hp: () => `<td class="num c-hp">${fmt(e.hp)}</td>`,
