@@ -2710,6 +2710,12 @@ document.addEventListener("click", ev => {
     if (b.dataset.xtgoal || b.dataset.xhk != null){ const n = {...t}; if (b.dataset.xtgoal) n.g = b.dataset.xtgoal; else n.hk = +b.dataset.xhk; if (t.k === "train" && tileDup(n, t.id)) return; }
     if (b.dataset.xtgoal) t.g = b.dataset.xtgoal; if (b.dataset.xhk != null) t.hk = +b.dataset.xhk; if (b.dataset.xkmode) t.ko = b.dataset.xkmode; if (b.dataset.xcrit != null && !b.getAttribute("aria-disabled")) t.cr = b.dataset.xcrit === "1"; if (b.dataset.xelem != null && !b.getAttribute("aria-disabled")) t.el = elemVal(b.dataset.xelem); renderAll(); }
 }, true);
+/* Change / Remove on a tile are faint until you touch them. Touch: the first tap only wakes them up, the next one clicks; a tap elsewhere or 5 seconds of nothing makes them faint again */
+{ let live = null, tm = 0, ptr = ""; const sleep = () => { clearTimeout(tm); if (live) live.classList.remove("live"); live = null; };
+  window.addEventListener("pointerdown", ev => { ptr = ev.pointerType; }, true);
+  window.addEventListener("click", ev => { const c = ev.target.closest && ev.target.closest("#summary .tctl"); if (c && c === live) return;
+    sleep(); if (!c || !ev.detail || ptr === "mouse" || !ptr) return;   // mouse and keyboard click right away
+    ev.stopPropagation(); ev.preventDefault(); live = c; c.classList.add("live"); tm = setTimeout(sleep, 5000); }, true); }
 /* hold a tile and drag it to another place. Mouse: hold or simply drag; touch: hold for 0.35 s first, moving earlier is normal scrolling */
 let DRAG = null, dragPress = null;
 const dragBox = t => { const r = t.getBoundingClientRect(), [x, y] = (t.style.translate || "0 0").split(" ").map(parseFloat); return {l:r.left - (x || 0), t:r.top - (y || 0), w:r.width, h:r.height}; };   // where the tile's own place is, without the drag
@@ -5705,8 +5711,8 @@ html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;paddin
 #summary .tile.tadd:hover{border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 10%,var(--panel))!important}#summary .tile.tadd:hover .tplus{color:var(--accent);transform:scale(1.12)}
 #summary .tctl{position:absolute;left:50%;top:-13px;transform:translateX(-50%);z-index:6;display:flex;white-space:nowrap;border-radius:99px;overflow:hidden;background:#0f1522;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 4px 12px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .15s}
 #summary .tctl button{border:0;background:none;color:#e8eefc;font:700 11.5px/1 Nunito,system-ui,sans-serif;padding:7px 11px;cursor:pointer}#summary .tctl button + button{border-left:1px solid rgba(255,255,255,.18);color:#fca5a5}#summary .tctl button:hover{background:rgba(255,255,255,.14)}
-#summary .tile[data-tid]:hover .tctl,#summary .tctl:focus-within{opacity:1;pointer-events:auto}#summary .tile.skipping .tctl{display:none}
-@media (hover:none){#summary .tctl{opacity:1;pointer-events:auto}#summary .tctl button{padding:9px 13px}}
+#summary .tile[data-tid]:hover .tctl{opacity:.2;pointer-events:auto}#summary .tile[data-tid] .tctl:is(.live,:has(:focus-visible)){opacity:1;pointer-events:auto}@media (hover:hover){#summary .tile[data-tid] .tctl:hover{opacity:1}}#summary .tile.skipping .tctl{display:none}
+@media (hover:none){#summary .tctl{opacity:.2;pointer-events:auto}#summary .tctl button{padding:9px 13px}}
 @media (max-width:1000px){#summary .tile[data-tid]{margin-top:16px}#summary .tctl{top:-22px}html body #summary .tile.tadd:is([data-tileadd="l"],.txtra){display:none}}
 #summary .tile.tnew{animation:tnew .45s cubic-bezier(.2,.9,.3,1.15)}@keyframes tnew{from{opacity:0;transform:scale(.88)}}
 #summary .tile.t-own .s b{white-space:nowrap}
