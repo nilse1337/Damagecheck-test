@@ -6,6 +6,8 @@
 //   ADMIN_IDS              Discord user id(s) of the owner(s): always admin, and the only ones who can make others admin  (plain variable)
 //   GH_TOKEN, DEBUG_REPO   optional: read-only GitHub token (secret) + "nilse1337/damagecheck-debug" (plain), so the admin page
 //                          can show reports/flagged.txt and scans.txt and every report's full photos from the debug repo
+//   CLASSICRANK_KEY        optional: ClassicRank API key (secret, put here by the "Deploy workers" Action from the repository secret with the same
+//                          name), for the level history on the Your progress tile
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
 const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -26,6 +28,7 @@ export default {
       if (url.pathname === "/login") return login(url, env, redirect);
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
       if (url.pathname === "/online") return await online(origin, env, out);
+      if (url.pathname === "/levels") return await levels(origin, url, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
       if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
       const user = await sessionUser(req, env);
@@ -126,6 +129,57 @@ async function online(origin, env, out){
   return out({ok: true, n: r ? r.n : 0, scans});
 }
 
+/* ---------- /levels?world=windia&name=…: every level of a character with the date it got it, from ClassicRank (Premium Partner key) ----------
+   Their export is only in the order of their own ids and can't be asked for one name. But the ids run in the order of first_seen, so the id is
+   looked up with a few steps between the known marks (CR_MARKS + the table crmarks), once per character; after that it is a single request.
+   Answers are kept for 12 hours. Their rules: at most 60 requests a minute, about one a second, and a visible link to classicrank.com on the page. */
+const CR = "https://classicrank.com/api/v1", CR_KEEP = 12 * 3600e3, CR_MINUTE = 50, CR_STEPS = 14, CR_PAGE = 1000;
+const CR_MARKS = [[1,1791837930],[92733,1792538002],[185456,1792635121],[278183,1792681403],[370934,1792731418],[463640,1792764586],[556404,1792812718],[649111,1792836118],[741838,1792862464],[834553,1792928236],[927288,1792945882],[1020003,1792955872],[1112783,1792972090],[1205503,1792983850],[1298289,1792996969],[1391042,1793011908],[1484025,1793026129],[1576554,1793045593],[1669091,1793082376],[1761849,1793138687],[1854644,1793211906],[1947328,1793297424],[2040006,1793341408],[2132733,1793363212],[2225519,1793382582],[2320305,1793402822],[2411139,1793418221],[2503830,1793438555],[2596438,1793459757],[2689110,1793475721],[2781840,1793492080],[2874590,1793510066],[2967293,1793525642],[3060069,1793541044],[3152736,1793557082],[3245522,1793573049],[3338366,1793591075],[3431056,1793612414],[3523656,1793632881],[3616511,1793649422],[3709515,1793666348],[3801825,1793682848],[3894624,1793699403],[3987339,1793715902],[4080086,1793732225],[4172909,1793749629],[4265555,1793766545],[4358367,1793784361],[4450975,1793803446],[4543823,1793822047],[4636889,1793844307],[4729277,1793866565],[4821870,1793888585],[4914589,1793910305],[5007535,1793933887],[5100469,1793958784],[5192934,1793984646],[5286128,1794014949],[5378187,1794055922],[5470926,1794118862],[5563791,1794189242],[5656687,1794252003],[5749260,1794360662],[5841822,1794388025],[5934569,1794404586],[6027313,1794424023],[6120016,1794473222],[6212787,1794580022],[6305486,1794637142],[6398230,1794691321],[6490921,1794764341],[6583664,1794809761],[6676374,1794834001],[6769108,1794853981],[6861993,1794881941],[6954628,1794911402],[7047275,1794943024],[7140020,1794980522],[7232741,1795080062],[7325479,1795157222],[7418285,1795166643],[7511303,1795174564],[7603797,1795182547],[7696416,1795185604],[7789314,1795197125],[7882119,1795205223],[7974755,1795217701],[8067397,1795239608],[8160080,1795249153],[8252748,1795258684],[8345678,1795270085],[8438246,1795278304],[8530937,1795288806],[8623788,1795297386],[8716769,1795308243],[8809400,1795316703],[8901849,1795331284],[8995514,1795348384],[9087290,1795360625],[9180188,1795378205],[9272898,1795395365],[9365654,1795411322],[9458243,1795425962],[9550987,1795441564],[9643650,1795458665],[9736480,1795470542],[9829790,1795480747],[9922220,1795488726],[10014670,1795497785],[10107987,1795506606],[10200164,1795514703],[10292862,1795523882],[10386025,1795532106],[10478190,1795572002],[10570957,1795582984],[10663828,1795616583],[10756370,1795670043],[10849096,1795741263],[10941888,1795807984],[11035030,1795831029],[11127325,1795845008],[11220114,1795866544],[11312734,1795890423],[11405489,1795907583],[11498329,1795930982],[11590984,1795951983],[11683724,1795973404],[11776381,1795995780],[11869113,1796024343],[11961849,1796049485],[12054717,1796069702],[12147302,1796093403],[12240016,1796115665],[12332731,1796144644],[12425663,1796175185],[12518430,1796199068],[12611014,1796219703],[12703788,1796247368],[12796388,1796273942],[12889147,1796302024],[12982040,1796332142],[13074661,1796360646],[13167336,1796388244],[13260154,1796409123],[13352890,1796435587],[13445492,1796456708],[13538326,1796471526],[13631019,1796486823],[13723778,1796505547],[13816397,1796541006],[13909184,1796600827],[14001848,1796629627],[14094550,1796647147],[14187356,1796672524],[14280086,1796701746],[14372768,1796730903],[14465535,1796751610],[14558466,1796763124],[14650916,1796792283],[14743775,1796812683],[14836864,1796826969],[14929106,1796901192],[15022124,1796982962],[15114689,1797022341],[15207312,1797046102],[15300084,1797068708],[15392763,1797092090],[15485614,1797115352],[15578260,1797137368],[15670916,1797158618],[15763715,1797180889],[15856392,1797202471],[15949186,1797223177],[16042039,1797241600],[16134587,1797258935],[16227360,1797278394],[16320071,1797296952],[16412807,1797312122],[16505481,1797324275],[16598541,1797330518],[16691295,1797340166],[16783641,1797354842],[16877409,1797370157],[16969208,1797387492],[17061943,1797409975],[17154970,1797433597],[17247347,1797456407],[17340330,1797478516],[17433011,1797498601],[17555257,1797532271],[17618319,1797550254],[17711072,1797578804],[17804026,1797613294],[17896815,1797633940],[17989130,1797646965],[18081889,1797668424],[18174666,1797706462],[18267625,1797713674],[18360016,1797721643],[18453603,1797728944],[18545543,1797735086],[18638395,1797742622],[18731750,1797749893],[18823743,1797756613],[18917343,1797764135],[19009415,1797771289],[19102715,1797777603],[19194858,1797785016],[19287279,1797792782],[19380627,1797799203],[19473403,1797806102],[19566394,1797814013],[19659225,1797820526],[19751325,1797826595],[19844304,1797834828],[19936442,1797841155],[20029133,1797847070],[20122063,1797853383],[20215171,1797859826],[20307334,1797865228]];   // [id, first_seen in seconds]
+const nap = ms => new Promise(r => setTimeout(r, ms));
+const crGet = async (env, path) => { const r = await fetch(CR + path, {headers: {"Authorization": `Bearer ${env.CLASSICRANK_KEY}`, "User-Agent": "LevelHistory/1.0"}});
+  if (r.status === 404) return null; if (!r.ok) throw new Error("classicrank " + r.status); return r.text(); };
+// room for n requests in this minute? (all visitors together)
+async function crRoom(env, n){ const m = Math.floor(Date.now() / 60e3);
+  const r = await env.DB.prepare("INSERT INTO crpace (m, n) VALUES (?1, ?2) ON CONFLICT(m) DO UPDATE SET n = n + ?2 WHERE n + ?2 <= ?3").bind(m, n, CR_MINUTE).run();
+  return r.meta.changes > 0; }
+// the rows of one character out of a page of the export: only its own lines are parsed (a page is about 1 MB)
+function crRows(text, name){ const key = `"name":${JSON.stringify(name)},`, L = []; let i = text.indexOf(key);
+  while (i >= 0){ const a = text.lastIndexOf("\n", i) + 1, b = text.indexOf("\n", i), end = b < 0 ? text.length : b; try { const o = JSON.parse(text.slice(a, end)); if (o.name === name) L.push(o); } catch (e) {} i = text.indexOf(key, end); }
+  return L; }
+async function crFindRows(env, world, name, seen){   // seen = its first_seen in seconds
+  const near = await env.DB.batch([env.DB.prepare("SELECT id, t FROM crmarks WHERE t < ? ORDER BY t DESC, id DESC LIMIT 1").bind(seen), env.DB.prepare("SELECT id, t FROM crmarks WHERE t > ? ORDER BY t, id LIMIT 1").bind(seen)]);
+  const M = [...CR_MARKS, ...near.flatMap(r => r.results.map(x => [x.id, x.t]))], add = [];
+  let lo = M.filter(m => m[1] < seen).sort((a, b) => b[0] - a[0])[0] || [0, 0], hi = M.filter(m => m[1] > seen).sort((a, b) => a[0] - b[0])[0] || null;   // it is after lo and before hi
+  for (let i = 0; i < CR_STEPS - 2 && (!hi || hi[0] - lo[0] > CR_PAGE); i++){
+    // the time says about where; every other step just halves. Never closer to lo than one page, so a good guess is closed off by the next step
+    const guess = !hi ? lo[0] + 5000 * 2 ** i : i % 2 || !lo[1] || !isFinite(hi[1]) ? (lo[0] + hi[0]) / 2 : lo[0] + (hi[0] - lo[0]) * (seen - lo[1]) / (hi[1] - lo[1]) - CR_PAGE / 2;
+    const at = Math.floor(Math.max(guess, lo[0] + CR_PAGE - 50));
+    const t = await crGet(env, `/export?dataset=characters&format=ndjson&world=all&limit=1&after=${at}`); await nap(1000);
+    const o = t && t.trim() ? JSON.parse(t.split("\n")[0]) : null, m = o && [o.id, Math.floor(Date.parse(o.first_seen) / 1000)];
+    if (!m || hi && m[0] >= hi[0]){ hi = [at + 1, hi ? hi[1] : Infinity]; continue; }   // nobody between here and hi
+    if (m[1] === seen){ lo = [Math.max(lo[0], m[0] - CR_PAGE / 2), seen]; break; }      // the same second: right around here
+    add.push(m); if (m[1] < seen) lo = m; else hi = m;
+  }
+  if (add.length) await env.DB.batch(add.map(m => env.DB.prepare("INSERT OR IGNORE INTO crmarks (id, t) VALUES (?, ?)").bind(m[0], m[1])));
+  return crRows(await crGet(env, `/export?dataset=level_history&format=ndjson&world=${world}&limit=${CR_PAGE}&after=${lo[0]}`) || "", name);
+}
+async function levels(origin, url, env, out){
+  if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
+  const world = url.searchParams.get("world"), name = url.searchParams.get("name") || "", now = Date.now();
+  if (!["windia", "zenith"].includes(world) || !/^[A-Za-z0-9]{3,12}$/.test(name)) return out({ok: false, error: "bad name"}, 400);
+  if (!env.CLASSICRANK_KEY) return out({ok: false, error: "not set up"}, 503);
+  const key = world + "/" + name.toLowerCase(), old = await env.DB.prepare("SELECT id, data, t FROM crlevels WHERE k = ?").bind(key).first(), L0 = old && old.data ? JSON.parse(old.data) : [];
+  if (old && now - old.t < CR_KEEP) return out({ok: true, levels: L0});
+  if (!await crRoom(env, old && old.id ? 2 : CR_STEPS)) return out(L0.length ? {ok: true, levels: L0} : {ok: false, error: "busy"}, L0.length ? 200 : 429);
+  const keepIt = (id, L) => env.DB.prepare("INSERT INTO crlevels (k, id, data, t) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(k) DO UPDATE SET id = ?2, data = ?3, t = ?4").bind(key, id, JSON.stringify(L), now).run();
+  const c = await crGet(env, `/characters/${name}?world=${world}&fields=name,first_seen`), d = c && JSON.parse(c).data;
+  if (!d || !d.first_seen){ await keepIt(null, []); return out({ok: true, levels: []}); }   // not on ClassicRank (any more)
+  let R = old && old.id ? crRows(await crGet(env, `/export?dataset=level_history&format=ndjson&world=${world}&limit=1&after=${old.id - 1}`) || "", d.name) : [];
+  if (!R.length && !(old && old.id)) R = await crFindRows(env, world, d.name, Math.floor(Date.parse(d.first_seen) / 1000));
+  const L = R.map(o => [Date.parse(o.reached_at), +o.level]).filter(x => x[0] > 0 && x[1] >= 1 && x[1] <= 200).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(-220);
+  await keepIt(R.length ? R[0].id : null, L); return out({ok: true, levels: L});
+}
+
 async function ensure(env){
   if (ready) return;
   await env.DB.batch([
@@ -133,6 +187,11 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user TEXT, name TEXT, kind TEXT, slot TEXT, item TEXT, reason TEXT, note TEXT, t INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_user ON reports(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, name TEXT, by TEXT, t INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS crlevels (k TEXT PRIMARY KEY, id INTEGER, data TEXT, t INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS crmarks (id INTEGER PRIMARY KEY, t INTEGER)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS crmarks_t ON crmarks(t)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS crpace (m INTEGER PRIMARY KEY, n INTEGER)"),
+    env.DB.prepare("DELETE FROM crpace WHERE m < ?").bind(Math.floor(Date.now() / 60e3) - 60),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
   for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
