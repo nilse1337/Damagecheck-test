@@ -3170,7 +3170,7 @@ function renderList(){
     if (dup && S.elFilter === dup) S.elFilter = "mine";
     const icon = {fire:"🔥", ice:"❄", holy:"✨", lightning:"⚡", poison:"☠"}[sk.el] || "✔";
     $("fElement").innerHTML = ELEMENT_FILTERS.filter(([k]) => (k !== "mine" || sk.el) && k !== dup).map(([k,l]) => `<option value="${k}" ${S.elFilter===k?'selected':''}>${k==="mine"?`${icon} Weak to ${sk.el}`:l}</option>`).join("");
-    // quick filters: 3 one-click toggles. First the ones that fit your job/skill, then the ones you use most, then sensible defaults
+    // quick filters: 3 one-click toggles. Which ones: those that fit your job/skill, then the ones you use most, then sensible defaults
     { const QF = {
         "status:100": ["100% hit", "#34d399"], "status:near": ["Near my level", "#60a5fa"], "status:almost": ["Almost 100%", "#fbbf24"],
         "elFilter:mine": [`Weak to ${sk.el}`, null], "region:boss": ["Bosses", "#c084fc"], "region:undead": ["Undead", "#94a3b8"],
@@ -3180,15 +3180,18 @@ function renderList(){
       if (sk.el === "holy") job.push("region:undead");   // holy skills hit undead extra hard
       if (!sk.el) job.push("status:100");                // physical attacks: accuracy decides everything
       if (S.level < 30) job.push("status:near");
-      let use = {}; try { use = JSON.parse(localStorage.getItem("msacc-fuse") || "{}"); } catch(e){}
+      let use = window.__qUse; if (!use){ use = {}; try { use = JSON.parse(localStorage.getItem("msacc-fuse") || "{}"); } catch(e){} window.__qUse = use; }   // as it was when the page opened: a click never moves or swaps the buttons
       const ok = k => QF[k] && (k !== "elFilter:mine" || sk.el) && (k !== "region:pinned" || Object.keys(S.pinned || {}).length);
       const active = Object.keys(QF).filter(k => { const [f, v] = k.split(":"); return S[f] === v; });
       const used = Object.keys(use).filter(k => use[k] > 0).sort((a, b) => use[b] - use[a]);
       const fall = ["status:100", "region:boss", "status:near", "region:fh", "region:pinned", "region:pq"];
-      const pick = [...new Set([...active, ...job, ...used, ...fall])].filter(ok).slice(0, Math.max(3, active.length));
-      $("qChips").innerHTML = pick.map(key => { const [k, v] = key.split(":"), [l, c] = QF[key];
-        return `<button type="button" class="qchip ${S[k] === v ? "on" : ""}" data-qf="${k}" data-qv="${v}" ${k === "elFilter" ? `data-el="${sk.el}"` : `style="--qc:${c}"`} aria-pressed="${S[k] === v}" title="Filter: ${l}${job.includes(key) ? " (fits your job)" : ""}"><i></i>${l}</button>`; }).join("")
-        + `<button type="button" class="qchip qweak ${S.showElIcons === false ? "" : "on"}" data-qweak="1" aria-pressed="${S.showElIcons !== false}" title="${S.showElIcons === false ? "Show" : "Hide"} the weakness colors and icons in the list. All monsters stay in the list."><i></i>Weaknesses</button>`; }
+      const place = ["elFilter:mine", "region:undead", "status:100", "region:boss", "status:near", "status:almost", "region:fh", "region:pinned", "region:pq"];   // every button has its fixed place
+      const base = [...new Set([...job, ...used, ...fall])].filter(ok).slice(0, 3).sort((a, b) => place.indexOf(a) - place.indexOf(b));
+      const more = active.filter(k => ok(k) && !base.includes(k));   // picked in the menu, no button of its own here: comes behind all the others
+      const chips = L => L.map(key => { const [k, v] = key.split(":"), [l, c] = QF[key];
+        return `<button type="button" class="qchip ${S[k] === v ? "on" : ""}" data-qf="${k}" data-qv="${v}" ${k === "elFilter" ? `data-el="${sk.el}"` : `style="--qc:${c}"`} aria-pressed="${S[k] === v}" title="Filter: ${l}${job.includes(key) ? " (fits your job)" : ""}"><i></i>${l}</button>`; }).join("");
+      $("qChips").innerHTML = chips(base)
+        + `<button type="button" class="qchip qweak ${S.showElIcons === false ? "" : "on"}" data-qweak="1" aria-pressed="${S.showElIcons !== false}" title="${S.showElIcons === false ? "Show" : "Hide"} the weakness colors and icons in the list. All monsters stay in the list."><i></i>Weaknesses</button>` + chips(more); }
     
     { const q = document.querySelector(".qbar"); q.parentElement.style.setProperty("--qw", (innerWidth > 760 ? q.offsetWidth : 0) + "px"); } }
   const [sKey, sDir] = S.sort.split(":");
