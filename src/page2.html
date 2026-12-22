@@ -471,7 +471,7 @@ span.iicon.iemo{width:auto;height:auto;margin:0 2px 0 0;font-size:14px}
 .piczoom .pzspr{display:block;position:relative;cursor:crosshair;overflow:visible}
 .maplink{color:inherit;text-decoration:none;border-bottom:1px dashed var(--line2)}.maplink:hover{color:var(--accent);border-color:var(--accent)}.maplink:hover b{color:var(--accent)}
 .pchip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:11.5px;font-weight:600;color:var(--text);white-space:nowrap;cursor:default}.pchip[data-tip]{cursor:help}
-.pchip.map{font-weight:700}.pchip.pexp{font-weight:700}.exprt{border-collapse:collapse;margin:4px 0}.exprt td{padding:1px 12px 1px 0;border:0;white-space:nowrap}.exprt td:nth-child(2){text-align:right}.exprt .on{color:var(--good);font-weight:700}.ttxr.own b{color:var(--good)}.ttxr small{white-space:nowrap}@media (min-width:1101px){.pchip.pexp{display:none}}@media (max-width:1100px){.ttrow .ttstat.ttxr{display:none!important}}.pchip.pexp small{opacity:.7}.expcredit{text-align:right;padding:6px 10px 0}.expcredit a{color:var(--text);font-weight:700;text-decoration:underline}.pchip.good{color:var(--good);border-color:color-mix(in srgb,var(--good) 35%,transparent)}.pchip.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}.pchip.mate{color:var(--muted)}
+.pchip.map{font-weight:700}.pchip.pexp{font-weight:700}.exprt{border-collapse:collapse;margin:4px 0}.exprt td{padding:1px 12px 1px 0;border:0;white-space:nowrap}.exprt td:nth-child(2){text-align:right}.exprt .on{color:var(--good);font-weight:700}.ttxr.own b{color:var(--good)}.ttxr small{white-space:nowrap}.kmgrp{display:contents}@media (min-width:901px){.kmgrp{display:inline-flex;align-items:center;gap:8px}.tthead .kmgrp .seg button{padding-left:8px;padding-right:8px}}@media (min-width:1101px){.pchip.pexp{display:none}}@media (max-width:1100px){.ttrow .ttstat.ttxr{display:none!important}.ttrow .ttname + .ttstat.ttxr{display:block!important}.ttrow:has(> .ttname + .ttxr) .pexp{display:none}}.pchip.pexp small{opacity:.7}.expcredit{text-align:right;padding:6px 10px 0}.expcredit a{color:var(--text);font-weight:700;text-decoration:underline}.pchip.good{color:var(--good);border-color:color-mix(in srgb,var(--good) 35%,transparent)}.pchip.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}.pchip.mate{color:var(--muted)}
 .ttplan .tpl{gap:4px 6px!important}
 .klv{font-size:12px;color:var(--muted);margin-top:3px}.klv b{color:#f5a524;font-family:var(--mono)}.qmark{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--line2);font-size:10px;font-weight:800;color:var(--muted);cursor:help;vertical-align:1px;margin-left:4px}.qmark:hover{color:var(--text);border-color:var(--accent)}
 .tag.t-el-fire{background:rgba(239,68,68,.15);color:#f87171}.tag.t-el-ice{background:rgba(56,189,248,.15);color:#7dd3fc}.tag.t-el-lightning{background:rgba(250,204,21,.15);color:#facc15}.tag.t-el-holy{background:rgba(241,245,249,.14);color:#f1f5f9}.tag.t-el-poison{background:rgba(132,204,22,.15);color:#a3e635}
@@ -1523,6 +1523,7 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .ttrow .ttpic .mobpic img{height:auto;width:auto;max-height:64px;max-width:76px}
 @media (min-width:701px){.ttrow{grid-template-columns:26px 76px 1fr 84px 76px 76px 84px 92px auto}}
 @media (min-width:1101px){.ttrow:has(> .ttxr){grid-template-columns:26px 76px 1fr 84px 118px 76px 76px 84px 92px auto}}
+@media (min-width:701px){.ttrow:has(> .ttname + .ttxr){grid-template-columns:26px 76px 1fr 118px 84px 76px 84px 92px auto}}
 @media (max-width:700px){.ttrow .ttpic .mobpic{width:44px;height:42px}.ttrow .ttpic .mobpic img{max-height:42px;max-width:44px}}
 #impLive.gearopts .gearpaste{min-height:170px;transition:background .3s,border-color .3s}
 .gearpaste .gpcount{margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);font-size:11.5px;color:var(--text)}
@@ -2114,6 +2115,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 /*__GEAR__*/
 
 const TIP_EXPH = `<b>EXP / Mob — how it's ranked</b><ul><li>Only the monster's <b>EXP per kill</b> counts: the most EXP first.</li><li>Ties: the one you kill in fewer hits wins.</li><li>Pick <b>EXP / Hit</b> to also weigh how fast you kill it.</li></ul>`;
+const TIP_XPHR = `<b>EXP / Hr — how it's ranked</b><ul><li>The <b>EXP per hour players really get</b> on the monster's best map, the most first (Maple Classic Tracker).</li><li>Your own class when enough of them trained there, else the average of all classes.</li><li>Maps with data around your level come first, then maps only tracked at other levels.</li><li>Each map is listed once, with the monster there that gives you the most EXP / hit.</li></ul>`;
 const TIP_EXP = `<b>EXP — how it's ranked</b><ul><li><b>EXP / hit</b> = the monster's EXP ÷ the hits you need to kill it (using the damage range you picked: lowest, average or highest hit).</li><li>Hits to kill include your skill, the monster's defense (M.DEF / P.DEF), element and level difference.</li><li><b>EXP</b> is the base EXP per kill from MeowDB — no party bonus, EXP coupons or events.</li><li><b>Without potions</b> (unless you switched some on under Settings → Potions): attack/magic potions would lower your hits to kill and raise EXP / hit.</li></ul>`;
 const TIP_MESOS = `<b>Mesos — how it's estimated</b><ul><li><b>Mesos / kill</b> = average of the min–max drop players reported on MeowDB × the drop chance. A <b>~</b> means no reports yet: estimated at ≈ 2.15 × the monster's level.</li><li><b>Mesos / hr</b> = mesos per kill × kills per hour. Kills per hour: your hits to kill × ≈0.8 s per attack (0.9 s for spells) + 1 s to move and loot, more for mobbing skills, capped by how fast your share of the map respawns (party size, ≈7 s respawn × map rate).</li><li>A rough guide, not a promise: no meso-up, no Pickpocket and <b>no potion use</b> (no attack potions unless you turned them on under Settings → Potions, and no time or mesos spent on HP/MP potions).</li></ul>`;
 const EXCLUDES = [["boss","👑 Bosses", e => e.isBoss],["undead","💀 Undead", e => e.isUndead],["pq","🎯 PQ / Job Test", e => e.isPQ],["fly","🪽 Flying", e => e.isFly],
@@ -2447,12 +2449,18 @@ function renderSummary(){
   pool.forEach(e => { e._ko = kof(e); e._low = e.level < S.level - 15; });
   pool = pool.filter(hkOk);
   const lowerUsed = pool.some(e => e._low);
-  let tg = S.trainGoal || "exph";   // exp = most EXP per kill · exph = EXP per hit · mesos = mesos per hour
+  let tg = S.trainGoal || "exph";   // exp = most EXP per kill · exph = EXP per hit · exphr = EXP per hour on its map (tracked players) · mesos = mesos per hour
   pool.forEach(e => { const mz = mobMesos(e), pl = trainPlan(e), kph = killsPerHour(e, e._ko, pl); e._mz = mz; e._mph = mz.avg * kph; e._eph = e.exp * kph; });
-  if (tg === "mesos") pool.sort((a,b) => b._mph - a._mph || a._ko - b._ko);
+  // EXP / Hr: maps tracked around your level first, then the other levels, maps without data last
+  const xrOf = new Map(), xrKey = e => { if (!xrOf.has(e)){ const x = mapExpRate(mobMap(e)); xrOf.set(e, x ? [x.near ? 2 : 1, x.exp] : [0, 0]); } return xrOf.get(e); };
+  const oneMap = L => { const seen = new Set(); return L.filter(e => { const m = mobMap(e), k = m && xrKey(e)[0] ? m.map + "~" + m.street : null; if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; }); };   // the rate belongs to the map: list each map once, with the monster that gives you the most EXP / hit
+  const byXr = (a, b) => xrKey(b)[0] - xrKey(a)[0] || xrKey(b)[1] - xrKey(a)[1];
+  if (tg === "exphr") pool.sort((a,b) => byXr(a, b) || (b.exp / b._ko) - (a.exp / a._ko) || a._ko - b._ko);
+  else if (tg === "mesos") pool.sort((a,b) => b._mph - a._mph || a._ko - b._ko);
   else if (tg === "exp") pool.sort((a,b) => b.exp - a.exp || a._ko - b._ko);   // just the most EXP per kill
   else pool.sort((a,b) => (b.exp / b._ko) - (a.exp / a._ko) || a._ko - b._ko || b.exp - a.exp);
   { const seen = new Set(); pool = pool.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; }); }   // one row per monster
+  if (tg === "exphr") pool = oneMap(pool);
   const train = pool[0];
   const weakPool = all.filter(e => e.myWeak && !e.isBoss && !e.isPQ && (e.raw >= 1 || RR.type === "magic")).sort((a,b) => b.level - a.level);   // no bosses or PQ / job-test monsters
   // the weak list has its own damage range / hits to kill / priority choices; the tile shows the #1 of that list
@@ -2466,8 +2474,10 @@ function renderSummary(){
   { const W = e => wInfo.get(e);
     if (wtg === "mesos") weakSorted.sort((a,b) => W(b).mph - W(a).mph || W(a).ko - W(b).ko);
     else if (wtg === "exp") weakSorted.sort((a,b) => b.exp - a.exp || W(a).ko - W(b).ko);
+    else if (wtg === "exphr") weakSorted.sort((a,b) => byXr(a, b) || (b.exp / W(b).ko) - (a.exp / W(a).ko) || W(a).ko - W(b).ko);
     else if (wtg === "exph") weakSorted.sort((a,b) => (b.exp / W(b).ko) - (a.exp / W(a).ko) || W(a).ko - W(b).ko);
     const seen = new Set(); weakSorted = weakSorted.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; }); }
+  if (wtg === "exphr") weakSorted = oneMap(weakSorted);
   const weakBest = weakSorted[0];
   const weakHid = weakPool.filter(e => bl.has(e.id) || blNames.has(baseName(e.name)));
   const weakLbl = sk.el ? `${{fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el]} Weak to ${sk.el}` : "🔥/❄ weak monsters";
@@ -2506,7 +2516,7 @@ function renderSummary(){
   setTiles($("summary"),
     tile("t-hit", `data-quick="100"`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, all.length - hit100.length ? `${all.length - hit100.length} still miss sometimes` : "you hit everything", `<button class="tmore tgo">Show them ▸</button>`, hitChart) +
     tile(`t-acc ${S.topList === 'acc' ? 'open' : ''}`, `data-jump="${target?target.id:''}"`, "📈", "Next ACC goal", target ? vname(target, 'near') : accHid.length ? `<span class="near">No next goal</span>` : `<span class="near">Everything!</span>`, target?`Lv ${target.level} · need <b>+${target.missing}</b> ACC`:accHid.length ? `You skipped all ${accHid.length === 1 ? 'the monster' : `${accHid.length} monsters`} you still miss` : 'You hit every monster', '', '', target, split(target, accN ? 'acc' : '', accN), skipBtn(target, accNext, 'acc', accHid)) +
-    tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${(() => { const ki = km === 'low' ? koInfo(train) : null; return ki && ki.two ? `${ki.plain} hits to kill (${ki.pct})` : `${train._ko} hit${train._ko>1?'s':''} to kill`; })()} · ${tg === 'mesos' ? `${train._mz.est ? '~' : ''}${fmt(Math.round(train._mph/100)*100)} mesos/hr` : `${fmt(train.exp)} EXP`}`:'Set your stats first', '', '', train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train', trainHid)) +
+    tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${(() => { const ki = km === 'low' ? koInfo(train) : null; return ki && ki.two ? `${ki.plain} hits to kill (${ki.pct})` : `${train._ko} hit${train._ko>1?'s':''} to kill`; })()} · ${tg === 'mesos' ? `${train._mz.est ? '~' : ''}${fmt(Math.round(train._mph/100)*100)} mesos/hr` : tg === 'exphr' && xrKey(train)[0] ? `${fmt(xrKey(train)[1])} EXP/hr` : `${fmt(train.exp)} EXP`}`:'Set your stats first', '', '', train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train', trainHid)) +
     (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : weakHid.length ? `<span class="near">No next goal</span>` : '—', !weakBest && weakHid.length ? `You skipped every weak monster you hit` : `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, '', '', weakBest, split(weakBest, weakPool.length ? 'weak' : '', Math.min(5, weakPool.length)), skipBtn(weakBest, weakSorted[1], 'weak', weakHid))
       : (() => { // no element: the highest monster you can still hit at all (even at a low hit chance), and what you do to it
           const nbL = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit), nb = nbL[0];
@@ -2542,13 +2552,13 @@ function renderSummary(){
         const cE = `<span class="ttstat" data-tip="${esc(TIP_EXP)}"><b>${fmt(e.exp)}</b><small>EXP</small></span>`;
         const xm = mobMap(e), xr = mapExpRate(xm);   // second column: EXP per hour on the map (your class, else the average)
         const cXr = EXPR.d ? (xr ? `<span class="ttstat ttxr ${xr.own ? 'own' : ''}" data-tip="${esc(expRateTip(xm, xr))}"><b>${fmt(xr.exp)}</b><small>EXP / hr · ${xr.far ? `Lv ${xr.lv}` : xr.own || 'average'}</small></span>` : `<span class="ttstat ttxr" data-tip="Nobody tracked enough EXP on this map yet (Maple Classic Tracker)."><b>—</b><small>EXP / hr</small></span>`) : '';
-        return tg === "mesos" ? cMph + cXr + cMk + cKo + cEh : tg === "exp" ? cE + cXr + cKo + cEh + cMph : cEh + cXr + cKo + cE + cMph; })()}
+        return tg === "exphr" && cXr ? cXr + cEh + cKo + cMph : tg === "mesos" ? cMph + cXr + cMk + cKo + cEh : tg === "exp" ? cE + cXr + cKo + cEh + cMph : cEh + cXr + cKo + cE + cMph; })()}
       <span class="ttstat" title="Damage after this monster's ${RR.type === 'magic' ? 'magic' : 'physical'} defense"><b>${RR.type === 'magic' ? 'M' : 'P'}.DEF ${e.dmg.def || 0}</b><small>${e.dmg.def ? '−' + Math.round((1 - e.dmg.defF) * 100) + '% dmg' : 'no defense'}</small></span>
       <button class="blbtn" data-bl="${esc(e.id)}" title="Don't suggest ${esc(e.name)} any more (undo in Settings)">✕</button></div>`;
-  const mkCtrls = (P, km, hk, tg, G) => `    <span class="kmlbl">Damage range:</span><div class="seg kmode" title="Which part of your damage range to use for hits to kill">${[["low","Lowest hit"],["avg","Average hit"],["high","Highest hit"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}">${l}</button>`).join("")}</div>
-    <span class="kmlbl">Hits to kill:</span><div class="seg kmode" title="Only suggest monsters you kill in this many hits">${[[0,"Any"],[1,"1 hit"],[2,"2 hits"],[3,"3+ hits"]].map(([k,l]) => `<button data-${P}hk="${k}" class="${hk===k?'on':''}">${l}</button>`).join("")}</div>
-    <span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${G.map(([k,l]) => `<button data-${P}tgoal="${k}" data-tip="${esc(k === "level" ? "<b>Level</b><br>Highest level first: the strongest weak monster you can take on." : k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : TIP_MESOS)}" class="${tg===k?'on':''}">${l}</button>`).join("")}</div>${blReset(P === "wk" ? "weak" : "train")}`;
-  const trCtrls = mkCtrls("", km, hk, tg, [["exph","EXP / Hit"],["exp","EXP / Mob"],["mesos","Mesos"]]);
+  const mkCtrls = (P, km, hk, tg, G) => `    <span class="kmgrp"><span class="kmlbl">Damage range:</span><div class="seg kmode" title="Which part of your damage range to use for hits to kill">${[["low","Lowest hit"],["avg","Average hit"],["high","Highest hit"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}">${l}</button>`).join("")}</div></span>
+    <span class="kmgrp"><span class="kmlbl">Hits to kill:</span><div class="seg kmode" title="Only suggest monsters you kill in this many hits">${[[0,"Any"],[1,"1 hit"],[2,"2 hits"],[3,"3+ hits"]].map(([k,l]) => `<button data-${P}hk="${k}" class="${hk===k?'on':''}">${l}</button>`).join("")}</div></span>
+    <span class="kmgrp"><span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${G.map(([k,l]) => `<button data-${P}tgoal="${k}" data-tip="${esc(k === "level" ? "<b>Level</b><br>Highest level first: the strongest weak monster you can take on." : k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : k === "exphr" ? TIP_XPHR : TIP_MESOS)}" class="${tg===k?'on':''}">${l}</button>`).join("")}</div></span>${blReset(P === "wk" ? "weak" : "train")}`;
+  const trCtrls = mkCtrls("", km, hk, tg, [["exph","EXP / Hit"],["exphr","EXP / Hr"],["exp","EXP / Mob"],["mesos","Mesos"]]);
   const tc = S.topList !== "train";   // closed by default; opens from the "Best EXP per hit" tile
   if (S.topList === "acc" || S.topList === "weak"){   // the other two tiles: a simple top 5 about their own subject
     const isAcc = S.topList === "acc";
@@ -2559,7 +2569,7 @@ function renderSummary(){
       list.forEach(e => { const w = wInfo.get(e); e._ko = w.ko; e._low = e.level < S.level - 15; e._mz = w.mz; e._mph = w.mph; });
       km = wkm; hk = whk; tg = wtg === "level" ? "exph" : wtg;   // the rows show this list's own choices
       $("topTrain").style.display = "";
-      $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button><b data-ttfold="weak" style="cursor:pointer">${weakLbl}</b>${mkCtrls("wk", wkm, whk, wtg, [["level","Level"],["exph","EXP / Hit"],["exp","EXP / Mob"],["mesos","Mesos"]])}</div>
+      $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button><b data-ttfold="weak" style="cursor:pointer">${weakLbl}</b>${mkCtrls("wk", wkm, whk, wtg, [["level","Level"],["exph","EXP / Hit"],["exphr","EXP / Hr"],["exp","EXP / Mob"],["mesos","Mesos"]])}</div>
         ${list.length ? `<div class="ttlist">${list.map(trRow).join("")}</div>${list.some(e => mapExpRate(mobMap(e))) ? EXPR_CREDIT : ""}` : `<div class="note" style="padding:10px">${hk ? `No weak monster you kill in ${hk}${hk>=3?'+':''} hit${hk>1?'s':''} (try another hits-to-kill option).` : 'No weak monster you can hit yet.'}</div>`}${TTCLOSE}`;
       return;
     }
@@ -2573,8 +2583,8 @@ function renderSummary(){
     return;
   }
   $("topTrain").style.display = tc ? "none" : "";
-  $("topTrain").innerHTML = tc ? "" : `<div class="tthead"><button class="ttfold" data-ttfold="1" title="Hide the list">▴</button><b data-ttfold="1" style="cursor:pointer">🏆 ${{exp:"Best EXP per mob", exph:"Best EXP per hit", mesos:"Best mesos per hour"}[tg]}</b>
-    <button type="button" class="ttoptbtn" data-ttopts="1">⚙ ${{low:"Lowest hit", avg:"Average hit", high:"Highest hit"}[km] || "Lowest hit"} · ${[,"1 hit","2 hits","3+ hits"][S.hitsKill || 0] || "Any hits"} · ${{exph:"EXP / Hit", exp:"EXP / Mob", mesos:"Mesos"}[tg] || ""} <span>${window.TTOPTS ? "▴" : "▾"}</span></button>
+  $("topTrain").innerHTML = tc ? "" : `<div class="tthead"><button class="ttfold" data-ttfold="1" title="Hide the list">▴</button><b data-ttfold="1" style="cursor:pointer">🏆 ${{exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"}[tg]}</b>
+    <button type="button" class="ttoptbtn" data-ttopts="1">⚙ ${{low:"Lowest hit", avg:"Average hit", high:"Highest hit"}[km] || "Lowest hit"} · ${[,"1 hit","2 hits","3+ hits"][S.hitsKill || 0] || "Any hits"} · ${{exph:"EXP / Hit", exphr:"EXP / Hr", exp:"EXP / Mob", mesos:"Mesos"}[tg] || ""} <span>${window.TTOPTS ? "▴" : "▾"}</span></button>
     <div class="ttopts ${window.TTOPTS ? "open" : ""}">${trCtrls}</div>
     </div>
     ${tc ? '' : top.length ? `<div class="ttlist">${top.map(trRow).join("")}</div>${top.some(e => mapExpRate(mobMap(e))) ? EXPR_CREDIT : ""}`
