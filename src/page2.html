@@ -2598,7 +2598,7 @@ document.addEventListener("change", ev => { if (!ev.target.matches("[data-lvfile
 /* ---------- your own tiles ----------
    All tiles stand in one row, in the order you drag them to: the standard ones (by name) and your own, 7 at most. Both can be changed and removed: S.tileOff = the standard ones you took away (picking the same thing with the + brings it back). The arrows move the row one tile.
    S.tiles = ["dmg", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.dmgT = {cr, el, mob}: the switches and the monster on the Damage per hit tile · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
-const TILE_MAX = 8, TILE_STD = ["dmg", "acc", "train", "weak"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
+const TILE_MAX = 8, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
 const tileOff = () => Array.isArray(S.tileOff) ? S.tileOff.filter(k => TILE_STD.includes(k)) : [];
 /* until 22 Dec the first standard tile was Hit rate: a row nobody touched gets Damage per hit in its place, in a row you arranged it stays, as one of your own */
 function tilesOld(){
@@ -2612,7 +2612,7 @@ const myTiles = () => { tilesOld(); let t = Array.isArray(S.tiles) ? S.tiles : T
   t = t.filter(x => { const id = typeof x === "string" ? x : x && x.id; if (!id || seen.has(id) || (typeof x === "string" ? !TILE_STD.includes(x) : !/^[a-z0-9]+$/.test(id) || TILE_STD.includes(id) || ++n > 12 || sigs.has(tileSig(x)))) return false; seen.add(id); if (id === x.id) sigs.add(tileSig(x)); return true; });
   t = [...t, ...TILE_STD.filter(k => !seen.has(k))];
   // never dragged anything (S.tileMoved): the standard tiles follow the standard order, also when an older one was saved. Any other order without the mark was dragged before the mark existed
-  if (!S.tileMoved){ const o = t.filter(x => typeof x === "string").join(), std = k => k.filter(x => !off.includes(x)), L = std(TILE_STD); if (o !== L.join() && o !== std(["dmg", "train", "weak", "acc"]).join()) S.tileMoved = 1; else { let i = 0; t = t.map(x => typeof x === "string" ? L[i++] : x); } }
+  if (!S.tileMoved){ const o = t.filter(x => typeof x === "string").join(), std = k => k.filter(x => !off.includes(x)), L = std(TILE_STD), OLD = [["dmg", "acc", "train", "weak"], ["dmg", "train", "weak", "acc"]]; if (o !== L.join() && !OLD.some(k => std(k).join() === o)) S.tileMoved = 1; else { let i = 0; t = t.map(x => typeof x === "string" ? L[i++] : x); } }
   return S.tiles = t; };
 /* ↺ behind "At a glance": every tile back to the standard row. For ten seconds the same button is ↩ Undo */
 const TILE_KEYS = ["tiles", "tileMoved", "tileOff", "tileAt", "dmgT", "trainGoal", "hitsKill"];
