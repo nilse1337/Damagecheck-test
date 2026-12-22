@@ -115,7 +115,7 @@ function mobSprStart(){
       MOBSPR.d = d; MOBSPR.url = img.src;
       MOBSPR.io = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? MOBSPR.vis.add(x.target) : MOBSPR.vis.delete(x.target)));
       MOBSPR.ro = new ResizeObserver(es => es.forEach(x => { if (x.target._spr) x.target._spr.fit = 0; }));
-      document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el) mobSprDie(el); mobSprSkip(ev, 1); });
+      document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el && !el.closest(".dmpic")) mobSprDie(el); mobSprSkip(ev, 1); });
       document.addEventListener("pointerout", ev => mobSprSkip(ev, 0));
       document.addEventListener("click", ev => mobSprSkip(ev, 2), true);
       document.addEventListener("click", ev => { const z = ev.target.closest && ev.target.closest("[data-zoompic]"); if (z) setTimeout(() => mobSprZoom(z), 0); }, true);
