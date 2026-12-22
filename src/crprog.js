@@ -23,7 +23,7 @@ function lvChart(P){
    Kept in S.crLv["world/name"] = {L:[[when it got the level, level], …], seen}. Asked at most every 6 hours, and only while the tile is on the page.
    Their rule: a visible link next to the numbers */
 const CR_API = "https://classicrank.com/api/v1/characters/", CR_HIST = "https://damagecheck-auth.damagecheck.workers.dev/levels", CR_ASKED = {}, CR_WAIT = 6 * 3600e3;
-const crKey = () => S.charTemplate || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "") ? null : cozyWorld() + "/" + S.charName.toLowerCase();
+const crKey = () => S.charTemplate && !S.charImported || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "") ? null : cozyWorld() + "/" + S.charName.toLowerCase();
 function crLvAdd(k, d, old){   // old = the levels before this one · true = something new
   const lv = +d.level, seen = Date.parse(d.last_checked), up = Date.parse(d.level_updated) || seen; if (!(lv >= 1 && lv <= 200) || !(seen > 0)) return false;
   const all = S.crLv = S.crLv || {}, had = all[k], by = new Map();   // per level the first time it was seen
