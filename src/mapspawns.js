@@ -88,12 +88,36 @@ function killsPerHour(e, ko, plan){
 const MOB_GMS = {"Fairy":"95:3000001","Axe Stump":1130100,"Blue Mushroom":2220100,"Blue Snail":100101,"Bubbling":1210103,"Clang":4230104,"Cold Eye":4230100,"Commander Skeleton":7130103,"Copper Drake":4130100,"Croco":5130103,"Curse Eye":3230100,"Dark Axe Stump":2130100,"Dark Stone Golem":5130102,"Dark Stump":1110101,"Drake":5130100,"Evil Eye":2230100,"Fire Boar":3210100,"Ghost Stump":1140100,"Green Mushroom":1110100,"Horny Mushroom":2110200,"Iron Hog":4230103,"Jr. Balrog":6400008,"Jr. Boogie 1":3230300,"Jr. Boogie 2":3230301,"Jr. Necki":2130103,"Jr. Wraith":3230101,"King Slime":9300003,"Ligator":3110100,"Lorang":3230102,"Lupin":3210800,"Malady":5300100,"Mano":2220000,"Mummydog":4230126,"Mushmom":6130101,"Octopus":1120100,"Officer Skeleton":6230602,"Orange Mushroom":1210102,"Pig":1210100,"Red Drake":6130100,"Red Snail":130101,"Ribbon Pig":1210101,"Rocky Mask":2230111,"Shade":5090000,"Shroom":120100,"Skeledog":4230125,"Skeleton Soldier":5150001,"Slime":210100,"Snail":100100,"Stirge":2300100,"Stone Golem":5130101,"Stump":130100,"Stumpy":3220000,"Tauromacis":7130100,"Taurospear":7130101,"Tortie":4130101,"Tutorial Jr. Sentinel":9300018,"Wild Boar":2230102,"Wild Kargo":6230100,"Wooden Mask":2230110,"Wraith":4230102,"Zombie Lupin":4230101,"Zombie Mushmom":6300005,"Zombie Mushroom":2230101};
 /* MSCW-only monsters (not on maplestory.io) whose MeowDB still picture is a poor pose: MeowDB's own animation instead (an animated WebP) */
 const MOB_MEOW_ANIM = {"56":"fly"};   // Golden Stirge flies
+/* the size a monster really has in those still pictures, in game pixels: some have an empty border (measured) */
+const MOB_STILL = {"59":[149, 108], "61":[207, 222], "63":[228, 284]};   // Rafflesia, Myewood, Sporewood
+/* At a glance tiles: a bigger monster in the game is bigger on the tile. Small ones are enlarged, less so the bigger they are; the biggest fill the
+   space. A tall one may stand up to MOB_UP px higher, next to a short name. w, h = game pixels; returns the scale */
+const MOB_UP = 26, MOB_BIG = 214;
+function mobTileFit(el, w, h){
+  const cw = el.clientWidth, ch = el.clientHeight, box = Math.min(cw, ch + MOB_UP), size = Math.sqrt(w * h);
+  const want = Math.min(3, box * Math.min(1, (size / MOB_BIG) ** .4) / size, cw / w), n = el.closest(".tile").querySelector(".tvname");
+  let up = 0;
+  if (n && h * want > ch){ const g = document.createRange(); g.selectNodeContents(n); const b = el.getBoundingClientRect(); up = g.getBoundingClientRect().right + 8 < b.left + (cw - w * want) / 2 ? MOB_UP : 0; }
+  return Math.min(want, (ch + up) / h);
+}
+/* the still picture on a tile, at that size; again when the tile changes size */
+const mobStillRo = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(es => es.forEach(x => mobStillFit(x.target.querySelector("img"))));
+function mobStillFit(img){
+  const el = img && img.closest("#summary .tbpic .mobpic"), W = img && img.naturalWidth, H = img && img.naturalHeight;
+  if (!el || !W) return;
+  if (!el._ro && mobStillRo){ el._ro = 1; mobStillRo.observe(el); }
+  if (!el.clientWidth || !el.clientHeight || el.classList.contains("spr")) return;
+  const [w, h] = MOB_STILL[el.dataset.mob] || [W, H], sc = mobTileFit(el, w, h), free = el.clientHeight - h * sc, top = Math.min(free / 2, free) - (H - h) * sc / 2;
+  for (const [k, v] of [["width", W * sc], ["height", H * sc], ["left", (el.clientWidth - W * sc) / 2], ["top", top]]) img.style.setProperty(k, v + "px", "important");
+  img.style.position = "absolute";
+}
+window.mobStillFit = mobStillFit;   // for onload in mobPic
 function mobPic(e){
   const base = String(e.name).replace(/\s*\(.*\)\s*$/, "").trim(), g = String(MOB_GMS[base] || ""), id = String(e.id).replace(/^m/, "");
   const [v, gid] = g.includes(":") ? g.split(":") : ["83", g];
   const still = `https://meowdb.com/msclassic/monsters/sprites/mob_${id}.png`, an = !gid && MOB_MEOW_ANIM[id];
   const src = gid ? `https://maplestory.io/api/GMS/${v}/mob/${gid}/icon` : an ? `https://meowdb.com/msclassic/monsters/anim/${id.padStart(7, "0")}.${an}.webp` : still;
-  return `<span class="mobpic" data-mob="${id}"><img src="${src}" alt="" ${window.__phone1 ? `decoding="sync"` : `loading="lazy"`} referrerpolicy="no-referrer"${an ? ` data-fb="${still}"` : ''} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else this.parentNode.classList.contains('spr')||this.parentNode.classList.add('none')"></span>`;
+  return `<span class="mobpic" data-mob="${id}"><img src="${src}" alt="" ${window.__phone1 ? `decoding="sync"` : `loading="lazy"`} referrerpolicy="no-referrer" onload="mobStillFit(this)"${an ? ` data-fb="${still}"` : ''} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else this.parentNode.classList.contains('spr')||this.parentNode.classList.add('none')"></span>`;
 }
 
 /* ---------- monster animations: idle on a loop, the death animation when you point at (or tap) the monster.
@@ -177,7 +201,7 @@ function mobSprTick(){
     if (!s.fit){   // scale to the box the picture had: the idle animation fills it (at most twice its size)
       const cw = el.clientWidth, ch = el.clientHeight, i = s.m.i;
       if (!cw || !ch) continue;
-      s.sc = Math.min(cw / i[2], ch / i[3], +el.dataset.max || (el.closest(".tbpic") ? 3 : 2)); s.bot = Math.max(0, (ch - i[3] * s.sc) / 2); s.fit = 1; s.a = null;
+      s.sc = el.closest("#summary .tbpic") ? mobTileFit(el, i[2], i[3]) : Math.min(cw / i[2], ch / i[3], +el.dataset.max || 2); s.bot = Math.max(0, (ch - i[3] * s.sc) / 2); s.fit = 1; s.a = null;
       s.sp.style.bottom = s.bot + "px"; s.sp.style.backgroundSize = `${D.W * s.sc}px ${D.H * s.sc}px`;
       s.sp.classList.toggle("px", s.sc > 1.2);
     }
