@@ -69,11 +69,11 @@
   }
 
 
-  /* top-5 options (damage range, hits to kill, priority) */
+  /* top-5 options (priority, hits to kill) */
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-ttopts]"); if (!b) return;
     window.TTOPTS = !window.TTOPTS; const o = b.parentElement.querySelector(".ttopts"); if (o) o.classList.toggle("open", window.TTOPTS);
-    const sp = b.querySelector(":scope > span"); if (sp) sp.textContent = window.TTOPTS ? "▴" : "▾";
+    b.setAttribute("aria-expanded", !!window.TTOPTS); const sp = b.querySelector(":scope > span"); if (sp) sp.textContent = window.TTOPTS ? "▴" : "▾";
   });
 
   /* fold-outs in the monster page */
