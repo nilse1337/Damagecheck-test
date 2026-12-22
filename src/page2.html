@@ -2444,11 +2444,11 @@ function ttLink(){
   if (!open){ if (sv) sv.remove(); return; }
   const cs = getComputedStyle(open), tc = cs.getPropertyValue("--tc").trim() || "var(--accent)", bg = getComputedStyle(t).backgroundColor;
   t.style.setProperty("--ttc", tc);
-  if (!sv){ box.insertAdjacentHTML("beforeend", '<svg class="ttsvg" aria-hidden="true"><defs><linearGradient id="ttgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ttg0"/><stop offset="1" class="ttg1"/></linearGradient></defs><path class="ttfill" fill="url(#ttgr)"/><path class="ttline" fill="none"/></svg>'); sv = box.lastElementChild; }
+  if (!sv){ box.insertAdjacentHTML("beforeend", '<svg class="ttsvg" aria-hidden="true"><defs><linearGradient id="ttgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ttg0"/><stop offset="1" class="ttg1"/></linearGradient><linearGradient id="ttgl" gradientUnits="userSpaceOnUse" x1="0" x2="0"><stop offset="0" class="ttl0"/><stop offset=".5" class="ttl0" stop-opacity=".45"/><stop offset="1" class="ttl0" stop-opacity="0"/></linearGradient></defs><path class="ttfill" fill="url(#ttgr)"/><path class="ttline" fill="none" stroke="url(#ttgl)"/></svg>'); sv = box.lastElementChild; }
   sv.style.setProperty("--ttc", tc); sv.style.setProperty("--ttbg", bg);
   const a = open.getBoundingClientRect(), b = t.getBoundingClientRect(), c = sv.getBoundingClientRect(), z = b.width && t.offsetWidth ? b.width / t.offsetWidth : 1, dp = devicePixelRatio || 1;
   const X = v => (Math.round(v * dp) / dp - c.left) / z, Y = v => (Math.round(v * dp) / dp - c.top) / z;
-  const w = Math.max(1, Math.round(3 * z * dp)) / dp / z, h = w / 2, n = v => +v.toFixed(3);
+  const w = Math.max(1, Math.round(2 * z * dp)) / dp / z, h = w / 2, n = v => +v.toFixed(3);
   const L0 = X(b.left), R0 = X(b.right), T = Y(b.top), B0 = Y(b.bottom), tt = Y(a.top), tb = Y(a.bottom);
   let l = X(a.left), r = X(a.right); const eL = l - L0 < 32, eR = R0 - r < 32; if (eL) l = L0; if (eR) r = R0;   // a tile at the edge: that side runs straight down
   const ro0 = 14; const L = l + (L0 - l) * TTF.x, R = r + (R0 - r) * TTF.x, B = T + w + (B0 - T - w) * TTF.y;   // while it folds or unfolds
@@ -2457,9 +2457,11 @@ function ttLink(){
   const gL = eL ? 99 : l - L, gR = eR ? 99 : R - r, side = Math.min(gL, gR);   // room next to the tile
   const ro = Math.max(0, Math.min(14 - h, (B - T - w) / 2, side / 2)), rt = Math.max(0, (parseFloat(cs.borderTopLeftRadius) || 0) - h), ri = Math.max(0, Math.min(14, T - tb + 6, side / 2));   // outer corners, tile corners, the two inside corners
   const y = T + h, A = (rr, x2, y2, sw) => rr ? `A${n(rr)} ${n(rr)} 0 0 ${sw} ${n(x2)} ${n(y2)}` : `L${n(x2)} ${n(y2)}`;
-  const left = eL ? `M${n(L + h)} ${n(B - h - ro)}` : `M${n(L + h)} ${n(B - h - ro)}V${n(y + ro)}${A(ro, L + h + ro, y, 1)}H${n(l + h - ri)}${A(ri, l + h, y - ri, 0)}`;
-  const right = eR ? `V${n(B - h - ro)}` : `V${n(y - ri)}${A(ri, r - h + ri, y, 0)}H${n(R - h - ro)}${A(ro, R - h, y + ro, 1)}V${n(B - h - ro)}`;
-  sv.querySelector(".ttline").setAttribute("d", `${left}V${n(tt + h + rt)}${A(rt, l + h + rt, tt + h, 1)}H${n(r - h - rt)}${A(rt, r - h, tt + h + rt, 1)}${right}${A(ro, R - h - ro, B - h, 1)}H${n(L + h + ro)}${A(ro, L + h, B - h - ro, 1)}Z`);
+  // down the sides the line fades away; there is none along the bottom
+  const yb = n(B), left = eL ? `M${n(L + h)} ${yb}` : `M${n(L + h)} ${yb}V${n(y + ro)}${A(ro, L + h + ro, y, 1)}H${n(l + h - ri)}${A(ri, l + h, y - ri, 0)}`;
+  const right = eR ? `V${yb}` : `V${n(y - ri)}${A(ri, r - h + ri, y, 0)}H${n(R - h - ro)}${A(ro, R - h, y + ro, 1)}V${yb}`;
+  sv.querySelector(".ttline").setAttribute("d", `${left}V${n(tt + h + rt)}${A(rt, l + h + rt, tt + h, 1)}H${n(r - h - rt)}${A(rt, r - h, tt + h + rt, 1)}${right}`);
+  const gl = sv.querySelector("#ttgl"), g0 = T + Math.min(16, (B - T) / 2); gl.setAttribute("y1", n(g0)); gl.setAttribute("y2", n(g0 + Math.max(1, Math.min(420, (B - g0) * .85))));
   sv.querySelector(".ttline").setAttribute("stroke-width", n(w));
   // the fill stops at the list's own top edge: x where the inside corner's curve crosses it
   const k = ri > h ? ri - Math.sqrt(ri * ri - (ri - h) * (ri - h)) : 0, f0 = tb - (parseFloat(cs.borderBottomWidth) || 0), ys = Math.max(f0, y - ri);
@@ -5220,7 +5222,7 @@ html body #summary.ttsrc .tile.open{opacity:1;outline:none;overflow:visible;tran
 html body #topTrain.ttlinked{border:3px solid transparent!important;border-radius:14px!important;background-image:none!important;box-shadow:0 12px 30px rgba(0,0,0,.3)!important}
 .glance{position:relative}
 .ttsvg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:4}
-.ttsvg .ttline{stroke:var(--ttc);stroke-linejoin:round}.ttsvg .ttg0{stop-color:color-mix(in srgb,var(--ttc) 13%,var(--ttbg))}.ttsvg .ttg1{stop-color:var(--ttbg)}
+.ttsvg .ttline{stroke-linejoin:round}.ttsvg .ttl0{stop-color:var(--ttc)}.ttsvg .ttg0{stop-color:color-mix(in srgb,var(--ttc) 13%,var(--ttbg))}.ttsvg .ttg1{stop-color:var(--ttbg)}
 html body #topTrain.ttlinked.ttel{border-top-left-radius:0!important}html body #topTrain.ttlinked.tter{border-top-right-radius:0!important}
 #summary.ttsrc.ttcl .tile:not(.open){opacity:1!important;filter:none;transition-duration:.45s}
 html body #topTrain.ttlinked .tthead{background:linear-gradient(90deg,color-mix(in srgb,var(--ttc) 30%,transparent),transparent 70%)!important;border-radius:8px}
