@@ -36,13 +36,41 @@ function gOne(R, slot, nw){ const l = {[slot]:nw};
   if (slot === "overall"){ if (S.gear.top) l.top = null; if (S.gear.bottom) l.bottom = null; } else if ((slot === "top" || slot === "bottom") && S.gear.overall) l.overall = null;
   return perHitPct(evalLoadout(l, R.model, R.mob, R.base), R.base); }
 /* what you do now as a part of what you would do in the best gear you can wear at this level */
-const gPerfect = (g, max) => gMemo(["perf", g, max], () => gWith(gScroll(g), () => {
-  const R = computeSets({mob:gTarget(), ok:max ? it => { const p = priceOf(it.name); return !!p && p[0] <= max; } : null}), now = R.base.avgHit, best = R.withScrolls.v.avgHit;
+const gPerfect = g => gMemo(["perf", g], () => gWith(gScroll(g), () => {
+  const R = computeSets({mob:gTarget()}), now = R.base.avgHit, best = R.withScrolls.v.avgHit;
   const rows = SLOTS.map(([slot, label]) => { const p = R.pick[slot], l = R.loadScrolled[slot]; if (!p || !l) return null; const sr = R.scrollRows[slot];
     const sc = sr && sr.bestSc && sr.free > 0 ? sr : null, g = gOne(R, slot, l), raw = gOne(R, slot, {st:p.st, sub:p.sub});
     return {label, p, g, raw, sc:sc && {n:sc.free, sc:sc.bestSc.sc, rate:sc.g}}; }).filter(x => x && x.g > 0.001).sort((a, b) => b.g - a.g);
   if (R.load.stars) rows.push({label:ammoKind() === "stars" ? "Stars" : "Arrows", p:{name:R.load.stars.name}, g:perHitPct(evalLoadout({stars:R.load.stars}, R.model, R.mob, R.base), R.base)});
   return {pc:best > 0 ? Math.min(1, now / best) : 1, rows:rows.sort((a, b) => b.g - a.g)}; }));
+/* the most damage for a budget: items and scrolls together, a slot may also get only a part of its scrolls. Only things with a known price.
+   Per slot a list of what you could buy (cost, damage), then the best mix of all slots within the budget */
+const gBudget = (g, max) => gMemo(["budget", g, max], () => gWith(gScroll(g), () => {
+  const mob = gTarget(), model = gearModel(), base = valueWith({}, model, mob), R = {mob, model, base}, cls = S.char.cls, now = base.avgHit, N = 400, step = max / N;
+  const twoW = g => !!g && TWO_HANDED.includes(g.sub), cost = n => { const p = priceOf(n); return p ? p[0] : null; };
+  const options = (slot, okItem) => { const cur = S.gear[slot], subs = slot === "weapon" ? jobOf().weapons : SLOT_SUBS[slot], O = [];
+    const add = (o, st, free, raw, c0) => { if (c0 && raw > 0) O.push({...o, st, g:raw, raw, c:c0});
+      if (g && free > 0) for (const sc of scrollsFor(SCROLL_TARGET[o.sub], g)){ const p = scrollPrice(sc); if (!p || c0 + p[0] > max) continue; const full = gOne(R, slot, {st:addSt(st, sc.st, free), sub:o.sub}); if (full <= raw + 1e-6) continue;
+        for (let k = 1; k <= free && c0 + k * p[0] <= max; k++) O.push({...o, st:addSt(st, sc.st, k), g:raw + (full - raw) * k / free, raw, c:c0 + k * p[0], sc:{n:k, sc, rate:g}}); } };
+    if (cur) add({slot, sub:cur.sub, keep:true, name:cur.name || SUBTYPES[cur.sub]}, cur.st, cur.slots || 0, 0, 0);
+    for (const it of ITEMS){ if (!subs.includes(it.sub) || !usable(it, cls) || slot === "weapon" && !weaponOK(it.sub) || okItem && !okItem(it) || !wearCheck(it, cur).ok) continue; const c = cost(it.name); if (c == null || c > max) continue;
+      add({slot, sub:it.sub, name:it.name}, it.st, it.slots, gOne(R, slot, {st:it.st, sub:it.sub}), Math.max(1, c)); }
+    O.sort((a, b) => a.c - b.c || b.g - a.g); let top = 0; return O.filter(o => o.g > top + 1e-6 && (top = o.g)); };   // only what does more than everything cheaper
+  const stars = () => { if (!usesStars()) return []; let top = 0; return AMMO().map(a => ({slot:"stars", name:a[0], w:a[1], c:Math.max(1, cost(a[0]) || 0), ok:cost(a[0]) != null && a[1] > curStar()[1]})).filter(o => o.ok && o.c <= max).map(o => ({...o, g:perHitPct(evalLoadout({stars:{watk:o.w}}, model, mob, base), base), raw:0})).sort((a, b) => a.c - b.c || b.g - a.g).filter(o => o.g > top + 1e-6 && (top = o.g)); };
+  const memo = {}, opt = (k, f) => memo[k] || (memo[k] = f()), rest = ["hat", "gloves", "shoes", "cape", "earrings"].map(s => options(s)).concat([stars()]);
+  // an overall or a top with a bottom, a two-handed weapon or a shield: every combination is worked out, the best one wins
+  const bodies = S.gear.overall ? [["overall"]] : [["overall"], ["top", "bottom"]], arms = [["weapon"], ["weapon1", "shield"]].filter(a => a.length === 1 || !twoW(S.gear.weapon) || jobOf().weapons.some(w => !TWO_HANDED.includes(w)));
+  let win = null;
+  for (const b of bodies) for (const a of arms){
+    const G = [...rest, ...b.map(s => opt(s, () => options(s))), ...a.map(s => opt(s, () => s === "weapon1" ? options("weapon", it => !TWO_HANDED.includes(it.sub)) : s === "weapon" ? options("weapon", it => !S.gear.shield || !TWO_HANDED.includes(it.sub)) : options(s)))];
+    let best = new Float64Array(N + 1), how = [];
+    for (const L of G){ const nx = best.slice(), h = new Int16Array(N + 1).fill(-1); L.forEach((o, i) => { const w = Math.ceil(o.c / step - 1e-9), v = Math.log1p(o.g); for (let m = N; m >= w; m--) if (best[m - w] + v > nx[m] + 1e-12){ nx[m] = best[m - w] + v; h[m] = i; } }); best = nx; how.push(h); }
+    const pick = []; let m = N; for (let i = G.length - 1; i >= 0; i--){ const k = how[i][m]; if (k < 0) continue; const o = G[i][k]; pick.push(o); m -= Math.ceil(o.c / step - 1e-9); }
+    if (pick.some(o => o.slot === "shield") && twoW(pick.find(o => o.slot === "weapon") || S.gear.weapon)) continue;
+    const load = {}; pick.forEach(o => { if (o.slot === "stars") load.stars = {watk:o.w}; else load[o.slot] = {st:o.st, sub:o.sub}; }); if (load.overall){ if (S.gear.top) load.top = null; if (S.gear.bottom) load.bottom = null; }
+    const v = evalLoadout(load, model, mob, base).v.avgHit; if (!win || v > win.v) win = {v, pick}; }
+  const pick = win ? win.pick : [];
+  return {pc:win && win.v > 0 ? Math.min(1, now / win.v) : 1, spent:pick.reduce((s, o) => s + o.c, 0), rows:pick.map(o => ({label:o.slot === "stars" ? (ammoKind() === "stars" ? "Stars" : "Arrows") : (SLOTS.find(s => s[0] === o.slot) || [])[1], p:{name:o.name, keep:o.keep}, g:o.g, raw:o.raw, sc:o.sc, cost:o.c})).sort((x, y) => y.g - x.g)}; }));
 const gUpgrades = g => gMemo(["upg", g], () => gWith(gScroll(g), () => { const L = usefulList(computeSets({mob:gTarget()})); L.forEach(x => { x.cost = PRICES.d ? upgradeCost(x).total : null; }); return L; }));
 const gSoon = () => gMemo("next", () => { const lv = S.level, G = BUILDS[buildGroup()] || null;
   return gWith(gScroll(0), () => { const mob = gTarget(); WEAR_PLUS = G ? {[G.main]:40} : null;   // ten levels = 50 AP: about 10 for the stat your gear asks for, the rest in your main stat
@@ -65,7 +93,7 @@ const gChecks = () => gMemo("build", () => { const L = [], add = (t, x, bad) => 
       if (cb.k === "std" && have < need) add(`${need - have} more ${up} for gear of Lv ${S.level}`, `Your build keeps ${up} at about your level − 10. You have ${have} without gear.`);
       else if (cb.k === "std" && have > need + 10) add(`${have - need} more ${up} than your gear needs`, `Put your next points in ${M}.`);
       else if (cb.k === "none" && have > floor + 3) add(`You picked ${esc((G.list.find(x => x.k === "none") || {}).l || "")}, but have ${have} ${up}`, `That build keeps ${up} at ${floor}. Not your build? Pick another one on the Gear page.`); }
-    const P = gPerfect(60, 0), w = P.rows.find(x => x.label === "Weapon" && x.p.it && !x.p.keep); if (w && w.g > 0.05) add(`A better weapon: ${esc(w.p.name)}`, `${gPc(w.g)} damage per hit with 60% scrolls that all work.`);
+    const P = gPerfect(60), w = P.rows.find(x => x.label === "Weapon" && x.p.it && !x.p.keep); if (w && w.g > 0.05) add(`A better weapon: ${esc(w.p.name)}`, `${gPc(w.g)} damage per hit with 60% scrolls that all work.`);
     const none = P.rows.filter(x => { const s = SLOTS.find(y => y[1] === x.label); return s && !S.gear[s[0]] && !((s[0] === "top" || s[0] === "bottom") && S.gear.overall) && !(s[0] === "overall" && (S.gear.top || S.gear.bottom)); }).map(x => x.label.toLowerCase());
     if (none.length) add(`Nothing on: ${none.join(", ")}`, "You can already wear something there that adds damage.");
     const open = gOpen(); if (open) add(`${open} open scroll slot${open === 1 ? "" : "s"}`, "Free room for more damage."); }
@@ -96,8 +124,8 @@ const gTips = () => gMemo("job", () => { const j = jobOf(), T = [], add = (t, x)
   return T; });
 
 /* ---------- the tiles themselves ---------- */
-const gSel = (t, k, lbl, L, cur) => `<label class="gsel"${k === "mx" ? ' title="Counts only new items with a known price up to this"' : ""}><span>${lbl}</span><select data-gopt="${t.id}:${k}">${L.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
-const G_SC = [[0, "None"], [100, "100%"], [60, "60%"], [10, "10%"]], G_MAX = [[0, "Any"], [10e6, "10m"], [5e6, "5m"], [1e6, "1m"], [3e5, "300k"]];
+const gSel = (t, k, lbl, L, cur) => `<label class="gsel"${k === "mx" ? ' title="What you want to spend in total, on items and scrolls together. Only things with a known price count"' : ""}><span>${lbl}</span><select data-gopt="${t.id}:${k}">${L.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
+const G_SC = [[0, "None"], [100, "100%"], [60, "60%"], [10, "10%"]], G_MAX = [[0, "Any"], [100e6, "100m"], [50e6, "50m"], [25e6, "25m"], [10e6, "10m"], [5e6, "5m"], [1e6, "1m"], [3e5, "300k"]];
 const gGrade = t => G_SC.some(x => x[0] === t.sg) ? t.sg : 60, gMax = t => G_MAX.some(x => x[0] === t.mx) ? t.mx : 0;
 const gRow = (l, v, tip, sub) => `<div${tip ? ` title="${esc(tip)}"` : ""}${sub ? ' class="g2"' : ""}><span class="gl">${l}</span><b>${v}</b>${sub || ""}</div>`;
 const gBit = x => x.sc && x.sc.sc ? `${x.sc.n}× ${esc({"Magic Attack":"M.ATK", Attack:"W.ATK"}[x.sc.sc.stat] || x.sc.sc.stat)} ${x.sc.rate}%` : "";
@@ -110,9 +138,9 @@ function gearTile(t, at, plain){ return gReal(() => { const [ico, col, lbl] = GT
   if (t.k === "stat"){ const s = gStats(); return out(s.rate ? `1 ${s.A} <span class="vunit">≈ ${s.rate.toFixed(1)} ${s.main}</span>` : "—", "Extra damage per hit, crits counted:", rows(s.rows.map(([l, v]) => gRow(l, `<i class="${v > 0.00005 ? "up" : ""}">+${(v * 100).toFixed(1)}%</i>`)))); }
   if (t.k === "build"){ const L = gChecks(), n = L.length; return out(n ? `${n} <span class="vunit">thing${n === 1 ? "" : "s"} to look at</span>` : `<span class="ok">Looks good</span>`, n ? "" : gHasGear() ? "Your stats, accuracy, gear and skill are in order for your level." : "Scan your gear too, so this tile can check it.", n ? `<div class="glist">${L.slice(0, 3).map(x => `<div><b>${x.t}</b><small>${x.x}</small></div>`).join("")}${n > 3 ? `<em>and ${n - 3} more: ${L.slice(3).map(x => x.t).join(" · ")}</em>` : ""}</div>` : "", gHasGear() ? go : at + ' data-tilego="#gear"'); }
   if (!gHasGear()) return out("—", G_ASK, `<div class="tf"><span class="tmore">Go to Gear</span></div>`, go);
-  if (t.k === "perf"){ const g = gGrade(t), mx = PRICES.d ? gMax(t) : 0, P = gPerfect(g, mx), pc = Math.round(P.pc * 1000) / 10, off = Math.round((100 - pc) * 10) / 10;
-    return out(`${pc}<span class="vunit">%</span>`, `${off > 0 ? `<b>${off}%</b> below` : "This is"} the best gear you can wear at Lv ${S.level}${mx ? `, up to ${fmtMz(mx)} an item` : ""}${g ? `, every ${g}% scroll working` : ", without new scrolls"}.`,
-      `<div class="gbar" role="img" aria-label="${pc}%"><i style="width:${pc}%"></i></div>${P.rows.length ? rows(P.rows.slice(0, 3).map(x => gRow(`${x.label}: ${x.p.keep ? "scroll yours" : esc(x.p.name)}`, `<i class="up">${gPc(x.g)}</i>`, x.p.name, gScr(x)))) : ""}${opts(gSel(t, "sg", "Scrolls", G_SC, g) + (PRICES.d ? gSel(t, "mx", "Max. price", G_MAX, mx) : ""))}`, go); }
+  if (t.k === "perf"){ const g = gGrade(t), mx = PRICES.d ? gMax(t) : 0, P = mx ? gBudget(g, mx) : gPerfect(g), pc = Math.round(P.pc * 1000) / 10, off = Math.round((100 - pc) * 10) / 10;
+    return out(`${pc}<span class="vunit">%</span>`, mx ? (off > 0 ? `<b>${off}%</b> below what you can reach with <b>${fmtMz(mx)}</b> at Lv ${S.level}. That costs ~${fmtMz(Math.round(P.spent))}${g ? `, every ${g}% scroll working` : ", without scrolls"}.` : `Nothing with a known price up to ${fmtMz(mx)} adds damage.`) : `${off > 0 ? `<b>${off}%</b> below` : "This is"} the best gear you can wear at Lv ${S.level}${g ? `, every ${g}% scroll working` : ", without new scrolls"}.`,
+      `<div class="gbar" role="img" aria-label="${pc}%"><i style="width:${pc}%"></i></div>${P.rows.length ? rows(P.rows.slice(0, 3).map(x => gRow(`${x.label}: ${x.p.keep ? "scroll yours" : esc(x.p.name)}`, `<i class="up">${gPc(x.g)}</i>${x.cost ? ` <small>~${fmtMz(Math.round(x.cost))}</small>` : ""}`, x.p.name, gScr(x)))) : ""}${opts(gSel(t, "sg", "Scrolls", G_SC, g) + (PRICES.d ? gSel(t, "mx", "Budget", G_MAX, mx) : ""))}`, go); }
   if (t.k === "upg"){ const g = gGrade(t), by = t.by === "mesos" && PRICES.d ? "mesos" : "dmg", A = gUpgrades(g), L = by === "mesos" ? A.filter(x => x.cost > 0).sort((a, b) => b.g / b.cost - a.g / a.cost) : A, x = L[0];
     const nm = x => x.kind === "scroll" ? `Scroll your ${esc((SLOTS.find(s => s[0] === x.slot) || [])[1] || "item").toLowerCase()}` : x.rebuy ? `A fresh ${esc(x.name)}` : esc(x.name), ct = x => x.cost ? ` · ~${fmtMz(x.cost)}` : "";
     return out(x ? `<span class="gname">${nm(x)}</span>` : "—", x ? `<b class="gup">${gPc(x.g)}</b> damage per hit${ct(x)}${gBit(x) ? `<br>${gBit(x)} scroll${x.sc.n === 1 ? "" : "s"}${gEach(x) ? `, <b class="gup">${gEach(x)}</b> for each that works` : ""}` : ""}` : by === "mesos" ? "No upgrade with a known price right now." : "Nothing you can wear or scroll now adds damage.",
@@ -125,6 +153,6 @@ function gearTile(t, at, plain){ return gReal(() => { const [ico, col, lbl] = GT
     L.length > 1 ? rows(L.slice(1, 5).sort((a, b) => a.lv - b.lv).map(y => gRow(`Lv ${y.lv}: ${esc(y.name)}`, `<i class="up">${gPc(y.g)}</i>`, y.label))) : "", go); }); }
 /* the line "Now: …" in the window behind the + */
 function gearNow(t){ return gReal(() => t.k === "job" ? `${gTips().length} tips` : t.k === "stat" ? (s => s.rate ? `1 ${s.A} ≈ ${s.rate.toFixed(1)} ${s.main}` : "")(gStats()) : t.k === "build" ? (n => n ? `${n} to look at` : "looks good")(gChecks().length) : !gHasGear() ? "" :
-  t.k === "perf" ? `${Math.round(gPerfect(60, 0).pc * 100)}%` : t.k === "upg" ? (x => x ? `${x.name} ${gPc(x.g)}` : "")(gUpgrades(60)[0]) : t.k === "slots" ? `${gOpen()} open` : (x => x ? `${x.name} (Lv ${x.lv})` : "")(gSoon()[0])); }
+  t.k === "perf" ? `${Math.round(gPerfect(60).pc * 100)}%` : t.k === "upg" ? (x => x ? `${x.name} ${gPc(x.g)}` : "")(gUpgrades(60)[0]) : t.k === "slots" ? `${gOpen()} open` : (x => x ? `${x.name} (Lv ${x.lv})` : "")(gSoon()[0])); }
 document.addEventListener("change", ev => { const e = ev.target.closest && ev.target.closest("[data-gopt]"); if (!e) return; const [id, k] = e.dataset.gopt.split(":"), t = tileById(id); if (!t) return; t[k] = k === "by" ? e.value : +e.value; renderAll(); });
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-gtip]"); if (!b) return; const [id, i] = b.dataset.gtip.split(":"), t = tileById(id); if (!t) return; const n = gReal(gTips).length, back = b.getAttribute("aria-label"); t.i = ((+i % n) + n) % n; renderAll(); const f = document.querySelector(`#summary [data-tid="${id}"] [aria-label="${back}"]`); if (f) f.focus({preventScroll:true}); });
