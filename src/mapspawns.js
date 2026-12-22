@@ -90,6 +90,12 @@ const MOB_GMS = {"Fairy":"95:3000001","Axe Stump":1130100,"Blue Mushroom":222010
 const MOB_MEOW_ANIM = {"56":"fly"};   // Golden Stirge flies
 /* the size a monster really has in those still pictures, in game pixels: some have an empty border (measured) */
 const MOB_STILL = {"59":[149, 108], "61":[207, 222], "63":[228, 284]};   // Rafflesia, Myewood, Sporewood
+/* pictures that are blurry at the source (Myewood): sharpened a little */
+const MOB_SOFT = {"61":1};
+function mobSharp(img){
+  if (!document.getElementById("mobSharp")) document.body.insertAdjacentHTML("beforeend", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="mobSharp" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feConvolveMatrix order="3" kernelMatrix="0 -.5 0 -.5 3 -.5 0 -.5 0"/></filter></svg>`);
+  img.classList.add("msharp");
+}
 /* At a glance tiles: a bigger monster in the game is bigger on the tile. Small ones are enlarged, less so the bigger they are; the biggest fill the
    space. A tall one may stand up to MOB_UP px higher, next to a short name. w, h = game pixels; returns the scale */
 const MOB_UP = 26, MOB_BIG = 214;
@@ -107,9 +113,14 @@ function mobStillFit(img){
   if (!el || !W) return;
   if (!el._ro && mobStillRo){ el._ro = 1; mobStillRo.observe(el); }
   if (!el.clientWidth || !el.clientHeight || el.classList.contains("spr")) return;
-  const [w, h] = MOB_STILL[el.dataset.mob] || [W, H], sc = mobTileFit(el, w, h), free = el.clientHeight - h * sc, top = Math.min(free / 2, free) - (H - h) * sc / 2;
+  const [w, h] = MOB_STILL[el.dataset.mob] || [W, H], px = el.getBoundingClientRect().width / el.clientWidth * devicePixelRatio;   // screen pixels per css pixel
+  let sc = mobTileFit(el, w, h);
+  if (sc * px > 1 && sc * px < 1.3) sc = 1 / px;   // almost its own size: exactly its own size, so every pixel is as sharp as in the picture
+  const free = el.clientHeight - h * sc, top = Math.min(free / 2, free) - (H - h) * sc / 2;
   for (const [k, v] of [["width", W * sc], ["height", H * sc], ["left", (el.clientWidth - W * sc) / 2], ["top", top]]) img.style.setProperty(k, v + "px", "important");
   img.style.position = "absolute";
+  img.style.setProperty("image-rendering", sc * px < 1 ? "auto" : "pixelated", "important");   // smaller: mix the pixels, don't drop some of them
+  if (MOB_SOFT[el.dataset.mob]) mobSharp(img);
 }
 window.mobStillFit = mobStillFit;   // for onload in mobPic
 function mobPic(e){
