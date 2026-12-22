@@ -845,7 +845,7 @@ window.__mf = {computeSets, usefulColumn, usefulList, setJob, histSnapshot, rend
       tip.style.left = Math.max(10, Math.min(window.innerWidth - w - 10, r.left + r.width/2 - w/2)) + "px";
       // below the thing it explains; above it only when there's no room below AND that doesn't cover the site's header
       // (title, tabs, buttons). It never takes clicks (pointer-events: none), so it can't block a button.
-      const place = () => { const h = tip.offsetHeight, hd = document.querySelector("body > header"), hb = window.hdrOff ? window.hdrOff() : hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0, inHd = hd && hd.contains(el);
+      const place = () => { const h = tip.offsetHeight, hd = document.querySelector("body > header"), hb = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0, inHd = hd && hd.contains(el);
         let top = r.bottom + 8;
         if (top + h > window.innerHeight - 10 && !inHd && r.top - h - 8 >= hb + 6) top = r.top - h - 8;
         tip.style.top = Math.max(inHd ? r.bottom + 8 : hb + 6, Math.min(top, window.innerHeight - h - 10)) + "px"; };
