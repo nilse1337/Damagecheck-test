@@ -233,7 +233,7 @@ function expRateTip(m, r){
   return `<b>EXP per hour on ${esc(m.map)}</b><br>Players around level ${r.lv}${r.far ? ` (too little data at your level ${S.level})` : ""}:`
     + `<table class="exprt">${r.per.map(([k, x]) => row(EXPR_CLS[k], x, k === r.own)).join("")}${row("All classes", r.all, !r.own)}</table>`
     + (r.mesos != null ? `${EXPR_CLS[r.own]} also pick up ${fmt(r.mesos)} mesos / hr${r.pots != null ? ` and use ${fmt(r.pots)} mesos of potions / hr` : ""}.<br>` : "")
-    + `${r.own ? "Shown: your class. The data has no split per job." : EXPR_CLS[r.cls] ? "Shown: the average of all classes, too few of your class were tracked here." : "Shown: the average of all classes."}<br>Half of the players got more, half got less (Maple Classic Tracker).`;
+    + `${r.own ? "Shown: your class. The data has no split per job." : EXPR_CLS[r.cls] ? "Shown: the average of all classes, too few of your class were tracked here." : "Shown: the average of all classes."}<br>Half of the players got more, half got less.`;
 }
 /* mesos per hour players really pick up on the map, same idea: your class, else the average of the other classes (weighted by players; the API has no all-class number), else the closest level */
 function mapMesoRate(m){
@@ -256,9 +256,8 @@ function mesoRateTip(m, r){
   return `<b>Mesos per hour on ${esc(m.map)}</b><br>Players around level ${r.lv}${r.far ? ` (too little data at your level ${S.level})` : ""}:`
     + `<table class="exprt">${r.per.map(([k, x]) => row(EXPR_CLS[k], x && x[2], x && x[1], k === r.own)).join("")}${row("Average", Math.round(r.avg / 100) * 100, r.n, !r.own)}</table>`
     + (r.pots != null ? `${EXPR_CLS[r.own]} use ${fmt(r.pots)} mesos of potions / hr there.<br>` : "")
-    + `Mesos picked up, before potions${r.own ? "" : EXPR_CLS[r.cls] ? ". Shown: the average, too few of your class were tracked here" : ". Shown: the average"} (Maple Classic Tracker).`;
+    + `Mesos picked up, before potions${r.own ? "" : EXPR_CLS[r.cls] ? ". Shown: the average, too few of your class were tracked here" : ". Shown: the average"}.`;
 }
-const EXPR_CREDIT = `<div class="note expcredit">EXP and mesos per hour from <a href="https://mapleclassictracker.app" target="_blank" rel="noopener">Maple Classic Tracker</a></div>`;
 
 /* confirmed drops (MeowDB: players report drops and vote them up or down), fetched by a GitHub Action into drops.json
    drops.json: {t: time, m: {"<monster id>": [[itemId, iconId, name, type E/U/S/O, up, down], ...]}}, best first */
