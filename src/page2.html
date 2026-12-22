@@ -1536,7 +1536,7 @@ html.modalopen,html.modalopen body{overflow:hidden!important}
 .ttrow .ttpic .mobpic img{height:auto;width:auto;max-height:64px;max-width:76px}
 @media (min-width:701px){.ttrow{grid-template-columns:26px 76px 1fr 84px 76px 76px 84px 92px auto}}
 /* column names above the monsters, on the same grid as the rows */
-.ttstat u{text-decoration:none}.tthdr{display:none}
+.ttstat u{text-decoration:none}.ttxr u,.ttmph u{display:block}.avgt{font-style:normal;font-weight:800;color:var(--warn)}.pchip.pexp small:has(.avgt){opacity:1}.tthdr{display:none}
 @media (min-width:701px){
   .tthdr{display:grid;gap:10px;align-items:end;padding:2px 8px 0;border:1px solid transparent;border-bottom:0}
   .ttcols .tthdr,.ttcols .ttrow{grid-template-columns:26px 76px minmax(0,1fr) var(--gt) 88px auto}.ttcols .tthdr{grid-template-columns:26px 76px minmax(0,1fr) var(--gt) 88px 40px}
@@ -2621,7 +2621,7 @@ function renderSummary(){
         const chips = [
           `<span class="pchip map" ${T(`<b>${esc(m.map)}</b> · ${esc(m.street)}<br>The map with the most ${esc(e.name)} (MeowDB).${url ? '<br>Click to open it on MeowDB.' : ''}`)}>📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(m.map)}</a>` : esc(m.map)}</span>`,
           `<span class="pchip pspawn" ${T(`${(() => { const mid = MAP_IDS[m.map + "~" + m.street]; return mid ? spawnMapHtml(mid, String(e.id).replace(/^m/, ""), (e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e")) : ""; })()}<b>${m.n} ${esc(e.name)}</b> spawn on ${esc(m.map)}${m.total > m.n ? ` (${m.total} monsters in total)` : ''}.`)}>👾 ${m.n} spawnpoints</span>`,
-          (() => { const r = mapExpRate(m); return r ? `<span class="pchip pexp" ${T(expRateTip(m, r))}>📈 ${fmt(r.exp)} EXP / hr <small>${r.own || 'average'}${r.far ? ` Lv ${r.lv}` : ''}</small></span>` : ''; })(),   // phones and tablets; wider screens have it as a column
+          (() => { const r = mapExpRate(m); return r ? `<span class="pchip pexp" ${T(expRateTip(m, r))}>📈 ${fmt(r.exp)} EXP/hr <small>${rateFrom(r)}</small></span>` : ''; })(),   // phones and tablets; wider screens have it as a column
           // (party size chip removed: keep the top 5 short)
         ].filter(Boolean).join('');
         const conds = cond.map(([l, x]) => `<span class="tcond ${l}">${esc(x)}</span>`).join('');
@@ -2632,14 +2632,14 @@ function renderSummary(){
       ${(() => { const mz = e._mz, mph = e._mph, est = mz.est ? '~' : '';
         const mTitle = `<b>Mesos / kill: ${est}${fmt(Math.round(mz.avg))}</b> (${mz.est ? 'no player reports on MeowDB yet: estimated from level' : `MeowDB reports ${mz.min}–${mz.max}`})`;
         const mm = mobMap(e), mr = mapMesoRate(mm);   // tracked mesos per hour on the map, else our own estimate (~)
-        const cMph = mr ? `<span class="ttstat ttmph ${mr.own ? 'own' : ''}" data-tip="${esc(mesoRateTip(mm, mr) + '<br>' + mTitle)}"><b>${fmt(mr.mesos)}</b><small><u>mesos / hr · </u>${mr.far ? `Lv ${mr.lv}` : mr.own || 'average'}</small></span>`
-          : `<span class="ttstat ttmph" data-tip="${esc(mTitle + '<br>' + TIP_MESOS)}"><b>~${fmt(Math.round(mph / 100) * 100)}</b><small><u>mesos / hr · </u>estimate</small></span>`;
+        const cMph = mr ? `<span class="ttstat ttmph ${mr.own ? 'own' : ''}" data-tip="${esc(mesoRateTip(mm, mr) + '<br>' + mTitle)}"><b>${fmt(mr.mesos)}</b><small><u>mesos / hr</u>${rateFrom(mr)}</small></span>`
+          : `<span class="ttstat ttmph" data-tip="${esc(mTitle + '<br>' + TIP_MESOS)}"><b>~${fmt(Math.round(mph / 100) * 100)}</b><small><u>mesos / hr</u>estimate</small></span>`;
         const cEh = `<span class="ttstat" data-tip="${esc(TIP_EXP)}"><b>${fmt(Math.round(e.exp / e._ko))}</b><small><u>EXP / hit</u></small></span>`;
         const kc = km === 'low' ? koCell(e) : {txt:String(e._ko), tip:''};
         const cKo = `<span class="ttstat ${kc.two ? 'kotwo' : ''}" title="${kc.tip ? kc.tip + ' · ' : ''}low ${e.dmg.worst} · avg ${e.dmg.ko} · high ${e.dmg.hi > 0 ? Math.ceil(e.hp / (e.dmg.hi * RR.at.hits)) : '∞'}"><b>${kc.txt}</b><small><u>hits to kill</u></small></span>`;
         const cE = `<span class="ttstat ttmob" data-tip="${esc(TIP_EXP)}"><b>${fmt(e.exp)}</b><small><u>EXP</u></small></span>`;
         const xm = mobMap(e), xr = mapExpRate(xm);   // EXP per hour on the map (your class, else the average)
-        const cXr = xr ? `<span class="ttstat ttxr ${xr.own ? 'own' : ''}" data-tip="${esc(expRateTip(xm, xr))}"><b>${fmt(xr.exp)}</b><small><u>EXP / hr · </u>${xr.far ? `Lv ${xr.lv}` : xr.own || 'average'}</small></span>` : `<span class="ttstat ttxr" data-tip="Nobody tracked enough EXP on this map yet (Maple Classic Tracker)."><b>—</b><small><u>EXP / hr</u></small></span>`;
+        const cXr = xr ? `<span class="ttstat ttxr ${xr.own ? 'own' : ''}" data-tip="${esc(expRateTip(xm, xr))}"><b>${fmt(xr.exp)}</b><small><u>EXP / hr</u>${rateFrom(xr)}</small></span>` : `<span class="ttstat ttxr" data-tip="Nobody tracked enough EXP on this map yet (Maple Classic Tracker)."><b>—</b><small><u>EXP / hr</u></small></span>`;
         const cell = {level:`<span class="ttstat"><b>${e.level}</b><small><u>level</u></small></span>`, exph:cEh, exphr:cXr, exp:cE, mesos:cMph, ko:cKo};
         return colKeys().map(k => cell[k]).join(""); })()}
       <span class="ttstat" title="Damage after this monster's ${RR.type === 'magic' ? 'magic' : 'physical'} defense"><b>${RR.type === 'magic' ? 'M' : 'P'}.DEF ${e.dmg.def || 0}</b><small>${e.dmg.def ? '−' + Math.round((1 - e.dmg.defF) * 100) + '% dmg' : 'no defense'}</small></span>
@@ -4612,7 +4612,7 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   /* top-5 rows: one line of map info; the rest is in the monster's page (tap the row) */
   #topTrain .ttplan .tpl + .tpl{display:none}
   #topTrain .ttplan .pchip{font-size:11px;padding:2px 7px}
-  #topTrain .ttplan .pexp{flex-wrap:wrap;gap:0 4px;overflow:visible}
+  #topTrain .ttplan .pexp{padding:2px 5px;flex-wrap:wrap;gap:0 4px;overflow:visible}
   /* monster page tables: labels wrap so the numbers stay on screen */
   #pageCalc .rcol table.mini{width:100%;table-layout:fixed}
   #pageCalc .rcol table.mini td{white-space:normal!important;overflow-wrap:anywhere}

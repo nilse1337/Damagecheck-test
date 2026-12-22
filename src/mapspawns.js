@@ -230,12 +230,14 @@ function mapMesoRate(m){
   }
   return null;
 }
+/* what a per-hour number stands for, shown right under it: your class or the average, plus the level when it isn't yours */
+const rateFrom = r => `${r.own || '<em class="avgt">average</em>'}${r.far ? ` Lv ${r.lv}` : ''}`;
 function mesoRateTip(m, r){
   const row = (n, v, pl, on) => `<tr${on ? ' class="on"' : ''}><td>${n}</td><td>${v != null ? `${fmt(v)} / hr` : "too few players"}</td><td>${v != null ? `${pl} players` : ""}</td></tr>`;
   return `<b>Mesos per hour on ${esc(m.map)}</b><br>Players around level ${r.lv}${r.far ? ` (too little data at your level ${S.level})` : ""}:`
     + `<table class="exprt">${r.per.map(([k, x]) => row(EXPR_CLS[k], x && x[2], x && x[1], k === r.own)).join("")}${row("Average", Math.round(r.avg / 100) * 100, r.n, !r.own)}</table>`
     + (r.pots != null ? `${EXPR_CLS[r.own]} use ${fmt(r.pots)} mesos of potions / hr there.<br>` : "")
-    + `Mesos picked up, before potions${r.own ? "" : EXPR_CLS[r.cls] ? ". Shown: the average, too few of your class were tracked here" : ""} (Maple Classic Tracker).`;
+    + `Mesos picked up, before potions${r.own ? "" : EXPR_CLS[r.cls] ? ". Shown: the average, too few of your class were tracked here" : ". Shown: the average"} (Maple Classic Tracker).`;
 }
 const EXPR_CREDIT = `<div class="note expcredit">EXP and mesos per hour from <a href="https://mapleclassictracker.app" target="_blank" rel="noopener">Maple Classic Tracker</a></div>`;
 
