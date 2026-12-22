@@ -2313,7 +2313,12 @@ const ttScroll = (y1, T) => { const y0 = scrollY; y1 = Math.max(0, Math.min(y1, 
   const step = now => { const k = Math.min(1, (now - st) / T); scrollTo(0, y0 + d * ease(k)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
 document.addEventListener("click", ev => {
   // Close under the list / Hide list: fold it back up behind the tiles and scroll so "At a glance" sits right under the top menu bar
+  const phone = matchMedia("(max-width:900px)").matches;
+  // phones: the list is simply there or gone (unfolding it made the whole page shift every frame) and its tile stays in sight, right under the header
+  const toTile = (el, smooth) => { if (!el) return; const hd = document.querySelector("body > header"), hp = hd && getComputedStyle(hd).position, off = hd && (hp === "sticky" || hp === "fixed") ? hd.getBoundingClientRect().height : 0;
+    const y = Math.max(0, el.getBoundingClientRect().top + scrollY - off - 14); if (smooth) ttScroll(y, 350); else scrollTo(0, y); };
   const closeList = () => { const t = $("topTrain"); if (!t || t.classList.contains("ttout")) return; const k = S.topList;
+    if (phone){ const i = [...$("summary").querySelectorAll(".tile")].findIndex(x => x.classList.contains("open")); S.topList = null; S.topCollapsed = true; renderAll(); toTile($("summary").querySelectorAll(".tile")[i]); return; }
     const hd = document.querySelector("body > header"), hp = hd && getComputedStyle(hd).position, off = hd && (hp === "sticky" || hp === "fixed") ? hd.getBoundingClientRect().height : 0, gh = document.querySelector('.sechead[data-c="glance"]');
     const y1 = gh ? gh.getBoundingClientRect().top + scrollY - off - 8 : scrollY;
     t.classList.add("ttout"); $("summary").classList.add("ttcl"); ttScroll(y1, 450);
@@ -2321,6 +2326,7 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-ttclose]")){ ev.stopPropagation(); closeList(); return; }
   if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]") && S.topList && S.topList === (ev.target.closest("[data-ttfold]").dataset.ttfold === "1" ? "train" : ev.target.closest("[data-ttfold]").dataset.ttfold)){ ev.stopPropagation(); closeList(); return; }
   if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k, was = S.topList; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
+  if (phone){ if (S.topList) toTile($("summary").querySelector(".tile.open"), !was); return; }
   // opened: scroll the list into view, just under the site's header, in step with the unfold (0.55 s, same easing)
   if (S.topList) requestAnimationFrame(() => { const t = $("topTrain"); if (!t || t.style.display === "none") return;
     // scroll so the list's bottom edge (with the Close button) lines up with the bottom of the screen, where the next part / footer starts;
@@ -2476,11 +2482,13 @@ function ttFold(open, T, done){
 function ttLink(){
   const t = $("topTrain"), sm = $("summary"); if (!t || !sm) return;
   const open = t.style.display !== "none" && t.innerHTML ? sm.querySelector(".tile.open") : null;
-  sm.classList.toggle("ttsrc", !!open); t.classList.toggle("ttlinked", !!open);
+  if (!open) sm.classList.remove("ttflat"); sm.classList.toggle("ttsrc", !!open); t.classList.toggle("ttlinked", !!open);
   const box = sm.parentElement; let sv = box.querySelector(":scope > .ttsvg");
   if (!open){ if (sv) sv.remove(); return; }
   const cs = getComputedStyle(open), tc = cs.getPropertyValue("--tc").trim() || "var(--accent)", bg = getComputedStyle(t).backgroundColor;
-  t.style.setProperty("--ttc", tc);
+  t.style.setProperty("--ttc", tc); sm.style.setProperty("--ttbg", bg);
+  const flat = innerWidth <= 900 && open.offsetWidth >= t.offsetWidth - 2; sm.classList.toggle("ttflat", flat);   // one tile per row: two plain boxes that touch, no drawing over the page
+  if (flat){ if (sv) sv.remove(); return; }
   if (!sv){ box.insertAdjacentHTML("beforeend", '<svg class="ttsvg" aria-hidden="true"><defs><linearGradient id="ttgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ttg0"/><stop offset="1" class="ttg1"/></linearGradient><linearGradient id="ttgl" gradientUnits="userSpaceOnUse" x1="0" x2="0"><stop offset="0" class="ttl0"/><stop offset=".5" class="ttl0" stop-opacity=".45"/><stop offset="1" class="ttl0" stop-opacity="0"/></linearGradient></defs><path class="ttfill" fill="url(#ttgr)"/><path class="ttline" fill="none" stroke="url(#ttgl)"/></svg>'); sv = box.lastElementChild; }
   sv.style.setProperty("--ttc", tc); sv.style.setProperty("--ttbg", bg); sm.style.setProperty("--ttbg", bg); sv.style.setProperty("--ttup", cs.getPropertyValue("--tileup").trim() || bg);
   const a = open.getBoundingClientRect(), b = t.getBoundingClientRect(), c = sv.getBoundingClientRect(), z = b.width && t.offsetWidth ? b.width / t.offsetWidth : 1, dp = devicePixelRatio || 1;
@@ -2512,8 +2520,11 @@ const TTCLOSE = `<div class="ttclosew"><button type="button" class="ttclose" dat
 function setTiles(sm, html){
   const tp = document.createElement("div"); tp.innerHTML = html;
   const nw = [...tp.children], old = [...sm.children].filter(c => c.id !== "topTrain");
-  nw.forEach(n => n._src = n.outerHTML);
-  if (old.length === nw.length && old.every(o => o._src)) nw.forEach((n, i) => { if (old[i]._src !== n._src) old[i].replaceWith(n); });
+  nw.forEach(n => { n._src = n.outerHTML; const b = n.querySelector(".tbpic"); if (b) b._pic = b.innerHTML; });
+  if (old.length === nw.length && old.every(o => o._src)) nw.forEach((n, i) => { if (old[i]._src === n._src) return;
+    const a = old[i].querySelector(".tbpic"), b = n.querySelector(".tbpic");
+    if (a && b && a._pic === b._pic) b.replaceWith(a);   // the same monster: keep its loaded picture, a new one blinks
+    old[i].replaceWith(n); });
   else { old.forEach(o => o.remove()); sm.prepend(...nw); }
 }
 const KXS = {};   // per list: is the EXP group folded, and since when
@@ -2662,13 +2673,13 @@ function renderSummary(){
     const t5 = colSel === "exphr" || colSel === "level";
     return `<div class="ttlist ttcols ${t5 ? 'tt5' : ''}" style="--gc:${w(colKeys())};--gt:${w(colKeys().filter((k, i) => !i || k !== "exphr" && !(t5 && k === "exp")))}">${colHead(P)}${L.map(trRow).join("")}</div>`; };
   const trRow = (e, i) => `<div class="ttrow ${wkOf(e).length ? 'elrow' : ''}" data-jump="${esc(e.id)}" ${wkOf(e).length ? `style="--ec:${WKC[wkOf(e)[0]]}"` : ''}>${wkOf(e).length ? wkBg(wkOf(e), true) : ''}
-      <span class="ttrank">${i+1}</span><span class="ttpic">${mobPic(e)}</span><span class="ttname"><span class="ttnm">${esc(e.name)}</span>${e.isFly ? ' <span class="ttag">🪽 flying</span>' : ''}${e.isBoss ? ' <span class="ttag">👑 boss</span>' : ''}${e.isUndead ? ' <span class="ttag">💀 undead</span>' : ''}${S.showTypeTags === false ? '' : monsterWeak(e).map(([k, l]) => ` <span class="tag t-el-${k}" title="Takes extra damage from ${k}">${l} WEAKNESS</span>`).join('')}<small>Lv ${e.level}${e._low ? ` <span style="color:#f5a524">(${S.level - e.level} levels below you)</span>` : ''}${e.region ? ' · ' + esc(e.region) : ''}</small>${(() => { const t = trainPlan(e); if (!t) return ''; const m = t.m;
+      <span class="ttrank">${i+1}</span><span class="ttpic">${mobPic(e)}</span><span class="ttname"><span class="ttnm">${esc(e.name)}</span>${e.isFly ? ' <span class="ttag">🪽 flying</span>' : ''}${e.isBoss ? ' <span class="ttag">👑 boss</span>' : ''}${e.isUndead ? ' <span class="ttag">💀 undead</span>' : ''}${S.showTypeTags === false ? '' : monsterWeak(e).map(([k, l]) => ` <span class="tag t-el-${k}" title="Takes extra damage from ${k}">${l} WEAKNESS</span>`).join('')}<small>Lv ${e.level}${e._low ? ` <span style="color:#f5a524">(${S.level - e.level} levels below you)</span>` : ''}${e.region ? `<span class="rgn"> · ${esc(e.region)}</span>` : ''}</small>${(() => { const t = trainPlan(e); if (!t) return ''; const m = t.m;
         const cond = t.cond.filter(([l]) => l !== "ok" || !/No special/.test(t.cond[0][1]));
         const T = (txt) => `data-tip="${esc(txt)}"`;
         const url = mapUrl(m), per = t.per >= 10 ? Math.round(t.per) : t.per.toFixed(1);
         const chips = [
           `<span class="pchip map" ${T(`<b>${esc(m.map)}</b> · ${esc(m.street)}<br>${m.best ? `The best average EXP / hr of the maps with plenty of ${esc(e.name)} (Maple Classic Tracker).` : `The map with the most ${esc(e.name)} (MeowDB).`}${url ? '<br>Click to open it on MeowDB.' : ''}`)}>📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(m.map)}</a>` : esc(m.map)}</span>`,
-          `<span class="pchip pspawn" ${T(`${(() => { const mid = mapId(m); return mid ? spawnMapHtml(mid, String(e.id).replace(/^m/, ""), (e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e")) : ""; })()}<b>${m.n} ${esc(e.name)}</b> spawn on ${esc(m.map)}${m.total > m.n ? ` (${m.total} monsters in total)` : ''}.`)}>👾 ${m.n} spawnpoints</span>`,
+          `<span class="pchip pspawn" ${T(`${(() => { const mid = mapId(m); return mid ? spawnMapHtml(mid, String(e.id).replace(/^m/, ""), (e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e")) : ""; })()}<b>${m.n} ${esc(e.name)}</b> spawn on ${esc(m.map)}${m.total > m.n ? ` (${m.total} monsters in total)` : ''}.`)}>👾 ${m.n} <span class="spw">spawnpoints</span></span>`,
           (() => { const r = mapExpRate(m); return r ? `<span class="pchip pexp" ${T(expRateTip(m, r))}>📈 ${fmt(r.exp)} EXP/hr <small>${rateFrom(r)}</small></span>` : ''; })(),   // phones and tablets; wider screens have it as a column
           // (party size chip removed: keep the top 5 short)
         ].filter(Boolean).join('');
@@ -2689,7 +2700,8 @@ function renderSummary(){
         const xm = mobMap(e), xr = mapExpRate(xm);   // EXP per hour on the map (your class, else the average)
         const cXr = xr ? `<span class="ttstat ttxr ${xr.own ? 'own' : ''}" data-tip="${esc(expRateTip(xm, xr))}"><b>${fmt(xr.exp)}</b><small><u>EXP / hr</u>${rateFrom(xr)}</small></span>` : `<span class="ttstat ttxr" data-tip="Nobody tracked enough EXP on this map yet (Maple Classic Tracker)."><b>—</b><small><u>EXP / hr</u></small></span>`;
         const cell = {level:`<span class="ttstat"><b>${e.level}</b><small><u>level</u></small></span>`, exph:cEh, exphr:cXr, exp:cE, mesos:cMph, ko:cKo};
-        return colKeys().map(k => cell[k]).join(""); })()}
+        const four = [...new Set([colSel, "exphr", "mesos", "ko", "exph"])].slice(0, 4);   // phones show these four in a strip under the name
+        return colKeys().map(k => four.includes(k) ? cell[k].replace('class="ttstat', `class="ttstat m4${k === colSel ? ' mpk' : ''}`) : cell[k]).join(""); })()}
       <span class="ttstat" title="Damage after this monster's ${RR.type === 'magic' ? 'magic' : 'physical'} defense"><b>${RR.type === 'magic' ? 'M' : 'P'}.DEF ${e.dmg.def || 0}</b><small>${e.dmg.def ? '−' + Math.round((1 - e.dmg.defF) * 100) + '% dmg' : 'no defense'}</small></span>
       <button class="blbtn" data-bl="${esc(e.id)}" title="Don't suggest ${esc(e.name)} any more (undo in Settings)">✕</button></div>`;
   // your damage per hit with the picked skill, before the monster's defense and without crits
@@ -2704,6 +2716,8 @@ function renderSummary(){
     return `    <span class="kmgrp"><span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${goal("level")}<span class="kexp${shut ? " shut" : ""}${ago < 280 ? " mv" : ""}">${shut ? `<button class="kxtab" data-${P}tgoal="${st.last}" aria-expanded="false" title="Rank by EXP: per hit, per hour or per monster">EXP</button>` : "<em>EXP</em>"}<span class="kxs" style="animation-delay:-${ago}ms">${goal("exph")}${goal("exphr")}${goal("exp")}</span></span>${goal("mesos")}</div></span>
     <span class="kmgrp"><span class="kmlbl">Hits to kill:</span><div class="seg kmode">${[0,1,2,3].map(k => `<button data-${P}hk="${k}" class="${hk===k?'on':''}" title="${hkTip[k]}" aria-label="${hkTip[k]}">${hkLbl(k)}</button>`).join("")}</div></span>
     <span class="kmgrp"><span class="kmlbl">Damage range:</span><div class="seg kmode kmdmg">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}" title="${dmgTip[k]} damage you do per hit with ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? ` (${RR.at.hits} hits per attack)` : ''}, before the monster's defense and without crits. Used to work out the hits to kill.">${l}${dmgNum(k)}</button>`).join("")}</div></span>${blReset(P === "wk" ? "weak" : "train")}`; };
+  const optFold = (tg, km, hk, C) => `<button type="button" class="ttoptbtn" data-ttopts="1"><em>⚙ ${{level:"Level", exph:"EXP / Hit", exphr:"EXP / Hr", exp:"EXP / Mob", mesos:"Mesos"}[tg] || ""} · ${hk ? hkLbl(hk) : "Any hits"} · ${{avg:"Average", high:"Highest"}[km] || "Lowest"} ${dmgNum(dmgOf[km] === undefined ? "low" : km)}</em> <span>${window.TTOPTS ? "▴" : "▾"}</span></button>
+    <div class="ttopts ${window.TTOPTS ? "open" : ""}">${C}</div>`;   // phones: one line with the picked options, tap it for all of them
   const trCtrls = mkCtrls("", km, hk, tg, [["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]);
   const tc = S.topList !== "train";   // closed by default; opens from the "Best EXP per hit" tile
   if (S.topList === "acc" || S.topList === "weak"){   // the other two tiles: a simple top 5 about their own subject
@@ -2715,23 +2729,22 @@ function renderSummary(){
       list.forEach(e => { const w = wInfo.get(e); e._ko = w.ko; e._low = e.level < S.level - 15; e._mz = w.mz; e._mph = w.mph; });
       km = wkm; hk = whk; colSel = wtg;   // the rows show this list's own choices
       $("topTrain").style.display = "";
-      $("topTrain").innerHTML = `<div class="tthead flt"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button><b data-ttfold="weak" style="cursor:pointer">Filters:</b>${mkCtrls("wk", wkm, whk, wtg, [["level","Level"],["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]])}</div>
+      $("topTrain").innerHTML = `<div class="tthead flt"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button><b data-ttfold="weak" style="cursor:pointer">Filters:</b>${optFold(wtg, wkm, whk, mkCtrls("wk", wkm, whk, wtg, [["level","Level"],["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]))}</div>
         ${list.length ? `${colList("wk", list)}${list.some(e => mapExpRate(mobMap(e)) || mapMesoRate(mobMap(e))) ? EXPR_CREDIT : ""}` : `<div class="note" style="padding:10px">${hk ? `No weak monster you kill in ${hk}${hk>=3?'+':''} hit${hk>1?'s':''} (try another hits-to-kill option).` : 'No weak monster you can hit yet.'}</div>`}${TTCLOSE}`;
       return;
     }
     $("topTrain").style.display = "";
     $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="${S.topList}" title="Hide the list">▴</button><b data-ttfold="${S.topList}" style="cursor:pointer">${isAcc ? '🎯 Next monsters to reach with more ACC' : weakLbl.replace(' · highest you hit', ' — highest you hit')}</b>${blReset(isAcc ? "acc" : "weak")}</div>
       <div class="ttlist ttcols2">${isAcc && list.length ? '<div class="tthdr"><span></span><span></span><span class="thn">Monster</span><span class="thc">Level</span><span class="thc on">ACC needed</span><span class="thc">Hit rate now</span><span class="thc">ACC for 100%</span></div>' : ''}${list.map((e, i) => `<div class="ttrow ttrow2 ${wkOf(e).length ? 'elrow' : ''}" data-jump="${esc(e.id)}" ${wkOf(e).length ? `style="--ec:${WKC[wkOf(e)[0]]}"` : ''}>${wkOf(e).length ? wkBg(wkOf(e), true) : ''}<span class="ttrank">${i+1}</span><span class="ttpic">${mobPic(e)}</span><span class="ttname"><span class="ttnm">${esc(e.name)}</span>${e.isBoss ? ' <span class="ttag">👑 boss</span>' : ''}<div class="note">${esc(e.region || '')}</div></span>
-        <span class="ttstat"><b>${e.level}</b><small><u>level</u></small></span>
-        ${isAcc ? `<span class="ttstat"><b class="near">+${e.missing}</b><small><u>ACC needed</u></small></span><span class="ttstat"><b>${Math.round(e.raw*100)}%</b><small><u>hit rate now</u></small></span><span class="ttstat"><b>${e.acc100}</b><small><u>ACC for 100%</u></small></span>`
-          : `${(() => { const kc = koCell(e); return `<span class="ttstat ${kc.two ? 'kotwo' : ''}" title="${kc.tip}"><b>${kc.txt}</b><small>hits to kill</small></span>`; })()}<span class="ttstat"><b>${fmt(e.exp)}</b><small>EXP</small></span><span class="ttstat"><b>${Number.isFinite(e.dmg.ko) ? fmt(Math.round(e.exp / e.dmg.ko)) : '—'}</b><small>EXP / hit</small></span>`}
+        <span class="ttstat m4"><b>${e.level}</b><small><u>level</u></small></span>
+        ${isAcc ? `<span class="ttstat m4 mpk"><b class="near">+${e.missing}</b><small><u>ACC needed</u></small></span><span class="ttstat m4"><b>${Math.round(e.raw*100)}%</b><small><u>hit rate now</u></small></span><span class="ttstat m4"><b>${e.acc100}</b><small><u>ACC for 100%</u></small></span>`
+          : `${(() => { const kc = koCell(e); return `<span class="ttstat ${kc.two ? 'kotwo' : ''}" title="${kc.tip}"><b>${kc.txt}</b><small>hits to kill</small></span>`; })()}<span class="ttstat m4"><b>${fmt(e.exp)}</b><small>EXP</small></span><span class="ttstat m4"><b>${Number.isFinite(e.dmg.ko) ? fmt(Math.round(e.exp / e.dmg.ko)) : '—'}</b><small>EXP / hit</small></span>`}
         </div>`).join("") || '<div class="note" style="padding:10px">Nothing here.</div>'}</div>${TTCLOSE}`;
     return;
   }
   $("topTrain").style.display = tc ? "none" : "";
   $("topTrain").innerHTML = tc ? "" : `<div class="tthead flt"><button class="ttfold" data-ttfold="1" title="Hide the list">▴</button><b data-ttfold="1" style="cursor:pointer">Filters:</b>
-    <button type="button" class="ttoptbtn" data-ttopts="1"><em>⚙ ${{exph:"EXP / Hit", exphr:"EXP / Hr", exp:"EXP / Mob", mesos:"Mesos"}[tg] || ""} · ${hk ? hkLbl(hk) : "Any hits"} · ${{avg:"Average", high:"Highest"}[km] || "Lowest"} ${dmgNum(dmgOf[km] === undefined ? "low" : km)}</em> <span>${window.TTOPTS ? "▴" : "▾"}</span></button>
-    <div class="ttopts ${window.TTOPTS ? "open" : ""}">${trCtrls}</div>
+    ${optFold(tg, km, hk, trCtrls)}
     </div>
     ${tc ? '' : top.length ? `${colList("", top)}${top.some(e => mapExpRate(mobMap(e)) || mapMesoRate(mobMap(e))) ? EXPR_CREDIT : ""}`
     : `<div class="note">No monster within 15 levels that you can hit every time${(S.hitsKill||0) ? ` and kill in ${S.hitsKill}${S.hitsKill>=3?'+':''} hit${S.hitsKill>1?'s':''} (try another hits-to-kill option)` : ''}${bl.size ? ' (some are hidden — see Settings)' : ''}.</div>`}${TTCLOSE}`;
@@ -2999,7 +3012,8 @@ function renderInspector(){
   S.selectedId = e.id;
   const d = e.dmg, ko = Number.isFinite(d.ko) ? d.ko : null, hc = e.raw >= 1 ? "ok" : e.missing <= 10 ? "near" : "bad";
   const mz = (() => { try { return mobMesos(e); } catch(x){ return null; } })();
-  const maps = MOB_MAPS[String(e.id).replace(/^m/, "")] || [];
+  const bm = mobMap(e), bmId = bm && bm.best ? mapId(bm) : null, bmXr = bmId ? mapExpRate(bm) : null;   // the map with the best average EXP / hr goes first (the same one as on the tiles and in the top 5s)
+  const maps = [...(MOB_MAPS[String(e.id).replace(/^m/, "")] || [])].sort((a, b) => (b[0] === bmId) - (a[0] === bmId));
   const EL = [["fire","🔥","Fire"],["ice","❄","Ice"],["lightning","⚡","Lightning"],["holy","✨","Holy"],["poison","☠","Poison"]];
   const ev = k => k === "fire" ? e.fire : k === "ice" ? e.ice : (e.el && e.el[k]) || 0;
   const elChips = EL.filter(([k]) => ev(k)).map(([k, ic, nm]) => { const x = ev(k), kind = x === 1 ? "weak" : x === -2 ? "immune" : "resist";
@@ -3028,9 +3042,9 @@ function renderInspector(){
     </div>
     ${elChips ? `<div class="elchips">${elChips}</div>` : '<div class="note" style="margin:2px 0 10px">No weaknesses or resistances.</div>'}
     ${maps.length ? (() => { const scol = e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e", mobNo = String(e.id).replace(/^m/, "");
-      const chip = ([id, n]) => { const nm = MAP_NAMES[id] || [id, ""]; return `<a class="imap" href="https://meowdb.com/msclassic/maps/${id}" target="_blank" rel="noopener" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.<br>Click to open it on MeowDB.`)}">📍 ${esc(nm[0])} <span class="imapn">👾 <b>${n}</b></span></a>`; };
+      const chip = ([id, n]) => { const nm = MAP_NAMES[id] || [id, ""]; const best = id === bmId && bmXr; return `<a class="imap${best ? " imbest" : ""}" href="https://meowdb.com/msclassic/maps/${id}" target="_blank" rel="noopener" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.<br><br>${expRateTip(bm, bmXr)}` : ""}<br>Click to open it on MeowDB.`)}">📍 ${esc(nm[0])} <span class="imapn">👾 <b>${n}</b></span>${best ? `<span class="imxr"><small>Best EXP</small> <b>${fmt(bmXr.exp)}</b> / hr <small>${rateFrom(bmXr)}</small></span>` : ""}</a>`; };
       const more = maps.length - 3;
-      return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((m, i) => i < 3 ? chip(m) : chip(m).replace('class="imap"', 'class="imap imx"')).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}</div>`; })() : ''}
+      return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((m, i) => i < 3 ? chip(m) : chip(m).replace('class="imap"', 'class="imap imx"')).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}${bmXr ? EXPR_CREDIT : ''}</div>`; })() : ''}
     ${WIDE.matches ? `<h3 class="ptitle">⚔ Damage</h3><div id="dmgSlot" class="dslot"></div>` : `<div class="tabs sw ${S.tab==='dmg'?'dmg':''}" title="Switch between accuracy and damage"><button data-tab="acc" class="${S.tab==='acc'?'on':''}">🎯 Accuracy</button><span class="swhint">⇄</span><button data-tab="dmg" class="${S.tab==='dmg'?'on':''}">⚔ Damage</button></div>
     ${S.tab === "dmg" ? dmgTab(e) : accTab(e)}`}
     ${editBox(e)}`;
@@ -5301,6 +5315,8 @@ html body #summary.ttsrc .tile.open{opacity:1;outline:none;overflow:visible;tran
 #summary .cvmore{appearance:none;position:relative;z-index:4;display:block;margin:2px auto 0;padding:3px 12px;min-height:0;border:0;background:none;box-shadow:none;color:inherit;font:700 12px/1.3 Nunito,system-ui,sans-serif;opacity:.5;cursor:pointer}#summary .cvmore:hover,#summary .cvmore:focus-visible{opacity:1}
 body.day #summary .tcv{background:rgba(255,255,255,.38)}body.day #summary .cvf,body.day #summary .cvmap{border-color:rgba(0,0,0,.12)!important}body.day #summary .avgt{color:#8a4b00}
 html body #summary .tile.tile:has(.tcv) .tbpic{height:92px!important}html body #summary .tile.tile:has(.tcv) .tbody{padding:0!important}html body #summary .tile.tile:has(.tcv) .th{margin-bottom:4px}
+/* monster page: the map with the best average EXP / hr is a full-width first line */
+.imap.imbest{flex:1 1 100%;min-width:0;padding:7px 10px;font-weight:700;border-color:color-mix(in srgb,var(--good) 60%,var(--line));background:color-mix(in srgb,var(--good) 14%,var(--panel));flex-wrap:wrap}.imxr{margin-left:auto;white-space:nowrap}.imap .imxr b{color:var(--good);margin:0;font-size:13.5px}.imxr small{font-size:10.5px;color:var(--muted)}.imaps .expcredit{flex:1 1 100%;padding:0;font-size:11px}
 /* the open tile: two colours that run into each other. On top, from the top down: the monster's element (--tc). Under it, from the bottom up: --tileup, change it here to try another colour */
 #summary{--tileup:var(--ttbg,var(--panel));--tiletop:88%}body.day #summary,body.light #summary{--tiletop:62%}
 html body #summary.ttsrc .tile.tile.open[data-el]{--tc:var(--elc)!important}
@@ -5315,7 +5331,28 @@ html body #topTrain.ttlinked.ttel{border-top-left-radius:0!important}html body #
 html body #topTrain .tthead{background:var(--panel2)!important;border-radius:10px;padding:7px 9px}   /* one even colour of the active style over the whole bar */
 html body #topTrain.ttlinked .tthead.flt > b{color:var(--text)}
 html body #topTrain.ttlinked .tthead:not(.flt) > b{color:color-mix(in srgb,var(--ttc) 55%,var(--text))}
-@media (max-width:900px){#summary.ttsrc .tile:not(.open){opacity:.7}}
+@media (max-width:900px){#summary.ttsrc .tile:not(.open){opacity:.7;filter:none!important;transition:none}#glanceBox{overflow-anchor:none}}
+/* phones: tile and list are two boxes that touch; one plain line around them that fades out down the list */
+html body #summary.ttflat .tile.tile.open{border:2px solid var(--tc)!important;border-bottom:0!important}
+html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;padding-top:4px!important;border:2px solid!important;border-image:linear-gradient(var(--ttc),transparent 420px) 1!important;border-top:0!important;border-bottom:0!important;border-radius:0!important;box-shadow:none!important}
+/* touch screens: no hover, so a tap must not leave the dark View layer on the tile */
+@media (hover:none){#summary .tsplit > .tsv,#summary .tile.has-split:hover .tsplit > .tsv{opacity:0!important;background:none!important}#summary .tsplit > .tst:hover{background:none!important}}
+/* phones: a row = picture and name on top, then a strip with four numbers, the picked one first */
+@media (max-width:700px){
+  #topTrain .ttrow.ttrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0!important;padding:8px 0 0!important;overflow:hidden}
+  #topTrain .ttrow > .ttname{grid-column:1/-1;grid-row:1;padding:0 50px 8px 70px;min-height:56px;font-size:15px}
+  #topTrain .ttrow > .ttrank{position:absolute;left:5px;top:5px;z-index:2;min-width:19px;padding:1px 4px;border-radius:7px;background:rgba(0,0,0,.55);color:#fff;font-size:11.5px}
+  #topTrain .ttrow > .ttpic{position:absolute;left:10px;top:9px;width:52px;height:50px;align-self:start}#topTrain .ttrow > .ttpic .mobpic{width:52px;height:50px}#topTrain .ttrow > .ttpic .mobpic img{max-width:52px;max-height:50px}
+  #topTrain .ttrow > .blbtn{position:absolute;right:8px;top:8px;height:34px}
+  #topTrain .ttrow > .ttstat.ttstat{display:none!important}
+  #topTrain .ttrow > .ttstat.m4.m4{display:flex!important;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;grid-row:2;text-align:center;padding:6px 2px 7px;min-width:0;background:rgba(0,0,0,.2);border-top:1px solid rgba(255,255,255,.08)}
+  #topTrain .ttrow > .ttstat.m4 ~ .ttstat.m4{border-left:1px solid rgba(255,255,255,.08)}
+  #topTrain .ttrow > .ttstat b{font-size:14px;white-space:nowrap}#topTrain .ttrow > .ttstat small{font:600 10.5px/1.25 Nunito,system-ui,sans-serif;white-space:nowrap}#topTrain .ttrow > .ttstat u{display:block}
+  #topTrain .ttrow > .mpk{background:color-mix(in srgb,var(--ttc,var(--accent)) 26%,rgba(0,0,0,.2))!important}#topTrain .ttrow > .mpk b{font-size:15.5px}
+  #topTrain .ttplan .pexp,#topTrain .rgn,#topTrain .spw{display:none!important}
+  #topTrain .ttplan .tpl:first-child{flex-wrap:nowrap}#topTrain .ttplan .pchip.map{min-width:0;flex:0 1 auto}#topTrain .ttplan .pspawn{flex:none}#topTrain .ttplan .tcond{display:none}
+  body.day #topTrain .ttrow > .ttstat.m4{background:rgba(255,255,255,.35)}
+}
 </style>
 </body>
 </html>
