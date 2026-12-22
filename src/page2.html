@@ -2314,19 +2314,20 @@ const ttScroll = (y1, T) => { const y0 = scrollY; y1 = Math.max(0, Math.min(y1, 
 document.addEventListener("click", ev => {
   // Close under the list / Hide list: fold it back up behind the tiles and scroll so "At a glance" sits right under the top menu bar
   const phone = matchMedia("(max-width:900px)").matches;
-  // phones: the list is simply there or gone (unfolding it made the whole page shift every frame) and its tile stays in sight, right under the header
-  const toTile = (el, smooth) => { if (!el) return; const hd = document.querySelector("body > header"), hp = hd && getComputedStyle(hd).position, off = hd && (hp === "sticky" || hp === "fixed") ? hd.getBoundingClientRect().height : 0;
-    const y = Math.max(0, el.getBoundingClientRect().top + scrollY - off - 14); if (smooth) ttScroll(y, 350); else scrollTo(0, y); };
+  // phones: the list rolls out under its tile and the page never scrolls by itself: the tile you tapped stays where it is on the screen
+  const tileAt = i => $("summary").querySelectorAll(".tile")[i], openAt = () => [...$("summary").querySelectorAll(".tile")].findIndex(x => x.classList.contains("open"));
+  const hold = (i, y) => { const d = tileAt(i).getBoundingClientRect().top - y; if (Math.abs(d) > 1) scrollBy({top:d, behavior:"instant"}); };
   const closeList = () => { const t = $("topTrain"); if (!t || t.classList.contains("ttout")) return; const k = S.topList;
-    if (phone){ const i = [...$("summary").querySelectorAll(".tile")].findIndex(x => x.classList.contains("open")); S.topList = null; S.topCollapsed = true; renderAll(); toTile($("summary").querySelectorAll(".tile")[i]); return; }
+    if (phone){ const i = openAt(), hd = document.querySelector("body > header"), top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) + 14 : 14, y = tileAt(i).getBoundingClientRect().top;
+      S.topList = null; S.topCollapsed = true; renderAll(); hold(i, Math.max(y, top)); return; }   // closed from the bottom of the list: back to its tile
     const hd = document.querySelector("body > header"), hp = hd && getComputedStyle(hd).position, off = hd && (hp === "sticky" || hp === "fixed") ? hd.getBoundingClientRect().height : 0, gh = document.querySelector('.sechead[data-c="glance"]');
     const y1 = gh ? gh.getBoundingClientRect().top + scrollY - off - 8 : scrollY;
     t.classList.add("ttout"); $("summary").classList.add("ttcl"); ttScroll(y1, 450);
     ttFold(false, 450, () => { t.classList.remove("ttout"); $("summary").classList.remove("ttcl"); if (S.topList === k){ S.topList = null; S.topCollapsed = true; renderAll(); } }); };
   if (ev.target.closest("[data-ttclose]")){ ev.stopPropagation(); closeList(); return; }
   if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]") && S.topList && S.topList === (ev.target.closest("[data-ttfold]").dataset.ttfold === "1" ? "train" : ev.target.closest("[data-ttfold]").dataset.ttfold)){ ev.stopPropagation(); closeList(); return; }
-  if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k, was = S.topList; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
-  if (phone){ if (S.topList) toTile($("summary").querySelector(".tile.open"), !was); return; }
+  if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k, was = S.topList, tl = ev.target.closest("#summary .tile"), ti = tl ? [...$("summary").querySelectorAll(".tile")].indexOf(tl) : -1, ty = tl ? tl.getBoundingClientRect().top : 0; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
+  if (phone){ if (ti >= 0) hold(ti, ty); const t = $("topTrain"); t.classList.remove("ttroll"); void t.offsetWidth; t.classList.add("ttroll"); setTimeout(() => t.classList.remove("ttroll"), 400); return; }
   // opened: scroll the list into view, just under the site's header, in step with the unfold (0.55 s, same easing)
   if (S.topList) requestAnimationFrame(() => { const t = $("topTrain"); if (!t || t.style.display === "none") return;
     // scroll so the list's bottom edge (with the Close button) lines up with the bottom of the screen, where the next part / footer starts;
@@ -5335,6 +5336,8 @@ html body #topTrain.ttlinked .tthead:not(.flt) > b{color:color-mix(in srgb,var(-
 /* phones: tile and list are two boxes that touch; one plain line around them that fades out down the list */
 html body #summary.ttflat .tile.tile.open{border:2px solid var(--tc)!important;border-bottom:0!important}
 html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;padding-top:4px!important;border:2px solid!important;border-image:linear-gradient(var(--ttc),transparent 420px) 1!important;border-top:0!important;border-bottom:0!important;border-radius:0!important;box-shadow:none!important}
+@media (max-width:900px) and (prefers-reduced-motion:no-preference){#topTrain.ttroll{animation:ttroll .35s ease-out both!important}}
+@keyframes ttroll{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
 /* touch screens: no hover, so a tap must not leave the dark View layer on the tile */
 @media (hover:none){#summary .tsplit > .tsv,#summary .tile.has-split:hover .tsplit > .tsv{opacity:0!important;background:none!important}#summary .tsplit > .tst:hover{background:none!important}}
 /* phones: a row = picture and name on top, then a strip with four numbers, the picked one first */
