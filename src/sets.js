@@ -513,7 +513,7 @@ function costChip(x, extra){
   const url = p ? `https://cozy.markets/items/${p[3]}${cozyWorld() !== "windia" ? "?world=" + cozyWorld() : ""}` : "https://cozy.markets";
   const tip = `<b>${c.total != null ? `Total: ~${c.total.toLocaleString()} mesos` : 'Partly priced'}</b><br>${lines.join("<br>")}${extra ? '<br>' + extra : ''}<br><span style="color:var(--muted)">Usual Free Market prices on ${worldName()}${few ? ' · few sales, rough estimate' : ''}. Click to open on Cozy Markets.</span>`;
   const v = c.total != null ? c.total : (c.ip ? c.ip[0] : c.sp[0] * c.n);
-  return `<a class="pzchip ucchip ${few ? 'few' : ''}" href="${url}" target="_blank" rel="noopener" data-tip="${esc(tip)}">💰 ~${fmtMz(v)}${c.total == null ? '+' : ''}</a>`;
+  return `<a class="pzchip ucchip ${few ? 'few' : ''}" href="${url}" target="_blank" rel="noopener" data-tip="${esc(tip)}">💰 ~${fmtMz(v)}${c.total == null ? '+' : ''} total</a>`;
 }
 const scShort = sc => `${sc.n}× ${esc(sc.sc.target)} ${esc(sc.sc.stat)} ${sc.rate}%`;
 function splitLine(x){
