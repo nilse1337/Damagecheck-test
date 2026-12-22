@@ -294,7 +294,14 @@ function loadDrops(){
   (async () => { for (const u of DROP_URLS){ try { const r = await fetch(u, {cache:"no-cache"}); if (!r.ok) continue; const d = await r.json(); if (!d || !d.m) continue; DROPS.d = d; DROPS.st = "ok"; renderSoon(); return; } catch(x){} } DROPS.st = "none"; })();
 }
 var DROPS_OPEN = false;
-const DROP_SHOW = 8, DROP_T = {E:"Equip", U:"Use", S:"Setup", O:"Etc"};
+const DROP_SHOW = 4, DROP_T = {E:"Equip", U:"Use", S:"Setup", O:"Etc"};
+/* drops sorted by category, from the game's own item ids (130-159 weapons, 204 scrolls, 401/402 ores); inside a category the best voted stay first */
+const DROP_CATS = ["Weapons", "Armor", "Scrolls", "Use", "Ores", "Etc", "Setup"];
+function dropCat(r){
+  const g = Math.floor(+r[1] / 1e4), t = r[3];
+  return t === "E" ? (g >= 130 && g < 160 ? 0 : 1) : t === "U" ? (g === 204 ? 2 : 3) : t === "S" ? 6 : g === 401 || g === 402 ? 4 : 5;
+}
+const dropSort = L => L.slice().sort((a, b) => dropCat(a) - dropCat(b));
 function mobDrops(e){
   const id = String(e.id).replace(/^m/, ""), m = DROPS.d && DROPS.d.m;
   if (!m) return null;
@@ -316,8 +323,9 @@ function dropsHtml(e){
     const p = (typeof priceOf === "function" && PRICES.d) ? priceOf(name) : null;
     const tip = `<b>${esc(name)}</b><br>${DROP_T[t] || "Item"} · 👍 ${up} · 👎 ${down} on MeowDB${p ? `<br>Usual price ~${p[0].toLocaleString()} mesos` : ''}<br>Click to open it on MeowDB.`;
     return `<a class="idrop d${t}${i >= DROP_SHOW ? ' imx' : ''}" href="https://meowdb.com/msclassic/item-db/${+iid}" target="_blank" rel="noopener" data-tip="${esc(tip)}">${ico ? `<img src="https://cdn.meowdb.com/icons/${esc(ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="">` : ''}<span>${esc(name)}</span></a>`; };
-  const more = L.length - DROP_SHOW;
-  return `<div class="idrops ${DROPS_OPEN ? 'all' : ''}">${head}<div class="idlist">${L.map(chip).join("")}${more > 0 ? `<button type="button" class="imore" data-dropsmore="1">${DROPS_OPEN ? 'Show fewer' : `+${more} more drop${more > 1 ? 's' : ''}`}</button>` : ''}</div></div>`;
+  const cats = DROP_CATS.map((n, c) => [n, L.filter(r => dropCat(r) === c)]).filter(q => q[1].length);
+  const more = cats.reduce((n, q) => n + Math.max(0, q[1].length - DROP_SHOW), 0);   // folded: the first few of every category
+  return `<div class="idrops ${DROPS_OPEN ? 'all' : ''}">${head}${cats.map(([n, R]) => `<div class="idcat"><h5>${n}</h5><div class="idlist">${R.map(chip).join("")}</div></div>`).join("")}${more > 0 ? `<button type="button" class="imore" data-dropsmore="1">${DROPS_OPEN ? 'Show fewer' : `+${more} more drop${more > 1 ? 's' : ''}`}</button>` : ''}</div>`;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-dropsmore]"); if (!b) return; DROPS_OPEN = !DROPS_OPEN; const box = b.closest(".idrops"); box.classList.toggle("all", DROPS_OPEN);
   const n = box.querySelectorAll(".imx").length; b.textContent = DROPS_OPEN ? "Show fewer" : `+${n} more drop${n > 1 ? "s" : ""}`; try { fitWkbg(); } catch(x){} });
