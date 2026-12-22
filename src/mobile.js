@@ -3,7 +3,18 @@
   const MQ = matchMedia("(max-width:900px)");
   const isM = () => MQ.matches;
 
-  /* long lists: show the first few, then a "Show more" button (phones only) */
+  /* phones: the page shows in one go. Wait until the data is in and drawn and the pictures on the first screens are there, then call show (page2.html has a 4 s limit) */
+  if (window.__phone1) window.__bootWait = show => {
+    let still = 0;
+    const pics = () => [...document.querySelectorAll("main img")].some(i => !i.complete && !i.closest(".mobpic.spr") && i.offsetParent && i.getBoundingClientRect().top < innerHeight * 1.5);
+    const t = setInterval(() => {
+      const busy = RS_T || dataBusy() || !(MOBSPR.d || MOBSPR.off) || (document.fonts && document.fonts.status === "loading") || pics();
+      still = busy ? 0 : still + 1;
+      if (still >= 4 || !document.documentElement.classList.contains("boot")){ clearInterval(t); show(); }
+    }, 40);
+  };
+
+  /* long lists: the first half, the rest follows while scrolling (computers only: phones show every row at once, adding rows blinked) */
   const LISTS = [
     {box:"tbody", item:"tr[data-id]", first:15, step:15, what:"monsters", table:true, auto:true, half:true, all:true},
   ];
@@ -14,7 +25,7 @@
     const items = [...box.querySelectorAll(":scope > " + L.item)];
     const first = L.half ? Math.max(L.first, Math.ceil(items.length / 2)) : L.first;
     const lim = shown[L.box] || first;
-    const on = isM() || L.all, rest = items.length - lim, fade = on && rest > 0 && !!L.auto;
+    const on = !isM() && L.all, rest = items.length - lim, fade = on && rest > 0 && !!L.auto;
     // mf1..mf3: the last three shown rows fade out while more is coming
     items.forEach((e, i) => { e.classList.toggle("mhid", on && i >= lim); for (let k = 1; k <= 3; k++) e.classList.toggle("mf" + k, fade && i === lim - k); });
     const wrap = box.closest(".tablewrap"); if (wrap) wrap.classList.toggle("hasmore", on && rest > 0 && !!L.auto);
