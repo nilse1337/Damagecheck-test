@@ -21,7 +21,7 @@ function lvChart(P){
 /* ClassicRank (classicrank.com/developer): anyone may ask for one character from the page itself: its level now, when it got that level and
    when it was last seen. Every level before that comes from our own Worker (/levels in src/auth/worker.js), which holds the key for their history.
    Kept in S.crLv["world/name"] = {L:[[when it got the level, level], …], seen}. Asked at most every 6 hours, and only while the tile is on the page.
-   Their rule: a visible link next to the numbers */
+   The link to ClassicRank stands in About & credits (Niels, 22 Dec) */
 const CR_API = "https://classicrank.com/api/v1/characters/", CR_HIST = "https://damagecheck-auth.damagecheck.workers.dev/levels", CR_ASKED = {}, CR_WAIT = 6 * 3600e3;
 const crKey = () => S.charTemplate && !S.charImported || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "") ? null : cozyWorld() + "/" + S.charName.toLowerCase();
 function crLvAdd(k, d, old){   // old = the levels before this one · true = something new
@@ -55,12 +55,11 @@ async function crLvLoad(){
 function lvPoints(){
   const k = curKey(), P = HIST.snaps.filter(s => skey(s) === k && s.lv > 0).map(s => ({t:s.t, lv:s.lv})), c = S.crLv && S.crLv[crKey()];
   if (c && c.L.length){ c.L.forEach(([t, lv]) => P.push({t, lv})); P.push({t:c.seen, lv:c.L[c.L.length - 1][1]}); }
-  let top = 0; return {P:P.sort((a, b) => a.t - b.t || a.lv - b.lv).filter(p => p.lv >= top && (top = p.lv)), cr:!!(c && c.L.length)};
+  let top = 0; return P.sort((a, b) => a.t - b.t || a.lv - b.lv).filter(p => p.lv >= top && (top = p.lv));
 }
-const crCredit = () => `<a class="lvcr gctl" href="https://classicrank.com" target="_blank" rel="noopener">Levels from ClassicRank and your own scans</a>`;
-/* what the Your progress tile shows: {gain, sub, html} or null when there is only one day yet */
+/* what the Your progress tile shows: {svg, gain, sub} or null when there is only one day yet */
 function lvProgress(){
-  crLvLoad(); const {P, cr} = lvPoints(), D = lvDays(P), svg = lvChart(P), credit = cr ? crCredit() : "";
-  if (!svg) return {credit, lv:D.length ? D[0].lv : null};
-  const a = D[0], b = D[D.length - 1]; return {svg, credit, gain:b.lv - a.lv, sub:`${b.lv > a.lv ? `Level <b>${a.lv}</b> → <b>${b.lv}</b>` : `Level <b>${b.lv}</b>`} since ${crDay(a.t)}`};
+  crLvLoad(); const P = lvPoints(), D = lvDays(P), svg = lvChart(P);
+  if (!svg) return {lv:D.length ? D[0].lv : null};
+  const a = D[0], b = D[D.length - 1]; return {svg, gain:b.lv - a.lv, sub:`${b.lv > a.lv ? `Level <b>${a.lv}</b> → <b>${b.lv}</b>` : `Level <b>${b.lv}</b>`} since ${crDay(a.t)}`};
 }
