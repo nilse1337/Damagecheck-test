@@ -68,11 +68,6 @@
     const f = document.querySelector("body > .sitefoot"); if (f) document.documentElement.style.setProperty("--footH", f.offsetHeight + "px");
   }
 
-  /* an opened top-5 list (and other fold-outs) scrolls into view below the sticky tabs */
-  document.addEventListener("click", e => {
-    const f = e.target.closest("[data-ttfold]"); if (!f || !isM() || f.closest("#topTrain")) return;
-    setTimeout(() => { const t = document.getElementById("topTrain"); if (t && t.style.display !== "none" && t.offsetHeight > 40 && t.closest("#summary")){ const r = t.getBoundingClientRect(); if (r.top > innerHeight * 0.4 || r.top < 0) t.scrollIntoView({behavior:"smooth", block:"start"}); } }, 150);
-  }, true);
 
   /* top-5 options (damage range, hits to kill, priority) */
   document.addEventListener("click", e => {

@@ -2314,19 +2314,20 @@ const ttScroll = (y1, T) => { const y0 = scrollY; y1 = Math.max(0, Math.min(y1, 
 document.addEventListener("click", ev => {
   // Close under the list / Hide list: fold it back up behind the tiles and scroll so "At a glance" sits right under the top menu bar
   const phone = matchMedia("(max-width:900px)").matches;
-  // phones: the list is simply there or gone (unfolding it made the whole page shift every frame) and its tile stays in sight, right under the header
-  const toTile = (el, smooth) => { if (!el) return; const hd = document.querySelector("body > header"), hp = hd && getComputedStyle(hd).position, off = hd && (hp === "sticky" || hp === "fixed") ? hd.getBoundingClientRect().height : 0;
-    const y = Math.max(0, el.getBoundingClientRect().top + scrollY - off - 14); if (smooth) ttScroll(y, 350); else scrollTo(0, y); };
+  // phones: the list rolls out under its tile and the page never scrolls by itself: the tile you tapped stays where it is on the screen
+  const tileAt = i => $("summary").querySelectorAll(".tile")[i], openAt = () => [...$("summary").querySelectorAll(".tile")].findIndex(x => x.classList.contains("open"));
+  const hold = (i, y) => { const d = tileAt(i).getBoundingClientRect().top - y; if (Math.abs(d) > 1) scrollBy({top:d, behavior:"instant"}); };
   const closeList = () => { const t = $("topTrain"); if (!t || t.classList.contains("ttout")) return; const k = S.topList;
-    if (phone){ const i = [...$("summary").querySelectorAll(".tile")].findIndex(x => x.classList.contains("open")); S.topList = null; S.topCollapsed = true; renderAll(); toTile($("summary").querySelectorAll(".tile")[i]); return; }
+    if (phone){ const i = openAt(), hd = document.querySelector("body > header"), top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) + 14 : 14, y = tileAt(i).getBoundingClientRect().top;
+      S.topList = null; S.topCollapsed = true; renderAll(); hold(i, Math.max(y, top)); return; }   // closed from the bottom of the list: back to its tile
     const hd = document.querySelector("body > header"), hp = hd && getComputedStyle(hd).position, off = hd && (hp === "sticky" || hp === "fixed") ? hd.getBoundingClientRect().height : 0, gh = document.querySelector('.sechead[data-c="glance"]');
     const y1 = gh ? gh.getBoundingClientRect().top + scrollY - off - 8 : scrollY;
     t.classList.add("ttout"); $("summary").classList.add("ttcl"); ttScroll(y1, 450);
     ttFold(false, 450, () => { t.classList.remove("ttout"); $("summary").classList.remove("ttcl"); if (S.topList === k){ S.topList = null; S.topCollapsed = true; renderAll(); } }); };
   if (ev.target.closest("[data-ttclose]")){ ev.stopPropagation(); closeList(); return; }
   if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]") && S.topList && S.topList === (ev.target.closest("[data-ttfold]").dataset.ttfold === "1" ? "train" : ev.target.closest("[data-ttfold]").dataset.ttfold)){ ev.stopPropagation(); closeList(); return; }
-  if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k, was = S.topList; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
-  if (phone){ if (S.topList) toTile($("summary").querySelector(".tile.open"), !was); return; }
+  if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k, was = S.topList, tl = ev.target.closest("#summary .tile"), ti = tl ? [...$("summary").querySelectorAll(".tile")].indexOf(tl) : -1, ty = tl ? tl.getBoundingClientRect().top : 0; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
+  if (phone){ if (ti >= 0) hold(ti, ty); const t = $("topTrain"); t.classList.remove("ttroll"); void t.offsetWidth; t.classList.add("ttroll"); setTimeout(() => t.classList.remove("ttroll"), 400); return; }
   // opened: scroll the list into view, just under the site's header, in step with the unfold (0.55 s, same easing)
   if (S.topList) requestAnimationFrame(() => { const t = $("topTrain"); if (!t || t.style.display === "none") return;
     // scroll so the list's bottom edge (with the Close button) lines up with the bottom of the screen, where the next part / footer starts;
@@ -2482,7 +2483,7 @@ function ttFold(open, T, done){
 function ttLink(){
   const t = $("topTrain"), sm = $("summary"); if (!t || !sm) return;
   const open = t.style.display !== "none" && t.innerHTML ? sm.querySelector(".tile.open") : null;
-  if (!open) sm.classList.remove("ttflat"); sm.classList.toggle("ttsrc", !!open); t.classList.toggle("ttlinked", !!open);
+  if (!open){ sm.classList.remove("ttflat"); sm.style.removeProperty("--ttbg"); } sm.classList.toggle("ttsrc", !!open); t.classList.toggle("ttlinked", !!open);
   const box = sm.parentElement; let sv = box.querySelector(":scope > .ttsvg");
   if (!open){ if (sv) sv.remove(); return; }
   const cs = getComputedStyle(open), tc = cs.getPropertyValue("--tc").trim() || "var(--accent)", bg = getComputedStyle(t).backgroundColor;
@@ -2627,7 +2628,7 @@ function renderSummary(){
       + (mp ? `<span class="cvmap" data-tip="${esc(tip)}">📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(mp.map)}</a>` : esc(mp.map)}</span>` : "")
       + (more ? fact('<i class="crit" aria-hidden="true"></i>', k, k === 1 ? "hit to kill" : "hits to kill") + fact(TGT, `${pc}%`, "hit chance") + fact(GOALI.exp, fmt(m.exp), "EXP / mob") : "")
       + `</div><button type="button" class="cvmore" data-cvmore="1" aria-expanded="${more}">${more ? "Show less ▴" : "Show more ▾"}</button>`; };
-  // the element of the monster on the tile (what it resists): colours the tile while its list is open. No element: silver, so red always means fire
+  // the element of the monster on the tile (what it resists): colours the tile. No element: silver, so red always means fire
   const TILE_EL = {fire:"#ef3b3b", ice:"#38bdf8", lightning:"#e0ac0c", holy:"#c9b98a", poison:"#74b01c", none:"#8c9bb8"};
   const tileEl = m => { if (!m) return ""; const k = (monsterElements(m)[0] || ["none"])[0]; return ` data-el="${k}" style="--elc:${TILE_EL[k]}"`; };
   const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp, skp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}${skp ? ' has-skip' : ''}" ${attrs}${tileEl(pic)}><div class="th"><span class="ti">${TICO[ico] || ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}${skp ? mobDie(pic) : ''}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}${sp || ''}${skp || ''}</div>`;
@@ -5319,11 +5320,11 @@ body.day #summary .tcv{background:rgba(255,255,255,.38)}body.day #summary .cvf,b
 html body #summary .tile.tile:has(.tcv) .tbpic{height:92px!important}html body #summary .tile.tile:has(.tcv) .tbody{padding:0!important}html body #summary .tile.tile:has(.tcv) .th{margin-bottom:4px}
 /* monster page: the map with the best average EXP / hr is a full-width first line */
 .imap.imbest{flex:1 1 100%;min-width:0;padding:7px 10px;font-weight:700;border-color:color-mix(in srgb,var(--good) 60%,var(--line));background:color-mix(in srgb,var(--good) 14%,var(--panel));flex-wrap:wrap}.imxr{margin-left:auto;white-space:nowrap}.imap .imxr b{color:var(--good);margin:0;font-size:13.5px}.imxr small{font-size:10.5px;color:var(--muted)}.imaps .expcredit{flex:1 1 100%;padding:0;font-size:11px}
-/* the open tile: two colours that run into each other. On top, from the top down: the monster's element (--tc). Under it, from the bottom up: --tileup, change it here to try another colour */
+/* every tile with a monster, open or not: two colours that run into each other. On top, from the top down: the monster's element (--tc). Under it, from the bottom up: --tileup, change it here to try another colour */
 #summary{--tileup:var(--ttbg,var(--panel));--tiletop:88%}body.day #summary,body.light #summary{--tiletop:62%}
-html body #summary.ttsrc .tile.tile.open[data-el]{--tc:var(--elc)!important}
-html body:not(.day) #summary.ttsrc .tile.tile.open[data-el] .tvname{color:#fff!important;-webkit-text-fill-color:#fff;background:none!important;text-shadow:0 1px 4px rgba(0,0,0,.5)}
-html body #summary.ttsrc .tile.tile.open{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) var(--tiletop),transparent),color-mix(in srgb,var(--tc) 42%,transparent) 45%,transparent 96%),linear-gradient(0deg,var(--tileup),color-mix(in srgb,var(--tileup) 55%,transparent) 55%,transparent),var(--ttbg,var(--panel))!important;background-clip:padding-box!important}
+html body #summary .tile.tile.tile[data-el]{--tc:var(--elc)!important}
+html body:not(.day) #summary .tile.tile.tile[data-el] .tvname{color:#fff!important;-webkit-text-fill-color:#fff;background:none!important;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+html body #summary .tile.tile.tile[data-el],html body #summary.ttsrc .tile.tile.open{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) var(--tiletop),transparent),color-mix(in srgb,var(--tc) 42%,transparent) 45%,transparent 96%),linear-gradient(0deg,var(--tileup),color-mix(in srgb,var(--tileup) 55%,transparent) 55%,transparent),var(--ttbg,var(--panel))!important;background-clip:padding-box!important}
 html body #topTrain.ttlinked{border:3px solid transparent!important;border-radius:14px!important;background-image:none!important;box-shadow:0 12px 30px rgba(0,0,0,.3)!important}
 .glance{position:relative}
 .ttsvg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:4}
@@ -5337,6 +5338,8 @@ html body #topTrain.ttlinked .tthead:not(.flt) > b{color:color-mix(in srgb,var(-
 /* phones: tile and list are two boxes that touch; one plain line around them that fades out down the list */
 html body #summary.ttflat .tile.tile.open{border:2px solid var(--tc)!important;border-bottom:0!important}
 html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;padding-top:4px!important;border:2px solid!important;border-image:linear-gradient(var(--ttc),transparent 420px) 1!important;border-top:0!important;border-bottom:0!important;border-radius:0!important;box-shadow:none!important}
+@media (max-width:900px) and (prefers-reduced-motion:no-preference){#topTrain.ttroll{animation:ttroll .35s ease-out both!important}}
+@keyframes ttroll{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
 /* touch screens: no hover, so a tap must not leave the dark View layer on the tile */
 @media (hover:none){#summary .tsplit > .tsv,#summary .tile.has-split:hover .tsplit > .tsv{opacity:0!important;background:none!important}#summary .tsplit > .tst:hover{background:none!important}}
 /* phones: a row = picture and name on top, then a strip with four numbers, the picked one first */
