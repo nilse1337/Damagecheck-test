@@ -22,10 +22,15 @@
 } catch(e){} })();
 /* the page is built by script: show it in one go once it's ready, instead of painting a half-built page that then jumps around */
 document.documentElement.classList.add("boot");
-addEventListener("DOMContentLoaded", function(){ requestAnimationFrame(function(){ setTimeout(function(){ document.documentElement.classList.remove("boot"); }, 0); }); });
-setTimeout(function(){ document.documentElement.classList.remove("boot"); }, 4000);   // safety net
+/* phones and small tablets: also wait for the data and pictures that used to drop in one by one (bootWait in mobile.js) */
+window.__phone1 = Math.min(innerWidth, screen.width) <= 900;   // screen: this runs before the viewport tag, when a phone still says it is 980 wide
+if (window.__phone1) document.documentElement.classList.add("boot1");
+function bootShow(){ document.documentElement.classList.remove("boot", "boot1"); }
+addEventListener("DOMContentLoaded", function(){ requestAnimationFrame(function(){ setTimeout(function(){ if (window.__bootWait) window.__bootWait(bootShow); else bootShow(); }, 0); }); });
+setTimeout(bootShow, 4000);   // safety net
 </script>
-<style>html.boot main,html.boot footer,html.boot #liteBar,html.boot .dbgstyle,html.boot #st6bg,html.boot #st7bg,html.boot #st8bg,html.boot #st9bg{visibility:hidden}</style>
+<style>html.boot main,html.boot footer,html.boot #liteBar,html.boot .dbgstyle,html.boot #st6bg,html.boot #st7bg,html.boot #st8bg,html.boot #st9bg{visibility:hidden}
+html.boot1 body::after{content:"";position:fixed;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:4px solid rgba(140,150,170,.3);border-top-color:#f59e0b;animation:lspin .8s linear infinite}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MapleStory Classic World Damage &amp; Accuracy Calculator | damagecheck.it</title>
 <meta name="description" content="Free MapleStory Classic World (MSCW) calculator: your hit chance and accuracy needed on every monster, hits to kill, the best training spots by EXP per hit, and the gear upgrades that add the most damage.">
@@ -3175,11 +3180,12 @@ function renderList(){
   };
   // only the first rows are built straight away; the rest follows as soon as the visitor starts scrolling (once per visit)
   const first = LIST_FULL ? rows.length : Math.max(LIST_FIRST, rows.findIndex(e => e.id === S.selectedId) + 1);
-  $("tbody").innerHTML = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more monsters…</td></tr>` : "");
+  const html = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more monsters…</td></tr>` : "");
+  const tb = $("tbody"); if (!window.__phone1 || tb._html !== html || !tb.querySelector("tr[data-id]")){ tb.innerHTML = html; tb._html = html; }   // phones: the same rows stay, drawing them again blinks
   LIST_REST = first < rows.length ? () => rows.slice(first).map(rowHtml).join("") : null;
 }
-/* the rest of the monster list: built on the first scroll (or when something needs every row, like stepping through monsters) */
-const LIST_FIRST = 12; let LIST_FULL = false, LIST_REST = null;
+/* the rest of the monster list (phones build every row at once): built on the first scroll (or when something needs every row, like stepping through monsters) */
+const LIST_FIRST = 12; let LIST_FULL = !!window.__phone1, LIST_REST = null;
 function listFull(){
   LIST_FULL = true; const rest = LIST_REST; LIST_REST = null; if (!rest) return;
   const ld = document.querySelector("#tbody > .listload"); const html = rest();
@@ -5570,7 +5576,7 @@ html.lite .litebar .x{text-decoration:none;color:var(--dim);margin-left:4px}
 /* keep the scrollbar space when a window locks scrolling, so the page doesn't jump sideways (layout shift) */
 html{scrollbar-gutter:stable}
 /* monster rows below the screen are only laid out when scrolled near (faster first render) */
-#tbody tr{content-visibility:auto;contain-intrinsic-size:auto 64px}
+@media (min-width:901px){#tbody tr{content-visibility:auto;contain-intrinsic-size:auto 64px}}
 /* the "loading more monsters" row of the monster list */
 #tbody > tr.listload{display:block;grid-column:1/-1}
 #tbody > tr.listload td{display:flex;align-items:center;justify-content:center;gap:10px;padding:18px 10px;color:var(--muted);font-size:13px;font-weight:700}
