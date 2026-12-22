@@ -177,7 +177,7 @@ function mobSprTick(){
     if (!s.fit){   // scale to the box the picture had: the idle animation fills it (at most twice its size)
       const cw = el.clientWidth, ch = el.clientHeight, i = s.m.i;
       if (!cw || !ch) continue;
-      s.sc = Math.min(cw / i[2], ch / i[3], +el.dataset.max || 2); s.bot = Math.max(0, (ch - i[3] * s.sc) / 2); s.fit = 1; s.a = null;
+      s.sc = Math.min(cw / i[2], ch / i[3], +el.dataset.max || (el.closest(".tbpic") ? 3 : 2)); s.bot = Math.max(0, (ch - i[3] * s.sc) / 2); s.fit = 1; s.a = null;
       s.sp.style.bottom = s.bot + "px"; s.sp.style.backgroundSize = `${D.W * s.sc}px ${D.H * s.sc}px`;
       s.sp.classList.toggle("px", s.sc > 1.2);
     }
