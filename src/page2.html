@@ -104,7 +104,7 @@ body.st6 .title b.pxbrand i{-webkit-text-fill-color:#2ef5c8}
 .btn.small{padding:5px 9px;font-size:12px}
 .btn.danger{color:var(--bad)}
 
-main{max-width:1400px;margin:0 auto;padding:16px 20px 60px;display:grid;gap:14px}
+main{max-width:var(--pageW,1560px);margin:0 auto;padding:16px 20px 60px;display:grid;gap:14px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
 .lbl{display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
 
@@ -1174,7 +1174,7 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .savechar.hsbig{padding:10px 20px;font-size:14.5px}
 .histok{display:inline-block;padding:7px 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--good) 40%,transparent);background:color-mix(in srgb,var(--good) 10%,transparent);color:var(--good);font-size:13px;font-weight:700}
 .tile .tnote{display:block;margin-top:4px;font-size:11.5px;opacity:.75;line-height:1.35}
-.sitefoot{max-width:1400px;margin:10px auto 0;padding:22px 24px 30px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+.sitefoot{max-width:var(--pageW,1560px);margin:10px auto 0;padding:22px 24px 30px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
 .sf-row{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
 .sf-brand{font-weight:800;color:var(--text)}
 .sf-links{display:flex;gap:6px 18px;flex-wrap:wrap}.sf-links button{background:none;border:0;padding:0;font:inherit;color:var(--muted);cursor:pointer}.sf-links button:hover{color:var(--accent)}.sf-list{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.6}.sf-list b{color:var(--text)}
@@ -2651,7 +2651,7 @@ function deckApply(){
 /* room for the arrows: the margin next to the page, and where there is too little of it a bit of the row itself */
 function deckFit(){
   const g = $("glanceBox"), v = $("tview"); if (!g || !g.parentElement || !g.offsetWidth) return;
-  const r = g.getBoundingClientRect(), free = Math.max(0, Math.min(r.left, document.documentElement.clientWidth - r.right)) / (r.width / g.offsetWidth || 1) - 4, need = 46;
+  const r = g.getBoundingClientRect(), free = Math.max(0, Math.min(r.left, document.documentElement.clientWidth - r.right)) / (r.width / g.offsetWidth || 1) - 4, need = 38;
   const inn = DECK_MQ.matches ? Math.max(0, need - free) : 0;
   g.style.paddingInline = inn ? inn + "px" : ""; v.style.setProperty("--pk", (DECK_MQ.matches ? Math.min(110, Math.max(need, free)) : 0) + "px");
 }
@@ -2976,8 +2976,8 @@ function renderSummary(){
       : m ? `<div class="seg kmode kmcr fix">${sw('data-delem="1"', true, true, `<b>${N(sk.el)}: always counted on a monster</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. ${esc(m.name)} ${says(on1)}.`, `${EXI[sk.el]} ${on1 === 1 ? "+0%" : elPc(on1)}`, "Elemental")}</div>`
       : `<div class="seg kmode kmcr">${sw(`data-delem="${o.x ? 0 : 1}"`, o.x, false, `<b>+ Elemental: ${o.x ? "on" : "off"}</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. Switch this on to see your damage on monsters that are weak to it: <b>${elPc(S.weakMul)}</b>.`, `+ Elemental <span class="exi" aria-hidden="true">${EXI[sk.el]}</span>`)}</div>`;
     const ko = d && koInfo(m, o), sub = m && !(m.hit > 0.005) ? `You can't hit <b>${esc(m.name)}</b> yet. This is what a hit would do.` : m ? `On <b>${esc(m.name)}</b> (Lv ${m.level}): <b>${Math.round(m.hit * 100)}%</b> hit, <b>${Number.isFinite(d.ko) ? fmt(ko.n) : "∞"}</b> ${ko.n === 1 && Number.isFinite(d.ko) ? "hit" : "hits"} to kill.` : `With ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? `, ${RR.at.hits} hits per attack` : ""}${k ? `, on monsters weak to ${k}` : ""}, before defense.`;
-    const num = (q, l) => { const h = row ? dnum(q, row[q]) : dmgNum(q, c, k); return `<div class="dx ${q}" style="--n:${(h.match(/<i /g) || []).length}"><small>${l}</small>${h}</div>`; };
-    return plain(t, at, "💥", "#e11d2e", "Damage per hit", "", sub, `<div class="dctl dmgx"><div class="dstage">${m ? `<span class="dmpic">${mobPic(m)}</span>` : ""}<div class="dhero">${num("avg", "Average hit")}</div></div>
+    const avg = row ? row.avg : clampDmg((c ? dmgCr : dmgOf).avg * (k ? S.weakMul : 1)), num = (q, l) => { const h = row ? dnum(q, row[q]) : dmgNum(q, c, k); return `<div class="dx ${q}" style="--n:${(h.match(/<i /g) || []).length}"><small>${l}</small>${h}</div>`; };
+    return plain(t, at, "💥", "#e11d2e", "Damage per hit", "", sub, `<div class="dctl dmgx"><div class="dstage">${m ? `<span class="dmpic">${mobPic(m)}</span>` : ""}<div class="dhero"><div class="dx" style="--n:${fmt(avg).length}"><small>Average hit</small><b class="davg">${fmt(avg)}</b></div></div></div>
       <div class="dlh">${num("low", "Lowest")}${num("high", "Highest")}</div>
       <div class="dsw">${m ? `<span class="dmob on"><button type="button" data-dmob="1" title="Select another monster">🎯 <b>${esc(m.name)}</b></button><button type="button" class="dmobx" data-dmobx="1" title="Back to your damage without a monster" aria-label="Clear the monster">✕</button></span>` : `<button type="button" class="dmob" data-dmob="1">🎯 <b>Select mob</b></button>`}${crB}${elB}</div></div>`); };
   const hitLine = m => `<span class="cvx"><b>${Math.round(m.hit * 100)}%</b> hit · <b>${Number.isFinite(m.dmg.ko) ? fmt(koInfo(m).n) : '∞'}</b> hits to kill</span>`;
@@ -5315,7 +5315,7 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 .rembanner{position:fixed;left:10px;right:10px;top:10px;z-index:2147482000;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0b3b2a;color:#d1fae5;border:1px solid #10b981;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px}.rembanner span{flex:1}.rembanner button{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer}
 .gcam ~ .rembanner,body:has(.gcam) .rembanner{display:none}.mpcam small{white-space:normal;display:block;line-height:1.3}.mpcam .beta{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);vertical-align:2px;margin-left:4px;letter-spacing:.04em}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
 /* footer: wider than the page, so the list's edges vanish behind it, with a soft fade outside them */
-@media (min-width:901px){body > .sitefoot{max-width:calc(1400px + 84px)!important;margin-left:auto;margin-right:auto;
+@media (min-width:901px){body > .sitefoot{max-width:calc(var(--pageW,1560px) + 84px)!important;margin-left:auto;margin-right:auto;
   -webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
   mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
   padding-left:calc(66px + var(--fpl,0px))!important;padding-right:66px!important;background:color-mix(in srgb,var(--bg) 98%,transparent)!important}}
@@ -5565,7 +5565,7 @@ html.lite footer,html.lite .tablewrap,html.lite #st9aurora{-webkit-mask:none!imp
 html.lite .panel,html.lite .tile,html.lite .btn,html.lite .ttrow,html.lite tr{box-shadow:none!important}
 html.lite img{filter:none!important}
 .litebar{display:none}
-html.lite .litebar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px auto 0;max-width:1400px;padding:7px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--muted);font-size:12.5px}
+html.lite .litebar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px auto 0;max-width:var(--pageW,1560px);padding:7px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--muted);font-size:12.5px}
 html.lite .litebar button{font:inherit;font-weight:700;color:var(--accent);background:none;border:0;cursor:pointer;text-decoration:underline;padding:0}
 html.lite .litebar .x{text-decoration:none;color:var(--dim);margin-left:4px}
 /* small screens: the style picker is a small tab low on the left that opens on tap (this rule must win over the desktop position) */
@@ -5736,10 +5736,10 @@ body.day .xrows > div{background:rgba(255,255,255,.38)}
 .tlback{margin-left:auto}.tlback[hidden]{display:none}.tlback:not([hidden]) + .tlreset{margin-left:8px}@media (max-width:520px){.tlback:not([hidden]) span,.tlback:not([hidden]) + .tlreset span{display:none}}.tlreset{margin-left:auto}.tlreset:disabled{opacity:.45;cursor:default}
 /* the Damage per hit tile: the average hit big in the middle (next to the monster you selected), lowest and highest under it, the switches at the bottom */
 .dmgx{display:flex;flex-direction:column;flex:1 1 auto;gap:8px;margin-top:4px}
-.dstage{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-height:96px;border-radius:12px;background:radial-gradient(closest-side,rgba(255,214,102,.34),rgba(255,120,60,.12) 60%,transparent)}
+.dstage{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-height:72px}
 .dhero{flex:1 1 0;min-width:0;container-type:inline-size;text-align:center}.dmpic{flex:0 0 34%;height:96px;display:grid;place-items:center;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}#summary .dmpic .mobpic{width:100%;height:96px;min-height:0;display:grid;place-items:center}.dmpic .mobpic img{max-width:100%;height:92px;max-height:92px;object-fit:contain}
 .dx small{display:block;font-size:12px;font-weight:700;color:#ffe3df;text-shadow:0 1px 2px rgba(0,0,0,.5)}.dmgx .dn{height:1.05em;margin:0;filter:drop-shadow(0 3px 5px rgba(0,0,0,.45))}
-.dhero .dn{font-size:min(68px,calc(118cqw / var(--n)))}.dhero small{font-size:13px;margin-bottom:2px}
+.davg{display:block;font-size:min(46px,calc(150cqw / var(--n)));font-weight:800;line-height:1.1;color:#fff}.dhero small{font-size:13px;margin-bottom:2px}
 .dlh{display:grid;grid-template-columns:1fr 1fr;border-radius:11px;background:rgba(0,0,0,.28)}.dlh .dx{container-type:inline-size;min-width:0;padding:6px 8px 8px;text-align:center}.dlh .dx + .dx{border-left:1px solid rgba(255,255,255,.13)}.dlh .dn{font-size:min(30px,calc(100cqw / var(--n)))}
 .dlh .dn.high .crit{left:-.72em;width:1.35em;height:1.25em;margin-top:-.7em}
 .dsw{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}.dsw .kmode button{padding:5px 9px}
