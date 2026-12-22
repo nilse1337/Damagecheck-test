@@ -216,7 +216,28 @@ function expRateTip(m, r){
     + (r.mesos != null ? `${EXPR_CLS[r.own]} also pick up ${fmt(r.mesos)} mesos / hr${r.pots != null ? ` and use ${fmt(r.pots)} mesos of potions / hr` : ""}.<br>` : "")
     + `${r.own ? "Shown: your class. The data has no split per job." : EXPR_CLS[r.cls] ? "Shown: the average of all classes, too few of your class were tracked here." : "Shown: the average of all classes."}<br>Half of the players got more, half got less (Maple Classic Tracker).`;
 }
-const EXPR_CREDIT = `<div class="note expcredit">EXP per hour from <a href="https://mapleclassictracker.app" target="_blank" rel="noopener">Maple Classic Tracker</a></div>`;
+/* mesos per hour players really pick up on the map, same idea: your class, else the average of the other classes (weighted by players; the API has no all-class number), else the closest level */
+function mapMesoRate(m){
+  loadExpRates();
+  const id = m && MAP_IDS[m.map + "~" + m.street], R = EXPR.d && EXPR.d.r; if (!id || !R) return null;
+  const c = jobOf().cls, cls = c[0].toUpperCase() + c.slice(1), near = Math.round(S.level / 5) * 5, K = Object.keys(EXPR_CLS);
+  const at = (k, lv) => { const x = R[k] && R[k][lv] && R[k][lv][+id]; return x && x[2] != null ? x : null; };
+  const lvs = [...new Set(K.flatMap(k => Object.keys(R[k] || {})))].map(Number).sort((a, b) => Math.abs(a - near) - Math.abs(b - near) || Math.abs(a - S.level) - Math.abs(b - S.level));
+  for (const lv of lvs){
+    const per = K.map(k => [k, at(k, lv)]), L = per.map(x => x[1]).filter(Boolean); if (!L.length) continue;
+    const own = Math.abs(lv - near) <= 5 ? at(cls, lv) : null, n = L.reduce((t, x) => t + x[1], 0), avg = L.reduce((t, x) => t + x[2] * x[1], 0) / n;
+    return {mesos:own ? own[2] : Math.round(avg / 100) * 100, lv, far:lv !== near, near:Math.abs(lv - near) <= 5, own:own ? cls : null, cls, pots:own && own[3], avg, n, per};
+  }
+  return null;
+}
+function mesoRateTip(m, r){
+  const row = (n, v, pl, on) => `<tr${on ? ' class="on"' : ''}><td>${n}</td><td>${v != null ? `${fmt(v)} / hr` : "too few players"}</td><td>${v != null ? `${pl} players` : ""}</td></tr>`;
+  return `<b>Mesos per hour on ${esc(m.map)}</b><br>Players around level ${r.lv}${r.far ? ` (too little data at your level ${S.level})` : ""}:`
+    + `<table class="exprt">${r.per.map(([k, x]) => row(EXPR_CLS[k], x && x[2], x && x[1], k === r.own)).join("")}${row("Average", Math.round(r.avg / 100) * 100, r.n, !r.own)}</table>`
+    + (r.pots != null ? `${EXPR_CLS[r.own]} use ${fmt(r.pots)} mesos of potions / hr there.<br>` : "")
+    + `Mesos picked up, before potions${r.own ? "" : EXPR_CLS[r.cls] ? ". Shown: the average, too few of your class were tracked here" : ""} (Maple Classic Tracker).`;
+}
+const EXPR_CREDIT = `<div class="note expcredit">EXP and mesos per hour from <a href="https://mapleclassictracker.app" target="_blank" rel="noopener">Maple Classic Tracker</a></div>`;
 
 /* confirmed drops (MeowDB: players report drops and vote them up or down), fetched by a GitHub Action into drops.json
    drops.json: {t: time, m: {"<monster id>": [[itemId, iconId, name, type E/U/S/O, up, down], ...]}}, best first */
