@@ -164,7 +164,7 @@ body.light .crit,body.day .crit{filter:drop-shadow(0 0 .6px #7a3d00) drop-shadow
 .kmdmg button .dn.high{margin-left:12px}
 .dn.low{--r:0%}.dn.avg{--r:50%}.dn.high{--r:100%}.dn{font-size:17px}.dn.high .crit{position:absolute;left:-9px;top:50%;width:27px;height:25px;margin:-14px 0 0}
 .kmel{align-items:center}.kmell{padding:0 4px 0 8px;font-size:12px;font-weight:800;color:var(--muted);cursor:help;white-space:nowrap}.kmcr button:not(.on) .exi,.kmel button:not(.on){opacity:.6}
-.kmcr.none button{opacity:.5;cursor:help}.kmcr button:not(.on) .crit{opacity:.55}
+.kmcr.none button{opacity:.5;cursor:help}.kmcr.fix button{cursor:help}.kmcr button:not(.on) .crit{opacity:.55}
 .ttopts{display:none}.ttopts.open{display:contents}.kmdr .kmlbl{cursor:help}
 .ttoptbtn{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border:1px solid var(--line2);border-radius:10px;background:color-mix(in srgb,var(--xg,var(--line2)) 28%,transparent);color:var(--text);font:700 13px Nunito,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.ttoptbtn:hover{border-color:var(--accent)}.ttoptbtn em{font-style:normal}.ttoptbtn b{font-weight:800;font-size:14px;margin-right:3px}
 /* MapleStory's own critical hit burst (Effect/BasicEff.img/NoCri1/effect, maplestory.io) */
@@ -2318,7 +2318,7 @@ document.addEventListener("click", ev => { const h = ev.target.closest("[data-hk
 document.addEventListener("click", ev => { const k = ev.target.closest("[data-kmode]"); if (k){ ev.stopPropagation(); S.koMode = k.dataset.kmode; renderAll(); } }, true);
 const elemVal = v => v === "1" ? true : v === "0" ? false : v;   // "fire" / "ice" / "lightning" = a White Knight's charge
 document.addEventListener("click", ev => { const k = ev.target.closest("[data-crit],[data-wkcrit],[data-elem],[data-wkelem]"); if (!k) return; ev.stopPropagation(); if (k.getAttribute("aria-disabled")) return;   // + Crit and + Elemental
-  const ev1 = k.dataset.elem ?? k.dataset.wkelem; if (ev1 != null){ S[k.dataset.elem != null ? "elem" : "wkElem"] = elemVal(ev1); renderAll(); return; }
+  const ev1 = k.dataset.elem; if (ev1 != null){ S.elem = elemVal(ev1); renderAll(); return; }
   if (k.dataset.crit != null) S.crit = k.dataset.crit === "1"; else S.wkCrit = k.dataset.wkcrit === "1"; renderAll(); }, true);
 // the "Weak to …" list keeps its own choices
 document.addEventListener("click", ev => { const t = ev.target.closest("[data-wktgoal],[data-wkhk],[data-wkkmode]"); if (!t) return; ev.stopPropagation();
@@ -2739,15 +2739,17 @@ function renderSummary(){
   const bl = new Set(S.blacklist || []);
   const accPool = () => all.filter(e => e.raw < 1 && !bl.has(e.id) && !blNames.has(baseName(e.name)));   // skipped (hidden) monsters stay out of the ACC goal too
   // hits to kill from the low end, the average or the high end of your damage range (stat window range for physical classes)
-  // the two switches behind Damage range, per list: c = "+ Crit" (count critical hits), x = "+ Elemental" (count what an element does to the monster).
+  // the two switches behind Damage range, per list: c = "+ Crit" (count critical hits), x = "+ Elemental" (only monsters weak to the element of the attack, and the bonus in the damage numbers).
   // x is on / off for skills with an element; a White Knight's element comes from the charge on the weapon: x = that element, or false
   const EXI = {fire:"🔥", ice:"❄", lightning:"⚡", holy:"✨", poison:"☠"}, CHARGES = ["fire", "ice", "lightning"], charger = S.char.job === "whiteknight";
   const elSkills = skillsForJob().filter(k => k.el), hasEl = charger || elSkills.length > 0;   // characters without elemental attacks don't get the box
-  const opts = (c, x) => ({c:c !== false, x:charger ? (CHARGES.includes(x) ? x : false) : x !== false});
+  const opts = (c, x) => ({c:c !== false, x:charger ? (CHARGES.includes(x) ? x : false) : x === true && !!sk.el});
+  const wOpts = c => ({c:c !== false, x:charger ? sk.el || false : !!sk.el});   // the "Weak to …" lists: every monster there is weak to it, so always on
+  const elK = o => charger ? o.x || null : o.x ? sk.el : null, elOk = (e, o) => { const k = elK(o); return !k || e.el[k] === 1; };
   let km = S.koMode || "low", cr = opts(S.crit, S.elem);
   // the monster's damage numbers with those switches
   const VAR = new Map(), dOf = (e, o) => { const d = e.dmg; if (!o) return d;
-    const em = charger ? (o.x ? elMult({el:o.x}, e) : 1) : o.x ? d.em : 1, c = o.c ? d.c : 0; if (em === d.em && c === d.c) return d;
+    const em = charger ? (o.x ? elMult({el:o.x}, e) : 1) : d.em, c = o.c ? d.c : 0; if (em === d.em && c === d.c) return d;
     const key = e.id + "|" + c + "|" + em; let n = VAR.get(key); if (n) return n;
     const k = d.defF * em * d.ls, cm = c ? d.cm : 1, lo = clampDmg(RR.min * k), hi = clampDmg(RR.max * k), critHi = clampDmg(RR.max * k * cm), avgHit = (lo + hi) / 2 * (1 + c * (cm - 1)), perCast = avgHit * d.lines * d.hitP;
     n = Object.assign({}, d, {em, k, lo, hi, critHi, c, cm, avgHit, perCast, best:critHi > 0 ? Math.ceil(d.hp / (critHi * d.lines)) : Infinity}); n.koAvg = n.ko = perCast > 0 ? Math.ceil(d.hp / perCast) : Infinity; n.ko = reliableKo(n); VAR.set(key, n); return n; };
@@ -2774,7 +2776,7 @@ function renderSummary(){
   const okMob = e => !e.isPQ && !e.isBoss && !/\((?:[^)]*PQ|[^)]*Job Test)\)/i.test(e.name) && !(noFly && e.isFly) && !bl.has(e.id) && !blNames.has(baseName(e.name)) && (e.raw >= 1 || RR.type === "magic") && Number.isFinite(kof(e));
   let hk = S.hitsKill || 0; const hkOk = e => { if (!hk) return true; const ki = km === 'low' ? koInfo(e, cr) : null, two = ki && ki.two, lo = two ? ki.lowN : e._ko, hi = e._ko;   // a '2–3' monster shows up under 2 hits and under 3 hits
     return hk >= 3 ? hi >= 3 : (lo === hk || hi === hk); };
-  let pool = all.filter(e => okMob(e) && e.level <= S.level + 15);   // lower levels count too: a low monster you kill fast can give the most EXP per hit
+  let pool = all.filter(e => okMob(e) && elOk(e, cr) && e.level <= S.level + 15);   // lower levels count too: a low monster you kill fast can give the most EXP per hit
   pool.forEach(e => { e._ko = kof(e); e._low = e.level < S.level - 15; });
   pool = pool.filter(hkOk);
   const lowerUsed = pool.some(e => e._low);
@@ -2796,7 +2798,7 @@ function renderSummary(){
   const train = pool[0];
   const weakPool = all.filter(e => e.myWeak && !e.isBoss && !e.isPQ && (e.raw >= 1 || RR.type === "magic")).sort((a,b) => b.level - a.level);   // no bosses or PQ / job-test monsters
   // the weak list has its own damage range / hits to kill / priority choices; the tile shows the #1 of that list
-  const wkm = S.wkKo || "low", wcr = opts(S.wkCrit, S.wkElem), whk = S.wkHk || 0, wtg = S.wkGoal || "level";
+  const wkm = S.wkKo || "low", wcr = wOpts(S.wkCrit), whk = S.wkHk || 0, wtg = S.wkGoal || "level";
   const kofW = e => koN(e, wkm, wcr);
   const wInfo = new Map();
   let weakSorted = weakPool.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name)) && Number.isFinite(kofW(e))).filter(e => {
@@ -2812,9 +2814,9 @@ function renderSummary(){
   if (wtg === "exphr") weakSorted = oneMap(weakSorted); else if (wtg === "mesos") weakSorted = oneMap(weakSorted, mrKey);
   const weakBest = weakSorted[0];
   /* the list behind one of your own tiles: the same rules as the two lists above, with that tile's own Priority, Hits to kill and Damage range */
-  const xRank = t => { const g = t.g || "exph", hk = t.hk || 0, md = t.ko || "low", tc = opts(t.cr, t.el), weak = t.k === "weak";
+  const xRank = t => { const g = t.g || "exph", hk = t.hk || 0, md = t.ko || "low", weak = t.k === "weak", tc = weak ? wOpts(t.cr) : opts(t.cr, t.el);
     const kf = e => koN(e, md, tc);
-    const I = new Map(), W = e => I.get(e), ko = e => I.get(e).ko, src = weak ? weakPool.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name))) : all.filter(e => okMob(e) && e.level <= S.level + 15);
+    const I = new Map(), W = e => I.get(e), ko = e => I.get(e).ko, src = weak ? weakPool.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name))) : all.filter(e => okMob(e) && elOk(e, tc) && e.level <= S.level + 15);
     let L = src.filter(e => Number.isFinite(kf(e))).filter(e => { const n = kf(e), mz = mobMesos(e); I.set(e, {ko:n, mz, mph:mz.avg * killsPerHour(e, n, trainPlan(e))});
       if (!hk) return true; const ki = md === "low" ? koInfo(e, tc) : null, lo = ki && ki.two ? ki.lowN : n; return hk >= 3 ? n >= 3 : (lo === hk || n === hk); });
     const perHit = (a, b) => b.exp / ko(b) - a.exp / ko(a) || ko(a) - ko(b);
@@ -2876,27 +2878,30 @@ function renderSummary(){
   const crC = Math.max(0, Math.min(100, S.char.critRate + potSum("critRate"))), crD = Math.max(100, S.char.critDmg + potSum("critDamage"));   // crit rate %, crit damage %
   const dmgCr = {low:dmgOf.low, avg:clampDmg((RR.min + RR.max) / 2 * (1 + crC / 100 * (crD / 100 - 1))), high:clampDmg(RR.max * (crC ? crD / 100 : 1))};   // the same with + Crit on: the lowest hit is never a crit, the highest one is
   const crOn = () => cr.c && crC > 0;
+  let elFix = false;   // the open list is a "Weak to …" list
   let ctlL = [];   // the monsters of the open list, for "what does this switch change here"
   const swEffect = o => { const n = ctlL.filter(e => koN(e, km, o) !== koN(e, km, cr)).length, T = ctlL.length; return !T ? "" : `<br><b>In this list now:</b> ${n ? `switching it changes the hits to kill of ${n} of these ${T} monster${T > 1 ? "s" : ""}` : `the hits to kill of these ${T > 1 ? T + " monsters stay" : "monster stay"} the same`}. Other monsters can still move in or out.`; };
-  const dmgFoot = () => `<br><small>The number on the button is your damage per hit with ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? ` (${RR.at.hits} hits per attack)` : ""}, before the monster's defense and ${crOn() ? "with" : "without"} crits.</small>`;
+  const elPc = v => `${v >= 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`;
+  const dmgFoot = () => `<br><small>The number on the button is your damage per hit with ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? ` (${RR.at.hits} hits per attack)` : ""}, before the monster's defense and ${crOn() ? "with" : "without"} crits${elK(cr) ? ` and with the ${elPc(S.weakMul)} against monsters weak to ${elK(cr)}` : ""}.</small>`;
   const dmgTip = {
     low:() => `<b>Lowest: play it safe</b><br>Counts the hits you need to kill a monster <b>more than 85% of the time</b>, so low rolls${RR.type === "magic" ? "" : " and misses"} are already in it${crOn() ? `, and so are your crits (${crC}% of your hits)` : ""}. "1 to 2" means that one hit is sometimes enough.${dmgFoot()}`,
     avg:() => `<b>Average: what you usually get</b><br>Counts the hits you need when every hit does your <b>average damage</b>${(x => x.length ? `, with ${x.join(" and ")} averaged in` : "")([crOn() && "crits", RR.type !== "magic" && "misses"].filter(Boolean))}. Some kills take a hit more.${dmgFoot()}`,
     high:() => `<b>Highest: the best case</b><br>Counts the hits you need when every hit does your <b>highest damage</b>${crOn() ? " and is a crit" : ", without crits"}. Most kills take more hits than this.${dmgFoot()}`};
-  const TIP_DMG = `<b>Damage range</b><br>Every hit does a random amount between your lowest and your highest damage. Pick which one this list counts with:<ul><li><b>Lowest</b>: safe, the kill almost always works out.</li><li><b>Average</b>: what you usually get.</li><li><b>Highest</b>: the best case.</li><li><b>+ Crit</b>: count critical hits too, or leave them out.</li>${hasEl ? "<li><b>+ Elemental</b>: count weaknesses and resistances to your element, or leave them out.</li>" : ""}</ul>Your choice changes <b>hits to kill</b>, and with it EXP / hit, the hits filter and the order of the list.`;
+  const TIP_DMG = `<b>Damage range</b><br>Every hit does a random amount between your lowest and your highest damage. Pick which one this list counts with:<ul><li><b>Lowest</b>: safe, the kill almost always works out.</li><li><b>Average</b>: what you usually get.</li><li><b>Highest</b>: the best case.</li><li><b>+ Crit</b>: count critical hits too, or leave them out.</li>${hasEl ? "<li><b>+ Elemental</b>: show only monsters that are weak to your element, with the extra damage in the numbers.</li>" : ""}</ul>Your choice changes <b>hits to kill</b>, and with it EXP / hit, the hits filter and the order of the list.`;
   const critBtn = P => { const none = !crC || crD <= 100, tip = none
       ? `<b>+ Crit</b><br>This changes nothing for you: ${!crC ? "your crit rate is 0%" : "your crits do no extra damage"}. Scan or type your crit rate and crit damage from the stat window, or put on gear with crit.`
       : `<b>+ Crit: ${cr.c ? "on" : "off"}</b><br>${cr.c ? "Critical hits are counted" : "Critical hits are left out"}. You crit on <b>${crC}%</b> of your hits, for <b>${crD}%</b> damage.<ul><li><b>Lowest</b>: the number stays the same, but your crit chance counts for the hits to kill.</li><li><b>Average</b>: crits are averaged in.</li><li><b>Highest</b>: every hit is a crit.</li></ul>Click to ${cr.c ? "leave crits out" : "count crits"}.${crC < 15 ? " With a low crit rate, Lowest and Average hardly change." : ""}${swEffect({c:!cr.c, x:cr.x})}`;
     return `<div class="seg kmode kmcr${none ? " none" : ""}"><button data-${P}crit="${cr.c ? 0 : 1}" class="${cr.c && !none ? "on" : ""}" role="switch" aria-checked="${cr.c && !none}" ${none ? 'aria-disabled="true"' : ""} data-tip="${esc(tip)}">+ Crit<i class="crit" aria-hidden="true"></i></button></div>`; };
   const elBtn = P => { if (!hasEl) return "";
-    const pc = v => `${v >= 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`, rules = `<ul><li>Weak to it: <b>${pc(S.weakMul)}</b> damage</li><li>Resists it: <b>${pc(S.strongMul)}</b> damage</li><li>Immune: <b>no damage</b></li></ul>`;
-    if (charger) return `<div class="seg kmode kmcr kmel"><span class="kmell" data-tip="${esc(`<b>+ Elemental</b><br>Your charges give your weapon an element. Pick the charge you use to count what that element does to every monster:${rules}`)}">+ Elemental</span>${CHARGES.map(k => { const on = cr.x === k, N = k[0].toUpperCase() + k.slice(1);
-      return `<button data-${P}elem="${on ? 0 : k}" class="${on ? "on" : ""}" role="switch" aria-checked="${on}" aria-label="${N} Charge" data-tip="${esc(`<b>${N} Charge: ${on ? "on" : "off"}</b><br>Counts ${k} damage on every monster:${rules}The extra damage % of the charge itself is not counted. Click to ${on ? "leave it out" : "count it"}.${swEffect({c:cr.c, x:on ? false : k})}`)}">${EXI[k]}</button>`; }).join("")}</div>`;
-    const none = !sk.el, tip = none ? `<b>+ Elemental</b><br>This changes nothing with <b>${esc(sk.name)}</b>: that skill has no element. Pick one that has, such as ${esc(elSkills[0].name)}.`
-      : `<b>+ Elemental: ${cr.x ? "on" : "off"}</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. ${cr.x ? "What that does to each monster is counted" : "What that does to each monster is left out"}:${rules}Click to ${cr.x ? "leave it out" : "count it"}. The numbers on the damage buttons stay the same, because it differs per monster.${swEffect({c:cr.c, x:!cr.x})}`;
-    return `<div class="seg kmode kmcr${none ? " none" : ""}"><button data-${P}elem="${cr.x ? 0 : 1}" class="${cr.x && !none ? "on" : ""}" role="switch" aria-checked="${cr.x && !none}" ${none ? 'aria-disabled="true"' : ""} data-tip="${esc(tip)}">+ Elemental <span class="exi" aria-hidden="true">${EXI[sk.el || elSkills[0].el]}</span></button></div>`; };
-  const dmgCtrl = (P, km) => `<span class="kmgrp kmdr" data-tip="${esc(TIP_DMG)}"><span class="kmlbl">Damage range:</span><div class="seg kmode kmdmg">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}" aria-pressed="${km===k}" data-tip="${esc(dmgTip[k]())}">${l}${dmgNum(k, cr.c)}</button>`).join("")}</div>${critBtn(P)}${elBtn(P)}</span>${blReset(P === "x" ? S.topList : P === "wk" ? "weak" : "train")}`;
-  const dmgNum = (k, c) => { const v = (c ? dmgCr : dmgOf)[k]; return `<span class="dn ${k}" role="img" aria-label="${fmt(v)}">${k === "high" ? '<span class="crit"></span>' : ''}${[...String(v)].map(c => `<i class="n${c}" style="--d:${c}"></i>`).join("")}</span>`; };
+    const rules = `<ul><li>The list shows only monsters that are <b>weak</b> to it.</li><li>Lowest, Average and Highest show your damage on them: <b>${elPc(S.weakMul)}</b>.</li></ul>`;
+    const btn = (on, dim, tip) => `<div class="seg kmode kmcr${dim ? " none" : elFix ? " fix" : ""}"><button data-${P}elem="${on ? 0 : 1}" class="${on ? "on" : ""}" role="switch" aria-checked="${on}" ${dim || elFix ? 'aria-disabled="true"' : ""} data-tip="${esc(tip)}">+ Elemental <span class="exi" aria-hidden="true">${EXI[sk.el || elSkills[0].el]}</span></button></div>`;
+    if (elFix) return btn(true, false, `<b>+ Elemental: always on here</b><br>Every monster in this list is weak to <b>${sk.el}</b>, so the <b>${elPc(S.weakMul)}</b> damage is already in Lowest, Average and Highest.`);
+    if (charger) return `<div class="seg kmode kmcr kmel"><span class="kmell" data-tip="${esc(`<b>+ Elemental</b><br>Your charges give your weapon an element. Pick the charge you use:${rules}With no charge picked, the list shows all monsters and counts no element.`)}">+ Elemental</span>${CHARGES.map(k => { const on = cr.x === k, N = k[0].toUpperCase() + k.slice(1);
+      return `<button data-${P}elem="${on ? 0 : k}" class="${on ? "on" : ""}" role="switch" aria-checked="${on}" aria-label="${N} Charge" data-tip="${esc(`<b>${N} Charge: ${on ? "on" : "off"}</b><br>${on ? "Your hits count" : "Click to count your hits"} as <b>${k}</b> damage:${rules}The extra damage % of the charge itself is not counted.${on ? " Click to show all monsters again." : ""}`)}">${EXI[k]}</button>`; }).join("")}</div>`;
+    if (!sk.el) return btn(false, true, `<b>+ Elemental</b><br>This changes nothing with <b>${esc(sk.name)}</b>: that skill has no element. Pick one that has, such as ${esc(elSkills[0].name)}.`);
+    return btn(cr.x, false, `<b>+ Elemental: ${cr.x ? "on" : "off"}</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. ${cr.x ? "Now" : "Switch this on and"}:${rules}${cr.x ? "Click to show all monsters again." : "While it is off you see all monsters. Their weakness or resistance is still counted in the hits to kill."}`); };
+  const dmgCtrl = (P, km) => `<span class="kmgrp kmdr" data-tip="${esc(TIP_DMG)}"><span class="kmlbl">Damage range:</span><div class="seg kmode kmdmg">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}" aria-pressed="${km===k}" data-tip="${esc(dmgTip[k]())}">${l}${dmgNum(k, cr.c, elK(cr))}</button>`).join("")}</div>${critBtn(P)}${elBtn(P)}</span>${blReset(P === "x" ? S.topList : P === "wk" ? "weak" : "train")}`;
+  const dmgNum = (k, c, x) => { const v = x ? clampDmg((c ? dmgCr : dmgOf)[k] * S.weakMul) : (c ? dmgCr : dmgOf)[k]; return `<span class="dn ${k}" role="img" aria-label="${fmt(v)}">${k === "high" ? '<span class="crit"></span>' : ''}${[...String(v)].map(c => `<i class="n${c}" style="--d:${c}"></i>`).join("")}</span>`; };
   const highest = (key, at, ex) => { // no element: the highest monster you can still hit at all (even at a low hit chance), and what you do to it
           const nbL = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit), nb = nbL[0];
           const nbHid = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && (bl.has(e.id) || blNames.has(baseName(e.name))));
@@ -2905,9 +2910,10 @@ function renderSummary(){
           return tile(`neutral`, (nb ? `data-jump="${nb.id}"` : '') + at, "⚪", "Highest you can hit", nb ? vname(nb) : nbHid.length ? `<span class="near">No next goal</span>` : '—', sub, '', tileCv(nb, nb && nb.dmg.ko) + ex, nb || null, split(nb), skipBtn(nb, nbL[1], key, nbHid)); };
   const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, `${RR.type === "magic" ? "Your physical attacks" : "You now"} always hit ${hit100.length === all.length ? `all <b>${all.length}</b>` : `<b>${hit100.length}</b> of the <b>${all.length}</b>`} monsters in MapleStory Classic World.${RR.type === "magic" ? " Magic never misses." : ""}`, `<button class="tmore tgo">Show them ▸</button>`, hitChart + ex);
   const tctl = t => `<div class="tctl"><button type="button" data-tilechange="${t.id}" title="Show something else on this tile">⇄ Change</button><button type="button" data-tiledel="${t.id}" title="Remove this tile">✕ Remove</button></div>`;
+  const noMob = (el, n) => `No monster${el ? ` weak to ${el}` : ""}${n ? ` you kill in ${n}${n >= 3 ? "+" : ""} hit${n > 1 ? "s" : ""}` : " you can hit yet"}`;
   const STD = {   // the four standard tiles
     hit: () => hitTile(' data-tid="hit"', tctl({id:"hit"})),
-    train: () => tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}" data-tid="train"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${tileLv(train)}${tg === 'exph' ? `<span class="cvx"><b>${fmt(Math.round(train.exp / train._ko))}</b> EXP / hit</span>` : ''}`:'Set your stats first', '', tileCv(train, train && train._ko) + tctl({id:"train"}), train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train', trainHid)),
+    train: () => tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}" data-tid="train"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${tileLv(train)}${tg === 'exph' ? `<span class="cvx"><b>${fmt(Math.round(train.exp / train._ko))}</b> EXP / hit</span>` : ''}`:hk || elK(cr) ? noMob(elK(cr), hk) : 'Set your stats first', '', tileCv(train, train && train._ko) + (train || !(hk || elK(cr)) ? '' : `<div class="tf"><button type="button" class="tmore" data-ttfold="train">${S.topList === 'train' ? 'Hide filters' : 'Change filters'}</button></div>`) + tctl({id:"train"}), train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train', trainHid)),
     weak: () => (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}" data-tid="weak"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : weakHid.length ? `<span class="near">No next goal</span>` : '—', !weakBest && weakHid.length ? `You skipped every weak monster you hit` : weakBest ? tileLv(weakBest) : `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, '', tileCv(weakBest, weakBest && kofW(weakBest)) + tctl({id:"weak"}), weakBest, split(weakBest, weakPool.length ? 'weak' : '', Math.min(5, weakPool.length)), skipBtn(weakBest, weakSorted[1], 'weak', weakHid))
       : highest("neutral", ' data-tid="weak"', tctl({id:"weak"}))),
     acc: () => tile(`t-acc ${S.topList === 'acc' ? 'open' : ''}`, `data-jump="${target?target.id:''}" data-tid="acc"`, "📈", "Next ACC goal", target ? vname(target, 'near') : accHid.length ? `<span class="near">No next goal</span>` : `<span class="near">Everything!</span>`, target?`${tileLv(target)}<span class="cvx">need <b>+${target.missing}</b> ACC</span>`:accHid.length ? `You skipped all ${accHid.length === 1 ? 'the monster' : `${accHid.length} monsters`} you still miss` : 'You hit every monster', '', tileCv(target, target && kof(target)) + tctl({id:"acc"}), target, split(target, accN ? 'acc' : '', accN), skipBtn(target, accNext, 'acc', accHid))};
@@ -2928,7 +2934,7 @@ function renderSummary(){
     if (t.k === "train" || (t.k === "weak" && sk.el)){ const weak = t.k === "weak", R = xRank(t), m = R.L[0], hid = weak ? weakHid : trainHid, g = t.g || "exph", x = m && R.W(m);
       window.__hidIds[key] = hidIds(hid, key);
       const one = !weak && t.hk === 1 ? "Best one-hit kill" : null, lbl = weak ? weakLbl.replace(/^\S+\s/, "") : one || GNAME[g];
-      const sub = m ? tileLv(m) + (g === "exph" || one ? `<span class="cvx"><b>${fmt(Math.round(m.exp / x.ko))}</b> EXP / hit</span>` : g === "exp" ? `<span class="cvx"><b>${fmt(m.exp)}</b> EXP per kill</span>` : '') + (t.hk && !one ? `<span class="cvx">dies in <b>${t.hk}${t.hk >= 3 ? "+" : ""}</b> hit${t.hk > 1 ? "s" : ""}</span>` : '') : t.hk ? `No monster you kill in ${t.hk}${t.hk >= 3 ? "+" : ""} hit${t.hk > 1 ? "s" : ""}` : hid.length ? "You skipped every monster here" : "No monster you can hit yet";
+      const sub = m ? tileLv(m) + (g === "exph" || one ? `<span class="cvx"><b>${fmt(Math.round(m.exp / x.ko))}</b> EXP / hit</span>` : g === "exp" ? `<span class="cvx"><b>${fmt(m.exp)}</b> EXP per kill</span>` : '') + (t.hk && !one ? `<span class="cvx">dies in <b>${t.hk}${t.hk >= 3 ? "+" : ""}</b> hit${t.hk > 1 ? "s" : ""}</span>` : '') : t.hk || (!weak && elK(opts(t.cr, t.el))) ? noMob(!weak && elK(opts(t.cr, t.el)), t.hk) : hid.length ? "You skipped every monster here" : "No monster you can hit yet";
       return tile(`${weak ? (sk.el === "ice" ? "ice" : "fire") : "t-exp"} ${op}`, `data-jump="${m ? m.id : ''}"${at}`, weak ? weakLbl.split(" ")[0] : one ? "🎯" : g === "mesos" ? "💰" : "⭐", lbl, m ? vname(m) : '—', sub, '', tileCv(m, x && x.ko) + (m ? '' : `<div class="tf"><button type="button" class="tmore" data-ttfold="${key}">${op ? 'Hide filters' : 'Change filters'}</button></div>`) + ctl, m, split(m, key, 5), skipBtn(m, R.L[1], key, hid)); }
     if (t.k === "weak") return highest(key, at, ctl);
     if (t.k === "acc"){ window.__hidIds[key] = hidIds(accHid, key);
@@ -3002,16 +3008,17 @@ function renderSummary(){
   // the bar above the list: Filters (folded on every visit, says what is picked) + the damage range, which always stays in sight
   const optFold = (P, tg, km, hk, C) => `<button type="button" class="ttoptbtn" data-ttopts="1" aria-expanded="${!!window.TTOPTS}" title="Show or hide the filters"><em><b>Filters:</b> ${{level:"Level", exph:"EXP / Hit", exphr:"EXP / Hr", exp:"EXP / Mob", mesos:"Mesos"}[tg] || ""} · ${hk ? hkLbl(hk) : "Any hits"}</em> <span>${window.TTOPTS ? "▴" : "▾"}</span></button>
     <div class="ttopts ${window.TTOPTS ? "open" : ""}">${C}</div>${dmgCtrl(P, km)}`;
+  const elTry = n => { const L = [!elFix && elK(cr) && "switch + Elemental off", n && "try another hits-to-kill option"].filter(Boolean); return L.length ? ` (${L.join(" or ")})` : ""; };   // what to do about an empty list
   const trCtrls = mkCtrls("", km, hk, tg, [["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]);
   const tc = S.topList !== "train";   // closed by default; opens from the "Best EXP per hit" tile
   const ox = /^x/.test(S.topList || "") ? tileById(S.topList.slice(1)) : null, tk = ox ? ox.k : S.topList;   // ox = the list of one of your own tiles
   if (ox && (tk === "train" || tk === "weak")){
-    const R = xRank(ox), list = R.L.slice(0, 5), g = ox.g || "exph"; km = ox.ko || "low"; cr = opts(ox.cr, ox.el); ctlL = list; hk = ox.hk || 0; colSel = g;
+    const R = xRank(ox), list = R.L.slice(0, 5), g = ox.g || "exph"; km = ox.ko || "low"; elFix = tk === "weak"; cr = elFix ? wOpts(ox.cr) : opts(ox.cr, ox.el); ctlL = list; hk = ox.hk || 0; colSel = g;
     list.forEach(e => { const w = R.W(e); e._ko = w.ko; e._low = e.level < S.level - 15; e._mz = w.mz; e._mph = w.mph; });
     const G = [["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]; if (tk === "weak") G.unshift(["level","Level"]);
     $("topTrain").style.display = "";
     $("topTrain").innerHTML = `<div class="tthead flt"><button class="ttfold" data-ttfold="${S.topList}" title="Hide the list">▴</button>${optFold("x", g, km, hk, mkCtrls("x", km, hk, g, G))}</div>
-      ${list.length ? colList("x", list) : `<div class="note" style="padding:10px">No monster here with these filters${hk ? " (try another hits-to-kill option)" : ""}.</div>`}${TTCLOSE}`;
+      ${list.length ? colList("x", list) : `<div class="note" style="padding:10px">No monster${!elFix && elK(cr) ? ` weak to <b>${elK(cr)}</b>` : ""} here with these filters${elTry(hk)}.</div>`}${TTCLOSE}`;
     return;
   }
   if (tk === "acc" || tk === "weak"){   // the other two tiles: a simple top 5 about their own subject
@@ -3021,7 +3028,7 @@ function renderSummary(){
     else {   // weak monsters: the same rows and options as "Best EXP per hit", still ranked highest level first
       list = weakSorted.slice(0, 5);
       list.forEach(e => { const w = wInfo.get(e); e._ko = w.ko; e._low = e.level < S.level - 15; e._mz = w.mz; e._mph = w.mph; });
-      km = wkm; cr = wcr; ctlL = list; hk = whk; colSel = wtg;   // the rows show this list's own choices
+      km = wkm; cr = wcr; elFix = true; ctlL = list; hk = whk; colSel = wtg;   // the rows show this list's own choices
       $("topTrain").style.display = "";
       $("topTrain").innerHTML = `<div class="tthead flt"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button>${optFold("wk", wtg, wkm, whk, mkCtrls("wk", wkm, whk, wtg, [["level","Level"],["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]))}</div>
         ${list.length ? colList("wk", list) : `<div class="note" style="padding:10px">${hk ? `No weak monster you kill in ${hk}${hk>=3?'+':''} hit${hk>1?'s':''} (try another hits-to-kill option).` : 'No weak monster you can hit yet.'}</div>`}${TTCLOSE}`;
@@ -3042,7 +3049,7 @@ function renderSummary(){
     ${optFold("", tg, km, hk, trCtrls)}
     </div>
     ${tc ? '' : top.length ? colList("", top)
-    : `<div class="note">No monster within 15 levels that you can hit every time${(S.hitsKill||0) ? ` and kill in ${S.hitsKill}${S.hitsKill>=3?'+':''} hit${S.hitsKill>1?'s':''} (try another hits-to-kill option)` : ''}${bl.size ? ' (some are hidden — see Settings)' : ''}.</div>`}${TTCLOSE}`;
+    : `<div class="note">No monster${elK(cr) ? ` weak to <b>${elK(cr)}</b>` : ''} within 15 levels that you can hit every time${(S.hitsKill||0) ? ` and kill in ${S.hitsKill}${S.hitsKill>=3?'+':''} hit${S.hitsKill>1?'s':''}` : ''}${elTry(S.hitsKill)}${bl.size ? ' (some are hidden — see Settings)' : ''}.</div>`}${TTCLOSE}`;
 }
 
 /* ---------- render: list ---------- */
