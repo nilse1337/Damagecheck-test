@@ -1,5 +1,8 @@
 /* several things that arrive after the first paint (item pictures, prices) ask for a re-render: do them together, once */
-var RS_T = 0; function renderSoon(){ if (RS_T) return; RS_T = setTimeout(() => { RS_T = 0; try { renderAll(); } catch(e){} }, 150); }
+var RS_T = 0; function renderSoon(){ if (RS_T) return; RS_T = setTimeout(() => { RS_T = 0; if (window.__phone1 && dataBusy() && performance.now() < 15000) return renderSoon(); try { renderAll(); } catch(e){} }, 150); }
+/* phones wait for all of it and draw once: is something still on its way? */
+let MSCW_DONE = false;
+const dataBusy = () => !MSCW_DONE || EXPR.st === "loading" || DROPS.st === "loading" || PRICES.st === "loading" || PRICES.st === "idle";
 /* ================= GEAR PAGE & UPGRADE ADVISOR ================= */
 const ITEMS_RAW = /*__ITEMS__*/[];
 const SCROLLS_RAW = /*__SCROLLS__*/[];
@@ -2382,8 +2385,9 @@ function mscwIcons(){
   return MSCW_ICONS;
 }
 // item names / pictures from MeowDB: fetched when the browser is idle (right away on the Gear page), then one re-render
-{ const kick = () => mscwIcons().then(t => { if (t && t.k){ ICON_FEAT.clear(); renderSoon(); } });
-  if (/gear/.test(location.hash) || !window.requestIdleCallback) setTimeout(kick, /gear/.test(location.hash) ? 0 : 1500); else requestIdleCallback(kick, {timeout: 3000}); }
+{ const kick = () => mscwIcons().then(t => { MSCW_DONE = true; if (t && t.k){ ICON_FEAT.clear(); renderSoon(); } });
+  if (window.__phone1) setTimeout(kick, 0);
+  else if (/gear/.test(location.hash) || !window.requestIdleCallback) setTimeout(kick, /gear/.test(location.hash) ? 0 : 1500); else requestIdleCallback(kick, {timeout: 3000}); }
 function decodeFeat(s){
   const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", i = s.indexOf(":"), f = [];
   for (let k = i + 1; k < s.length;){
