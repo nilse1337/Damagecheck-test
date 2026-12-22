@@ -1864,7 +1864,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   </section>
 
   <!-- 2. SUMMARY -->
-  <div class="sechead" data-c="glance"><b>At a glance</b><span class="glcred" id="glCred"></span></div>
+  <div class="sechead" data-c="glance"><b>At a glance</b></div>
   <div class="glance" id="glanceBox">
     <div class="tview" id="tview">
       <section class="summary" id="summary"></section>
@@ -1991,7 +1991,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   <p class="note" style="margin:0 0 10px">MS Classic Damage Check works out your accuracy, damage and best upgrades against every monster in MapleStory Classic World — from your own stat window and gear.</p>
   <p class="note" style="margin:0 0 10px">damagecheck.it is a free fan-made tool for <b>MapleStory Classic World (MSCW)</b>. Import your CHARACTER STAT window from a screenshot (or type your stats) and see, for every monster, your <b>hit chance</b>, the <b>accuracy you need</b> for 100%, how many <b>hits to kill</b> it takes with your skill, and how much <b>EXP per hit</b> you get. Find the best place to train for your level, see which monsters are weak to your element, and get the <b>gear and scroll upgrades</b> that add the most damage for your budget — with Windia and Zenith market prices. Works for every class: Warrior, Magician (F/P, I/L, Cleric), Bowman and Thief.</p>
   <div class="maker"><button type="button" class="makerpic" id="makerPic" aria-label="Tijgertje123"><img data-src="https://classicrank.com/api/avatar/windia/Tijgertje123" alt="" data-fallback="maker.png" onerror="if(this.dataset.fallback&&this.src!==this.dataset.fallback)this.src=this.dataset.fallback" alt="Tijgertje123"></button><div><small>Made by</small><b>Tijgertje123</b><span>Windia · MapleStory Classic World</span></div></div>
-  <ul class="sf-list"><li><b>Monster, map and item data</b> — MeowDB</li><li><b>Usual Free Market prices</b> — Cozy Markets</li><li>Everything runs in your browser. Your character and history stay on your own device.</li></ul>
+  <ul class="sf-list"><li><b>Monster, map and item data</b> — MeowDB</li><li><b>Usual Free Market prices</b> — Cozy Markets</li><li><b>EXP and mesos per hour</b> — <a href="https://mapleclassictracker.app" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-underline-offset:2px">Maple Classic Tracker</a></li><li>Everything runs in your browser. Your character and history stay on your own device.</li></ul>
 </div></div>
 <div class="modal" id="sfLegal"><div class="panel" style="max-width:480px">
   <div class="mhead"><h3>Disclaimer</h3><button class="btn small" data-close="sfLegal" style="margin-left:auto">✕</button></div>
@@ -2192,9 +2192,9 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 /*__GEAR__*/
 
 const TIP_EXPH = `<b>EXP / Mob — how it's ranked</b><ul><li>Only the monster's <b>EXP per kill</b> counts: the most EXP first.</li><li>Ties: the one you kill in fewer hits wins.</li><li>Pick <b>EXP / Hit</b> to also weigh how fast you kill it.</li></ul>`;
-const TIP_XPHR = `<b>EXP / Hr — how it's ranked</b><ul><li>The <b>EXP per hour players really get</b> on the monster's best map, the most first (Maple Classic Tracker).</li><li>Your own class when enough of them trained there, else the average of all classes.</li><li>Maps with data around your level come first, then maps only tracked at other levels. Monsters you need more than 10 hits for come last.</li><li>Each map is listed once, with the monster there that gives you the most EXP / hit.</li></ul>`;
+const TIP_XPHR = `<b>EXP / Hr — how it's ranked</b><ul><li>The <b>EXP per hour players really get</b> on the monster's best map, the most first.</li><li>Your own class when enough of them trained there, else the average of all classes.</li><li>Maps with data around your level come first, then maps only tracked at other levels. Monsters you need more than 10 hits for come last.</li><li>Each map is listed once, with the monster there that gives you the most EXP / hit.</li></ul>`;
 const TIP_EXP = `<b>EXP — how it's ranked</b><ul><li><b>EXP / hit</b> = the monster's EXP ÷ the hits you need to kill it (using the damage range you picked: lowest, average or highest hit).</li><li>Hits to kill include your skill, the monster's defense (M.DEF / P.DEF), element and level difference.</li><li><b>EXP</b> is the base EXP per kill from MeowDB — no party bonus, EXP coupons or events.</li><li><b>Without potions</b> (unless you switched some on under Settings → Potions): attack/magic potions would lower your hits to kill and raise EXP / hit.</li></ul>`;
-const TIP_MESOS = `<b>Mesos — how it's estimated</b><ul><li><b>Mesos / kill</b> = average of the min–max drop players reported on MeowDB × the drop chance. A <b>~</b> means no reports yet: estimated at ≈ 2.15 × the monster's level.</li><li><b>Mesos / hr</b> = what players really pick up on that map (Maple Classic Tracker): your class, else the average. Maps tracked around your level rank first, each map once; monsters you need more than 10 hits for come last.</li><li>No data for a map (shown with <b>~</b>): estimated as mesos per kill × kills per hour. Kills per hour: your hits to kill × ≈0.8 s per attack (0.9 s for spells) + 1 s to move and loot, more for mobbing skills, capped by how fast your share of the map respawns (party size, ≈7 s respawn × map rate).</li><li>The estimate is a rough guide: no meso-up, no Pickpocket and <b>no potion use</b> (no attack potions unless you turned them on under Settings → Potions, and no time or mesos spent on HP/MP potions).</li></ul>`;
+const TIP_MESOS = `<b>Mesos — how it's estimated</b><ul><li><b>Mesos / kill</b> = average of the min–max drop players reported on MeowDB × the drop chance. A <b>~</b> means no reports yet: estimated at ≈ 2.15 × the monster's level.</li><li><b>Mesos / hr</b> = what players really pick up on that map: your class, else the average. Maps tracked around your level rank first, each map once; monsters you need more than 10 hits for come last.</li><li>No data for a map (shown with <b>~</b>): estimated as mesos per kill × kills per hour. Kills per hour: your hits to kill × ≈0.8 s per attack (0.9 s for spells) + 1 s to move and loot, more for mobbing skills, capped by how fast your share of the map respawns (party size, ≈7 s respawn × map rate).</li><li>The estimate is a rough guide: no meso-up, no Pickpocket and <b>no potion use</b> (no attack potions unless you turned them on under Settings → Potions, and no time or mesos spent on HP/MP potions).</li></ul>`;
 const EXCLUDES = [["boss","👑 Bosses", e => e.isBoss],["undead","💀 Undead", e => e.isUndead],["pq","🎯 PQ / Job Test", e => e.isPQ],["fly","🪽 Flying", e => e.isFly],
   ["fh","🌲 Forgotten Hollow", e => e.region === "Forgotten Hollow"],["fw","🔥 Weak to fire", e => e.fire === 1],["iw","❄ Weak to ice", e => e.ice === 1],["hw","✨ Weak to holy", e => e.el && e.el.holy === 1],
   ["fs","🔥 Resists fire", e => e.fire === -1],["is","❄ Resists ice", e => e.ice === -1],["miss","❌ Can't hit 100%", e => e.raw < 1],["hit","✅ Can hit 100%", e => e.raw >= 1],["hidden","✕ Hidden by you", e => (S.blacklist || []).includes(e.id)]];
@@ -2830,16 +2830,14 @@ function renderSummary(){
   // Hit = the critical burst (as under Hits to kill), Hr = a clock, Mob = an Orange Mushroom, Mesos = the gold coin (maplestory.io)
   const GOALI = {mesos:'<i class="kxi meso" aria-hidden="true"></i>', exph:'<i class="crit" aria-hidden="true"></i>', exp:'<i class="kxi mob" aria-hidden="true"></i>',
     exphr:'<svg class="kxi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="#fff" stroke="#c98a1b" stroke-width="1.8"/><g fill="none" stroke="#2a1a00" stroke-width="1.6" stroke-linecap="round"><path class="hh hm" d="M8 8V4.2"/><path class="hh" d="M8 8l2.6 1.7"/></g></svg>'};
-  // the tile's little CV of its monster: what its map pays per hour, its HP, and the map to train it on
+  // the tile's little CV of its monster: what its map pays per hour, and its HP (which map: on mouseover of the EXP / hr, and in the list)
   const tileLv = m => `<span class="cvlv">Lv ${m.level}</span>${monsterWeak(m).map(([k]) => `<span class="cvwk" style="--ec:${WKC[k]}" title="Takes extra damage from ${k}">weak to ${k}</span>`).join("")}${m.isUndead ? '<span class="cvwk" style="--ec:#a78bfa" title="Undead: Heal damages it">undead</span>' : ""}`;
-  const tileCv = (m, ko) => { if (!m) return ""; const mp = mobMap(m), xr = mapExpRate(mp), url = mapUrl(mp), mid = mapId(mp);
-    const fact = (ic, v, l, x) => `<span class="cvf"><span class="cvv">${ic}<b>${v}</b></span><small>${l}</small>${x || ""}</span>`, mr = mapMesoRate(mp);
+  const tileCv = (m, ko) => { if (!m) return ""; const mp = mobMap(m), xr = mapExpRate(mp), mid = mapId(mp);
+    const fact = (ic, v, l, x, tp) => `<span class="cvf"${tp ? ` data-tip="${esc(tp)}"` : ""}><span class="cvv">${ic}<b>${v}</b></span><small>${l}</small>${x || ""}</span>`, mr = mapMesoRate(mp);
     const HRT = '<svg class="cvi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14S1.6 10.2 1.6 5.9A3.3 3.3 0 0 1 8 4.6a3.3 3.3 0 0 1 6.4 1.3C14.4 10.2 8 14 8 14z" fill="#f0506e" stroke="#fff" stroke-width="1"/></svg>';
     const from = x => `<small class="cvr">${x}</small>`;
     const tip = mp && `${mid ? spawnMapHtml(mid, String(m.id).replace(/^m/, ""), m.fire === 1 ? WKC.fire : m.ice === 1 ? WKC.ice : "#f43f5e") : ""}<b>${esc(mp.map)}</b> · ${esc(mp.street)}<br>${mp.n} ${esc(m.name)}${mp.total > mp.n ? ` of ${mp.total} monsters` : ""} spawn here.<br>${mp.best ? `The best average EXP / hr of the maps with plenty of them.` : `The map with the most of them (MeowDB).`}${xr ? `<br><br>${expRateTip(mp, xr)}` : ""}`;
-    return `<div class="tcv">${fact(GOALI.exphr, xr ? fmt(xr.exp) : "—", "EXP / hr", xr ? from(rateFrom(xr)) : "")}${fact(GOALI.mesos, mr ? fmt(mr.mesos) : "~" + fmt(Math.round(mobMesos(m).avg * killsPerHour(m, Number.isFinite(ko) ? ko : 99, trainPlan(m)) / 100) * 100), "mesos / hr", from(mr ? rateFrom(mr) : "estimate"))}${fact(HRT, fmt(m.hp), "HP")}`
-      + (mp ? `<span class="cvmap" data-tip="${esc(tip)}">📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(mp.map)}</a>` : esc(mp.map)}</span>` : "")
-      + `</div>`; };
+    return `<div class="tcv">${fact(GOALI.exphr, xr ? fmt(xr.exp) : "—", "EXP / hr", xr ? from(rateFrom(xr)) : "", tip)}${fact(GOALI.mesos, mr ? fmt(mr.mesos) : "~" + fmt(Math.round(mobMesos(m).avg * killsPerHour(m, Number.isFinite(ko) ? ko : 99, trainPlan(m)) / 100) * 100), "mesos / hr", from(mr ? rateFrom(mr) : "estimate"))}${fact(HRT, fmt(m.hp), "HP")}</div>`; };
   // the element of the monster on the tile (what it resists): colours the tile. No element: silver, so red always means fire
   const TILE_EL = {fire:"#ef3b3b", ice:"#38bdf8", lightning:"#e0ac0c", holy:"#c9b98a", poison:"#74b01c", none:"#8c9bb8"};
   const tileEl = m => { if (!m) return ""; const k = (monsterElements(m)[0] || ["none"])[0]; return ` data-el="${k}" style="--elc:${TILE_EL[k]}"`; };
@@ -2862,7 +2860,6 @@ function renderSummary(){
   // hidden monsters belong to the tile / list they were skipped or ✕'d on (S.skipFrom); older ones without that count for every list they'd be in
   window.__hidIds = {acc: hidIds(accHid, "acc"), weak: hidIds(weakHid, "weak"), train: hidIds(trainHid, "train")};
   const blReset = k => { const n = window.__hidIds[k].length; return n ? `<button type="button" class="blreset${Date.now() - (window.__blPulse || 0) < 1500 ? ' spin' : ''}" data-blreset="${k}" data-tip="${esc(`Show the ${n} monster${n > 1 ? 's' : ''} you hid from this list with ✕ or Skip again`)}" aria-label="Show hidden monsters again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>${n}</span></button>` : ''; };
-  $("glCred").innerHTML = EXPR.d ? EXPR_CREDIT.replace(/<\/?div[^>]*>/g, "") : "";   // their link belongs next to their numbers
   // your damage per hit with the picked skill, before the monster's defense and without crits
   const dmgOf = {low:clampDmg(RR.min), avg:clampDmg((RR.min + RR.max) / 2), high:clampDmg(RR.max)};
   const crC = Math.max(0, Math.min(100, S.char.critRate + potSum("critRate"))), crD = Math.max(100, S.char.critDmg + potSum("critDamage"));   // crit rate %, crit damage %
@@ -2949,7 +2946,7 @@ function renderSummary(){
         const T = (txt) => `data-tip="${esc(txt)}"`;
         const url = mapUrl(m), per = t.per >= 10 ? Math.round(t.per) : t.per.toFixed(1);
         const chips = [
-          `<span class="pchip map" ${T(`<b>${esc(m.map)}</b> · ${esc(m.street)}<br>${m.best ? `The best average EXP / hr of the maps with plenty of ${esc(e.name)} (Maple Classic Tracker).` : `The map with the most ${esc(e.name)} (MeowDB).`}${url ? '<br>Click to open it on MeowDB.' : ''}`)}>📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(m.map)}</a>` : esc(m.map)}</span>`,
+          `<span class="pchip map" ${T(`<b>${esc(m.map)}</b> · ${esc(m.street)}<br>${m.best ? `The best average EXP / hr of the maps with plenty of ${esc(e.name)}.` : `The map with the most ${esc(e.name)} (MeowDB).`}${url ? '<br>Click to open it on MeowDB.' : ''}`)}>📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(m.map)}</a>` : esc(m.map)}</span>`,
           `<span class="pchip pspawn" ${T(`${(() => { const mid = mapId(m); return mid ? spawnMapHtml(mid, String(e.id).replace(/^m/, ""), (e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e")) : ""; })()}<b>${m.n} ${esc(e.name)}</b> spawn on ${esc(m.map)}${m.total > m.n ? ` (${m.total} monsters in total)` : ''}.`)}>👾 ${m.n} <span class="spw">spawnpoints</span></span>`,
           (() => { const r = mapExpRate(m); return r ? `<span class="pchip pexp" ${T(expRateTip(m, r))}>📈 ${fmt(r.exp)} EXP/hr <small>${rateFrom(r)}</small></span>` : ''; })(),   // phones and tablets; wider screens have it as a column
           // (party size chip removed: keep the top 5 short)
@@ -2969,7 +2966,7 @@ function renderSummary(){
         const cKo = `<span class="ttstat ${kc.two ? 'kotwo' : ''}" title="${kc.tip ? kc.tip + ' · ' : ''}low ${koInfo(e, cr).n} · avg ${dOf(e, cr).koAvg} · high ${koTop(e, cr)}"><b>${kc.txt}</b><small><u>hits to kill</u></small></span>`;
         const cE = `<span class="ttstat ttmob" data-tip="${esc(TIP_EXP)}"><b>${fmt(e.exp)}</b><small><u>EXP</u></small></span>`;
         const xm = mobMap(e), xr = mapExpRate(xm);   // EXP per hour on the map (your class, else the average)
-        const cXr = xr ? `<span class="ttstat ttxr ${xr.own ? 'own' : ''}" data-tip="${esc(expRateTip(xm, xr))}"><b>${fmt(xr.exp)}</b><small><u>EXP / hr</u>${rateFrom(xr)}</small></span>` : `<span class="ttstat ttxr" data-tip="Nobody tracked enough EXP on this map yet (Maple Classic Tracker)."><b>—</b><small><u>EXP / hr</u></small></span>`;
+        const cXr = xr ? `<span class="ttstat ttxr ${xr.own ? 'own' : ''}" data-tip="${esc(expRateTip(xm, xr))}"><b>${fmt(xr.exp)}</b><small><u>EXP / hr</u>${rateFrom(xr)}</small></span>` : `<span class="ttstat ttxr" data-tip="Nobody tracked enough EXP on this map yet."><b>—</b><small><u>EXP / hr</u></small></span>`;
         const cell = {exph:cEh, exphr:cXr, exp:cE, mesos:cMph, ko:cKo};
         const four = [...new Set([colSel === "level" ? "ko" : colSel, "ko", "exphr", "mesos", "exph"])].slice(0, 4);   // phones show these four in a strip under the name
         return colKeys().map(k => four.includes(k) ? cell[k].replace('class="ttstat', `class="ttstat m4${k === colSel ? ' mpk' : ''}`) : cell[k]).join(""); })()}
@@ -2994,7 +2991,7 @@ function renderSummary(){
     const G = [["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]; if (tk === "weak") G.unshift(["level","Level"]);
     $("topTrain").style.display = "";
     $("topTrain").innerHTML = `<div class="tthead flt"><button class="ttfold" data-ttfold="${S.topList}" title="Hide the list">▴</button>${optFold("x", g, km, hk, mkCtrls("x", km, hk, g, G))}</div>
-      ${list.length ? `${colList("x", list)}${list.some(e => mapExpRate(mobMap(e)) || mapMesoRate(mobMap(e))) ? EXPR_CREDIT : ""}` : `<div class="note" style="padding:10px">No monster here with these filters${hk ? " (try another hits-to-kill option)" : ""}.</div>`}${TTCLOSE}`;
+      ${list.length ? colList("x", list) : `<div class="note" style="padding:10px">No monster here with these filters${hk ? " (try another hits-to-kill option)" : ""}.</div>`}${TTCLOSE}`;
     return;
   }
   if (tk === "acc" || tk === "weak"){   // the other two tiles: a simple top 5 about their own subject
@@ -3007,7 +3004,7 @@ function renderSummary(){
       km = wkm; cr = wcr; hk = whk; colSel = wtg;   // the rows show this list's own choices
       $("topTrain").style.display = "";
       $("topTrain").innerHTML = `<div class="tthead flt"><button class="ttfold" data-ttfold="weak" title="Hide the list">▴</button>${optFold("wk", wtg, wkm, whk, mkCtrls("wk", wkm, whk, wtg, [["level","Level"],["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]))}</div>
-        ${list.length ? `${colList("wk", list)}${list.some(e => mapExpRate(mobMap(e)) || mapMesoRate(mobMap(e))) ? EXPR_CREDIT : ""}` : `<div class="note" style="padding:10px">${hk ? `No weak monster you kill in ${hk}${hk>=3?'+':''} hit${hk>1?'s':''} (try another hits-to-kill option).` : 'No weak monster you can hit yet.'}</div>`}${TTCLOSE}`;
+        ${list.length ? colList("wk", list) : `<div class="note" style="padding:10px">${hk ? `No weak monster you kill in ${hk}${hk>=3?'+':''} hit${hk>1?'s':''} (try another hits-to-kill option).` : 'No weak monster you can hit yet.'}</div>`}${TTCLOSE}`;
       return;
     }
     $("topTrain").style.display = "";
@@ -3023,7 +3020,7 @@ function renderSummary(){
   $("topTrain").innerHTML = tc ? "" : `<div class="tthead flt"><button class="ttfold" data-ttfold="1" title="Hide the list">▴</button>
     ${optFold("", tg, km, hk, trCtrls)}
     </div>
-    ${tc ? '' : top.length ? `${colList("", top)}${top.some(e => mapExpRate(mobMap(e)) || mapMesoRate(mobMap(e))) ? EXPR_CREDIT : ""}`
+    ${tc ? '' : top.length ? colList("", top)
     : `<div class="note">No monster within 15 levels that you can hit every time${(S.hitsKill||0) ? ` and kill in ${S.hitsKill}${S.hitsKill>=3?'+':''} hit${S.hitsKill>1?'s':''} (try another hits-to-kill option)` : ''}${bl.size ? ' (some are hidden — see Settings)' : ''}.</div>`}${TTCLOSE}`;
 }
 
@@ -3324,7 +3321,7 @@ function renderInspector(){
       const chip = (q, i) => { const {id, n, nm, x} = q, best = id === bmId, lv = x && x.far ? ` <small>Lv ${x.lv}</small>` : "";
         return `<a class="imap${best ? " imbest" : ""}${i > 2 ? " imx" : ""}" href="https://meowdb.com/msclassic/maps/${id}" target="_blank" rel="noopener" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.` : ""}${x ? `<br><br>${expRateTip(q.m, x)}` : ""}<br>Click to open it on MeowDB.`)}"><span class="imnm"><i class="impin">📍 </i>${esc(nm[0])}</span><span class="imapn">👾 <b>${n}</b></span>${bmId ? `<span class="imxr">${x ? `<b>${fmt(q.avg)}</b>${best ? `/hr <em>AVG EXP</em>` : " EXP/hr"}${lv}` : "—"}</span>` : ""}</a>`; };
       const more = maps.length - 3, cut = maps.findIndex(q => q.g === 2);
-      return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((q, i) => (i === cut ? `<div class="imsep${i > 2 ? " imx" : ""}">Few spawns, or EXP tracked at another level</div>` : "") + chip(q, i)).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}${bmId ? EXPR_CREDIT : ''}</div>`; })() : ''}
+      return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((q, i) => (i === cut ? `<div class="imsep${i > 2 ? " imx" : ""}">Few spawns, or EXP tracked at another level</div>` : "") + chip(q, i)).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}</div>`; })() : ''}
     ${WIDE.matches ? `<h3 class="ptitle">⚔ Damage</h3><div id="dmgSlot" class="dslot"></div>` : `<div class="tabs sw ${S.tab==='dmg'?'dmg':''}" title="Switch between accuracy and damage"><button data-tab="acc" class="${S.tab==='acc'?'on':''}">🎯 Accuracy</button><span class="swhint">⇄</span><button data-tab="dmg" class="${S.tab==='dmg'?'on':''}">⚔ Damage</button></div>
     ${S.tab === "dmg" ? dmgTab(e) : accTab(e)}`}
     ${editBox(e)}`;
@@ -5565,17 +5562,15 @@ main.page:focus{outline:none}
 #summary.ttsrc .tile:not(.open):hover{opacity:.9;filter:none}
 html body #summary.ttsrc::after{display:none!important}
 html body #summary.ttsrc .tile.open{opacity:1;outline:none;overflow:visible;transform:none!important;border-color:transparent!important;background-clip:padding-box!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;box-shadow:none!important;position:relative;z-index:3}
-/* the tile's little CV: three facts with their icons, then the map */
-.glcred{font-size:12.5px}.glcred a{color:var(--text);font-weight:700;text-decoration:underline}
-#summary .tcv{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) minmax(0,1fr);margin-top:6px;border-radius:10px;background:rgba(0,0,0,.24)}
-#summary .cvf{display:grid;justify-items:center;align-content:start;padding:6px 2px 5px;min-width:0;text-align:center;line-height:1.25}#summary .cvf + .cvf{border-left:1px solid rgba(255,255,255,.1)}
+/* the tile's little CV: three facts with their icons */
+#summary .tcv{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) minmax(0,1fr);margin-top:auto;border-radius:10px;background:rgba(0,0,0,.24)}
+#summary .cvf{display:grid;justify-items:center;align-content:start;padding:8px 2px 7px;min-width:0;text-align:center;line-height:1.25}#summary .cvf[data-tip]{position:relative;z-index:4;cursor:help}#summary .cvf + .cvf{border-left:1px solid rgba(255,255,255,.1)}
 #summary .cvv{display:inline-flex;align-items:center;gap:3px}#summary .cvv .kxi,#summary .cvv .crit{margin:0;flex:none}#summary .cvv .kxi.mob{margin-top:-3px}#summary .cvi{width:14px;height:14px;flex:none}
-#summary .cvf b{font-size:14.5px;white-space:nowrap}#summary .cvf small{font-size:11px;opacity:.8;white-space:nowrap;letter-spacing:-.01em}#summary .cvf .cvr{opacity:1;font-size:10.5px}
+#summary .cvf b{font-size:16px;white-space:nowrap}#summary .cvf small{font-size:11px;opacity:.8;white-space:nowrap;letter-spacing:-.01em}#summary .cvf .cvr{opacity:1;font-size:10.5px}
 #summary .cvlv,#summary .cvwk{display:inline-block;padding:1px 7px;margin:0 5px 3px 0;border-radius:99px;font-size:11.5px;font-weight:800;white-space:nowrap;line-height:1.5}#summary .cvlv{background:rgba(0,0,0,.38);color:#fff}#summary .cvwk{background:color-mix(in srgb,var(--ec) 30%,rgba(0,0,0,.55));color:color-mix(in srgb,var(--ec) 45%,#fff);border:1px solid color-mix(in srgb,var(--ec) 60%,transparent);line-height:1.35}#summary .cvx{display:block;font-size:13px}
 @media (min-width:901px) and (max-width:1250px){#summary .cvf small,#summary .cvf .cvr{font-size:10px;letter-spacing:-.03em}#summary .cvf b{font-size:13px;letter-spacing:-.02em}#summary .cvv{gap:2px}#summary .cvv > i,#summary .cvv > svg{zoom:.8}}body.st2 #summary .cvf small,body.st2 #summary .cvf b{font-family:Nunito,system-ui,sans-serif}
-#summary .cvmap{grid-column:1/-1;position:relative;z-index:4;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;padding:5px 10px;border-top:1px solid rgba(255,255,255,.1);font-size:12.5px;font-weight:700;cursor:help}
-body.day #summary .tcv{background:rgba(255,255,255,.38)}body.day #summary .cvf,body.day #summary .cvmap{border-color:rgba(0,0,0,.12)!important}body.day #summary .avgt{color:#8a4b00}
-html body #summary .tile.tile:has(.tcv) .tbpic{height:92px!important}html body #summary .tile.tile:has(.tcv) .tbody{padding:0!important}html body #summary .tile.tile:has(.tcv) .th{margin-bottom:4px}
+body.day #summary .tcv{background:rgba(255,255,255,.38)}body.day #summary .cvf{border-color:rgba(0,0,0,.12)!important}body.day #summary .avgt{color:#8a4b00}
+html body #summary .tile.tile:has(.tcv) .tbpic{height:112px!important}html body #summary .tile.tile:has(.tcv) .tbody{padding:0!important}html body #summary .tile.tile:has(.tcv) .th{margin-bottom:4px}
 /* monster page: one line per map (name | how many | average EXP / hr), the best one on top and highlighted */
 .imaps{display:grid!important;grid-template-columns:minmax(0,1fr);gap:4px!important}.imaps .imore{justify-self:start}
 .imaps .imap{display:grid;grid-template-columns:minmax(0,1fr) 50px;gap:0;align-items:center;padding:5px 9px}.imaps .imap:has(.imxr){grid-template-columns:minmax(0,1fr) 50px 116px}.imaps .imap.imbest{grid-template-columns:minmax(0,1fr) 50px auto}
@@ -5586,7 +5581,7 @@ html body #summary .tile.tile:has(.tcv) .tbpic{height:92px!important}html body #
 .impin{font-style:normal}
 @media (max-width:700px){.impin{display:none}.imaps .imap{font-size:12px;padding:7px 8px}.imaps .imap:has(.imxr){grid-template-columns:minmax(0,1fr) 43px 112px}.imaps .imap.imbest{grid-template-columns:minmax(0,1fr) 43px auto}.imaps .imapn{margin-left:4px;padding-left:5px;gap:2px;font-size:11px}.imxr{padding-left:5px;font-size:10.5px}.imbest em{font-size:9.5px}.imap.imbest .imxr b{font-size:13px}}
 @media (max-width:380px){.imaps .imap{font-size:11.5px;letter-spacing:-.02em}}
-.imsep{font-size:10.5px;color:var(--muted);margin:4px 2px 0}.imaps .expcredit{padding:0;font-size:11px}body.day .imxr,body.day .imaps .imapn{border-left-color:rgba(0,0,0,.18)}
+.imsep{font-size:10.5px;color:var(--muted);margin:4px 2px 0}body.day .imxr,body.day .imaps .imapn{border-left-color:rgba(0,0,0,.18)}
 /* every tile with a monster, open or not: two colours that run into each other. On top, from the top down: the monster's element (--tc). Under it, from the bottom up: --tileup, change it here to try another colour */
 #summary{--tileup:var(--ttbg,var(--panel));--tiletop:88%}body.day #summary,body.light #summary{--tiletop:62%}
 html body #summary .tile.tile.tile[data-el]{--tc:var(--elc)!important}html body #summary .tile.tile.tile[data-el]:not(.open){border-top-color:var(--tc)!important}
