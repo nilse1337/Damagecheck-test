@@ -1,0 +1,39 @@
+name: Update map EXP rates
+
+on:
+  schedule:
+    # Maple Classic Tracker works out the numbers per class once a day (06:00 UTC)
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/exprates.yml", "scripts/fetch_exprates.py"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: exprates
+  cancel-in-progress: false
+
+jobs:
+  exprates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch EXP rates
+        env:
+          MCT_KEY: ${{ secrets.MCT_KEY }}
+        run: python3 scripts/fetch_exprates.py
+      - name: Commit if changed
+        run: |
+          if [ -n "$(git status --porcelain exprates.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+            git add exprates.json
+            git commit -m "Update map EXP rates"
+            git pull --rebase -q || true
+            git push
+          else
+            echo "No EXP rate changes."
+          fi
