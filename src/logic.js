@@ -157,7 +157,7 @@ function damageVs(mob, rr, hit){
   const c = Math.max(0, Math.min(100, S.char.critRate + potSum("critRate")))/100, d = Math.max(0, (S.char.critDmg + potSum("critDamage"))/100 - 1);
   const lo = clampDmg(rr.min*k), hi = clampDmg(rr.max*k), critHi = clampDmg(rr.max*k*(1+d));
   const avgHit = (lo + hi)/2 * (1 + c*d);
-  const hitP = rr.type === "magic" ? 1 : hit;
+  const hitP = hit;   // spells use the same hit check as physical attacks (MeowDB formula page)
   const perCast = avgHit * rr.at.hits * hitP;
   const ko = perCast > 0 ? Math.ceil(mob.hp / perCast) : Infinity;
   const best = critHi > 0 ? Math.ceil(mob.hp / (critHi*rr.at.hits)) : Infinity;

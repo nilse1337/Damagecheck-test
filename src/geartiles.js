@@ -68,8 +68,8 @@ const gChecks = () => gMemo("build", () => { const L = [], add = (t, x, bad) => 
     const none = P.rows.filter(x => { const s = SLOTS.find(y => y[1] === x.label); return s && !S.gear[s[0]] && !((s[0] === "top" || s[0] === "bottom") && S.gear.overall) && !(s[0] === "overall" && (S.gear.top || S.gear.bottom)); }).map(x => x.label.toLowerCase());
     if (none.length) add(`Nothing on: ${none.join(", ")}`, "You can already wear something there that adds damage.");
     const open = gOpen(); if (open) add(`${open} open scroll slot${open === 1 ? "" : "s"}`, "Free room for more damage."); }
-  if (sk.type !== "magic"){ const A = totalAcc(), near = EVAL.filter(e => !e.isPQ && !e.isBoss && !isSpecialMob(e) && Math.abs(e.level - S.level) <= 5), miss = near.filter(e => hitChance(S.level, A, e.level, e.avoid, S.mode) < 0.995);
-    if (miss.length) add(near.length === 1 ? `You sometimes miss ${esc(miss[0].name)}` : `You sometimes miss ${miss.length === near.length ? "all" : miss.length + " of the"} ${near.length} monsters around your level`, `More ACC helps there: every DEX gives ${(1.2 / CLASSES[S.char.cls].div).toFixed(2)} ACC.`); }
+  { const A = totalAcc(), near = EVAL.filter(e => !e.isPQ && !e.isBoss && !isSpecialMob(e) && Math.abs(e.level - S.level) <= 5), miss = near.filter(e => hitChance(S.level, A, e.level, e.avoid, S.mode) < 0.995);
+    if (miss.length) add(near.length === 1 ? `You sometimes miss ${esc(miss[0].name)}` : `You sometimes miss ${miss.length === near.length ? "all" : miss.length + " of the"} ${near.length} monsters around your level`, `More ACC helps there: every ${S.char.cls === "magician" ? "INT" : "DEX"} gives ${(1.2 / CLASSES[S.char.cls].div).toFixed(2)} ACC.`); }
   return L; });
 
 /* ---------- job tips: only what follows from the site's own skill, weapon and monster numbers ---------- */
@@ -87,7 +87,7 @@ const gTips = () => gMemo("job", () => { const j = jobOf(), T = [], add = (t, x)
     if (s1.length > 1){ const g = v => W.filter(x => x[1].W === v).map(x => SUBTYPES[x[0]].toLowerCase()).join(" or "); add(`Your weapon changes what ${P} does`, `In your highest attack ${P} counts <b>${s1[0]}×</b> with a ${g(s1[0])}, ${s1.slice(1).map(v => `${v}× with a ${g(v)}`).join(", ")}. ${W[0][1].Q.map(x => x.toUpperCase()).join(" and ")} count${W[0][1].Q.length > 1 ? "" : "s"} 1×.`); }
     else add(`${P} counts ${s1[0]}×`, `In your highest attack every ${P} counts ${s1[0]} times as much as a point of ${W[0][1].Q.map(x => x.toUpperCase()).join(" or ")}.`);
     if (j.weapons.some(w => TWO_HANDED.includes(w)) && j.weapons.some(w => !TWO_HANDED.includes(w)) && j.cls === "warrior") add("One-handed leaves room for a shield", "You can't wear a shield with a two-handed weapon. Count the shield's stats when you compare the two."); }
-  if (S.char.cls === "magician") add("Magic never misses", "Spells always hit, so skip ACC on your gear. INT and M.ATK are what count for your damage.");
+  if (S.char.cls === "magician") add("Your spells can miss too", `Spells use the same hit check as weapons, with your ACC against the monster's avoid. You get <b>${(1.2 / cls.div).toFixed(2)} ACC</b> per INT, ${(0.6 / cls.div).toFixed(2)} per LUK and ${(2 / cls.div).toFixed(2)} per level. DEX gives you none.`);
   else if (cls) add(`1 DEX = ${(1.2 / cls.div).toFixed(2)} ACC`, `LUK gives ${(0.6 / cls.div).toFixed(2)} ACC per point, and every level ${(2 / cls.div).toFixed(2)}. ACC decides whether you hit monsters above your level.`);
   add("Higher monsters take less from you", `5 levels above you: ${Math.round((1 - levelScale(S.level, S.level + 5)) * 100)}% less damage. 10 levels above you: ${Math.round((1 - levelScale(S.level, S.level + 10)) * 100)}% less.`);
   if (G){ const cb = currentBuild(), B = cb && G.list.find(x => x.k === cb.k); if (B) add(`You play: ${B.l}`, esc(B.d)); }

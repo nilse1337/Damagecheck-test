@@ -2606,7 +2606,7 @@ $("tileReset").onclick = () => { if (!S.tileSaved || tileRowOwn()) S.tileSaved =
 const tileId = x => typeof x === "string" ? x : x.id;
 /* no tile twice: this says what a tile shows (its Damage range doesn't make it another tile) */
 function tileSig(x){ const k = typeof x === "string" ? x : x.k; return k === "train" ? typeof x === "string" ? `train:${S.trainGoal || "exph"}:${S.hitsKill || 0}` : `train:${x.g || "exph"}:${x.hk || 0}` : k === "mob" ? "mob:" + x.mob : k; }
-/* what is on the page: magicians get no ACC tile (magic never misses), everyone else no element tile; both can still be added with the +. An own tile that shows the same as a standard one stays away as long as it does */
+/* what is on the page: magicians get no ACC tile (Niels's choice), everyone else no element tile; both can still be added with the +. An own tile that shows the same as a standard one stays away as long as it does */
 const tileOut = () => jobOf().cls === "magician" ? "acc" : "weak";
 const tilesOn = () => { const out = tileOut(), t = myTiles().filter(x => x !== out), std = new Set(t.filter(x => typeof x === "string").map(tileSig)); let n = std.size;
   return t.filter(x => typeof x === "string" || !std.has(tileSig(x)) && ++n <= TILE_MAX); };
@@ -2798,7 +2798,7 @@ function renderSummary(){
   const hidIds = (list, k) => { const ns = new Set(list.map(e => baseName(e.name))), fr = S.skipFrom || {}; return (S.blacklist || []).filter(id => { const e = BYID.get(id); return e && ns.has(baseName(e.name)) && (!fr[id] || fr[id] === k); }); };
   const noFly = jobOf().cls === "warrior";
   const accL = accPool().sort((a,b) => a.missing - b.missing || b.level - a.level), target = accL[0], accNext = accL[1];
-  const okMob = e => !e.isPQ && !e.isBoss && !/\((?:[^)]*PQ|[^)]*Job Test)\)/i.test(e.name) && !(noFly && e.isFly) && !bl.has(e.id) && !blNames.has(baseName(e.name)) && (e.raw >= 1 || RR.type === "magic") && Number.isFinite(kof(e));
+  const okMob = e => !e.isPQ && !e.isBoss && !/\((?:[^)]*PQ|[^)]*Job Test)\)/i.test(e.name) && !(noFly && e.isFly) && !bl.has(e.id) && !blNames.has(baseName(e.name)) && e.raw >= 1 && Number.isFinite(kof(e));
   let hk = S.hitsKill || 0; const hkOk = e => { if (!hk) return true; const ki = km === 'low' ? koInfo(e, cr) : null, two = ki && ki.two, lo = two ? ki.lowN : e._ko, hi = e._ko;   // a '2–3' monster shows up under 2 hits and under 3 hits
     return hk >= 3 ? hi >= 3 : (lo === hk || hi === hk); };
   let pool = all.filter(e => okMob(e) && elOk(e, cr) && e.level <= S.level + 15);   // lower levels count too: a low monster you kill fast can give the most EXP per hit
@@ -2821,7 +2821,7 @@ function renderSummary(){
   { const seen = new Set(); pool = pool.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; }); }   // one row per monster
   if (tg === "exphr") pool = oneMap(pool); else if (tg === "mesos") pool = oneMap(pool, mrKey);
   const train = pool[0];
-  const weakPool = all.filter(e => e.myWeak && !e.isBoss && !e.isPQ && (e.raw >= 1 || RR.type === "magic")).sort((a,b) => b.level - a.level);   // no bosses or PQ / job-test monsters
+  const weakPool = all.filter(e => e.myWeak && !e.isBoss && !e.isPQ && e.raw >= 1).sort((a,b) => b.level - a.level);   // no bosses or PQ / job-test monsters
   // the weak list has its own damage range / hits to kill / priority choices; the tile shows the #1 of that list
   const wkm = S.wkKo || "low", wcr = wOpts(S.wkCrit), whk = S.wkHk || 0, wtg = S.wkGoal || "level";
   const kofW = e => koN(e, wkm, wcr);
@@ -2894,7 +2894,7 @@ function renderSummary(){
   const accN = target ? Math.min(5, accPool().filter(e => !e.isPQ).length) : 0;
   const accHid = all.filter(e => e.raw < 1 && (bl.has(e.id) || blNames.has(baseName(e.name))));
   // the ↺ button of a top list brings back only the monsters hidden from that list (the other lists keep theirs); no hidden ones there = no button
-  const trainHid = all.filter(e => (bl.has(e.id) || blNames.has(baseName(e.name))) && !e.isPQ && !e.isBoss && !(noFly && e.isFly) && (e.raw >= 1 || RR.type === "magic") && e.level <= S.level + 15);
+  const trainHid = all.filter(e => (bl.has(e.id) || blNames.has(baseName(e.name))) && !e.isPQ && !e.isBoss && !(noFly && e.isFly) && e.raw >= 1 && e.level <= S.level + 15);
   // hidden monsters belong to the tile / list they were skipped or ✕'d on (S.skipFrom); older ones without that count for every list they'd be in
   window.__hidIds = {acc: hidIds(accHid, "acc"), weak: hidIds(weakHid, "weak"), train: hidIds(trainHid, "train")};
   const blReset = k => { const n = window.__hidIds[k].length; return n ? `<button type="button" class="blreset${Date.now() - (window.__blPulse || 0) < 1500 ? ' spin' : ''}" data-blreset="${k}" data-tip="${esc(`Show the ${n} monster${n > 1 ? 's' : ''} you hid from this list with ✕ or Skip again`)}" aria-label="Show hidden monsters again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>${n}</span></button>` : ''; };
@@ -2909,8 +2909,8 @@ function renderSummary(){
   const elPc = v => `${v >= 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`;
   const dmgFoot = () => `<br><small>The number on the button is your damage per hit with ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? ` (${RR.at.hits} hits per attack)` : ""}, before the monster's defense and ${crOn() ? "with" : "without"} crits${elK(cr) ? ` and with the ${elPc(S.weakMul)} against monsters weak to ${elK(cr)}` : ""}.</small>`;
   const dmgTip = {
-    low:() => `<b>Lowest: play it safe</b><br>Counts the hits you need to kill a monster <b>more than 85% of the time</b>, so low rolls${RR.type === "magic" ? "" : " and misses"} are already in it${crOn() ? `, and so are your crits (${crC}% of your hits)` : ""}. "1 to 2" means that one hit is sometimes enough.${dmgFoot()}`,
-    avg:() => `<b>Average: what you usually get</b><br>Counts the hits you need when every hit does your <b>average damage</b>${(x => x.length ? `, with ${x.join(" and ")} averaged in` : "")([crOn() && "crits", RR.type !== "magic" && "misses"].filter(Boolean))}. Some kills take a hit more.${dmgFoot()}`,
+    low:() => `<b>Lowest: play it safe</b><br>Counts the hits you need to kill a monster <b>more than 85% of the time</b>, so low rolls and misses are already in it${crOn() ? `, and so are your crits (${crC}% of your hits)` : ""}. "1 to 2" means that one hit is sometimes enough.${dmgFoot()}`,
+    avg:() => `<b>Average: what you usually get</b><br>Counts the hits you need when every hit does your <b>average damage</b>${(x => x.length ? `, with ${x.join(" and ")} averaged in` : "")([crOn() && "crits", "misses"].filter(Boolean))}. Some kills take a hit more.${dmgFoot()}`,
     high:() => `<b>Highest: the best case</b><br>Counts the hits you need when every hit does your <b>highest damage</b>${crOn() ? " and is a crit" : ", without crits"}. Most kills take more hits than this.${dmgFoot()}`};
   const TIP_DMG = `<b>Damage range</b><br>Every hit does a random amount between your lowest and your highest damage. Pick which one this list counts with:<ul><li><b>Lowest</b>: safe, the kill almost always works out.</li><li><b>Average</b>: what you usually get.</li><li><b>Highest</b>: the best case.</li><li><b>+ Crit</b>: count critical hits too, or leave them out.</li>${hasEl ? "<li><b>+ Elemental</b>: show only monsters that are weak to your element, with the extra damage in the numbers.</li>" : ""}</ul>Your choice changes <b>hits to kill</b>, and with it EXP / hit, the hits filter and the order of the list.`;
   const critBtn = P => { const none = !crC || crD <= 100, tip = none
@@ -2934,7 +2934,7 @@ function renderSummary(){
           const d = nb && nb.dmg;
           const sub = nb ? `${tileLv(nb)}<span class="cvx"><b>${fmt(Math.round(d.lo))}–${fmt(Math.round(d.hi))}</b> damage per hit</span>` : nbHid.length ? "You skipped every monster you can hit" : "No monster you can hit yet";
           return tile(`neutral`, (nb ? `data-jump="${nb.id}"` : '') + at, "⚪", "Highest you can hit", nb ? vname(nb) : nbHid.length ? `<span class="near">No next goal</span>` : '—', sub, '', ex, nb || null, split(nb), skipBtn(nb, nbL[1], key, nbHid)); };
-  const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, `${RR.type === "magic" ? "Your physical attacks" : "You now"} always hit ${hit100.length === all.length ? `all <b>${all.length}</b>` : `<b>${hit100.length}</b> of the <b>${all.length}</b>`} monsters in MapleStory Classic World.${RR.type === "magic" ? " Magic never misses." : ""}`, `<button class="tmore tgo">Show them ▸</button>`, hitChart + ex);
+  const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, `You now always hit ${hit100.length === all.length ? `all <b>${all.length}</b>` : `<b>${hit100.length}</b> of the <b>${all.length}</b>`} monsters in MapleStory Classic World.`, `<button class="tmore tgo">Show them ▸</button>`, hitChart + ex);
   const tctl = t => `<div class="tctl"><button type="button" data-tilechange="${t.id}" title="Show something else on this tile">⇄ Change</button><button type="button" data-tiledel="${t.id}" title="Remove this tile">✕ Remove</button></div>`;
   const noMob = (el, n) => `No monster${el ? ` weak to ${el}` : ""}${n ? ` you kill in ${n}${n >= 3 ? "+" : ""} hit${n > 1 ? "s" : ""}` : " you can hit yet"}`;
   const STD = {   // the four standard tiles
@@ -3725,7 +3725,7 @@ $("btnTheme").onclick = () => { S.theme = S.theme === "light" ? "dark" : "light"
 $("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPrimary, S.bLuk) + S.bGear; renderAll(); };
 { const RT = `<b>Reset everything</b><ul><li>Clears your character (stat window, class, level, skill), all gear you pasted, the best-set and upgrade choices, potions, buffs, filters and hidden monsters.</li><li>Keeps: pinned ★ monsters, monsters you edited and the light/dark theme.</li><li>Can't be undone — you'll need to paste your stat window and gear again.</li></ul>`;
   $("resetTip").dataset.tip = RT;
-  $("dataTip").dataset.tip = `<b>Data &amp; formulas</b><ul><li>Monsters (level, avoid, HP, defense, elements) come from MeowDB, only monsters with a known MSCW location.</li><li>Damage uses MeowDB's MSCW formula: defense, element, level gap and crit.</li><li>Magic never misses in MSCW, so accuracy only matters for physical attacks.</li></ul>`;
+  $("dataTip").dataset.tip = `<b>Data &amp; formulas</b><ul><li>Monsters (level, avoid, HP, defense, elements) come from MeowDB, only monsters with a known MSCW location.</li><li>Damage uses MeowDB's MSCW formula: defense, element, level gap and crit.</li><li>Spells and physical attacks use the same hit check: your accuracy against the monster's avoid. For Magicians, INT gives accuracy instead of DEX.</li></ul>`;
   $("blTip").dataset.tip = `<b>Hidden suggestions</b><ul><li>Monsters you removed with the ✕ (clicked twice) in a top 5 list or on an At a glance tile.</li><li>They still show in the monster list — only the suggestions skip them.</li><li>Click a name here to bring it back into the suggestions.</li></ul>`; }
 $("btnResetAll").addEventListener("click", ev => { ev.stopImmediatePropagation(); $("setModal").classList.remove("open"); $("resetModal").classList.add("open"); }, true);
 function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch(e){}   // a reset also forgets an unfinished scan

@@ -40,7 +40,7 @@ function evalLoadout(load, model, mob, base){
   const v = valueWith(d2, mdl, mob);
   // you (almost) can't hit the monster: damage alone would show nothing, so value = damage per hit × (hit chance + 5%).
   // Accuracy then counts heavily (it's what lets you hit at all) and damage still counts.
-  if (base.hitP != null && base.hitP < 0.05 && RR.sk.type !== "magic"){
+  if (base.hitP != null && base.hitP < 0.05){
     // the share of your missing ACC this closes counts first (to 1% hit at least), damage per hit only adds a little
     const goal = Math.max(mob.accMin || 0, (base.acc || 0) + 1), gap = Math.max(1, goal - (base.acc || 0));
     const accPart = Math.min(1.5, Math.max(0, ((v.acc || 0) - (base.acc || 0)) / gap));
@@ -256,7 +256,7 @@ function goalTip(k){
     damage: `${head}<ul><li><b>Damage:</b> everything that raises your damage per hit, counted together: your main stat (${main}), ${atkS}, crit and accuracy — the strongest options on top.</li><li><b>${atk}:</b> only the ${atkS} on an item. Handy if you only want to scroll attack.</li></ul>`,
     attack: `${head}<ul><li><b>${atk}:</b> only the ${atkS} on an item. Handy if you only want to scroll attack.</li><li><b>Damage:</b> everything that raises your damage per hit, counted together: ${main}, ${atkS}, crit and accuracy.</li></ul>`,
     accuracy: magic
-      ? `<b>Accuracy</b><ul><li>Spells don't use the ACC stat: your magic accuracy comes from <b>INT and LUK</b>.</li><li>Shows the items that add the most INT/LUK, so you miss less on high-avoid monsters.</li></ul>`
+      ? `<b>Accuracy</b><ul><li>Spells can miss, just like weapons: your ACC counts, and <b>INT and LUK</b> give you ACC too (DEX doesn't).</li><li>Useful when you don't hit a monster 100%: a miss is 0 damage.</li></ul>`
       : `<b>Accuracy</b><ul><li>How often you hit: the ACC stat, plus DEX${c === "thief" ? " and LUK" : ""} (which give ACC too).</li><li>Useful when you don't hit a monster 100% — a miss is 0 damage.</li></ul>`,
     crit: `<b>Crit</b><ul><li>Critical rate (how often you crit) and critical damage (how hard a crit hits).</li><li>Mostly from gloves and earrings, plus crit scrolls.</li></ul>`,
     main: `<b>Main stat: ${main}</b><ul><li>Only your main stat${G ? ` for your ${G.list.find(x => x.k === ((S.builds && S.builds[gk]) || detectBuild()))?.l || ""} build` : ""}.</li><li>${main} raises ${magic ? "your spell damage" : "your damage range"} directly${sec ? `; ${sec} is only for wearing gear and isn't counted here` : ""}.</li></ul>`
@@ -287,8 +287,6 @@ function usefulList(R){
     if (goal === "crit") return (d.critRate || 0) + (d.critDamage || 0) * 0.5;
     if (goal === "main") return d[prim()] || 0;
     if (goal === "accuracy"){
-      // magic accuracy only comes from INT and LUK (the ACC stat does nothing for spells)
-      if (magic){ const a = accFromStats(d); return a > 0 ? a + gainOf(Object.assign({}, extra, {[slot]: {st:toSt, sub}})) * 0.01 : 0; }
       gainOf(Object.assign({}, extra, {[slot]: {st:toSt, sub}})); const h = lastHit;
       return ((h != null && base.hitP != null) ? (h - base.hitP) * 100 : 0) + ((d.acc || 0) + accFromStats(d)) * 0.01; }
     return gainOf(Object.assign({}, extra, {[slot]: {st:toSt, sub}}));
@@ -300,8 +298,7 @@ function usefulList(R){
       if (!best || g > best.g) best = {k, g, h}; }
     if (!best || best.g <= 0.0002) return goal === "accuracy" ? "Accuracy" : goal === "crit" ? "Crit" : goal === "attack" ? (magic ? "Magic Atk" : "Attack") : "Damage";
     const k = best.k;
-    if (k === "acc" && magic) return "Damage";
-    if (k === "acc" || (best.h != null && base.hitP != null && best.h - base.hitP > 0.004 && (k === "dex" || k === "luk"))) return "Accuracy";
+    if (k === "acc" || (best.h != null && base.hitP != null && best.h - base.hitP > 0.004 && (k === "dex" || k === "luk" || k === "int"))) return "Accuracy";
     if (k === "watk" || k === "matk") return magic ? "Magic Atk" : "Attack";
     if (k === "critRate" || k === "critDamage") return "Crit";
     return {str:"STR", dex:"DEX", int:"INT", luk:"LUK"}[k] || "Damage";
@@ -412,7 +409,7 @@ function goalValue(x, goal){
   if (goal === "attack") return (RR.sk.type === "magic" ? f(d.matk || 0) + ' M.ATK' : f(d.watk || 0) + ' W.ATK');
   if (goal === "crit") return [d.critRate ? f(d.critRate) + ' crit %' : '', d.critDamage ? f(d.critDamage) + ' crit dmg' : ''].filter(Boolean).join(' · ') || '';
   if (goal === "main"){ const p = RR.sk.type === "magic" ? "int" : WEAPON_MODEL(S.gear.weapon ? S.gear.weapon.sub : defaultWeapon()).P; return f(d[p] || 0) + ' ' + p.toUpperCase(); }
-  if (goal === "accuracy"){ const a = (RR.sk.type === "magic" ? 0 : (d.acc || 0)) + accFromStats(d); return (a ? f(a) + ' ACC' : '') + (x.hit != null && x.hit < 0.999 ? ' · hit ' + (x.hit*100).toFixed(1) + '%' : ''); }
+  if (goal === "accuracy"){ const a = (d.acc || 0) + accFromStats(d); return (a ? f(a) + ' ACC' : '') + (x.hit != null && x.hit < 0.999 ? ' · hit ' + (x.hit*100).toFixed(1) + '%' : ''); }
   return '';
 }
 /* the best possible set as if you were wearing it (scrolls applied) */
@@ -520,15 +517,15 @@ function splitLine(x){
    and no point in accuracy when you already hit it 100% */
 let LAST_EG = null;
 /* the goal we'd advise against this monster: Accuracy while you miss it more than 5% of the time, otherwise Damage */
-function adviceGoal(R){ const h = R.base.hitP; return RR.sk.type !== "magic" && h != null && h < 0.95 ? "accuracy" : "damage"; }   // last shown monster + goal, for the "this goal can't help" pop-up
+function adviceGoal(R){ const h = R.base.hitP; return h != null && h < 0.95 ? "accuracy" : "damage"; }   // last shown monster + goal, for the "this goal can't help" pop-up
 function effectiveGoal(R){
-  const want = S.usefulGoal || "damage", magic = RR.sk.type === "magic", h = R.base.hitP;
+  const want = S.usefulGoal || "damage", h = R.base.hitP;
   const lbl = k => goalLabel(k, (GOALS.find(g => g[0] === k) || [k, k])[1]);
-  if (!magic && h != null && h < 0.05 && want !== "accuracy"){
+  if (h != null && h < 0.05 && want !== "accuracy"){
     const miss = Math.max(1, Math.round((R.mob.accMin || 0) - (R.base.acc || 0)));
     return {goal:"accuracy", note:`<b>${esc(lbl(want))} won't help yet:</b> you can't hit ${esc(R.mob.name)} (${(h*100).toFixed(h > 0 ? 1 : 0)}%). First you need about <b>+${miss} ACC</b> — so these are the best <b>Accuracy</b> upgrades. The % shows how much of that missing ACC each one covers.`};
   }
-  if (!magic && want === "accuracy" && h != null && h >= 0.999)
+  if (want === "accuracy" && h != null && h >= 0.999)
     return {goal:"damage", note:`<b>Accuracy won't help:</b> you already hit ${esc(R.mob.name)} 100%. These are the best <b>Damage</b> upgrades instead.`};
   return {goal:want, note:""};
 }
@@ -817,7 +814,7 @@ function renderKillGoals(){
   }).join("");
   $("killPanel").innerHTML = `<div class="khead"><h3>What it takes to 1-, 2- or 3-hit <span class="note" style="font-weight:600">${esc(mob.name)}</span></h3></div>
     <div class="kgrid">${cards}</div>
-    <div class="note" style="margin-top:8px">Extra stats on top of your current gear (one stat on its own). "Every time" uses your lowest damage roll, so the kill is guaranteed${magic ? '' : ' when you hit'}.</div>`;
+    <div class="note" style="margin-top:8px">Extra stats on top of your current gear (one stat on its own). "Every time" uses your lowest damage roll, so the kill is guaranteed when you hit.</div>`;
 }
 document.addEventListener("change", ev => { if (ev.target.id === "killMob"){ S.selectedId = ev.target.value; renderAll(); } });
 window.__mf = {computeSets, usefulColumn, usefulList, setJob, histSnapshot, renderHistory, findCharInfo, charInfoPic, readCharInfo, mergeStat, tessStat, tessStart, tessTip, tessText, TESS, scanEquipWin, findEquipWin, LIVE, IMPW, trimTip, fitPenalty, IMGS, loadIconFeat, nameFromIcon, itemIconIdF: itemIconId, tipBest: typeof tipBest === "function" ? tipBest : null, gearFromTip: typeof gearFromTip === "function" ? gearFromTip : null, setJob, renderAll, JOBS, applyStatValues, itemIconId, iconFeat, featDist, findTooltip, readTipCanvas, computeSets, getS:()=>S, syncStatsToGear, gearSums, ITEMS, SCROLLS, gearModel, valueWith, evalLoadout};
