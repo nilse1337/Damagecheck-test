@@ -24,6 +24,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `logic.js` | accuracy, damage and kill math |
 | `gear.js`, `sets.js`, `stars.js`, `scrolls.json` | equipment, sets, throwing stars and arrows, scrolls |
 | `crprog.js` | level graph on the Your progress tile: own saves + ClassicRank (`S.crLv`): level now from their public API, every earlier level through `/levels` in `auth/worker.js` (secret `CLASSICRANK_KEY`, put on the Worker by the "Deploy workers" Action) |
+| `quests.js` | Next quests tile: the next level with new quests, from `quests.json` (format at the top of the file; test: `test/quests_test.js`) |
 | `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers |
 | `paddle.js`, `mobile.js` | phone scanner (PaddleOCR via ONNX Runtime Web) |
 | `sync.js`, `qr.js` | phone ↔ computer link |
