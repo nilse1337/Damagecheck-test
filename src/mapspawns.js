@@ -34,8 +34,7 @@ function trainPlan(e){
   if (el && e[el] === 1) pro.push(`weak to your ${el}`);
   if (el && e[el] === -1) con.push(`resists your ${el}`);
   if (healer && e.isUndead) pro.push("undead: your Heal hits it");
-  if (magic && e.avoid >= 25) pro.push("your spells don't miss");
-  if (!magic && e.raw < 1) con.push("you don't always hit it");
+  if (e.raw < 1) con.push("you don't always hit it");
   const myDef = magic ? (e.mdef || 0) : (e.pdef || 0), otherDef = magic ? (e.pdef || 0) : (e.mdef || 0);
   if (myDef >= 25) con.push(`high ${magic ? "M" : "P"}.DEF`); else if (otherDef >= 25 && myDef < 10) pro.push(`low ${magic ? "M" : "P"}.DEF`);
   if (!boss && m.n >= 20 && mobSkill) pro.push("many spawns for your mobbing skill");
