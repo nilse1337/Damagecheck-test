@@ -140,9 +140,22 @@ const gTips = () => gMemo("job", () => { const j = jobOf(), T = [], add = (t, x)
   if (S.char.cls === "magician") add("Your spells can miss too", `Spells use the same hit check as weapons, with your ACC against the monster's avoid. You get <b>${(1.2 / cls.div).toFixed(2)} ACC</b> per INT, ${(0.6 / cls.div).toFixed(2)} per LUK and ${(2 / cls.div).toFixed(2)} per level. DEX gives you none.`);
   else if (cls) add(`1 DEX = ${(1.2 / cls.div).toFixed(2)} ACC`, `LUK gives ${(0.6 / cls.div).toFixed(2)} ACC per point, and every level ${(2 / cls.div).toFixed(2)}. ACC decides whether you hit monsters above your level.`);
   add("Higher monsters take less from you", `5 levels above you: ${Math.round((1 - levelScale(S.level, S.level + 5)) * 100)}% less damage. 10 levels above you: ${Math.round((1 - levelScale(S.level, S.level + 10)) * 100)}% less.`);
-  if (G){ const cb = currentBuild(), B = cb && G.list.find(x => x.k === cb.k); if (B) add(`You play: ${B.l}`, esc(B.d)); }
   if (!j.sub && S.char.cls !== "beginner"){ const next = Object.values(JOBS).filter(x => x.cls === j.cls && x.sub && !x.third); add("Your next job is at Lv 30", next.map(x => `<b>${esc(x.label)}</b>: ${x.weapons.filter(w => w !== 9 || j.cls !== "bowman").map(w => SUBTYPES[w].toLowerCase()).join(", ")}`).join(". ") + "."); }
-  return T; });
+  return [...gBuildTips(), ...T]; });
+
+/* the builds of your job: yours first, then the others with what they would do to your damage now (the same AP, moved between the two stats) */
+const GB_TXT = {std:(M, s, G) => `You keep ${s} at about your level − 10, so you can wear all gear of your class. The rest goes into ${M}.`, low:(M, s) => `Only as much ${s} as the gear you really want asks for, and more ${M}. Some gear stays out of reach.`,
+  none:(M, s, G) => `No points in ${s} at all, everything in ${M}. Gear that asks for ${s} only fits with ${s} from your other gear.`};
+const GB_BANDIT = {std:"Mostly LUK, with DEX at about your level − 5 for the DEX daggers of your level.", str:"STR at about your level − 5 for the STR daggers, DEX only for armor, and the rest in LUK.", low:"DEX only for armor, no STR and more LUK. The newest DEX daggers stay out of reach.", none:"No points in DEX or STR, everything in LUK. Gear that asks for DEX only fits with DEX from your other gear."};
+function gBuildTips(){
+  const gk = buildGroup(), G = gk && BUILDS[gk]; if (!G) return []; const cb = currentBuild(), M = G.main.toUpperCase(), s = G.stat.toUpperCase(), known = !!(S.charImported || S.charTemplate) && gHasGear(), b = baseStats(), model = gearModel(), now = gAvg({}, model);
+  const text = B => gk === "bandit" ? GB_BANDIT[B.k] : GB_TXT[B.k](M, s), mine = cb && G.list.find(x => x.k === cb.k), T = [];
+  if (mine) T.push([`Your build: ${esc(mine.l)}`, text(mine) + (known ? ` You have <b>${b[G.stat]} ${s}</b> without gear.` : "")]);
+  G.list.filter(B => B !== mine).forEach(B => { let sh = null;
+    if (known && gk === "bandit") sh = buildShift(B.k); else if (known && B.k !== "low"){ const x = (B.k === "std" ? secReq(S.level) : gk === "assassin" ? DEX_FLOOR : 4) - b[G.stat]; sh = {[G.stat]:x, [G.main]:-x}; }
+    const L = sh ? Object.entries(sh).filter(([, v]) => v) : [], v = L.length && now > 0 ? gAvg(sh, model) / now - 1 : 0, big = L.some(([, n]) => Math.abs(n) >= 3);
+    T.push([`${mine ? "Other build" : "Build"}: ${esc(B.l)}`, text(B) + (big ? ` For you now: ${L.map(([k, n]) => `${n > 0 ? "+" : "−"}${Math.abs(n)} ${k.toUpperCase()}`).join(", ")}, <b>${v < 0 ? "−" : "+"}${Math.abs(v * 100).toFixed(1)}%</b> damage per hit with the same gear.` : "")]); });
+  return T; }
 
 /* ---------- the tiles themselves ---------- */
 const gSel = (t, k, lbl, L, cur) => `<label class="gsel"${k === "mx" ? ' title="What you want to spend in total, on items and scrolls together. Only things with a known price count"' : ""}><span>${lbl}</span><select data-gopt="${t.id}:${k}">${L.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
@@ -158,8 +171,8 @@ const gBit = x => x.sc && x.sc.sc ? `${x.sc.n}× ${esc({"Magic Attack":"M.ATK", 
 const gEach = x => { const v = (x.g - (x.raw || 0)) / x.sc.n; return v > 0.00005 ? `+${(v * 100).toFixed(v < 0.001 ? 2 : 1)}%` : ""; };
 const gScr = x => { const b = gBit(x), e = b && gEach(x); return b ? `<small class="gl">${b} scroll${x.sc.n === 1 ? "" : "s"}</small><small>${e ? `${e} each` : ""}</small>` : ""; };
 function gearTile(t, at, plain){ return gReal(() => { const [ico, col, lbl] = GTILE[t.k], go = `${at} data-tilego="#gear"`, out = (val, sub, ex, a) => plain(t, a || at, ico, col, lbl, val, sub, ex), opts = h => `<div class="gopts dctl gctl">${h}</div>`, rows = L => `<div class="xrows">${L.join("")}</div>`;
-  if (t.k === "job"){ const T = gTips(), n = T.length, i = ((t.i | 0) % n + n) % n;
-    return out("", `${esc(jobOf().label.replace(/ \(.*/, ""))} · tip ${i + 1} of ${n}`, `<div class="gtip"><b>${T[i][0]}</b><p>${T[i][1]}</p></div>${opts(`<button type="button" class="gnav" data-gtip="${t.id}:${i - 1}" aria-label="Previous tip">‹</button><span class="gdots" aria-hidden="true">${T.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</span><button type="button" class="gnav" data-gtip="${t.id}:${i + 1}" aria-label="Next tip">›</button>`)}`); }
+  if (t.k === "job"){ const T = gTips(), n = T.length, i = (GTIP[t.id] || 0) % n;   // every tip is there, on top of each other: the tile keeps its size and they fade over
+    return out("", `${esc(jobOf().label.replace(/ \(.*/, ""))} · <span class="gtn">${i + 1}</span> of ${n}`, `<div class="gtips">${T.map((x, k) => `<div class="gtip${k === i ? " on" : ""}" aria-hidden="${k !== i}"><b>${x[0]}</b><p>${x[1]}</p></div>`).join("")}</div>${opts(`<button type="button" class="gnav" data-gtip="${t.id}:-1" aria-label="Previous tip">‹</button><span class="gdots">${T.map((_, k) => `<i class="${k === i ? "on" : ""}" data-gdot="${t.id}:${k}"></i>`).join("")}</span><button type="button" class="gnav" data-gtip="${t.id}:1" aria-label="Next tip">›</button>`)}`); }
   if (t.k === "stat"){ const s = gStats(); return out(s.rate ? `1 ${s.A} <span class="vunit">≈ ${s.rate.toFixed(1)} ${s.main}</span>` : "—", "Extra damage per hit, crits counted:", rows(s.rows.map(([l, v]) => gRow(l, `<i class="${v > 0.00005 ? "up" : ""}">+${(v * 100).toFixed(1)}%</i>`)))); }
   if (t.k === "build"){ const L = gChecks(), n = L.length; return out(n ? `${n} <span class="vunit">thing${n === 1 ? "" : "s"} to look at</span>` : `<span class="ok">Looks good</span>`, n ? "" : gHasGear() ? "Your stats, accuracy, gear and skill are in order for your level." : "Scan your gear too, so this tile can check it.", n ? `<div class="glist">${L.slice(0, 3).map(x => `<div><b>${x.t}</b><small>${x.x}</small></div>`).join("")}${n > 3 ? `<em>and ${n - 3} more: ${L.slice(3).map(x => x.t).join(" · ")}</em>` : ""}</div>` : "", gHasGear() ? go : at + ' data-tilego="#gear"'); }
   if (!gHasGear()) return out("—", G_ASK, `<div class="tf"><span class="tmore">Go to Gear</span></div>`, go);
@@ -190,4 +203,10 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-gs
   if (b.dataset.greset) delete own[k]; else { const L = gReal(() => gMix(own[k] || null, g, mx)).rows.map(({slot, name, sc, n}) => ({slot, name, sc, n})); if (!L[i]) return; L[i].n += +d; own[k] = L; }
   if (Object.keys(own).length) t.own = own; else delete t.own;
   renderAll(); if (q(".gmix")) q(".gmix").scrollTop = b.dataset.greset ? 0 : top; const f = b.dataset.gstep && q(`[data-gstep="${b.dataset.gstep}"]`); if (f && !f.disabled) f.focus({preventScroll:true}); });
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-gtip]"); if (!b) return; const [id, i] = b.dataset.gtip.split(":"), t = tileById(id); if (!t) return; const n = gReal(gTips).length, back = b.getAttribute("aria-label"); t.i = ((+i % n) + n) % n; renderAll(); const f = document.querySelector(`#summary [data-tid="${id}"] [aria-label="${back}"]`); if (f) f.focus({preventScroll:true}); });
+/* About your job: the next tip by itself every 10 seconds, round and round. It waits while you point at the tile, or drag one, or the page is in the background */
+const GTIP = {}, GTIP_MS = 10000; let gtipAt = performance.now();
+function gtipShow(id, i){ const el = document.querySelector(`#summary [data-tid="${id}"]`), L = el ? [...el.querySelectorAll(".gtip")] : [], n = L.length; if (!n) return; GTIP[id] = i = ((i % n) + n) % n;
+  L.forEach((x, k) => { x.classList.toggle("on", k === i); x.setAttribute("aria-hidden", k !== i); }); el.querySelectorAll(".gdots i").forEach((x, k) => x.classList.toggle("on", k === i)); el.querySelector(".gtn").textContent = i + 1; }
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-gtip],[data-gdot]"); if (!b) return; const [id, i] = (b.dataset.gtip || b.dataset.gdot).split(":"); gtipAt = performance.now(); gtipShow(id, b.dataset.gtip ? (GTIP[id] || 0) + +i : +i); });
+setInterval(() => { const el = document.querySelector("#summary .tile:has(.gtips)"); if (!el || document.hidden || DRAG || el.matches(":hover") && matchMedia("(hover:hover)").matches || el.querySelector(":focus-visible")){ gtipAt = el ? Math.max(gtipAt, performance.now() - GTIP_MS / 2) : performance.now(); return; }
+  if (performance.now() - gtipAt < GTIP_MS) return; gtipAt = performance.now(); gtipShow(el.dataset.tid, (GTIP[el.dataset.tid] || 0) + 1); }, 500);
