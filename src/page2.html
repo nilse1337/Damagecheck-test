@@ -2743,7 +2743,7 @@ document.addEventListener("click", ev => {
   window.addEventListener("click", ev => { const c = ev.target.closest && ev.target.closest("#summary .tctl"); if (c && c === live) return;
     sleep(); if (!c || !ev.detail || ptr === "mouse" || !ptr) return;   // mouse and keyboard click right away
     ev.stopPropagation(); ev.preventDefault(); live = c; c.classList.add("live"); tm = setTimeout(sleep, 5000); }, true); }
-/* hold a tile and drag it to another place. Mouse: hold or simply drag; touch: hold for 0.35 s first, moving earlier is normal scrolling */
+/* hold a tile by its top half and drag it to another place. Mouse: hold or simply drag; touch: hold for 0.35 s first, moving earlier is normal scrolling */
 let DRAG = null, dragPress = null;
 const dragBox = t => { const r = t.getBoundingClientRect(), [x, y] = (t.style.translate || "0 0").split(" ").map(parseFloat); return {l:r.left - (x || 0), t:r.top - (y || 0), w:r.width, h:r.height}; };   // where the tile's own place is, without the drag
 const dragEnd0 = () => { if (dragPress){ clearTimeout(dragPress.tm); dragPress = null; } };
@@ -2782,7 +2782,10 @@ function dragDrop(){
   renderAll();
 }
 { const sm = $("summary");
-  sm.addEventListener("pointerdown", ev => { if (ev.button || !ev.isPrimary || DRAG) return; const el = ev.target.closest(".tile[data-tid]"); if (!el || el.classList.contains("off") || el.classList.contains("skipping") || ev.target.closest(".tctl,.tskipw,.lvscan,.dctl")) return;
+  // pulling at a spot that doesn't pick the tile up isn't a click on it either
+  sm.addEventListener("click", ev => { const a = sm.__pull; sm.__pull = null; if (a && ev.detail && Math.hypot(ev.clientX - a[0], ev.clientY - a[1]) > 8){ ev.stopPropagation(); ev.preventDefault(); } }, true);
+  sm.addEventListener("pointerdown", ev => { sm.__pull = ev.pointerType === "mouse" && !ev.target.closest(".dctl,.lvscan") ? [ev.clientX, ev.clientY] : null; if (ev.button || !ev.isPrimary || DRAG) return; const el = ev.target.closest(".tile[data-tid]"); if (!el || el.classList.contains("off") || el.classList.contains("skipping") || ev.target.closest(".tctl,.tskipw,.lvscan,.dctl,.lvc,.xrows,a,button,input,select")) return;
+    { const r = el.getBoundingClientRect(); if (ev.clientY > r.top + r.height / 2) return; }   // Niels (22 Dec): only the top half of a tile picks it up, never something you can use (the graph, buttons)
     const touch = ev.pointerType !== "mouse"; dragEnd0(); dragPress = {el, tid:el.dataset.tid, id:ev.pointerId, touch, x:ev.clientX, y:ev.clientY, x0:ev.clientX, y0:ev.clientY, tm:setTimeout(dragStart, touch ? 350 : 260)}; });
   addEventListener("pointermove", ev => { if (DRAG){ if (ev.pointerId === DRAG.id){ DRAG.x = ev.clientX; DRAG.y = ev.clientY; } return; }
     const p = dragPress; if (!p || ev.pointerId !== p.id) return; p.x = ev.clientX; p.y = ev.clientY; if (Math.hypot(p.x - p.x0, p.y - p.y0) > 8){ if (p.touch) dragEnd0(); else dragStart(); } });
