@@ -2664,7 +2664,7 @@ let TPICK = null, TILE_NOW = () => "";   // TPICK = {side} for a new tile, {id} 
 function tilePickOpen(o){
   TPICK = o; const left = TILE_MAX - tileCount();
   $("tpTitle").textContent = o.id ? "Change this tile" : "Add your own tile";
-  $("tpList").innerHTML = `<p class="note">${o.id ? "Pick what this tile should show." : `Pick what it should show. You can add ${left} more ${left === 1 ? "tile" : "tiles"}.`}</p>` + TILE_KINDS.map(([h, L]) => `<h4>${h}</h4><div class="tpgrid">${L.map(([k, ic, n, x, t]) => { if (k === "weak" && !(RR && RR.sk && RR.sk.el)){ ic = "⛰"; n = "Highest you can hit"; x = "The highest monster you can still hit, and your damage on it."; } const used = k !== "mob" && tileTaken(t, o.id); let now = ""; try { now = used ? "" : TILE_NOW(t); } catch(e){}
+  $("tpList").innerHTML = `<p class="note">${o.id ? "Pick what this tile should show." : `Pick what it should show. You can add ${left} more ${left === 1 ? "tile" : "tiles"}.`}</p>` + [...TILE_KINDS, ...GTILE_KINDS].map(([h, L]) => `<h4>${h}</h4><div class="tpgrid">${L.map(([k, ic, n, x, t]) => { if (k === "weak" && !(RR && RR.sk && RR.sk.el)){ ic = "⛰"; n = "Highest you can hit"; x = "The highest monster you can still hit, and your damage on it."; } const used = k !== "mob" && tileTaken(t, o.id); let now = ""; try { now = used ? "" : TILE_NOW(t); } catch(e){}
     return `<button type="button" class="tpcard" data-tilekind="${k}" ${used ? "disabled" : ""}><span class="tpi" aria-hidden="true">${ic}</span><span><b>${n}</b><small>${x}</small>${used ? "<em>✓ Already on your page</em>" : now ? `<em>Now: ${esc(now)}</em>` : ""}</span></button>`; }).join("")}</div>`).join("");
   $("tilePick").classList.add("open"); $("tpList").parentElement.scrollTop = 0;
 }
@@ -2690,8 +2690,8 @@ document.addEventListener("click", ev => {
   if (b = q("[data-tileadd]")){ ev.stopPropagation(); tilePickOpen({side:b.dataset.tileadd}); return; }
   if (b = q("[data-tilechange]")){ ev.stopPropagation(); tilePickOpen({id:b.dataset.tilechange}); return; }
   if (b = q("[data-tiledel]")){ ev.stopPropagation(); const id = b.dataset.tiledel, i = tilesOn().findIndex(x => tileId(x) === id); if (i < 0) return; S.tiles = S.tiles.filter(x => tileId(x) !== id); if (TILE_STD.includes(id)) S.tileOff = [...tileOff(), id]; if (i < S.tileAt) S.tileAt--; tileForget(id); renderAll(); return; }
-  if (b = q("[data-tilego]")){ ev.stopPropagation(); location.hash = b.dataset.tilego; return; }
-  if (b = q("[data-tilekind]")){ ev.stopPropagation(); const def = TILE_KINDS.flatMap(x => x[1]).find(x => x[0] === b.dataset.tilekind)[4]; $("tilePick").classList.remove("open");
+  if ((b = q("[data-tilego]")) && !q(".gctl")){ ev.stopPropagation(); location.hash = b.dataset.tilego; return; }
+  if (b = q("[data-tilekind]")){ ev.stopPropagation(); const def = [...TILE_KINDS, ...GTILE_KINDS].flatMap(x => x[1]).find(x => x[0] === b.dataset.tilekind)[4]; $("tilePick").classList.remove("open");
     if (def.k !== "mob"){ tileSet({...def}); return; }
     TPICK.mob = true; $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => $("mpSearch").focus(), 30); return; }   // the monster comes from the normal monster window
   if (q("[data-pickmob]")) TPICK = null;
@@ -2984,6 +2984,7 @@ function renderSummary(){
       return tile("neutral", `data-jump="${m ? m.id : ''}"${at}`, "👑", "Strongest boss", m ? vname(m) : '—', m ? tileLv(m) + hitLine(m) : hid.length ? "You skipped every boss you can hit" : "No boss you can hit yet", '', ctl, m || null, split(m), skipBtn(m, L[1], key, hid)); }
     if (t.k === "mob"){ const m = BYID.get(t.mob); return tile("neutral", `data-jump="${m ? m.id : ''}"${at}`, "📌", "Your monster", m ? vname(m) : '—', m ? tileLv(m) + hitLine(m) : "This monster is gone. Use Change to pick another one.", '', ctl, m || null, split(m)); }
     if (t.k === "dmg") return dmgTile(t, at);
+    if (GTILE[t.k]) return gearTile(t, at, plain);
     if (t.k === "lvl"){ const u = lvlUp(), done = u ? Math.min(100, u.pc) : 0;
       return plain(t, at + (u && u.m ? ` data-jump="${u.m.id}"` : ''), "⏳", "#10b981", "Time to level up", u ? (u.min != null ? `~${dur(u.min)}` : `${fmt(u.need)} EXP`) : S.level >= 200 ? "Max level" : '—', u ? `<b>${fmt(u.need)}</b> EXP to level ${S.level + 1}${u.xr ? `, at <b>${fmt(u.xr.exp)}</b> EXP / hr on ${esc(u.mp.map)}` : ""}.` : S.level >= 200 ? "" : S.expOf === S.level ? "You only just started this level. Scan again once your EXP is at 1% or more." : "Scan your stat window again to see this: it needs your EXP and EXP %.", u ? `<div class="xbar" role="img" aria-label="${done}% of this level done"><i style="width:${done}%"></i><span>${done}%</span></div>` : S.level >= 200 ? '' : lvScanBox()); }
     if (t.k === "prog"){ const p = progress(), d = p ? p.rows[0][2] - p.rows[0][1] : 0;
@@ -2991,7 +2992,7 @@ function renderSummary(){
         p ? `<div class="xrows">${p.rows.map(([l, a, b]) => `<div><span>${l}</span><b>${fmt(a)} → ${fmt(b)}${b !== a ? ` <i class="${b > a ? 'up' : 'down'}">${b > a ? '+' : '−'}${fmt(Math.abs(b - a))}</i>` : ''}</b></div>`).join("")}</div>` : ''); }
     return plain(t, at, "❔", "#8c9bb8", "Empty tile", "—", "Use Change to pick what to show."); };
   TILE_NOW = t => { const nm = m => m ? m.name : ""; if (t.k === "train") return nm(xRank(t).L[0]); if (t.k === "weak") return sk.el ? nm(xRank(t).L[0]) : nm(all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit)[0]); if (t.k === "acc") return nm(target); if (t.k === "boss") return nm(vis(bosses())[0]);
-    if (t.k === "lvl"){ const u = lvlUp(); return u && u.min != null ? "~" + dur(u.min) : ""; } if (t.k === "dmg") return `${fmt(dmgOf.low)}–${fmt(dmgOf.high)}`; if (t.k === "hit") return `${hit100.length} / ${all.length}`; return ""; };
+    if (t.k === "lvl"){ const u = lvlUp(); return u && u.min != null ? "~" + dur(u.min) : ""; } if (GTILE[t.k]) return gearNow(t); if (t.k === "dmg") return `${fmt(dmgOf.low)}–${fmt(dmgOf.high)}`; if (t.k === "hit") return `${hit100.length} / ${all.length}`; return ""; };
   const TT = tilesOn(), freeT = TILE_MAX - TT.length, addTile = (side, x) => freeT ? `<button type="button" class="panel tile tadd${x ? " txtra" : ""}" data-tileadd="${side}"><span class="tplus" aria-hidden="true">+</span><b>Add your own tile</b><small>Room for ${freeT} more</small></button>` : '';
   const safe = t => { try { return xTile(t); } catch(e){ console.error(e); return plain(t, ` data-xt="${t.id}"`, "❔", "#8c9bb8", "This tile didn't load", "—", "Use Change to pick something else."); } };
   setTiles($("summary"), (tileOpen() === 1 ? addTile("l") : "") + TT.map(x => typeof x === "string" ? STD[x]() : safe(x)).join("") + Array.from({length:tileOpen()}, (_, i) => addTile("r", i)).join(""));
@@ -3562,10 +3563,10 @@ function renderAll(){
     try {
       const R = computeSets(), load = R.loadScrolled;
       prev = previewChar(load, R.model);
-      saved = {char:S.char, acc:S.baseAcc};
+      saved = REALC = {char:S.char, acc:S.baseAcc};
       S.char = prev.char; S.baseAcc = prev.acc;
       RR = rawRange(); EVAL = monsters().map(m => evaluate(m, RR)); BYID = new Map(EVAL.map(e => [e.id, e]));
-    } catch(e){ saved = null; prev = null; }
+    } catch(e){ saved = REALC = null; prev = null; }
   }
   renderChar(); { const t = $("topTrain"), sm = $("summary"); if (t && sm && sm.contains(t)) $("tview").after(t); } renderSummary(); placeTopList(); requestAnimationFrame(ttLink); renderList(); renderInspector(); renderSettings();
   const bar = $("previewBar");
@@ -3573,7 +3574,7 @@ function renderAll(){
     bar.style.display = "";
     bar.innerHTML = `🛡 <b>Preview: best possible upgrades (with the scrolls you picked)</b> — stats below include ${deltaLine(prev.d) || 'no changes'}${prev.acc !== saved.acc ? ` · ACC ${saved.acc} → ${prev.acc}` : ''}. <a href="#gear">See the set</a> · <a href="#" id="previewOff">Back to current gear</a>`;
   } else bar.style.display = "none";
-  if (saved){ S.char = saved.char; S.baseAcc = saved.acc; }
+  if (saved){ S.char = saved.char; S.baseAcc = saved.acc; REALC = null; }
   try { renderKillGoals(); } catch(e){ console.error(e); }
   save();
 }
@@ -5698,6 +5699,14 @@ html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;paddin
 #summary .tile.tnew{animation:tnew .45s cubic-bezier(.2,.9,.3,1.15)}@keyframes tnew{from{opacity:0;transform:scale(.88)}}
 #summary .tile.t-own .s b{white-space:nowrap}
 .xrows{display:grid;gap:5px;margin-top:auto;padding-top:8px}.xrows > div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;padding:3px 10px;border-radius:9px;background:rgba(0,0,0,.24);font-size:13px}.xrows .dn{margin:0;font-size:20px}.xrows .dn.high .crit{left:-22px}.xrows i.up{color:var(--good);font-style:normal}.xrows i.down{color:var(--bad);font-style:normal}
+/* tiles about gear, build and job (geartiles.js) */
+.gopts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.gsel{flex:1 1 128px;min-width:0;display:flex;align-items:center;gap:6px;height:34px;padding-left:9px;border-radius:9px;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);font-size:12px;cursor:pointer}.gsel span{opacity:.85;white-space:nowrap}
+#summary .gsel select{flex:1;min-width:0;width:auto;height:100%;padding:0 4px;border:0;background:none;box-shadow:none;color:inherit;font:700 13px Nunito,system-ui,sans-serif;cursor:pointer}.gsel option{background:#141b2b;color:#fff}.gsel:focus-within{box-shadow:inset 0 0 0 2px #fff}.gsel select:focus{outline:0}
+.xrows .gl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xrows > div > b{flex:none;white-space:nowrap}.xrows small{font-size:11.5px;font-weight:600;opacity:.75}.gup{color:#8df0a8}#summary .t-own .v:has(.gname){white-space:normal}.gname{font-size:.78em;line-height:1.1;display:block;white-space:normal;overflow-wrap:break-word}#summary .t-own .xrows{grid-template-columns:minmax(0,1fr)}#summary .t-own .xrows i.up{color:#8df0a8}
+.gbar{height:10px;margin-top:8px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.gbar i{display:block;height:100%;border-radius:9px;background:linear-gradient(180deg,#ffe08a,#f59e0b)}
+.gtip{flex:1 1 auto;margin-top:8px;padding:11px 13px;border-radius:11px;background:rgba(0,0,0,.24)}.gtip b{font-size:inherit}.gtip > b{display:block;font-size:17px;line-height:1.25}.gtip p{margin:6px 0 0;font-size:13.5px;line-height:1.45}
+.gnav{flex:none;width:44px;height:34px;border:0;border-radius:9px;background:rgba(0,0,0,.28);color:inherit;font:800 20px/1 Nunito,system-ui,sans-serif;cursor:pointer}.gnav:hover{background:rgba(255,255,255,.2)}.gdots{flex:1;display:flex;justify-content:center;gap:5px}.gdots i{width:7px;height:7px;border-radius:9px;background:currentColor;opacity:.35}.gdots i.on{opacity:1}
+.glist{display:grid;gap:5px;margin-top:auto;padding-top:8px}.glist div{padding:6px 10px;border-radius:9px;background:rgba(0,0,0,.24)}.glist b{display:block;font-size:13.5px;line-height:1.25}.glist small{display:block;font-size:12px;line-height:1.3;opacity:.85}.glist em{font-style:normal;font-size:12px;opacity:.85}
 .xbar{position:relative;margin-top:auto;height:24px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.xbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#a3e635,#4d9a12)}.xbar span{position:relative;display:grid;place-items:center;height:100%;font:800 12.5px/1 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 body.day .xrows > div{background:rgba(255,255,255,.38)}
 .tlback{margin-left:auto}.tlback[hidden]{display:none}.tlback:not([hidden]) + .tlreset{margin-left:8px}@media (max-width:520px){.tlback:not([hidden]) span,.tlback:not([hidden]) + .tlreset span{display:none}}.tlreset{margin-left:auto}.tlreset:disabled{opacity:.45;cursor:default}
