@@ -24,7 +24,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `logic.js` | accuracy, damage and kill math |
 | `gear.js`, `sets.js`, `stars.js`, `scrolls.json` | equipment, sets, throwing stars and arrows, scrolls |
 | `crprog.js` | level graph on the Your progress tile: own saves + ClassicRank (`S.crLv`): level now from their public API, every earlier level through `/levels` in `auth/worker.js` (secret `CLASSICRANK_KEY`, put on the Worker by the "Deploy workers" Action) |
-| `quests.js` | Next quests tile: the next level with new quests, from `quests.json` (format at the top of the file; test: `test/quests_test.js`) |
+| `quests.js` | Next quests tile: the next level with new quests, from `quests.json`, made by `../scripts/fetch_quests.py` in the drops Action (format at the top of the file; test: `test/quests_test.js`) |
 | `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers |
 | `paddle.js`, `mobile.js` | phone scanner (PaddleOCR via ONNX Runtime Web) |
 | `sync.js`, `qr.js` | phone ↔ computer link |
@@ -32,7 +32,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `../admin.html` | admin page (accounts, what is linked to them, scanner reports, flagged notes, blocking). Readable, not built; lives in the repo root. Only Discord ids in the Worker's `ADMIN_IDS` get data |
 | `items.json`, `extra_items.txt` | items (extra format: `name\|sub\|lv\|job\|slots\|spd\|code\|req`, separated by `;`) |
 | `build.py`, `minify.js` | build |
-| `../scripts/fetch_drops.py`, `../.github/workflows/drops.yml` | confirmed monster drops from MeowDB (`/msclassic/api/drops?monsterId=`, kept when voted up) into `drops.json`, 4× a day by a GitHub Action; the monster panel shows them |
+| `../scripts/fetch_drops.py`, `../.github/workflows/drops.yml` | confirmed monster drops from MeowDB (`/msclassic/api/drops?monsterId=`, kept when voted up) into `drops.json`, once a day here and 4× a day on the live site by a GitHub Action, one request per 10 seconds (NiaDB's rules); the monster panel shows them |
 | `../scripts/fetch_exprates.py`, `../.github/workflows/exprates.yml` | EXP per hour per map from Maple Classic Tracker (secret `MCT_KEY`) into `exprates.json`, once a day; the Top 5 lists show it with the credit link their rules ask for |
 | `../scripts/build_mob_sprites.py`, `../mobs/` | monster animations: idle + death of every monster from maplestory.io (GMS) in one sheet `mobs/sprites.webp` + `mobs/sprites.json` (`mobs/missing.txt` = MSCW-only monsters maplestory.io doesn't have). Run it again after adding monsters; `mobSpr*` in `mapspawns.js` plays them |
 | `deploy/` | `deploy_test.sh` (test site) and `deploy_main.sh` (live site) |

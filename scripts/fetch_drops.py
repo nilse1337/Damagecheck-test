@@ -20,9 +20,9 @@ from datetime import datetime, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "drops.json")
 API = "https://meowdb.com/msclassic/api/drops?monsterId={}"
-# Cloudflare in front of meowdb.com refuses urllib's default agent
-UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36 damagecheck.it"
-PAUSE = 1.5           # seconds between requests: be gentle with MeowDB
+# used with permission; NiaDB's rules (https://meowdb.com/reuse): our own name in the User-Agent, one request every 10 seconds, stop on 403/429
+UA = "damagecheck.it/1.0 (+https://damagecheck.it)"
+PAUSE = 10            # seconds between requests
 TYPES = {"Equip": "E", "Use": "U", "Setup": "S", "Etc": "O"}
 
 
@@ -49,7 +49,7 @@ def get(url):
                 return None
         except (urllib.error.URLError, TimeoutError, ValueError):
             pass
-        time.sleep(5 * (attempt + 1))
+        time.sleep(PAUSE * (attempt + 1))
     return False
 
 
