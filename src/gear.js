@@ -1,5 +1,5 @@
 /* several things that arrive after the first paint (item pictures, prices) ask for a re-render: do them together, once */
-var RS_T = 0; function renderSoon(){ if (RS_T) return; RS_T = setTimeout(() => { RS_T = 0; if (window.__phone1 && dataBusy() && performance.now() < 15000) return renderSoon(); try { renderAll(); } catch(e){} }, 150); }
+var RS_T = 0; function renderSoon(){ if (RS_T) return; RS_T = setTimeout(() => { RS_T = 0; if (TTA) return renderSoon(); if (window.__phone1 && dataBusy() && performance.now() < 15000) return renderSoon(); try { renderAll(); } catch(e){} }, 150); }
 /* phones wait for all of it and draw once: is something still on its way? */
 let MSCW_DONE = false;
 const dataBusy = () => !MSCW_DONE || EXPR.st === "loading" || DROPS.st === "loading" || PRICES.st === "loading" || PRICES.st === "idle";
