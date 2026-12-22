@@ -2282,12 +2282,11 @@ document.addEventListener("click", ev => {
   const closeList = () => { const t = $("topTrain"); if (!t || t.classList.contains("ttout")) return; const k = S.topList;
     const hd = document.querySelector("body > header"), hp = hd && getComputedStyle(hd).position, off = hd && (hp === "sticky" || hp === "fixed") ? hd.getBoundingClientRect().height : 0, gh = document.querySelector('.sechead[data-c="glance"]');
     const y1 = gh ? gh.getBoundingClientRect().top + scrollY - off - 8 : scrollY;
-    t.classList.remove("ttin"); t.classList.add("ttout"); ttScroll(y1, 450);
-    setTimeout(() => { t.classList.remove("ttout"); if (S.topList === k){ S.topList = null; S.topCollapsed = true; renderAll(); }
-      const o = document.querySelector(`#summary .tile .tst[data-ttfold="${k}"]`); const tl = o && o.closest(".tile"); if (tl){ tl.classList.remove("ttback"); void tl.offsetWidth; tl.classList.add("ttback"); setTimeout(() => tl.classList.remove("ttback"), 900); } }, 450); };
+    t.classList.add("ttout"); $("summary").classList.add("ttcl"); ttScroll(y1, 450);
+    ttFold(false, 450, () => { t.classList.remove("ttout"); $("summary").classList.remove("ttcl"); if (S.topList === k){ S.topList = null; S.topCollapsed = true; renderAll(); } }); };
   if (ev.target.closest("[data-ttclose]")){ ev.stopPropagation(); closeList(); return; }
   if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]") && S.topList && S.topList === (ev.target.closest("[data-ttfold]").dataset.ttfold === "1" ? "train" : ev.target.closest("[data-ttfold]").dataset.ttfold)){ ev.stopPropagation(); closeList(); return; }
-  if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
+  if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k, was = S.topList; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
   // opened: scroll the list into view, just under the site's header, in step with the unfold (0.55 s, same easing)
   if (S.topList) requestAnimationFrame(() => { const t = $("topTrain"); if (!t || t.style.display === "none") return;
     // scroll so the list's bottom edge (with the Close button) lines up with the bottom of the screen, where the next part / footer starts;
@@ -2296,7 +2295,7 @@ document.addEventListener("click", ev => {
     const r = t.getBoundingClientRect(), ft = document.querySelector("body > .sitefoot"), fp = ft && getComputedStyle(ft).position;
     const fh = ft && (fp === "sticky" || fp === "fixed") ? ft.getBoundingClientRect().height : 0;
     const yb = r.bottom + scrollY + 10 + fh - innerHeight;
-    t.classList.remove("ttin"); void t.offsetWidth; t.classList.add("ttin"); setTimeout(() => t.classList.remove("ttin"), 700);
+    if (!was) ttFold(true, 550);   // from one tile to another: the list is already out, it just changes
     if (yb > scrollY + 4) ttScroll(yb, 550); }); } }, true);   // a short list that already fits: the screen stays where it is (never scrolls up)
 document.addEventListener("click", ev => { if (ev.target.closest("[data-unbl-all]")){ S.blacklist = []; renderAll(); renderBlacklist(); } });
 // Tutorial monsters (Tutorial Jr. Sentinel) only matter to a Beginner, so for any other job they count as special too
@@ -2425,25 +2424,51 @@ function placeTopList(){
   if (open && t.style.display !== "none") open.after(t); else if (sm.contains(t)) sm.after(t);
 }
 matchMedia("(max-width:900px)").addEventListener("change", () => placeTopList());
-/* the open top 5 list and its tile are one shape: the tile's side lines run down into the list, whose top line is open under the tile.
-   --ttl / --ttr: the list's top line left and right of the tile, --ttg: the gap the side lines bridge, --ttrd: radius of the inside corners */
+/* unfold / fold: the shape grows out of its tile (first wider, then down) and goes back the same way; what's below the list moves along.
+   TTF.x / TTF.y: how far it is open (0..1), read by ttLink */
+const TTF = {x:1, y:1, id:0};
+function ttFold(open, T, done){
+  const t = $("topTrain"), id = ++TTF.id, st = performance.now(), out = v => 1 - Math.pow(1 - v, 3), io = v => v < .5 ? 4 * v * v * v : 1 - Math.pow(2 - 2 * v, 3) / 2, c1 = v => Math.max(0, Math.min(1, v));
+  const end = () => { TTF.x = TTF.y = 1; t.style.clipPath = t.style.marginBottom = ""; if (done) done(); ttLink(); };
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return end();
+  const step = now => { if (id !== TTF.id){ if (done) done(); return; }
+    const k = c1((now - st) / T); if (k >= 1) return end();
+    if (open){ TTF.y = out(k); TTF.x = out(c1(k / .5)); } else { TTF.y = 1 - io(c1(k / .9)); TTF.x = 1 - io(c1((k - .4) / .6)); }
+    ttLink(); requestAnimationFrame(step); };
+  step(st);
+}
+/* the open top 5 list and its tile are one shape: a single svg line runs around both (no loose pieces, so no steps at any screen scale),
+   and the gap between them is filled with a fade from the tile into the list */
 function ttLink(){
   const t = $("topTrain"), sm = $("summary"); if (!t || !sm) return;
   const open = t.style.display !== "none" && t.innerHTML ? sm.querySelector(".tile.open") : null;
   sm.classList.toggle("ttsrc", !!open); t.classList.toggle("ttlinked", !!open);
-  if (!open) return;
-  const tc = getComputedStyle(open).getPropertyValue("--tc").trim() || "var(--accent)", cs = getComputedStyle(t);
-  const a = open.getBoundingClientRect(), b = t.getBoundingClientRect(), z = b.width && t.offsetWidth ? b.width / t.offsetWidth : 1;
-  const dy = el => { const f = getComputedStyle(el).transform; return f && f !== "none" ? new DOMMatrix(f).m42 : 0; };   // the list may still be sliding in
-  const dp = devicePixelRatio || 1, px = v => Math.round(v * dp) / dp;   // whole screen pixels, as the browser draws the boxes: the pieces join without a step
-  const l = (px(a.left) - px(b.left)) / z, r = (px(b.right) - px(a.right)) / z, g = (px(b.top - dy(t) * z) - px(a.bottom - dy(open) * z)) / z;
+  const box = sm.parentElement; let sv = box.querySelector(":scope > .ttsvg");
+  if (!open){ if (sv) sv.remove(); return; }
+  const cs = getComputedStyle(open), tc = cs.getPropertyValue("--tc").trim() || "var(--accent)", bg = getComputedStyle(t).backgroundColor;
   t.style.setProperty("--ttc", tc);
-  t.style.setProperty("--ttl", Math.max(0, l) + "px"); t.style.setProperty("--ttr", Math.max(0, r) + "px");
-  t.classList.toggle("ttel", l < 18); t.classList.toggle("tter", r < 18);
-  for (const [k, v] of [["--ttg", Math.max(0, g) + "px"], ["--ttrd", Math.max(0, Math.floor(Math.min(14, g))) + "px"], ["--ttbg", cs.backgroundColor]]){ sm.style.setProperty(k, v); t.style.setProperty(k, v); }
-  if (!t.querySelector(":scope > .ttj")) t.insertAdjacentHTML("beforeend", '<i class="ttj" aria-hidden="true"></i>');   // the piece between tile and list, with the two round inside corners
-  sm.style.setProperty("--ttbw", open.clientLeft + "px"); sm.style.setProperty("--ttbt", open.clientTop + "px");
+  if (!sv){ box.insertAdjacentHTML("beforeend", '<svg class="ttsvg" aria-hidden="true"><defs><linearGradient id="ttgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ttg0"/><stop offset="1" class="ttg1"/></linearGradient></defs><path class="ttfill" fill="url(#ttgr)"/><path class="ttline" fill="none"/></svg>'); sv = box.lastElementChild; }
+  sv.style.setProperty("--ttc", tc); sv.style.setProperty("--ttbg", bg);
+  const a = open.getBoundingClientRect(), b = t.getBoundingClientRect(), c = sv.getBoundingClientRect(), z = b.width && t.offsetWidth ? b.width / t.offsetWidth : 1, dp = devicePixelRatio || 1;
+  const X = v => (Math.round(v * dp) / dp - c.left) / z, Y = v => (Math.round(v * dp) / dp - c.top) / z;
+  const w = Math.max(1, Math.round(3 * z * dp)) / dp / z, h = w / 2, n = v => +v.toFixed(3);
+  const L0 = X(b.left), R0 = X(b.right), T = Y(b.top), B0 = Y(b.bottom), tt = Y(a.top), tb = Y(a.bottom);
+  let l = X(a.left), r = X(a.right); const eL = l - L0 < 32, eR = R0 - r < 32; if (eL) l = L0; if (eR) r = R0;   // a tile at the edge: that side runs straight down
+  const ro0 = 14; const L = l + (L0 - l) * TTF.x, R = r + (R0 - r) * TTF.x, B = T + w + (B0 - T - w) * TTF.y;   // while it folds or unfolds
+  if (TTF.x < 1 || TTF.y < 1){ t.style.clipPath = `inset(0 ${n(R0 - R)}px ${n(B0 - B)}px ${n(L - L0)}px round ${n(ro0)}px)`; t.style.marginBottom = -n(B0 - B) + "px"; }
+  t.classList.toggle("ttel", eL); t.classList.toggle("tter", eR);
+  const gL = eL ? 99 : l - L, gR = eR ? 99 : R - r, side = Math.min(gL, gR);   // room next to the tile
+  const ro = Math.max(0, Math.min(14 - h, (B - T - w) / 2, side / 2)), rt = Math.max(0, (parseFloat(cs.borderTopLeftRadius) || 0) - h), ri = Math.max(0, Math.min(14, T - tb + 6, side / 2));   // outer corners, tile corners, the two inside corners
+  const y = T + h, A = (rr, x2, y2, sw) => rr ? `A${n(rr)} ${n(rr)} 0 0 ${sw} ${n(x2)} ${n(y2)}` : `L${n(x2)} ${n(y2)}`;
+  const left = eL ? `M${n(L + h)} ${n(B - h - ro)}` : `M${n(L + h)} ${n(B - h - ro)}V${n(y + ro)}${A(ro, L + h + ro, y, 1)}H${n(l + h - ri)}${A(ri, l + h, y - ri, 0)}`;
+  const right = eR ? `V${n(B - h - ro)}` : `V${n(y - ri)}${A(ri, r - h + ri, y, 0)}H${n(R - h - ro)}${A(ro, R - h, y + ro, 1)}V${n(B - h - ro)}`;
+  sv.querySelector(".ttline").setAttribute("d", `${left}V${n(tt + h + rt)}${A(rt, l + h + rt, tt + h, 1)}H${n(r - h - rt)}${A(rt, r - h, tt + h + rt, 1)}${right}${A(ro, R - h - ro, B - h, 1)}H${n(L + h + ro)}${A(ro, L + h, B - h - ro, 1)}Z`);
+  sv.querySelector(".ttline").setAttribute("stroke-width", n(w));
+  // the fill stops at the list's own top edge: x where the inside corner's curve crosses it
+  const k = ri > h ? ri - Math.sqrt(ri * ri - (ri - h) * (ri - h)) : 0, f0 = tb - (parseFloat(cs.borderBottomWidth) || 0), ys = Math.max(f0, y - ri);
+  sv.querySelector(".ttfill").setAttribute("d", T > f0 ? `M${n(l + h)} ${n(f0)}H${n(r - h)}V${n(eR ? T : ys)}${eR ? '' : A(ri, r - h + k, T, 0)}H${n(eL ? l + h : l + h - k)}${eL ? '' : A(ri, l + h, ys, 0)}Z` : "");
 }
+try { const ro = new ResizeObserver(() => requestAnimationFrame(ttLink)); ro.observe($("topTrain")); ro.observe($("summary")); } catch(x){}
 document.addEventListener("animationend", ev => { if (ev.target.id === "topTrain") ttLink(); });
 addEventListener("resize", () => requestAnimationFrame(ttLink));
 const TTCLOSE = `<div class="ttclosew"><button type="button" class="ttclose" data-ttclose="1" aria-label="Close the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tc1" d="M6 15l6-6 6 6"/><path class="tc2" d="M6 20l6-6 6 6"/></svg><span>Close</span></button></div>`;
@@ -5056,8 +5081,7 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 /* the top 5 list comes out from behind the tiles, with a shadow under them */
 #summary{position:relative;z-index:2}
 #topTrain{position:relative;z-index:1}
-#topTrain.ttout{animation:ttout .45s cubic-bezier(.5,0,.75,0) both;pointer-events:none}
-@keyframes ttout{from{transform:none;opacity:1;clip-path:inset(0 0 0 0 round 14px)}to{transform:translateY(-70px);opacity:0;clip-path:inset(70px 0 0 0 round 14px)}}
+#topTrain.ttout{pointer-events:none}
 .ttclosew{display:flex;justify-content:center;padding:10px 0 2px}
 .ttclose{display:inline-flex;align-items:center;gap:6px;padding:7px 18px 7px 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
 .ttclose svg{width:18px;height:18px;overflow:visible}
@@ -5066,9 +5090,7 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 .ttclose:hover .tc1,.ttclose:focus-visible .tc1{animation:tcup .9s ease-in-out infinite}
 .ttclose:hover .tc2,.ttclose:focus-visible .tc2{animation:tcup .9s ease-in-out .15s infinite}
 @keyframes tcup{0%,100%{transform:none;opacity:1}50%{transform:translateY(-4px);opacity:.5}}
-.tile.ttback{animation:ttback .9s ease-out}
-@keyframes ttback{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 70%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
-@media (prefers-reduced-motion:reduce){#topTrain.ttout,.ttclose .tc1,.ttclose .tc2,.tile.ttback{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.ttclose .tc1,.ttclose .tc2{animation:none!important}}
 /* reset (bring hidden monsters back): the same pill as Undo, its arrow turns once on hover and once after a Skip */
 .blreset.blreset,#topTrain .tthead .blreset.blreset{height:30px;min-height:30px;width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 11px 0 9px;border:1px solid var(--line2);border-radius:8px;background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text);font:800 13px/1 Nunito,system-ui,sans-serif;cursor:pointer;transition:background .2s,border-color .2s}
 .blreset.blreset:hover,#topTrain .tthead .blreset.blreset:hover{background:color-mix(in srgb,var(--text) 14%,transparent);border-color:var(--accent)}
@@ -5090,10 +5112,7 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 @keyframes xtw{0%,100%{filter:brightness(1.15) drop-shadow(0 0 6px var(--c))}50%{filter:brightness(.55) drop-shadow(0 0 0 transparent)}}
 @media (prefers-reduced-motion:reduce){#xlights .b{animation:none;filter:drop-shadow(0 0 4px var(--c))}}
 html.lite #xlights .b{filter:drop-shadow(0 0 4px var(--c))}
-#topTrain.ttin{animation:ttin .55s cubic-bezier(.2,.8,.3,1) both}
-@keyframes ttin{from{transform:translateY(-70px);opacity:0;clip-path:inset(70px 0 0 0 round 14px)}to{transform:none;opacity:1;clip-path:inset(-40px -40px -60px -40px round 14px)}}
 .glance:has(#topTrain:not([style*="none"]) .ttlist) #summary::after{content:"";position:absolute;left:2%;right:2%;bottom:-16px;height:16px;pointer-events:none;background:radial-gradient(60% 100% at 50% 0,rgba(0,0,0,.45),transparent);z-index:3}
-@media (prefers-reduced-motion:reduce){#topTrain.ttin{animation:none}}
 /* phone monster window: nothing on top of it, the page behind it doesn't scroll, a close button that stays in the corner */
 .mdclose{display:none}
 .dbgstyle.dragging{box-shadow:0 0 0 2px var(--accent),0 8px 24px rgba(0,0,0,.6)!important;transition:none!important}
@@ -5200,19 +5219,12 @@ main.page:focus{outline:none}
 #summary.ttsrc .tile:not(.open):hover{opacity:.9;filter:none}
 html body #summary.ttsrc::after{display:none!important}
 html body #summary.ttsrc .tile.open{opacity:1;outline:none;overflow:visible;transform:none!important;border-color:transparent!important;background-clip:padding-box!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;box-shadow:none!important;position:relative;z-index:3}
-html body #summary.ttsrc .tile.open::after{content:"";position:absolute;left:calc(-1*var(--ttbw,1px));right:calc(-1*var(--ttbw,1px));top:calc(-1*var(--ttbt,1px));bottom:calc(var(--ttrd,0px) - var(--ttg,0px) - var(--ttbw,1px));width:auto;height:auto;transform:none;border:3px solid var(--tc);border-bottom:0;border-radius:inherit;background:none;opacity:1;filter:none;pointer-events:none;z-index:5}
-html body #topTrain.ttlinked{border:3px solid var(--ttc)!important;border-top-color:transparent!important;border-radius:14px!important;box-shadow:0 12px 30px rgba(0,0,0,.3)!important;overflow:visible!important}
-html body #topTrain.ttlinked::before,html body #topTrain.ttlinked::after{content:"";position:absolute;top:-3px;height:16px;box-sizing:border-box;border:0 solid var(--ttc);border-top-width:3px;pointer-events:none}
-html body #topTrain.ttlinked::before{left:-3px;width:calc(var(--ttl,0px) - var(--ttrd,0px));border-left-width:3px;border-top-left-radius:14px}
-html body #topTrain.ttlinked::after{right:-3px;width:calc(var(--ttr,0px) - var(--ttrd,0px));border-right-width:3px;border-top-right-radius:14px}
+html body #topTrain.ttlinked{border:3px solid transparent!important;border-radius:14px!important;background-image:none!important;box-shadow:0 12px 30px rgba(0,0,0,.3)!important}
+.glance{position:relative}
+.ttsvg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:4}
+.ttsvg .ttline{stroke:var(--ttc);stroke-linejoin:round}.ttsvg .ttg0{stop-color:color-mix(in srgb,var(--ttc) 13%,var(--ttbg))}.ttsvg .ttg1{stop-color:var(--ttbg)}
 html body #topTrain.ttlinked.ttel{border-top-left-radius:0!important}html body #topTrain.ttlinked.tter{border-top-right-radius:0!important}
-html body #topTrain.ttlinked.ttel::before,html body #topTrain.ttlinked.tter::after{width:3px;border-top-width:0;border-radius:0}
-#topTrain > .ttj{display:none}
-html body #topTrain.ttlinked > .ttj{display:block;position:absolute;left:calc(var(--ttl,0px) - 3px);right:calc(var(--ttr,0px) - 3px);top:calc(-4px - var(--ttg,0px));bottom:auto;height:calc(var(--ttg,0px) + 4px);background:linear-gradient(color-mix(in srgb,var(--ttc) 13%,var(--ttbg)),var(--ttbg));pointer-events:none}
-.ttj::before,.ttj::after{content:"";position:absolute;bottom:0;width:calc(var(--ttrd,0px) + 3px);height:calc(var(--ttrd,0px) + 3px);--ttfl:transparent var(--ttrd,0px),var(--ttc) calc(var(--ttrd,0px) + .8px),var(--ttc) calc(var(--ttrd,0px) + 2.5px),var(--ttbg) calc(var(--ttrd,0px) + 3.5px)}
-.ttj::before{right:calc(100% - 3px);background:radial-gradient(circle at 0 0,var(--ttfl))}
-.ttj::after{left:calc(100% - 3px);background:radial-gradient(circle at 100% 0,var(--ttfl))}
-#topTrain.ttel > .ttj::before{right:auto;left:0;width:3px;background:var(--ttc)}#topTrain.tter > .ttj::after{left:auto;right:0;width:3px;background:var(--ttc)}
+#summary.ttsrc.ttcl .tile:not(.open){opacity:1!important;filter:none;transition-duration:.45s}
 html body #topTrain.ttlinked .tthead{background:linear-gradient(90deg,color-mix(in srgb,var(--ttc) 30%,transparent),transparent 70%)!important;border-radius:8px}
 html body #topTrain.ttlinked .tthead > b{color:color-mix(in srgb,var(--ttc) 55%,var(--text))}
 @media (max-width:900px){#summary.ttsrc .tile:not(.open){opacity:.7}}
