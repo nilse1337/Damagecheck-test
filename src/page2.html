@@ -2253,6 +2253,7 @@ document.addEventListener("click", ev => {
   ev.preventDefault(); ev.stopImmediatePropagation(); tl.classList.add("split-on");
 }, true);
 document.addEventListener("click", ev => {
+  if (ev.target.closest("[data-cvmore]")){ ev.preventDefault(); ev.stopPropagation(); S.cvMore = !S.cvMore; save(); renderAll(); return; }
   const blr = ev.target.closest("[data-blreset]");
   if (blr){ ev.preventDefault(); ev.stopPropagation(); const drop = new Set((window.__hidIds || {})[blr.dataset.blreset] || []); S.blacklist = blr.dataset.blreset in (window.__hidIds || {}) ? (S.blacklist || []).filter(id => !drop.has(id)) : []; window.__lastSkip = null; renderAll(); renderBlacklist(); return; }
   const b = ev.target.closest("[data-bl]");
@@ -2610,8 +2611,11 @@ function renderSummary(){
     const TGT = '<svg class="cvi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><circle cx="8" cy="8" r="3.2"/><circle cx="8" cy="8" r=".9" fill="currentColor"/></svg>', HRT = '<svg class="cvi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14S1.6 10.2 1.6 5.9A3.3 3.3 0 0 1 8 4.6a3.3 3.3 0 0 1 6.4 1.3C14.4 10.2 8 14 8 14z" fill="#f0506e" stroke="#fff" stroke-width="1"/></svg>';
     const from = x => `<small class="cvr">${x}</small>`;
     const tip = mp && `${mid ? spawnMapHtml(mid, String(m.id).replace(/^m/, ""), m.fire === 1 ? WKC.fire : m.ice === 1 ? WKC.ice : "#f43f5e") : ""}<b>${esc(mp.map)}</b> · ${esc(mp.street)}<br>${mp.n} ${esc(m.name)}${mp.total > mp.n ? ` of ${mp.total} monsters` : ""} spawn here.<br>${mp.best ? `The best average EXP / hr of the maps with plenty of them.` : `The map with the most of them (MeowDB).`}${xr ? `<br><br>${expRateTip(mp, xr)}` : ""}`;
-    return `<div class="tcv">${fact('<i class="crit" aria-hidden="true"></i>', k, k === 1 ? "hit to kill" : "hits to kill")}${fact(GOALI.exphr, xr ? fmt(xr.exp) : "—", "EXP / hr", xr ? from(rateFrom(xr)) : "")}${fact(GOALI.exp, fmt(m.exp), "EXP / mob")}${fact(TGT, `${pc}%`, "hit chance")}${fact(GOALI.mesos, mr ? fmt(mr.mesos) : "~" + fmt(Math.round(mobMesos(m).avg * killsPerHour(m, Number.isFinite(ko) ? ko : 99, trainPlan(m)) / 100) * 100), "mesos / hr", from(mr ? rateFrom(mr) : "estimate"))}${fact(HRT, fmt(m.hp), "HP")}</div>`
-      + (mp ? `<div class="tcvm"><span class="cvmap" data-tip="${esc(tip)}">📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(mp.map)}</a>` : esc(mp.map)}</span></div>` : ""); };
+    const more = S.cvMore === true;   // one switch for all tiles, so they stay equally tall
+    return `<div class="tcv">${fact(GOALI.exphr, xr ? fmt(xr.exp) : "—", "EXP / hr", xr ? from(rateFrom(xr)) : "")}${fact(GOALI.mesos, mr ? fmt(mr.mesos) : "~" + fmt(Math.round(mobMesos(m).avg * killsPerHour(m, Number.isFinite(ko) ? ko : 99, trainPlan(m)) / 100) * 100), "mesos / hr", from(mr ? rateFrom(mr) : "estimate"))}${fact(HRT, fmt(m.hp), "HP")}`
+      + (mp ? `<span class="cvmap" data-tip="${esc(tip)}">📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(mp.map)}</a>` : esc(mp.map)}</span>` : "")
+      + (more ? fact('<i class="crit" aria-hidden="true"></i>', k, k === 1 ? "hit to kill" : "hits to kill") + fact(TGT, `${pc}%`, "hit chance") + fact(GOALI.exp, fmt(m.exp), "EXP / mob") : "")
+      + `</div><button type="button" class="cvmore" data-cvmore="1" aria-expanded="${more}">${more ? "Show less ▴" : "Show more ▾"}</button>`; };
   // the element of the monster on the tile (what it resists): colours the tile while its list is open. No element: silver, so red always means fire
   const TILE_EL = {fire:"#ef3b3b", ice:"#38bdf8", lightning:"#e0ac0c", holy:"#c9b98a", poison:"#74b01c", none:"#8c9bb8"};
   const tileEl = m => { if (!m) return ""; const k = (monsterElements(m)[0] || ["none"])[0]; return ` data-el="${k}" style="--elc:${TILE_EL[k]}"`; };
@@ -5287,14 +5291,16 @@ html body #summary.ttsrc::after{display:none!important}
 html body #summary.ttsrc .tile.open{opacity:1;outline:none;overflow:visible;transform:none!important;border-color:transparent!important;background-clip:padding-box!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;box-shadow:none!important;position:relative;z-index:3}
 /* the tile's little CV: three facts with their icons, then the map */
 .glcred{font-size:12.5px}.glcred a{color:var(--text);font-weight:700;text-decoration:underline}
-#summary .tcv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);margin-top:10px;border-radius:10px;background:rgba(0,0,0,.24)}
-#summary .cvf{display:grid;justify-items:center;align-content:start;padding:6px 2px 5px;min-width:0;text-align:center;line-height:1.25}#summary .cvf:not(:nth-child(3n+1)){border-left:1px solid rgba(255,255,255,.1)}#summary .cvf:nth-child(n+4){border-top:1px solid rgba(255,255,255,.1)}
+#summary .tcv{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) minmax(0,1fr);margin-top:6px;border-radius:10px;background:rgba(0,0,0,.24)}
+#summary .cvf{display:grid;justify-items:center;align-content:start;padding:6px 2px 5px;min-width:0;text-align:center;line-height:1.25}#summary .cvf + .cvf{border-left:1px solid rgba(255,255,255,.1)}
 #summary .cvv{display:inline-flex;align-items:center;gap:3px}#summary .cvv .kxi,#summary .cvv .crit{margin:0;flex:none}#summary .cvv .kxi.mob{margin-top:-3px}#summary .cvi{width:14px;height:14px;flex:none}
 #summary .cvf b{font-size:14.5px;white-space:nowrap}#summary .cvf small{font-size:11px;opacity:.8;white-space:nowrap;letter-spacing:-.01em}#summary .cvf .cvr{opacity:1;font-size:10.5px}
 #summary .cvlv,#summary .cvwk{display:inline-block;padding:1px 7px;margin:0 5px 3px 0;border-radius:99px;font-size:11.5px;font-weight:800;white-space:nowrap;line-height:1.5}#summary .cvlv{background:rgba(0,0,0,.38);color:#fff}#summary .cvwk{background:color-mix(in srgb,var(--ec) 30%,rgba(0,0,0,.55));color:color-mix(in srgb,var(--ec) 45%,#fff);border:1px solid color-mix(in srgb,var(--ec) 60%,transparent);line-height:1.35}#summary .cvx{display:block;font-size:13px}
 @media (min-width:901px) and (max-width:1250px){#summary .cvf small,#summary .cvf .cvr{font-size:10px;letter-spacing:-.03em}#summary .cvf b{font-size:13px;letter-spacing:-.02em}#summary .cvv{gap:2px}#summary .cvv > i,#summary .cvv > svg{zoom:.8}}body.st2 #summary .cvf small,body.st2 #summary .cvf b{font-family:Nunito,system-ui,sans-serif}
-#summary .tcvm{margin:8px 0 2px;min-width:0;display:flex}#summary .cvmap{position:relative;z-index:4;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.28);font-size:12.5px;font-weight:700;cursor:help}
-body.day #summary .tcv,body.day #summary .cvmap{background:rgba(255,255,255,.38)}body.day #summary .cvf{border-color:rgba(0,0,0,.12)!important}body.day #summary .avgt{color:#8a4b00}
+#summary .cvmap{grid-column:1/-1;position:relative;z-index:4;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;padding:5px 10px;border-top:1px solid rgba(255,255,255,.1);font-size:12.5px;font-weight:700;cursor:help}#summary .cvmap ~ .cvf{border-top:1px solid rgba(255,255,255,.1)}
+#summary .cvmore{appearance:none;position:relative;z-index:4;display:block;margin:2px auto 0;padding:3px 12px;min-height:0;border:0;background:none;box-shadow:none;color:inherit;font:700 12px/1.3 Nunito,system-ui,sans-serif;opacity:.5;cursor:pointer}#summary .cvmore:hover,#summary .cvmore:focus-visible{opacity:1}
+body.day #summary .tcv{background:rgba(255,255,255,.38)}body.day #summary .cvf,body.day #summary .cvmap{border-color:rgba(0,0,0,.12)!important}body.day #summary .avgt{color:#8a4b00}
+html body #summary .tile.tile:has(.tcv) .tbpic{height:92px!important}html body #summary .tile.tile:has(.tcv) .tbody{padding:0!important}html body #summary .tile.tile:has(.tcv) .th{margin-bottom:4px}
 /* the open tile: two colours that run into each other. On top, from the top down: the monster's element (--tc). Under it, from the bottom up: --tileup, change it here to try another colour */
 #summary{--tileup:var(--ttbg,var(--panel));--tiletop:88%}body.day #summary,body.light #summary{--tiletop:62%}
 html body #summary.ttsrc .tile.tile.open[data-el]{--tc:var(--elc)!important}
