@@ -2483,7 +2483,7 @@ function ttFold(open, T, done){
 function ttLink(){
   const t = $("topTrain"), sm = $("summary"); if (!t || !sm) return;
   const open = t.style.display !== "none" && t.innerHTML ? sm.querySelector(".tile.open") : null;
-  if (!open) sm.classList.remove("ttflat"); sm.classList.toggle("ttsrc", !!open); t.classList.toggle("ttlinked", !!open);
+  if (!open){ sm.classList.remove("ttflat"); sm.style.removeProperty("--ttbg"); } sm.classList.toggle("ttsrc", !!open); t.classList.toggle("ttlinked", !!open);
   const box = sm.parentElement; let sv = box.querySelector(":scope > .ttsvg");
   if (!open){ if (sv) sv.remove(); return; }
   const cs = getComputedStyle(open), tc = cs.getPropertyValue("--tc").trim() || "var(--accent)", bg = getComputedStyle(t).backgroundColor;
@@ -2628,7 +2628,7 @@ function renderSummary(){
       + (mp ? `<span class="cvmap" data-tip="${esc(tip)}">📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(mp.map)}</a>` : esc(mp.map)}</span>` : "")
       + (more ? fact('<i class="crit" aria-hidden="true"></i>', k, k === 1 ? "hit to kill" : "hits to kill") + fact(TGT, `${pc}%`, "hit chance") + fact(GOALI.exp, fmt(m.exp), "EXP / mob") : "")
       + `</div><button type="button" class="cvmore" data-cvmore="1" aria-expanded="${more}">${more ? "Show less ▴" : "Show more ▾"}</button>`; };
-  // the element of the monster on the tile (what it resists): colours the tile while its list is open. No element: silver, so red always means fire
+  // the element of the monster on the tile (what it resists): colours the tile. No element: silver, so red always means fire
   const TILE_EL = {fire:"#ef3b3b", ice:"#38bdf8", lightning:"#e0ac0c", holy:"#c9b98a", poison:"#74b01c", none:"#8c9bb8"};
   const tileEl = m => { if (!m) return ""; const k = (monsterElements(m)[0] || ["none"])[0]; return ` data-el="${k}" style="--elc:${TILE_EL[k]}"`; };
   const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp, skp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}${skp ? ' has-skip' : ''}" ${attrs}${tileEl(pic)}><div class="th"><span class="ti">${TICO[ico] || ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}${skp ? mobDie(pic) : ''}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}${sp || ''}${skp || ''}</div>`;
@@ -5320,11 +5320,11 @@ body.day #summary .tcv{background:rgba(255,255,255,.38)}body.day #summary .cvf,b
 html body #summary .tile.tile:has(.tcv) .tbpic{height:92px!important}html body #summary .tile.tile:has(.tcv) .tbody{padding:0!important}html body #summary .tile.tile:has(.tcv) .th{margin-bottom:4px}
 /* monster page: the map with the best average EXP / hr is a full-width first line */
 .imap.imbest{flex:1 1 100%;min-width:0;padding:7px 10px;font-weight:700;border-color:color-mix(in srgb,var(--good) 60%,var(--line));background:color-mix(in srgb,var(--good) 14%,var(--panel));flex-wrap:wrap}.imxr{margin-left:auto;white-space:nowrap}.imap .imxr b{color:var(--good);margin:0;font-size:13.5px}.imxr small{font-size:10.5px;color:var(--muted)}.imaps .expcredit{flex:1 1 100%;padding:0;font-size:11px}
-/* the open tile: two colours that run into each other. On top, from the top down: the monster's element (--tc). Under it, from the bottom up: --tileup, change it here to try another colour */
+/* every tile with a monster, open or not: two colours that run into each other. On top, from the top down: the monster's element (--tc). Under it, from the bottom up: --tileup, change it here to try another colour */
 #summary{--tileup:var(--ttbg,var(--panel));--tiletop:88%}body.day #summary,body.light #summary{--tiletop:62%}
-html body #summary.ttsrc .tile.tile.open[data-el]{--tc:var(--elc)!important}
-html body:not(.day) #summary.ttsrc .tile.tile.open[data-el] .tvname{color:#fff!important;-webkit-text-fill-color:#fff;background:none!important;text-shadow:0 1px 4px rgba(0,0,0,.5)}
-html body #summary.ttsrc .tile.tile.open{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) var(--tiletop),transparent),color-mix(in srgb,var(--tc) 42%,transparent) 45%,transparent 96%),linear-gradient(0deg,var(--tileup),color-mix(in srgb,var(--tileup) 55%,transparent) 55%,transparent),var(--ttbg,var(--panel))!important;background-clip:padding-box!important}
+html body #summary .tile.tile.tile[data-el]{--tc:var(--elc)!important}
+html body:not(.day) #summary .tile.tile.tile[data-el] .tvname{color:#fff!important;-webkit-text-fill-color:#fff;background:none!important;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+html body #summary .tile.tile.tile[data-el],html body #summary.ttsrc .tile.tile.open{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) var(--tiletop),transparent),color-mix(in srgb,var(--tc) 42%,transparent) 45%,transparent 96%),linear-gradient(0deg,var(--tileup),color-mix(in srgb,var(--tileup) 55%,transparent) 55%,transparent),var(--ttbg,var(--panel))!important;background-clip:padding-box!important}
 html body #topTrain.ttlinked{border:3px solid transparent!important;border-radius:14px!important;background-image:none!important;box-shadow:0 12px 30px rgba(0,0,0,.3)!important}
 .glance{position:relative}
 .ttsvg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:4}
