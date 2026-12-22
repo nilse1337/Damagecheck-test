@@ -204,7 +204,7 @@ function mapExpRate(m){
   const lvs = [...new Set(Object.values(R).flatMap(o => Object.keys(o)))].map(Number).sort((a, b) => Math.abs(a - near) - Math.abs(b - near) || Math.abs(a - S.level) - Math.abs(b - S.level));
   for (const lv of lvs){
     const own = Math.abs(lv - near) <= 5 ? at(cls, lv) : null, r = own || at("All", lv); if (!r) continue;
-    return {exp:r[0], lv, far:lv !== near, own:own ? cls : null, cls, mesos:own && r[2], pots:own && r[3], all:at("All", lv), per:Object.keys(EXPR_CLS).map(k => [k, at(k, lv)])};
+    return {exp:r[0], lv, far:lv !== near, near:Math.abs(lv - near) <= 5, own:own ? cls : null, cls, mesos:own && r[2], pots:own && r[3], all:at("All", lv), per:Object.keys(EXPR_CLS).map(k => [k, at(k, lv)])};
   }
   return null;
 }
