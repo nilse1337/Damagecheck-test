@@ -3009,8 +3009,10 @@ function renderInspector(){
   S.selectedId = e.id;
   const d = e.dmg, ko = Number.isFinite(d.ko) ? d.ko : null, hc = e.raw >= 1 ? "ok" : e.missing <= 10 ? "near" : "bad";
   const mz = (() => { try { return mobMesos(e); } catch(x){ return null; } })();
-  const bm = mobMap(e), bmId = bm && bm.best ? mapId(bm) : null, bmXr = bmId ? mapExpRate(bm) : null;   // the map with the best average EXP / hr goes first (the same one as on the tiles and in the top 5s)
-  const maps = [...(MOB_MAPS[String(e.id).replace(/^m/, "")] || [])].sort((a, b) => (b[0] === bmId) - (a[0] === bmId));
+  // maps, best average EXP / hr first. Maps with few of this monster, or tracked only around another level than the best one, come after that (also high to low); without data last
+  const maps0 = MOB_MAPS[String(e.id).replace(/^m/, "")] || [], bm = mobMap(e), bmId = bm && bm.best ? mapId(bm) : null, bmN = maps0.length ? maps0[0][1] : 0;
+  const maps = maps0.map(([id, n]) => { const nm = MAP_NAMES[id] || [id, ""], m = {map:nm[0], street:nm[1], id}, x = bmId && mapExpRate(m); return {id, n, nm, m, x, avg:x ? (x.all ? x.all[0] : x.exp) : 0}; });
+  { const b = maps.find(q => q.id === bmId); maps.forEach(q => q.g = !b ? 0 : q === b ? 0 : !q.x ? 3 : q.n * 2 >= bmN && q.x.near === b.x.near ? 1 : 2); if (b) maps.sort((a, c) => a.g - c.g || c.avg - a.avg || c.n - a.n); }
   const EL = [["fire","🔥","Fire"],["ice","❄","Ice"],["lightning","⚡","Lightning"],["holy","✨","Holy"],["poison","☠","Poison"]];
   const ev = k => k === "fire" ? e.fire : k === "ice" ? e.ice : (e.el && e.el[k]) || 0;
   const elChips = EL.filter(([k]) => ev(k)).map(([k, ic, nm]) => { const x = ev(k), kind = x === 1 ? "weak" : x === -2 ? "immune" : "resist";
@@ -3039,9 +3041,10 @@ function renderInspector(){
     </div>
     ${elChips ? `<div class="elchips">${elChips}</div>` : '<div class="note" style="margin:2px 0 10px">No weaknesses or resistances.</div>'}
     ${maps.length ? (() => { const scol = e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e", mobNo = String(e.id).replace(/^m/, "");
-      const chip = ([id, n]) => { const nm = MAP_NAMES[id] || [id, ""]; const best = id === bmId && bmXr; return `<a class="imap${best ? " imbest" : ""}" href="https://meowdb.com/msclassic/maps/${id}" target="_blank" rel="noopener" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.<br><br>${expRateTip(bm, bmXr)}` : ""}<br>Click to open it on MeowDB.`)}">📍 ${esc(nm[0])} <span class="imapn">👾 <b>${n}</b></span>${best ? `<span class="imxr"><small>Best EXP</small> <b>${fmt(bmXr.exp)}</b> / hr <small>${rateFrom(bmXr)}</small></span>` : ""}</a>`; };
-      const more = maps.length - 3;
-      return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((m, i) => i < 3 ? chip(m) : chip(m).replace('class="imap"', 'class="imap imx"')).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}${bmXr ? EXPR_CREDIT : ''}</div>`; })() : ''}
+      const chip = (q, i) => { const {id, n, nm, x} = q, best = id === bmId, lv = x && x.far ? ` <small>Lv ${x.lv}</small>` : "";
+        return `<a class="imap${best ? " imbest" : ""}${i > 2 ? " imx" : ""}" href="https://meowdb.com/msclassic/maps/${id}" target="_blank" rel="noopener" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.` : ""}${x ? `<br><br>${expRateTip(q.m, x)}` : ""}<br>Click to open it on MeowDB.`)}"><span class="imnm"><i class="impin">📍 </i>${esc(nm[0])}</span><span class="imapn">👾 <b>${n}</b></span>${bmId ? `<span class="imxr">${x ? `<b>${fmt(q.avg)}</b>${best ? `/hr <em>AVG EXP</em>` : " EXP/hr"}${lv}` : "—"}</span>` : ""}</a>`; };
+      const more = maps.length - 3, cut = maps.findIndex(q => q.g === 2);
+      return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((q, i) => (i === cut ? `<div class="imsep${i > 2 ? " imx" : ""}">Few spawns, or EXP tracked at another level</div>` : "") + chip(q, i)).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}${bmId ? EXPR_CREDIT : ''}</div>`; })() : ''}
     ${WIDE.matches ? `<h3 class="ptitle">⚔ Damage</h3><div id="dmgSlot" class="dslot"></div>` : `<div class="tabs sw ${S.tab==='dmg'?'dmg':''}" title="Switch between accuracy and damage"><button data-tab="acc" class="${S.tab==='acc'?'on':''}">🎯 Accuracy</button><span class="swhint">⇄</span><button data-tab="dmg" class="${S.tab==='dmg'?'on':''}">⚔ Damage</button></div>
     ${S.tab === "dmg" ? dmgTab(e) : accTab(e)}`}
     ${editBox(e)}`;
@@ -5132,9 +5135,9 @@ html.lite #summary .tsplit .tst .unf-d path{opacity:1}
 #summary .tsplit:not(.one) > .tst{flex:0 0 38px;min-height:38px;flex-direction:row;gap:8px;font-size:13px}
 #summary .tsplit:not(.one) > .tst svg{width:18px;height:18px}
 #summary .tsplit:not(.one) > .tst .unf-d{width:16px;height:10px}
-#summary .tsplit:not(.one)::after{left:0;right:0;top:auto;bottom:38px;margin:0;border-left:0;border-top:1px dashed rgba(255,255,255,.45)}
+#summary .tsplit:not(.one)::after{content:none}
 #summary .tsplit:not(.one) > .tst:hover{background:rgba(6,8,14,.68)}
-/* the See top N strip is always there (80 %), with its dashed line; the tile keeps room for it so no text runs under it */
+/* the See top N strip is always there (80 %); the tile keeps room for it so no text runs under it */
 #summary .tile.has-split:has(.tsplit:not(.one)){padding-bottom:44px}
 #summary .tsplit:not(.one){opacity:1;pointer-events:auto}
 #summary .tsplit:not(.one) > .tst:not(:hover){opacity:.8}
@@ -5313,8 +5316,17 @@ html body #summary.ttsrc .tile.open{opacity:1;outline:none;overflow:visible;tran
 #summary .cvmap{grid-column:1/-1;position:relative;z-index:4;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;padding:5px 10px;border-top:1px solid rgba(255,255,255,.1);font-size:12.5px;font-weight:700;cursor:help}
 body.day #summary .tcv{background:rgba(255,255,255,.38)}body.day #summary .cvf,body.day #summary .cvmap{border-color:rgba(0,0,0,.12)!important}body.day #summary .avgt{color:#8a4b00}
 html body #summary .tile.tile:has(.tcv) .tbpic{height:92px!important}html body #summary .tile.tile:has(.tcv) .tbody{padding:0!important}html body #summary .tile.tile:has(.tcv) .th{margin-bottom:4px}
-/* monster page: the map with the best average EXP / hr is a full-width first line */
-.imap.imbest{flex:1 1 100%;min-width:0;padding:7px 10px;font-weight:700;border-color:color-mix(in srgb,var(--good) 60%,var(--line));background:color-mix(in srgb,var(--good) 14%,var(--panel));flex-wrap:wrap}.imxr{margin-left:auto;white-space:nowrap}.imap .imxr b{color:var(--good);margin:0;font-size:13.5px}.imxr small{font-size:10.5px;color:var(--muted)}.imaps .expcredit{flex:1 1 100%;padding:0;font-size:11px}
+/* monster page: one line per map (name | how many | average EXP / hr), the best one on top and highlighted */
+.imaps{display:grid!important;grid-template-columns:minmax(0,1fr);gap:4px!important}.imaps .imore{justify-self:start}
+.imaps .imap{display:grid;grid-template-columns:minmax(0,1fr) 50px;gap:0;align-items:center;padding:5px 9px}.imaps .imap:has(.imxr){grid-template-columns:minmax(0,1fr) 50px 116px}.imaps .imap.imbest{grid-template-columns:minmax(0,1fr) 50px auto}
+.imaps .imx{display:none!important}.imaps.all .imap.imx{display:grid!important}.imaps.all .imsep.imx{display:block!important}
+.imnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.imaps .imapn{margin:0 0 0 6px;padding-left:7px}.imaps .imap b{margin:0}
+.imxr{white-space:nowrap;text-align:right;padding-left:8px;border-left:1px solid rgba(255,255,255,.18);font-size:11.5px;color:var(--muted)}.imap .imxr b{color:var(--text);font-size:12.5px}.imxr small{font-size:9.5px;opacity:.8}
+.imap.imbest{padding:7px 9px;font-weight:700;border-color:color-mix(in srgb,var(--good) 60%,var(--line));background:color-mix(in srgb,var(--good) 14%,var(--panel))}.imap.imbest .imxr b{color:var(--good);font-size:13.5px}.imbest em{font-style:normal;font-weight:800;font-size:10.5px;color:var(--warn)}
+.impin{font-style:normal}
+@media (max-width:700px){.impin{display:none}.imaps .imap{font-size:12px;padding:7px 8px}.imaps .imap:has(.imxr){grid-template-columns:minmax(0,1fr) 43px 112px}.imaps .imap.imbest{grid-template-columns:minmax(0,1fr) 43px auto}.imaps .imapn{margin-left:4px;padding-left:5px;gap:2px;font-size:11px}.imxr{padding-left:5px;font-size:10.5px}.imbest em{font-size:9.5px}.imap.imbest .imxr b{font-size:13px}}
+@media (max-width:380px){.imaps .imap{font-size:11.5px;letter-spacing:-.02em}}
+.imsep{font-size:10.5px;color:var(--muted);margin:4px 2px 0}.imaps .expcredit{padding:0;font-size:11px}body.day .imxr,body.day .imaps .imapn{border-left-color:rgba(0,0,0,.18)}
 /* every tile with a monster, open or not: two colours that run into each other. On top, from the top down: the monster's element (--tc). Under it, from the bottom up: --tileup, change it here to try another colour */
 #summary{--tileup:var(--ttbg,var(--panel));--tiletop:88%}body.day #summary,body.light #summary{--tiletop:62%}
 html body #summary .tile.tile.tile[data-el]{--tc:var(--elc)!important}html body #summary .tile.tile.tile[data-el]:not(.open){border-top-color:var(--tc)!important}
