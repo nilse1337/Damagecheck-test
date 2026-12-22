@@ -159,7 +159,7 @@ function remoteArrived(data){
   $("remYes").onclick = () => {
     // your current character always keeps its own place in the history (also when it didn't change)
     try { if (typeof hasChar === "function" && hasChar()) histSnapshot("Saved before loading from your phone", true); } catch(e){}
-    const keep = {}; ["theme", "style", "pinned", "tour", "welcomeSeen", "histFav"].forEach(k => { if (S[k] !== undefined) keep[k] = S[k]; });
+    const keep = {}; ["theme", "style", "pinned", "tour", "welcomeSeen", "histFav", "tiles", "tileAt"].forEach(k => { if (S[k] !== undefined) keep[k] = S[k]; });
     // the old character's picture and item screenshots don't belong to this one: the items show their own MeowDB pictures
     const norm = x => (x || "").toLowerCase(); if (S.charPic && norm(S.charName) === norm(data.S.charName)) keep.charPic = S.charPic;
     if (data.pic && !keep.charPic) keep.charPic = data.pic;   // the picture from the phone's photo (ClassicRank's replaces it below when there is one)

@@ -1865,7 +1865,11 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   <!-- 2. SUMMARY -->
   <div class="sechead" data-c="glance"><b>At a glance</b><span class="glcred" id="glCred"></span></div>
   <div class="glance" id="glanceBox">
-    <section class="summary" id="summary"></section>
+    <div class="tview" id="tview">
+      <section class="summary" id="summary"></section>
+      <button type="button" class="tarr l" data-deck="-1" aria-label="Show the tile on the left"><svg viewBox="0 0 24 60" aria-hidden="true"><path d="M19 6 5 30l14 24"/></svg></button>
+      <button type="button" class="tarr r" data-deck="1" aria-label="Show the tile on the right"><svg viewBox="0 0 24 60" aria-hidden="true"><path d="M5 6l14 24L5 54"/></svg></button>
+    </div>
     <section class="panel toptrain" id="topTrain"></section>
   </div>
 
@@ -1998,6 +2002,10 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   <div class="mhead"><h3>🎯 Select a monster</h3><button class="btn small" data-close="mobPick" style="margin-left:auto">✕</button></div>
   <input class="txt" id="mpSearch" placeholder="Search monster…" autocomplete="off" style="width:100%;margin-bottom:10px">
   <div class="mplist" id="mpList"></div>
+</div></div>
+<div class="modal" id="tilePick" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><div class="panel">
+  <div class="mhead"><h3 id="tpTitle">Add your own tile</h3><button class="btn small" data-close="tilePick" style="margin-left:auto" aria-label="Close">✕</button></div>
+  <div id="tpList"></div>
 </div></div>
 <div id="saveToast" class="savetoast" role="status"></div>
 <div id="toast"></div>
@@ -2265,7 +2273,7 @@ document.addEventListener("click", ev => {
     if (b.classList.contains("tskip")){ const tl = b.closest(".tile"); if (!tl || tl.classList.contains("skipping")) return; tl.classList.add("skipping");
       const id = b.dataset.bl, nm = (BYID.get(id) || {}).name || "this monster"; window.__blPulse = Date.now(); window.__lastSkip = {k: b.dataset.k, id};
       setTimeout(() => { S.blacklist = [...new Set([...(S.blacklist || []), id])]; S.skipFrom = {...(S.skipFrom || {}), [id]: b.dataset.k}; renderAll(); renderBlacklist(); hiddenNotice(id, nm);
-        const nt = document.querySelector(`#summary .tile.${[...tl.classList].find(c => /^t-|^fire$|^ice$|^neutral$/.test(c))}`); if (nt){ nt.classList.add("skipin"); setTimeout(() => nt.classList.remove("skipin"), 600); } }, 520);
+        const nt = document.querySelector(tl.dataset.xt ? `#summary .tile[data-xt="${tl.dataset.xt}"]` : `#summary .tile:not([data-xt]).${[...tl.classList].find(c => /^t-|^fire$|^ice$|^neutral$/.test(c))}`); if (nt){ nt.classList.add("skipin"); setTimeout(() => nt.classList.remove("skipin"), 600); } }, 520);
       return; }
     const back = x => { x.classList.remove("sure"); x.innerHTML = x.dataset.orig || "✕"; };
     if (!b.classList.contains("sure")){ document.querySelectorAll("[data-bl].sure").forEach(back); if (!b.dataset.orig) b.dataset.orig = b.innerHTML; b.classList.add("sure"); b.innerHTML = b.classList.contains("tskip") ? `Filter out?` : `<b class="blx">✕</b> Hide it?`; clearTimeout(b._t); b._t = setTimeout(() => back(b), 3500); return; }
@@ -2465,7 +2473,7 @@ function renderChar(){
 function placeTopList(){
   const t = $("topTrain"), sm = $("summary"); if (!t || !sm) return;
   const open = matchMedia("(max-width:900px)").matches ? sm.querySelector(".open") : null;
-  if (open && t.style.display !== "none") open.after(t); else if (sm.contains(t)) sm.after(t);
+  if (open && t.style.display !== "none") open.after(t); else if (sm.contains(t)) $("tview").after(t);
 }
 matchMedia("(max-width:900px)").addEventListener("change", () => placeTopList());
 /* unfold / fold: the shape grows out of its tile (first wider, then down) and goes back the same way; what's below the list moves along.
@@ -2487,7 +2495,7 @@ function ttLink(){
   const t = $("topTrain"), sm = $("summary"); if (!t || !sm) return;
   const open = t.style.display !== "none" && t.innerHTML ? sm.querySelector(".tile.open") : null;
   if (!open){ sm.classList.remove("ttflat"); sm.style.removeProperty("--ttbg"); } sm.classList.toggle("ttsrc", !!open); t.classList.toggle("ttlinked", !!open);
-  const box = sm.parentElement; let sv = box.querySelector(":scope > .ttsvg");
+  const box = $("glanceBox"); let sv = box.querySelector(":scope > .ttsvg");
   if (!open){ if (sv) sv.remove(); return; }
   const cs = getComputedStyle(open), tc = cs.getPropertyValue("--tc").trim() || "var(--accent)", bg = getComputedStyle(t).backgroundColor;
   t.style.setProperty("--ttc", tc); sm.style.setProperty("--ttbg", bg);
@@ -2522,6 +2530,7 @@ addEventListener("resize", () => requestAnimationFrame(ttLink));
 const TTCLOSE = `<div class="ttclosew"><button type="button" class="ttclose" data-ttclose="1" aria-label="Close the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tc1" d="M6 15l6-6 6 6"/><path class="tc2" d="M6 20l6-6 6 6"/></svg><span>Close</span></button></div>`;
 /* put the At a glance tiles in place, but only swap the ones whose HTML changed: a Skip on one tile leaves the others (and their animations) alone */
 function setTiles(sm, html){
+  if (DRAG) return;   // a tile is being dragged: letting go draws everything again
   const tp = document.createElement("div"); tp.innerHTML = html;
   const nw = [...tp.children], old = [...sm.children].filter(c => c.id !== "topTrain");
   nw.forEach(n => { n._src = n.outerHTML; const b = n.querySelector(".tbpic"); if (b) b._pic = b.innerHTML; });
@@ -2529,8 +2538,146 @@ function setTiles(sm, html){
     const a = old[i].querySelector(".tbpic"), b = n.querySelector(".tbpic");
     if (a && b && a._pic === b._pic) b.replaceWith(a);   // the same monster: keep its loaded picture, a new one blinks
     old[i].replaceWith(n); });
-  else { old.forEach(o => o.remove()); sm.prepend(...nw); }
+  else { const L = nw.map(n => { const i = old.findIndex(o => o._src && o._src === n._src); return i < 0 ? n : old.splice(i, 1)[0]; }); old.forEach(o => o.remove()); sm.prepend(...L); }
 }
+/* ---------- your own tiles ----------
+   All tiles stand in one row, in the order you drag them to: the four standard ones (by name) and up to 4 of your own. The arrows move the row one tile.
+   S.tiles = ["hit", "train", {id, k, …}, "weak", "acc"] (synced with your Discord login, like the rest of S) · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
+const TILE_MAX = 4, TILE_STD = ["hit", "train", "weak", "acc"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
+const myTiles = () => { let t = Array.isArray(S.tiles) ? S.tiles : TILE_STD; const seen = new Set(); let n = 0;   // whatever comes in: every standard tile once, at most 4 own ones
+  t = t.filter(x => { const id = typeof x === "string" ? x : x && x.id; if (!id || seen.has(id) || (typeof x === "string" ? !TILE_STD.includes(x) : !/^[a-z0-9]+$/.test(id) || TILE_STD.includes(id) || ++n > TILE_MAX)) return false; seen.add(id); return true; });
+  return S.tiles = [...t, ...TILE_STD.filter(k => !seen.has(k))]; };
+const tileId = x => typeof x === "string" ? x : x.id;
+const tileCount = () => myTiles().length - TILE_STD.length;
+const tileById = id => myTiles().find(x => x.id === id) || null;
+const deckEnds = () => { const add = tileCount() < TILE_MAX ? 1 : 0; return [-add, tileCount() + add]; };
+/* the choices behind the + : key, icon, name, what it shows, what the tile starts with */
+const TILE_KINDS = [
+  ["Where to train", [
+    ["exph", "⭐", "Best EXP per hit", "The most EXP for every hit you do.", {k:"train", g:"exph"}],
+    ["exphr", "⭐", "Best EXP per hour", "The map where players really get the most EXP.", {k:"train", g:"exphr"}],
+    ["exp", "⭐", "Best EXP per mob", "The monster that gives the most EXP per kill.", {k:"train", g:"exp"}],
+    ["mesos", "💰", "Best mesos per hour", "Where the most mesos drop.", {k:"train", g:"mesos"}],
+    ["one", "🎯", "Best one-hit kill", "The most EXP you can get in a single hit.", {k:"train", g:"exp", hk:1}],
+    ["weak", "🔥", "Weak to your skill", "The best monster that takes extra damage from you.", {k:"weak", g:"level"}]]],
+  ["Your goals", [
+    ["mob", "📌", "A monster you pick", "Keep an eye on any monster: hit rate and hits to kill.", {k:"mob"}],
+    ["acc", "📈", "Next ACC goal", "The next monster you can always hit, and the ACC you need.", {k:"acc"}],
+    ["boss", "👑", "Strongest boss you can hit", "The highest boss you can hit, and how many hits it takes.", {k:"boss"}],
+    ["lvl", "⏳", "Time to level up", "How long until your next level on your best map.", {k:"lvl"}]]],
+  ["Your character", [
+    ["dmg", "💥", "Damage per hit", "Your lowest, average and highest hit.", {k:"dmg"}],
+    ["prog", "📊", "Your progress", "What changed since an earlier save.", {k:"prog"}],
+    ["hit", "🎯", "Hit rate", "How many monsters you always hit.", {k:"hit"}]]]];
+/* move the row to the right spot and mark what is outside the four places */
+function deckApply(){
+  const sm = $("summary"), v = $("tview"); if (!sm || !v) return;
+  const on = DECK_MQ.matches, [lo, hi] = deckEnds(), at = S.tileAt = Math.max(lo, Math.min(hi, Math.round(S.tileAt) || 0)), i0 = at - lo;
+  sm.style.setProperty("--ti", on ? i0 : 0);
+  [...sm.children].filter(c => c.classList.contains("tile")).forEach((c, i) => { const d = !on ? 0 : i < i0 ? i - i0 : i > i0 + 3 ? i - i0 - 3 : 0;
+    c.classList.toggle("off", !!d); c.classList.toggle("offl", d === -1); c.classList.toggle("offr", d === 1); c.inert = !!d; });
+  v.querySelector(".tarr.l").disabled = at <= lo; v.querySelector(".tarr.r").disabled = at >= hi;
+}
+/* room for the arrows: the margin next to the page, and where there is too little of it a bit of the row itself */
+function deckFit(){
+  const g = $("glanceBox"), v = $("tview"); if (!g || !g.parentElement || !g.offsetWidth) return;
+  const r = g.getBoundingClientRect(), free = Math.max(0, Math.min(r.left, document.documentElement.clientWidth - r.right)) / (r.width / g.offsetWidth || 1) - 4, need = 46;
+  const inn = DECK_MQ.matches ? Math.max(0, need - free) : 0;
+  g.style.paddingInline = inn ? inn + "px" : ""; v.style.setProperty("--pk", (DECK_MQ.matches ? Math.min(110, Math.max(need, free)) : 0) + "px");
+}
+let deckT = 0;
+function deckGo(d){
+  const [lo, hi] = deckEnds(), to = Math.max(lo, Math.min(hi, (S.tileAt || 0) + d)); if (to === S.tileAt) return;
+  const sm = $("summary"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  sm.classList.toggle("sliding", !calm); S.tileAt = to; deckApply();
+  if (S.topList && sm.querySelector(".tile.open.off")){ S.topList = null; S.topCollapsed = true; renderAll(); }   // the open list's tile left the screen: close the list
+  save(); clearTimeout(deckT); deckT = setTimeout(() => { sm.classList.remove("sliding"); ttLink(); }, 460);
+  const end = performance.now() + 450, step = () => { ttLink(); if (performance.now() < end) requestAnimationFrame(step); }; if (S.topList) requestAnimationFrame(step);   // an open list stays joined to its tile
+}
+/* the window behind the + (or behind Change on a tile) */
+let TPICK = null, TILE_NOW = () => "";   // TPICK = {side} for a new tile, {id} to change one · TILE_NOW(tile) = what that tile would show now
+function tilePickOpen(o){
+  TPICK = o; const left = TILE_MAX - tileCount();
+  $("tpTitle").textContent = o.id ? "Change this tile" : "Add your own tile";
+  $("tpList").innerHTML = `<p class="note">${o.id ? "Pick what this tile should show." : `Pick what it should show. You can add ${left} more, and the same one twice is fine.`}</p>` + TILE_KINDS.map(([h, L]) => `<h4>${h}</h4><div class="tpgrid">${L.map(([k, ic, n, x, t]) => { if (k === "weak" && !(RR && RR.sk && RR.sk.el)){ ic = "⛰"; n = "Highest you can hit"; x = "The highest monster you can still hit, and your damage on it."; } let now = ""; try { now = TILE_NOW(t); } catch(e){}
+    return `<button type="button" class="tpcard" data-tilekind="${k}"><span class="tpi" aria-hidden="true">${ic}</span><span><b>${n}</b><small>${x}</small>${now ? `<em>Now: ${esc(now)}</em>` : ""}</span></button>`; }).join("")}</div>`).join("");
+  $("tilePick").classList.add("open"); $("tpList").parentElement.scrollTop = 0;
+}
+function tileSet(def){
+  const o = TPICK; TPICK = null; if (!o) return;
+  let id = o.id;
+  if (id){ const t = tileById(id); if (!t) return; Object.keys(t).forEach(k => { if (k !== "id") delete t[k]; }); Object.assign(t, def); tileForget(id); }
+  else { if (tileCount() >= TILE_MAX) return; id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); const t = Object.assign({id}, def); if (o.side === "l"){ S.tiles.unshift(t); S.tileAt = (S.tileAt || 0) + 1; } else S.tiles.push(t); }
+  renderAll();
+  const el = document.querySelector(`#summary .tile[data-xt="${id}"]`); if (el){ el.classList.add("tnew"); setTimeout(() => el.classList.remove("tnew"), 500); }
+}
+// a tile that goes away or shows something else: its list closes, and monsters skipped on it count for every tile again
+function tileForget(id){ if (S.topList === "x" + id){ S.topList = null; S.topCollapsed = true; } for (const k in S.skipFrom || {}) if (S.skipFrom[k] === "x" + id) delete S.skipFrom[k]; }
+document.addEventListener("click", ev => {
+  const q = x => ev.target.closest(x); let b;
+  if (b = q("[data-deck]")){ ev.stopPropagation(); deckGo(+b.dataset.deck); return; }
+  if (b = q("[data-tileadd]")){ ev.stopPropagation(); tilePickOpen({side:b.dataset.tileadd}); return; }
+  if (b = q("[data-tilechange]")){ ev.stopPropagation(); tilePickOpen({id:b.dataset.tilechange}); return; }
+  if (b = q("[data-tiledel]")){ ev.stopPropagation(); const id = b.dataset.tiledel, i = myTiles().findIndex(x => x.id === id); if (i < 0) return; S.tiles.splice(i, 1); if (i < S.tileAt) S.tileAt--; tileForget(id); renderAll(); return; }
+  if (b = q("[data-tilego]")){ ev.stopPropagation(); location.hash = b.dataset.tilego; return; }
+  if (b = q("[data-tilekind]")){ ev.stopPropagation(); const def = TILE_KINDS.flatMap(x => x[1]).find(x => x[0] === b.dataset.tilekind)[4]; $("tilePick").classList.remove("open");
+    if (def.k !== "mob"){ tileSet({...def}); return; }
+    TPICK.mob = true; $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => $("mpSearch").focus(), 30); return; }   // the monster comes from the normal monster window
+  if (q("[data-pickmob]")) TPICK = null;
+  if ((b = q("[data-mppick]")) && TPICK && TPICK.mob){ ev.stopPropagation(); $("mobPick").classList.remove("open"); tileSet({k:"mob", mob:b.dataset.mppick}); return; }
+  if ((b = q("[data-xtgoal],[data-xhk],[data-xkmode]")) && S.topList){ ev.stopPropagation(); const t = tileById(S.topList.slice(1)); if (!t) return;   // the filters of your own tile's list
+    if (b.dataset.xtgoal) t.g = b.dataset.xtgoal; if (b.dataset.xhk != null) t.hk = +b.dataset.xhk; if (b.dataset.xkmode) t.ko = b.dataset.xkmode; renderAll(); }
+}, true);
+/* hold a tile and drag it to another place. Mouse: hold or simply drag; touch: hold for 0.35 s first, moving earlier is normal scrolling */
+let DRAG = null, dragPress = null;
+const dragBox = t => { const r = t.getBoundingClientRect(), [x, y] = (t.style.translate || "0 0").split(" ").map(parseFloat); return {l:r.left - (x || 0), t:r.top - (y || 0), w:r.width, h:r.height}; };   // where the tile's own place is, without the drag
+const dragEnd0 = () => { if (dragPress){ clearTimeout(dragPress.tm); dragPress = null; } };
+function dragStart(){
+  const p = dragPress; dragEnd0(); if (!p || DRAG || document.querySelector(".modal.open")) return;
+  if (S.topList){ const y = p.el.getBoundingClientRect().top; S.topList = null; S.topCollapsed = true; renderAll(); const e = document.querySelector(`#summary .tile[data-tid="${p.tid}"]`); if (e && !DECK_MQ.matches) scrollBy({top:e.getBoundingClientRect().top - y, behavior:"instant"}); }
+  const el = document.querySelector(`#summary .tile[data-tid="${p.tid}"]`); if (!el) return;
+  const b = dragBox(el); DRAG = {el, id:p.id, touch:p.touch, x:p.x, y:p.y, y0:p.y, dx:p.x - b.l, dy:p.y - b.t, over:null, edge:0, edgeT:0};
+  el.classList.add("drag"); $("summary").classList.add("dragging"); document.documentElement.classList.add("tiledrag"); try { getSelection().removeAllRanges(); } catch(e){}
+  if (p.touch && navigator.vibrate) try { navigator.vibrate(12); } catch(e){}
+  requestAnimationFrame(dragTick);
+}
+function dragPlace(){ const d = DRAG, b = dragBox(d.el); d.el.style.translate = `${d.x - d.dx - b.l}px ${d.y - d.dy - b.t}px`; }
+function dragTick(now){
+  const d = DRAG; if (!d) return; const sm = $("summary"), wide = DECK_MQ.matches;
+  if (wide){   // over an arrow: the row moves on, one tile at a time
+    const v = $("tview").getBoundingClientRect(), pk = parseFloat($("tview").style.getPropertyValue("--pk")) || 46, in1 = d.y > v.top - 40 && d.y < v.bottom + 40, e = !in1 ? 0 : d.x < v.left + pk ? -1 : d.x > v.right - pk ? 1 : 0, lim = S.tiles.length - 4;
+    if (e !== d.edge){ d.edge = e; d.edgeT = now + 350; } else if (e && now > d.edgeT){ d.edgeT = now + 750; const to = S.tileAt + e; if (to >= 0 && to <= lim){ deckGo(e); d.wait = now + 440; } }
+  } else { const m = 90, up = d.y < d.y0 - 12, dn = d.y > d.y0 + 12, e = up && d.y < m + 60 ? -1 : dn && d.y > innerHeight - m ? 1 : 0; if (e) scrollBy({top:e * 9, behavior:"instant"}); }   // phones: near the top or bottom the page scrolls along
+  if (!(d.wait > now)){
+    const T = [...sm.children].filter(c => c.dataset.tid && c !== d.el && !c.classList.contains("off")), hit = T.find(c => { const b = dragBox(c); return d.x > b.l && d.x < b.l + b.w && d.y > b.t && d.y < b.t + b.h; }) || null;
+    if (hit !== d.over){ d.over = hit; if (hit){   // take that place: the tiles in between move up
+      const A = [...sm.children].filter(c => c.classList.contains("tile")), from = new Map(A.map(c => [c, dragBox(c)]));
+      if (A.indexOf(d.el) < A.indexOf(hit)) hit.after(d.el); else hit.before(d.el);
+      deckApply(); d.wait = now + 200;
+      A.forEach(c => { if (c === d.el || c.classList.contains("off")) return; const a = from.get(c), b = dragBox(c), x = a.l - b.l, y = a.t - b.t; if (Math.abs(x) + Math.abs(y) > 1) c.animate([{translate:`${x}px ${y}px`}, {translate:"0px 0px"}], {duration:220, easing:"ease-out"}); }); } }
+  }
+  dragPlace(); requestAnimationFrame(dragTick);
+}
+function dragDrop(){
+  dragEnd0(); const d = DRAG; if (!d) return; DRAG = null; const sm = $("summary"), el = d.el, from = el.style.translate, by = new Map(myTiles().map(x => [tileId(x), x]));
+  const L = [...sm.children].filter(c => c.dataset.tid).map(c => by.get(c.dataset.tid)).filter(Boolean); if (L.length === S.tiles.length) S.tiles = L;
+  el.style.translate = ""; sm.classList.remove("dragging"); document.documentElement.classList.remove("tiledrag");
+  const an = el.animate([{translate:from || "0px 0px"}, {translate:"0px 0px"}], {duration:200, easing:"ease-out"}); an.onfinish = an.oncancel = () => el.classList.remove("drag");
+  const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); }; addEventListener("click", stop, {capture:true, once:true}); setTimeout(() => removeEventListener("click", stop, true), 60);   // letting go is not a click on the tile
+  renderAll();
+}
+{ const sm = $("summary");
+  sm.addEventListener("pointerdown", ev => { if (ev.button || !ev.isPrimary || DRAG) return; const el = ev.target.closest(".tile[data-tid]"); if (!el || el.classList.contains("off") || el.classList.contains("skipping") || ev.target.closest(".tctl,.tskipw")) return;
+    const touch = ev.pointerType !== "mouse"; dragEnd0(); dragPress = {el, tid:el.dataset.tid, id:ev.pointerId, touch, x:ev.clientX, y:ev.clientY, x0:ev.clientX, y0:ev.clientY, tm:setTimeout(dragStart, touch ? 350 : 260)}; });
+  addEventListener("pointermove", ev => { if (DRAG){ if (ev.pointerId === DRAG.id){ DRAG.x = ev.clientX; DRAG.y = ev.clientY; } return; }
+    const p = dragPress; if (!p || ev.pointerId !== p.id) return; p.x = ev.clientX; p.y = ev.clientY; if (Math.hypot(p.x - p.x0, p.y - p.y0) > 8){ if (p.touch) dragEnd0(); else dragStart(); } });
+  addEventListener("pointerup", ev => { if (!DRAG || ev.pointerId === DRAG.id) dragDrop(); }); addEventListener("pointercancel", ev => { if (!DRAG || ev.pointerId === DRAG.id) dragDrop(); }); addEventListener("blur", dragDrop);
+  sm.addEventListener("touchmove", ev => { if (DRAG && ev.cancelable) ev.preventDefault(); }, {passive:false});   // only while a tile is held does the page stay put
+  sm.addEventListener("dragstart", ev => { if (ev.target.closest(".tile")) ev.preventDefault(); });
+  sm.addEventListener("contextmenu", ev => { if (DRAG || (dragPress && dragPress.touch)) ev.preventDefault(); }); }
+DECK_MQ.addEventListener("change", () => { deckFit(); deckApply(); });
+addEventListener("resize", deckFit);
+try { new ResizeObserver(deckFit).observe($("pageCalc")); } catch(x){}
 const KXS = {};   // per list: is the EXP group folded, and since when
 function renderSummary(){
   const all = EVAL.filter(e => !/\(alt\d*\)/i.test(e.name));   // "(alt)" copies of a monster (job tests, PQs) never show up in these tiles or their top 5s
@@ -2599,6 +2746,17 @@ function renderSummary(){
     const seen = new Set(); weakSorted = weakSorted.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; }); }
   if (wtg === "exphr") weakSorted = oneMap(weakSorted); else if (wtg === "mesos") weakSorted = oneMap(weakSorted, mrKey);
   const weakBest = weakSorted[0];
+  /* the list behind one of your own tiles: the same rules as the two lists above, with that tile's own Priority, Hits to kill and Damage range */
+  const xRank = t => { const g = t.g || "exph", hk = t.hk || 0, md = t.ko || "low", weak = t.k === "weak";
+    const kf = e => md === "low" ? koInfo(e).n : md === "high" ? (e.dmg.hi > 0 ? Math.ceil(e.hp / (e.dmg.hi * RR.at.hits)) : Infinity) : e.dmg.koAvg;
+    const I = new Map(), W = e => I.get(e), ko = e => I.get(e).ko, src = weak ? weakPool.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name))) : all.filter(e => okMob(e) && e.level <= S.level + 15);
+    let L = src.filter(e => Number.isFinite(kf(e))).filter(e => { const n = kf(e), mz = mobMesos(e); I.set(e, {ko:n, mz, mph:mz.avg * killsPerHour(e, n, trainPlan(e))});
+      if (!hk) return true; const ki = md === "low" ? koInfo(e) : null, lo = ki && ki.two ? ki.lowN : n; return hk >= 3 ? n >= 3 : (lo === hk || n === hk); });
+    const perHit = (a, b) => b.exp / ko(b) - a.exp / ko(a) || ko(a) - ko(b);
+    L.sort(g === "level" ? (a, b) => b.level - a.level : g === "mesos" ? (a, b) => slow(a, b, ko) || byMr(a, b) || W(b).mph - W(a).mph || ko(a) - ko(b) : g === "exp" ? (a, b) => b.exp - a.exp || ko(a) - ko(b) : g === "exphr" ? (a, b) => slow(a, b, ko) || byXr(a, b) || perHit(a, b) : perHit);
+    const seen = new Set(); L = L.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; });
+    if (g === "exphr") L = oneMap(L); else if (g === "mesos") L = oneMap(L, mrKey);
+    return {L, W}; };
   const weakHid = weakPool.filter(e => bl.has(e.id) || blNames.has(baseName(e.name)));
   const weakLbl = sk.el ? `${{fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el]} Weak to ${sk.el}` : "🔥/❄ weak monsters";
   const fwN = all.filter(e => e.fire === 1).length, iwN = all.filter(e => e.ice === 1).length;
@@ -2651,17 +2809,68 @@ function renderSummary(){
   window.__hidIds = {acc: hidIds(accHid, "acc"), weak: hidIds(weakHid, "weak"), train: hidIds(trainHid, "train")};
   const blReset = k => { const n = window.__hidIds[k].length; return n ? `<button type="button" class="blreset${Date.now() - (window.__blPulse || 0) < 1500 ? ' spin' : ''}" data-blreset="${k}" data-tip="${esc(`Show the ${n} monster${n > 1 ? 's' : ''} you hid from this list with ✕ or Skip again`)}" aria-label="Show hidden monsters again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>${n}</span></button>` : ''; };
   $("glCred").innerHTML = EXPR.d ? EXPR_CREDIT.replace(/<\/?div[^>]*>/g, "") : "";   // their link belongs next to their numbers
-  setTiles($("summary"),
-    tile("t-hit", `data-quick="100"`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, `${RR.type === "magic" ? "Your physical attacks" : "You now"} always hit ${hit100.length === all.length ? `all <b>${all.length}</b>` : `<b>${hit100.length}</b> of the <b>${all.length}</b>`} monsters in MapleStory Classic World.${RR.type === "magic" ? " Magic never misses." : ""}`, `<button class="tmore tgo">Show them ▸</button>`, hitChart) +
-    tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${tileLv(train)}${tg === 'exph' ? `<span class="cvx"><b>${fmt(Math.round(train.exp / train._ko))}</b> EXP / hit</span>` : ''}`:'Set your stats first', '', tileCv(train, train && train._ko), train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train', trainHid)) +
-    (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : weakHid.length ? `<span class="near">No next goal</span>` : '—', !weakBest && weakHid.length ? `You skipped every weak monster you hit` : weakBest ? tileLv(weakBest) : `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, '', tileCv(weakBest, weakBest && kofW(weakBest)), weakBest, split(weakBest, weakPool.length ? 'weak' : '', Math.min(5, weakPool.length)), skipBtn(weakBest, weakSorted[1], 'weak', weakHid))
-      : (() => { // no element: the highest monster you can still hit at all (even at a low hit chance), and what you do to it
+  // your damage per hit with the picked skill, before the monster's defense and without crits
+  const dmgOf = {low:clampDmg(RR.min), avg:clampDmg((RR.min + RR.max) / 2), high:clampDmg(RR.max)};
+  const dmgFoot = `<br><small>The number on the button is your damage per hit with ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? ` (${RR.at.hits} hits per attack)` : ""}, before the monster's defense and without crits.</small>`;
+  const dmgTip = {
+    low:`<b>Lowest: play it safe</b><br>Counts the hits you need to kill a monster <b>more than 85% of the time</b>, so low rolls${RR.type === "magic" ? "" : " and misses"} are already in it. "1 to 2" means that one hit is sometimes enough.${dmgFoot}`,
+    avg:`<b>Average: what you usually get</b><br>Counts the hits you need when every hit does your <b>average damage</b>, with crits${RR.type === "magic" ? "" : " and misses"} averaged in. Some kills take a hit more.${dmgFoot}`,
+    high:`<b>Highest: the best case</b><br>Counts the hits you need when every hit does your <b>highest damage</b>, without crits. Most kills take more hits than this.${dmgFoot}`};
+  const TIP_DMG = `<b>Damage range</b><br>Every hit does a random amount between your lowest and your highest damage. Pick which one this list counts with:<ul><li><b>Lowest</b>: safe, the kill almost always works out.</li><li><b>Average</b>: what you usually get.</li><li><b>Highest</b>: the best case.</li></ul>Your choice changes <b>hits to kill</b>, and with it EXP / hit, the hits filter and the order of the list.`;
+  const dmgCtrl = (P, km) => `<span class="kmgrp kmdr" data-tip="${esc(TIP_DMG)}"><span class="kmlbl">Damage range:</span><div class="seg kmode kmdmg">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}" aria-pressed="${km===k}" data-tip="${esc(dmgTip[k])}">${l}${dmgNum(k)}</button>`).join("")}</div></span>${blReset(P === "x" ? S.topList : P === "wk" ? "weak" : "train")}`;
+  const dmgNum = k => `<span class="dn ${k}" role="img" aria-label="${fmt(dmgOf[k])}">${k === "high" ? '<span class="crit"></span>' : ''}${[...String(dmgOf[k])].map(c => `<i class="n${c}" style="--d:${c}"></i>`).join("")}</span>`;
+  const highest = (key, at, ex) => { // no element: the highest monster you can still hit at all (even at a low hit chance), and what you do to it
           const nbL = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit), nb = nbL[0];
           const nbHid = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && (bl.has(e.id) || blNames.has(baseName(e.name))));
           const d = nb && nb.dmg;
           const sub = nb ? `${tileLv(nb)}<span class="cvx"><b>${fmt(Math.round(d.lo))}–${fmt(Math.round(d.hi))}</b> damage per hit</span>` : nbHid.length ? "You skipped every monster you can hit" : "No monster you can hit yet";
-          return tile(`neutral`, nb ? `data-jump="${nb.id}"` : '', "⚪", "Highest you can hit", nb ? vname(nb) : nbHid.length ? `<span class="near">No next goal</span>` : '—', sub, '', tileCv(nb, nb && nb.dmg.ko), nb || null, split(nb), skipBtn(nb, nbL[1], 'neutral', nbHid)); })()) +
-    tile(`t-acc ${S.topList === 'acc' ? 'open' : ''}`, `data-jump="${target?target.id:''}"`, "📈", "Next ACC goal", target ? vname(target, 'near') : accHid.length ? `<span class="near">No next goal</span>` : `<span class="near">Everything!</span>`, target?`${tileLv(target)}<span class="cvx">need <b>+${target.missing}</b> ACC</span>`:accHid.length ? `You skipped all ${accHid.length === 1 ? 'the monster' : `${accHid.length} monsters`} you still miss` : 'You hit every monster', '', tileCv(target, target && kof(target)), target, split(target, accN ? 'acc' : '', accN), skipBtn(target, accNext, 'acc', accHid)));
+          return tile(`neutral`, (nb ? `data-jump="${nb.id}"` : '') + at, "⚪", "Highest you can hit", nb ? vname(nb) : nbHid.length ? `<span class="near">No next goal</span>` : '—', sub, '', tileCv(nb, nb && nb.dmg.ko) + ex, nb || null, split(nb), skipBtn(nb, nbL[1], key, nbHid)); };
+  const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, `${RR.type === "magic" ? "Your physical attacks" : "You now"} always hit ${hit100.length === all.length ? `all <b>${all.length}</b>` : `<b>${hit100.length}</b> of the <b>${all.length}</b>`} monsters in MapleStory Classic World.${RR.type === "magic" ? " Magic never misses." : ""}`, `<button class="tmore tgo">Show them ▸</button>`, hitChart + ex);
+  const STD = {   // the four standard tiles
+    hit: () => hitTile(' data-tid="hit"', ""),
+    train: () => tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}" data-tid="train"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${tileLv(train)}${tg === 'exph' ? `<span class="cvx"><b>${fmt(Math.round(train.exp / train._ko))}</b> EXP / hit</span>` : ''}`:'Set your stats first', '', tileCv(train, train && train._ko), train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train', trainHid)),
+    weak: () => (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}" data-tid="weak"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : weakHid.length ? `<span class="near">No next goal</span>` : '—', !weakBest && weakHid.length ? `You skipped every weak monster you hit` : weakBest ? tileLv(weakBest) : `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, '', tileCv(weakBest, weakBest && kofW(weakBest)), weakBest, split(weakBest, weakPool.length ? 'weak' : '', Math.min(5, weakPool.length)), skipBtn(weakBest, weakSorted[1], 'weak', weakHid))
+      : highest("neutral", ' data-tid="weak"', "")),
+    acc: () => tile(`t-acc ${S.topList === 'acc' ? 'open' : ''}`, `data-jump="${target?target.id:''}" data-tid="acc"`, "📈", "Next ACC goal", target ? vname(target, 'near') : accHid.length ? `<span class="near">No next goal</span>` : `<span class="near">Everything!</span>`, target?`${tileLv(target)}<span class="cvx">need <b>+${target.missing}</b> ACC</span>`:accHid.length ? `You skipped all ${accHid.length === 1 ? 'the monster' : `${accHid.length} monsters`} you still miss` : 'You hit every monster', '', tileCv(target, target && kof(target)), target, split(target, accN ? 'acc' : '', accN), skipBtn(target, accNext, 'acc', accHid))};
+  /* your own tiles */
+  const tctl = t => `<div class="tctl"><button type="button" data-tilechange="${t.id}" title="Show something else on this tile">⇄ Change</button><button type="button" data-tiledel="${t.id}" title="Remove this tile">✕ Remove</button></div>`;
+  const GNAME = {exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"};
+  // a tile without a monster: a big value, a line and something under it, in its own colour
+  const plain = (t, at, ico, col, lbl, val, sub, ex) => tile("t-hit t-own", `${at} data-el="none" style="--elc:${col}"`, ico, lbl, val, sub, '', (ex || '') + tctl(t));
+  const lvlUp = () => { const pc = S.expOf === S.level ? S.expPct : null; if (!(pc >= 1) || !(S.exp > 0) || S.level >= 200) return null;   // from the EXP on your scan: number and % give what the whole level takes
+    const need = S.exp * (100 - pc) / pc, m = xRank({k:"train", g:"exphr"}).L[0], mp = m && mobMap(m), xr = mp && mapExpRate(mp); return {pc, need, m, mp, xr, min:xr && xr.exp ? need / xr.exp * 60 : null}; };
+  const dur = m => m < 1 ? "under 1 min" : m < 60 ? `${Math.round(m)} min` : m < 6000 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60) % 60).padStart(2, "0")} min` : `${fmt(m / 60)} h`;
+  const progress = () => { if (!hasChar()) return null; const k = curKey(), now = {lv:S.level, max:S.char.atkMax, acc:S.baseAcc}, L = HIST.snaps.filter(x => skey(x) === k && x.st).sort((a, b) => b.t - a.t);
+    const old = L.find(x => x.lv !== now.lv || x.st.atkMax !== now.max || x.st.acc !== now.acc); return old ? {old, rows:[["Level", old.lv, now.lv], ["Highest attack", old.st.atkMax, now.max], ["ACC", old.st.acc, now.acc]].filter(r => r[1] != null && r[2] != null)} : null; };
+  const bosses = () => all.filter(e => e.isBoss && e.hit > 0.005 && !e.isPQ && !isSpecialMob(e)).sort((a, b) => b.level - a.level || b.hit - a.hit);
+  const vis = L => L.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name)));
+  const hitLine = m => `<span class="cvx"><b>${Math.round(m.hit * 100)}%</b> hit · <b>${Number.isFinite(m.dmg.ko) ? fmt(koInfo(m).n) : '∞'}</b> hits to kill</span>`;
+  const xTile = t => { const key = "x" + t.id, at = ` data-xt="${t.id}" data-tid="${t.id}"`, ctl = tctl(t), op = S.topList === key ? 'open' : '';
+    if (t.k === "hit") return hitTile(at, ctl);
+    if (t.k === "train" || (t.k === "weak" && sk.el)){ const weak = t.k === "weak", R = xRank(t), m = R.L[0], hid = weak ? weakHid : trainHid, g = t.g || "exph", x = m && R.W(m);
+      window.__hidIds[key] = hidIds(hid, key);
+      const one = !weak && t.hk === 1 ? "Best one-hit kill" : null, lbl = weak ? weakLbl.replace(/^\S+\s/, "") : one || GNAME[g];
+      const sub = m ? tileLv(m) + (g === "exph" || one ? `<span class="cvx"><b>${fmt(Math.round(m.exp / x.ko))}</b> EXP / hit</span>` : g === "exp" ? `<span class="cvx"><b>${fmt(m.exp)}</b> EXP per kill</span>` : '') + (t.hk && !one ? `<span class="cvx">dies in <b>${t.hk}${t.hk >= 3 ? "+" : ""}</b> hit${t.hk > 1 ? "s" : ""}</span>` : '') : t.hk ? `No monster you kill in ${t.hk}${t.hk >= 3 ? "+" : ""} hit${t.hk > 1 ? "s" : ""}` : hid.length ? "You skipped every monster here" : "No monster you can hit yet";
+      return tile(`${weak ? (sk.el === "ice" ? "ice" : "fire") : "t-exp"} ${op}`, `data-jump="${m ? m.id : ''}"${at}`, weak ? weakLbl.split(" ")[0] : one ? "🎯" : g === "mesos" ? "💰" : "⭐", lbl, m ? vname(m) : '—', sub, '', tileCv(m, x && x.ko) + (m ? '' : `<div class="tf"><button type="button" class="tmore" data-ttfold="${key}">${op ? 'Hide filters' : 'Change filters'}</button></div>`) + ctl, m, split(m, key, 5), skipBtn(m, R.L[1], key, hid)); }
+    if (t.k === "weak") return highest(key, at, ctl);
+    if (t.k === "acc"){ window.__hidIds[key] = hidIds(accHid, key);
+      return tile(`t-acc ${op}`, `data-jump="${target ? target.id : ''}"${at}`, "📈", "Next ACC goal", target ? vname(target, 'near') : `<span class="near">${accHid.length ? "No next goal" : "Everything!"}</span>`, target ? `${tileLv(target)}<span class="cvx">need <b>+${target.missing}</b> ACC</span>` : accHid.length ? "You skipped every monster you still miss" : "You hit every monster", '', tileCv(target, target && kof(target)) + ctl, target, split(target, accN ? key : '', accN), skipBtn(target, accNext, key, accHid)); }
+    if (t.k === "boss"){ const A = bosses(), L = vis(A), m = L[0], hid = A.filter(e => !L.includes(e));
+      return tile("neutral", `data-jump="${m ? m.id : ''}"${at}`, "👑", "Strongest boss", m ? vname(m) : '—', m ? tileLv(m) + hitLine(m) : hid.length ? "You skipped every boss you can hit" : "No boss you can hit yet", '', tileCv(m, m && kof(m)) + ctl, m || null, split(m), skipBtn(m, L[1], key, hid)); }
+    if (t.k === "mob"){ const m = BYID.get(t.mob); return tile("neutral", `data-jump="${m ? m.id : ''}"${at}`, "📌", "Your monster", m ? vname(m) : '—', m ? tileLv(m) + hitLine(m) : "This monster is gone. Use Change to pick another one.", '', tileCv(m, m && kof(m)) + ctl, m || null, split(m)); }
+    if (t.k === "dmg") return plain(t, at, "💥", "#f59e0b", "Damage per hit", "", `With ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? `, ${RR.at.hits} hits per attack` : ''}, before the monster's defense and without crits.`, `<div class="xrows">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k, l]) => `<div><span>${l}</span>${dmgNum(k)}</div>`).join("")}</div>`);
+    if (t.k === "lvl"){ const u = lvlUp(), done = u ? Math.min(100, u.pc) : 0;
+      return plain(t, at + (u && u.m ? ` data-jump="${u.m.id}"` : ''), "⏳", "#10b981", "Time to level up", u ? (u.min != null ? `~${dur(u.min)}` : `${fmt(u.need)} EXP`) : '—', u ? `<b>${fmt(u.need)}</b> EXP to level ${S.level + 1}${u.xr ? `, at <b>${fmt(u.xr.exp)}</b> EXP / hr on ${esc(u.mp.map)}` : ""}.` : "Scan your stat window again to see this: it needs your EXP and EXP %.", u ? `<div class="xbar" role="img" aria-label="${done}% of this level done"><i style="width:${done}%"></i><span>${done}%</span></div>` : ''); }
+    if (t.k === "prog"){ const p = progress(), d = p ? p.rows[0][2] - p.rows[0][1] : 0;
+      return plain(t, `${at} data-tilego="#history"`, "📊", "#8b5cf6", "Your progress", p ? (d ? `${d > 0 ? "+" : ""}${d} <span class="vunit">level${Math.abs(d) === 1 ? "" : "s"}</span>` : `Lv ${S.level}`) : '—', p ? `Since ${new Date(p.old.t).toLocaleDateString("en-GB", {day:"numeric", month:"short"})}` : "Nothing to compare yet. Save your character again after you level up.",
+        p ? `<div class="xrows">${p.rows.map(([l, a, b]) => `<div><span>${l}</span><b>${fmt(a)} → ${fmt(b)}${b !== a ? ` <i class="${b > a ? 'up' : 'down'}">${b > a ? '+' : '−'}${fmt(Math.abs(b - a))}</i>` : ''}</b></div>`).join("")}</div>` : ''); }
+    return plain(t, at, "❔", "#8c9bb8", "Empty tile", "—", "Use Change to pick what to show."); };
+  TILE_NOW = t => { const nm = m => m ? m.name : ""; if (t.k === "train") return nm(xRank(t).L[0]); if (t.k === "weak") return sk.el ? nm(xRank(t).L[0]) : nm(all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit)[0]); if (t.k === "acc") return nm(target); if (t.k === "boss") return nm(vis(bosses())[0]);
+    if (t.k === "lvl"){ const u = lvlUp(); return u && u.min != null ? "~" + dur(u.min) : ""; } if (t.k === "dmg") return `${fmt(dmgOf.low)}–${fmt(dmgOf.high)}`; if (t.k === "hit") return `${hit100.length} / ${all.length}`; return ""; };
+  const TT = myTiles(), freeT = TILE_MAX - tileCount(), addTile = side => freeT ? `<button type="button" class="panel tile tadd" data-tileadd="${side}"><span class="tplus" aria-hidden="true">+</span><b>Add your own tile</b><small>${freeT} of ${TILE_MAX} left</small></button>` : '';
+  const safe = t => { try { return xTile(t); } catch(e){ console.error(e); return plain(t, ` data-xt="${t.id}"`, "❔", "#8c9bb8", "This tile didn't load", "—", "Use Change to pick something else."); } };
+  setTiles($("summary"), addTile("l") + TT.map(x => typeof x === "string" ? STD[x]() : safe(x)).join("") + addTile("r"));
+  if (!DRAG) { deckFit(); deckApply(); }
   const top = pool.slice(0, 5);
   const wkOf = m => ["fire","ice","lightning","holy","poison"].filter(k => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1));
   // the columns of the list, always in this order (the picked Priority only sorts and lights up its column; Level stands under the name). The names stand in a header row above the monsters (phones: under the number)
@@ -2705,19 +2914,9 @@ function renderSummary(){
         return colKeys().map(k => four.includes(k) ? cell[k].replace('class="ttstat', `class="ttstat m4${k === colSel ? ' mpk' : ''}`) : cell[k]).join(""); })()}
       <span class="ttstat" title="Damage after this monster's ${RR.type === 'magic' ? 'magic' : 'physical'} defense"><b>${RR.type === 'magic' ? 'M' : 'P'}.DEF ${e.dmg.def || 0}</b><small>${e.dmg.def ? '−' + Math.round((1 - e.dmg.defF) * 100) + '% dmg' : 'no defense'}</small></span>
       <button class="blbtn" data-bl="${esc(e.id)}" title="Don't suggest ${esc(e.name)} any more (undo in Settings)">✕</button></div>`;
-  // your damage per hit with the picked skill, before the monster's defense and without crits
-  const dmgOf = {low:clampDmg(RR.min), avg:clampDmg((RR.min + RR.max) / 2), high:clampDmg(RR.max)};
-  const dmgFoot = `<br><small>The number on the button is your damage per hit with ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? ` (${RR.at.hits} hits per attack)` : ""}, before the monster's defense and without crits.</small>`;
-  const dmgTip = {
-    low:`<b>Lowest: play it safe</b><br>Counts the hits you need to kill a monster <b>more than 85% of the time</b>, so low rolls${RR.type === "magic" ? "" : " and misses"} are already in it. "1 to 2" means that one hit is sometimes enough.${dmgFoot}`,
-    avg:`<b>Average: what you usually get</b><br>Counts the hits you need when every hit does your <b>average damage</b>, with crits${RR.type === "magic" ? "" : " and misses"} averaged in. Some kills take a hit more.${dmgFoot}`,
-    high:`<b>Highest: the best case</b><br>Counts the hits you need when every hit does your <b>highest damage</b>, without crits. Most kills take more hits than this.${dmgFoot}`};
-  const TIP_DMG = `<b>Damage range</b><br>Every hit does a random amount between your lowest and your highest damage. Pick which one this list counts with:<ul><li><b>Lowest</b>: safe, the kill almost always works out.</li><li><b>Average</b>: what you usually get.</li><li><b>Highest</b>: the best case.</li></ul>Your choice changes <b>hits to kill</b>, and with it EXP / hit, the hits filter and the order of the list.`;
-  const dmgCtrl = (P, km) => `<span class="kmgrp kmdr" data-tip="${esc(TIP_DMG)}"><span class="kmlbl">Damage range:</span><div class="seg kmode kmdmg">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}" aria-pressed="${km===k}" data-tip="${esc(dmgTip[k])}">${l}${dmgNum(k)}</button>`).join("")}</div></span>${blReset(P === "wk" ? "weak" : "train")}`;
-  const dmgNum = k => `<span class="dn ${k}" role="img" aria-label="${fmt(dmgOf[k])}">${k === "high" ? '<span class="crit"></span>' : ''}${[...String(dmgOf[k])].map(c => `<i class="n${c}" style="--d:${c}"></i>`).join("")}</span>`;
   const hkTip = {0:"Any number of hits", 1:"Kill it in 1 hit", 2:"Kill it in 2 hits", 3:"Kill it in 3 hits or more"};
   const mkCtrls = (P, km, hk, tg, G) => { const goal = g => G.filter(x => x[0] === g).map(([k,l]) => `<button aria-label="${k === "level" ? "Level" : k === "mesos" ? "Mesos" : "EXP / " + l}" data-${P}tgoal="${k}" data-tip="${esc(k === "level" ? "<b>Level</b><br>Highest level first: the strongest weak monster you can take on." : k === "exp" ? TIP_EXPH : k === "exph" ? TIP_EXP : k === "exphr" ? TIP_XPHR : TIP_MESOS)}" class="${tg===k?'on':''}">${l}${GOALI[k] || ""}</button>`).join("");   // EXP is one word with Hit / Hr / Mob behind it, the rest are loose options
-    const st = KXS[P] || (KXS[P] = {last:"exph", shut:tg === "mesos", t:-1e4}), shut = tg === "mesos";   // st.last = the EXP choice to go back to
+    const kx = P === "x" ? S.topList : P, st = KXS[kx] || (KXS[kx] = {last:"exph", shut:tg === "mesos", t:-1e4}), shut = tg === "mesos";   // st.last = the EXP choice to go back to
     if (shut !== st.shut){ st.shut = shut; st.t = performance.now(); } if (/^exp/.test(tg)) st.last = tg;
     const ago = Math.min(280, Math.round(performance.now() - st.t));   // the page can redraw halfway: the fold goes on where it was
     return `    <span class="kmgrp"><span class="kmlbl">Priority:</span><div class="seg kmode" title="What to rank the monsters by">${goal("level")}<span class="kexp${shut ? " shut" : ""}${ago < 280 ? " mv" : ""}">${shut ? `<button class="kxtab" data-${P}tgoal="${st.last}" aria-expanded="false" title="Rank by EXP: per hit, per hour or per monster">EXP</button>` : "<em>EXP</em>"}<span class="kxs" style="animation-delay:-${ago}ms">${goal("exph")}${goal("exphr")}${goal("exp")}</span></span>${goal("mesos")}</div></span>
@@ -2727,8 +2926,18 @@ function renderSummary(){
     <div class="ttopts ${window.TTOPTS ? "open" : ""}">${C}</div>${dmgCtrl(P, km)}`;
   const trCtrls = mkCtrls("", km, hk, tg, [["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]);
   const tc = S.topList !== "train";   // closed by default; opens from the "Best EXP per hit" tile
-  if (S.topList === "acc" || S.topList === "weak"){   // the other two tiles: a simple top 5 about their own subject
-    const isAcc = S.topList === "acc";
+  const ox = /^x/.test(S.topList || "") ? tileById(S.topList.slice(1)) : null, tk = ox ? ox.k : S.topList;   // ox = the list of one of your own tiles
+  if (ox && (tk === "train" || tk === "weak")){
+    const R = xRank(ox), list = R.L.slice(0, 5), g = ox.g || "exph"; km = ox.ko || "low"; hk = ox.hk || 0; colSel = g;
+    list.forEach(e => { const w = R.W(e); e._ko = w.ko; e._low = e.level < S.level - 15; e._mz = w.mz; e._mph = w.mph; });
+    const G = [["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]; if (tk === "weak") G.unshift(["level","Level"]);
+    $("topTrain").style.display = "";
+    $("topTrain").innerHTML = `<div class="tthead flt"><button class="ttfold" data-ttfold="${S.topList}" title="Hide the list">▴</button>${optFold("x", g, km, hk, mkCtrls("x", km, hk, g, G))}</div>
+      ${list.length ? `${colList("x", list)}${list.some(e => mapExpRate(mobMap(e)) || mapMesoRate(mobMap(e))) ? EXPR_CREDIT : ""}` : `<div class="note" style="padding:10px">No monster here with these filters${hk ? " (try another hits-to-kill option)" : ""}.</div>`}${TTCLOSE}`;
+    return;
+  }
+  if (tk === "acc" || tk === "weak"){   // the other two tiles: a simple top 5 about their own subject
+    const isAcc = tk === "acc";
     let list;
     if (isAcc) list = accPool().filter(e => !e.isPQ).sort((a,b) => a.missing - b.missing || b.level - a.level).slice(0, 5);
     else {   // weak monsters: the same rows and options as "Best EXP per hit", still ranked highest level first
@@ -2741,7 +2950,7 @@ function renderSummary(){
       return;
     }
     $("topTrain").style.display = "";
-    $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="${S.topList}" title="Hide the list">▴</button><b data-ttfold="${S.topList}" style="cursor:pointer">${isAcc ? '🎯 Next monsters to reach with more ACC' : weakLbl.replace(' · highest you hit', ' — highest you hit')}</b>${blReset(isAcc ? "acc" : "weak")}</div>
+    $("topTrain").innerHTML = `<div class="tthead"><button class="ttfold" data-ttfold="${S.topList}" title="Hide the list">▴</button><b data-ttfold="${S.topList}" style="cursor:pointer">${isAcc ? '🎯 Next monsters to reach with more ACC' : weakLbl.replace(' · highest you hit', ' — highest you hit')}</b>${blReset(S.topList)}</div>
       <div class="ttlist ttcols2">${isAcc && list.length ? '<div class="tthdr"><span></span><span></span><span class="thn">Monster</span><span class="thc">Level</span><span class="thc on">ACC needed</span><span class="thc">Hit rate now</span><span class="thc">ACC for 100%</span></div>' : ''}${list.map((e, i) => `<div class="ttrow ttrow2 ${wkOf(e).length ? 'elrow' : ''}" data-jump="${esc(e.id)}" ${wkOf(e).length ? `style="--ec:${WKC[wkOf(e)[0]]}"` : ''}>${wkOf(e).length ? wkBg(wkOf(e), true) : ''}<span class="ttrank">${i+1}</span><span class="ttpic">${mobPic(e)}</span><span class="ttname"><span class="ttnm">${esc(e.name)}</span>${e.isBoss ? ' <span class="ttag">👑 boss</span>' : ''}<div class="note">${esc(e.region || '')}</div></span>
         <span class="ttstat m4"><b>${e.level}</b><small><u>level</u></small></span>
         ${isAcc ? `<span class="ttstat m4 mpk"><b class="near">+${e.missing}</b><small><u>ACC needed</u></small></span><span class="ttstat m4"><b>${Math.round(e.raw*100)}%</b><small><u>hit rate now</u></small></span><span class="ttstat m4"><b>${e.acc100}</b><small><u>ACC for 100%</u></small></span>`
@@ -3231,7 +3440,7 @@ function renderAll(){
       RR = rawRange(); EVAL = monsters().map(m => evaluate(m, RR)); BYID = new Map(EVAL.map(e => [e.id, e]));
     } catch(e){ saved = null; prev = null; }
   }
-  renderChar(); { const t = $("topTrain"), sm = $("summary"); if (t && sm && sm.contains(t)) sm.after(t); } renderSummary(); placeTopList(); requestAnimationFrame(ttLink); renderList(); renderInspector(); renderSettings();
+  renderChar(); { const t = $("topTrain"), sm = $("summary"); if (t && sm && sm.contains(t)) $("tview").after(t); } renderSummary(); placeTopList(); requestAnimationFrame(ttLink); renderList(); renderInspector(); renderSettings();
   const bar = $("previewBar");
   if (prev){
     bar.style.display = "";
@@ -3392,7 +3601,7 @@ $("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPr
   $("blTip").dataset.tip = `<b>Hidden suggestions</b><ul><li>Monsters you removed with the ✕ (clicked twice) in a top 5 list or on an At a glance tile.</li><li>They still show in the monster list — only the suggestions skip them.</li><li>Click a name here to bring it back into the suggestions.</li></ul>`; }
 $("btnResetAll").addEventListener("click", ev => { ev.stopImmediatePropagation(); $("setModal").classList.remove("open"); $("resetModal").classList.add("open"); }, true);
 function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch(e){}   // a reset also forgets an unfinished scan
- window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
+ window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme, tiles:S.tiles, tileAt:S.tileAt}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
 var NEWSCAN_NOTOUR = false, FROM_WELCOME = false;
 $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false;
   // "Add new character": the character you have now is saved first (unless you deleted it from your saved characters);
@@ -4068,6 +4277,7 @@ function applyStatValues(v, job){
   else { sw.acc = accFromStatWindow(c.cls, sw.level, c); sw.accSrc = "derived"; }
   sw.cls = c.cls; sw.job = c.job;
   S.level = sw.level; S.baseAcc = sw.acc; S.statWin = sw;
+  S.expOf = Number.isFinite(v.expPct) && Number.isFinite(v.exp) ? sw.level : null;   // the level this EXP belongs to (for the Time to level up tile)
   S.bPrimary = c.cls === "magician" ? (c.int || S.bPrimary) : (c.dex || S.bPrimary); S.bLuk = c.luk || S.bLuk;
   S.charImported = Date.now();
   // remember what the stat window said, so later gear changes can move the totals (gear sits in the "+N" of each stat)
@@ -5350,6 +5560,45 @@ html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;paddin
   #topTrain .ttplan .tpl:first-child{flex-wrap:nowrap}#topTrain .ttplan .pchip.map{min-width:0;flex:0 1 auto}#topTrain .ttplan .pspawn{flex:none}#topTrain .ttplan .tcond{display:none}
   body.day #topTrain .ttrow > .ttstat.m4{background:rgba(255,255,255,.35)}
 }
+/* ===== your own tiles: one row of tiles that moves under four places, with an arrow on both sides and a hint of the next tile behind it ===== */
+.tview{position:relative}.tarr{display:none}
+#summary .tile.tadd{display:flex;align-items:center;justify-content:center;gap:4px;font:inherit;color:var(--text);cursor:pointer;text-align:center;min-height:150px;background:color-mix(in srgb,var(--panel) 45%,transparent)!important;border:2px dashed color-mix(in srgb,var(--text) 45%,transparent)!important;box-shadow:none!important;transition:border-color .2s,background .2s}
+#summary .tile.tadd .tplus{font:300 76px/.9 system-ui,sans-serif;color:color-mix(in srgb,var(--text) 70%,transparent);transition:transform .25s,color .2s}
+#summary .tile.tadd b{font-size:15.5px}#summary .tile.tadd small{font-size:12px;color:var(--muted)}
+#summary .tile.tadd:hover{border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 10%,var(--panel))!important}#summary .tile.tadd:hover .tplus{color:var(--accent);transform:scale(1.12)}
+#summary .tctl{position:absolute;left:50%;top:-13px;transform:translateX(-50%);z-index:6;display:flex;white-space:nowrap;border-radius:99px;overflow:hidden;background:#0f1522;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 4px 12px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .15s}
+#summary .tctl button{border:0;background:none;color:#e8eefc;font:700 11.5px/1 Nunito,system-ui,sans-serif;padding:7px 11px;cursor:pointer}#summary .tctl button + button{border-left:1px solid rgba(255,255,255,.18);color:#fca5a5}#summary .tctl button:hover{background:rgba(255,255,255,.14)}
+#summary .tile[data-xt]:hover .tctl,#summary .tctl:focus-within{opacity:1;pointer-events:auto}#summary .tile.skipping .tctl{display:none}
+@media (hover:none){#summary .tctl{opacity:1;pointer-events:auto}#summary .tctl button{padding:9px 13px}}
+@media (max-width:1000px){#summary .tile[data-xt]{margin-top:8px}html body #summary .tile.tadd[data-tileadd="l"]{display:none}}
+#summary .tile.tnew{animation:tnew .45s cubic-bezier(.2,.9,.3,1.15)}@keyframes tnew{from{opacity:0;transform:scale(.88)}}
+#summary .tile.t-own .s b{white-space:nowrap}
+.xrows{display:grid;gap:5px;margin-top:auto;padding-top:8px}.xrows > div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;padding:3px 10px;border-radius:9px;background:rgba(0,0,0,.24);font-size:13px}.xrows .dn{margin:0;font-size:20px}.xrows .dn.high .crit{left:-22px}.xrows i.up{color:var(--good);font-style:normal}.xrows i.down{color:var(--bad);font-style:normal}
+.xbar{position:relative;margin-top:auto;height:24px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.xbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#a3e635,#4d9a12)}.xbar span{position:relative;display:grid;place-items:center;height:100%;font:800 12.5px/1 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+body.day .xrows > div{background:rgba(255,255,255,.38)}
+@media (min-width:1001px){
+  .tview{margin-inline:calc(-1*var(--pk,46px));padding-inline:var(--pk,46px);overflow-x:clip;overflow-y:visible}
+  html body #summary{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:calc((100% - 30px)/4);left:calc(var(--ti,0)*(100% + 10px)/-4)}
+  #summary.sliding{transition:left .42s cubic-bezier(.3,.8,.3,1)}
+  html body #summary .tile.off.off{opacity:0!important;pointer-events:none;transition:opacity .42s}
+  html body #summary .tile.offl.offl,html body #summary .tile.offr.offr{opacity:.38!important}
+  html body #summary .tile.offl.offl{-webkit-mask-image:linear-gradient(270deg,#000,transparent var(--pk));mask-image:linear-gradient(270deg,#000,transparent var(--pk))}
+  html body #summary .tile.offr.offr{-webkit-mask-image:linear-gradient(90deg,#000,transparent var(--pk));mask-image:linear-gradient(90deg,#000,transparent var(--pk))}
+  #summary.sliding .tile:not(.off){transition:opacity .42s}
+  .tarr{position:absolute;top:0;bottom:0;z-index:5;width:var(--pk,46px);display:grid;place-items:center;border:0;padding:0;background:none;color:var(--text);cursor:pointer;opacity:.55;transition:opacity .2s}
+  .tarr.l{left:0}.tarr.r{right:0}
+  .tarr svg{width:44px;height:110px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 5px rgba(0,0,0,.6));transition:transform .2s}
+  .tarr:hover{opacity:1}.tarr.l:hover svg{transform:translateX(-4px)}.tarr.r:hover svg{transform:translateX(4px)}.tarr:disabled{opacity:.12;cursor:default}.tarr:disabled svg{transform:none!important}
+}
+/* dragging a tile */
+#summary .tile[data-tid]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#summary .tile[data-tid] img{-webkit-user-drag:none}
+html body #summary .tile.tile.drag{z-index:20!important;opacity:.94!important;transform:rotate(1.2deg) scale(1.02)!important;box-shadow:0 18px 40px rgba(0,0,0,.55)!important;transition:transform .15s,box-shadow .15s;filter:none!important}
+html.tiledrag,html.tiledrag *{cursor:grabbing!important}#summary.dragging .tile:not(.drag) *{pointer-events:none}#summary.dragging .tsplit > .tsv,#summary.dragging .tctl{opacity:0!important}
+/* the window with the choices */
+#tilePick .panel{width:auto;max-width:min(860px,100%)}#tpList h4{margin:14px 0 7px;font-size:13px}#tpList > .note{margin:0}
+.tpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,250px));gap:8px}@media (max-width:820px){.tpgrid{grid-template-columns:1fr 1fr}}@media (max-width:560px){.tpgrid{grid-template-columns:1fr}}
+.tpcard{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.tpcard:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel2))}.tpi{font-size:22px;line-height:1.2}.tpcard b{display:block;font-size:13.5px}.tpcard small{display:block;font-size:12px;line-height:1.35;color:var(--muted);margin-top:2px}.tpcard em{display:block;font-style:normal;font-size:12px;font-weight:700;margin-top:4px;color:var(--accent2)}
 </style>
 </body>
 </html>
