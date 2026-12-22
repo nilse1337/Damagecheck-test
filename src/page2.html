@@ -3545,7 +3545,7 @@ function renderAll(){
   setTimeout(() => { try { loadPrices(); } catch(e){} }, 0);
   // the stat window decides the class: a job from another class is switched back
   { const sc = statClass(); if (sc && S.char.cls !== sc) setJob(defaultJobFor(sc)); }
-  normSkill();
+  normSkill(); try { buildsClean(); } catch(e){}
   const page = renderPage();
   renderHeaderGear();
   $("btnImport").dataset.tip = '<b style="color:#ff6b6b">Reset data</b><br>Clears your character, gear and choices so you can start over. Your saved character history stays.';   // the two header buttons always stay the same
@@ -4408,6 +4408,7 @@ function applyStatValues(v, job){
   S.level = sw.level; S.baseAcc = sw.acc; S.statWin = sw;
   S.expOf = Number.isFinite(v.expPct) && Number.isFinite(v.exp) ? sw.level : null;   // the level this EXP belongs to (for the Time to level up tile)
   S.bPrimary = c.cls === "magician" ? (c.int || S.bPrimary) : (c.dex || S.bPrimary); S.bLuk = c.luk || S.bLuk;
+  if (S.buildTpl){ if (S.builds) delete S.builds[S.buildTpl]; delete S.buildTpl; }   // the example character's build isn't yours
   S.charImported = Date.now();
   // remember what the stat window said, so later gear changes can move the totals (gear sits in the "+N" of each stat)
   const G = gearSums(), known = Object.keys(S.gear || {}).length > 0, base = {};
@@ -4452,6 +4453,7 @@ function impNewCharGear(){
   const newCls = (JOBS[$("impCls") ? $("impCls").value : ""] || {}).cls;
   const other = (S.charTemplate && !S.charImported) || (newName && oldName && norm(newName) !== norm(oldName)) || (newCls && S.char && S.char.cls && newCls !== S.char.cls && S.char.cls !== "beginner");
   if (!other) return;
+  S.builds = {}; S.buildPick = {}; delete S.buildTpl;   // its build is detected again
   S.gear = {}; S.statRef = null; S.gearAt = 0; S.gearLv = 0;
   // this character was saved before? then start from its last known equipment
   try { const sn = [...HIST.snaps].reverse().find(x => newName && norm(x.name || "") === norm(newName));
