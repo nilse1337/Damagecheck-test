@@ -2545,11 +2545,14 @@ function setTiles(sm, html){
 }
 /* ---------- your own tiles ----------
    All tiles stand in one row, in the order you drag them to: the four standard ones (by name) and up to 4 of your own. The arrows move the row one tile.
-   S.tiles = ["hit", "train", {id, k, …}, "weak", "acc"] (synced with your Discord login, like the rest of S) · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
-const TILE_MAX = 4, TILE_STD = ["hit", "train", "weak", "acc"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
+   S.tiles = ["hit", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
+const TILE_MAX = 4, TILE_STD = ["hit", "acc", "train", "weak"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
 const myTiles = () => { let t = Array.isArray(S.tiles) ? S.tiles : TILE_STD; const seen = new Set(); let n = 0;   // whatever comes in: every standard tile once, at most 4 own ones
   t = t.filter(x => { const id = typeof x === "string" ? x : x && x.id; if (!id || seen.has(id) || (typeof x === "string" ? !TILE_STD.includes(x) : !/^[a-z0-9]+$/.test(id) || TILE_STD.includes(id) || ++n > TILE_MAX)) return false; seen.add(id); return true; });
-  return S.tiles = [...t, ...TILE_STD.filter(k => !seen.has(k))]; };
+  t = [...t, ...TILE_STD.filter(k => !seen.has(k))];
+  // never dragged anything (S.tileMoved): the standard tiles follow the standard order, also when an older one was saved. Any other order without the mark was dragged before the mark existed
+  if (!S.tileMoved){ const o = t.filter(x => typeof x === "string").join(); if (o !== TILE_STD.join() && o !== "hit,train,weak,acc") S.tileMoved = 1; else { let i = 0; t = t.map(x => typeof x === "string" ? TILE_STD[i++] : x); } }
+  return S.tiles = t; };
 const tileId = x => typeof x === "string" ? x : x.id;
 const tileCount = () => myTiles().length - TILE_STD.length;
 const tileById = id => myTiles().find(x => x.id === id) || null;
@@ -2663,7 +2666,7 @@ function dragTick(now){
 }
 function dragDrop(){
   dragEnd0(); const d = DRAG; if (!d) return; DRAG = null; const sm = $("summary"), el = d.el, from = el.style.translate, by = new Map(myTiles().map(x => [tileId(x), x]));
-  const L = [...sm.children].filter(c => c.dataset.tid).map(c => by.get(c.dataset.tid)).filter(Boolean); if (L.length === S.tiles.length) S.tiles = L;
+  const L = [...sm.children].filter(c => c.dataset.tid).map(c => by.get(c.dataset.tid)).filter(Boolean); if (L.length === S.tiles.length && L.some((x, i) => x !== S.tiles[i])){ S.tiles = L; S.tileMoved = 1; }
   el.style.translate = ""; sm.classList.remove("dragging"); document.documentElement.classList.remove("tiledrag");
   const an = el.animate([{translate:from || "0px 0px"}, {translate:"0px 0px"}], {duration:200, easing:"ease-out"}); an.onfinish = an.oncancel = () => el.classList.remove("drag");
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); }; addEventListener("click", stop, {capture:true, once:true}); setTimeout(() => removeEventListener("click", stop, true), 60);   // letting go is not a click on the tile
@@ -3616,7 +3619,7 @@ $("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPr
   $("blTip").dataset.tip = `<b>Hidden suggestions</b><ul><li>Monsters you removed with the ✕ (clicked twice) in a top 5 list or on an At a glance tile.</li><li>They still show in the monster list — only the suggestions skip them.</li><li>Click a name here to bring it back into the suggestions.</li></ul>`; }
 $("btnResetAll").addEventListener("click", ev => { ev.stopImmediatePropagation(); $("setModal").classList.remove("open"); $("resetModal").classList.add("open"); }, true);
 function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch(e){}   // a reset also forgets an unfinished scan
- window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme, tiles:S.tiles, tileAt:S.tileAt}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
+ window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme, tiles:S.tiles, tileMoved:S.tileMoved, tileAt:S.tileAt}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
 var NEWSCAN_NOTOUR = false, FROM_WELCOME = false;
 $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false;
   // "Add new character": the character you have now is saved first (unless you deleted it from your saved characters);
