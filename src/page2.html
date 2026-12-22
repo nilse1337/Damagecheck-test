@@ -2354,19 +2354,18 @@ const ttScroll = (y1, T) => { const y0 = scrollY; y1 = Math.max(0, Math.min(y1, 
   const step = now => { const k = Math.min(1, (now - st) / T); scrollTo(0, y0 + d * ease(k)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
 document.addEventListener("click", ev => {
   // Close under the list / Hide list: fold it back up behind the tiles; the page does not scroll
-  const phone = matchMedia("(max-width:900px)").matches;
+  const phone = LIST_IN.matches;
   // phones: the list rolls out under its tile and the page never scrolls by itself: the tile you tapped stays where it is on the screen
   const tileAt = i => $("summary").querySelectorAll(".tile")[i];
   const hold = (i, y) => { const d = tileAt(i).getBoundingClientRect().top - y; if (Math.abs(d) > 1) scrollBy({top:d, behavior:"instant"}); };
   const closeList = () => { const t = $("topTrain"); if (!t || t.classList.contains("ttout")) return; const k = S.topList;
-    const shut = () => { const y = scrollY; S.topList = null; S.topCollapsed = true; renderAll(); if (Math.abs(scrollY - y) > 1) scrollTo({top:y, behavior:"instant"}); };   // the screen stays where it is, wherever you closed it
-    if (phone){ shut(); return; }
-    t.classList.add("ttout"); $("summary").classList.add("ttcl");
-    ttFold(false, 450, () => { t.classList.remove("ttout"); $("summary").classList.remove("ttcl"); if (S.topList === k) shut(); }); };
+    const shut = () => { const y = scrollY; S.topList = null; S.topCollapsed = true; renderTops(); if (Math.abs(scrollY - y) > 1) scrollTo({top:y, behavior:"instant"}); };   // the screen stays where it is, wherever you closed it
+    ttFold(false, 340, () => { if (S.topList === k) shut(); ttLink(); });
+    if (TTA){ t.classList.add("ttout"); $("summary").classList.add("ttcl"); } };
   if (ev.target.closest("[data-ttclose]")){ ev.stopPropagation(); closeList(); return; }
   if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]") && S.topList && S.topList === (ev.target.closest("[data-ttfold]").dataset.ttfold === "1" ? "train" : ev.target.closest("[data-ttfold]").dataset.ttfold)){ ev.stopPropagation(); closeList(); return; }
-  if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k, was = S.topList, tl = ev.target.closest("#summary .tile"), ti = tl ? [...$("summary").querySelectorAll(".tile")].indexOf(tl) : -1, ty = tl ? tl.getBoundingClientRect().top : 0; S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderAll();
-  if (phone){ if (ti >= 0) hold(ti, ty); const t = $("topTrain"); t.classList.remove("ttroll"); void t.offsetWidth; t.classList.add("ttroll"); setTimeout(() => t.classList.remove("ttroll"), 400); return; }
+  if (ev.target.closest("[data-ttfold]") && !ev.target.closest("[data-bl]")){ ev.stopPropagation(); const k = ev.target.closest("[data-ttfold]").dataset.ttfold; const want = k === "1" ? "train" : k, was = S.topList, tl = ev.target.closest("#summary .tile"), ti = tl ? [...$("summary").querySelectorAll(".tile")].indexOf(tl) : -1, ty = tl ? tl.getBoundingClientRect().top : 0; if (TTA) TTA(); S.topList = S.topList === want ? null : want; S.topCollapsed = S.topList !== "train"; renderTops();
+  if (phone){ if (ti >= 0) hold(ti, ty); if (S.topList) ttFold(true, 420); return; }
   // opened: scroll the list into view, just under the site's header, in step with the unfold (0.55 s, same easing)
   if (S.topList) requestAnimationFrame(() => { const t = $("topTrain"); if (!t || t.style.display === "none") return;
     // scroll so the list's bottom edge (with the Close button) lines up with the bottom of the screen, where the next part / footer starts;
@@ -2376,8 +2375,8 @@ document.addEventListener("click", ev => {
     const fh = ft && (fp === "sticky" || fp === "fixed") ? ft.getBoundingClientRect().height : 0;
     let yb = r.bottom + scrollY + 10 + fh - innerHeight; const od = $("summary").querySelector(".tile.open");
     if (od && t.querySelector(".dminfo")){ const h = document.querySelector("body > header"); yb = Math.min(yb, od.getBoundingClientRect().top + scrollY - (h ? h.offsetHeight : 0) - 16); }   // the damage info is taller than a list: its tile stays in view
-    if (!was) ttFold(true, 550);   // from one tile to another: the list is already out, it just changes
-    if (yb > scrollY + 4) ttScroll(yb, 550); }); } }, true);   // a short list that already fits: the screen stays where it is (never scrolls up)
+    if (!was) ttFold(true, 480);   // from one tile to another: the list is already out, it just changes
+    if (yb > scrollY + 4) ttScroll(yb, 480); }); } }, true);   // a short list that already fits: the screen stays where it is (never scrolls up)
 document.addEventListener("click", ev => { if (ev.target.closest("[data-unbl-all]")){ S.blacklist = []; renderAll(); renderBlacklist(); } });
 // Tutorial monsters (Tutorial Jr. Sentinel) only matter to a Beginner, so for any other job they count as special too
 const isSpecialMob = e => /\(alt\d*\)|job test/i.test(e.name) || (/^tutorial /i.test(e.name) && (S.char.job || S.char.cls) !== "beginner");
@@ -2502,24 +2501,39 @@ function renderChar(){
 }
 
 /* ---------- render: summary ---------- */
-/* phone: an opened top-5 list sits right under the tile that opened it (desktop: under all tiles) */
+/* phones and tablets (no arrows, the tiles stand in one or two columns): an opened list sits right under the row of the tile that opened it and
+   the tiles below move down. Desktop: under all tiles */
+const LIST_IN = matchMedia("(max-width:1000px)");
 function placeTopList(){
-  const t = $("topTrain"), sm = $("summary"); if (!t || !sm) return;
-  const open = matchMedia("(max-width:900px)").matches ? sm.querySelector(".open") : null;
-  if (open && t.style.display !== "none") open.after(t); else if (sm.contains(t)) $("tview").after(t);
+  const t = $("topTrain"), sm = $("summary"); if (!t || !sm || DRAG) return;
+  const open = LIST_IN.matches && t.style.display !== "none" ? sm.querySelector(".tile.open") : null;
+  if (!open){ if (sm.contains(t)) $("tview").after(t); return; }
+  const L = [...sm.children].filter(c => c !== t && c.offsetWidth), i = L.indexOf(open), cols = getComputedStyle(sm).gridTemplateColumns.split(" ").length, last = L[Math.min(L.length, (Math.floor(i / cols) + 1) * cols) - 1];
+  if (last.nextElementSibling !== t) last.after(t);
 }
-matchMedia("(max-width:900px)").addEventListener("change", () => placeTopList());
-/* unfold / fold: the shape grows out of its tile (first wider, then down) and goes back the same way; what's below the list moves along.
-   TTF.x / TTF.y: how far it is open (0..1), read by ttLink */
-const TTF = {x:1, y:1, id:0};
+addEventListener("resize", placeTopList);
+/* a list opened or closed: only the tiles and that list are drawn again. Drawing the monster list too made it blink (its rows are empty for a frame) */
+function renderTops(){ const t = $("topTrain"), sm = $("summary"); if (sm.contains(t)) $("tview").after(t); renderSummary(); placeTopList(); ttLink(); save(); }
+/* unfold / fold without flicker: the page takes its new layout once, then only the picture moves. Everything below the list slides along (translate)
+   and the list, with the line around it, is uncovered down to that same edge. Set per frame on purpose: with a css or .animate() animation the browser
+   gives every part its own layer, and swapping those layers at the end shows an empty monster list for a moment */
+let TTA = null;   // stops the running one
 function ttFold(open, T, done){
-  const t = $("topTrain"), id = ++TTF.id, st = performance.now(), out = v => 1 - Math.pow(1 - v, 3), io = v => v < .5 ? 4 * v * v * v : 1 - Math.pow(2 - 2 * v, 3) / 2, c1 = v => Math.max(0, Math.min(1, v));
-  const end = () => { TTF.x = TTF.y = 1; t.style.clipPath = t.style.marginBottom = ""; if (done) done(); ttLink(); };
-  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return end();
-  const step = now => { if (id !== TTF.id){ if (done) done(); return; }
-    const k = c1((now - st) / T); if (k >= 1) return end();
-    if (open){ TTF.y = out(k); TTF.x = out(c1(k / .5)); } else { TTF.y = 1 - io(c1(k / .9)); TTF.x = 1 - io(c1((k - .4) / .6)); }
-    ttLink(); requestAnimationFrame(step); };
+  if (TTA) TTA(); ttLink();
+  const t = $("topTrain"), sv = $("glanceBox").querySelector(":scope > .ttsvg"), below = [];
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches || document.documentElement.classList.contains("lite") || t.style.display === "none"){ if (done) done(); return; }
+  t.querySelectorAll("img[loading]").forEach(i => { i.loading = "eager"; i.decoding = "sync"; });   // the pictures come with their row, not after it
+  for (let e = t; e && e.id !== "pageCalc" && e !== document.body; e = e.parentElement) for (let n = e.nextElementSibling; n; n = n.nextElementSibling)
+    if (n.getBoundingClientRect().height && !n.classList.contains("ttsvg") && !/fixed|sticky|absolute/.test(getComputedStyle(n).position)) below.push(n);
+  const z = t.getBoundingClientRect().width / t.offsetWidth || 1, f = below[0], y1 = f ? f.getBoundingClientRect().top : 0, sy = scrollY;
+  let H = t.offsetHeight; if (f){ t.style.display = "none"; H = (y1 - f.getBoundingClientRect().top) / z; t.style.display = ""; if (scrollY !== sy) scrollTo({top:sy, behavior:"instant"}); }   // how far the list pushes them down
+  $("tbody").classList.add("ttmove");
+  const bot = sv ? (t.getBoundingClientRect().bottom - sv.getBoundingClientRect().top) / z : 0;
+  const put = d => { below.forEach(n => { n.style.translate = d ? `0 ${-d}px` : ""; }); t.style.clipPath = d ? `inset(-20px -40px ${d}px -40px)` : ""; if (sv) sv.style.clipPath = d ? `inset(-50px -4000px ${d - bot}px -4000px)` : ""; };
+  let on = true; const st = performance.now(), stop = TTA = () => { on = false; TTA = null; put(0); t.classList.remove("ttout"); $("summary").classList.remove("ttcl"); };
+  const step = now => { if (!on) return; const k = Math.max(0, Math.min(1, (now - st) / T));
+    if (k >= 1){ if (done) done(); stop(); return; }
+    put(Math.round(H * (open ? Math.pow(1 - k, 3) : k < .5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2) * devicePixelRatio) / devicePixelRatio || .01); requestAnimationFrame(step); };
   step(st);
 }
 /* the open top 5 list and its tile are one shape: a single svg line runs around both (no loose pieces, so no steps at any screen scale),
@@ -2532,7 +2546,7 @@ function ttLink(){
   if (!open){ if (sv) sv.remove(); return; }
   const cs = getComputedStyle(open), tc = cs.getPropertyValue("--tc").trim() || "var(--accent)", bg = getComputedStyle(t).backgroundColor;
   t.style.setProperty("--ttc", tc); sm.style.setProperty("--ttbg", bg);
-  const flat = innerWidth <= 900 && open.offsetWidth >= t.offsetWidth - 2; sm.classList.toggle("ttflat", flat);   // one tile per row: two plain boxes that touch, no drawing over the page
+  const flat = LIST_IN.matches && open.offsetWidth >= t.offsetWidth - 2; sm.classList.toggle("ttflat", flat);   // one tile per row: two plain boxes that touch, no drawing over the page
   if (flat){ if (sv) sv.remove(); return; }
   if (!sv){ box.insertAdjacentHTML("beforeend", '<svg class="ttsvg" aria-hidden="true"><defs><linearGradient id="ttgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ttg0"/><stop offset="1" class="ttg1"/></linearGradient><linearGradient id="ttgl" gradientUnits="userSpaceOnUse" x1="0" x2="0"><stop offset="0" class="ttl0"/><stop offset=".5" class="ttl0" stop-opacity=".45"/><stop offset="1" class="ttl0" stop-opacity="0"/></linearGradient></defs><path class="ttfill" fill="url(#ttgr)"/><path class="ttline" fill="none" stroke="url(#ttgl)"/></svg>'); sv = box.lastElementChild; }
   sv.style.setProperty("--ttc", tc); sv.style.setProperty("--ttbg", bg); sm.style.setProperty("--ttbg", bg); sv.style.setProperty("--ttup", cs.getPropertyValue("--tileup").trim() || bg);
@@ -2541,8 +2555,7 @@ function ttLink(){
   const w = Math.max(1, Math.round(2 * z * dp)) / dp / z, h = w / 2, n = v => +v.toFixed(3);
   const L0 = X(b.left), R0 = X(b.right), T = Y(b.top), B0 = Y(b.bottom), tt = Y(a.top), tb = Y(a.bottom);
   let l = X(a.left), r = X(a.right); const eL = l - L0 < 32, eR = R0 - r < 32; if (eL) l = L0; if (eR) r = R0;   // a tile at the edge: that side runs straight down
-  const ro0 = 14; const L = l + (L0 - l) * TTF.x, R = r + (R0 - r) * TTF.x, B = T + w + (B0 - T - w) * TTF.y;   // while it folds or unfolds
-  if (TTF.x < 1 || TTF.y < 1){ t.style.clipPath = `inset(0 ${n(R0 - R)}px ${n(B0 - B)}px ${n(L - L0)}px round ${n(ro0)}px)`; t.style.marginBottom = -n(B0 - B) + "px"; }
+  const L = L0, R = R0, B = B0;
   t.classList.toggle("ttel", eL); t.classList.toggle("tter", eR);
   const gL = eL ? 99 : l - L, gR = eR ? 99 : R - r, side = Math.min(gL, gR);   // room next to the tile
   const ro = Math.max(0, Math.min(14 - h, (B - T - w) / 2, side / 2)), rt = Math.max(0, (parseFloat(cs.borderTopLeftRadius) || 0) - h), ri = Math.max(0, Math.min(14, T - tb + 6, side / 2));   // outer corners, tile corners, the two inside corners
@@ -5561,6 +5574,7 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 #summary{position:relative;z-index:2}
 #topTrain{position:relative;z-index:1}
 #topTrain.ttout{pointer-events:none}
+#summary .tile,#summary .tile *,#topTrain,#topTrain *{-webkit-tap-highlight-color:transparent}   /* phones: no blue flash over the whole tile on a tap */
 .ttclosew{display:flex;justify-content:center;padding:10px 0 2px}
 .ttclose{display:inline-flex;align-items:center;gap:6px;padding:7px 18px 7px 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
 .ttclose svg{width:18px;height:18px;overflow:visible}
@@ -5630,7 +5644,7 @@ html.lite .litebar .x{text-decoration:none;color:var(--dim);margin-left:4px}
 /* keep the scrollbar space when a window locks scrolling, so the page doesn't jump sideways (layout shift) */
 html{scrollbar-gutter:stable}
 /* monster rows below the screen are only laid out when scrolled near (faster first render) */
-@media (min-width:901px){#tbody tr{content-visibility:auto;contain-intrinsic-size:auto 64px}}
+@media (min-width:901px){#tbody tr{content-visibility:auto;contain-intrinsic-size:auto 64px}#tbody.ttmove tr{content-visibility:visible}}   /* .ttmove: the list slides along with an opened list, its rows must be there already (it stays on: taking it off empties them for a frame) */
 /* the "loading more monsters" row of the monster list */
 #tbody > tr.listload{display:block;grid-column:1/-1}
 #tbody > tr.listload td{display:flex;align-items:center;justify-content:center;gap:10px;padding:18px 10px;color:var(--muted);font-size:13px;font-weight:700}
@@ -5703,7 +5717,7 @@ main.page:focus{outline:none}
 #summary.ttsrc .tile:not(.open){opacity:.55;filter:saturate(.7);transition:opacity .2s,filter .2s}
 #summary.ttsrc .tile:not(.open):hover{opacity:.9;filter:none}
 html body #summary.ttsrc::after{display:none!important}
-html body #summary.ttsrc .tile.open{opacity:1;outline:none;overflow:visible;transform:none!important;border-color:transparent!important;background-clip:padding-box!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;box-shadow:none!important;position:relative;z-index:3}
+#summary .tile{transition:opacity .3s}html body #summary.ttsrc .tile.open{opacity:1;outline:none;overflow:visible;transform:none!important;border-color:transparent!important;background-clip:padding-box!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;box-shadow:none!important;position:relative;z-index:3}
 /* a monster tile: big picture, name, level + weaknesses and the one number it is about; they fill the whole tile */
 /* the same places on every tile: the name on one line over the whole width, under it the picture and next to it one row per value (fitGlance makes a long name smaller) */
 #summary .cvwk{display:inline-block;padding:0 7px;border-radius:99px;font-size:12.5px;font-weight:800;white-space:nowrap;line-height:1.5;background:color-mix(in srgb,var(--ec) 30%,rgba(0,0,0,.55));color:color-mix(in srgb,var(--ec) 45%,#fff);border:1px solid color-mix(in srgb,var(--ec) 60%,transparent)}
@@ -5743,12 +5757,10 @@ html body #topTrain.ttlinked.ttel{border-top-left-radius:0!important}html body #
 #summary.ttsrc.ttcl .tile:not(.open){opacity:1!important;filter:none;transition-duration:.45s}
 html body #topTrain .tthead{background:var(--panel2)!important;border-radius:10px;padding:7px 9px}   /* one even colour of the active style over the whole bar */
 html body #topTrain.ttlinked .tthead:not(.flt) > b{color:color-mix(in srgb,var(--ttc) 55%,var(--text))}
-@media (max-width:900px){#summary.ttsrc .tile:not(.open){opacity:.7;filter:none!important;transition:none}#glanceBox{overflow-anchor:none}}
+@media (max-width:1000px){#summary.ttsrc .tile:not(.open){opacity:.7;filter:none!important;transition:opacity .3s}#glanceBox{overflow-anchor:none}}
 /* phones: tile and list are two boxes that touch; one plain line around them that fades out down the list */
 html body #summary.ttflat .tile.tile.open{border:2px solid var(--tc)!important;border-bottom:0!important}
 html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;padding-top:4px!important;border:2px solid!important;border-image:linear-gradient(var(--ttc),transparent 420px) 1!important;border-top:0!important;border-bottom:0!important;border-radius:0!important;box-shadow:none!important}
-@media (max-width:900px) and (prefers-reduced-motion:no-preference){#topTrain.ttroll{animation:ttroll .35s ease-out both!important}}
-@keyframes ttroll{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
 /* touch screens: no hover, so a tap must not leave the dark View layer on the tile */
 @media (hover:none){#summary .tsplit > .tsv,#summary .tile.has-split:hover .tsplit > .tsv{opacity:0!important;background:none!important}#summary .tsplit > .tst:hover{background:none!important}}
 /* phones: a row = picture and name on top, then a strip with four numbers, the picked one first */
@@ -5778,11 +5790,13 @@ html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;paddin
 /* six dots: here you pick a tile up to move it */
 #summary .tgrip{position:absolute;left:50%;top:6px;width:19px;height:11px;margin-left:-9.5px;z-index:3;background:radial-gradient(circle,#fff 1.6px,transparent 2px) 0 0/7px 6px;opacity:.5;pointer-events:none;transition:opacity .15s}#summary .tile:hover > .tgrip{opacity:1}#summary .tile:not([data-tid]) > .tgrip{display:none}body.day #summary .tgrip{background-image:radial-gradient(circle,#1a1430 1.6px,transparent 2px)}
 html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
-/* Skip = a "next" button in the style of the other tile buttons at the right edge, halfway up the monster: the next one comes in there. Undo stands right under it */
-#summary .tile .tskipw{top:calc(50% + 27px);bottom:auto;right:8px;display:block;width:46px;transform:translateY(-50%)}
-#summary .tile .tskipw .tskip,#summary .tile .tskipw .tundo{width:100%;padding:0;border:0;background:rgba(6,8,14,.34);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);transition:background .15s}#summary .tile .tskipw :is(.tskip,.tundo):is(:hover,:focus-visible){background:rgba(6,8,14,.72)}
-#summary .tile .tskipw .tskip{height:54px;flex-direction:column-reverse;justify-content:center;gap:5px;border-radius:12px;font-size:12px}#summary .tile .tskip .skf{width:20px;height:20px}
-#summary .tile .tskipw .tundo{position:absolute;left:0;top:calc(100% + 5px);height:28px;border-radius:10px}#summary .tile .tskipw .tundo:only-child{position:static}
+/* Skip = two bare arrows, like the big ones beside the tiles, at the right edge, halfway up the monster: the next one comes in there. Undo stands right under it */
+#summary .tile .tskipw{top:calc(50% + 6px);bottom:auto;right:8px;display:block;width:46px;transform:translateY(-50%)}
+#summary .tile .tskipw .tskip,#summary .tile .tskipw .tundo{width:100%;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
+#summary .tile .tskipw .tskip{height:62px;flex-direction:column-reverse;justify-content:center;gap:4px;font-size:12px}#summary .tile .tskipw :is(.skf,.tundo svg){flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));opacity:.9;transition:transform .15s,opacity .15s}#summary .tile .tskip .skf{width:34px;height:34px}
+#summary .tile .tskipw .tundo{position:absolute;left:0;top:calc(100% + 8px);height:32px;display:grid;place-items:center}#summary .tile .tskipw .tundo svg{width:20px;height:20px}#summary .tile .tskipw .tundo:only-child{position:static}
+@media (hover:hover){#summary .tile .tskip:hover .skf{opacity:1;transform:translateX(3px)}#summary .tile .tundo:hover svg{opacity:1;transform:rotate(-30deg)}}
+@media (max-width:1000px){html body #summary .tile.tile.has-skip .tbpic{margin-right:48px}#summary .tile .tskipw{width:60px;right:4px}#summary .tile .tskipw .tskip{height:80px;font-size:14px}#summary .tile .tskip .skf{width:46px;height:46px}#summary .tile .tskipw .tundo{height:46px}#summary .tile .tskipw .tundo svg{width:28px;height:28px}}
 #summary .tile .tnext{right:58px;bottom:44px;max-width:calc(100% - 68px)}html body #summary .tile.tile.has-skip .tbpic{margin-right:40px}
 @container tile (max-width:310px){#summary .tctl button span{display:none}html body #summary .tile.tile.has-skip .tbpic{margin-right:30px}#summary .tile .tskipw{right:4px;width:38px}#summary .tctl{right:7px}html body #summary .tile.tile[data-tid] .th{padding-right:58px!important}}
 #summary .tile[data-tid]:hover .tctl{opacity:.2;pointer-events:auto}#summary .tile[data-tid] .tctl:is(.live,:has(:focus-visible)){opacity:1;pointer-events:auto}@media (hover:hover){#summary .tile[data-tid] .tctl:hover{opacity:1}}#summary .tile.skipping .tctl{display:none}

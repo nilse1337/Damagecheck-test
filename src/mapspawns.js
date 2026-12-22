@@ -89,19 +89,19 @@ const MOB_GMS = {"Fairy":"95:3000001","Axe Stump":1130100,"Blue Mushroom":222010
 /* MSCW-only monsters (not on maplestory.io) whose MeowDB still picture is a poor pose: MeowDB's own animation instead (an animated WebP) */
 const MOB_MEOW_ANIM = {"56":"fly"};   // Golden Stirge flies
 /* the size a monster really has in those still pictures, in game pixels: some have an empty border (measured) */
-const MOB_STILL = {"59":[149, 108], "61":[207, 222], "63":[228, 284]};   // Rafflesia, Myewood, Sporewood
+const MOB_STILL = {"59":[149, 108], "61":[207, 222], "62":[79, 76], "63":[228, 284]};   // Rafflesia, Myewood, Rotten Mushroom, Sporewood
 /* pictures that are blurry at the source (Myewood): sharpened a little */
 const MOB_SOFT = {"61":1};
 function mobSharp(img){
   if (!document.getElementById("mobSharp")) document.body.insertAdjacentHTML("beforeend", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="mobSharp" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feConvolveMatrix order="3" kernelMatrix="0 -.5 0 -.5 3 -.5 0 -.5 0"/></filter></svg>`);
   img.classList.add("msharp");
 }
-/* At a glance tiles: a bigger monster in the game is bigger on the tile. Small ones are enlarged, less so the bigger they are; the biggest fill the
-   space. A tall one may stand up to MOB_UP px higher, next to a short name. w, h = game pixels; returns the scale */
+/* At a glance tiles: every monster fills the space between the facts and Skip; one that is smaller in the game stays a little smaller.
+   A tall one may stand up to MOB_UP px higher, next to a short name. w, h = game pixels; returns the scale */
 const MOB_UP = 26, MOB_BIG = 214;
 function mobTileFit(el, w, h){
   const cw = el.clientWidth, ch = el.clientHeight, box = Math.min(cw, ch + MOB_UP), size = Math.sqrt(w * h);
-  const want = Math.min(3, box * Math.min(1, (size / MOB_BIG) ** .4) / size, cw / w), n = el.closest(".tile").querySelector(".tvname");
+  const want = Math.min(4, box * Math.min(1, (size / MOB_BIG) ** .15) / size, cw / w), n = el.closest(".tile").querySelector(".tvname");
   let up = 0;
   if (n && h * want > ch){ const g = document.createRange(); g.selectNodeContents(n); const b = el.getBoundingClientRect(); up = g.getBoundingClientRect().right + 8 < b.left + (cw - w * want) / 2 ? MOB_UP : 0; }
   return Math.min(want, (ch + up) / h);
@@ -250,6 +250,7 @@ function loadExpRates(){
   if (EXPR.st !== "idle") return; EXPR.st = "loading";
   (async () => { for (const u of EXPR_URLS){ try { const r = await fetch(u, {cache:"no-cache"}); if (!r.ok) continue; const d = await r.json(); if (!d || !d.r) continue; EXPR.d = d; EXPR.st = "ok"; renderSoon(); return; } catch(x){} } EXPR.st = "none"; })();
 }
+if (typeof window !== "undefined") setTimeout(loadExpRates, 0);   // before the first list opens, else it is drawn twice while it unfolds
 const EXPR_CLS = {Warrior:"Warriors", Magician:"Magicians", Bowman:"Bowmen", Thief:"Thieves"};   // the tracker knows the class, not the job
 /* the rate for your level (steps of 5): your own class first, else the average player of any class; nobody near your level: the closest level there is */
 function mapExpRate(m){
