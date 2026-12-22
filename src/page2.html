@@ -786,7 +786,9 @@ body.mdrawer #pageCalc .rcol{transform:none;opacity:1;visibility:visible;pointer
 #pageCalc .rcol > .panel{max-height:calc(100vh - 90px);overflow:auto;margin:0;border-radius:16px;border-color:var(--line2);box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03)}
 #pageCalc .rcol .insp{position:static;padding:16px}
 #pageCalc .rcol{grid-template-rows:auto 1fr}#pageCalc .rcol > .insp{grid-column:1;grid-row:1}#pageCalc .rcol > .drside{grid-column:1;grid-row:2;align-self:start;padding:14px 16px}#pageCalc .rcol > .rside{grid-column:2;grid-row:1 / span 2}
-#pageCalc .rcol.dzfit > .panel,#pageCalc .rcol.dzfit .rside{max-height:none!important;overflow:visible!important}#pageCalc .rcol.dzscroll{overflow-y:auto;pointer-events:auto}
+/* PC: panels keep their normal size; the window as a whole scrolls (align-self:stretch keeps it as tall as the screen, otherwise it grows with its content and can't scroll) */
+@media (min-width:901px){#pageCalc .rcol{align-self:stretch;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable}
+  #pageCalc .rcol > .panel,#pageCalc .rcol .rside{max-height:none!important;overflow:visible!important}}
 #pageCalc .rcol .rside{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 90px);overflow:auto;scrollbar-width:none;border-radius:16px}#pageCalc .rcol .rside::-webkit-scrollbar{display:none}
 #pageCalc .rcol .rside > .panel{margin:0;border-radius:16px;border-color:var(--line2);box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03);flex:none}
 #pageCalc .rcol .dside{padding:16px}
@@ -938,7 +940,8 @@ body.mdrawer #pageCalc .rcol{transform:none;opacity:1;visibility:visible;pointer
 .pzbar > span:first-child{font-weight:800;color:#fcd34d}.pzbar a{color:var(--accent2)}.pzbar .seg button{padding:3px 10px;font-size:12px}
 #pageCalc .rcol > .panel{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
 #pageCalc .rcol > .panel::-webkit-scrollbar{display:none;width:0;height:0}
-#pageCalc .rcol{scrollbar-width:none}#pageCalc .rcol::-webkit-scrollbar{display:none}
+@media (max-width:900px){#pageCalc .rcol{scrollbar-width:none}#pageCalc .rcol::-webkit-scrollbar{display:none}}
+@media (min-width:901px){#pageCalc .rcol{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent) 60%,transparent) transparent}}
 #tbody .wkbg{left:15%;border-radius:0 12px 12px 0;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 75%);mask-image:linear-gradient(90deg,transparent 0%,#000 75%)}
 #tbody .wkbg i:first-child{border-radius:0;border-left:0}#tbody .wkbg i:only-child{border-radius:0 12px 12px 0}
 /* rows 10% larger */
@@ -3260,10 +3263,9 @@ function renderInspector(){
   { const dp = $("dmgPanel"); if (dp){ if (WIDE.matches){ dp.hidden = false; dp.innerHTML = `<h3 class="ptitle">🎯 Accuracy <small>${esc(e.name)}</small></h3>${accTab(e)}`; } else { dp.hidden = true; dp.innerHTML = ""; } } }
   { const dr = $("dropPanel"); if (dr){ const h = dropsHtml(e); dr.hidden = !h; dr.innerHTML = h; } }
   bindInspector(e);
-  fitDrawer();
   // the damage block (kill odds, chart) is the heavy part: draw it right after the drawer is on screen
   if (WIDE.matches){ const tok = (window.__dmgTok = (window.__dmgTok || 0) + 1);
-    requestAnimationFrame(() => setTimeout(() => { if (tok !== window.__dmgTok) return; const sl = $("dmgSlot"); if (sl) sl.innerHTML = dmgTab(e); fitWkbg(); fitDrawer(); }, 0)); }
+    requestAnimationFrame(() => setTimeout(() => { if (tok !== window.__dmgTok) return; const sl = $("dmgSlot"); if (sl) sl.innerHTML = dmgTab(e); fitWkbg(); }, 0)); }
   fitWkbg();
 }
 
@@ -3821,33 +3823,10 @@ document.addEventListener("click", ev => {
 document.addEventListener("keydown", ev => { const pz = $("picZoom"); if (pz && ev.key === "Escape"){ pz.remove(); ev.stopImmediatePropagation(); } }, true);
 /* monster details drawer: slides over the list */
 var MDRAWER = false;
-function setDrawer(on){ MDRAWER = !!on; document.body.classList.toggle("mdrawer", MDRAWER); if (MDRAWER) fitDrawer(); }
-/* PC: the monster drawer always fits the browser window. Its panels scale down (zoom) instead of pushing Accuracy out of view;
-   only below 70% the drawer scrolls as a whole. */
-var DZ_RAF = 0;
-function fitDrawer(){ if (DZ_RAF) return; DZ_RAF = requestAnimationFrame(() => { DZ_RAF = 0;
-  const rc = $("mobDrawer"); if (!rc) return;
-  const ins = $("insp"), dr = $("dropPanel"), rs = rc.querySelector(".rside"), parts = [ins, dr, rs].filter(Boolean);
-  parts.forEach(x => x.style.zoom = "");
-  if (!WIDE.matches){ rc.classList.remove("dzfit", "dzscroll"); return; }
-  rc.classList.add("dzfit");
-  const drOn = dr && !dr.hidden, top = Math.max(0, rc.getBoundingClientRect().top), avail = Math.min(rc.clientHeight, window.innerHeight - top - 16) - 4;
-  const hgt = x => x ? x.getBoundingClientRect().height : 0;
-  // the charts grow with their width, so the height does not scale 1:1 with the zoom: a few rounds settle it
-  let z = 1, low = false;
-  for (let k = 0; k < 5; k++){
-    const need = Math.max(hgt(ins) + (drOn ? 12 + hgt(dr) : 0), hgt(rs));
-    if (need <= avail && (z >= 1 || need > avail * 0.985)) break;
-    let nz = Math.min(1, z * avail / need); low = nz < 0.7; nz = Math.max(0.7, nz);
-    if (Math.abs(nz - z) < 0.003) break;
-    z = nz; parts.forEach(x => x.style.zoom = z < 1 ? z.toFixed(3) : "");
-    if (low) break;
-  }
-  rc.classList.toggle("dzscroll", low);
-}); }
-window.addEventListener("resize", fitDrawer);
-if (window.ResizeObserver){ const ro = new ResizeObserver(() => { if (MDRAWER) fitDrawer(); }); ["insp","dropPanel","killPanel","dmgPanel"].forEach(id => { const el = $(id); if (el) ro.observe(el); }); }
-function mobStep(d){ listFull(); const ids = [...document.querySelectorAll("#tbody tr[data-id]")].map(r => r.dataset.id); if (!ids.length) return; let i = ids.indexOf(S.selectedId); i = i < 0 ? 0 : (i + d + ids.length) % ids.length; S.selectedId = ids[i]; renderAll(); const row = document.querySelector(`#tbody tr[data-id="${CSS.escape(S.selectedId)}"]`); if (row) row.scrollIntoView({block:"nearest"}); }
+function setDrawer(on){ MDRAWER = !!on; document.body.classList.toggle("mdrawer", MDRAWER); if (MDRAWER) drawerTop(); }
+/* another monster starts at the top of the window again */
+function drawerTop(){ const rc = $("mobDrawer"); if (rc) rc.scrollTop = 0; }
+function mobStep(d){ listFull(); const ids = [...document.querySelectorAll("#tbody tr[data-id]")].map(r => r.dataset.id); if (!ids.length) return; let i = ids.indexOf(S.selectedId); i = i < 0 ? 0 : (i + d + ids.length) % ids.length; S.selectedId = ids[i]; renderAll(); drawerTop(); const row = document.querySelector(`#tbody tr[data-id="${CSS.escape(S.selectedId)}"]`); if (row) row.scrollIntoView({block:"nearest"}); }
 document.addEventListener("keydown", e => { if (!MDRAWER || e.target.closest("input,select,textarea")) return; if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); mobStep(e.key === "ArrowDown" ? 1 : -1); } });
 
 // custom mob
