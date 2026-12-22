@@ -5,7 +5,8 @@ Runs in GitHub Actions. Docs: https://mapleclassictracker.app/developers
 The API key is read from the MCT_KEY environment variable (a GitHub Actions repository secret).
 It is sent as a header and never written to disk or to the output file.
 
-exprates.json: {"t": worked out, "r": {"<class or All>": {"<level>": {"<map id>": [exp per hour, players]}}}}
+exprates.json: {"t": worked out, "r": {"<class or All>": {"<level>": {"<map id>": [exp per hour, players, mesos per hour, potion cost per hour]}}}}
+(mesos and potions only per class; null = too few players)
 """
 import json, os, sys, urllib.request, urllib.error
 
@@ -38,7 +39,7 @@ def main():
             return 1
         for s in spots:
             if s.get("exp_per_hour"):
-                rates.setdefault(s.get("class") or "All", {}).setdefault(str(s["level"]), {})[str(s["map_id"])] = [s["exp_per_hour"], s["players"]]
+                rates.setdefault(s.get("class") or "All", {}).setdefault(str(s["level"]), {})[str(s["map_id"])] = [s["exp_per_hour"], s["players"]] + ([s.get("mesos_per_hour"), s.get("potion_cost_per_hour")] if s.get("class") else [])
         when = max(when, d.get("worked_out") or "")
         print(f"{name}: {len(spots)} spots")
     with open(OUT, "w") as f:
