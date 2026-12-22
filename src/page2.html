@@ -129,11 +129,6 @@ select,.txt{width:100%;height:40px;background:var(--panel2);border:1px solid var
 /* character bar */
 .charbar{padding:14px 16px}
 .cb-row{display:grid;grid-template-columns:130px 170px 150px minmax(200px,1.4fr) 92px minmax(180px,1fr);gap:12px;align-items:end}
-.accbox{display:flex;align-items:center;gap:10px}
-.accbox .tot{font:800 20px var(--mono);color:var(--accent2);white-space:nowrap}
-.accbox .tot small{display:block;font:500 10.5px system-ui;color:var(--muted);letter-spacing:.02em}
-.skillinfo{height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:9px;background:var(--panel2);border:1px dashed var(--line2);font-size:12.5px;overflow:hidden;white-space:nowrap}
-.skillinfo b{font-family:var(--mono)}
 .elpill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700}
 .elpill.fire{background:var(--fireBg);color:var(--fire)}.elpill.ice{background:var(--iceBg);color:var(--ice)}.elpill.other{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent2)}.elpill.none{background:var(--line);color:var(--muted)}
 .cb-foot{display:flex;align-items:center;gap:10px;margin-top:10px}
@@ -686,12 +681,29 @@ html.touring,html.touring body{overflow:hidden}
 .cb-who{flex:1}.cb-sub{font-size:13px;color:var(--muted);font-weight:600}.cb-who #accNote{font-size:12px}
 .cb-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-self:flex-start}
 .charbar .remind-slot.wide{margin:0 0 12px}
-.cb-groups{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px}
-.cb-grp{border:1px solid color-mix(in srgb,var(--c-char) 22%,var(--line));border-radius:12px;padding:10px 12px 12px;background:color-mix(in srgb,var(--panel) 70%,transparent)}
-.cb-grp .gh{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:color-mix(in srgb,var(--c-char) 70%,var(--text));margin:0 0 8px}
-.cb-grp .gg{display:grid;gap:10px;align-items:end}.cb-grp .g3{grid-template-columns:120px 150px minmax(0,1fr)}.cb-grp .g3b{grid-template-columns:minmax(0,1.3fr) 96px minmax(0,1fr)}
-@media (max-width:1180px){.cb-groups{grid-template-columns:1fr}}
-@media (max-width:760px){.cb-top{flex-wrap:wrap}.cb-actions{width:100%;justify-content:flex-start}.cb-grp .g3,.cb-grp .g3b{grid-template-columns:1fr 1fr}}
+/* Character and Attack: one card each. Coloured title bar, the fields you can change, and below the line what follows from them */
+.cb-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cb-grp{--gc:var(--c-char);display:flex;flex-direction:column;min-width:0;border:1px solid color-mix(in srgb,var(--gc) 38%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--panel) 70%,transparent)}
+.cb-grp.cg-atk{--gc:var(--c-glance)}
+.cb-grp .gh{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:11px 11px 0 0;background:color-mix(in srgb,var(--gc) 20%,transparent);font-size:15px;font-weight:800;line-height:1.3;color:var(--text)}
+.cb-grp .gh svg{width:17px;height:17px;flex:none;fill:var(--gc)}
+.cb-grp .gg{display:grid;gap:12px;align-items:end;padding:12px 14px 14px}
+.cg-char .gg{grid-template-columns:minmax(0,1fr) 136px 150px}.cg-atk .gg{grid-template-columns:minmax(0,1fr) 136px}
+.cb-grp .gg>div{min-width:0}.cb-grp select{width:100%}
+.cb-grp .lbl{display:flex;align-items:baseline;gap:6px;font-size:12.5px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}
+.cb-grp .srctag{margin:0 0 0 auto;font-size:11.5px}
+.cb-grp .gr{display:flex;margin:auto 0 0;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--gc) 22%,var(--line))}
+.cb-grp .gr>div{flex:1 1 0;min-width:0;padding:0 14px}.cb-grp .gr>div+div{border-left:1px solid color-mix(in srgb,var(--gc) 22%,var(--line))}
+.cb-grp .gr>.wide{flex-grow:1.6}
+.cb-grp dt{font-size:12px;font-weight:600;color:var(--muted);line-height:1.3}
+.cb-grp dd{margin:3px 0 0;font-size:17px;font-weight:800;line-height:1.35;color:var(--text);font-variant-numeric:tabular-nums}
+.cb-grp dd small{display:inline-block;margin-left:7px;font-size:11.5px;font-weight:600;line-height:1.3;color:var(--muted)}
+.cb-grp dd .elpill{font-size:13px;vertical-align:2px}
+html body.day .cb-grp .gh svg{fill:color-mix(in srgb,var(--gc) 60%,#1a1430)}
+html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,var(--gc) 16%,transparent)!important;color:var(--text)!important}
+@media (max-width:1180px){.cb-groups{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:901px){.cb-who #accNote{display:none}}   /* the card shows it; on phones the cards are folded away */
+@media (max-width:760px){.cb-top{flex-wrap:wrap}.cb-actions{width:100%;justify-content:flex-start}.cg-char .gg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cg-char .gf-main{grid-column:1/-1}.cg-atk .gg{grid-template-columns:minmax(0,1fr) 124px}.cb-grp dd small{display:block;margin:0}.cb-grp .gr>div{padding:0 10px}.cb-grp .gr>div:first-child{padding-left:14px}}
 
 /* ---- At a glance: one framed group, tiles with the same build: icon + title, value, line, button at the bottom ---- */
 .glance{}
@@ -1824,21 +1836,24 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
     </div>
     <div id="remindCalc" class="remind-slot wide"></div>
     <div class="cb-groups">
-      <div class="cb-grp"><div class="gh"><span>👤</span>Character</div>
-        <div class="gg g3">
-          <div><label class="lbl">Level <span id="lvlSrc" class="srctag"></span></label>
-            <div class="step"><button data-step="level:-1">−</button><input id="inLevel" inputmode="numeric"><button data-step="level:1">+</button></div></div>
-          <div><label class="lbl">Accuracy <span id="accSrc" class="srctag"></span></label>
-            <div class="accbox"><div class="step" style="flex:1"><button data-step="baseAcc:-1">−</button><input id="inAcc" inputmode="numeric"><button data-step="baseAcc:1">+</button></div></div></div>
-          <div><label class="lbl">Job</label><select id="cCls"></select></div>
-        </div></div>
-      <div class="cb-grp"><div class="gh"><span>✨</span>Attack</div>
-        <div class="gg g3b">
-          <div><label class="lbl">Skill</label><div class="skdd" id="cSkillDD"><select id="cSkill" tabindex="-1" aria-hidden="true"></select><button type="button" class="skddbtn" id="cSkillBtn" aria-haspopup="listbox" aria-expanded="false"></button><div class="skddlist" id="cSkillList" role="listbox" hidden></div></div></div>
-          <div><label class="lbl">Skill Lv</label>
-            <div class="step"><button data-step="skillLv:-1">−</button><input id="cSkillLv" inputmode="numeric"><button data-step="skillLv:1">+</button></div></div>
-          <div><label class="lbl">Result</label><div class="skillinfo" id="skillInfo"></div></div>
-        </div></div>
+      <div class="cb-grp cg-char">
+        <div class="gh"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4.5"/><path d="M3.5 21c.6-5 4-7.5 8.5-7.5s7.9 2.5 8.5 7.5z"/></svg>Character</div>
+        <div class="gg">
+          <div class="gf-main"><label class="lbl" for="cCls">Job</label><select id="cCls"></select></div>
+          <div><label class="lbl" for="inLevel">Level <span id="lvlSrc" class="srctag"></span></label>
+            <div class="step"><button data-step="level:-1" aria-label="Level down">−</button><input id="inLevel" inputmode="numeric"><button data-step="level:1" aria-label="Level up">+</button></div></div>
+          <div><label class="lbl" for="inAcc">Accuracy <span id="accSrc" class="srctag"></span></label>
+            <div class="step"><button data-step="baseAcc:-1" aria-label="Accuracy down">−</button><input id="inAcc" inputmode="numeric"><button data-step="baseAcc:1" aria-label="Accuracy up">+</button></div></div>
+        </div>
+        <dl class="gr" id="charInfo"></dl></div>
+      <div class="cb-grp cg-atk">
+        <div class="gh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.5 15 4 7.2 11.8l5 5L20 9zM5.3 12.3l6.400 6.400-1.700 1.700-2-2-3.3 3.3-2.400-2.400L5.600 16l-2-2z"/></svg>Attack</div>
+        <div class="gg">
+          <div class="gf-main"><label class="lbl" for="cSkillBtn">Skill</label><div class="skdd" id="cSkillDD"><select id="cSkill" tabindex="-1" aria-hidden="true"></select><button type="button" class="skddbtn" id="cSkillBtn" aria-haspopup="listbox" aria-expanded="false"></button><div class="skddlist" id="cSkillList" role="listbox" hidden></div></div></div>
+          <div><label class="lbl" for="cSkillLv">Skill level</label>
+            <div class="step"><button data-step="skillLv:-1" aria-label="Skill level down">−</button><input id="cSkillLv" inputmode="numeric"><button data-step="skillLv:1" aria-label="Skill level up">+</button></div></div>
+        </div>
+        <dl class="gr" id="skillInfo"></dl></div>
     </div>
     <div class="more" id="more">
       <div id="moreBuild" class="morebuild"></div>
@@ -2450,16 +2465,20 @@ function renderChar(){
   const list = skillsForJob();
   $("cSkill").innerHTML = list.map(s => `<option value="${s.k}" ${s.k===S.skill?'selected':''}>${esc(s.name)} · ${esc(s.job)}</option>`).join("");
   skillDD();
-  $("skillInfo").innerHTML = `<b>${Math.round(at.S*100)}%</b>${at.hits>1?`×${at.hits}`:''} ${elPill(sk.el)} <span class="note">raw ${fmt(RR.min)}–${fmt(RR.max)}</span>`;
+  { const row = (t, v, sub, cls) => `<div${cls ? ` class="${cls}"` : ''}><dt>${t}</dt><dd>${v}${sub ? `<small>${sub}</small>` : ''}</dd></div>`, more = totalAcc() - S.baseAcc;
+    $("charInfo").innerHTML = row("Total accuracy", totalAcc(), more ? `${S.baseAcc} ${more > 0 ? '+' : '−'} ${Math.abs(more)} from extras` : '')
+      + row("Crit rate", `${Math.max(0, Math.min(100, ch.critRate + potSum("critRate")))}%`) + row("Crit damage", `${Math.max(100, ch.critDmg + potSum("critDamage"))}%`);
+    $("skillInfo").innerHTML = row("Skill damage", `${Math.round(at.S*100)}%${at.hits > 1 ? ` × ${at.hits}` : ''}`) + row("Element", elPill(sk.el))
+      + row("Damage before defense", `${fmt(RR.min)} – ${fmt(RR.max)}`, [at.hits > 1 ? "per hit" : "", sk.note].filter(Boolean).join(" · "), "wide"); }
   const extra = totalAcc() - S.baseAcc;
   const sw = S.statWin, tag = (cur, ref, src, key) => {
     if (!sw) return "";
-    if (cur !== ref) return `<a href="#" class="srcreset" data-statwin="${key}" title="Use the value from your stat window">manual · ↺ ${ref}</a>`;
+    if (cur !== ref) return `<a href="#" class="srcreset" data-statwin="${key}" title="You changed this by hand. Click to use the value from your stat window again">↺ ${ref}</a>`;
     return src === "derived" ? `<span title="Not readable in the screenshot — calculated from your stats">≈ from stats</span>` : `<span title="Read from your stat window">📷</span>`;
   };
   $("lvlSrc").innerHTML = sw ? tag(S.level, sw.level, sw.levelSrc, "level") : "";
   $("accSrc").innerHTML = sw ? tag(S.baseAcc, sw.acc, sw.accSrc, "baseAcc") : "";
-  $("accNote").innerHTML = `Total ACC <b class="mono" style="color:var(--accent2)">${totalAcc()}</b>${extra ? ` <span class="note">(${S.baseAcc} + ${extra} from potions/buffs/gear)</span>` : ''}${sk.note ? ` · <span class="note">${sk.note}</span>` : ''}`;
+  $("accNote").innerHTML = `Total ACC <b class="mono" style="color:var(--accent2)">${totalAcc()}</b>${extra ? ` <span class="note">(${S.baseAcc} + ${extra} from potions/buffs/gear)</span>` : ''}`;
   document.querySelectorAll("[data-char]").forEach(el => { if (document.activeElement !== el) el.value = ch[el.dataset.char]; });
   // only the buffs your class can get: its own skills, plus Bless (a party buff from a Cleric)
   const BUFF_FOR = {nimble:["thief"], focus:["bowman"], precise:["warrior"], mastery:["warrior","bowman","thief"]};
