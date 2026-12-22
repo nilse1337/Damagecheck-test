@@ -1190,10 +1190,11 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .worldsel .wswap{display:none}.worldsel .wsw{font-size:15px;line-height:1;opacity:.85;margin-left:2px}
 @media (max-width:900px){.worldsel button:not(.wswap){display:none!important}.worldsel .wswap{display:inline-flex!important}}
 .mplist{max-height:min(60vh,520px);overflow:auto;display:grid;gap:4px;padding-right:4px}
-.mprow{display:grid;grid-template-columns:44px minmax(0,1fr) 52px 76px 52px;align-items:center;gap:10px;width:100%;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mprow{display:grid;grid-template-columns:56px minmax(0,1fr) 52px 76px 52px;align-items:center;gap:10px;width:100%;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .mprow:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel2))}.mprow.on{border-color:var(--accent)}
-.mppic{width:44px;height:40px;display:grid;place-items:center;overflow:hidden}.mppic img{max-width:44px;max-height:40px;width:auto;height:auto;object-fit:contain;position:static!important;transform:none!important;margin:0!important}
+.mppic{width:56px;height:48px;display:grid;place-items:center}.mppic .mobpic{width:56px;height:48px;min-height:0}.mppic img{max-width:56px;max-height:48px;width:auto;height:auto;object-fit:contain;position:static!important;transform:none!important;margin:0!important}
 .mpname{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mplv,.mphit,.mpko{text-align:right}.mplv,.mpko{font-size:12px;color:var(--muted);white-space:nowrap}.mphit{font-size:12px;font-weight:700;white-space:nowrap}
+@media (max-width:520px){.mprow{grid-template-columns:56px auto auto minmax(0,1fr);gap:1px 10px}.mppic{grid-row:1/3}.mpname{grid-column:2/-1}.mplv,.mphit,.mpko{text-align:left}}   /* phones: the name on its own line, so it is readable */
 .ushift{margin:8px 0 6px;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in srgb,#f59e0b 45%,var(--line));background:color-mix(in srgb,#f59e0b 9%,var(--panel2));font-size:12.5px;line-height:1.45;color:var(--text)}.ushift b{color:#fcd34d}
 .gauto{font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#fcd34d;border:1px solid #f59e0b88;border-radius:5px;padding:0 4px;margin-left:4px}
 #goalRow{position:relative}
@@ -1865,7 +1866,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   </section>
 
   <!-- 2. SUMMARY -->
-  <div class="sechead" data-c="glance"><b>At a glance</b><button type="button" class="btn small tlreset" id="tileReset"></button></div>
+  <div class="sechead" data-c="glance"><b>At a glance</b><button type="button" class="btn small tlback" id="tileBack" title="Bring back the tiles from before your last reset, with all their settings" hidden>↩ Restore<span> my tiles</span></button><button type="button" class="btn small tlreset" id="tileReset"></button></div>
   <div class="glance" id="glanceBox">
     <div class="tview" id="tview">
       <section class="summary" id="summary"></section>
@@ -2575,7 +2576,7 @@ document.addEventListener("change", ev => { if (!ev.target.matches("[data-lvfile
 /* ---------- your own tiles ----------
    All tiles stand in one row, in the order you drag them to: the standard ones (by name) and your own, 7 at most. Both can be changed and removed: S.tileOff = the standard ones you took away (picking the same thing with the + brings it back). The arrows move the row one tile.
    S.tiles = ["dmg", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.dmgT = {cr, el, mob}: the switches and the monster on the Damage per hit tile · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
-const TILE_MAX = 7, TILE_STD = ["dmg", "acc", "train", "weak"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
+const TILE_MAX = 8, TILE_STD = ["dmg", "acc", "train", "weak"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
 const tileOff = () => Array.isArray(S.tileOff) ? S.tileOff.filter(k => TILE_STD.includes(k)) : [];
 /* until 22 Dec the first standard tile was Hit rate: a row nobody touched gets Damage per hit in its place, in a row you arranged it stays, as one of your own */
 function tilesOld(){
@@ -2592,13 +2593,16 @@ const myTiles = () => { tilesOld(); let t = Array.isArray(S.tiles) ? S.tiles : T
   if (!S.tileMoved){ const o = t.filter(x => typeof x === "string").join(), std = k => k.filter(x => !off.includes(x)), L = std(TILE_STD); if (o !== L.join() && o !== std(["dmg", "train", "weak", "acc"]).join()) S.tileMoved = 1; else { let i = 0; t = t.map(x => typeof x === "string" ? L[i++] : x); } }
   return S.tiles = t; };
 /* ↺ behind "At a glance": every tile back to the standard row. For ten seconds the same button is ↩ Undo */
-const TILE_KEYS = ["tiles", "tileMoved", "tileOff", "tileAt", "dmgT", "trainGoal", "hitsKill"]; let TILE_UNDO = null, tileUndoT = 0;
-function tileResetBtn(){ const b = $("tileReset"); if (!b) return; const same = !TILE_UNDO && myTiles().join() === TILE_STD.join() && !S.tileAt && !Object.values(S.dmgT || {}).some(Boolean) && (S.trainGoal || "exph") === "exph" && !S.hitsKill;
-  b.textContent = TILE_UNDO ? "↩ Undo" : "↺ Reset tiles"; b.disabled = same; b.title = TILE_UNDO ? "Bring your own tiles back" : same ? "These are the standard tiles" : "Put all tiles back to the standard ones"; }
-$("tileReset").onclick = () => { clearTimeout(tileUndoT);
-  if (TILE_UNDO){ const old = TILE_UNDO; TILE_UNDO = null; TILE_KEYS.forEach(k => { if (old[k] === undefined) delete S[k]; else S[k] = old[k]; }); renderAll(); toast("Your own tiles are back"); return; }
-  const old = {}; TILE_KEYS.forEach(k => { if (S[k] !== undefined) old[k] = JSON.parse(JSON.stringify(S[k])); delete S[k]; }); TILE_UNDO = old; S.topList = null; S.topCollapsed = true; S.trainGoal = "exph"; S.hitsKill = 0; S.tileAt = 0; renderAll();
-  tileUndoT = setTimeout(() => { TILE_UNDO = null; tileResetBtn(); }, 10000); toast("✓ Standard tiles are back. Not what you wanted? Click Undo behind At a glance."); };
+const TILE_KEYS = ["tiles", "tileMoved", "tileOff", "tileAt", "dmgT", "trainGoal", "hitsKill"];
+/* Reset tiles keeps the row it replaces, with every setting, in S.tileSaved (saved and synced): "Restore my tiles" stays until it is used. Restoring over a new row of your own swaps the two */
+const tileRowOwn = () => myTiles().join() !== TILE_STD.join();
+const tileSnap = () => { const o = {}; TILE_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = JSON.parse(JSON.stringify(S[k])); }); return o; };
+function tileResetBtn(){ const b = $("tileReset"), r = $("tileBack"); if (!b) return; const same = !tileRowOwn() && !S.tileAt && !Object.values(S.dmgT || {}).some(Boolean) && (S.trainGoal || "exph") === "exph" && !S.hitsKill;
+  b.innerHTML = "↺<span> Reset tiles</span>"; b.setAttribute("aria-label", "Reset tiles"); b.disabled = same; b.title = same ? "These are the standard tiles" : "Put all tiles back to the standard ones"; r.hidden = !S.tileSaved; }
+$("tileBack").onclick = () => { const old = S.tileSaved; if (!old) return; const now = tileRowOwn() ? tileSnap() : null; TILE_KEYS.forEach(k => { if (old[k] === undefined) delete S[k]; else S[k] = old[k]; });
+  if (now) S.tileSaved = now; else delete S.tileSaved; S.topList = null; S.topCollapsed = true; renderAll(); toast(now ? "Your earlier tiles are back. Restore again to swap" : "Your own tiles are back"); };
+$("tileReset").onclick = () => { if (!S.tileSaved || tileRowOwn()) S.tileSaved = tileSnap();   // a second reset of a standard row never replaces the saved one
+  TILE_KEYS.forEach(k => delete S[k]); S.topList = null; S.topCollapsed = true; S.trainGoal = "exph"; S.hitsKill = 0; S.tileAt = 0; renderAll(); toast("✓ Standard tiles are back. Restore my tiles brings yours back, any time"); };
 const tileId = x => typeof x === "string" ? x : x.id;
 /* no tile twice: this says what a tile shows (its Damage range doesn't make it another tile) */
 function tileSig(x){ const k = typeof x === "string" ? x : x.k; return k === "train" ? typeof x === "string" ? `train:${S.trainGoal || "exph"}:${S.hitsKill || 0}` : `train:${x.g || "exph"}:${x.hk || 0}` : k === "mob" ? "mob:" + x.mob : k; }
@@ -2960,8 +2964,11 @@ function renderSummary(){
       : !sk.el ? `<div class="seg kmode kmcr none">${sw('data-delem="1"', false, true, `<b>+ Elemental</b><br><b>${esc(sk.name)}</b> has no element. Pick a skill that has, such as ${esc(elSkills[0].name)}.`, `+ Elemental <span class="exi" aria-hidden="true">${EXI[elSkills[0].el]}</span>`)}</div>`
       : m ? `<div class="seg kmode kmcr fix">${sw('data-delem="1"', true, true, `<b>${N(sk.el)}: always counted on a monster</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. ${esc(m.name)} ${says(on1)}.`, `${EXI[sk.el]} ${on1 === 1 ? "+0%" : elPc(on1)}`, "Elemental")}</div>`
       : `<div class="seg kmode kmcr">${sw(`data-delem="${o.x ? 0 : 1}"`, o.x, false, `<b>+ Elemental: ${o.x ? "on" : "off"}</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. Switch this on to see your damage on monsters that are weak to it: <b>${elPc(S.weakMul)}</b>.`, `+ Elemental <span class="exi" aria-hidden="true">${EXI[sk.el]}</span>`)}</div>`;
-    const ko = d && koInfo(m, o), sub = m && !(m.hit > 0.005) ? "You can't hit this monster yet. This is what a hit would do." : m ? `<b>${Math.round(m.hit * 100)}%</b> hit · <b>${Number.isFinite(d.ko) ? fmt(ko.n) : "∞"}</b> ${ko.n === 1 && Number.isFinite(d.ko) ? "hit" : "hits"} to kill, defense counted.` : `With ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? `, ${RR.at.hits} hits per attack` : ""}${k ? `, on monsters weak to ${k}` : ""}, before defense.`;
-    return plain(t, at, "💥", "#f59e0b", "Damage per hit", "", sub, `<div class="xrows dctl"><div class="dmobr">${m ? `<button type="button" class="dmob on" data-dmob="1" title="Select another monster"><span class="mppic">${mobPic(m)}</span><b>${esc(m.name)}</b><small>Lv ${m.level}</small></button><button type="button" class="dmobx" data-dmobx="1" title="Back to your damage without a monster" aria-label="Clear the monster">✕</button>` : `<button type="button" class="dmob" data-dmob="1">🎯 <b>Select mob</b></button>`}</div>${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([q, l]) => `<div><span>${l}</span>${row ? dnum(q, row[q]) : dmgNum(q, c, k)}</div>`).join("")}<div class="dsw">${crB}${elB}</div></div>`); };
+    const ko = d && koInfo(m, o), sub = m && !(m.hit > 0.005) ? `You can't hit <b>${esc(m.name)}</b> yet. This is what a hit would do.` : m ? `On <b>${esc(m.name)}</b> (Lv ${m.level}): <b>${Math.round(m.hit * 100)}%</b> hit, <b>${Number.isFinite(d.ko) ? fmt(ko.n) : "∞"}</b> ${ko.n === 1 && Number.isFinite(d.ko) ? "hit" : "hits"} to kill.` : `With ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? `, ${RR.at.hits} hits per attack` : ""}${k ? `, on monsters weak to ${k}` : ""}, before defense.`;
+    const num = (q, l) => { const h = row ? dnum(q, row[q]) : dmgNum(q, c, k); return `<div class="dx ${q}" style="--n:${(h.match(/<i /g) || []).length}"><small>${l}</small>${h}</div>`; };
+    return plain(t, at, "💥", "#e11d2e", "Damage per hit", "", sub, `<div class="dctl dmgx"><div class="dstage">${m ? `<span class="dmpic">${mobPic(m)}</span>` : ""}<div class="dhero">${num("avg", "Average hit")}</div></div>
+      <div class="dlh">${num("low", "Lowest")}${num("high", "Highest")}</div>
+      <div class="dsw">${m ? `<span class="dmob on"><button type="button" data-dmob="1" title="Select another monster">🎯 <b>${esc(m.name)}</b></button><button type="button" class="dmobx" data-dmobx="1" title="Back to your damage without a monster" aria-label="Clear the monster">✕</button></span>` : `<button type="button" class="dmob" data-dmob="1">🎯 <b>Select mob</b></button>`}${crB}${elB}</div></div>`); };
   const hitLine = m => `<span class="cvx"><b>${Math.round(m.hit * 100)}%</b> hit · <b>${Number.isFinite(m.dmg.ko) ? fmt(koInfo(m).n) : '∞'}</b> hits to kill</span>`;
   const xTile = t => { const key = "x" + t.id, at = ` data-xt="${t.id}" data-tid="${t.id}"`, ctl = tctl(t), op = S.topList === key ? 'open' : '';
     if (t.k === "hit") return hitTile(at, ctl);
@@ -5693,13 +5700,18 @@ html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;paddin
 .xrows{display:grid;gap:5px;margin-top:auto;padding-top:8px}.xrows > div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;padding:3px 10px;border-radius:9px;background:rgba(0,0,0,.24);font-size:13px}.xrows .dn{margin:0;font-size:20px}.xrows .dn.high .crit{left:-22px}.xrows i.up{color:var(--good);font-style:normal}.xrows i.down{color:var(--bad);font-style:normal}
 .xbar{position:relative;margin-top:auto;height:24px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.xbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#a3e635,#4d9a12)}.xbar span{position:relative;display:grid;place-items:center;height:100%;font:800 12.5px/1 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 body.day .xrows > div{background:rgba(255,255,255,.38)}
-.tlreset{margin-left:auto}.tlreset:disabled{opacity:.45;cursor:default}
-/* the Damage per hit tile: the monster, the three numbers, the switches */
-.xrows.dctl{grid-template-columns:minmax(0,1fr)}.xrows.dctl > .dmobr,.xrows.dctl > .dsw{padding:0;background:none;gap:6px;min-height:0}.xrows.dctl > .dsw{flex-wrap:wrap;justify-content:flex-start}.dsw .kmode button{padding:5px 10px}
-.dmob{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:3px 10px;border:2px dashed rgba(255,255,255,.42);border-radius:9px;background:rgba(0,0,0,.2);color:inherit;font:inherit;font-size:13px;cursor:pointer;transition:background .15s,border-color .15s}.dmob:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
-.dmob.on{justify-content:flex-start;border:1px solid rgba(255,255,255,.3)}.dmob b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dmob small{flex:none;opacity:.85}.dmob .mppic{flex:none;width:30px;height:30px}.dmob .mobpic{width:30px;height:30px;min-height:0}.dmob .mobpic img{max-width:30px;max-height:30px}
-.dmobx{flex:none;width:32px;height:32px;border:0;border-radius:9px;background:rgba(0,0,0,.3);color:inherit;font:700 13px/1 system-ui;cursor:pointer}.dmobx:hover{background:var(--bad);color:#fff}
-body.day .dmob{background:rgba(255,255,255,.38);border-color:rgba(0,0,0,.4)}
+.tlback{margin-left:auto}.tlback[hidden]{display:none}.tlback:not([hidden]) + .tlreset{margin-left:8px}@media (max-width:520px){.tlback:not([hidden]) span,.tlback:not([hidden]) + .tlreset span{display:none}}.tlreset{margin-left:auto}.tlreset:disabled{opacity:.45;cursor:default}
+/* the Damage per hit tile: the average hit big in the middle (next to the monster you selected), lowest and highest under it, the switches at the bottom */
+.dmgx{display:flex;flex-direction:column;flex:1 1 auto;gap:8px;margin-top:4px}
+.dstage{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-height:96px;border-radius:12px;background:radial-gradient(closest-side,rgba(255,214,102,.34),rgba(255,120,60,.12) 60%,transparent)}
+.dhero{flex:1 1 0;min-width:0;container-type:inline-size;text-align:center}.dmpic{flex:0 0 34%;height:96px;display:grid;place-items:center;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}#summary .dmpic .mobpic{width:100%;height:96px;min-height:0;display:grid;place-items:center}.dmpic .mobpic img{max-width:100%;height:92px;max-height:92px;object-fit:contain}
+.dx small{display:block;font-size:12px;font-weight:700;color:#ffe3df;text-shadow:0 1px 2px rgba(0,0,0,.5)}.dmgx .dn{height:1.05em;margin:0;filter:drop-shadow(0 3px 5px rgba(0,0,0,.45))}
+.dhero .dn{font-size:min(68px,calc(118cqw / var(--n)))}.dhero small{font-size:13px;margin-bottom:2px}
+.dlh{display:grid;grid-template-columns:1fr 1fr;border-radius:11px;background:rgba(0,0,0,.28)}.dlh .dx{container-type:inline-size;min-width:0;padding:6px 8px 8px;text-align:center}.dlh .dx + .dx{border-left:1px solid rgba(255,255,255,.13)}.dlh .dn{font-size:min(30px,calc(100cqw / var(--n)))}
+.dlh .dn.high .crit{left:-.72em;width:1.35em;height:1.25em;margin-top:-.7em}
+.dsw{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}.dsw .kmode button{padding:5px 9px}
+.dmob{flex:1 1 104px;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:3px 9px;border:2px dashed rgba(255,255,255,.5);border-radius:10px;background:rgba(0,0,0,.24);color:#fff;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s}button.dmob:hover{border-color:#fff;background:rgba(255,255,255,.14)}
+.dmob.on{padding:0 0 0 9px;border:1px solid rgba(255,255,255,.35);cursor:default}.dmob.on button{height:100%;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}.dmob.on button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}.dmob.on .dmobx{flex:none;width:30px;border-radius:0 9px 9px 0;font-weight:700}.dmob.on .dmobx:hover{background:rgba(0,0,0,.4)}
 /* the scan box on the Time to level up tile */
 #summary .tile:has(.lvscan) .s{margin-bottom:8px}
 .gearbox.split.lvscan{display:grid;grid-template-columns:1fr 1fr;margin-top:auto;padding:0;gap:0;border:2px dashed rgba(255,255,255,.42);border-radius:12px;background:rgba(0,0,0,.2);overflow:hidden;cursor:default}
