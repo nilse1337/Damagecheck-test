@@ -879,7 +879,7 @@ function renderMobPick(){
   const q = ($("mpSearch").value || "").trim().toLowerCase();
   const L = EVAL.filter(e => (S.showSpecial || !isSpecialMob(e)) && (!q || e.name.toLowerCase().includes(q))).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
   $("mpList").innerHTML = L.length ? L.map(e => { const ko = e.dmg && Number.isFinite(e.dmg.ko) ? e.dmg.ko : '∞';
-    return `<button type="button" class="mprow ${e.id === S.selectedId ? 'on' : ''}" data-mppick="${esc(e.id)}"><span class="mppic">${mobPic(e)}</span><span class="mpname">${esc(e.name)}</span><span class="mplv">Lv ${e.level}</span><span class="mphit ${e.raw >= 1 ? 'ok' : e.hit > 0.5 ? 'near' : 'bad'}">${Math.round(e.hit * 100)}% hit</span><span class="mpko">${ko} hit${ko === 1 ? '' : 's'}</span></button>`; }).join("") : `<div class="empty">No monster matches “${esc(q)}”.</div>`;
+    return `<button type="button" class="mprow ${e.id === (TPICK && TPICK.dmg ? (S.dmgT || {}).mob : S.selectedId) ? 'on' : ''}" data-mppick="${esc(e.id)}"><span class="mppic">${mobPic(e)}</span><span class="mpname">${esc(e.name)}</span><span class="mplv">Lv ${e.level}</span><span class="mphit ${e.raw >= 1 ? 'ok' : e.hit > 0.5 ? 'near' : 'bad'}">${Math.round(e.hit * 100)}% hit</span><span class="mpko">${ko} hit${ko === 1 ? '' : 's'}</span></button>`; }).join("") : `<div class="empty">No monster matches “${esc(q)}”.</div>`;
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-pickmob]")){ $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => { $("mpSearch").focus(); const on = $("mpList").querySelector(".on"); if (on) on.scrollIntoView({block:"center"}); }, 30); return; }

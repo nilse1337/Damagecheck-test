@@ -1865,7 +1865,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   </section>
 
   <!-- 2. SUMMARY -->
-  <div class="sechead" data-c="glance"><b>At a glance</b></div>
+  <div class="sechead" data-c="glance"><b>At a glance</b><button type="button" class="btn small tlreset" id="tileReset"></button></div>
   <div class="glance" id="glanceBox">
     <div class="tview" id="tview">
       <section class="summary" id="summary"></section>
@@ -2574,15 +2574,31 @@ document.addEventListener("change", ev => { if (!ev.target.matches("[data-lvfile
 
 /* ---------- your own tiles ----------
    All tiles stand in one row, in the order you drag them to: the standard ones (by name) and your own, 7 at most. Both can be changed and removed: S.tileOff = the standard ones you took away (picking the same thing with the + brings it back). The arrows move the row one tile.
-   S.tiles = ["hit", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
-const TILE_MAX = 7, TILE_STD = ["hit", "acc", "train", "weak"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
+   S.tiles = ["dmg", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.dmgT = {cr, el, mob}: the switches and the monster on the Damage per hit tile · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
+const TILE_MAX = 7, TILE_STD = ["dmg", "acc", "train", "weak"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
 const tileOff = () => Array.isArray(S.tileOff) ? S.tileOff.filter(k => TILE_STD.includes(k)) : [];
-const myTiles = () => { let t = Array.isArray(S.tiles) ? S.tiles : TILE_STD; const off = tileOff(), seen = new Set(off), sigs = new Set(); let n = 0;   // whatever comes in: every standard tile once, your own ones never twice
+/* until 22 Dec the first standard tile was Hit rate: a row nobody touched gets Damage per hit in its place, in a row you arranged it stays, as one of your own */
+function tilesOld(){
+  const T = Array.isArray(S.tiles) ? S.tiles : [], off = Array.isArray(S.tileOff) ? S.tileOff : [], o = T.filter(x => typeof x === "string").join();
+  if (off.includes("hit")) S.tileOff = off.map(k => k === "hit" ? "dmg" : k);
+  if (!T.includes("hit")) return;
+  if (!S.tileMoved && !off.length && (o === "hit,acc,train,weak" || o === "hit,train,weak,acc")){ S.tiles = ["dmg", ...T.filter(x => x !== "hit" && x.k !== "dmg")]; return; }
+  S.tiles = T.map(x => x === "hit" ? {id:"hit0", k:"hit"} : x); S.tileOff = [...(S.tileOff || []), "dmg"]; S.tileMoved = 1;
+}
+const myTiles = () => { tilesOld(); let t = Array.isArray(S.tiles) ? S.tiles : TILE_STD; const off = tileOff(), seen = new Set(off), sigs = new Set(); let n = 0;   // whatever comes in: every standard tile once, your own ones never twice
   t = t.filter(x => { const id = typeof x === "string" ? x : x && x.id; if (!id || seen.has(id) || (typeof x === "string" ? !TILE_STD.includes(x) : !/^[a-z0-9]+$/.test(id) || TILE_STD.includes(id) || ++n > 12 || sigs.has(tileSig(x)))) return false; seen.add(id); if (id === x.id) sigs.add(tileSig(x)); return true; });
   t = [...t, ...TILE_STD.filter(k => !seen.has(k))];
   // never dragged anything (S.tileMoved): the standard tiles follow the standard order, also when an older one was saved. Any other order without the mark was dragged before the mark existed
-  if (!S.tileMoved){ const o = t.filter(x => typeof x === "string").join(), std = k => k.filter(x => !off.includes(x)), L = std(TILE_STD); if (o !== L.join() && o !== std(["hit", "train", "weak", "acc"]).join()) S.tileMoved = 1; else { let i = 0; t = t.map(x => typeof x === "string" ? L[i++] : x); } }
+  if (!S.tileMoved){ const o = t.filter(x => typeof x === "string").join(), std = k => k.filter(x => !off.includes(x)), L = std(TILE_STD); if (o !== L.join() && o !== std(["dmg", "train", "weak", "acc"]).join()) S.tileMoved = 1; else { let i = 0; t = t.map(x => typeof x === "string" ? L[i++] : x); } }
   return S.tiles = t; };
+/* ↺ behind "At a glance": every tile back to the standard row. For ten seconds the same button is ↩ Undo */
+const TILE_KEYS = ["tiles", "tileMoved", "tileOff", "tileAt", "dmgT", "trainGoal", "hitsKill"]; let TILE_UNDO = null, tileUndoT = 0;
+function tileResetBtn(){ const b = $("tileReset"); if (!b) return; const same = !TILE_UNDO && myTiles().join() === TILE_STD.join() && !S.tileAt && !Object.values(S.dmgT || {}).some(Boolean) && (S.trainGoal || "exph") === "exph" && !S.hitsKill;
+  b.textContent = TILE_UNDO ? "↩ Undo" : "↺ Reset tiles"; b.disabled = same; b.title = TILE_UNDO ? "Bring your own tiles back" : same ? "These are the standard tiles" : "Put all tiles back to the standard ones"; }
+$("tileReset").onclick = () => { clearTimeout(tileUndoT);
+  if (TILE_UNDO){ const old = TILE_UNDO; TILE_UNDO = null; TILE_KEYS.forEach(k => { if (old[k] === undefined) delete S[k]; else S[k] = old[k]; }); renderAll(); toast("Your own tiles are back"); return; }
+  const old = {}; TILE_KEYS.forEach(k => { if (S[k] !== undefined) old[k] = JSON.parse(JSON.stringify(S[k])); delete S[k]; }); TILE_UNDO = old; S.topList = null; S.topCollapsed = true; S.trainGoal = "exph"; S.hitsKill = 0; S.tileAt = 0; renderAll();
+  tileUndoT = setTimeout(() => { TILE_UNDO = null; tileResetBtn(); }, 10000); toast("✓ Standard tiles are back. Not what you wanted? Click Undo behind At a glance."); };
 const tileId = x => typeof x === "string" ? x : x.id;
 /* no tile twice: this says what a tile shows (its Damage range doesn't make it another tile) */
 function tileSig(x){ const k = typeof x === "string" ? x : x.k; return k === "train" ? typeof x === "string" ? `train:${S.trainGoal || "exph"}:${S.hitsKill || 0}` : `train:${x.g || "exph"}:${x.hk || 0}` : k === "mob" ? "mob:" + x.mob : k; }
@@ -2611,7 +2627,7 @@ const TILE_KINDS = [
     ["boss", "👑", "Strongest boss you can hit", "The highest boss you can hit, and how many hits it takes.", {k:"boss"}],
     ["lvl", "⏳", "Time to level up", "How long until your next level on your best map.", {k:"lvl"}]]],
   ["Your character", [
-    ["dmg", "💥", "Damage per hit", "Your lowest, average and highest hit.", {k:"dmg"}],
+    ["dmg", "💥", "Damage per hit", "Your lowest, average and highest hit, also on one monster.", {k:"dmg"}],
     ["prog", "📊", "Your progress", "What changed since an earlier save.", {k:"prog"}],
     ["hit", "🎯", "Hit rate", "How many monsters you always hit.", {k:"hit"}]]]];
 /* move the row to the right spot and mark what is outside the four places */
@@ -2634,7 +2650,7 @@ let deckT = 0;
 function deckGo(d){
   const [lo, hi] = deckEnds(), to = Math.max(lo, Math.min(hi, (S.tileAt || 0) + d)); if (to === S.tileAt) return;
   const sm = $("summary"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
-  sm.classList.toggle("sliding", !calm); S.tileAt = to; deckApply();
+  sm.classList.toggle("sliding", !calm); S.tileAt = to; deckApply(); tileResetBtn();
   if (S.topList && sm.querySelector(".tile.open.off")){ S.topList = null; S.topCollapsed = true; renderAll(); }   // the open list's tile left the screen: close the list
   save(); clearTimeout(deckT); deckT = setTimeout(() => { sm.classList.remove("sliding"); ttLink(); }, 460);
   const end = performance.now() + 450, step = () => { ttLink(); if (performance.now() < end) requestAnimationFrame(step); }; if (S.topList) requestAnimationFrame(step);   // an open list stays joined to its tile
@@ -2675,6 +2691,11 @@ document.addEventListener("click", ev => {
     if (def.k !== "mob"){ tileSet({...def}); return; }
     TPICK.mob = true; $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => $("mpSearch").focus(), 30); return; }   // the monster comes from the normal monster window
   if (q("[data-pickmob]")) TPICK = null;
+  if ((b = q("[data-dcrit],[data-delem],[data-dmob],[data-dmobx]"))){ ev.stopPropagation(); if (b.getAttribute("aria-disabled")) return; const T = S.dmgT = {...(S.dmgT || {})};   // the Damage per hit tile
+    if (b.dataset.dmob){ TPICK = {dmg:true}; $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => { $("mpSearch").focus(); const on = $("mpList").querySelector(".on"); if (on) on.scrollIntoView({block:"center"}); }, 30); return; }
+    if (b.dataset.dcrit) T.cr = b.dataset.dcrit === "1"; else if (b.dataset.delem) T.el = elemVal(b.dataset.delem); else delete T.mob;
+    renderAll(); return; }
+  if ((b = q("[data-mppick]")) && TPICK && TPICK.dmg){ ev.stopPropagation(); TPICK = null; $("mobPick").classList.remove("open"); S.dmgT = {...(S.dmgT || {}), mob:b.dataset.mppick}; renderAll(); return; }
   if ((b = q("[data-mppick]")) && TPICK && TPICK.mob){ ev.stopPropagation(); $("mobPick").classList.remove("open"); tileSet({k:"mob", mob:b.dataset.mppick}); return; }
   if ((b = q("[data-xtgoal],[data-xhk],[data-xkmode],[data-xcrit],[data-xelem]")) && S.topList){ ev.stopPropagation(); const t = tileById(S.topList.slice(1)); if (!t) return;   // the filters of your own tile's list
     if (b.dataset.xtgoal || b.dataset.xhk != null){ const n = {...t}; if (b.dataset.xtgoal) n.g = b.dataset.xtgoal; else n.hk = +b.dataset.xhk; if (t.k === "train" && tileDup(n, t.id)) return; }
@@ -2719,7 +2740,7 @@ function dragDrop(){
   renderAll();
 }
 { const sm = $("summary");
-  sm.addEventListener("pointerdown", ev => { if (ev.button || !ev.isPrimary || DRAG) return; const el = ev.target.closest(".tile[data-tid]"); if (!el || el.classList.contains("off") || el.classList.contains("skipping") || ev.target.closest(".tctl,.tskipw,.lvscan")) return;
+  sm.addEventListener("pointerdown", ev => { if (ev.button || !ev.isPrimary || DRAG) return; const el = ev.target.closest(".tile[data-tid]"); if (!el || el.classList.contains("off") || el.classList.contains("skipping") || ev.target.closest(".tctl,.tskipw,.lvscan,.dctl")) return;
     const touch = ev.pointerType !== "mouse"; dragEnd0(); dragPress = {el, tid:el.dataset.tid, id:ev.pointerId, touch, x:ev.clientX, y:ev.clientY, x0:ev.clientX, y0:ev.clientY, tm:setTimeout(dragStart, touch ? 350 : 260)}; });
   addEventListener("pointermove", ev => { if (DRAG){ if (ev.pointerId === DRAG.id){ DRAG.x = ev.clientX; DRAG.y = ev.clientY; } return; }
     const p = dragPress; if (!p || ev.pointerId !== p.id) return; p.x = ev.clientX; p.y = ev.clientY; if (Math.hypot(p.x - p.x0, p.y - p.y0) > 8){ if (p.touch) dragEnd0(); else dragStart(); } });
@@ -2901,7 +2922,8 @@ function renderSummary(){
     if (!sk.el) return btn(false, true, `<b>+ Elemental</b><br>This changes nothing with <b>${esc(sk.name)}</b>: that skill has no element. Pick one that has, such as ${esc(elSkills[0].name)}.`);
     return btn(cr.x, false, `<b>+ Elemental: ${cr.x ? "on" : "off"}</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. ${cr.x ? "Now" : "Switch this on and"}:${rules}${cr.x ? "Click to show all monsters again." : "While it is off you see all monsters. Their weakness or resistance is still counted in the hits to kill."}`); };
   const dmgCtrl = (P, km) => `<span class="kmgrp kmdr" data-tip="${esc(TIP_DMG)}"><span class="kmlbl">Damage range:</span><div class="seg kmode kmdmg">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}" aria-pressed="${km===k}" data-tip="${esc(dmgTip[k]())}">${l}${dmgNum(k, cr.c, elK(cr))}</button>`).join("")}</div>${critBtn(P)}${elBtn(P)}</span>${blReset(P === "x" ? S.topList : P === "wk" ? "weak" : "train")}`;
-  const dmgNum = (k, c, x) => { const v = x ? clampDmg((c ? dmgCr : dmgOf)[k] * S.weakMul) : (c ? dmgCr : dmgOf)[k]; return `<span class="dn ${k}" role="img" aria-label="${fmt(v)}">${k === "high" ? '<span class="crit"></span>' : ''}${[...String(v)].map(c => `<i class="n${c}" style="--d:${c}"></i>`).join("")}</span>`; };
+  const dmgNum = (k, c, x) => { const v = x ? clampDmg((c ? dmgCr : dmgOf)[k] * S.weakMul) : (c ? dmgCr : dmgOf)[k]; return dnum(k, v); };
+  const dnum = (k, v) => `<span class="dn ${k}" role="img" aria-label="${fmt(v)}">${k === "high" ? '<span class="crit"></span>' : ''}${[...String(v)].map(c => `<i class="n${c}" style="--d:${c}"></i>`).join("")}</span>`;
   const highest = (key, at, ex) => { // no element: the highest monster you can still hit at all (even at a low hit chance), and what you do to it
           const nbL = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit), nb = nbL[0];
           const nbHid = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && (bl.has(e.id) || blNames.has(baseName(e.name))));
@@ -2912,7 +2934,7 @@ function renderSummary(){
   const tctl = t => `<div class="tctl"><button type="button" data-tilechange="${t.id}" title="Show something else on this tile">⇄ Change</button><button type="button" data-tiledel="${t.id}" title="Remove this tile">✕ Remove</button></div>`;
   const noMob = (el, n) => `No monster${el ? ` weak to ${el}` : ""}${n ? ` you kill in ${n}${n >= 3 ? "+" : ""} hit${n > 1 ? "s" : ""}` : " you can hit yet"}`;
   const STD = {   // the four standard tiles
-    hit: () => hitTile(' data-tid="hit"', tctl({id:"hit"})),
+    dmg: () => dmgTile({id:"dmg"}, ' data-tid="dmg"'),
     train: () => tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}" data-tid="train"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${tileLv(train)}${tileRate(train, train._ko, tg)}`:hk || elK(cr) ? noMob(elK(cr), hk) : 'Set your stats first', '', (train || !(hk || elK(cr)) ? '' : `<div class="tf"><button type="button" class="tmore" data-ttfold="train">${S.topList === 'train' ? 'Hide filters' : 'Change filters'}</button></div>`) + tctl({id:"train"}), train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train', trainHid)),
     weak: () => (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}" data-tid="weak"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : weakHid.length ? `<span class="near">No next goal</span>` : '—', !weakBest && weakHid.length ? `You skipped every weak monster you hit` : weakBest ? tileLv(weakBest) : `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, '', tctl({id:"weak"}), weakBest, split(weakBest, weakPool.length ? 'weak' : '', Math.min(5, weakPool.length)), skipBtn(weakBest, weakSorted[1], 'weak', weakHid))
       : highest("neutral", ' data-tid="weak"', tctl({id:"weak"}))),
@@ -2928,6 +2950,18 @@ function renderSummary(){
     const old = L.find(x => x.lv !== now.lv || x.st.atkMax !== now.max || x.st.acc !== now.acc); return old ? {old, rows:[["Level", old.lv, now.lv], ["Highest attack", old.st.atkMax, now.max], ["ACC", old.st.acc, now.acc]].filter(r => r[1] != null && r[2] != null)} : null; };
   const bosses = () => all.filter(e => e.isBoss && e.hit > 0.005 && !e.isPQ && !isSpecialMob(e)).sort((a, b) => b.level - a.level || b.hit - a.hit);
   const vis = L => L.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name)));
+  /* Damage per hit: before the monster's defense, or on the monster you selected (its defense, level and element counted) */
+  const dmgTile = (t, at) => { const T = S.dmgT || {}, m = T.mob ? BYID.get(T.mob) : null, o = opts(T.cr === true, T.el), k = elK(o), d = m && dOf(m, o), noCr = !crC || crD <= 100, c = o.c && !noCr;
+    const row = d ? {low:d.lo, avg:Math.round(d.avgHit), high:c ? d.critHi : d.hi} : null, N = x => x[0].toUpperCase() + x.slice(1);
+    const sw = (a, on, dis, tip, h, lbl) => `<button type="button" ${a} class="${on ? "on" : ""}" role="switch" aria-checked="${on}" ${dis ? 'aria-disabled="true"' : ""} ${lbl ? `aria-label="${lbl}"` : ""} data-tip="${esc(tip)}">${h}</button>`;
+    const crB = `<div class="seg kmode kmcr${noCr ? " none" : ""}">${sw(`data-dcrit="${c ? 0 : 1}"`, c, noCr, noCr ? `<b>+ Crit</b><br>This changes nothing for you: ${!crC ? "your crit rate is 0%" : "your crits do no extra damage"}.` : `<b>+ Crit: ${c ? "on" : "off"}</b><br>You crit on <b>${crC}%</b> of your hits, for <b>${crD}%</b> damage. With + Crit on, Average has your crits averaged in and Highest is a crit.`, '+ Crit<i class="crit" aria-hidden="true"></i>')}</div>`;
+    const on1 = m ? d.em : 0, says = x => x > 1 ? `is <b>weak</b> to it: <b>${elPc(x)}</b> damage` : x === 1 ? "takes normal damage from it" : x > 0 ? `<b>resists</b> it: <b>${elPc(x)}</b> damage` : "is <b>immune</b> to it: no damage";
+    const elB = !hasEl ? "" : charger ? `<div class="seg kmode kmcr kmel">${CHARGES.map(x => sw(`data-delem="${o.x === x ? 0 : x}"`, o.x === x, false, `<b>${N(x)} Charge: ${o.x === x ? "on" : "off"}</b><br>${m ? `${esc(m.name)} ${says(elMult({el:x}, m))}.` : `Shows your damage on monsters that are weak to ${x}: <b>${elPc(S.weakMul)}</b>.`}`, EXI[x], `${N(x)} Charge`)).join("")}</div>`
+      : !sk.el ? `<div class="seg kmode kmcr none">${sw('data-delem="1"', false, true, `<b>+ Elemental</b><br><b>${esc(sk.name)}</b> has no element. Pick a skill that has, such as ${esc(elSkills[0].name)}.`, `+ Elemental <span class="exi" aria-hidden="true">${EXI[elSkills[0].el]}</span>`)}</div>`
+      : m ? `<div class="seg kmode kmcr fix">${sw('data-delem="1"', true, true, `<b>${N(sk.el)}: always counted on a monster</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. ${esc(m.name)} ${says(on1)}.`, `${EXI[sk.el]} ${on1 === 1 ? "+0%" : elPc(on1)}`, "Elemental")}</div>`
+      : `<div class="seg kmode kmcr">${sw(`data-delem="${o.x ? 0 : 1}"`, o.x, false, `<b>+ Elemental: ${o.x ? "on" : "off"}</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. Switch this on to see your damage on monsters that are weak to it: <b>${elPc(S.weakMul)}</b>.`, `+ Elemental <span class="exi" aria-hidden="true">${EXI[sk.el]}</span>`)}</div>`;
+    const ko = d && koInfo(m, o), sub = m && !(m.hit > 0.005) ? "You can't hit this monster yet. This is what a hit would do." : m ? `<b>${Math.round(m.hit * 100)}%</b> hit · <b>${Number.isFinite(d.ko) ? fmt(ko.n) : "∞"}</b> ${ko.n === 1 && Number.isFinite(d.ko) ? "hit" : "hits"} to kill, defense counted.` : `With ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? `, ${RR.at.hits} hits per attack` : ""}${k ? `, on monsters weak to ${k}` : ""}, before defense.`;
+    return plain(t, at, "💥", "#f59e0b", "Damage per hit", "", sub, `<div class="xrows dctl"><div class="dmobr">${m ? `<button type="button" class="dmob on" data-dmob="1" title="Select another monster"><span class="mppic">${mobPic(m)}</span><b>${esc(m.name)}</b><small>Lv ${m.level}</small></button><button type="button" class="dmobx" data-dmobx="1" title="Back to your damage without a monster" aria-label="Clear the monster">✕</button>` : `<button type="button" class="dmob" data-dmob="1">🎯 <b>Select mob</b></button>`}</div>${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([q, l]) => `<div><span>${l}</span>${row ? dnum(q, row[q]) : dmgNum(q, c, k)}</div>`).join("")}<div class="dsw">${crB}${elB}</div></div>`); };
   const hitLine = m => `<span class="cvx"><b>${Math.round(m.hit * 100)}%</b> hit · <b>${Number.isFinite(m.dmg.ko) ? fmt(koInfo(m).n) : '∞'}</b> hits to kill</span>`;
   const xTile = t => { const key = "x" + t.id, at = ` data-xt="${t.id}" data-tid="${t.id}"`, ctl = tctl(t), op = S.topList === key ? 'open' : '';
     if (t.k === "hit") return hitTile(at, ctl);
@@ -2942,7 +2976,7 @@ function renderSummary(){
     if (t.k === "boss"){ const A = bosses(), L = vis(A), m = L[0], hid = A.filter(e => !L.includes(e));
       return tile("neutral", `data-jump="${m ? m.id : ''}"${at}`, "👑", "Strongest boss", m ? vname(m) : '—', m ? tileLv(m) + hitLine(m) : hid.length ? "You skipped every boss you can hit" : "No boss you can hit yet", '', ctl, m || null, split(m), skipBtn(m, L[1], key, hid)); }
     if (t.k === "mob"){ const m = BYID.get(t.mob); return tile("neutral", `data-jump="${m ? m.id : ''}"${at}`, "📌", "Your monster", m ? vname(m) : '—', m ? tileLv(m) + hitLine(m) : "This monster is gone. Use Change to pick another one.", '', ctl, m || null, split(m)); }
-    if (t.k === "dmg") return plain(t, at, "💥", "#f59e0b", "Damage per hit", "", `With ${esc(sk.name)} Lv ${RR.at.lv}${RR.at.hits > 1 ? `, ${RR.at.hits} hits per attack` : ''}, before the monster's defense and without crits.`, `<div class="xrows">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k, l]) => `<div><span>${l}</span>${dmgNum(k)}</div>`).join("")}</div>`);
+    if (t.k === "dmg") return dmgTile(t, at);
     if (t.k === "lvl"){ const u = lvlUp(), done = u ? Math.min(100, u.pc) : 0;
       return plain(t, at + (u && u.m ? ` data-jump="${u.m.id}"` : ''), "⏳", "#10b981", "Time to level up", u ? (u.min != null ? `~${dur(u.min)}` : `${fmt(u.need)} EXP`) : S.level >= 200 ? "Max level" : '—', u ? `<b>${fmt(u.need)}</b> EXP to level ${S.level + 1}${u.xr ? `, at <b>${fmt(u.xr.exp)}</b> EXP / hr on ${esc(u.mp.map)}` : ""}.` : S.level >= 200 ? "" : S.expOf === S.level ? "You only just started this level. Scan again once your EXP is at 1% or more." : "Scan your stat window again to see this: it needs your EXP and EXP %.", u ? `<div class="xbar" role="img" aria-label="${done}% of this level done"><i style="width:${done}%"></i><span>${done}%</span></div>` : S.level >= 200 ? '' : lvScanBox()); }
     if (t.k === "prog"){ const p = progress(), d = p ? p.rows[0][2] - p.rows[0][1] : 0;
@@ -2954,7 +2988,7 @@ function renderSummary(){
   const TT = tilesOn(), freeT = TILE_MAX - TT.length, addTile = (side, x) => freeT ? `<button type="button" class="panel tile tadd${x ? " txtra" : ""}" data-tileadd="${side}"><span class="tplus" aria-hidden="true">+</span><b>Add your own tile</b><small>Room for ${freeT} more</small></button>` : '';
   const safe = t => { try { return xTile(t); } catch(e){ console.error(e); return plain(t, ` data-xt="${t.id}"`, "❔", "#8c9bb8", "This tile didn't load", "—", "Use Change to pick something else."); } };
   setTiles($("summary"), (tileOpen() === 1 ? addTile("l") : "") + TT.map(x => typeof x === "string" ? STD[x]() : safe(x)).join("") + Array.from({length:tileOpen()}, (_, i) => addTile("r", i)).join(""));
-  if (!DRAG) { deckFit(); deckApply(); }
+  if (!DRAG) { deckFit(); deckApply(); } tileResetBtn();
   const top = pool.slice(0, 5);
   const wkOf = m => ["fire","ice","lightning","holy","poison"].filter(k => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1));
   // the columns of the list, always in this order (the picked Priority only sorts and lights up its column; Level stands under the name). The names stand in a header row above the monsters (phones: under the number)
@@ -5659,6 +5693,13 @@ html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;paddin
 .xrows{display:grid;gap:5px;margin-top:auto;padding-top:8px}.xrows > div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;padding:3px 10px;border-radius:9px;background:rgba(0,0,0,.24);font-size:13px}.xrows .dn{margin:0;font-size:20px}.xrows .dn.high .crit{left:-22px}.xrows i.up{color:var(--good);font-style:normal}.xrows i.down{color:var(--bad);font-style:normal}
 .xbar{position:relative;margin-top:auto;height:24px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.xbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#a3e635,#4d9a12)}.xbar span{position:relative;display:grid;place-items:center;height:100%;font:800 12.5px/1 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 body.day .xrows > div{background:rgba(255,255,255,.38)}
+.tlreset{margin-left:auto}.tlreset:disabled{opacity:.45;cursor:default}
+/* the Damage per hit tile: the monster, the three numbers, the switches */
+.xrows.dctl{grid-template-columns:minmax(0,1fr)}.xrows.dctl > .dmobr,.xrows.dctl > .dsw{padding:0;background:none;gap:6px;min-height:0}.xrows.dctl > .dsw{flex-wrap:wrap;justify-content:flex-start}.dsw .kmode button{padding:5px 10px}
+.dmob{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:3px 10px;border:2px dashed rgba(255,255,255,.42);border-radius:9px;background:rgba(0,0,0,.2);color:inherit;font:inherit;font-size:13px;cursor:pointer;transition:background .15s,border-color .15s}.dmob:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.dmob.on{justify-content:flex-start;border:1px solid rgba(255,255,255,.3)}.dmob b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dmob small{flex:none;opacity:.85}.dmob .mppic{flex:none;width:30px;height:30px}.dmob .mobpic{width:30px;height:30px;min-height:0}.dmob .mobpic img{max-width:30px;max-height:30px}
+.dmobx{flex:none;width:32px;height:32px;border:0;border-radius:9px;background:rgba(0,0,0,.3);color:inherit;font:700 13px/1 system-ui;cursor:pointer}.dmobx:hover{background:var(--bad);color:#fff}
+body.day .dmob{background:rgba(255,255,255,.38);border-color:rgba(0,0,0,.4)}
 /* the scan box on the Time to level up tile */
 #summary .tile:has(.lvscan) .s{margin-bottom:8px}
 .gearbox.split.lvscan{display:grid;grid-template-columns:1fr 1fr;margin-top:auto;padding:0;gap:0;border:2px dashed rgba(255,255,255,.42);border-radius:12px;background:rgba(0,0,0,.2);overflow:hidden;cursor:default}
