@@ -1712,9 +1712,10 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <body>
 <button type="button" class="skiplink" id="skipLink">Skip to content</button>
 <header>
-  <div class="logo" title="MS Classic Damage Check"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></div>
-  <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span><small class="onl" id="onlineNow" hidden><span class="onlp" hidden title="People on damagecheck.it right now"><i></i><em></em> online</span><span class="scn" hidden><em class="odo" aria-hidden="true"></em> scans</span></small></h1>
-  <nav class="nav" aria-label="Pages"><a href="#calc" id="navCalc" data-tip="<b>🎯 Monsters</b><br>Your character, quick answers and every monster with your hit rate, hits to kill and EXP.">🎯 Monsters</a><a href="#gear" id="navGear" data-tip="<b>🛡 Gear &amp; Upgrades</b><br>Your equipment, your build, and which upgrades add the most damage (with prices).">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="#history" id="navHist" data-tip="<b>📜 Character history</b><br>Every scan you made, per character. Switch between your characters here.">📜 <span class="nvl">Character h</span><span class="nvs">H</span>istory</a><a href="#tools" id="navTools" data-tip="<b>🧰 Tools</b><br>Other free fan-made tools for MapleStory Classic World.">🧰 Tools</a></nav>
+  <div class="brand"><div class="logo" title="MS Classic Damage Check"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></div>
+  <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span><small class="onl" id="onlineNow" hidden><span class="onlp" hidden title="People on damagecheck.it right now"><i></i><em></em> online</span><span class="scn" hidden><em class="odo" aria-hidden="true"></em> scans</span></small></h1></div>
+  <button type="button" class="sbchar" id="sbChar" title="Your character: everything is calculated from it"><span class="sbava" id="sbAva">🍁</span><span class="sbwho"><b id="sbName">No character yet</b><small id="sbSub">Import your stats to start</small><small class="sbacc" id="sbAcc"></small></span></button>
+  <nav class="nav" aria-label="Pages"><a href="#calc" id="navCalc" data-tip="<b>🎯 Monsters</b><br>Your character, quick answers and every monster with your hit rate, hits to kill and EXP."><span class="nvi" aria-hidden="true">🎯</span> Monsters<small class="nvd">Where to train</small></a><a href="#gear" id="navGear" data-tip="<b>🛡 Gear &amp; Upgrades</b><br>Your equipment, your build, and which upgrades add the most damage (with prices)."><span class="nvi" aria-hidden="true">🛡</span> Gear<span class="nvl"> &amp; Upgrades</span><small class="nvd">What to upgrade</small></a><a href="#history" id="navHist" data-tip="<b>📜 Character history</b><br>Every scan you made, per character. Switch between your characters here."><span class="nvi" aria-hidden="true">📜</span> <span class="nvl">Character h</span><span class="nvs">H</span>istory<small class="nvd">Your saved scans</small></a><a href="#tools" id="navTools" data-tip="<b>🧰 Tools</b><br>Other free fan-made tools for MapleStory Classic World."><span class="nvi" aria-hidden="true">🧰</span> Tools<small class="nvd">More free tools</small></a><a href="#help" class="mhelp" id="navHelp" role="button"><span class="nvi" aria-hidden="true">❓</span> Help<small class="nvd">How it all works</small></a></nav>
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
     <div class="worldsel" id="worldSel" title="World select"></div>
@@ -2246,7 +2247,7 @@ const ttScroll = (y1, T) => { const y0 = scrollY; y1 = Math.max(0, Math.min(y1, 
 document.addEventListener("click", ev => {
   // Close under the list / Hide list: fold it back up behind the tiles and scroll so "At a glance" sits right under the top menu bar
   const closeList = () => { const t = $("topTrain"); if (!t || t.classList.contains("ttout")) return; const k = S.topList;
-    const hd = document.querySelector("body > header"), hp = hd && getComputedStyle(hd).position, off = hd && (hp === "sticky" || hp === "fixed") ? hd.getBoundingClientRect().height : 0, gh = document.querySelector('.sechead[data-c="glance"]');
+    const off = hdrOff(), gh = document.querySelector('.sechead[data-c="glance"]');
     const y1 = gh ? gh.getBoundingClientRect().top + scrollY - off - 8 : scrollY;
     t.classList.remove("ttin"); t.classList.add("ttout"); ttScroll(y1, 450);
     setTimeout(() => { t.classList.remove("ttout"); if (S.topList === k){ S.topList = null; S.topCollapsed = true; renderAll(); }
@@ -3081,7 +3082,7 @@ document.addEventListener("click", ev => {
   else if (t.dataset.pin){ ev.stopPropagation(); if (S.pinned[t.dataset.pin]) delete S.pinned[t.dataset.pin]; else S.pinned[t.dataset.pin] = true; }
   else if (t.dataset.quick){ if (t.dataset.quick === "100") S.status = S.status === "100" ? "all" : "100"; else S.elFilter = S.elFilter === t.dataset.quick ? "all" : t.dataset.quick;
     // go to the top of the monster list to see the result (below the sticky header)
-    setTimeout(() => { const L = document.querySelector("#pageCalc .panel.list") || $("tbody"); if (!L) return; const h = document.querySelector("body > header"), off = (h ? h.getBoundingClientRect().bottom : 0) + 10;
+    setTimeout(() => { const L = document.querySelector("#pageCalc .panel.list") || $("tbody"); if (!L) return; const off = hdrOff() + 10;
       window.scrollTo({top: L.getBoundingClientRect().top + window.scrollY - off, behavior: "smooth"}); }, 60); }
   else if (t.dataset.jump !== undefined){ if (!t.dataset.jump) return; S.selectedId = t.dataset.jump; renderAll(); setDrawer(true); return; }   // At a glance / top 5: open the monster page right away, no scrolling
   else if (t.dataset.sort){ const [k, d] = S.sort.split(":"); const defDir = {hit:-1}[t.dataset.sort] || 1; S.sort = t.dataset.sort + ":" + (k === t.dataset.sort ? -d : defDir); }
@@ -3208,12 +3209,16 @@ $("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) 
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
 
+/* the page layout: on wide screens the header is a side bar on the left (it covers nothing above the content), else a bar on top */
+var SBAR = matchMedia("(min-width:1100px)");
+function hdrOff(){ if (SBAR.matches) return 0; const h = document.querySelector("body > header"); return h ? Math.max(0, h.getBoundingClientRect().bottom) : 0; }
+window.hdrOff = hdrOff;
 /* ---------- site tour: 6 steps on the dimmed page; first visit only (or switched on again in Settings) ---------- */
 const TOUR = [
   {page:"calc", sel:"#charbar", t:"Character", x:"Everything on the site is calculated from this character.<ul><li>Level, job, accuracy and skill — pick another skill to compare</li><li><b>More stats &amp; buffs</b> (on a phone: <b>Edit character &amp; buffs</b>): potions, buffs and <b>Update stat window</b></li><li><b>💾 Save</b> appears when something changed, so it lands in your history</li></ul>"},
   {page:"calc", sel:"#summary", t:"At a glance", x:"Quick answers for your character:<ul><li>How many monsters you hit 100%</li><li>Your next accuracy goal</li><li>The best EXP — <b>See top 5</b> for the list</li><li>The best monster weak to your element, or without an element: the highest one you can still hit</li></ul>"},
   {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Every MSCW monster with your hit rate and hits to kill.<ul><li>Search, or <b>⚙ Filters</b> for region, element and columns</li><li>★ pins a monster to the top</li><li>Click one for details, weaknesses and where it spawns</li></ul>"},
-  {page:"calc", sel:".hbtns", t:"Scan, reset & world", x:"<ul><li><b>➕ Add new character</b>: scan another character to add it to your saved characters — the current one is saved first. Scan the same one again and it is only updated</li><li><b>↺ Reset data</b>: clear this character or everything. Your history stays unless you clear all</li><li><b>Windia / Zenith</b>: the world you play on. It sets the item and scroll prices on the <b>Gear &amp; Upgrades</b> page</li></ul>"},
+  {page:"calc", sel:() => SBAR.matches ? "body > header" : ".hbtns", t:"Scan, reset & world", x:"<ul><li><b>➕ Add new character</b>: scan another character to add it to your saved characters — the current one is saved first. Scan the same one again and it is only updated</li><li><b>↺ Reset data</b>: clear this character or everything. Your history stays unless you clear all</li><li><b>Windia / Zenith</b>: the world you play on. It sets the item and scroll prices on the <b>Gear &amp; Upgrades</b> page</li></ul>"},
   {page:"gear", sel:"#colScrHead", t:"Gear & Upgrades", x:"This page is about your equipment.<ul><li>Pick your <b>build</b> — the advice follows it</li><li><b>Most useful upgrades</b>: what adds the most damage, with item + scroll prices</li><li><b>Best possible set</b> for your level, folded away until you open it</li></ul>"},
   {page:"hist", sel:"#histBody", t:"Character history", x:"Every scan and random character gets a row.<ul><li><b>💾 Save current character</b> adds a new row</li><li><b>Per character</b> (slots) or <b>One list</b></li><li><b>⇄ Use this</b> switches every page to that character</li></ul>"},
   {page:"tools", sel:"#navTools", t:"Tools", x:"This page lists other free fan-made tools for MapleStory Classic World, like an EXP tracker. They open in a new tab."},
@@ -3224,14 +3229,14 @@ function tourShow(i){
   if ($("impModal").classList.contains("open")) return;   // never during the import window
   tourAt = i; const st = TOUR[i], want = {calc:"#calc", gear:"#gear", hist:"#history", tools:"#tools"}[st.page || "calc"];
   if ((location.hash || "#calc") !== want){ location.hash = want; setTimeout(() => tourAt === i && tourShow(i), 180); return; }   // switch page first, then point at it
-  const el0 = document.querySelector(st.sel); if (!el0){ tourEnd(true); return; }
+  const el0 = document.querySelector(typeof st.sel === "function" ? st.sel() : st.sel); if (!el0){ tourEnd(true); return; }
   // point at the part together with its section title above it (YOUR CHARACTER, AT A GLANCE, MONSTERS), so you see what it is
   let head = null; { let x = el0; for (let k = 0; k < 3 && x && !head; k++){ const p = x.previousElementSibling; if (p && p.classList.contains("sechead")) head = p; x = x.parentElement; } }
   const el = {offsetHeight: el0.offsetHeight + (head ? head.offsetHeight + 12 : 0), scrollIntoView: o => (head || el0).scrollIntoView(o),
     getBoundingClientRect: () => { const a = el0.getBoundingClientRect(); if (!head) return a; const b = head.getBoundingClientRect(); const top = Math.min(a.top, b.top), left = Math.min(a.left, b.left), right = Math.max(a.right, b.right), bottom = Math.max(a.bottom, b.bottom); return {top, left, right, bottom, width: right - left, height: bottom - top}; }};
   $("tour").classList.add("on"); $("welcome").classList.remove("on"); document.documentElement.classList.add("touring");
   const big = el.offsetHeight > window.innerHeight * 0.6;
-  if (big){ const hh = (document.querySelector("header") || {offsetHeight:70}).offsetHeight; window.scrollTo({top: el.getBoundingClientRect().top + window.scrollY - hh - 50}); }
+  if (big){ const hh = hdrOff(); window.scrollTo({top: el.getBoundingClientRect().top + window.scrollY - hh - 50}); }
   else el.scrollIntoView({block:"center"});
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const r = el.getBoundingClientRect(), pad = 8, top = Math.max(4, r.top - pad), h = Math.min(window.innerHeight - 8 - top, r.height + pad*2);
@@ -3281,7 +3286,14 @@ $("welcomeTry").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.re
 $("welcomeTour").onclick = () => helpTour();
 function helpTour(){ WELCOME_PEEK = true; $("welcome").classList.remove("on"); $("helpModal").classList.remove("open"); $("tourSkip").checked = false; setTimeout(() => tourShow(0), 60); }
 function helpOpen(){ if (tourAt >= 0) return; $("helpModal").classList.add("open"); setTimeout(() => { const b = $("helpModal").querySelector("[data-close]"); b && b.focus(); }, 30); }
-$("btnHelp").onclick = helpOpen; $("footHelp").onclick = helpOpen;
+$("sbChar").onclick = () => { if (!S.charImported && !S.charTemplate){ WELCOME_PEEK = true; FROM_WELCOME = true; $("btnNewScan").click(); return; }
+  if (location.hash && location.hash !== "#calc") location.hash = "#calc";
+  setTimeout(() => { const c = $("charbar"); if (c) window.scrollTo({top: Math.max(0, c.getBoundingClientRect().top + scrollY - hdrOff() - 60), behavior: "smooth"}); }, 60); };
+// the side bar already says what each page is: no hover tips there
+{ const navTips = () => document.querySelectorAll("header .nav a").forEach(a => { if (a.dataset.tip) a.dataset.tip0 = a.dataset.tip; if (SBAR.matches) delete a.dataset.tip; else if (a.dataset.tip0) a.dataset.tip = a.dataset.tip0; });
+  navTips(); SBAR.addEventListener && SBAR.addEventListener("change", navTips); }
+$("btnHelp").onclick = helpOpen;
+$("navHelp").onclick = ev => { ev.preventDefault(); helpOpen(); }; $("footHelp").onclick = helpOpen;
 $("helpModal").addEventListener("click", ev => { const b = ev.target.closest("[data-help]"); if (!b) return; const h = b.dataset.help;
   if (h === "tour") return helpTour();
   $("helpModal").classList.remove("open");
@@ -3305,10 +3317,10 @@ $("skipLink").onclick = () => { const m = document.querySelector("main.page.on")
   let busy = false;
   const fit = () => { if (busy || !H) return; busy = true;
     H.classList.remove(...LV);
-    if (getComputedStyle(H).flexWrap === "nowrap") for (const c of LV){ if (H.scrollWidth <= H.clientWidth + 1) break; H.classList.add(c); }
+    if (!SBAR.matches && getComputedStyle(H).flexWrap === "nowrap") for (const c of LV){ if (H.scrollWidth <= H.clientWidth + 1) break; H.classList.add(c); }
     busy = false; };
   let raf = 0; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
-  addEventListener("resize", later); addEventListener("load", later);
+  addEventListener("resize", later); addEventListener("load", later); SBAR.addEventListener && SBAR.addEventListener("change", later);
   new MutationObserver(later).observe(H, {subtree: true, childList: true, characterData: true});
   later(); setTimeout(later, 600); setTimeout(later, 2500); }
 $("welcomeGo").onclick = () => { FROM_WELCOME = true; $("btnNewScan").click(); };
@@ -4115,6 +4127,18 @@ function renderCharHead(){
   const L = S.charLook, want = S.charPic ? `<img src="${S.charPic}" alt="" title="From your CHARACTER INFO window">` : L && L.img ? `<img src="${esc(L.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : (JOB_EMO[j.cls] || "🍁");
   const rf = S.charName && /^[A-Za-z0-9]{3,12}$/.test(S.charName) ? `<button type="button" class="avarefresh" data-avarefresh="1" title="Get a fresh picture of ${esc(S.charName)} from ClassicRank" aria-label="Refresh picture">↻</button>` : "";
   if (a.dataset.v !== want + rf){ a.dataset.v = want + rf; a.innerHTML = want + rf; }
+  sbCharRender(want, j);
+}
+/* the character card in the side bar (PC) / top bar: who you are, on every page; a click goes to the character */
+function sbCharRender(pic, j){
+  const box = $("sbChar"); if (!box) return;
+  const has = S.charImported || S.charTemplate;
+  box.classList.toggle("none", !has);
+  const av = has ? pic : "🍁"; if ($("sbAva").dataset.v !== av){ $("sbAva").dataset.v = av; $("sbAva").innerHTML = av; }
+  $("sbName").textContent = has ? (S.charName || (S.charTemplate && !S.charImported ? "Example character" : "Your character")) : "No character yet";
+  $("sbSub").textContent = has ? `Lv ${S.level} · ${j.label}` : "Import your stats to start";
+  let acc = ""; try { acc = has ? `ACC ${totalAcc()}` : ""; } catch(e){}
+  $("sbAcc").textContent = acc; $("sbAcc").hidden = !acc;
 }
 function gearReminder(){
   if (!S.charImported) return null;
@@ -5115,6 +5139,98 @@ html body header.hc5{flex-wrap:wrap;row-gap:8px}html body header.hc5 .nav{order:
 .skiplink:focus{top:12px}
 html body :is(a,button,select,summary,[role=button],[role=option],[tabindex]):focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px!important}
 main.page:focus{outline:none}
+
+/* ===================== REMODEL: app layout =====================
+   PC (wide): a side bar on the left with the brand, your character, the main action, the pages (with what each is for),
+   and at the bottom the world + small tool buttons. The content gets the full height of the screen.
+   Phones: the pages move to a tab bar at the bottom (thumb reach), the top bar keeps brand + actions. */
+.sbchar,header .nav .nvd{display:none}
+header .brand{display:flex;align-items:center;gap:10px;min-width:0}
+.sbchar{align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:12px;border:1px solid var(--line2);background:color-mix(in srgb,var(--panel) 85%,transparent);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.sbchar:hover{border-color:var(--accent)}
+.sbava{flex:none;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;overflow:hidden;background:rgba(0,0,0,.25);border:1px solid var(--line);font-size:22px}
+.sbava img{width:100%;height:100%;object-fit:cover;object-position:top;image-rendering:pixelated}
+.sbava .avarefresh{display:none}
+.sbwho{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.sbwho b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbwho small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbwho .sbacc{color:var(--accent2);font-weight:700}
+.sbchar.none{border-style:dashed}.sbchar.none .sbava{filter:grayscale(.4);opacity:.8}
+
+@media (min-width:1100px){
+  :root{--sbw:248px}
+  html body{padding-left:var(--sbw)}
+  html body > header{position:fixed!important;left:0;top:0;bottom:0;width:var(--sbw);z-index:35!important;display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto auto auto auto auto 1fr auto auto;align-items:center;gap:10px 6px!important;
+    padding:16px 14px 14px!important;border-bottom:0!important;border-right:1px solid var(--line2)!important;overflow-y:auto;overflow-x:hidden;flex-wrap:nowrap!important;
+    box-shadow:2px 0 18px rgba(0,0,0,.25)!important;scrollbar-width:thin}
+  html body > header > *{grid-column:1/-1}
+  html body > header .brand{grid-row:1;display:flex;align-items:center;gap:10px;padding:2px 4px 6px;min-width:0}
+  html body > header .brand .title{min-width:0}
+  html body > header .brand .title > span{display:block!important;white-space:normal}
+  html body > header .brand .title b.pxbrand{font-size:12px!important}
+  html body > header .brand .logo{flex:none;width:32px}
+  html body > header .sbchar{grid-row:2;display:flex}
+  html body > header .hbtns{display:contents!important}
+  html body > header .btn.newscan{grid-row:3;grid-column:1/-1!important;justify-content:center;padding:10px 12px!important;font-size:14px}
+  html body > header .btn.newscan .nsw{display:inline!important}
+  html body > header .nav{grid-row:4;display:flex;flex-direction:column;align-self:start;margin:4px 0 0!important;padding:0!important;gap:3px;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+  html body > header .nav::before{content:"Pages";font:800 10.5px/1 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:6px 12px 6px}
+  html body > header .nav a{display:block!important;padding:9px 12px!important;border-radius:10px;font-size:14px!important;letter-spacing:0!important;color:var(--text)!important;opacity:.82;flex:none!important;text-align:left!important;white-space:nowrap;border:1px solid transparent;background:none!important;box-shadow:none!important;transition:background .15s,opacity .15s}
+  html body > header .nav a:hover{opacity:1;background:color-mix(in srgb,var(--panel2) 80%,transparent)!important}
+  html body > header .nav a.on{opacity:1;background:var(--panel)!important;border-color:var(--line2);box-shadow:inset 3px 0 0 var(--accent),0 2px 10px rgba(0,0,0,.2)!important}
+  html body > header .nav .nvl{display:inline!important}html body > header .nav .nvs{display:none!important}
+  html body > header .nav .nvd{display:block;font-size:11.5px;font-weight:600;color:var(--muted);padding-left:26px;margin-top:1px}
+  html body > header .nav .nvi{display:inline-block;width:22px}
+  html body > header #hdrGear{grid-row:5;display:none}
+  html body > header .worldsel{grid-row:7;grid-column:1/-1;display:flex!important;justify-content:stretch;margin:0!important}
+  html body > header .worldsel > *{flex:1}
+  html body > header #btnImport{grid-row:8;grid-column:1}
+  html body > header #btnHelp{grid-row:8;grid-column:2}
+  html body > header #btnSettings{grid-row:8;grid-column:3}
+  html body > header #btnTheme{grid-row:8;grid-column:4}
+  html body > header > .dcwrap{grid-row:8;grid-column:5;margin:0!important;justify-content:center}
+  html body > header :is(#btnImport,#btnHelp,#btnSettings,#btnTheme){height:38px;padding:0!important;display:grid;place-items:center;min-width:0}
+  html body > header :is(#btnImport,#btnHelp,#btnSettings,#btnTheme) .lbltxt{display:none!important}
+  html body > header #xlights{display:none}
+  html body > header::after{content:"";grid-row:6}
+  /* things that sat at the left edge move next to the side bar */
+  html body #kofiTab{left:calc(var(--sbw) + 18px)}
+  html body .dbgstyle{left:var(--sbw)}
+  html body .insp{top:16px}
+  html body .skiplink{left:calc(var(--sbw) + 12px)}
+  html body #tour .tspot{max-height:calc(100vh - 8px)}
+}
+/* side bar + a not so wide screen: the At a glance tiles in 2 × 2 so their text keeps room */
+@media (min-width:1100px) and (max-width:1379px){html body .summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}html body .cb-groups{grid-template-columns:1fr}}
+@media (min-width:1100px) and (max-height:760px){
+  html body > header .nav .nvd{display:none}
+  html body > header .nav a{padding:7px 12px!important}
+  html body > header{gap:7px 6px!important;padding-top:12px!important}
+}
+
+/* phones: the pages are a tab bar at the bottom */
+@media (max-width:759px){
+  html body > header .nav{position:fixed!important;left:0;right:0;bottom:0;z-index:60;margin:0!important;border-radius:0!important;border:0!important;border-top:1px solid var(--line2)!important;
+    padding:4px 4px calc(4px + env(safe-area-inset-bottom))!important;display:grid!important;grid-template-columns:repeat(5,1fr);gap:2px;background:color-mix(in srgb,var(--bg) 96%,transparent)!important;box-shadow:0 -4px 18px rgba(0,0,0,.35)!important;order:9}
+  html body > header .nav a{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:6px 2px!important;font-size:0!important;border-radius:10px;min-height:46px;color:var(--muted)!important;background:none!important;box-shadow:none!important}
+  html body > header .nav a .nvi{font-size:20px;line-height:1.1}
+  html body > header .nav a.on{color:var(--text)!important;background:color-mix(in srgb,var(--accent) 16%,transparent)!important}
+  html body > header .nav a .nvd{display:none}
+  html body > header .nav a::after{font:700 10.5px/1.1 system-ui,sans-serif;letter-spacing:0}
+  html body > header .nav #navCalc::after{content:"Monsters"}html body > header .nav #navGear::after{content:"Gear"}
+  html body > header .nav #navHist::after{content:"History"}html body > header .nav #navTools::after{content:"Tools"}
+  html body > header .nav .mhelp{display:flex!important}
+  html body > header .nav .mhelp::after{content:"Help"}
+  html body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+  html body > .sitefoot{bottom:calc(58px + env(safe-area-inset-bottom))!important}
+  html body #kofiTab{bottom:calc(58px + env(safe-area-inset-bottom))}
+  html body .dbgstyle{bottom:calc(130px + env(safe-area-inset-bottom))!important}
+  html body > header #btnHelp{display:none}
+  html body > .sitefoot{position:static!important}
+}
+header .nav .mhelp{display:none}
+body:has(.modal.open) .dbgstyle,body:has(.welcome.on) .dbgstyle,html.touring .dbgstyle{visibility:hidden}
 </style>
 </body>
 </html>
