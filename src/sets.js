@@ -52,8 +52,9 @@ function evalLoadout(load, model, mob, base){
 const perHitPct = (e, base) => base.avgHit > 0 ? e.v.avgHit / base.avgHit - 1 : 0;
 
 /* best wearable item per slot (current item counts as a candidate) */
-function computeSets(){
-  const mob = BYID.get(S.selectedId) || EVAL[0];
+/* opt: another target (mob) and which new items count (ok) */
+function computeSets(opt){
+  const mob = opt && opt.mob || BYID.get(S.selectedId) || EVAL[0];
   const model = gearModel(), base = valueWith({}, model, mob), cls = S.char.cls;
   const single = (slot, nw) => evalLoadout({[slot]: nw}, model, mob, base).pct;
   const grade = S.scrollGrade;   // global default (per-slot choice via gradeOf)
@@ -78,7 +79,7 @@ function computeSets(){
     for (const it of ITEMS){
       if (!subs.includes(it.sub) || !usable(it, cls)) continue;
       if (slot === "weapon" && !weaponOK(it.sub)) continue;
-      if (!wearCheck(it, cur).ok) continue;
+      if (!wearCheck(it, cur).ok || opt && opt.ok && !opt.ok(it)) continue;
       const pv = potential(slot, it.st, it.sub, it.slots);
       // best fresh item (all slots free) for your level, regardless of what you wear now;
       // equal damage (e.g. shields, ACC-only hats): the higher-level / sturdier item wins

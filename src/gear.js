@@ -133,9 +133,10 @@ function valueWith(d, model, mob){
 const diff = (a, b) => { const o = {}; GSTATS.forEach(([k]) => { const v = (a[k] || 0) - (b[k] || 0); if (v) o[k] = v; }); return o; };
 
 /* can the character wear this item? (stats checked without the item it would replace) */
+let WEAR_PLUS = null;   // extra stats for a look ahead (New gear soon tile)
 function wearCheck(it, cur){
   const c = typeof wearChar === "function" ? wearChar() : S.char, miss = [];
-  it.req.forEach((r, i) => { if (!r) return; const k = REQ_KEYS[i]; const have = (c[k] || 0) - ((cur && cur.st[k]) || 0); if (have < r) miss.push({k, lbl:REQ_LBL[i], need:r, have, short:r - have}); });
+  it.req.forEach((r, i) => { if (!r) return; const k = REQ_KEYS[i]; const have = (c[k] || 0) + ((WEAR_PLUS && WEAR_PLUS[k]) || 0) - ((cur && cur.st[k]) || 0); if (have < r) miss.push({k, lbl:REQ_LBL[i], need:r, have, short:r - have}); });
   const lvShort = Math.max(0, it.lv - S.level);
   return {ok: !miss.length && !lvShort, lvShort, miss, statShort: miss.reduce((s,m) => s + m.short, 0)};
 }

@@ -1,0 +1,126 @@
+/* ================= AT A GLANCE: TILES ABOUT YOUR GEAR, BUILD AND JOB =================
+   Each tile is an own tile {id, k, …options}. They always look at your real character, also while the page previews
+   the suggested set (REALC, set in renderAll). Everything is measured on a plain target at your level: no defense, no element, always hit. */
+let REALC = null;
+const GTILE = {
+  perf:["🏆", "#c2740a", "Perfect build"], upg:["⬆", "#2563eb", "Best next upgrade"], slots:["📜", "#0f8f80", "Open scroll slots"], next:["🎁", "#7c3aed", "New gear soon"],
+  stat:["⚖", "#be2a78", "What raises your damage"], build:["🧭", "#0b87a8", "Build check"], job:["🎓", "#4f46e5", "About your job"]};
+const GTILE_KINDS = [["Your gear and build", [
+  ["perf", "🏆", "Perfect build", "How close your gear is to the best you can wear at your level.", {k:"perf"}],
+  ["upg", "⬆", "Best next upgrade", "The change that adds the most damage, or the most for your mesos.", {k:"upg"}],
+  ["slots", "📜", "Open scroll slots", "The slots you still have open and what to scroll on them.", {k:"slots"}],
+  ["next", "🎁", "New gear soon", "Better gear you can wear within 10 levels.", {k:"next"}],
+  ["build", "🧭", "Build check", "What to look at in your build: stats, accuracy, gear and skill.", {k:"build"}]]],
+ ["Your job", [
+  ["job", "🎓", "About your job", "Short tips for your job, worked out from your own character.", {k:"job"}],
+  ["stat", "⚖", "What raises your damage", "What 5 points of each stat are worth to you.", {k:"stat"}]]]];
+
+const G_ASK = `Scan your gear first. Then this tile knows what you wear.`;
+const gReal = fn => { const R = REALC; if (!R) return fn(); const o = [S.char, S.baseAcc, RR]; S.char = R.char; S.baseAcc = R.acc; try { RR = rawRange(); return fn(); } finally { [S.char, S.baseAcc, RR] = o; } };
+const gTarget = () => Object.assign({}, EVAL[0], {name:"", level:S.level, avoid:0, pdef:0, mdef:0, hp:1e12, accMin:0, el:{}});
+const gOpen = () => SET_SLOTS.reduce((n, s) => { const g = S.gear[s]; return n + (g && g.slots > 0 && SCROLLS.some(x => x.target === SCROLL_TARGET[g.sub]) ? g.slots : 0); }, 0);   // open slots that have a scroll with attack, stats or ACC
+const gHasGear = () => SET_SLOTS.some(s => S.gear[s]);
+/* the Gear page's own choices (scroll %, goal) don't count here: the tile has its own */
+function gWith(set, fn){ const old = {}; Object.keys(set).forEach(k => { old[k] = S[k]; S[k] = set[k]; }); try { return fn(); } finally { Object.keys(old).forEach(k => { if (old[k] === undefined) delete S[k]; else S[k] = old[k]; }); } }
+const gScroll = g => ({slotGrade:{}, scrollGrade:g, usefulGoal:"damage", usefulNew:true, usefulScroll:g > 0, usefulRowGrade:Object.fromEntries(SET_SLOTS.map(s => [s, g]))});
+/* the sums are heavy: kept until your character, gear or the options change */
+const GMEMO = new Map();
+function gMemo(k, fn){
+  const key = JSON.stringify([k, S.level, S.char, S.baseAcc, S.gear, S.builds, S.gender, S[ammoKey()], S.skill, S.skillLv, S.pots, S.dmgBuffs, S.mode, S.darkness, cozyWorld(), !!PRICES.d]);
+  if (!GMEMO.has(key)){ if (GMEMO.size > 60) GMEMO.clear(); GMEMO.set(key, fn()); }
+  return GMEMO.get(key);
+}
+const gPc = v => `+${(v * 100).toFixed(v >= 0.0995 ? 0 : 1)}%`;
+/* one slot of a set on its own against what you wear (an overall takes your top and bottom off, and the other way round) */
+function gOne(R, slot, nw){ const l = {[slot]:nw};
+  if (slot === "overall"){ if (S.gear.top) l.top = null; if (S.gear.bottom) l.bottom = null; } else if ((slot === "top" || slot === "bottom") && S.gear.overall) l.overall = null;
+  return perHitPct(evalLoadout(l, R.model, R.mob, R.base), R.base); }
+/* what you do now as a part of what you would do in the best gear you can wear at this level */
+const gPerfect = (g, max) => gMemo(["perf", g, max], () => gWith(gScroll(g), () => {
+  const R = computeSets({mob:gTarget(), ok:max ? it => { const p = priceOf(it.name); return !!p && p[0] <= max; } : null}), now = R.base.avgHit, best = R.withScrolls.v.avgHit;
+  const rows = SLOTS.map(([slot, label]) => { const p = R.pick[slot], l = R.loadScrolled[slot]; if (!p || !l) return null; const sr = R.scrollRows[slot];
+    return {label, p, sc:sr && sr.bestSc && sr.free > 0 ? sr : null, g:gOne(R, slot, l)}; }).filter(x => x && x.g > 0.001).sort((a, b) => b.g - a.g);
+  if (R.load.stars) rows.push({label:ammoKind() === "stars" ? "Stars" : "Arrows", p:{name:R.load.stars.name}, g:perHitPct(evalLoadout({stars:R.load.stars}, R.model, R.mob, R.base), R.base)});
+  return {pc:best > 0 ? Math.min(1, now / best) : 1, rows:rows.sort((a, b) => b.g - a.g)}; }));
+const gUpgrades = g => gMemo(["upg", g], () => gWith(gScroll(g), () => { const L = usefulList(computeSets({mob:gTarget()})); L.forEach(x => { x.cost = PRICES.d ? upgradeCost(x).total : null; }); return L; }));
+const gSoon = () => gMemo("next", () => { const lv = S.level, G = BUILDS[buildGroup()] || null;
+  return gWith(gScroll(0), () => { const mob = gTarget(); WEAR_PLUS = G ? {[G.main]:40} : null;   // ten levels = 50 AP: about 10 for the stat your gear asks for, the rest in your main stat
+    try { S.level = lv + 10; const R = computeSets({mob});
+      return SLOTS.map(([slot, label]) => { const p = R.pick[slot]; if (!p || !p.it || p.it.lv <= lv || R.load[slot] == null) return null; return {label, name:p.name, lv:p.it.lv, g:gOne(R, slot, {st:p.st, sub:p.sub})}; }).filter(x => x && x.g > 0.001).sort((a, b) => b.g - a.g);
+    } finally { WEAR_PLUS = null; S.level = lv; } }); });
+/* average hit, crits counted, not rounded: small steps stay visible */
+function gAvg(d, model){ const r = rangeWith(d, model), c = S.char, cr = Math.max(0, Math.min(100, c.critRate + potSum("critRate") + (d.critRate || 0))) / 100, cd = Math.max(0, (c.critDmg + potSum("critDamage") + (d.critDamage || 0)) / 100 - 1); return (r.min + r.max) / 2 * (1 + cr * cd); }
+const gStats = () => gMemo("stat", () => { const model = gearModel(), b = gAvg({}, model), magic = RR.sk.type === "magic", up = k => k.toUpperCase(), ks = magic ? ["int"] : [model.wm.P, ...model.wm.Q], main = ks[0], atk = magic ? "matk" : "watk", A = magic ? "M.ATK" : "W.ATK";
+  const v = d => b > 0 ? gAvg(d, model) / b - 1 : 0, rows = [[`+5 ${A}`, v({[atk]:5})], ...ks.map(k => [`+5 ${up(k)}`, v({[k]:5})]), ["+5% crit rate", v({critRate:5})], ["+5% crit damage", v({critDamage:5})]];
+  const m1 = v({[main]:20}), a1 = v({[atk]:20});
+  return {A, main:up(main), rate:m1 > 0 ? a1 / m1 : 0, rows:rows.sort((x, y) => y[1] - x[1]).slice(0, 5)}; });
+
+/* ---------- build check: only things worth a look, the most important first ---------- */
+const gChecks = () => gMemo("build", () => { const L = [], add = (t, x, bad) => L.push({t, x, bad:bad !== false}), G = BUILDS[buildGroup()] || null, cb = currentBuild(), sk = RR.sk;
+  if (S.skillLv < sk.max) add(`${esc(sk.name)} is Lv ${S.skillLv} of ${sk.max}`, "Every level of your attack skill adds damage.");
+  if (gHasGear()){
+    if (S.gearLv && S.level > S.gearLv) add(`Gear scanned at Lv ${S.gearLv}, you are ${S.level}`, "Scan it again if you changed something.");
+    if (G && cb && cb.gk !== "bandit" && S.charImported){ const b = baseStats(), up = G.stat.toUpperCase(), M = G.main.toUpperCase(), have = b[G.stat], need = secReq(S.level), floor = cb.gk === "assassin" ? DEX_FLOOR : 4;
+      if (cb.k === "std" && have < need) add(`${need - have} more ${up} for gear of Lv ${S.level}`, `Your build keeps ${up} at about your level − 10. You have ${have} without gear.`);
+      else if (cb.k === "std" && have > need + 10) add(`${have - need} more ${up} than your gear needs`, `Put your next points in ${M}.`);
+      else if (cb.k === "none" && have > floor + 3) add(`${have} ${up} without gear`, `Your build keeps it at ${floor}.`); }
+    const P = gPerfect(60, 0), w = P.rows.find(x => x.label === "Weapon" && x.p.it && !x.p.keep); if (w && w.g > 0.05) add(`A better weapon: ${esc(w.p.name)}`, `${gPc(w.g)} damage per hit with 60% scrolls that all work.`);
+    const none = P.rows.filter(x => { const s = SLOTS.find(y => y[1] === x.label); return s && !S.gear[s[0]] && !((s[0] === "top" || s[0] === "bottom") && S.gear.overall) && !(s[0] === "overall" && (S.gear.top || S.gear.bottom)); }).map(x => x.label.toLowerCase());
+    if (none.length) add(`Nothing on: ${none.join(", ")}`, "You can already wear something there that adds damage.");
+    const open = gOpen(); if (open) add(`${open} open scroll slot${open === 1 ? "" : "s"}`, "Free room for more damage."); }
+  if (sk.type !== "magic"){ const A = totalAcc(), near = EVAL.filter(e => !e.isPQ && !e.isBoss && !isSpecialMob(e) && Math.abs(e.level - S.level) <= 5), miss = near.filter(e => hitChance(S.level, A, e.level, e.avoid, S.mode) < 0.995);
+    if (miss.length) add(near.length === 1 ? `You sometimes miss ${esc(miss[0].name)}` : `You sometimes miss ${miss.length === near.length ? "all" : miss.length + " of the"} ${near.length} monsters around your level`, `More ACC helps there: every DEX gives ${(1.2 / CLASSES[S.char.cls].div).toFixed(2)} ACC.`); }
+  return L; });
+
+/* ---------- job tips: only what follows from the site's own skill, weapon and monster numbers ---------- */
+const gTips = () => gMemo("job", () => { const j = jobOf(), T = [], add = (t, x) => T.push([t, x]), claw = (S.gear.weapon ? S.gear.weapon.sub : defaultWeapon()) === 22, L = skillsForJob().filter(s => s.k !== "basic" && (j.cls !== "thief" || claw === ["lucky-seven", "drain", "avenger"].includes(s.k))),   // thieves: only the skills of the weapon in hand
+    cls = CLASSES[S.char.cls], G = BUILDS[buildGroup()] || null;
+  const tot = s => { const a = skillAt(s, s.max); return a.S * a.hits; }, one = L.filter(s => !s.tg).sort((a, b) => tot(b) - tot(a))[0], many = L.filter(s => s.tg > 1).sort((a, b) => tot(b) * b.tg - tot(a) * a.tg)[0], pc = s => Math.round(tot(s) * 100);
+  if (one && many){ let n = 2; while (n <= many.tg && tot(many) * n <= tot(one)) n++;
+    if (n <= many.tg) add(`${many.name} from ${n} monsters`, `${one.name} does ${pc(one)}% to one monster, ${many.name} ${pc(many)}% to each of up to ${many.tg}. From <b>${n} monsters</b> together, ${many.name} does more in total. Both at their highest level, before weaknesses.`); 
+    else add(`${one.name} for damage`, `${one.name} does ${pc(one)}% to one monster. That is more than ${many.name} does in total (${pc(many)}% to each of ${many.tg}).`); }
+  else if (one && L.some(s => s !== one && !s.tg && tot(s) === tot(one))){ const E = L.filter(s => !s.tg && tot(s) === tot(one)).map(s => s.name); add(`${E.join(" and ")} hit equally hard`, `At their highest level they do ${pc(one)}% damage in total.`); }
+  else if (one) add(`${one.name} is your main skill`, `At Lv ${one.max} it does ${pc(one)}% damage${skillAt(one, one.max).hits > 1 ? ` over ${skillAt(one, one.max).hits} hits` : ""}.`);
+  [...new Set(L.map(s => s.el).filter(Boolean))].forEach(el => { const A = EVAL.filter(e => !e.isPQ && !e.isBoss && !isSpecialMob(e)), of = v => A.filter(e => (e.el && e.el[el]) === v), W = of(1).sort((a, b) => Math.abs(a.level - S.level) - Math.abs(b.level - S.level)), I = of(-2), N = el[0].toUpperCase() + el.slice(1);
+    if (W.length) add(`${N}: ${W.length} weak monster${W.length === 1 ? "" : "s"}`, `${W.length === 1 ? "It takes" : "They take"} <b>+${Math.round((S.weakMul - 1) * 100)}%</b> damage from ${esc(L.filter(s => s.el === el).map(s => s.name).join(" and "))}. ${W.length === 1 ? "It is" : "Closest to your level:"} ${W.slice(0, 3).map(e => `<b>${esc(e.name)}</b> (Lv ${e.level})`).join(", ")}.${I.length ? ` Skip ${I.slice(0, 2).map(e => esc(e.name)).join(" and ")}: ${I.length === 1 ? "it is" : "they are"} immune.` : ""}`); });
+  if (S.char.cls !== "magician" && S.char.cls !== "beginner"){ const W = j.weapons.filter(w => w !== 9 || j.cls === "warrior").map(w => [w, WEAPON_MODEL(w)]), s1 = [...new Set(W.map(x => x[1].W))].sort((a, b) => b - a), P = W[0][1].P.toUpperCase();
+    if (s1.length > 1){ const g = v => W.filter(x => x[1].W === v).map(x => SUBTYPES[x[0]].toLowerCase()).join(" or "); add(`Your weapon changes what ${P} does`, `In your highest attack ${P} counts <b>${s1[0]}×</b> with a ${g(s1[0])}, ${s1.slice(1).map(v => `${v}× with a ${g(v)}`).join(", ")}. ${W[0][1].Q.map(x => x.toUpperCase()).join(" and ")} count${W[0][1].Q.length > 1 ? "" : "s"} 1×.`); }
+    else add(`${P} counts ${s1[0]}×`, `In your highest attack every ${P} counts ${s1[0]} times as much as a point of ${W[0][1].Q.map(x => x.toUpperCase()).join(" or ")}.`);
+    if (j.weapons.some(w => TWO_HANDED.includes(w)) && j.weapons.some(w => !TWO_HANDED.includes(w)) && j.cls === "warrior") add("One-handed leaves room for a shield", "You can't wear a shield with a two-handed weapon. Count the shield's stats when you compare the two."); }
+  if (S.char.cls === "magician") add("Magic never misses", "Spells always hit, so skip ACC on your gear. INT and M.ATK are what count for your damage.");
+  else if (cls) add(`1 DEX = ${(1.2 / cls.div).toFixed(2)} ACC`, `LUK gives ${(0.6 / cls.div).toFixed(2)} ACC per point, and every level ${(2 / cls.div).toFixed(2)}. ACC decides whether you hit monsters above your level.`);
+  add("Higher monsters take less from you", `5 levels above you: ${Math.round((1 - levelScale(S.level, S.level + 5)) * 100)}% less damage. 10 levels above you: ${Math.round((1 - levelScale(S.level, S.level + 10)) * 100)}% less.`);
+  if (G){ const cb = currentBuild(), B = cb && G.list.find(x => x.k === cb.k); if (B) add(`You play: ${B.l}`, esc(B.d)); }
+  if (!j.sub && S.char.cls !== "beginner"){ const next = Object.values(JOBS).filter(x => x.cls === j.cls && x.sub && !x.third); add("Your next job is at Lv 30", next.map(x => `<b>${esc(x.label)}</b>: ${x.weapons.filter(w => w !== 9 || j.cls !== "bowman").map(w => SUBTYPES[w].toLowerCase()).join(", ")}`).join(". ") + "."); }
+  return T; });
+
+/* ---------- the tiles themselves ---------- */
+const gSel = (t, k, lbl, L, cur) => `<label class="gsel"${k === "mx" ? ' title="Counts only new items with a known price up to this"' : ""}><span>${lbl}</span><select data-gopt="${t.id}:${k}">${L.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
+const G_SC = [[0, "None"], [100, "100%"], [60, "60%"], [10, "10%"]], G_MAX = [[0, "Any"], [10e6, "10m"], [5e6, "5m"], [1e6, "1m"], [3e5, "300k"]];
+const gGrade = t => G_SC.some(x => x[0] === t.sg) ? t.sg : 60, gMax = t => G_MAX.some(x => x[0] === t.mx) ? t.mx : 0;
+const gRow = (l, v, tip) => `<div${tip ? ` title="${esc(tip)}"` : ""}><span class="gl">${l}</span><b>${v}</b></div>`;
+const gBit = x => x.sc && x.sc.sc ? `${x.sc.n}× ${esc(x.sc.sc.stat)} ${x.sc.rate}%` : "";
+function gearTile(t, at, plain){ return gReal(() => { const [ico, col, lbl] = GTILE[t.k], go = `${at} data-tilego="#gear"`, out = (val, sub, ex, a) => plain(t, a || at, ico, col, lbl, val, sub, ex), opts = h => `<div class="gopts dctl gctl">${h}</div>`, rows = L => `<div class="xrows">${L.join("")}</div>`;
+  if (t.k === "job"){ const T = gTips(), n = T.length, i = ((t.i | 0) % n + n) % n;
+    return out("", `${esc(jobOf().label.replace(/ \(.*/, ""))} · tip ${i + 1} of ${n}`, `<div class="gtip"><b>${T[i][0]}</b><p>${T[i][1]}</p></div>${opts(`<button type="button" class="gnav" data-gtip="${t.id}:${i - 1}" aria-label="Previous tip">‹</button><span class="gdots" aria-hidden="true">${T.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</span><button type="button" class="gnav" data-gtip="${t.id}:${i + 1}" aria-label="Next tip">›</button>`)}`); }
+  if (t.k === "stat"){ const s = gStats(); return out(s.rate ? `1 ${s.A} <span class="vunit">≈ ${s.rate.toFixed(1)} ${s.main}</span>` : "—", "Extra damage per hit, crits counted:", rows(s.rows.map(([l, v]) => gRow(l, `<i class="${v > 0.00005 ? "up" : ""}">+${(v * 100).toFixed(1)}%</i>`)))); }
+  if (t.k === "build"){ const L = gChecks(), n = L.length; return out(n ? `${n} <span class="vunit">thing${n === 1 ? "" : "s"} to look at</span>` : `<span class="ok">Looks good</span>`, n ? "" : gHasGear() ? "Your stats, accuracy, gear and skill are in order for your level." : "Scan your gear too, so this tile can check it.", n ? `<div class="glist">${L.slice(0, 3).map(x => `<div><b>${x.t}</b><small>${x.x}</small></div>`).join("")}${n > 3 ? `<em>and ${n - 3} more: ${L.slice(3).map(x => x.t).join(" · ")}</em>` : ""}</div>` : "", gHasGear() ? go : at + ' data-tilego="#gear"'); }
+  if (!gHasGear()) return out("—", G_ASK, `<div class="tf"><span class="tmore">Go to Gear</span></div>`, go);
+  if (t.k === "perf"){ const g = gGrade(t), mx = PRICES.d ? gMax(t) : 0, P = gPerfect(g, mx), pc = Math.round(P.pc * 1000) / 10, off = Math.round((100 - pc) * 10) / 10;
+    return out(`${pc}<span class="vunit">%</span>`, `${off > 0 ? `<b>${off}%</b> below` : "This is"} the best gear you can wear at Lv ${S.level}${mx ? `, up to ${fmtMz(mx)} an item` : ""}${g ? `, every ${g}% scroll working` : ", without new scrolls"}.`,
+      `<div class="gbar" role="img" aria-label="${pc}%"><i style="width:${pc}%"></i></div>${P.rows.length ? rows(P.rows.slice(0, 3).map(x => gRow(`${x.label}: ${x.p.keep ? "scroll yours" : esc(x.p.name)}`, `<i class="up">${gPc(x.g)}</i>`, `${x.p.name}${x.sc ? ` with ${x.sc.free}× ${x.sc.bestSc.sc.stat} ${x.sc.g}%` : ""}`))) : ""}${opts(gSel(t, "sg", "Scrolls", G_SC, g) + (PRICES.d ? gSel(t, "mx", "Max. price", G_MAX, mx) : ""))}`, go); }
+  if (t.k === "upg"){ const g = gGrade(t), by = t.by === "mesos" && PRICES.d ? "mesos" : "dmg", A = gUpgrades(g), L = by === "mesos" ? A.filter(x => x.cost > 0).sort((a, b) => b.g / b.cost - a.g / a.cost) : A, x = L[0];
+    const nm = x => x.kind === "scroll" ? `Scroll your ${esc((SLOTS.find(s => s[0] === x.slot) || [])[1] || "item").toLowerCase()}` : x.rebuy ? `A fresh ${esc(x.name)}` : esc(x.name), ct = x => x.cost ? ` · ~${fmtMz(x.cost)}` : "";
+    return out(x ? `<span class="gname">${nm(x)}</span>` : "—", x ? `<b class="gup">${gPc(x.g)}</b> damage per hit${ct(x)}${gBit(x) ? `<br>${gBit(x)}, all working` : ""}` : by === "mesos" ? "No upgrade with a known price right now." : "Nothing you can wear or scroll now adds damage.",
+      `${L.length > 1 ? rows(L.slice(1, 4).map(y => gRow(nm(y), `<i class="up">${gPc(y.g)}</i>${y.cost ? ` <small>~${fmtMz(y.cost)}</small>` : ""}`, gBit(y)))) : ""}${opts(gSel(t, "sg", "Scrolls", G_SC, g) + (PRICES.d ? gSel(t, "by", "Sort by", [["dmg", "Damage"], ["mesos", "Per meso"]], by) : ""))}`, go); }
+  if (t.k === "slots"){ const g = gGrade(t) || 60, n = gOpen(), L = n ? gUpgrades(g).filter(x => x.kind === "scroll") : [];
+    return out(`${n} <span class="vunit">open slot${n === 1 ? "" : "s"}</span>`, !n ? "Everything you wear is fully scrolled." : L.length ? "What adds the most damage, if all scrolls work:" : "No scroll of this kind adds damage on them.",
+      `${L.length ? rows(L.slice(0, 4).map(x => gRow(`${(SLOTS.find(s => s[0] === x.slot) || [])[1]}: ${x.sc.n}× ${esc(x.sc.sc.stat)}`, `<i class="up">${gPc(x.g)}</i>${x.cost ? ` <small>~${fmtMz(x.cost)}</small>` : ""}`))) : ""}${n ? opts(gSel(t, "sg", "Scrolls", G_SC.slice(1), g)) : ""}`, go); }
+  const L = gSoon(), x = L[0];
+  return out(x ? `<span class="gname">${esc(x.name)}</span>` : "—", x ? `${x.label} from <b>Lv ${x.lv}</b>: <b class="gup">${gPc(x.g)}</b> damage per hit, without scrolls.` : `No new gear up to Lv ${S.level + 10} does more damage than what you can already wear.`,
+    L.length > 1 ? rows(L.slice(1, 5).sort((a, b) => a.lv - b.lv).map(y => gRow(`Lv ${y.lv}: ${esc(y.name)}`, `<i class="up">${gPc(y.g)}</i>`, y.label))) : "", go); }); }
+/* the line "Now: …" in the window behind the + */
+function gearNow(t){ return gReal(() => t.k === "job" ? `${gTips().length} tips` : t.k === "stat" ? (s => s.rate ? `1 ${s.A} ≈ ${s.rate.toFixed(1)} ${s.main}` : "")(gStats()) : t.k === "build" ? (n => n ? `${n} to look at` : "looks good")(gChecks().length) : !gHasGear() ? "" :
+  t.k === "perf" ? `${Math.round(gPerfect(60, 0).pc * 100)}%` : t.k === "upg" ? (x => x ? `${x.name} ${gPc(x.g)}` : "")(gUpgrades(60)[0]) : t.k === "slots" ? `${gOpen()} open` : (x => x ? `${x.name} (Lv ${x.lv})` : "")(gSoon()[0])); }
+document.addEventListener("change", ev => { const e = ev.target.closest && ev.target.closest("[data-gopt]"); if (!e) return; const [id, k] = e.dataset.gopt.split(":"), t = tileById(id); if (!t) return; t[k] = k === "by" ? e.value : +e.value; renderAll(); });
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-gtip]"); if (!b) return; const [id, i] = b.dataset.gtip.split(":"), t = tileById(id); if (!t) return; const n = gReal(gTips).length, back = b.getAttribute("aria-label"); t.i = ((+i % n) + n) % n; renderAll(); const f = document.querySelector(`#summary [data-tid="${id}"] [aria-label="${back}"]`); if (f) f.focus({preventScroll:true}); });
