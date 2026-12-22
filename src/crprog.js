@@ -19,17 +19,18 @@ function lvChart(P){
     <path class="a" d="${line}L${X(t1)} ${base}L${X(t0)} ${base}Z"/><path class="l" d="${line}"/><circle class="e" cx="${X(t1)}" cy="${Y(end.lv)}" r="4"/>${hit}</svg></div>`;
 }
 /* ClassicRank (classicrank.com/developer): anyone may ask for one character from the page itself: its level now, when it got that level and
-   when it was last seen. They only give a full level history to partners, so the levels are kept here as they come in: S.crLv["world/name"] =
-   {L:[[when it got the level, level], …], seen}. Asked at most every 6 hours, and only while the tile is on the page. Their rule: a visible link next to the numbers */
-const CR_API = "https://classicrank.com/api/v1/characters/", CR_ASKED = {}, CR_WAIT = 6 * 3600e3;
+   when it was last seen. Every level before that comes from our own Worker (/levels in src/auth/worker.js), which holds the key for their history.
+   Kept in S.crLv["world/name"] = {L:[[when it got the level, level], …], seen}. Asked at most every 6 hours, and only while the tile is on the page.
+   Their rule: a visible link next to the numbers */
+const CR_API = "https://classicrank.com/api/v1/characters/", CR_HIST = "https://damagecheck-auth.damagecheck.workers.dev/levels", CR_ASKED = {}, CR_WAIT = 6 * 3600e3;
 const crKey = () => S.charTemplate || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "") ? null : cozyWorld() + "/" + S.charName.toLowerCase();
-function crLvAdd(k, d){   // true = something new
+function crLvAdd(k, d, old){   // old = the levels before this one · true = something new
   const lv = +d.level, seen = Date.parse(d.last_checked), up = Date.parse(d.level_updated) || seen; if (!(lv >= 1 && lv <= 200) || !(seen > 0)) return false;
-  const all = S.crLv = S.crLv || {}, c = all[k] = all[k] || {L:[], seen:0}, last = c.L[c.L.length - 1];
-  if (last && (lv < last[1] || seen <= c.seen)) return false;
-  if (!last || lv > last[1]) c.L.push([Math.min(up, seen), lv]);
-  c.seen = seen; if (c.L.length > 220) c.L.shift();
-  const ks = Object.keys(all); if (ks.length > 12) delete all[ks.filter(x => x !== k).sort((a, b) => all[a].seen - all[b].seen)[0]];
+  const all = S.crLv = S.crLv || {}, had = all[k], by = new Map();   // per level the first time it was seen
+  [...(had ? had.L : []), ...(old || []), [Math.min(up, seen), lv]].forEach(([t, l]) => { if (t > 0 && l <= lv && !(by.get(l) <= t)) by.set(l, t); });
+  const c = {L:[...by].map(([l, t]) => [t, l]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(-220), seen:Math.max(seen, had ? had.seen : 0)};
+  if (had && JSON.stringify(had) === JSON.stringify(c)) return false;
+  all[k] = c; const ks = Object.keys(all); if (ks.length > 12) delete all[ks.filter(x => x !== k).sort((a, b) => all[a].seen - all[b].seen)[0]];
   return true;
 }
 async function crLvLoad(){
@@ -42,7 +43,12 @@ async function crLvLoad(){
     try { localStorage.setItem("dc_crlv_v1", JSON.stringify({[k]:Date.now()})); } catch(e){}
     if (!r.ok) return; const d = (await r.json()).data, f = d && String(d.family || "").toLowerCase();
     if (!d || ["warrior", "magician", "bowman", "thief"].includes(f) && cls !== "beginner" && f !== cls) return;   // another class: the name was misread and this is someone else
-    if (crLvAdd(k, d)){ save(); if (crKey() === k) renderAll(); }
+    const put = old => { if (crLvAdd(k, d, old)){ save(); if (crKey() === k) renderAll(); } }; put();
+    // the levels before now: the first time for a character this takes a few seconds
+    for (let i = 0; i < 4 && crKey() === k; i++){
+      const h = await fetch(`${CR_HIST}?world=${w}&name=${encodeURIComponent(n)}`);
+      if (h.status === 429){ await new Promise(r => setTimeout(r, 65e3)); continue; }   // too many characters at once: a minute later again
+      const j = h.ok ? await h.json() : null; if (j && j.ok && Array.isArray(j.levels)) put(j.levels.map(x => [+x[0], +x[1]])); break; }
   } catch(e){}
 }
 /* the levels of your character: your own saves + ClassicRank. A level never goes down, so a point under an earlier one is a misread and stays out */
