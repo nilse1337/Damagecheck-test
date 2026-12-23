@@ -1293,6 +1293,8 @@ function statCam(kind, later){
   // (DBG_AUTO = true brings them back)
   const DBG_AUTO = false;
   let dbgDone = false, dbgCap = false, shutOk = null;
+  const manualDbg = dbgM && !DBG_AUTO;
+  const blobPic = async (x, max) => { const bm = await createImageBitmap(x.blob); const c = shrinkCanvas(bm, 0, 0, bm.width, bm.height, max || 2200); try { bm.close(); } catch(e){} return c; };
   const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam" + (dbgM && !DBG_AUTO ? " dbgm" : "");
   ov.innerHTML = `<video playsinline autoplay muted></video>
@@ -1500,21 +1502,22 @@ function statCam(kind, later){
     const prog = (done, next, sub) => { pDone = Math.max(pDone, done); pNext = Math.max(pDone, next); if (sub !== undefined) pSub = sub; pShown = Math.max(pShown, pDone);
       if (!pT) pT = setInterval(pShow, 120); pShow(); };
     lit(0);
-    const DBG_MAX = 16;   // the relay takes 8 photos per report: two reports at most
+    // debug photos (Niels 23 Dec): plain photos of the whole camera picture on each tap, no window search; 25 to 50 of them, read one by one after Done
+    const DBG_MAX = manualDbg ? 60 : 16;
     while (stream && (dbgM ? !dbgDone && shots.length < DBG_MAX : shots.length < N && tries < 14)){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
       // stays live the whole time, so you can see what the camera sees if you moved away
-      const manual = dbgM && !DBG_AUTO;
-      if (manual){ say("", shots.length ? "Tap the button for the next photo" : "Tap the button to take a photo", "Done when finished");
-        await new Promise(ok => { shutOk = ok; }); shutOk = null; if (dbgDone || !stream) break; }
+      const manual = manualDbg;
+      if (manual){ say("", shots.length ? "Tap the button for the next photo" : "Tap the button to take a photo", "Take 25 to 50 · Done when finished");
+        await new Promise(ok => { shutOk = ok; }); shutOk = null; if (dbgDone || !stream) break;
+        const ph = shrinkCanvas(v, 0, 0, v.videoWidth, v.videoHeight, 2400), blob = await new Promise(ok => ph.toBlob(ok, "image/jpeg", 0.92));
+        if (!blob) continue; shots.push({blob, w:ph.width, h:ph.height, sh:0}); frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
+        const n = shots.length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " photo" : " photos"); continue; }
       const full = lowRes() ? await sharp() : grab(2400, true); if (!full || !stream) break;
       const turned = turnCanvas(full, rot); let w = null; try { w = held(fence(detect(turned), full, turned.width, turned.height), turned, true); } catch(e){}
       try { aim(w, full, turned.width, turned.height); } catch(e){}
       // window out of view (you moved away): wait for it, the live picture shows where it is
       if (w && w.good && w.box) winFrac = w.box.w / turned.width;
-      if ((!w || !w.good) && manual){   // your own photo counts even when the window wasn't found: the whole picture is kept
-        shots.push({pic:full, sh:camSharpness(full)}); frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
-        const n = shots.length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " photo" : " photos"); continue; }
       if (!w || !w.good){ say("bad", "Point at the window again", ""); await new Promise(ok => setTimeout(ok, 250)); continue; }
       say("good", "📸 Hold still", ""); tries++;
       const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
@@ -1533,8 +1536,11 @@ function statCam(kind, later){
       try { navigator.vibrate && navigator.vibrate(60); } catch(e){}
       IMPW.statLater = shots.map(x => x.pic); stop(); impNextGear(); gearCam({statLater:true}); return; }
     // debug photos: the 3 sharpest are read for the check (reading all would take minutes); every photo is sent
-    const toRead = dbgM ? shots.slice().sort((a, b) => b.sh - a.sh).slice(0, 3) : shots;
-    if (shots.length){ try { navigator.vibrate && navigator.vibrate(60); } catch(e){} toRead.forEach(x => readPic(x.pic)); }
+    const toRead = manualDbg ? shots : dbgM ? shots.slice().sort((a, b) => b.sh - a.sh).slice(0, 3) : shots;
+    const readBlob = x => { queue = queue.then(async () => { if (closed) return; let pv = null; try { pv = await photoStat(await blobPic(x), {fast:true}); } catch(e){}
+      pics.push({pv:pv || {values:{}}, pic:null, blob:x.blob, w:x.w, h:x.h, log:[], n:pv ? Object.keys(pv.values).length : 0, id:pics.length + 1}); if (pv) count(pv, pics.length);
+      const d = pics.length, N2 = shots.length; if (!closed) prog(90 * d / N2, 90 * Math.min(N2, d + 1) / N2, `Photo ${d} of ${N2} · ${status()}`); }); };
+    if (shots.length){ try { navigator.vibrate && navigator.vibrate(60); } catch(e){} toRead.forEach(x => manualDbg ? readBlob(x) : readPic(x.pic)); }
     if (!shots.length && dbgM && dbgDone){ stop(); return; }   // Done before any photo: just close
     if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't get a sharp photo", "Hold the phone still on the window."); return; }
     // 2) camera off: only the reading is left, the card with the fields shows up now
@@ -1544,7 +1550,7 @@ function statCam(kind, later){
     await queue; if (closed) return;
     // 3) what didn't agree yet: the clearest photo read once more, the careful (slower) way; it votes like a photo
     const need = keys.filter(k => k !== "job");
-    if (need.some(k => k !== "name" && !sure[k]) && pics.length){
+    if (!manualDbg && need.some(k => k !== "name" && !sure[k]) && pics.length){
       prog(45, 70, "Checking the last values…");
       const best = pics.slice().sort((a, b) => b.n - a.n)[0]; const {pv, log} = await logged(best.pic);
       if (pv && !closed){ count(pv, best.id); best.log = (best.log || []).concat(log); best.careful = {values:pv.values, name:pv.name, job:pv.job}; }
@@ -1552,7 +1558,7 @@ function statCam(kind, later){
     if (closed) return;
     // 4) the name matters most: read it again the careful way (more ways of cutting and sharpening) on the two sharpest
     //    photos, and vote over every read of every photo. It takes a moment longer, that's fine
-    if (pics.length){
+    if (pics.length && !manualDbg){
       prog(70, 85, "Reading your name…"); let nr = 0;
       for (const q of pics.slice().sort((a, b) => (shots[b.id - 1] || {sh:0}).sh - (shots[a.id - 1] || {sh:0}).sh).slice(0, 2)){
         if (closed) return; const {pv, log} = await logged(q.pic, {only:"name"});
@@ -1566,9 +1572,9 @@ function statCam(kind, later){
     // the phone's grey reads (PaddleOCR) agree on one name and it was read more often than anything else: that's it (xEris 18-45:
     // the pixel-font model read "XETS"/"XENS"/"XETiS" in every way, the medoid landed in between; Paddle read xEris 6 of 6)
     if (pool.length){ const nm = nameGreyPick(nameRaw, nameGrey, 4) || nameMedoid(cl.length >= 2 ? cl : pool); sure.name = {name:nm}; fill("name", {name:nm}); nameReads.splice(0, nameReads.length, ...(cl.length >= 2 ? cl : pool)); }
-    window.__statPics = pics.map(q => q.pic);   // for "↻ read again" on the name
+    window.__statPics = manualDbg ? [] : pics.map(q => q.pic);   // for "↻ read again" on the name
     // test site: everything this scan saw, for the 🐞 button in the next step
-    window.__scanDebug = Object.assign({source:"camera", session:scanSession(true)}, vidInfo, {photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt, log:q.log || [], careful:q.careful || null}))
+    window.__scanDebug = Object.assign({source:"camera", session:scanSession(true)}, vidInfo, {photos:pics.map(q => ({pic:q.pic, blob:q.blob, w:q.w, h:q.h, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt, log:q.log || [], careful:q.careful || null}))
       .concat(dbgM ? shots.filter(x => !toRead.includes(x)).map(x => ({pic:x.pic, values:null, unread:true})) : []), debugMode:dbgM || undefined, nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))});
     // only what's sure is filled in: the rest stays empty for you to type (a single read of a photo is too often wrong)
     const out = {values:{}, name:"", job:null, txt:{}, ang:0};
@@ -1586,11 +1592,12 @@ function statCam(kind, later){
     for (const bk of ["magicBuff", "accuracyBuff", "wdefBuff", "speedBuff"]){ const mb = pics.map(q => q.pv.values[bk]).filter(x => x && Number.isFinite(x) && (bk === "wdefBuff" || x > 0)); if (mb.length) out.values[bk] = mb.sort((a, b) => mb.filter(x => x === b).length - mb.filter(x => x === a).length)[0]; }
     if (pics.filter(q => q.pv.values.attackRed).length * 2 > pics.length) out.values.attackRed = true;
     const best = pics.sort((a, b) => b.n - a.n)[0];
+    if (best && manualDbg && best.blob){ try { best.pic = await blobPic(best); } catch(e){} }
     if (best){ out.canvas = best.pv.canvas || best.pic; out.ang = best.pv.ang; }
     const ns = nSure(); clearInterval(pT); pT = 0; if (pDone) say("good", "Reading… 100%", "");
     say(ns >= 4 ? "good" : "bad", ns >= 4 ? `✓ ${ns} of ${keys.length} values sure` : "Couldn't read the window", ns >= 4 && ns < keys.length ? "Fill in the rest in the next step." : "");
     await new Promise(ok => setTimeout(ok, 700)); if (closed) return;
-    if (ns < 4){ stop(); statCam(kind); toast("Couldn't read the window — come a bit closer and hold still"); return; }
+    if (ns < 4 && !manualDbg){ stop(); statCam(kind); toast("Couldn't read the window — come a bit closer and hold still"); return; }
     stop(); statFromPhoto(out, best ? best.pic : null, null);
     const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· ${pics.length} photos, ${ns} of ${keys.length} values sure</span>`);
   }
