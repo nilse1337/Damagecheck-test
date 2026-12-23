@@ -1,6 +1,6 @@
-// node dump2.js list.json outdir [pc]  -> strips via statRec (fit + strips); pc: also PC-reader labels
+// node dump.js list.json outdir [pc]  -> strips via statRec (fit + strips); pc: also PC-reader labels
 const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
-const DIR='/home/claude/acc-sim', LIST=JSON.parse(fs.readFileSync(process.argv[2])), OUT=process.argv[3], PC=process.argv[4]==='pc', PORT=8600+Math.floor(Math.random()*90);
+const DIR=process.env.SITE||'/home/claude/acc-sim', LIST=JSON.parse(fs.readFileSync(process.argv[2])), OUT=process.argv[3], PC=process.argv[4]==='pc', PORT=8600+Math.floor(Math.random()*90);
 fs.mkdirSync(OUT,{recursive:true});
 (async()=>{const b=await chromium.launch();const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
 const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[0]);let f=u.startsWith('/f/')?u.slice(2):path.join(DIR,u);if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.statusCode=404;r.end();}else{if(f.endsWith('.js')||f.endsWith('.mjs'))r.setHeader('content-type','text/javascript');if(f.endsWith('.wasm'))r.setHeader('content-type','application/wasm');r.end(d);}});}).listen(PORT);

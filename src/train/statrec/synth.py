@@ -99,13 +99,13 @@ def degrade(win, bg, rnd):
 if __name__ == "__main__":
     meta = json.load(open(sys.argv[1])); outd = sys.argv[2]; N = int(sys.argv[3]); seed = int(sys.argv[4]) if len(sys.argv) > 4 else 1
     os.makedirs(outd, exist_ok=True)
-    bgs = [p for p in glob.glob("/home/user/damagecheck-debug/reports/*/photo-2.jpg")]
+    bgs = glob.glob(os.path.join(os.environ.get("DEBUG_REPO", "/home/user/damagecheck-debug"), "reports/*/photo-2.jpg"))
     bgi = [cv2.imread(p) for p in bgs]; bgi = [b for b in bgi if b is not None and b.shape[1] >= 1000]
     lst = []
     NAMES.extend(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../test/name_truth.json"))).values())
     for i, x in enumerate(meta):
         win = cv2.imread(x["path"])
-        if win is None: continue
+        if win is None or not x.get("corners"): continue
         for n in range(N):
             rnd = seed * 100000 + i * 100 + n
             random.seed(rnd); bg = random.choice(bgi)
