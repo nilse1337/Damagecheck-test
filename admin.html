@@ -12,13 +12,16 @@
 :root{--bg:#0b1020;--panel:#121a2e;--panel2:#18223a;--line:#25314d;--txt:#eef1f7;--muted:#93a0b8;--acc:#5865f2;--red:#ef4444;--ok:#22c55e;--warn:#f59e0b;--gold:#f5c542}
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0;min-height:100vh;color:var(--txt);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
-  background:radial-gradient(1200px 500px at 15% -10%,rgba(88,101,242,.16),transparent 60%),radial-gradient(900px 420px at 100% 0,rgba(239,68,68,.08),transparent 60%),var(--bg)}
-header{display:flex;align-items:center;gap:14px;padding:12px 20px 14px;background:linear-gradient(180deg,#1a2440,#121a2e);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap;box-shadow:0 6px 24px rgba(0,0,0,.35)}
-header h1{font-size:17px;margin:0;margin-right:8px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
-header h1 img{width:26px;height:26px;image-rendering:pixelated}
-header .me{margin-left:auto;display:flex;align-items:center;gap:10px}
-header .me img{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 2px var(--line)}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:200px minmax(0,1fr);color:var(--txt);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg)}
+/* menu on the left, on the right: search bar, page title, page */
+aside{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:18px 10px;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 10px;font-weight:700;line-height:1.35}
+.brand img{width:28px;height:28px;image-rendering:pixelated}
+.me{margin-top:auto;padding:0 10px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:14px}
+.me img{width:28px;height:28px;border-radius:50%}
+header{position:relative;min-height:15px;padding:14px 24px;border-bottom:1px solid var(--line)}
+#find{display:flex;gap:8px}#find[hidden]{display:none}#find input{flex:0 1 620px;min-width:0}
+#title{margin:44px 24px 0;font-size:28px;line-height:1.25}#title:empty{display:none}
 /* MapleStory miniature bulbs on a wire, hanging from the top bar */
 #lights{position:absolute;left:0;right:0;top:100%;height:44px;pointer-events:none;overflow:hidden}
 #lights svg{position:absolute;left:0;top:-6px;width:100%;height:30px}
@@ -27,12 +30,25 @@ header .me img{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 2px var
 #lights .b.css{width:10px;height:15px;border-radius:50% 50% 45% 45%;margin-top:4px}
 @keyframes tw{0%,100%{filter:brightness(1.15) drop-shadow(0 0 6px var(--c))}50%{filter:brightness(.55) drop-shadow(0 0 0 transparent)}}
 @media (prefers-reduced-motion:reduce){#lights .b{animation:none;filter:drop-shadow(0 0 4px var(--c))}}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav button{background:none;border:0;color:var(--muted);padding:7px 12px;border-radius:9px;cursor:pointer;font:inherit;font-size:14px;transition:background .15s,color .15s}
-nav button:hover{color:var(--txt);background:rgba(255,255,255,.04)}
-nav button.on{background:var(--panel2);color:var(--txt);box-shadow:inset 0 -2px 0 var(--acc)}
-nav .n{font-size:11px;background:var(--line);border-radius:9px;padding:1px 7px;margin-left:6px}
-main{padding:40px 22px 30px;max-width:1440px}
+#nav{display:flex;flex-direction:column;gap:2px}#nav[hidden]{display:none}
+#nav button{display:flex;align-items:center;justify-content:space-between;background:none;border:0;color:var(--txt);padding:7px 10px;border-radius:6px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;text-align:left;white-space:nowrap}
+#nav button:hover{background:var(--panel)}
+#nav button.on{background:rgba(88,101,242,.22);color:#a9b8ff}
+#nav .n{font-size:11px;background:var(--line);color:var(--txt);border-radius:9px;padding:1px 7px;margin-left:6px}
+main{padding:16px 24px 30px}
+/* a page that is one list: a line with the count, then the table over the full width */
+.count{margin:0 0 10px;color:var(--muted);font-size:14px}.count b{color:var(--txt)}
+.tb{border:1px solid var(--line);border-radius:6px;overflow:auto;background:var(--panel)}.tb table{width:100%}
+.tb th{background:var(--panel2)}.tb tr:last-child td{border-bottom:0}
+.tb td.note{min-width:220px}.tb td:not(.note):not(.muted){white-space:nowrap}.tb td.row{display:table-cell}.tb td.row .btn+.btn{margin-left:10px}
+.tb .acttab td:nth-child(2){white-space:normal}.acttab th:first-child{width:80px}@media (min-width:901px){.acttab th:nth-child(2){width:320px}}
+@media (max-width:900px){
+  body{display:block}
+  aside{position:static;height:auto;flex-flow:row wrap;align-items:center;gap:10px;padding:12px 14px 0;border:0}
+  .brand{padding:0}.me{margin:0 0 0 auto;padding:0}
+  #nav{order:3;flex:0 0 100%;flex-direction:row;overflow-x:auto;padding-bottom:8px}
+  header{padding:4px 14px 12px}#title{margin:40px 14px 0;font-size:24px}main{padding:14px 14px 30px}
+}
 .btn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 14px;cursor:pointer;font:inherit;font-size:14px;white-space:nowrap;transition:border-color .15s,background .15s,transform .05s}
 .btn:hover{border-color:#3b4a6e;background:#1d2945}.btn:active{transform:translateY(1px)}
 .btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}.btn.acc:hover{background:#4752c4}
@@ -41,7 +57,7 @@ main{padding:40px 22px 30px;max-width:1440px}
 .btn.danger{background:#b91c1c;border-color:#b91c1c;color:#fff}.btn.danger:hover{background:#dc2626}
 .btn.gold{background:linear-gradient(180deg,#f7d46b,#d9a521);border-color:#d9a521;color:#2b1d00}.btn.gold.sure{background:#fff3c4}
 .btn:disabled{opacity:.5;cursor:default}
-.card{background:linear-gradient(180deg,var(--panel),#10172a);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 16px;width:max-content;max-width:100%;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin:0 0 16px;width:max-content;max-width:100%}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .muted{color:var(--muted)}.small{font-size:13px}
 input[type=search],input[type=text]{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:8px 12px;font:inherit;font-size:14px;min-width:260px;outline:none}
@@ -57,7 +73,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:9px;background:var(--line);margin-left:6px;white-space:nowrap;vertical-align:middle}
 .tag.red{background:#4c1219;color:#fecaca}.tag.ok{background:#14532d;color:#bbf7d0}.tag.warn{background:#5a2a07;color:#fde68a}.tag.gold{background:#4a3a0a;color:var(--gold)}
 .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
-.stat{background:linear-gradient(180deg,var(--panel),#10172a);border:1px solid var(--line);border-radius:14px;padding:12px 16px;min-width:130px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;min-width:130px}
 .stat b{display:block;font-size:24px;line-height:1.2}
 .stat span{font-size:13px}
 .head{display:flex;gap:16px;align-items:center;margin-bottom:14px}
@@ -91,9 +107,9 @@ h3{margin:0 0 10px;font-size:16px}
 .scans img.sp{width:132px;max-height:110px;object-fit:contain;border-radius:6px;background:#000;cursor:zoom-in;display:block}
 .scans .noimg{width:132px;height:60px;border-radius:6px;background:var(--panel2);display:grid;place-items:center;font-size:12px;color:var(--muted)}
 .scans .sv{font-size:13px;max-width:460px}
-.scanview{display:inline-flex;gap:2px;background:var(--panel2);border-radius:9px;padding:2px}.scanview button{padding:5px 10px;font-size:13px}.scanview button.on{background:var(--panel)}
+.scanview{display:inline-flex;flex-wrap:wrap;gap:6px}.scanview button{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}.scanview button:hover{background:var(--panel2)}.scanview button.on{background:rgba(88,101,242,.22);border-color:transparent;color:#a9b8ff}
 .scantab td,.scantab th{padding:6px 12px;white-space:nowrap}.scantab tr[data-scan]:hover td{background:rgba(255,255,255,.04)}.scantab tr.sel td{background:rgba(120,160,255,.14)}
-.scanwrap{display:flex;gap:16px;align-items:flex-start;margin-top:12px}.scanwrap>table{flex:0 0 auto}@media (max-width:1150px){.scanwrap{flex-wrap:wrap}}
+.scanwrap{display:flex;gap:16px;align-items:flex-start;margin-top:12px}.scanwrap>.tb{flex:1 1 auto;max-width:100%}@media (max-width:1150px){.scanwrap{flex-wrap:wrap}}
 .scaninfo{flex:1 1 360px;min-width:300px;max-width:100%;position:sticky;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .gal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:15;display:grid;place-items:center;padding:20px}
 .galbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:min(96vw,1200px);max-height:92vh;overflow:auto;width:max-content}
@@ -113,13 +129,19 @@ h3{margin:0 0 8px;font-size:15px}
 </style>
 </head>
 <body>
-<header>
-  <h1><img src="https://maplestory.io/api/GMS/83/item/3992026/icon" alt="" onerror="this.remove()">Damage Check · Admin</h1>
+<aside>
+  <div class="brand"><img src="https://maplestory.io/api/GMS/83/item/3992026/icon" alt="" onerror="this.remove()">Damage Check Admin</div>
   <nav id="nav" hidden></nav>
   <div class="me" id="me"></div>
+</aside>
+<div>
+<header>
+  <form id="find" role="search" hidden><input type="search" id="q" placeholder="Search accounts: name, character, job or Discord id" aria-label="Search accounts"><button class="btn acc">Search</button></form>
   <div id="lights" aria-hidden="true"></div>
 </header>
+<h1 id="title"></h1>
 <main id="main"><div class="center"><p class="muted">Loading…</p></div></main>
+</div>
 <script>
 (() => {
 "use strict";
@@ -150,28 +172,32 @@ $("#me").addEventListener("click", e => { if (e.target.closest("[data-out]")) lo
 
 let ME = null, USERS = [], BANS = [], REQN = 0, view = "users", sort = {k: "recent", d: -1}, q = "", cur = null;
 async function start(){
-  $("#nav").hidden = true; $("#me").innerHTML = "";
+  $("#nav").hidden = $("#find").hidden = true; $("#title").textContent = ""; $("#me").innerHTML = "";
   if (!tok){ main.innerHTML = `<div class="center"><div><p>Admin only. Log in with the Discord account that has admin access.</p><button class="btn acc" id="go">Log in with Discord</button></div></div>`; $("#go").onclick = login; return; }
   try {
     const me = await api("/me"); ME = me.user;
     $("#me").innerHTML = `${avOk(ME.avatar) ? `<img src="${esc(ME.avatar)}" alt="">` : ""}<span>${esc(ME.name)}</span><button class="btn" data-out>Log out</button>`;
     if (!me.admin){ main.innerHTML = `<div class="center"><div><p class="err">This Discord account has no admin access.</p><p class="muted small">Your Discord id: ${esc(ME.id)}<br>Admin ids are set in the Worker setting ADMIN_IDS.</p></div></div>`; return; }
-    $("#nav").hidden = false; route();
+    $("#nav").hidden = $("#find").hidden = false; route();
   } catch (e) { if (e.message !== "logged out") main.innerHTML = `<div class="center"><div><p class="err">Couldn't reach the login server: ${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div></div>`; }
 }
 
 /* ---- navigation: #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
 const TABS = [["users", "Accounts"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
-function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${l}${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : k === "requests" && REQN ? `<span class="n">${REQN}</span>` : ""}</button>`).join(""); }
+function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${l}${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : k === "requests" && REQN ? `<span class="n">${REQN}</span>` : ""}</button>`).join("");
+  const n = $("#nav"), b = n.querySelector(".on"); if (b) n.scrollLeft = b.offsetLeft - n.offsetLeft - 60; }   // phone: the menu is one row that scrolls
 $("#nav").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) location.hash = b.dataset.v; });
 addEventListener("hashchange", () => { if (ME) route(); });
 function route(){
   const h = location.hash.slice(1).split("?")[0], m = h.match(/^user=(\d{5,25})$/);
   view = m ? "user" : TABS.some(t => t[0] === h) ? h : "users"; nav();
+  $("#title").textContent = TABS.find(t => t[0] === (m ? "users" : view))[1];
   main.innerHTML = `<p class="muted">Loading…</p>`;
   const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, scans: showScans, flagged: showFlagged, requests: showRequests, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
   f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
+$("#q").oninput = () => { q = $("#q").value; if ($("#tbl")) table(); };
+$("#find").onsubmit = e => { e.preventDefault(); if (view !== "users") location.hash = "users"; };   // the list there filters on what is typed
 const goUser = id => { location.hash = "user=" + id; };
 main.addEventListener("click", e => { const r = e.target.closest("[data-user]"); if (r && !e.target.closest("button,a")) goUser(r.dataset.user); });
 
@@ -188,8 +214,7 @@ async function showUsers(){
     <div class="stat"><b>${tot.sess}</b><span class="muted">active logins</span></div>
     <div class="stat"><b>${kb(tot.size)}</b><span class="muted">stored</span></div>
     <div class="stat"><b>${tot.rep}</b><span class="muted">reports from accounts</span></div></div>
-    <div class="card wide"><div class="row" style="margin-bottom:10px"><input type="search" id="q" placeholder="Search name, character or Discord id" value="${esc(q)}"><span class="muted small" id="cnt"></span></div><div id="tbl" style="overflow:auto"></div></div>`;
-  const qi = $("#q"); qi.oninput = () => { q = qi.value; table(); }; qi.focus();
+    <p class="count" id="cnt"></p><div id="tbl" class="tb"></div>`;
   table();
 }
 function table(){
@@ -197,7 +222,7 @@ function table(){
   const s = q.trim().toLowerCase();
   const list = USERS.filter(u => !s || [u.name, u.cname, u.id, u.job].some(x => String(x || "").toLowerCase().includes(s)))
     .sort((a, b) => { const x = a[sort.k], y = b[sort.k]; return (x == null) - (y == null) || (typeof x === "string" ? String(x).localeCompare(y) : (x || 0) - (y || 0)) * sort.d; });
-  $("#cnt").textContent = list.length === USERS.length ? "" : list.length + " of " + USERS.length;
+  $("#cnt").innerHTML = `<b>${list.length === USERS.length ? "" : list.length + " of "}${USERS.length} accounts</b>`;
   $("#tbl").innerHTML = !USERS.length ? `<p class="muted">No accounts yet.</p>` : `<table><tr>${COLS.map(([k, l]) => `<th data-sort="${k}">${l}${sort.k === k ? (sort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>
     ${list.map(u => `<tr class="click" data-user="${esc(u.id)}"><td><b>${esc(u.lead)}</b>${roleTag(u.role)}${u.banned != null ? '<span class="tag red">banned</span>' : ""}${u.id === ME.id ? '<span class="tag">you</span>' : ""}${u.cname ? "" : `<div class="muted small">no character${u.lv ? " name" : ""}</div>`}</td>
       <td class="num">${esc(u.lv || "")}</td><td>${esc(u.job || "")}</td><td><div class="disc"><img class="av" src="${esc(avOk(u.avatar))}" alt=""><div>${esc(u.name)}<div class="muted small">${esc(u.id)}</div></div></div></td>
@@ -434,7 +459,7 @@ function repTable(rows, withUser){
 async function showReports(){
   const j = await api("/admin/reports"); REPO = j.repo || "nilse1337/damagecheck-debug";
   cur = null;
-  main.innerHTML = `<div class="card wide"><h3>Latest scanner reports (${j.reports.length})</h3><p class="muted small" style="margin-top:0">Every stat scan debug report and item feedback the test site sent. "Remove" only takes it off this list; the photos stay in the debug repo.</p>${repTable(j.reports, true)}</div>`;
+  main.innerHTML = `<p class="count"><b>Latest ${j.reports.length} reports</b> · Every stat scan debug report and item feedback the test site sent. "Remove" only takes it off this list; the photos stay in the debug repo.</p><div class="tb">${repTable(j.reports, true)}</div>`;
   main.querySelectorAll('[data-a="delrep"]').forEach(b => b.addEventListener("click", act));
 }
 
@@ -454,11 +479,10 @@ async function showScans(){
 function renderScans(){
   const q = (new URLSearchParams(location.hash.split("?")[1] || "").get("q") || "").toLowerCase();
   const rows = SCANS.filter(r => !q || r.name.toLowerCase().includes(q) || (r.uname || "").toLowerCase().includes(q));
-  const head = `<div class="row" style="gap:10px;flex-wrap:wrap"><h3 style="margin:0">Debug scans (${rows.length})</h3>
-      <input id="scanQ" placeholder="Character or user…" value="${esc(q)}" style="max-width:200px">
+  const head = `<div class="row" style="gap:10px;flex-wrap:wrap"><input type="search" id="scanQ" placeholder="Character or user…" value="${esc(q)}">
       <nav class="scanview"><button data-sv="details" class="${SCANVIEW === "details" ? "on" : ""}">☰ Details</button><button data-sv="tiles" class="${SCANVIEW === "tiles" ? "on" : ""}">▦ Tiles</button></nav>
-      <span class="muted small">Dutch time · one folder per scan in ${esc(REPO)}</span></div>`;
-  main.innerHTML = `<div class="card wide scans">${head}${SCANVIEW === "tiles" ? scanTiles(rows) : scanTable(rows)}</div>`;
+      </div><p class="count" style="margin-top:10px"><b>${rows.length} scans</b> · Dutch time · one folder per scan in ${esc(REPO)}</p>`;
+  main.innerHTML = `<div class="scans">${head}${SCANVIEW === "tiles" ? scanTiles(rows) : scanTable(rows)}</div>`;
   const inp = $("#scanQ"); inp.addEventListener("change", () => { location.hash = "scans" + (inp.value.trim() ? "?q=" + encodeURIComponent(inp.value.trim()) : ""); });
   main.querySelectorAll("[data-sv]").forEach(b => b.addEventListener("click", () => { SCANVIEW = b.dataset.sv; try { localStorage.setItem("dc_scan_view", SCANVIEW); } catch (e) {} renderScans(); }));
   main.querySelectorAll("[data-ss]").forEach(th => th.addEventListener("click", () => { const k = th.dataset.ss; SCANSORT = SCANSORT.k === k ? {k, d: -SCANSORT.d} : {k, d: k === "name" || k === "user" ? 1 : -1}; renderScans(); }));
@@ -471,11 +495,11 @@ function scanTable(rows){
   const sorted = rows.slice().sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0) * SCANSORT.d);
   const th = (k, l) => `<th data-ss="${k}" style="cursor:pointer;user-select:none;white-space:nowrap">${l}${SCANSORT.k === k ? (SCANSORT.d > 0 ? " ▲" : " ▼") : ""}</th>`;
   if (!sorted.length) return `<p class="muted">No scans yet.</p>`;
-  return `<div class="scanwrap"><table class="scantab" style="width:auto">
+  return `<div class="scanwrap"><div class="tb"><table class="scantab">
     <tr>${th("created", "Created")}${th("date", "Date")}${th("time", "Time")}${th("name", "Character")}<th>Kind</th>${th("user", "Username")}${th("changed", "Changed")}</tr>
     ${sorted.map(r => `<tr data-scan="${esc(r.id)}" class="${r.id === SCANSEL ? "sel" : ""}" style="cursor:pointer"><td>${esc(r.day ? r.day.split("-").reverse().join("-") + " " + r.time.slice(0, 5) : "–")}</td><td>${esc(r.day.split("-").reverse().join("-"))}</td><td>${esc(r.time)}</td>
       <td><b>${esc(r.name)}</b></td><td>${r.slot ? "item · " + esc(r.slot) : "stats"}</td>
-      <td>${r.user ? `<a href="#user=${esc(r.user)}" title="The Discord account the browser named (unverified)">${esc(r.uname || r.user)}</a>` : `<span class="muted">–</span>`}</td><td>${esc(fmtDT(r.changed))}</td></tr>`).join("")}</table>
+      <td>${r.user ? `<a href="#user=${esc(r.user)}" title="The Discord account the browser named (unverified)">${esc(r.uname || r.user)}</a>` : `<span class="muted">–</span>`}</td><td>${esc(fmtDT(r.changed))}</td></tr>`).join("")}</table></div>
     <div id="scanInfo" class="scaninfo" ${SCANSEL ? "" : "hidden"}></div></div>`;
 }
 // the debug info of one scan (scan.txt); the picture only when asked
@@ -524,8 +548,8 @@ async function showAdmins(){
   const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; nav(); cur = null;
   const nm = id => (USERS.find(u => u.id === id) || {}).name;
   const rows = [...j.owners.map(id => ({id, name: nm(id) || "(hasn't logged in yet)", role: "owner"})), ...j.admins.map(a => ({id: a.id, name: nm(a.id) || a.name, role: "admin", by: nm(a.by) || a.by, t: a.t}))];
-  main.innerHTML = `<div class="card"><h3>Admins (${rows.length})</h3><table><tr><th>Name</th><th>Role</th><th>Since</th><th>Made admin by</th></tr>${rows.map(r => `<tr class="click" data-user="${esc(r.id)}"><td>${esc(r.name)}</td><td>${roleTag(r.role)}</td><td>${r.t ? esc(when(r.t)) : "–"}</td><td class="muted">${r.role === "owner" ? "Worker setting ADMIN_IDS" : esc(r.by)}</td></tr>`).join("")}</table>
-    <p class="muted small">${j.owner ? "Make someone admin from their account page (⭐ Make this user admin). They have to have logged in once." : "Only an owner can add or remove admins."}</p></div>`;
+  main.innerHTML = `<p class="count"><b>${rows.length} admins</b></p><div class="tb"><table><tr><th>Name</th><th>Role</th><th>Since</th><th>Made admin by</th></tr>${rows.map(r => `<tr class="click" data-user="${esc(r.id)}"><td>${esc(r.name)}</td><td>${roleTag(r.role)}</td><td>${r.t ? esc(when(r.t)) : "–"}</td><td class="muted">${r.role === "owner" ? "Worker setting ADMIN_IDS" : esc(r.by)}</td></tr>`).join("")}</table></div>
+    <p class="muted small">${j.owner ? "Make someone admin from their account page (⭐ Make this user admin). They have to have logged in once." : "Only an owner can add or remove admins."}</p>`;
 }
 /* ---- suggestions from the site's form, per topic: open, judge, and after "Accept" the sender gets one thank-you on the site ---- */
 const REQST = [["new", "New"], ["accepted", "Accepted"], ["declined", "Declined"]];
@@ -556,7 +580,7 @@ function bindReqs(list, done){
 async function showRequests(){ REQ = await api("/admin/requests"); drawRequests(); }
 function drawRequests(){
   const n = s => REQ.requests.filter(r => r.status === s).length, L = REQ.requests.filter(r => r.status === reqView); REQN = n("new"); nav();
-  main.innerHTML = `<p><nav class="scanview">${REQST.map(([k, l]) => `<button data-rv="${k}" class="${reqView === k ? "on" : ""}">${l} (${n(k)})</button>`).join("")}</nav></p>`
+  main.innerHTML = `<nav class="scanview" style="margin-bottom:16px">${REQST.map(([k, l]) => `<button data-rv="${k}" class="${reqView === k ? "on" : ""}">${l} (${n(k)})</button>`).join("")}</nav>`
     + (REQ.topics.map(t => [t, L.filter(r => r.topic === t.k)]).filter(x => x[1].length).map(([t, R]) => `<div class="card"><h3>${esc(t.name)} (${R.length})</h3>${R.map(r => reqItem(r, REQ.topics)).join("")}</div>`).join("")
     || `<div class="card"><p class="muted" style="margin:0">Nothing here.</p></div>`)
     + `<p class="muted small">The topic is guessed from the words in the text; change it with the list if it is wrong. Only suggestions sent since this page exists are here.</p>`;
@@ -566,9 +590,9 @@ function drawRequests(){
 /* ---- everything that runs by itself, with an on/off switch (list: SWITCHES in the login Worker) ---- */
 async function showActions(){
   const j = await api("/admin/switches");
-  main.innerHTML = [...new Set(j.switches.map(s => s.group))].map(g => `<div class="card"><h3>${esc(g)}</h3><div style="overflow:auto"><table class="acttab"><tr><th>On</th><th>Action</th><th>What</th></tr>
+  main.innerHTML = [...new Set(j.switches.map(s => s.group))].map(g => `<h3>${esc(g)}</h3><div class="tb" style="margin-bottom:22px"><table class="acttab"><tr><th>On</th><th>Action</th><th>What</th></tr>
     ${j.switches.filter(s => s.group === g).map(s => `<tr><td><input type="checkbox" role="switch" class="sw" data-k="${esc(s.k)}" aria-label="${esc(s.name)}"${s.on ? " checked" : ""}${j.owner ? "" : " disabled"}></td>
-      <td>${esc(s.name)}<div class="muted small">${esc(s.when)}</div></td><td class="muted small">${esc(s.what)}</td></tr>`).join("")}</table></div></div>`).join("")
+      <td>${esc(s.name)}<div class="muted small">${esc(s.when)}</div></td><td class="muted small">${esc(s.what)}</td></tr>`).join("")}</table></div>`).join("")
     + `<p class="muted small">An Action that is off still shows up on GitHub at its usual time, but skips its work.${j.owner ? "" : " Only an owner can use the switches."}</p>`;
   main.querySelectorAll(".sw").forEach(c => c.onchange = async () => {
     c.disabled = true;
@@ -594,14 +618,14 @@ async function statrecRow(){
 /* ---- banned accounts ---- */
 async function showBans(){
   const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; nav(); cur = null;
-  main.innerHTML = `<div class="card"><h3>Banned accounts (${BANS.length})</h3>${BANS.length ? `<table><tr><th>Name</th><th>Discord id</th><th>Since</th><th>Reason</th><th></th></tr>${BANS.map(b => `<tr><td><a href="#user=${esc(b.id)}">${esc(b.name || "?")}</a></td><td>${esc(b.id)}</td><td>${esc(when(b.t))}</td><td>${esc(b.reason || "")}</td><td><button class="btn" data-unban="${esc(b.id)}">Unban</button></td></tr>`).join("")}</table>` : `<p class="muted">Nobody.</p>`}</div>`;
+  main.innerHTML = `<p class="count"><b>${BANS.length} banned accounts</b></p>${BANS.length ? `<div class="tb"><table><tr><th>Name</th><th>Discord id</th><th>Since</th><th>Reason</th><th></th></tr>${BANS.map(b => `<tr><td><a href="#user=${esc(b.id)}">${esc(b.name || "?")}</a></td><td>${esc(b.id)}</td><td>${esc(when(b.t))}</td><td>${esc(b.reason || "")}</td><td><button class="btn" data-unban="${esc(b.id)}">Unban</button></td></tr>`).join("")}</table></div>` : ""}`;
   main.querySelectorAll("[data-unban]").forEach(b => b.onclick = async () => { b.disabled = true; try { await api("/admin/action", "POST", {action: "unban", id: b.dataset.unban}); toast("Unbanned"); route(); } catch (e) { b.disabled = false; toast("Failed: " + e.message); } });
 }
 
 /* ---- what was done here ---- */
 async function showLog(){
   const j = await api("/admin/audit");
-  main.innerHTML = `<div class="card"><h3>Admin log (last ${j.audit.length})</h3>${j.audit.length ? `<table><tr><th>When</th><th>Action</th><th>Account</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${/^\d+$/.test(r.target) ? `<a href="#user=${esc(r.target)}">${esc((USERS.find(u => u.id === r.target) || {}).name || r.target)}</a>` : esc(r.target)}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table>` : `<p class="muted">Nothing yet.</p>`}</div>`;
+  main.innerHTML = `<p class="count"><b>Last ${j.audit.length} actions</b></p>${j.audit.length ? `<div class="tb"><table><tr><th>When</th><th>Action</th><th>Account</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${/^\d+$/.test(r.target) ? `<a href="#user=${esc(r.target)}">${esc((USERS.find(u => u.id === r.target) || {}).name || r.target)}</a>` : esc(r.target)}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table></div>` : ""}`;
 }
 
 /* ---- Christmas lights: MapleStory's miniature bulbs (icons from maplestory.io), a plain glowing dot if one can't load ---- */

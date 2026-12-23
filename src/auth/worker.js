@@ -258,10 +258,10 @@ async function thanks(req, env, user, out){
 const cleanMedals = m => { const o = v => v && typeof v === "object" && !Array.isArray(v) ? Object.entries(v).filter(([k, L]) => /^[a-z]{2,10}$/.test(k) && Array.isArray(L)).slice(0, 30) : [];
   return {ev: Object.fromEntries(o(m.ev).map(([k, L]) => [k, L.filter(x => typeof x === "string" && /^[\w-]{1,24}$/.test(x)).slice(-100)])),
     got: Object.fromEntries(o(m.got).map(([k, L]) => [k, L.filter(x => Number.isFinite(x) && x > 0).slice(0, 4)])),
-    row: Array.isArray(m.row) ? Array.from({length: 5}, (_, i) => /^[a-z]{2,10}$/.test(m.row[i] || "") ? m.row[i] : null) : null, rowT: Math.min(+m.rowT || 0, Date.now())}; };
+    row: Array.isArray(m.row) ? Array.from({length: 5}, (_, i) => /^[a-z]{2,10}$/.test(m.row[i] || "") ? m.row[i] : null) : null, frame: /^[a-z]{2,10}$/.test(m.frame || "") ? m.frame : null, rowT: Math.min(+m.rowT || 0, Date.now())}; };
 function mergeMedals(a, b){
   const both = (x, y, f) => Object.fromEntries([...new Set([...Object.keys(x), ...Object.keys(y)])].map(k => [k, f(x[k] || [], y[k] || [])])), nw = b.rowT > a.rowT ? b : a;
-  return {ev: both(a.ev, b.ev, (x, y) => [...new Set([...x, ...y])].slice(-100)), row: nw.row, rowT: nw.rowT,
+  return {ev: both(a.ev, b.ev, (x, y) => [...new Set([...x, ...y])].slice(-100)), row: nw.row, frame: nw.frame, rowT: nw.rowT,
     got: both(a.got, b.got, (x, y) => Array.from({length: Math.max(x.length, y.length)}, (_, i) => Math.min(x[i] || Infinity, y[i] || Infinity)))};
 }
 async function medals(req, env, user, out){
