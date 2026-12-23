@@ -69,6 +69,7 @@ function medalCheck(){
   if (any){ medalSave(); medalDraw(); medalCheck(); }   // again: a new medal counts for Show-off
 }
 async function medalSync(){
+  inviteDraw();
   if (!window.__dcPost || !window.__dcIn()) return;
   let by = null; try { by = localStorage.getItem("dc_invite_v1"); } catch(e){}
   try { const r = await __dcPost("/medals", {ev:MED.ev, got:MED.got, row:MED.row, frame:MED.frame, rowT:MED.rowT, by}); if (!r.ok) return;
@@ -127,7 +128,7 @@ function medalPlace(k, at){ const L = medalRow().map(x => x === k ? null : x); L
 function medalMove(from, to){ const L = medalRow(); if (to < 0 || to > 4 || from === to) return; const [x] = L.splice(from, 1); L.splice(to, 0, x); medalSetRow(L); }
 function medalOff(at){ const L = medalRow(); if (!L[at]) return; L[at] = null; medalSetRow(L); toast("Medal taken off. Click the open ribbon to pick another one."); }
 function medalDraw(){
-  frameDraw();
+  frameDraw(); inviteDraw();
   const box = $("cbMedals"); if (!box) return;
   const h = medalRow().map((k, i) => { const m = medalOf(k), r = medalRank(k), t = m ? `${medalName(m, r)} medal: ${m.n}. Drag to move, right-click to take it off` : "Open ribbon: click to pick a medal";
       return `<button type="button" class="mslot" data-mslot="${i}" draggable="${!!m}" title="${t}" aria-label="${t}">${m ? medalPic(k) : medalSvg(4)}</button>`; }).join("")
@@ -152,6 +153,18 @@ function medalDraw(){
 let medalAt = null;   // the place you clicked: a medal you pick goes there
 function medalOpen(at){ medalAt = Number.isInteger(at) ? at : null; $("medalModal").classList.add("open"); medalWindow(); }
 const medalLink = () => MED.code ? location.origin + location.pathname + "?invite=" + MED.code : "";   // your own; the Worker makes the code
+// the same link next to the character: one click copies it. Not logged in = the window, which says how to get one
+function inviteDraw(){
+  const box = $("cbInv"), url = window.__dcIn && __dcIn() ? medalLink() : "", h = url ? `<input readonly value="${esc(url)}" title="${esc(url)}" aria-label="Your invite link"><button type="button" class="btn small" data-mcopy title="Copy your personal invite link">🔗 Copy invite link</button>`
+    : `<button type="button" class="btn small" data-medals title="Log in with Discord for your personal invite link">🔗 Invite link</button>`;
+  if (box.dataset.v !== h){ box.dataset.v = h; box.innerHTML = h; }
+}
+async function medalShare(box, share){
+  const url = medalLink();
+  try { if (share) await navigator.share({title:"MS Classic Damage Check", url}); else { await navigator.clipboard.writeText(url); toast("✓ Link copied. Thanks for sharing!"); } medalAdd("share"); }
+  catch(e){ if (e.name !== "AbortError"){ const f = box.querySelector("input"); f.style.display = "block"; f.focus(); f.select(); toast("Couldn't copy by itself. The link is selected, copy it by hand."); } }
+}
+$("cbInv").addEventListener("click", ev => { if (ev.target.closest("[data-mcopy]")) medalShare($("cbInv")); else if (ev.target.matches("input")) ev.target.select(); });
 function medalWindow(){
   const row = medalRow(), inn = window.__dcIn && __dcIn();
   $("medalInv").innerHTML = inn ? `<b>Invite link</b><input readonly value="${esc(medalLink())}" placeholder="Getting your link…" aria-label="Your invite link"><button type="button" class="btn small primary" data-mshare ${MED.code ? "" : "disabled"}>${navigator.share && matchMedia("(hover:none)").matches ? "Share" : "Copy"}</button>`
@@ -173,9 +186,7 @@ $("medalModal").addEventListener("click", async ev => {
     return; }
   const fr = ev.target.closest("[data-frame]"); if (fr && fr.closest("#medalBody")){ frameSet(fr.dataset.frame); return; }
   if (ev.target.closest("[data-mauto]")){ medalSetRow(null); return; }
-  if (ev.target.closest("[data-mshare]")){ const url = medalLink();
-    try { if (navigator.share && matchMedia("(hover:none)").matches) await navigator.share({title:"MS Classic Damage Check", url}); else { await navigator.clipboard.writeText(url); toast("✓ Link copied. Thanks for sharing!"); } medalAdd("share"); }
-    catch(e){ if (e.name !== "AbortError"){ const f = $("medalInv").querySelector("input"); f.focus(); f.select(); toast("Couldn't copy by itself. The link is selected, copy it by hand."); } } }
+  if (ev.target.closest("[data-mshare]")) medalShare($("medalInv"), navigator.share && matchMedia("(hover:none)").matches);
 });
 document.addEventListener("click", ev => { if (ev.target.closest("[data-medals]")) medalOpen();
   const a = ev.target.closest('a[href^="https://86hub.app"],a[href^="https://mapleclassictracker.app"]'); if (a) medalAdd(a.href.includes("86hub") ? "hub" : "mct"); });
