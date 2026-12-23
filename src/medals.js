@@ -119,8 +119,8 @@ function frameFit(){
 }
 new ResizeObserver(frameFit).observe($("charbar"));   // also when the block first shows
 function frameCards(){
-  return `<h4 class="mext">Borders around your character</h4><div class="fgrid">${FRAMES.map(f => { const s = frameStep(f), m = medalOf(f.need[0]), on = s && MED.frame === f.k;
-    return `<button type="button" class="fcard${s ? "" : " no"}${on ? " on" : ""}" ${s ? `data-frame="${f.k}" aria-pressed="${!!on}"` : "disabled"}><span class="fbox">${frameHtml(f.k, s || 3)}</span><b>${f.n}</b><small>${on ? "Selected" : s ? "Click to wear" : `Unlock: ${m.n}, ${MEDAL_RANKS[(f.need[1] || 1) - 1]}`}</small>${s && s < 3 ? `<small>Grows with ${m.n}, ${MEDAL_RANKS[s]}</small>` : ""}</button>`; }).join("")}</div>`;
+  return `<h4 class="mext">Borders around your character</h4><div class="fgrid">${FRAMES.map(f => { const s = frameStep(f), m = medalOf(f.need[0]), on = s && MED.frame === f.k, all = f.steps ? f.steps.length : 3, now = f.steps && f.steps[(s || all) - 1].n;
+    return `<button type="button" class="fcard${s ? "" : " no"}${on ? " on" : ""}" ${s ? `data-frame="${f.k}" aria-pressed="${!!on}"` : "disabled"}><span class="fbox">${frameHtml(f.k, s || all)}</span><b>${f.n}</b>${s && now ? `<small>${now}, ${s} of ${all}</small>` : ""}<small class="fst">${on ? "Selected" : s ? "Click to wear" : f.steps ? "Unlock: open the details of a monster" : `Unlock: ${m.n}, ${MEDAL_RANKS[(f.need[1] || 1) - 1]}`}</small>${s && s < all ? `<small>${f.steps ? `Next: ${f.steps[s].n}` : "Grows"} with ${m.n}, ${MEDAL_RANKS[f.steps ? s - 1 : s]}</small>` : ""}</button>`; }).join("")}</div>`;
 }
 function medalSetRow(L){ MED.row = L; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 function medalPlace(k, at){ const L = medalRow().map(x => x === k ? null : x); L[at] = k; medalSetRow(L); }
@@ -187,7 +187,7 @@ function medalPop(){
   if (!medalQ.length || medalUp || document.hidden || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov" + (phone ? ",.updtoast" : ""))) return;
   const L = medalQ.length > 2 ? medalQ.splice(0) : [medalQ.shift()], k = L[L.length - 1], r = medalRank(k), m = medalOf(k), many = L.length > 1;
   const d = medalUp = document.createElement("button"); d.type = "button"; d.className = "medpop"; d.setAttribute("role", "status");
-  d.innerHTML = `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}${L.some(x => FRAMES.some(f => f.need[0] === x && (f.need[1] ? f.need[1] === medalRank(x) : medalRank(x) < 4))) ? ". New border unlocked!" : ""}</small>`}</span>`;
+  d.innerHTML = `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}${L.some(x => FRAMES.some(f => f.need[0] === x && (f.need[1] ? f.need[1] === medalRank(x) : f.steps || medalRank(x) < 4))) ? ". New border unlocked!" : ""}</small>`}</span>`;
   const hd = document.querySelector("body > header"); d.style.top = Math.max(0, hd ? hd.getBoundingClientRect().bottom : 0) + (phone ? 6 : 14) + "px";
   document.body.appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
   const off = () => { d.classList.remove("on"); setTimeout(() => { d.remove(); medalUp = null; }, 350); }, t = setTimeout(off, phone ? 3500 : 7000);
