@@ -1200,7 +1200,7 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .hview{display:flex;justify-content:flex-end;margin:-6px 0 10px}.hview .seg button{padding:5px 12px;font-size:12.5px}
 .hlist.flat{gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}.hlist.flat .hrow{border:0;border-radius:0;border-bottom:1px solid var(--line);background:transparent}.hlist.flat .hrow:last-child{border-bottom:0}
 .updtoast{position:fixed;top:14px;right:14px;z-index:10050;display:flex;align-items:center;gap:12px;max-width:min(420px,calc(100vw - 28px));padding:12px 12px 12px 14px;border-radius:14px;background:#0f1522;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line2));box-shadow:0 14px 40px rgba(0,0,0,.5);opacity:0;transform:translateY(-10px);transition:opacity .3s,transform .3s}
-.updtoast.on{opacity:1;transform:none}.updtoast .ui{font-size:22px}.updtoast b{display:block;font-size:13.5px}.updtoast small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.updtoast.on{opacity:1;transform:none}.updtoast .ui{font-size:22px;background:none}.updtoast b{display:block;font-size:13.5px}.updtoast small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .updtoast .btn{white-space:nowrap}.updx{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:4px}.updx:hover{color:var(--text)}
 .pickmob{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line2));background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--text);font:inherit;font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle}.pickmob:hover{background:color-mix(in srgb,var(--accent) 22%,transparent)}
 .worldsel{display:inline-flex;gap:2px;padding:3px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2)}.worldsel:empty{display:none}
@@ -3989,7 +3989,8 @@ $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
         name: from || "anonymous", message: msg, page: location.href, character: `${jobOf().label} Lv ${S.level}`, browser: navigator.userAgent})});
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.success !== false){ sent.push(Date.now()); try { localStorage.setItem("msacc-cf", JSON.stringify(sent)); } catch(e){} $("cfMsg").value = ""; say("✓ Sent. Thank you!", "ok");
-      waNote({kind:"contact", type:cfType, from, note:msg, discord:typeof dbgUser === "function" ? dbgUser() : undefined}); }
+      waNote({kind:"contact", type:cfType, from, note:msg, discord:typeof dbgUser === "function" ? dbgUser() : undefined});
+      if (cfType === "idea" && window.__dcSuggest) __dcSuggest({msg, from, char:hasChar() ? `${S.charName || "No name"} · ${jobOf().label} Lv ${S.level}` : ""}); }
     else say("Couldn't send right now — please try again later.", "bad");
   } catch(e){ say("Couldn't send right now — check your connection.", "bad"); }
   $("cfSend").disabled = false; });

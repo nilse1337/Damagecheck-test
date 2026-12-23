@@ -33,6 +33,8 @@ export default {
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
       if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
       const user = await sessionUser(req, env);
+      if (url.pathname === "/suggest" && req.method === "POST") return await suggest(req, env, user, origin, out);   // these two also work without a login
+      if (url.pathname === "/thanks" && req.method === "POST") return await thanks(req, env, user, out);
       if (!user) return out({ok: false, error: "not logged in"}, 401);
       if (url.pathname.startsWith("/admin/")){
         // only the Discord ids in ADMIN_IDS (a Worker setting): checked here on every call, the page itself proves nothing
@@ -57,7 +59,7 @@ export default {
       }
       if (url.pathname === "/logout" && req.method === "POST"){ await env.DB.prepare("DELETE FROM sessions WHERE hash = ?").bind(user.hash).run(); return out({ok: true}); }
       if (url.pathname === "/account" && req.method === "DELETE"){
-        await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user = ?").bind(user.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id)]);
+        await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user = ?").bind(user.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id), unlinkSugg(env, user.id)]);
         return out({ok: true});
       }
       return out({ok: false, error: "not found"}, 404);
@@ -208,6 +210,42 @@ async function charNow(origin, url, env, out){
   return out({ok: true, char: d ? {name: d.name, level: d.level, job: d.job, fame: d.fame, gear: Object.fromEntries(Object.entries(d.gear || {}).filter(([, g]) => g && g.name).map(([k, g]) => [k, g.name]))} : null});
 }
 
+/* ---------- suggestions from the site's form: judged on the admin page (Requests tab), and once accepted the sender gets one thank-you on the site.
+   Who sent it: the logged-in account (from the session, not what the page says) and the random id only the sending browser gets back.
+   The character name is typed by the visitor, so it is only shown to the admin and never decides who gets the thank-you. ---------- */
+const TOPICS = [["scanner", "Scanner & import", /\b(scan\w*|ocr|screenshots?|import\w*|camera|photos?|misread\w*|recogni\w*)\b/gi],
+  ["damage", "Damage & accuracy", /\b(damage|dmg|accuracy|acc|hits?|crit\w*|formulas?|skills?|avoid\w*|magic|attacks?|dps)\b/gi],
+  ["monsters", "Monsters & maps", /\b(monsters?|mobs?|maps?|spawns?|drops?|exp|mesos?|train\w*|grind\w*|boss\w*|farm\w*)\b/gi],
+  ["gear", "Gear & prices", /\b(gear|equip\w*|items?|scroll(s|ed|ing)?|upgrades?|weapons?|armou?rs?|prices?|market|stars?|arrows?|potions?)\b/gi],
+  ["quests", "Quests", /\bquest\w*/gi],
+  ["design", "Design & layout", /\b(design|layout|colou?rs?|themes?|dark|light|buttons?|fonts?|mobile|phone|tablet|tiles?|languages?|translat\w*)\b/gi],
+  ["account", "Account & characters", /\b(accounts?|log ?in|discord|sync\w*|sav(e|ed|ing)|history|characters?|profiles?)\b/gi],
+  ["other", "Other", null]];
+const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
+const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
+const unlinkSugg = (env, id) => env.DB.prepare("UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?").bind(id);
+async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
+async function suggest(req, env, user, origin, out){
+  const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(); if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
+  // at most 5 an hour from one address and 200 a day in all; the address is only kept (hashed) for that hour
+  const ip = await sha("sugg" + (req.headers.get("CF-Connecting-IP") || "?")), id = rand(16);
+  await env.DB.prepare("DELETE FROM suggrate WHERE t < ?").bind(now - 36e5).run();
+  const c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM suggrate WHERE ip = ?) AS one, (SELECT COUNT(*) FROM suggestions WHERE t > ?) AS every").bind(ip, now - 864e5).first();
+  if (c.one >= 5 || c.every >= 200) return out({ok: false, error: "too many"}, 429);
+  await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
+    env.DB.prepare("INSERT INTO suggestions (id, user, uname, char, sender, msg, topic, site, status, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)").bind(id, user ? user.id : null, user ? user.name : null,
+      plain(b.char, 60) || null, plain(b.from, 80) || null, msg, topicOf(msg), /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
+  return out({ok: true, id});
+}
+// {ids: the ids this browser has}: its accepted suggestions, plus those of the logged-in account, not thanked yet. {seen: ids}: the thank-you was shown
+async function thanks(req, env, user, out){
+  const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
+  const seen = list(b.seen), ids = list(b.ids);
+  if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
+  const {results} = await env.DB.prepare(`SELECT id, msg FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  return out({ok: true, thanks: results.map(r => ({id: r.id, msg: r.msg.slice(0, 140)}))});
+}
+
 async function ensure(env){
   if (ready) return;
   await env.DB.batch([
@@ -221,6 +259,9 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS crpace (m INTEGER PRIMARY KEY, n INTEGER)"),
     env.DB.prepare("DELETE FROM crpace WHERE m < ?").bind(Math.floor(Date.now() / 60e3) - 60),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS suggrate (ip TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
   for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
@@ -250,7 +291,8 @@ async function admin(req, url, env, me, out){
       FROM users u ORDER BY COALESCE(NULLIF(u.updated, 0), u.created) DESC LIMIT 2000`).bind(now).all();
     const bans = (await db.prepare("SELECT id, name, reason, t FROM bans ORDER BY t DESC").all()).results;
     const admins = (await db.prepare("SELECT id, name, by, t FROM admins ORDER BY t").all()).results;
-    return out({ok: true, me: me.id, owner: isOwner(env, me.id), owners: String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), admins, users: results.map(r => Object.assign(r, {role: isOwner(env, r.id) ? "owner" : r.admin ? "admin" : "",avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined})), bans});
+    const requests = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE status = 'new'").first()).n;
+    return out({ok: true, requests, me: me.id, owner: isOwner(env, me.id), owners: String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), admins, users: results.map(r => Object.assign(r, {role: isOwner(env, r.id) ? "owner" : r.admin ? "admin" : "",avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined})), bans});
   }
   if (p === "user" && req.method === "GET"){
     const id = url.searchParams.get("id"); if (!okId(id)) return out({ok: false, error: "bad id"}, 400);
@@ -318,6 +360,7 @@ async function admin(req, url, env, me, out){
     const scans = ids.map(id => ({id, changed: changed[id] || null, user: who[id] && who[id].user || null, uname: who[id] && who[id].user ? who[id].name || "" : "", created: who[id] && who[id].t || null}));
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
   }
+  if (p === "requests" && req.method === "GET") return out({ok: true, topics: TOPICS.map(([k, name]) => ({k, name})), requests: (await db.prepare("SELECT * FROM suggestions ORDER BY t DESC LIMIT 1000").all()).results});
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
   if (p === "flagged" && req.method === "GET"){
@@ -333,6 +376,12 @@ async function admin(req, url, env, me, out){
     let b; try { b = await req.json(); } catch (e) { return out({ok: false, error: "bad json"}, 400); }
     const a = String(b.action || ""), id = String(b.id || "");
     if (a === "delreport"){ await db.prepare("DELETE FROM reports WHERE id = ?").bind(String(b.report || "")).run(); await log(a, b.report); return out({ok: true}); }
+    if (a === "request"){   // judge a suggestion, or move it to another topic. Already thanked stays thanked: never twice
+      const topic = b.topic !== undefined; if (topic ? !TOPICS.some(x => x[0] === b.topic) : !["new", "accepted", "declined"].includes(b.status)) return out({ok: false, error: "bad request"}, 400);
+      const r = await (topic ? db.prepare("UPDATE suggestions SET topic = ? WHERE id = ?").bind(b.topic, String(b.request || "")) : db.prepare("UPDATE suggestions SET status = ?, decided = ? WHERE id = ?").bind(b.status, b.status === "new" ? null : now, String(b.request || ""))).run();
+      if (!r.meta.changes) return out({ok: false, error: "no such suggestion"}, 404);
+      await log(a, b.request, topic ? "topic: " + b.topic : b.status); return out({ok: true, decided: b.status === "new" ? null : now});
+    }
     if (a === "switch"){
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can switch actions"}, 403);
       const s = SWITCHES.find(x => x.k === b.k); if (!s || typeof b.on !== "boolean") return out({ok: false, error: "no such action"}, 400);
@@ -383,7 +432,7 @@ async function admin(req, url, env, me, out){
       await log(a, id, changed.length ? "changed: " + changed.join(", ") : "no changes"); return out({ok: true, updated: now});
     }
     if (a === "delete"){
-      await db.batch([db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM users WHERE id = ?").bind(id), db.prepare("DELETE FROM admins WHERE id = ?").bind(id),
+      await db.batch([db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM users WHERE id = ?").bind(id), db.prepare("DELETE FROM admins WHERE id = ?").bind(id), unlinkSugg(env, id),
         ...(b.reports ? [db.prepare("DELETE FROM reports WHERE user = ?").bind(id)] : [])]);
       await log(a, id, b.reports ? "with reports" : ""); return out({ok: true});
     }

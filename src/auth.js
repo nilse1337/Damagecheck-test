@@ -109,6 +109,26 @@
       const r = await api("/data"); if (!r.ok || !r.data) return false; loadKeep(r.data, r.updated); return true; }
   };
   // something was loaded into this device by hand (the phone scan via the QR code): it is the newest character now
+  /* ---- suggestions: sent along to the admin page; once accepted, one thank-you here. This browser keeps the ids it got back, a logged-in account works on every device ---- */
+  const SUGG_KEY = "dc_sugg_v1", sugg = async (path, body) => (await fetch(AUTH_API + path, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, auth ? {"Authorization": "Bearer " + auth.token} : {}), body: JSON.stringify(body)})).json();
+  const suggIds = L => { try { localStorage.setItem(SUGG_KEY, JSON.stringify(L.slice(-20))); } catch(e){} };
+  window.__dcSuggest = async o => { try { const r = await sugg("/suggest", o); if (r.ok) suggIds([...rd(SUGG_KEY, []), r.id]); } catch(e){} };
+  let thankT = 0;
+  async function thank(){
+    const ids = rd(SUGG_KEY, []), free = () => !document.hidden && !document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.updtoast");
+    if (!auth && !ids.length || Date.now() - thankT < 5 * 60e3 || !free()) return;
+    thankT = Date.now();
+    try {
+      const r = await sugg("/thanks", {ids}), L = r.ok && r.thanks || []; if (!L.length) return;
+      if (!free()){ thankT = 0; return; }   // something opened meanwhile: at the next look
+      const d = document.createElement("div"), one = L.length === 1; d.className = "updtoast"; d.setAttribute("role", "status");
+      d.innerHTML = `<span class="ui">💡</span><div><b>Thank you! Your suggestion${one ? " was" : "s were"} accepted</b>${L.slice(0, 3).map(x => `<small style="overflow-wrap:anywhere">“${esc(x.msg)}${x.msg.length >= 140 ? "…" : ""}”</small>`).join("")}${L.length > 3 ? `<small>and ${L.length - 3} more</small>` : ""}</div><button class="updx" aria-label="Close">✕</button>`;
+      document.body.appendChild(d); requestAnimationFrame(() => d.classList.add("on"));
+      d.querySelector(".updx").onclick = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 300); };
+      const seen = L.map(x => x.id); suggIds(ids.filter(i => !seen.includes(i))); await sugg("/thanks", {seen});
+    } catch(e){}
+  }
+  setTimeout(thank, 4000); setInterval(thank, 30e3); document.addEventListener("visibilitychange", thank);
   window.__dcTouch = () => { meta.t = Date.now(); keep(); };
   async function pull(auto){
     if (!auth || busy) return; busy = true; state = "sync"; draw(); lastPull = Date.now();

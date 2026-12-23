@@ -63,4 +63,6 @@ get anything back; the Worker checks this on every call, so the page itself (whi
 - **Actions**: on/off switches for everything that runs by itself (GitHub Actions of both sites, saving scans, WhatsApp, ClassicRank refresh). Only owners
   can switch. A new one: add it to `SWITCHES` in `worker.js` and let the job look for its key in `off` from `/online` (see the `switch` job in `drops.yml`).
 - **Owners and admins**: the ids in `ADMIN_IDS` are owners (can't be changed from the page). An owner can press **⭐ Make this user admin** on an account (they must have logged in once); admins can do everything except manage other admins or touch owners. Listed under **Admins**. **🔨 Ban account** logs them out everywhere and stops them logging in (and takes away admin).
+- **Requests**: suggestions from the site's form (`POST /suggest`, table `suggestions`), grouped by topic (`TOPICS` in `worker.js`, guessed from the words). After **Accept** the sender
+  gets one thank-you on the site (`POST /thanks`): matched on the logged-in account or on the random id the sending browser got back, never on the character name. Test: `test/suggestions_test.js`.
 - New tables (`bans`, `admins`, `reports`, `audit`) are made by the Worker itself; `schema.sql` doesn't have to be run again.
