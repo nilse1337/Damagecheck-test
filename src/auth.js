@@ -70,6 +70,7 @@
   }
 
   /* ---- talk to the Worker ---- */
+  const myStyle = () => { try { return "?style=" + (localStorage.getItem("msacc-style") || "1"); } catch(e){ return ""; } };   // which style you use, for the admin page
   // nothing going on here right now (no window, scan or typing open), so the page may load the other device's data by itself
   function quiet(){ if (document.hidden) return false;
     // a phone scan for your computer (QR code) is starting or running here: a reload would throw the scan away
@@ -77,7 +78,7 @@
     const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false; try { if (typeof LIVE !== "undefined" && LIVE.stream) return false; } catch(e){} return true; }
   // the other open sessions follow: every 45 s a tiny check (only the save time) and a load when the account has something newer
   setInterval(async () => { if (!auth || busy || pushT || document.hidden || !quiet()) return;
-    try { const me = await api("/me"); if (me.ok && me.updated && me.updated !== meta.base && !busy) pull("tick"); } catch(e){} }, 45e3);
+    try { const me = await api("/me" + myStyle()); if (me.ok && me.updated && me.updated !== meta.base && !busy) pull("tick"); } catch(e){} }, 45e3);
   // the other device's newer data: a small bar with Load (the account menu has the same button)
   function offer(r){
     newer = r; state = "newer"; draw();
@@ -151,7 +152,7 @@
     if (!auth || busy) return; busy = true; state = "sync"; draw(); lastPull = Date.now();
     try {
       if (!auth.user){ const me = await api("/me"); if (me.ok){ auth.user = me.user; save1(); } }
-      const r = await api("/data"); if (!r.ok) throw new Error(r.error);
+      const r = await api("/data" + myStyle()); if (!r.ok) throw new Error(r.error);
       const mine = local(), dirty = sigOf(mine) !== meta.sig, hasChar = !!(S.charImported || S.charTemplate || (mine.H.snaps || []).length);
       const first = meta.first; if (first){ delete meta.first; keep(); }
       if (!r.data){ busy = false; await push(true); return; }                              // nothing saved yet: save this device
