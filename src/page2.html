@@ -271,7 +271,10 @@ svg text{font-family:var(--mono)}
 .impgrid label{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .impgrid .txt{height:34px}.impgrid .txt.miss{border-color:var(--bad)}
 .status{font-size:12.5px;margin-top:8px}
-.setgrid{display:grid;gap:14px}
+.setgrid{display:grid;gap:14px;align-content:start}
+.setcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:700px){.setcols{grid-template-columns:minmax(0,1fr)}}
+.setsec{display:grid;gap:12px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}.setsec h4{margin:0;font-size:15px}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}.setrow .note{display:block;font-weight:500}.setrow input[type=checkbox]{width:20px;height:20px;flex:none}
 
 @media (max-width:1180px){.cb-row{grid-template-columns:repeat(3,1fr)}.layout{grid-template-columns:1fr}.insp{position:static;max-height:none}.more-grid{grid-template-columns:1fr}}
 @media (max-width:760px){.cb-row{grid-template-columns:1fr 1fr}.summary{grid-template-columns:1fr 1fr}.toolbar #inSearch{flex-basis:100%}.toolbar select{max-width:none}.imp{grid-template-columns:1fr}main{padding:12px}.title span{display:none}.hbtns .lbltxt{display:none}}
@@ -2041,31 +2044,35 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <div class="modal" id="setModal">
   <div class="panel wide">
     <div class="mhead"><h3>⚙ Settings</h3><button class="btn small" data-close="setModal" style="margin-left:auto">✕</button></div>
-    <div class="two" style="gap:18px">
+    <div class="setcols">
       <div class="setgrid">
-        <div><label class="lbl">Accuracy formula</label>
-          <select id="inMode"><option value="mscw">MSCW (MeowDB Classic World)</option><option value="prebb">Classic Pre-BB physical (v62/v83)</option></select>
-          <div class="formula" id="formulaText" style="margin-top:8px"></div></div>
-        <div><label class="lbl">Darkness on you (%)</label>
-          <div class="step"><button data-step="darkness:-5">−</button><input id="inDark" inputmode="numeric"><button data-step="darkness:5">+</button></div>
-          <div class="note" style="margin-top:4px">Landed hits = hit chance × (1 − darkness).</div></div>
-        <div><label class="lbl">Element damage multipliers</label>
-          <div class="two"><div><span class="note">Weak ×</span><input class="txt mono" id="inWeakMul" inputmode="decimal"></div><div><span class="note">Resistant ×</span><input class="txt mono" id="inStrongMul" inputmode="decimal"></div></div></div>
-      </div>
-      <div class="setgrid">
-        <div id="estBox"><label class="lbl">Don't know your ACC? Estimate it</label>
+        <section class="setsec"><h4>Display</h4>
+          <div class="setrow"><span id="themeLbl">Theme</span><div class="seg" role="group" aria-labelledby="themeLbl"><button type="button" data-theme-set="dark">🌙 Dark</button><button type="button" data-theme-set="light">☀ Light</button></div></div>
+          <label class="setrow tourtog"><span>Site tour<span class="note">Starts when you close Settings</span></span><input type="checkbox" id="tourOn"></label></section>
+        <section class="setsec" id="estBox"><h4>Don't know your ACC? Estimate it</h4>
           <div class="chips" id="classChips"></div>
-          <div class="three" style="margin-top:8px">
+          <div class="three">
             <div><span class="note" id="lblPrimary">Total DEX</span><input class="txt mono" id="inPrimary" inputmode="numeric"></div>
             <div><span class="note">Total LUK</span><input class="txt mono" id="inLuk" inputmode="numeric"></div>
             <div><span class="note">Gear ACC</span><input class="txt mono" id="inGear" inputmode="numeric"></div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;margin-top:8px"><span>Estimate: <b class="mono" style="font-size:18px;color:var(--accent2)" id="outEst">0</b></span><button class="btn primary small" id="btnApplyEst" style="margin-left:auto">Use as my ACC</button></div>
-          <div class="note" id="estNote" style="margin-top:6px"></div></div>
-        <div class="note">Where the numbers come from <span class="qmark" id="dataTip">?</span></div>
-        <div><label class="lbl">Monsters you hid from the top 5 suggestions <span class="qmark" id="blTip">?</span></label><div id="blList" class="chips"></div><div class="note" style="margin-top:4px">Click one to suggest it again.</div></div>
-        <div><label class="tourtog"><input type="checkbox" id="tourOn"> Show the site tour <span class="note">(short steps — starts when you close Settings)</span></label></div>
-        <div><button class="btn danger" id="btnResetAll">Reset everything</button> <span class="qmark" id="resetTip">?</span></div>
+          <div class="setrow"><span>Estimate: <b class="mono" style="font-size:18px;color:var(--accent2)" id="outEst">0</b></span><button class="btn primary small" id="btnApplyEst">Use as my ACC</button></div>
+          <div class="note" id="estNote"></div></section>
+        <section class="setsec"><h4>Hidden monsters <span class="qmark" id="blTip">?</span></h4>
+          <div class="note">Monsters you hid from the top 5 suggestions. Click one to suggest it again.</div><div id="blList" class="chips"></div></section>
+      </div>
+      <div class="setgrid">
+        <section class="setsec"><h4>Calculation <span class="qmark" id="dataTip">?</span></h4>
+          <div><label class="lbl" for="inMode">Accuracy formula</label>
+            <select id="inMode"><option value="mscw">MSCW (MeowDB Classic World)</option><option value="prebb">Classic Pre-BB physical (v62/v83)</option></select>
+            <div class="formula" id="formulaText" style="margin-top:8px"></div></div>
+          <div><label class="lbl" for="inDark">Darkness on you (%)</label>
+            <div class="step"><button data-step="darkness:-5">−</button><input id="inDark" inputmode="numeric"><button data-step="darkness:5">+</button></div>
+            <div class="note" style="margin-top:4px">Landed hits = hit chance × (1 − darkness).</div></div>
+          <div><label class="lbl">Element damage multipliers</label>
+            <div class="two"><div><span class="note">Weak ×</span><input class="txt mono" id="inWeakMul" inputmode="decimal"></div><div><span class="note">Resistant ×</span><input class="txt mono" id="inStrongMul" inputmode="decimal"></div></div></div></section>
+        <section class="setsec"><h4>Your data</h4>
+          <div class="setrow"><span>Start over <span class="qmark" id="resetTip">?</span></span><button class="btn danger" id="btnResetAll">Reset everything</button></div></section>
       </div>
     </div>
   </div>
@@ -3569,7 +3576,7 @@ function renderSettings(){
   const c = CLASSES[S.bClass]; $("lblPrimary").textContent = c.stat;
   $("outEst").textContent = classAcc(S.bClass, S.level, S.bPrimary, S.bLuk) + S.bGear;
   $("estNote").textContent = `floor((1.2 × ${c.stat.split(" ")[1]} + 2 × Lv + 0.6 × LUK) / ${c.div} + ${c.add}) + gear`;
-  document.body.classList.toggle("light", S.theme === "light"); $("btnTheme").textContent = S.theme === "light" ? "☾" : "☀"; syncLightInv();
+  document.body.classList.toggle("light", S.theme === "light"); $("btnTheme").textContent = S.theme === "light" ? "☾" : "☀"; document.querySelectorAll("[data-theme-set]").forEach(b => { const on = (b.dataset.themeSet === "light") === (S.theme === "light"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); syncLightInv();
 }
 
 
@@ -3824,6 +3831,7 @@ $("btnSearchClear").onclick = clearSearch;
 $("inSearch").addEventListener("keydown", e => { if (e.key === "Escape" && $("inSearch").value){ e.stopPropagation(); clearSearch(); } });
 ["inWeakMul","inStrongMul"].forEach((id, i) => $(id).addEventListener("input", e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0){ S[i ? "strongMul" : "weakMul"] = v; renderAll(); } }));
 $("btnSettings").onclick = () => { renderBlacklist(); $("setModal").classList.add("open"); };
+document.querySelectorAll("[data-theme-set]").forEach(b => b.onclick = () => { S.theme = b.dataset.themeSet; renderAll(); });
 $("btnTheme").onclick = () => { S.theme = S.theme === "light" ? "dark" : "light"; renderAll(); };
 $("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPrimary, S.bLuk) + S.bGear; renderAll(); };
 { const RT = `<b>Reset everything</b><ul><li>Clears your character (stat window, class, level, skill), all gear you pasted, the best-set and upgrade choices, potions, buffs, filters and hidden monsters.</li><li>Keeps: pinned ★ monsters, monsters you edited and the light/dark theme.</li><li>Can't be undone — you'll need to paste your stat window and gear again.</li></ul>`;
