@@ -690,6 +690,24 @@ html.touring #toast,html[data-win~="impModal"] .wcard{display:none!important}
 .cb-top .cb-ava{width:76px;height:76px}.cb-ava img{object-fit:contain;object-position:50% 100%}
 .cb-who{flex:1}.cb-sub{font-size:13px;color:var(--muted);font-weight:600}.cb-who #accNote{font-size:12px}
 .cb-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-self:flex-start}
+/* medals (medals.js): places next to the character, window, pop-up */
+:root{--md1:#c9824a;--md2:#c3cede;--md3:#f4c430;--md4:#6fe3f7;--mdin:#1b2233}
+.mdl{display:block;width:44px;height:59px;overflow:visible;flex:none}.mdl.r1{--m:var(--md1)}.mdl.r2{--m:var(--md2)}.mdl.r3{--m:var(--md3)}.mdl.r4{--m:var(--md4)}
+.mdl .mt{fill:var(--mr)}.mdl .mb{fill:var(--m);stroke:color-mix(in srgb,var(--m) 55%,#000);stroke-width:1.5;stroke-linejoin:round}.mdl .mi{fill:none;stroke:var(--mdin);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.mdl .mp{fill:var(--m);stroke:color-mix(in srgb,var(--m) 45%,#000);stroke-width:.8}
+.mdl.open .mt,.mdl.open .mb{fill:color-mix(in srgb,var(--text) 5%,transparent);stroke:color-mix(in srgb,var(--text) 45%,transparent);stroke-width:1.3;stroke-dasharray:3 2.5}.mdl.open .mi{stroke:color-mix(in srgb,var(--text) 50%,transparent)}
+.cb-medals{display:flex;align-items:center;gap:4px}.mslot{background:none;border:0;border-radius:10px;padding:5px 6px;cursor:pointer;transition:transform .15s,background-color .15s}.mslot[draggable="true"]{cursor:grab}
+.mslot:hover{background:color-mix(in srgb,var(--text) 8%,transparent);transform:translateY(-2px)}.mslot.over{background:color-mix(in srgb,var(--accent) 28%,transparent)}.mslot:focus-visible,.medpop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.mall{margin-left:6px;white-space:nowrap}
+@media (min-width:901px){.cb-top .cb-who{flex:0 1 300px}.cb-top .cb-actions{margin-left:auto}}@media (min-width:901px) and (max-width:1150px){.mslot{padding:4px 2px}.mslot .mdl{width:34px;height:46px}}
+@media (max-width:900px){.mslot,.mput,.mauto,.mpick{display:none!important}.mall{margin:0}}
+.minv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}.minv>div{flex:1 1 260px}.minv b{display:block}.minv small,.mcard small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}
+.minv input{flex:1 1 220px;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:9px;padding:9px 11px;font:inherit;font-size:13px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:18px 22px;margin-bottom:14px}.mcard{display:flex;gap:12px;align-items:flex-start}.mcard>div{flex:1;min-width:0}.mcard.no b{color:var(--muted)}
+.mrk{font-size:12px;font-weight:700;margin-left:8px;padding:1px 8px;border-radius:99px;color:var(--mdin);background:var(--md1)}.mrk.r2{background:var(--md2)}.mrk.r3{background:var(--md3)}.mrk.r4{background:var(--md4)}
+.mbar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 14%,transparent);overflow:hidden;margin:6px 0 2px}.mbar i{display:block;height:100%;background:var(--good);transform-origin:0 50%}.mput{margin-top:7px}
+.medpop{position:fixed;left:14px;z-index:49;display:flex;align-items:center;gap:14px;max-width:min(360px,calc(100vw - 28px));padding:12px 20px 12px 14px;border:2px solid var(--md3);border-radius:16px;background:linear-gradient(120deg,#17305c,#0f5a63);color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.45);opacity:0;transform:translateX(-40px) scale(.92);transition:opacity .25s,transform .35s cubic-bezier(.2,1.500,.4,1)}
+.medpop.on{opacity:1;transform:none}.medpop b{display:block;font-size:17px}.medpop small{display:block;font-size:13px;line-height:1.35;margin-top:2px}.medpop.on .mdl{animation:medswing .55s ease-in-out .2s 4 alternate;transform-origin:50% 0}
+@keyframes medswing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}@media (prefers-reduced-motion:reduce){.medpop,.mslot{transition:none}.medpop.on .mdl{animation:none}}
+@media (max-width:900px){.medpop{left:50%;gap:7px;padding:4px 12px 4px 8px;border-width:1px;border-radius:99px;white-space:nowrap;transform:translate(-50%,-14px)}.medpop.on{transform:translate(-50%,0)}.medpop b{font-size:12.5px}.medpop .mdl{width:18px;height:24px}}
 .charbar .remind-slot.wide{margin:0 0 12px}
 /* Character and Attack: one card each. Coloured title bar, the fields you can change, and below the line what follows from them */
 .cb-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -2904,6 +2922,7 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
     <div class="cb-top">
       <div class="cb-ava" id="cbAva"></div>
       <div class="cb-who"><input id="inName" class="cb-name" placeholder="Your character name" maxlength="16" autocomplete="off" spellcheck="false" title="Your character's name in MapleStory — click to change"><span class="cb-sub" id="cbSub"></span><span class="note" id="accNote"></span></div>
+      <div class="cb-medals" id="cbMedals" role="group" aria-label="Your medals"></div>
       <div class="cb-actions">
         <span id="saveSlotBox"></span>
         <button class="btn small morebtn" id="btnMore">⚙ More stats &amp; buffs ▾</button>
@@ -3083,6 +3102,10 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
     <input id="cfTrap" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
     <div style="display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap"><button type="submit" class="btn primary" id="cfSend">Send</button><span class="note" id="cfStatus"></span></div>
   </form>
+</div></div>
+<div class="modal" id="medalModal" role="dialog" aria-modal="true" aria-labelledby="medalTitle"><div class="panel wide">
+  <div class="mhead"><h3 id="medalTitle">Your medals</h3><button class="btn small" data-close="medalModal" style="margin-left:auto" aria-label="Close">✕</button></div>
+  <div id="medalBody"></div>
 </div></div>
 <div class="modal" id="sfAbout"><div class="panel" style="max-width:480px">
   <div class="mhead"><h3>About &amp; credits</h3><button class="btn small" data-close="sfAbout" style="margin-left:auto">✕</button></div>
@@ -5055,6 +5078,7 @@ $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.success !== false){ sent.push(Date.now()); try { localStorage.setItem("msacc-cf", JSON.stringify(sent)); } catch(e){} $("cfMsg").value = ""; say("✓ Sent. Thank you!", "ok");
       waNote({kind:"contact", type:cfType, from, note:msg, discord:typeof dbgUser === "function" ? dbgUser() : undefined});
+      if (cfType === "bug") medalAdd("bug", Date.now());
       if (cfType === "idea" && window.__dcSuggest) __dcSuggest({msg, from, char:hasChar() ? `${S.charName || "No name"} · ${jobOf().label} Lv ${S.level}` : ""}); }
     else say("Couldn't send right now — please try again later.", "bad");
   } catch(e){ say("Couldn't send right now — check your connection.", "bad"); }

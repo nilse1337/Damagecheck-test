@@ -3,7 +3,7 @@ const HIST_KEY = "msacc-history-v1";
 let HIST = {snaps:[], pics:{}};
 try { const h = JSON.parse(localStorage.getItem(HIST_KEY) || "null"); if (h && Array.isArray(h.snaps)) HIST = Object.assign({pics:{}}, h); } catch(e){}
 { const seen = new Set(); HIST.snaps.forEach(x => { if (seen.has(x.id)) x.id += Math.random().toString(36).slice(2, 6); seen.add(x.id); }); }   // older versions could give two snapshots the same id
-function histSave(){ try { localStorage.setItem(HIST_KEY, JSON.stringify(HIST)); } catch(e){
+function histSave(){ setTimeout(medalCheck, 0); try { localStorage.setItem(HIST_KEY, JSON.stringify(HIST)); } catch(e){
   // too big: drop the oldest pictures that no snapshot of the last 60 uses, then the oldest snapshots
   HIST.snaps = HIST.snaps.slice(-60); const used = new Set(HIST.snaps.map(s => s.pic)); for (const k in HIST.pics) if (!used.has(k)) delete HIST.pics[k];
   try { localStorage.setItem(HIST_KEY, JSON.stringify(HIST)); } catch(e2){} } }
@@ -81,6 +81,7 @@ function histSnapshot(why, force){
   if (force && why !== "Saved automatically") S.histNoAuto = null;
   if (!hasChar()) return null;
   const snap = snapNow(why);
+  if (/^(Stats|Gear|Character) /.test(why || "")) medalAdd("fresh");
   // nothing changed since the last snapshot of this character: just move its time
   const prev = [...HIST.snaps].reverse().find(s => skey(s) === skey(snap));
   const sig = snapSig;
