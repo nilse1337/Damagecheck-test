@@ -221,6 +221,7 @@ const TOPICS = [["scanner", "Scanner & import", /\b(scan\w*|ocr|screenshots?|imp
   ["design", "Design & layout", /\b(design|layout|colou?rs?|themes?|dark|light|buttons?|fonts?|mobile|phone|tablet|tiles?|languages?|translat\w*)\b/gi],
   ["account", "Account & characters", /\b(accounts?|log ?in|discord|sync\w*|sav(e|ed|ing)|history|characters?|profiles?)\b/gi],
   ["other", "Other", null]];
+const topicList = () => TOPICS.map(([k, name]) => ({k, name}));
 const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
 const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
 const unlinkSugg = (env, id) => env.DB.prepare("UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?").bind(id);
@@ -286,6 +287,7 @@ async function admin(req, url, env, me, out){
         (SELECT COUNT(*) FROM sessions s WHERE s.user = u.id AND s.expires > ?1) AS sessions,
         (SELECT MAX(expires) FROM sessions s WHERE s.user = u.id) AS lastexp,
         (SELECT COUNT(*) FROM reports r WHERE r.user = u.id) AS reports,
+        (SELECT MAX(t) FROM reports r WHERE r.user = u.id AND r.kind = 'stats') AS scan,
         (SELECT COALESCE(reason, '') FROM bans b WHERE b.id = u.id) AS banned,
         (SELECT 1 FROM admins a WHERE a.id = u.id) AS admin
       FROM users u ORDER BY COALESCE(NULLIF(u.updated, 0), u.created) DESC LIMIT 2000`).bind(now).all();
@@ -301,8 +303,10 @@ async function admin(req, url, env, me, out){
     const reports = (await db.prepare(REP + " WHERE user = ? ORDER BY t DESC LIMIT 300").bind(id).all()).results;
     const ban = await db.prepare("SELECT reason, t FROM bans WHERE id = ?").bind(id).first(), adm = await db.prepare("SELECT by, t FROM admins WHERE id = ?").bind(id).first();
     const role = isOwner(env, id) ? "owner" : adm ? "admin" : "";
+    const requests = (await db.prepare("SELECT * FROM suggestions WHERE user = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
+    const audit = (await db.prepare("SELECT t, action, detail, (SELECT name FROM users WHERE id = admin) AS by FROM audit WHERE target = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
-    return out({ok: true, user: u ? Object.assign(pub(u), {created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
+    return out({ok: true, user: u ? Object.assign(pub(u), {created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, requests, topics: topicList(), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
   }
   if (p === "reports" && req.method === "GET"){
     const {results} = await db.prepare(REP + " ORDER BY t DESC LIMIT 300").all();
@@ -360,7 +364,7 @@ async function admin(req, url, env, me, out){
     const scans = ids.map(id => ({id, changed: changed[id] || null, user: who[id] && who[id].user || null, uname: who[id] && who[id].user ? who[id].name || "" : "", created: who[id] && who[id].t || null}));
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
   }
-  if (p === "requests" && req.method === "GET") return out({ok: true, topics: TOPICS.map(([k, name]) => ({k, name})), requests: (await db.prepare("SELECT * FROM suggestions ORDER BY t DESC LIMIT 1000").all()).results});
+  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), requests: (await db.prepare("SELECT * FROM suggestions ORDER BY t DESC LIMIT 1000").all()).results});
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
   if (p === "flagged" && req.method === "GET"){
