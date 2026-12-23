@@ -78,6 +78,7 @@ async function crDaily(){
       if (i) await new Promise(r => setTimeout(r, 1100));
       const r = await fetch(`${CR_API.slice(0, -1)}?names=${names.slice(i, i + 20).join(",")}&world=${w}&fields=name,level,job,fame,last_checked`, {referrerPolicy:"no-referrer"}); if (!r.ok) return;
       rows.push(...(await r.json()).data); }
+    if (rows.length) medalAdd("rank", 1);
     for (const d of rows) d.pic = await crAvatar(d.name, w, true);
     if (!crFree()) return;
     localStorage.setItem(CR_DAY, day);

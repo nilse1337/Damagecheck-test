@@ -995,6 +995,7 @@ async function crChar(name){   // {name, level, job, fame, gear:{slot: item name
   const w = cozyWorld(), get = async u => { const r = await fetch(u, {referrerPolicy:"origin", signal:AbortSignal.timeout(8000)}); if (r.status === 404 && u.startsWith(CR_API)) return {data:null}; if (!r.ok) throw new Error(r.status); return r.json(); };
   let d; try { d = (await get(`${CR_HIST.replace("/levels", "/char")}?world=${w}&name=${name}`)).char; }   // our Worker: with the equipment
   catch(e){ try { d = (await get(`${CR_API}${name}?world=${w}&fields=name,level,job,fame`)).data; } catch(x){ return undefined; } }
+  if (d) medalAdd("rank", 1);
   return d && {name:d.name, level:d.level, job:crJob(d.job), fame:d.fame, gear:d.gear || {}};
 }
 /* the items ClassicRank saw you wear, with their normal stats (it doesn't know your scrolls); an item you had here already keeps its own */
@@ -1659,7 +1660,7 @@ async function crFind(name){
   const sw = {i:["j","l","1","I"], j:["i"], l:["I","1","i"], I:["l","1"], "1":["l","I"], o:["0"], O:["0"], "0":["o","O"], e:["c"], c:["e"], rn:["m"], m:["rn"]};
   const tries = [name];
   for (let p = 0; p < name.length && tries.length < 14; p++) for (const [a, bs] of Object.entries(sw)) if (name.startsWith(a, p)) for (const b of bs){ const v = name.slice(0, p) + b + name.slice(p + a.length); if (!tries.includes(v) && /^[A-Za-z0-9]{3,12}$/.test(v)) tries.push(v); }
-  for (const t of tries.slice(0, 14)){ const pic = await crAvatar(t); if (pic) return {pic, name:t}; }
+  for (const t of tries.slice(0, 14)){ const pic = await crAvatar(t); if (pic){ medalAdd("rank", 1); return {pic, name:t}; } }
   return null;
 }
 async function crApply(){   // after the stats: your picture (and right name) from ClassicRank, so the character info step can be skipped

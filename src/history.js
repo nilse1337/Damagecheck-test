@@ -81,9 +81,9 @@ function histSnapshot(why, force){
   if (force && why !== "Saved automatically") S.histNoAuto = null;
   if (!hasChar()) return null;
   const snap = snapNow(why);
-  if (/^(Stats|Gear|Character) /.test(why || "")) medalAdd("fresh");
   // nothing changed since the last snapshot of this character: just move its time
   const prev = [...HIST.snaps].reverse().find(s => skey(s) === skey(snap));
+  medalUse(prev, snap);
   const sig = snapSig;
   if (!force && prev && sig(prev) === sig(snap)){ prev.t = snap.t; histSave(); S.curSlot = skey(snap); S.curSnap = prev.id; return prev; }
   HIST.snaps.push(snap); if (HIST.snaps.length > 200) HIST.snaps.shift(); histSave(); S.curSlot = skey(snap); S.curSnap = snap.id; return snap;
