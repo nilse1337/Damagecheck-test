@@ -1,0 +1,49 @@
+// node src/test/cr_daily.js <url of the readable build, /tmp/index.full.html, on localhost> : the daily ClassicRank refresh (needs Playwright). ClassicRank itself is faked
+const assert = require("assert"), {chromium} = require("playwright");
+const URL_ = process.argv[2], DAY = 864e5, NOW = Date.parse("2026-12-23T12:00:00Z"), KEY = "msacc-fire-ice-v4", HK = "msacc-history-v1";
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const gear = {weapon:{name:"Battle Bow", sub:21, st:{atk:60}, ex:{}, slots:0}}, st = {str:20, dex:150, int:4, luk:4, acc:90, atkMin:50, atkMax:90, magic:0, critRate:5, critDmg:150};
+const snap = (id, name, lv, job, t, o) => Object.assign({id, t, why:"", name, pic:"", lv, job, fame:1, st, gear, builds:null, buildPick:null, build:"Low STR"}, o);
+const row = (name, level, job, fame) => ({world:"windia", name, level, job, fame, last_checked:new Date(NOW - 36e5).toISOString()});
+(async () => {
+  const b = await chromium.launch(), errs = [];
+  async function open(rows, o = {}){
+    const c = await b.newContext(), p = await c.newPage(), asked = []; p.on("pageerror", e => errs.push(String(e)));
+    await p.clock.install({time:new Date(NOW)});
+    await p.route(/^https:/, r => r.abort());
+    await p.route(/classicrank\.com\/api\/v1\/characters\?/, r => { asked.push(new URL(r.request().url()).searchParams.get("names")); r.fulfill({json:{data:rows}, headers:{"Access-Control-Allow-Origin":"*"}}); });
+    await p.route(/classicrank\.com\/api\/avatar/, r => r.fulfill({body:PNG, contentType:"image/png", headers:{"Access-Control-Allow-Origin":"*"}}));
+    await p.route(/workers\.dev\/online/, r => r.fulfill({json:{ok:true, n:1, scans:1, off:o.off || []}, headers:{"Access-Control-Allow-Origin":"*"}}));
+    await p.route(URL_, async r => { const x = await r.fetch(); r.fulfill({response:x, body:(await x.text()).replace('"use strict";', '"use strict";window.__ev = s => eval(s);')}); });
+    const snaps = [snap("a", "Mainy", 34, "hunter", NOW - 5 * DAY), snap("b", "Alty", 28, "bowman", NOW - 5 * DAY), snap("c", "Wrongy", 40, "cleric", NOW - 5 * DAY), snap("d", "Lowy", 50, "hunter", NOW - 5 * DAY)];
+    const S = {welcomeSeen:true, tour:"done", charName:"Mainy", charImported:NOW - 5 * DAY, level:34, fame:1, baseAcc:90, gear, gearAt:NOW - 5 * DAY, gearLv:34, curSnap:"a", char:Object.assign({cls:"bowman", job:"hunter"}, st), statWin:{level:34, acc:90, cls:"bowman", job:"hunter"}};
+    await p.addInitScript(([k, s, hk, h]) => { if (!localStorage.getItem(k)){ localStorage.setItem(k, s); localStorage.setItem(hk, h); } }, [KEY, JSON.stringify(S), HK, JSON.stringify({snaps, pics:{}})]);
+    await p.goto(URL_); await p.clock.runFor(3000);
+    const ev = f => p.evaluate(s => window.__ev(s), `(${f})()`);
+    await ev(() => document.querySelectorAll(".modal.open").forEach(m => m.classList.remove("open")));
+    const run = async ms => { for (let i = 0; i < 4; i++){ await p.clock.runFor(ms / 4); await new Promise(r => setTimeout(r, 250)); } };
+    return {p, ev, run, asked, state:() => ev(() => ({lv:S.level, job:S.char.job, fame:S.fame, dex:S.char.dex, acc:S.baseAcc, gear:S.gear, cur:S.curSnap, pic:!!S.charPic, H:HIST.snaps}))};
+  }
+  const rows = [row("Mainy", 37, "Hunter", 9), row("Alty", 31, "Hunter", 2), row("Wrongy", 45, "Fighter", 5), row("Lowy", 20, "Hunter", 5)];
+  let t = await open(rows); await t.run(12e3);
+  let s = await t.state(); assert.equal(t.asked.length, 1); assert.deepEqual(t.asked[0].split(",").sort(), ["alty", "lowy", "mainy", "wrongy"]);
+  assert.deepEqual([s.lv, s.job, s.fame, s.pic, s.cur], [37, "hunter", 9, true, "cra"]);
+  assert.deepEqual([s.dex, s.acc, s.gear.weapon.st], [150, 90, {atk:60}], "stats and gear stay");
+  const by = id => s.H.find(x => x.id === id);
+  assert.deepEqual([by("a").lv, by("b").lv], [34, 28], "your own saves stay");
+  assert.deepEqual([by("crb").lv, by("crb").job, by("crb").st.dex, by("crb").gear.weapon.st], [31, "hunter", 150, {atk:60}]);
+  assert(!by("crc"), "another class"); assert(!by("crd"), "a lower level");
+  assert.equal(s.H.length, 6);
+  await t.run(120e3); assert.equal(t.asked.length, 1, "once a day");
+  assert.equal((await t.state()).H.length, 6, "no extra automatic save");
+  await t.ev(() => { S.char.dex = 155; renderAll(); }); await t.run(4e3); assert.equal(new Set(await t.ev(() => HIST.snaps.filter(x => x.name === "Mainy").map(skey))).size, 1, "still one character");
+  await t.ev(() => { HIST.snaps = HIST.snaps.filter(x => !x.auto); S.char.dex = 150; S.curSnap = "cra"; histSave(); });
+  rows[0].level = 38; rows[0].last_checked = new Date(NOW + DAY).toISOString(); await t.p.clock.fastForward(DAY); await t.run(62e3); s = await t.state();
+  assert.equal(t.asked.length, 2, "the next day again"); assert.deepEqual([s.lv, s.H.length, by("cra").lv], [38, 6, 38], "the same row");
+  // saved again seconds before the refresh: still the same character
+  t = await open(rows); await t.ev(() => { S.char.dex = 160; renderAll(); }); await t.run(12e3); s = await t.state(); assert.deepEqual([s.lv, s.dex], [38, 160]);
+  assert.equal(new Set(await t.ev(() => HIST.snaps.filter(x => x.name === "Mainy").map(skey))).size, 1, "not split");
+  t = await open(rows, {off:["crdaily"]}); await t.run(70e3); assert.equal(t.asked.length, 0, "switched off");
+  t = await open(rows); await t.ev(() => $("impModal").classList.add("open")); await t.run(70e3); assert.equal(t.asked.length, 0, "during a scan");
+  assert.deepEqual(errs, []); await b.close(); console.log("ok");
+})().catch(e => { console.error(e); process.exit(1); });

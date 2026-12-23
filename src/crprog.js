@@ -63,3 +63,48 @@ function lvProgress(){
   if (!svg) return {lv:D.length ? D[0].lv : null};
   const a = D[0], b = D[D.length - 1]; return {svg, gain:b.lv - a.lv, sub:`${b.lv > a.lv ? `Level <b>${a.lv}</b> → <b>${b.lv}</b>` : `Level <b>${b.lv}</b>`} since ${crDay(a.t)}`};
 }
+/* Once a day (Niels, 23 Dec) every saved character gets its level, job, fame and picture from ClassicRank. Stats and gear stay as you scanned
+   them: ClassicRank doesn't know your stats or scrolls. The new state is its own row in the history, and the next days update that same row */
+const CR_DAY = "dc_crday_v1", CR_WHY = "Updated from ClassicRank";
+const crFree = () => !(window.__siteOff || []).includes("crdaily") && !document.hidden && !document.querySelector(".modal.open, .gcam") && (!window.__dcSync || window.__dcSync.settled());   // not during a scan, and never before a newer save of your other device is in
+let crDayBusy = false;
+async function crDaily(){
+  const day = new Date().toDateString(); if (crDayBusy || !crFree() || localStorage.getItem(CR_DAY) === day) return;
+  const names = [...new Set([...HIST.snaps.map(s => s.name), S.charImported ? S.charName : ""].map(charKey))].filter(n => /^[a-z0-9]{3,12}$/.test(n)); if (!names.length) return;
+  crDayBusy = true;
+  try {
+    const rows = [], w = cozyWorld();
+    for (let i = 0; i < names.length; i += 20){   // 20 names a request is what they allow without a key
+      if (i) await new Promise(r => setTimeout(r, 1100));
+      const r = await fetch(`${CR_API.slice(0, -1)}?names=${names.slice(i, i + 20).join(",")}&world=${w}&fields=name,level,job,fame,last_checked`, {referrerPolicy:"no-referrer"}); if (!r.ok) return;
+      rows.push(...(await r.json()).data); }
+    for (const d of rows) d.pic = await crAvatar(d.name, w, true);
+    if (!crFree()) return;
+    localStorage.setItem(CR_DAY, day);
+    if (rows.filter(crRefresh).length){ histSave(); save(); renderAll(); renderHistory(); }
+  } catch(e){} finally { crDayBusy = false; }
+}
+function crRefresh(d){   // true = something changed
+  const {chains, map} = histChains(), now = {name:d.name, lv:+d.level, t:Date.now()};
+  const fits = (a, t) => sameCharLater({name:a.name, lv:a.lv, job:a.job, t}, Object.assign(now, {job:crJob(d.job) || a.job}));   // same class, no lower level, not faster than possible: else the name was misread and this is someone else
+  const since = c => Math.min(...HIST.snaps.filter(s => map[s.id] === c.key && s.lv === c.last.lv).map(s => s.t));   // when it got this level, not when it was last saved
+  const ch = chains.filter(c => fits(c.last, since(c))).sort((a, b) => b.last.t - a.last.t)[0], base = ch && ch.last, t0 = base ? since(ch) : S.charImported;
+  const cur = !!S.charImported && charKey(S.charName) === charKey(d.name) && (!ch || curKey() === ch.key);
+  if (!base && !cur) return false;
+  const old = cur ? snapNow(CR_WHY) : JSON.parse(JSON.stringify(base)); if (cur && !fits(old, t0)) return false;
+  const job = crJob(d.job) || old.job, fame = d.fame != null && Date.parse(d.last_checked) > (base ? base.t : S.charImported) ? d.fame : old.fame, pic = d.pic ? picKey(d.pic) : old.pic;
+  if (old.lv === now.lv && old.job === job && old.fame === fame && old.pic === pic) return false;
+  if (d.pic) HIST.pics[pic] = d.pic;
+  if (cur){
+    if (job !== S.char.job){ setJob(job); if (S.statWin) Object.assign(S.statWin, {job, cls:S.char.cls}); }
+    applyCinfo({pic:d.pic, level:now.lv, fame});
+    if (old.lv !== now.lv || old.job !== job) toast(`🔄 ${esc(d.name)} is now Lv ${now.lv}${old.job !== job ? ` · ${esc(JOBS[job].label)}` : ""} (from ClassicRank)`);
+  }
+  if (base){   // the same id on every device, so a synced history gets one row and not one per device
+    const sn = Object.assign(cur ? snapNow(CR_WHY) : old, {id:base.cr ? base.id : "cr" + base.id, cr:1, t:now.t, why:CR_WHY, lv:now.lv, job, fame, pic}); delete sn.auto;
+    HIST.snaps = [...HIST.snaps.filter(s => s.id !== sn.id), sn].slice(-200); if (cur) S.curSnap = sn.id;
+    const used = new Set(HIST.snaps.map(s => s.pic)); for (const k in HIST.pics) if (!used.has(k)) delete HIST.pics[k];
+  }
+  return true;
+}
+setTimeout(crDaily, 8e3); setInterval(crDaily, 60e3);
