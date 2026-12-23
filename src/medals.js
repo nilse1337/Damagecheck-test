@@ -1,32 +1,43 @@
-/* ---------- medals: achievements for using the site well, each with four ranks (Full roster: three) ----------
-   MEDALS: k = key, n = name, d = what to do for the next rank, at = Bronze, Silver, Gold, Diamond, ev = counted from events (medalAdd), val = worked out from what is saved.
+/* ---------- medals: achievements for using the site well, with up to four ranks ----------
+   MEDALS: k = key, n = name, d = what to do for the next rank, at = Bronze, Silver, Gold, Diamond (only one goal = one Gold medal), x = extra line in the window, steps = every rank is its own task (val = how many are done in a row), ev = counted from events (medalAdd), val = worked out from what is saved.
    Every goal must be possible in the game: 3 characters per account, level cap 100, 7 pieces with an overall + two-handed weapon (so an overall counts as 2).
    Kept apart from the character (S), so a new character, a reset or a sync conflict never touches them. Logged in: the login Worker (/medals) merges the
    medals of all your devices and counts the players who came in through your invite link. Test: test/medals_test.js */
 const MEDALS = [
   {k:"day", n:"Regular", d:n => `Visit the site on ${n} days`, at:[3, 10, 30, 100], ev:1, c:"#3b82f6", i:"x.xx.x|.xxxx.|xxxxxx|xxxxxx|.xxxx.|x.xx.x"},
-  {k:"fresh", n:"Up to date", d:n => `Import or update your character on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 5, 15, 40], ev:1, c:"#0d9488", i:".xxx.x|x..xxx|x..xxx|x.....|x....x|.xxxx."},
+  {k:"use", n:"Up to date", steps:1, d:n => ["Update the stats of a character you added", "Update the gear of your character", "Look up a monster with the search bar", "Add 3 tiles of your own to At a glance"][n - 1], at:[1, 2, 3, 4],
+    val:() => { const d = MED.ev.use || [], i = ["stat", "gear", "mob", "tile"].findIndex(k => !d.includes(k) && !(k === "tile" && ownTiles() > 2)); return i < 0 ? 4 : i; }, c:"#0d9488", i:".xxx.x|x..xxx|x..xxx|x.....|x....x|.xxxx."},
   {k:"gear", n:"Fully equipped", d:n => `Wear ${n} pieces of equipment (overall = 2)`, at:[3, 5, 7, 8], val:() => { const G = S.charImported && S.gear || {}, on = k => G[k] && G[k].name ? 1 : 0; return SLOTS.reduce((n, [k]) => n + on(k), 0) + (on("overall") && !on("top") && !on("bottom") ? 1 : 0); }, c:"#64748b", i:"....xx|...xxx|x.xxx.|.xxx..|.xx...|x..x.."},
   {k:"climb", n:"Climber", d:n => `Gain ${n} ${n > 1 ? "levels" : "level"} in total on your saved characters`, at:[1, 5, 15, 30], val:() => medalChars().reduce((n, L) => n + Math.max(...L) - Math.min(...L), 0), c:"#16a34a", i:"..xx..|.xxxx.|xxxxxx|..xx..|..xx..|..xx.."},
   {k:"alts", n:"Full roster", d:n => `Save ${n} ${n > 1 ? "different characters" : "character"}`, at:[1, 2, 3], val:() => medalChars().length, c:"#9333ea", i:"..xx..|..xx..|......|.xxxx.|xxxxxx|xxxxxx"},
-  {k:"share", n:"Town crier", d:n => `Share the site on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#ea580c", i:"....xx|..xxxx|xxxxxx|xxxxxx|..xxxx|.x..xx"},
+  {k:"share", n:"Town crier", d:n => `Share your invite link on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#ea580c", i:"....xx|..xxxx|xxxxxx|xxxxxx|..xxxx|.x..xx"},
   {k:"invite", n:"Party leader", d:n => `Get ${n} new ${n > 1 ? "players" : "player"} to log in through your invite link`, at:[1, 3, 5, 10], val:() => MED.inv || 0, c:"#db2777", i:"..xx..|..xx..|xxxxxx|xxxxxx|..xx..|..xx.."},
-  {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions" : "suggestion"}`, at:[1, 3, 5, 10], ev:1, c:"#ca8a04", i:".xxxx.|xxxxxx|xxxxxx|.xxxx.|......|.xxxx."},
-  {k:"ok", n:"Town hero", d:n => `Get ${n} ${n > 1 ? "suggestions" : "suggestion"} accepted`, at:[1, 2, 4, 8], ev:1, c:"#dc2626", i:"x.xx.x|x.xx.x|xxxxxx|xxxxxx|......|xxxxxx"},
-  {k:"bug", n:"Bug hunter", d:n => `Report ${n} ${n > 1 ? "problems" : "problem"}`, at:[1, 3, 5, 10], ev:1, c:"#65a30d", i:".x..x.|..xx..|xxxxxx|.xxxx.|xxxxxx|.x..x."}];
+  {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions" : "suggestion"} (accepted = 2)`, at:[1, 3, 5, 10], val:() => ["idea", "ok"].reduce((n, k) => n + (MED.ev[k] || []).length, 0), c:"#ca8a04", i:".xxxx.|xxxxxx|xxxxxx|.xxxx.|......|.xxxx."},
+  {k:"login", n:"Linked up", d:() => "Log in with Discord", at:[1], val:() => window.__dcIn && __dcIn() ? 1 : 0, c:"#5865f2", i:".x..x.|xxxxxx|x.xx.x|xxxxxx|xx..xx|......"},
+  {k:"tabs", n:"Explorer", d:() => "Use all 4 tabs: Monsters, Gear, History and Tools", at:[4], ev:1, c:"#0891b2", i:"xx..xx|xx..xx|......|......|xx..xx|xx..xx"},
+  {k:"rank", n:"On the charts", d:() => "Have your character on ClassicRank", at:[1], ev:1, c:"#dc2626", i:"..xx..|..xx..|xxxx..|xxxxxx|xxxxxx|xxxxxx",
+    x:`Not on it yet? Register at <a href="https://classicrank.com/update" target="_blank" rel="noopener">classicrank.com</a> with Discord and a screenshot of your Character Info.`}];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
 // row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code: from the login Worker
 let MED = {ev:{}, got:{}, row:null, rowT:0};
 try { MED = Object.assign(MED, JSON.parse(localStorage.getItem(MEDAL_KEY) || "{}")); } catch(e){}
 const medalDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const medalRank = k => (MED.got[k] || []).length, medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
+const medalRank = k => medalOf(k) ? (MED.got[k] || []).length : 0, medalTier = (m, r) => m.at.length > 1 ? r : 3, medalName = (m, r) => MEDAL_RANKS[medalTier(m, r) - 1], medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
 // levels per saved character, without the random example ones
 function medalChars(){ const by = {}, fake = new Set(HIST.snaps.filter(s => s.why === "Random character").map(skey));
   HIST.snaps.forEach(s => { if (s.name && +s.lv && !fake.has(skey(s))) (by[charKey(s.name)] = by[charKey(s.name)] || []).push(+s.lv); }); return Object.values(by); }
 let medalT = 0, medalQ = [];
 function medalSave(){ try { localStorage.setItem(MEDAL_KEY, JSON.stringify(MED)); } catch(e){} clearTimeout(medalT); medalT = setTimeout(medalSync, 3000); }
 function medalAdd(k, id){ id = String(id || medalDay()); const L = MED.ev[k] = MED.ev[k] || []; if (L.includes(id)) return; L.push(id); if (L.length > 100) L.shift(); medalSave(); medalCheck(); }
+const ownTiles = () => (S.tiles || []).filter(t => t && t.id).length;
+// a save of your own character (a = the save before it): scanned again, or changed by hand
+function medalUse(a, b){
+  if (!S.charImported) return;
+  const stats = s => [s.lv, s.st.str, s.st.dex, s.st.int, s.st.luk].join(), did = w => new RegExp(`^(${w}|Character) updated`).test(b.why);
+  if (did("Stats") || a && stats(a) !== stats(b)) medalAdd("use", "stat");
+  if (did("Gear") || a && Object.keys(a.gear || {}).length && JSON.stringify(a.gear) !== JSON.stringify(b.gear)) medalAdd("use", "gear");
+}
 // any new rank? A rank you have never goes away again
 function medalCheck(){
   let any = false;
@@ -63,7 +74,7 @@ function medalSvg(shape, k, rank){
     if (m) px(p + (at(x, y - 1) !== p || at(x - 1, y) !== p ? "l" : at(x, y + 1) !== p || at(x + 1, y) !== p ? "d" : "m"), x, y); else px("mf", x, y);
   }
   if (m) for (let i = 0; i < m.at.length; i++) [[1, 0, "bl"], [0, 1, "bl"], [1, 1, "bm"], [2, 1, "bd"], [1, 2, "bd"]].forEach(([a, b, c]) => { if (i < rank || c !== "bm") px(i < rank ? c : "bo", 9 - m.at.length * 2 + i * 4 + a, 20 + b); });   // one stone per rank; still to win = open
-  return `<svg class="mdl${m ? ` r${rank || 1}${rank ? "" : " dim"}` : " open"}" viewBox="0 0 18 23" shape-rendering="crispEdges" aria-hidden="true"${m ? ` style="--mr:${m.c}"` : ""}>${Object.entries(D).map(([c, d]) => `<path class="${c}" d="${d}"/>`).join("")}</svg>`;
+  return `<svg class="mdl${m ? ` r${rank ? medalTier(m, rank) : 1}${rank ? "" : " dim"}` : " open"}" viewBox="0 0 18 23" shape-rendering="crispEdges" aria-hidden="true"${m ? ` style="--mr:${m.c}"` : ""}>${Object.entries(D).map(([c, d]) => `<path class="${c}" d="${d}"/>`).join("")}</svg>`;
 }
 const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k === k), k, rank);
 
@@ -76,7 +87,7 @@ function medalMove(from, to){ const L = medalRow(); if (to < 0 || to > 4 || from
 function medalOff(at){ const L = medalRow(); if (!L[at]) return; L[at] = null; medalSetRow(L); toast("Medal taken off. Click the open ribbon to pick another one."); }
 function medalDraw(){
   const box = $("cbMedals"); if (!box) return;
-  const h = medalRow().map((k, i) => { const m = medalOf(k), r = medalRank(k), t = m ? `${MEDAL_RANKS[r - 1]} medal: ${m.n}. Drag to move, right-click to take it off` : "Open ribbon: click to pick a medal";
+  const h = medalRow().map((k, i) => { const m = medalOf(k), r = medalRank(k), t = m ? `${medalName(m, r)} medal: ${m.n}. Drag to move, right-click to take it off` : "Open ribbon: click to pick a medal";
       return `<button type="button" class="mslot" data-mslot="${i}" draggable="${!!m}" title="${t}" aria-label="${t}">${m ? medalPic(k) : medalSvg(4)}</button>`; }).join("")
     + `<button type="button" class="btn small mall" data-medals>Medals ${medalWon().length}/${MEDALS.length}</button>`;
   if (box.dataset.v !== h){ const f = document.activeElement && document.activeElement.dataset.mslot; box.dataset.v = h; box.innerHTML = h; if (f) box.children[f].focus(); }
@@ -98,20 +109,21 @@ function medalDraw(){
 /* ---- the window: every medal with its rank and the next goal, and the link to invite players ---- */
 let medalAt = null;   // the place you clicked: a medal you pick goes there
 function medalOpen(at){ medalAt = Number.isInteger(at) ? at : null; $("medalModal").classList.add("open"); medalWindow(); }
-const medalLink = () => location.origin + location.pathname + (MED.code && window.__dcIn && __dcIn() ? "?invite=" + MED.code : "");
+const medalLink = () => MED.code ? location.origin + location.pathname + "?invite=" + MED.code : "";   // your own; the Worker makes the code
 function medalWindow(){
   const row = medalRow(), inn = window.__dcIn && __dcIn();
-  $("medalBody").innerHTML = `<div class="minv"><div><b>Invite a player</b><small>${inn ? `${MED.inv || 0} new ${MED.inv === 1 ? "player" : "players"} logged in through your link so far.` : "Log in with Discord to get your own link. Then new players who log in through it count for you."}</small></div>
-      <input readonly value="${esc(medalLink())}" aria-label="Link to share"><button type="button" class="btn primary" data-mshare>${navigator.share && matchMedia("(hover:none)").matches ? "Share" : "Copy link"}</button></div>
+  $("medalInv").innerHTML = inn ? `<b>Invite link</b><input readonly value="${esc(medalLink())}" placeholder="Getting your link…" aria-label="Your invite link"><button type="button" class="btn small primary" data-mshare ${MED.code ? "" : "disabled"}>${navigator.share && matchMedia("(hover:none)").matches ? "Share" : "Copy"}</button>`
+    : `<button type="button" class="btn small primary" data-dcgo>Log in with Discord for your invite link</button>`;
+  $("medalBody").innerHTML = `
     ${medalAt !== null ? `<p class="note mpick">Pick the medal for place ${medalAt + 1} next to your character.</p>` : ""}
     <div class="mgrid">${MEDALS.map(m => { const r = medalRank(m.k), v = medalVal(m), next = m.at[r], on = row.includes(m.k);
-      return `<div class="mcard${r ? "" : " no"}">${medalPic(m.k)}<div><b>${m.n}</b>${r ? `<span class="mrk r${r}">${MEDAL_RANKS[r - 1]}</span>` : ""}<small>${next ? `${m.d(next)} for ${MEDAL_RANKS[r]}` : "Highest rank reached"}</small>
-        ${next ? `<div class="mbar" role="progressbar" aria-valuenow="${Math.min(v, next)}" aria-valuemax="${next}" aria-label="${m.n}"><i style="transform:scaleX(${Math.min(1, v / next)})"></i></div><small class="mnum">${Math.min(v, next)} / ${next}</small>` : ""}
+      return `<div class="mcard${r ? "" : " no"}">${medalPic(m.k)}<div><b>${m.n}</b>${r ? `<span class="mrk r${medalTier(m, r)}">${medalName(m, r)}</span>` : ""}<small>${next ? m.d(next) + (m.at.length > 1 ? ` for ${MEDAL_RANKS[r]}` : "") : m.at.length > 1 ? "Highest rank reached" : m.d(m.at[0])}</small>${m.x ? `<small>${m.x}</small>` : ""}
+        ${next > 1 && !m.steps ? `<div class="mbar" role="progressbar" aria-valuenow="${Math.min(v, next)}" aria-valuemax="${next}" aria-label="${m.n}"><i style="transform:scaleX(${Math.min(1, v / next)})"></i></div><small class="mnum">${Math.min(v, next)} / ${next}</small>` : ""}
         </div>${r ? `<button type="button" class="btn small mput${on ? " on" : ""}" data-mput="${m.k}" title="${on ? "Next to your character. Click to take it off" : "Show next to your character"}" aria-label="${m.n}: ${on ? "selected, take off" : "show next to your character"}">${on ? "Selected" : "+"}</button>` : ""}</div>`; }).join("")}</div>
     ${MED.row ? `<button type="button" class="btn small mauto" data-mauto>Show my newest five again</button>` : ""}
     <p class="note">${inn ? "Your medals are saved with your account." : "Your medals are kept in this browser. Log in with Discord to keep them on every device."}</p>`;
 }
-$("medalBody").addEventListener("click", async ev => {
+$("medalModal").addEventListener("click", async ev => {
   const p = ev.target.closest("[data-mput]");
   if (p){ const k = p.dataset.mput, L = medalRow(), i = L.indexOf(k);
     if (i >= 0){ L[i] = null; medalSetRow(L); }
@@ -120,7 +132,7 @@ $("medalBody").addEventListener("click", async ev => {
   if (ev.target.closest("[data-mauto]")){ medalSetRow(null); return; }
   if (ev.target.closest("[data-mshare]")){ const url = medalLink();
     try { if (navigator.share && matchMedia("(hover:none)").matches) await navigator.share({title:"MS Classic Damage Check", url}); else { await navigator.clipboard.writeText(url); toast("✓ Link copied. Thanks for sharing!"); } medalAdd("share"); }
-    catch(e){ if (e.name !== "AbortError"){ const f = $("medalBody").querySelector("input"); f.focus(); f.select(); toast("Couldn't copy by itself. The link is selected, copy it by hand."); } } }
+    catch(e){ if (e.name !== "AbortError"){ const f = $("medalInv").querySelector("input"); f.focus(); f.select(); toast("Couldn't copy by itself. The link is selected, copy it by hand."); } } }
 });
 document.addEventListener("click", ev => { if (ev.target.closest("[data-medals]")) medalOpen(); });
 
@@ -131,7 +143,7 @@ function medalPop(){
   if (!medalQ.length || medalUp || document.hidden || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov" + (phone ? ",.updtoast" : ""))) return;
   const L = medalQ.length > 2 ? medalQ.splice(0) : [medalQ.shift()], k = L[L.length - 1], r = medalRank(k), m = medalOf(k), many = L.length > 1;
   const d = medalUp = document.createElement("button"); d.type = "button"; d.className = "medpop"; d.setAttribute("role", "status");
-  d.innerHTML = `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${MEDAL_RANKS[r - 1]}` : `${MEDAL_RANKS[r - 1]} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}</small>`}</span>`;
+  d.innerHTML = `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}</small>`}</span>`;
   const hd = document.querySelector("body > header"); d.style.top = Math.max(0, hd ? hd.getBoundingClientRect().bottom : 0) + (phone ? 6 : 14) + "px";
   document.body.appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
   const off = () => { d.classList.remove("on"); setTimeout(() => { d.remove(); medalUp = null; }, 350); }, t = setTimeout(off, phone ? 3500 : 7000);

@@ -699,8 +699,8 @@ html.touring #toast,html[data-win~="impModal"] .wcard{display:none!important}
 .mslot:hover{background:color-mix(in srgb,var(--text) 8%,transparent);transform:translateY(-2px)}.mslot.over{background:color-mix(in srgb,var(--accent) 28%,transparent)}.mslot:focus-visible,.medpop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.mall{margin-left:6px;white-space:nowrap}
 @media (min-width:901px){.cb-top .cb-who{flex:0 1 300px}.cb-top .cb-actions{margin-left:auto}}@media (min-width:901px) and (max-width:1150px){.mslot{padding:3px 2px}}
 @media (max-width:900px){.mslot,.mput,.mauto,.mpick{display:none!important}.mall{margin:0}}
-.minv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}.minv>div{flex:1 1 260px}.minv b{display:block}.minv small,.mcard small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}
-.minv input{flex:1 1 220px;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:9px;padding:9px 11px;font:inherit;font-size:13px}
+.minv{display:flex;align-items:center;gap:8px;margin:0 10px 0 auto;font-size:13px}.mcard small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}.mcard a{color:inherit;font-weight:700}
+.minv input{width:270px;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:9px;padding:7px 10px;font:inherit;font-size:13px}@media (max-width:700px){#medalModal .mhead{flex-wrap:wrap}#medalModal .mhead [data-close]{margin-left:auto}.minv{order:3;width:100%;margin:10px 0 0}.minv b{display:none}.minv input,.minv [data-dcgo]{flex:1}}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:18px 22px;margin-bottom:14px}.mcard{display:flex;gap:12px;align-items:flex-start}.mcard>div{flex:1;min-width:0}.mcard.no b{color:var(--muted)}
 .mrk{font-size:12px;font-weight:700;margin-left:8px;padding:1px 8px;border-radius:99px;color:var(--mdin);background:var(--md1)}.mrk.r2{background:var(--md2)}.mrk.r3{background:var(--md3)}.mrk.r4{background:var(--md4)}
 .mbar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 14%,transparent);overflow:hidden;margin:6px 0 2px}.mbar i{display:block;height:100%;background:var(--good);transform-origin:0 50%}.btn.mput.on{color:var(--good);border-color:var(--good)}
@@ -3102,7 +3102,7 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
   </form>
 </div></div>
 <div class="modal" id="medalModal" role="dialog" aria-modal="true" aria-labelledby="medalTitle"><div class="panel wide">
-  <div class="mhead"><h3 id="medalTitle">Your medals</h3><button class="btn small" data-close="medalModal" style="margin-left:auto" aria-label="Close">✕</button></div>
+  <div class="mhead"><h3 id="medalTitle">Your medals</h3><div class="minv" id="medalInv"></div><button class="btn small" data-close="medalModal" aria-label="Close">✕</button></div>
   <div id="medalBody"></div>
 </div></div>
 <div class="modal" id="sfAbout"><div class="panel" style="max-width:480px">
@@ -3838,7 +3838,7 @@ function tileSet(def){
     S.tileOff = tileOff().filter(k => k !== back); if (TILE_STD.includes(id)) S.tileOff.push(id); if (id) tileForget(id); id = tileId(put); }
   else if (id){ const t = tileById(id); if (!t) return; Object.keys(t).forEach(k => { if (k !== "id") delete t[k]; }); Object.assign(t, def); tileForget(id); }
   else { if (tileCount() >= TILE_MAX) return; id = put.id; if (o.side === "l"){ S.tiles.unshift(put); S.tileAt = (S.tileAt || 0) + 1; } else S.tiles.push(put); }
-  renderAll();
+  renderAll(); if (ownTiles() > 2) medalAdd("use", "tile");
   const el = document.querySelector(`#summary .tile[data-tid="${id}"]`); if (el){ el.classList.add("tnew"); setTimeout(() => el.classList.remove("tnew"), 500); }
 }
 // a tile that goes away or shows something else: its list closes, and monsters skipped on it count for every tile again
@@ -4732,6 +4732,7 @@ function renderPage(){
   const page = location.hash === "#gear" ? "gear" : location.hash === "#history" ? "hist" : location.hash === "#tools" ? "tools" : "calc";
   $("pageCalc").classList.toggle("on", page === "calc"); $("pageGear").classList.toggle("on", page === "gear"); $("pageHist").classList.toggle("on", page === "hist"); $("pageTools").classList.toggle("on", page === "tools");
   $("navCalc").classList.toggle("on", page === "calc"); $("navGear").classList.toggle("on", page === "gear"); $("navHist").classList.toggle("on", page === "hist"); $("navTools").classList.toggle("on", page === "tools");
+  setTimeout(() => medalAdd("tabs", page), 0);
   if (page === "hist") try { renderHistory(); } catch(e){ console.error(e); }
   if (page === "tools") try { renderTools(); } catch(e){ console.error(e); }
   return page;
@@ -4913,7 +4914,7 @@ $("qChips").onclick = e => { const b = e.target.closest("[data-qf]"); if (!b) re
   if (k === "region"){ $("fRegion").value = S.region === v ? "all" : v; $("fRegion").onchange({target: $("fRegion")}); return; }
   S[k] = S[k] === v ? "all" : v; fUse(k, S[k]); renderAll(); };
 $("fElement").onchange = e => { S.elFilter = e.target.value; fUse("elFilter", S.elFilter); renderAll(); };
-$("inSearch").addEventListener("input", e => { S.search = e.target.value; renderAll(); });
+$("inSearch").addEventListener("input", e => { S.search = e.target.value; renderAll(); if (S.search.trim().length > 2) medalAdd("use", "mob"); });
 const clearSearch = () => { S.search = ""; $("inSearch").value = ""; renderAll(); $("inSearch").focus(); };
 $("btnSearchClear").onclick = clearSearch;
 $("inSearch").addEventListener("keydown", e => { if (e.key === "Escape" && $("inSearch").value){ e.stopPropagation(); clearSearch(); } });
@@ -5076,7 +5077,6 @@ $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.success !== false){ sent.push(Date.now()); try { localStorage.setItem("msacc-cf", JSON.stringify(sent)); } catch(e){} $("cfMsg").value = ""; say("✓ Sent. Thank you!", "ok");
       waNote({kind:"contact", type:cfType, from, note:msg, discord:typeof dbgUser === "function" ? dbgUser() : undefined});
-      if (cfType === "bug") medalAdd("bug", Date.now());
       if (cfType === "idea" && window.__dcSuggest) __dcSuggest({msg, from, char:hasChar() ? `${S.charName || "No name"} · ${jobOf().label} Lv ${S.level}` : ""}); }
     else say("Couldn't send right now — please try again later.", "bad");
   } catch(e){ say("Couldn't send right now — check your connection.", "bad"); }
@@ -5128,7 +5128,7 @@ function autoSave(){
   ind.innerHTML = `<span class="asspin"></span><span>Saving ${esc(S.charName || "character")}…</span>`; ind.classList.remove("done"); ind.classList.add("on");
   try {
     // small changes close together update the same history entry instead of making a new one each time
-    const snap = snapNow("Saved automatically"), prev = [...HIST.snaps].reverse().find(x => skey(x) === skey(snap));
+    const snap = snapNow("Saved automatically"), prev = [...HIST.snaps].reverse().find(x => skey(x) === skey(snap)); medalUse(prev, snap);
     if (prev && prev.auto && Date.now() - prev.t < 15 * 60e3){ Object.assign(prev, snap, {id:prev.id, auto:true}); histSave(); S.curSlot = skey(snap); S.curSnap = prev.id; }
     else { const sn = histSnapshot("Saved automatically", true); if (sn) sn.auto = true; histSave(); }
     save();
