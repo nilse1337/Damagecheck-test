@@ -36,6 +36,7 @@ export default {
       if (url.pathname === "/suggest" && req.method === "POST") return await suggest(req, env, user, origin, out);   // these two also work without a login
       if (url.pathname === "/thanks" && req.method === "POST") return await thanks(req, env, user, out);
       if (!user) return out({ok: false, error: "not logged in"}, 401);
+      if (url.pathname === "/medals" && req.method === "POST") return await medals(req, env, user, out);
       if (url.pathname.startsWith("/admin/")){
         // only the Discord ids in ADMIN_IDS (a Worker setting): checked here on every call, the page itself proves nothing
         if (!await isAdmin(env, user.id)) return out({ok: false, error: "not allowed"}, 403);
@@ -59,7 +60,7 @@ export default {
       }
       if (url.pathname === "/logout" && req.method === "POST"){ await env.DB.prepare("DELETE FROM sessions WHERE hash = ?").bind(user.hash).run(); return out({ok: true}); }
       if (url.pathname === "/account" && req.method === "DELETE"){
-        await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user = ?").bind(user.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id), unlinkSugg(env, user.id)]);
+        await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user = ?").bind(user.id), env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id), ...forget(env, user.id)]);
         return out({ok: true});
       }
       return out({ok: false, error: "not found"}, 404);
@@ -225,7 +226,8 @@ const TOPICS = [["scanner", "Scanner & import", /\b(scan\w*|ocr|screenshots?|imp
 const topicList = () => TOPICS.map(([k, name]) => ({k, name}));
 const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
 const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
-const unlinkSugg = (env, id) => env.DB.prepare("UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?").bind(id);
+// an account is deleted: its medals and invites go, its suggestions stay without a name
+const forget = (env, id) => ["UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM invited WHERE by = ?"].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
   const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(); if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
@@ -244,8 +246,30 @@ async function thanks(req, env, user, out){
   const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
   const seen = list(b.seen), ids = list(b.ids);
   if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
-  const {results} = await env.DB.prepare(`SELECT id, msg FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
-  return out({ok: true, thanks: results.map(r => ({id: r.id, msg: r.msg.slice(0, 140)}))});
+  const {results} = await env.DB.prepare(`SELECT id FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  return out({ok: true, thanks: results.map(r => r.id)});
+}
+
+/* ---------- medals (medals.js on the site): the achievements of an account, merged over its devices, and who came in through its invite link ----------
+   An invite counts once per Discord account and only for an account made in the last hour, so old players and logging in again don't count. */
+const cleanMedals = m => { const o = v => v && typeof v === "object" && !Array.isArray(v) ? Object.entries(v).filter(([k, L]) => /^[a-z]{2,10}$/.test(k) && Array.isArray(L)).slice(0, 30) : [];
+  return {ev: Object.fromEntries(o(m.ev).map(([k, L]) => [k, L.filter(x => typeof x === "string" && /^[\w-]{1,24}$/.test(x)).slice(-100)])),
+    got: Object.fromEntries(o(m.got).map(([k, L]) => [k, L.filter(x => Number.isFinite(x) && x > 0).slice(0, 4)])),
+    row: Array.isArray(m.row) ? Array.from({length: 5}, (_, i) => /^[a-z]{2,10}$/.test(m.row[i] || "") ? m.row[i] : null) : null, rowT: Math.min(+m.rowT || 0, Date.now())}; };
+function mergeMedals(a, b){
+  const both = (x, y, f) => Object.fromEntries([...new Set([...Object.keys(x), ...Object.keys(y)])].map(k => [k, f(x[k] || [], y[k] || [])])), nw = b.rowT > a.rowT ? b : a;
+  return {ev: both(a.ev, b.ev, (x, y) => [...new Set([...x, ...y])].slice(-100)), row: nw.row, rowT: nw.rowT,
+    got: both(a.got, b.got, (x, y) => Array.from({length: Math.max(x.length, y.length)}, (_, i) => Math.min(x[i] || Infinity, y[i] || Infinity)))};
+}
+async function medals(req, env, user, out){
+  const t = await req.text(); if (t.length > 40000) return out({ok: false, error: "too big"}, 413);
+  let b; try { b = JSON.parse(t); } catch (e) {} if (!b || typeof b !== "object") return out({ok: false, error: "bad json"}, 400);
+  const old = await env.DB.prepare("SELECT data, code FROM medals WHERE user = ?").bind(user.id).first(), m = mergeMedals(cleanMedals(old ? JSON.parse(old.data) : {}), cleanMedals(b)), data = JSON.stringify(m), now = Date.now();
+  if (!old || old.data !== data) await env.DB.prepare("INSERT INTO medals (user, code, data, t) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user) DO UPDATE SET data = ?3, t = ?4").bind(user.id, rand(8), data, now).run();
+  if (typeof b.by === "string" && /^[\w-]{11}$/.test(b.by)) await env.DB.prepare("INSERT OR IGNORE INTO invited (who, by, t) SELECT ?1, m.user, ?2 FROM medals m WHERE m.code = ?3 AND m.user != ?4 AND EXISTS (SELECT 1 FROM users WHERE id = ?4 AND created > ?5)")
+    .bind(await sha("invited" + user.id), now, b.by, user.id, now - 36e5).run();
+  const r = await env.DB.prepare("SELECT code, (SELECT COUNT(*) FROM invited WHERE by = ?1) AS n FROM medals WHERE user = ?1").bind(user.id).first();
+  return out({ok: true, medals: m, code: r.code, invited: r.n});
 }
 
 async function ensure(env){
@@ -263,6 +287,9 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS invited_by ON invited(by)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggrate (ip TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
@@ -437,7 +464,7 @@ async function admin(req, url, env, me, out){
       await log(a, id, changed.length ? "changed: " + changed.join(", ") : "no changes"); return out({ok: true, updated: now});
     }
     if (a === "delete"){
-      await db.batch([db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM users WHERE id = ?").bind(id), db.prepare("DELETE FROM admins WHERE id = ?").bind(id), unlinkSugg(env, id),
+      await db.batch([db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM users WHERE id = ?").bind(id), db.prepare("DELETE FROM admins WHERE id = ?").bind(id), ...forget(env, id),
         ...(b.reports ? [db.prepare("DELETE FROM reports WHERE user = ?").bind(id)] : [])]);
       await log(a, id, b.reports ? "with reports" : ""); return out({ok: true});
     }

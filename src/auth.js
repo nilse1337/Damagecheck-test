@@ -21,6 +21,9 @@
     history.replaceState(null, "", location.pathname + location.search);
     if (hm[1] !== "cancel"){ auth = {token: hm[1], user: null}; meta = {first: 1, gone: meta.gone || []}; save1(); keep(); }
   }
+  // came in through a player's invite link: kept until you log in; it only counts for a new account (medals.js sends it, the Worker checks)
+  { const q = new URLSearchParams(location.search), c = q.get("invite");
+    if (c !== null){ q.delete("invite"); history.replaceState(null, "", location.pathname + (String(q) ? "?" + q : "") + location.hash); if (/^[\w-]{11}$/.test(c) && !auth) try { localStorage.setItem("dc_invite_v1", c); } catch(e){} } }
   function save1(){ try { if (auth) localStorage.setItem(TOK_KEY, JSON.stringify(auth)); else localStorage.removeItem(TOK_KEY); } catch(e){} }
 
   const api = async (path, method = "GET", body) => {
@@ -112,7 +115,21 @@
   /* ---- suggestions: sent along to the admin page; once accepted, one thank-you here. This browser keeps the ids it got back, a logged-in account works on every device ---- */
   const SUGG_KEY = "dc_sugg_v1", sugg = async (path, body) => (await fetch(AUTH_API + path, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, auth ? {"Authorization": "Bearer " + auth.token} : {}), body: JSON.stringify(body)})).json();
   const suggIds = L => { try { localStorage.setItem(SUGG_KEY, JSON.stringify(L.slice(-20))); } catch(e){} };
-  window.__dcSuggest = async o => { try { const r = await sugg("/suggest", o); if (r.ok) suggIds([...rd(SUGG_KEY, []), r.id]); } catch(e){} };
+  window.__dcPost = sugg; window.__dcIn = () => !!auth;   // for medals.js
+  window.__dcSuggest = async o => { try { const r = await sugg("/suggest", o); if (r.ok){ suggIds([...rd(SUGG_KEY, []), r.id]); medalAdd("idea", r.id); } } catch(e){} };
+  // about 3 seconds of falling paper, over everything but not in the way of a click; not for people who asked for less motion
+  function confetti(){
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    const box = document.createElement("div"), C = ["#ff4d6d", "#ffd84d", "#4dd97a", "#4da6ff", "#c77dff", "#ff9f43"], R = (a, b) => a + Math.random() * (b - a);
+    box.setAttribute("aria-hidden", "true"); box.style.cssText = "position:fixed;inset:0;z-index:10060;pointer-events:none;overflow:hidden";
+    document.body.appendChild(box);
+    for (let i = 0; i < 90; i++){
+      const p = document.createElement("i"), w = R(6, 11), x = R(-60, 60), turn = R(-900, 900); box.appendChild(p);
+      p.style.cssText = `position:absolute;top:-20px;left:${R(0, 100)}%;width:${w}px;height:${w * (i % 3 ? 1.6 : 1)}px;background:${C[i % C.length]};border-radius:${i % 3 ? 2 : 50}${i % 3 ? "px" : "%"}`;
+      p.animate([{transform: "none", opacity: 1}, {opacity: 1, offset: .8}, {transform: `translate(${x}px,${innerHeight + 40}px) rotate3d(1,.6,.4,${turn}deg)`, opacity: 0}], {duration: R(1800, 2800), delay: R(0, 500), easing: "cubic-bezier(.25,.5,.6,1)", fill: "both"});
+    }
+    setTimeout(() => box.remove(), 3500);
+  }
   let thankT = 0;
   async function thank(){
     const ids = rd(SUGG_KEY, []), free = () => !document.hidden && !document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.updtoast");
@@ -121,11 +138,11 @@
     try {
       const r = await sugg("/thanks", {ids}), L = r.ok && r.thanks || []; if (!L.length) return;
       if (!free()){ thankT = 0; return; }   // something opened meanwhile: at the next look
-      const d = document.createElement("div"), one = L.length === 1; d.className = "updtoast"; d.setAttribute("role", "status");
-      d.innerHTML = `<span class="ui">💡</span><div><b>Thank you! Your suggestion${one ? " was" : "s were"} accepted</b>${L.slice(0, 3).map(x => `<small style="overflow-wrap:anywhere">“${esc(x.msg)}${x.msg.length >= 140 ? "…" : ""}”</small>`).join("")}${L.length > 3 ? `<small>and ${L.length - 3} more</small>` : ""}</div><button class="updx" aria-label="Close">✕</button>`;
+      const d = document.createElement("div"); d.className = "updtoast dcthank"; d.setAttribute("role", "status");
+      d.innerHTML = `<span class="ui">🎉</span><div><b>Your suggestion${L.length > 1 ? "s were" : " was"} accepted!</b><small>The Damage Check admins would like to thank you for your help by submitting ${L.length > 1 ? "your suggestions" : "a suggestion"}!</small></div><button class="updx" aria-label="Close">✕</button>`;
       document.body.appendChild(d); requestAnimationFrame(() => d.classList.add("on"));
       d.querySelector(".updx").onclick = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 300); };
-      const seen = L.map(x => x.id); suggIds(ids.filter(i => !seen.includes(i))); await sugg("/thanks", {seen});
+      confetti(); L.forEach(id => medalAdd("ok", id)); suggIds(ids.filter(i => !L.includes(i))); await sugg("/thanks", {seen: L});
     } catch(e){}
   }
   setTimeout(thank, 4000); setInterval(thank, 30e3); document.addEventListener("visibilitychange", thank);
@@ -250,7 +267,7 @@ body > header > .dcwrap{margin-left:8px}
     menu.innerHTML = `
         <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span></div>
         <p class="dcst${state === "err" ? " err" : ""}">${st}</p>
-        <div class="dcrow">${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="out">Log out</button></div>
+        <div class="dcrow">${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites</button><button type="button" class="btn" data-dc="out">Log out</button></div>
         <p class="note">Your character and character history are saved to your account and loaded on every device you log in on.</p>
         <button type="button" class="dcdel${delSure ? " sure" : ""}" data-dc="del">${delSure ? "Sure? Click again to delete everything saved online" : "Delete my saved data"}</button>`;
     show();
@@ -261,6 +278,7 @@ body > header > .dcwrap{margin-left:8px}
     const a = b.dataset.dc;
     if (a === "menu"){ menuOpen = !menuOpen; delSure = false; draw(); return; }
     if (a === "go"){ location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + location.pathname + location.search); return; }
+    if (a === "medals"){ menuOpen = false; draw(); medalOpen(); return; }
     if (a === "sync"){ await push(true); if (state === "ok") pull(); return; }
     if (a === "load" && newer){ menuOpen = false; apply(newer.data, newer.updated); return; }
     if (a === "out"){ if (pushT) await push(true); try { await api("/logout", "POST"); } catch(e){} auth = null; meta = {gone: meta.gone || []}; save1(); keep(); menuOpen = false; state = ""; draw(); return; }
