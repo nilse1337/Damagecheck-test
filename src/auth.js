@@ -113,6 +113,19 @@
   const SUGG_KEY = "dc_sugg_v1", sugg = async (path, body) => (await fetch(AUTH_API + path, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, auth ? {"Authorization": "Bearer " + auth.token} : {}), body: JSON.stringify(body)})).json();
   const suggIds = L => { try { localStorage.setItem(SUGG_KEY, JSON.stringify(L.slice(-20))); } catch(e){} };
   window.__dcSuggest = async o => { try { const r = await sugg("/suggest", o); if (r.ok) suggIds([...rd(SUGG_KEY, []), r.id]); } catch(e){} };
+  // about 3 seconds of falling paper, over everything but not in the way of a click; not for people who asked for less motion
+  function confetti(){
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    const box = document.createElement("div"), C = ["#ff4d6d", "#ffd84d", "#4dd97a", "#4da6ff", "#c77dff", "#ff9f43"], R = (a, b) => a + Math.random() * (b - a);
+    box.setAttribute("aria-hidden", "true"); box.style.cssText = "position:fixed;inset:0;z-index:10060;pointer-events:none;overflow:hidden";
+    document.body.appendChild(box);
+    for (let i = 0; i < 90; i++){
+      const p = document.createElement("i"), w = R(6, 11), x = R(-60, 60), turn = R(-900, 900); box.appendChild(p);
+      p.style.cssText = `position:absolute;top:-20px;left:${R(0, 100)}%;width:${w}px;height:${w * (i % 3 ? 1.6 : 1)}px;background:${C[i % C.length]};border-radius:${i % 3 ? 2 : 50}${i % 3 ? "px" : "%"}`;
+      p.animate([{transform: "none", opacity: 1}, {opacity: 1, offset: .8}, {transform: `translate(${x}px,${innerHeight + 40}px) rotate3d(1,.6,.4,${turn}deg)`, opacity: 0}], {duration: R(1800, 2800), delay: R(0, 500), easing: "cubic-bezier(.25,.5,.6,1)", fill: "both"});
+    }
+    setTimeout(() => box.remove(), 3500);
+  }
   let thankT = 0;
   async function thank(){
     const ids = rd(SUGG_KEY, []), free = () => !document.hidden && !document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.updtoast");
@@ -121,11 +134,11 @@
     try {
       const r = await sugg("/thanks", {ids}), L = r.ok && r.thanks || []; if (!L.length) return;
       if (!free()){ thankT = 0; return; }   // something opened meanwhile: at the next look
-      const d = document.createElement("div"), one = L.length === 1; d.className = "updtoast"; d.setAttribute("role", "status");
-      d.innerHTML = `<span class="ui">💡</span><div><b>Thank you! Your suggestion${one ? " was" : "s were"} accepted</b>${L.slice(0, 3).map(x => `<small style="overflow-wrap:anywhere">“${esc(x.msg)}${x.msg.length >= 140 ? "…" : ""}”</small>`).join("")}${L.length > 3 ? `<small>and ${L.length - 3} more</small>` : ""}</div><button class="updx" aria-label="Close">✕</button>`;
+      const d = document.createElement("div"); d.className = "updtoast dcthank"; d.setAttribute("role", "status");
+      d.innerHTML = `<span class="ui">🎉</span><div><b>Your suggestion${L.length > 1 ? "s were" : " was"} accepted!</b><small>The Damage Check admins would like to thank you for your help by submitting ${L.length > 1 ? "your suggestions" : "a suggestion"}!</small></div><button class="updx" aria-label="Close">✕</button>`;
       document.body.appendChild(d); requestAnimationFrame(() => d.classList.add("on"));
       d.querySelector(".updx").onclick = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 300); };
-      const seen = L.map(x => x.id); suggIds(ids.filter(i => !seen.includes(i))); await sugg("/thanks", {seen});
+      confetti(); suggIds(ids.filter(i => !L.includes(i))); await sugg("/thanks", {seen: L});
     } catch(e){}
   }
   setTimeout(thank, 4000); setInterval(thank, 30e3); document.addEventListener("visibilitychange", thank);
