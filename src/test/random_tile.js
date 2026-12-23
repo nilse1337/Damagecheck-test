@@ -21,7 +21,8 @@ const assert = require("assert"), {chromium} = require("playwright");
     // the same tile added by hand: Random steps aside. An open list holds it
     const r = await ev(() => { const old = S.rnd, sig = tileSig(old), {id, at, ...def} = old; TPICK = {side:"r"}; tileSet(def); return [sig, tileSig(S.rnd), tilesOn().length]; });
     assert.notEqual(r[0], r[1]);
-    const h = await ev(() => { S.rnd = {id:S.rnd.id, at:Date.now(), k:"train", g:"mesos"}; S.topList = "x" + S.rnd.id; renderAll(); return tileSig(S.rnd); });
+    const h = await ev(() => { S.rnd = {id:S.rnd.id, at:Date.now(), k:"train", g:["mesos", "exp"].find(g => !tileTaken({k:"train", g}, S.rnd.id))};   // one that is not on the page
+      S.topList = "x" + S.rnd.id; renderAll(); return tileSig(S.rnd); }); assert.match(h, /^train/);
     await hop(601e3); assert.equal((await now()).sig, h, "changed under an open list");
     await ev(() => { S.topList = null; renderAll(); }); await p.clock.runFor(2000); assert.notEqual((await now()).sig, h);
     // reload keeps it, removing works
