@@ -61,7 +61,7 @@ function medalSvg(shape, k, rank){
     if (sign && (sign[y - 2 - sy] || "")[x - 6] === "x" && p === "b"){ px("mi", x, y); continue; }
     if (m) px(p + (at(x, y - 1) !== p || at(x - 1, y) !== p ? "l" : at(x, y + 1) !== p || at(x + 1, y) !== p ? "d" : "m"), x, y); else px("mf", x, y);
   }
-  if (m) for (let i = 0; i < rank; i++){ const x = 9 - rank * 2 + i * 4; [[1, 0, "bl"], [0, 1, "bl"], [1, 1, "bm"], [2, 1, "bd"], [1, 2, "bd"]].forEach(([a, b, c]) => px(c, x + a, 20 + b)); }   // one stone per rank
+  if (m) for (let i = 0; i < 4; i++) [[1, 0, "bl"], [0, 1, "bl"], [1, 1, "bm"], [2, 1, "bd"], [1, 2, "bd"]].forEach(([a, b, c]) => { if (i < rank || c !== "bm") px(i < rank ? c : "bo", 1 + i * 4 + a, 20 + b); });   // one stone per rank; still to win = open
   return `<svg class="mdl${m ? ` r${rank || 1}${rank ? "" : " dim"}` : " open"}" viewBox="0 0 18 23" shape-rendering="crispEdges" aria-hidden="true"${m ? ` style="--mr:${m.c}"` : ""}>${Object.entries(D).map(([c, d]) => `<path class="${c}" d="${d}"/>`).join("")}</svg>`;
 }
 const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k === k), k, rank);
