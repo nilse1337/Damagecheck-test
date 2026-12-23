@@ -97,8 +97,8 @@ function framePic(f, part, fx, fy){
   return `<svg class="fr-${part}${fx ? " fx" : ""}${fy ? " fy" : ""}" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" shape-rendering="crispEdges" style="width:calc(${x1 - x0}*var(--fp));height:calc(${y1 - y0}*var(--fp));margin:calc(${y0}*var(--fp)) 0 0 calc(${x0}*var(--fp))">${Object.entries(D).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join("")}</svg>`;
 }
 const FRAME_HTML = {}, frameOf = k => FRAMES.find(f => f.k === k);
-// how far a border is won: 0 = not yet, 3 (or the last of its steps) = everything on it
-const frameStep = f => { const r = medalRank(f.need[0]); if (f.steps) return medalVal(medalOf(f.need[0])) ? r + 1 : 0; return f.need[1] ? (r >= f.need[1] ? 3 : 0) : Math.min(3, r); };
+// how far a border is won: 0 = not yet, 3 (or the last of its steps) = everything on it. Admins have them all
+const frameStep = f => { if (MED.admin) return f.steps ? f.steps.length : 3; const r = medalRank(f.need[0]); if (f.steps) return medalVal(medalOf(f.need[0])) ? r + 1 : 0; return f.need[1] ? (r >= f.need[1] ? 3 : 0) : Math.min(3, r); };
 function frameHtml(k, step){
   const o = frameOf(k); if (!o || !step) return "";
   const f = o.steps ? o.steps[step - 1] : o, has = (part, n) => f[part] && (o.steps || step >= n);
