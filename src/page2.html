@@ -5498,7 +5498,8 @@ html body #summary .tile.has-split .th .tf{position:relative!important;top:auto!
 #summary .tile.split-on .tsplit > span:active{background:rgba(6,8,14,.8)}
 /* narrow phones: the header buttons fit on one row (Reset shows only its icon, a bit less padding) */
 @media (max-width:560px){
-html body header .hbtns{gap:3px!important}
+html body header .hbtns{gap:5px!important}
+html body header #btnTheme{display:none!important}   /* phones: light / dark is in the footer and in Settings; here it fell off the screen */
 html body header .btn.resetbtn .lbltxt{display:none!important}
 html body header .btn.resetbtn{padding-left:12px!important;padding-right:12px!important}
 html body header .btn.newscan{padding-left:10px!important;padding-right:10px!important}
@@ -5510,7 +5511,7 @@ html body header .hbtns{gap:4px!important}
 html body header .btn.resetbtn{padding-left:10px!important;padding-right:10px!important}
 html body header .worldsel .wswap{padding:0 6px;gap:4px}
 html body header .worldsel{padding:2px}
-html body header #btnSettings{padding-left:6px!important;padding-right:6px!important}html body header #btnTheme{display:none!important}   /* phones: light / dark is in the footer and in Settings; here it fell off the screen */
+html body header #btnSettings{padding-left:6px!important;padding-right:6px!important}
 html body header .btn.newscan{padding-left:8px!important;padding-right:8px!important}
 }
 /* touch screens: lighter work for the phone's graphics chip (against parts of the top bar vanishing and white flashes while scrolling):
