@@ -1289,12 +1289,16 @@ function statCam(kind, later){
   // Niels (23 Dec), test site: "statdbg" = photos of the stat window only, as many as you like; Done → read, check, and all
   // photos with the checked values go to the debug repo (training material for the stat model, src/train/statrec)
   const dbgM = kind === "statdbg"; if (dbgM) kind = "stat";
-  let dbgDone = false, dbgCap = false;
+  // Niels (23 Dec): in debug mode you take the photos yourself with the shutter button; the automatic photos are paused
+  // (DBG_AUTO = true brings them back)
+  const DBG_AUTO = false;
+  let dbgDone = false, dbgCap = false, shutOk = null;
   const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
-  const ov = document.createElement("div"); ov.className = "gcam scam";
+  const ov = document.createElement("div"); ov.className = "gcam scam" + (dbgM && !DBG_AUTO ? " dbgm" : "");
   ov.innerHTML = `<video playsinline autoplay muted></video>
     <div class="gcframe"><canvas class="gcdbg"></canvas>${ci ? "" : `<div class="gcnum"><i>1</i><i>2</i><i>3</i></div>`}</div>
     <div class="gctop"><button type="button" class="btn small" data-sc="close" aria-label="Close">✕</button>${dbgM ? `<b class="gcstate">🐞 Debug photos</b><b class="gccount">0 photos</b><button type="button" class="btn small go" data-sc="done">Done</button>` : ""}</div>
+    ${dbgM && !DBG_AUTO ? `<div class="gcbot"><button type="button" class="gcshut on" data-sc="shut" aria-label="Take a photo"></button></div>` : ""}
     <div class="gcguide"><b>Point at your ${WN} window</b><small>${ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory"}</small></div>
     ${ci ? `<div class="gchint">Hold your phone steady — the photo is taken by itself.</div>` : ""}`;
   document.body.appendChild(ov);
@@ -1423,7 +1427,9 @@ function statCam(kind, later){
     if (cap && Math.abs(lock.w.ang || 0) >= 0.6) return w;   // a photo must be this frame's own picture
     return Object.assign({}, lock.w, {canvas:Math.abs(lock.w.ang || 0) < 0.6 ? c : lock.w.canvas, held:true}); };
   async function tick(){
-    if (busy || paused || !stream) return; busy = true;
+    if (busy || paused || !stream) return;
+    if (dbgM && !DBG_AUTO){ paused = true; return multiRead(); }   // the shutter button takes the photos: no waiting for the window
+    busy = true;
     try {
       const small = grab(720); if (!small) return;
       const turned = turnCanvas(small, rot), real = fence(detect(turned), small, turned.width, turned.height), w = held(real, turned);
@@ -1498,22 +1504,28 @@ function statCam(kind, later){
     while (stream && (dbgM ? !dbgDone && shots.length < DBG_MAX : shots.length < N && tries < 14)){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
       // stays live the whole time, so you can see what the camera sees if you moved away
+      const manual = dbgM && !DBG_AUTO;
+      if (manual){ say("", shots.length ? "Tap the button for the next photo" : "Tap the button to take a photo", "Done when finished");
+        await new Promise(ok => { shutOk = ok; }); shutOk = null; if (dbgDone || !stream) break; }
       const full = lowRes() ? await sharp() : grab(2400, true); if (!full || !stream) break;
       const turned = turnCanvas(full, rot); let w = null; try { w = held(fence(detect(turned), full, turned.width, turned.height), turned, true); } catch(e){}
       try { aim(w, full, turned.width, turned.height); } catch(e){}
       // window out of view (you moved away): wait for it, the live picture shows where it is
       if (w && w.good && w.box) winFrac = w.box.w / turned.width;
+      if ((!w || !w.good) && manual){   // your own photo counts even when the window wasn't found: the whole picture is kept
+        shots.push({pic:full, sh:camSharpness(full)}); frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
+        const n = shots.length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " photo" : " photos"); continue; }
       if (!w || !w.good){ say("bad", "Point at the window again", ""); await new Promise(ok => setTimeout(ok, 250)); continue; }
       say("good", "📸 Hold still", ""); tries++;
       const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
       const pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
-      if (shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", ""); continue; }   // much softer than the best one: again
+      if (!manual && shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", ""); continue; }   // much softer than the best one: again
       shots.push({pic, sh});   // Niels (12 Dec): the 3 photos straight after each other, the reading only starts when all are taken
       frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
       say("good", "📸 Hold still", "");
       if (dbgM){ const n = shots.length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " photo" : " photos");
         say("good", `📸 ${n} photo${n === 1 ? "" : "s"}`, n >= DBG_MAX ? "That's the most — reading now" : "Move or tilt a little for the next one · Done when finished");
-        await new Promise(ok => setTimeout(ok, 900)); }
+        if (!manual) await new Promise(ok => setTimeout(ok, 900)); }
     }
     if (closed) return;
     // a whole import: the photos wait, the items are scanned first; both are read at the end (Continue on the items)
@@ -1523,6 +1535,7 @@ function statCam(kind, later){
     // debug photos: the 3 sharpest are read for the check (reading all would take minutes); every photo is sent
     const toRead = dbgM ? shots.slice().sort((a, b) => b.sh - a.sh).slice(0, 3) : shots;
     if (shots.length){ try { navigator.vibrate && navigator.vibrate(60); } catch(e){} toRead.forEach(x => readPic(x.pic)); }
+    if (!shots.length && dbgM && dbgDone){ stop(); return; }   // Done before any photo: just close
     if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't get a sharp photo", "Hold the phone still on the window."); return; }
     // 2) camera off: only the reading is left, the card with the fields shows up now
     const vidInfo = later ? {video:[0, 0], crop:Math.round(later[0].width), later:true} : {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
@@ -1582,7 +1595,8 @@ function statCam(kind, later){
     const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· ${pics.length} photos, ${ns} of ${keys.length} values sure</span>`);
   }
   ov.addEventListener("click", e => { const b = e.target.closest("[data-sc]"); if (b && b.dataset.sc === "close") stop();
-    if (b && b.dataset.sc === "done"){ b.disabled = true; dbgDone = true; if (!dbgCap) stop(); } });
+    if (b && b.dataset.sc === "shut" && shutOk){ try { navigator.vibrate && navigator.vibrate(30); } catch(x){} shutOk(); }
+    if (b && b.dataset.sc === "done"){ b.disabled = true; dbgDone = true; if (shutOk) shutOk(); if (!dbgCap) stop(); } });
   if (later){ ov.classList.add("camoff"); say("good", "Reading your stat window…", ""); setTimeout(() => { if (!closed) multiRead(); }, 0); }
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-statcam]"); if (b) statCam(b.dataset.statcam); });
