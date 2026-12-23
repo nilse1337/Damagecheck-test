@@ -43,4 +43,5 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 ## Rules
 - Changes go to the test site first. They go to main only when Niels asks for it.
 - No API keys and no e-mail address in the code. The Cozy key lives only in the GitHub Actions secret `COZY_KEY`, the Maple Classic Tracker key only in `MCT_KEY`.
+- The Random tile (`k:"rnd"`) picks from `TILE_KINDS` + `GTILE_KINDS` by itself, so a tile left out there is never shown; test: `test/random_tile.js`.
 - Phone scanning stays off on main (`phoneScanOn()`).

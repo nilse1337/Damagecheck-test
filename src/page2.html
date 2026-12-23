@@ -2674,7 +2674,29 @@ const TILE_KINDS = [
   ["Your character", [
     ["dmg", "💥", "Damage per hit", "Your lowest, average and highest hit, also on one monster.", {k:"dmg"}],
     ["prog", "📊", "Your progress", "Your level over time in a graph, and what changed since an earlier save.", {k:"prog"}],
-    ["hit", "🎯", "Hit rate", "How many monsters you always hit.", {k:"hit"}]]]];
+    ["hit", "🎯", "Hit rate", "How many monsters you always hit.", {k:"hit"}]]],
+  ["Surprise", [
+    ["rnd", "🎲", "Random", "Turns into another tile every 5 minutes.", {k:"rnd"}]]]];
+/* the Random tile stays {id, k:"rnd"} in S.tiles. What it shows now = S.rnd {id, at, k, …}, per device: a new pick is no change to sync */
+const RND_MS = 5 * 60e3;
+const tileLive = t => t && t.k === "rnd" && S.rnd ? S.rnd : t;
+// a tile that suits your class and isn't on the page yet, if possible one that has something to show
+function rndPick(){
+  const t = tilesOn().find(x => x.k === "rnd"), r = S.rnd; if (!t) return;
+  const fits = x => x.k !== tileOut() && !tileTaken(x, t.id), has = x => { try { return x.k === "prog" ? hasChar() : TILE_NOW(x); } catch(e){ return false; } };
+  if (r && r.id === t.id && fits(r) && !rndDue()) return;
+  const L = [...TILE_KINDS, ...GTILE_KINDS].flatMap(g => g[1].map(x => x[4])).filter(x => x.k !== "rnd" && x.k !== "mob" && fits(x) && !(r && tileSig(r) === tileSig(x)));
+  for (let i = L.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
+  tileForget(t.id); S.rnd = {...(L.find(has) || L[0]), id:t.id, at:Date.now()};
+}
+// time for another one, but never while you are using the tile
+function rndDue(){
+  const r = S.rnd, age = r ? Date.now() - r.at : 0; if (!r || age >= 0 && age < RND_MS) return false;
+  const el = document.querySelector(`#summary .tile[data-tid="${r.id}"]`);
+  return !(DRAG || S.topList === "x" + r.id || document.querySelector(".modal.open") || el && (el.matches(":hover") && matchMedia("(hover:hover)").matches || el.querySelector(":focus-visible, select:focus")));
+}
+setInterval(() => { if (document.hidden || !$("summary").offsetWidth || !tilesOn().some(x => x.k === "rnd") || !rndDue()) return;
+  renderTops(); const el = document.querySelector(`#summary .tile[data-tid="${S.rnd.id}"]`); if (el){ el.classList.add("tnew"); setTimeout(() => el.classList.remove("tnew"), 500); } }, 1000);
 /* move the row to the right spot and mark what is outside the four places */
 function deckApply(){
   const sm = $("summary"), v = $("tview"); if (!sm || !v) return;
@@ -2742,7 +2764,7 @@ document.addEventListener("click", ev => {
     renderAll(); return; }
   if ((b = q("[data-mppick]")) && TPICK && TPICK.dmg){ ev.stopPropagation(); TPICK = null; $("mobPick").classList.remove("open"); S.dmgT = {...(S.dmgT || {}), mob:b.dataset.mppick}; renderAll(); return; }
   if ((b = q("[data-mppick]")) && TPICK && TPICK.mob){ ev.stopPropagation(); $("mobPick").classList.remove("open"); tileSet({k:"mob", mob:b.dataset.mppick}); return; }
-  if ((b = q("[data-xtgoal],[data-xhk],[data-xkmode],[data-xcrit],[data-xelem]")) && S.topList){ ev.stopPropagation(); const t = tileById(S.topList.slice(1)); if (!t) return;   // the filters of your own tile's list
+  if ((b = q("[data-xtgoal],[data-xhk],[data-xkmode],[data-xcrit],[data-xelem]")) && S.topList){ ev.stopPropagation(); const t = tileLive(tileById(S.topList.slice(1))); if (!t) return;   // the filters of your own tile's list
     if (b.dataset.xtgoal || b.dataset.xhk != null){ const n = {...t}; if (b.dataset.xtgoal) n.g = b.dataset.xtgoal; else n.hk = +b.dataset.xhk; if (t.k === "train" && tileDup(n, t.id)) return; }
     if (b.dataset.xtgoal) t.g = b.dataset.xtgoal; if (b.dataset.xhk != null) t.hk = +b.dataset.xhk; if (b.dataset.xkmode) t.ko = b.dataset.xkmode; if (b.dataset.xcrit != null && !b.getAttribute("aria-disabled")) t.cr = b.dataset.xcrit === "1"; if (b.dataset.xelem != null && !b.getAttribute("aria-disabled")) t.el = elemVal(b.dataset.xelem); renderAll(); }
 }, true);
@@ -3038,7 +3060,7 @@ function renderSummary(){
       <div class="dlh">${num("low", "Lowest")}${num("high", "Highest")}</div></div>
       <div class="dsw">${m ? `<span class="dmob on"><button type="button" data-dmob="1" title="Select another monster">🎯 <b>${esc(m.name)}</b></button><button type="button" class="dmobx" data-dmobx="1" title="Back to your damage without a monster" aria-label="Clear the monster">✕</button></span>` : `<button type="button" class="dmob" data-dmob="1">🎯 <b>Select mob</b></button>`}${crB}${elB}</div></div>${tctl(t)}`, null, `<div class="tsplit dmsp"><span class="tst ${op ? "isopen" : ""}" data-ttfold="${key}">${UNF}<em>${op ? "Show less info" : "Show more info"}</em>${UNFD}</span></div>`); };
   const hitLine = m => cvRow("Hit rate", `${Math.round(m.hit * 100)}%`) + cvRow("Hits to kill", Number.isFinite(m.dmg.ko) ? fmt(koInfo(m).n) : "∞");
-  const xTile = t => { const key = "x" + t.id, at = ` data-xt="${t.id}" data-tid="${t.id}"`, ctl = tctl(t), op = S.topList === key ? 'open' : '';
+  const xTile = t => { const key = "x" + t.id, at = ` data-xt="${t.id}" data-tid="${t.id}"${t === S.rnd ? " data-rnd" : ""}`, ctl = tctl(t), op = S.topList === key ? 'open' : '';
     if (t.k === "hit") return hitTile(at, ctl);
     if (t.k === "train" || (t.k === "weak" && sk.el)){ const weak = t.k === "weak", R = xRank(t), m = R.L[0], hid = weak ? weakHid : trainHid, g = t.g || "exph", x = m && R.W(m);
       window.__hidIds[key] = hidIds(hid, key);
@@ -3062,9 +3084,10 @@ function renderSummary(){
     return plain(t, at, "❔", "#8c9bb8", "Empty tile", "—", "Use Change to pick what to show."); };
   TILE_NOW = t => { const nm = m => m ? m.name : ""; if (t.k === "train") return nm(xRank(t).L[0]); if (t.k === "weak") return sk.el ? nm(xRank(t).L[0]) : nm(all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit)[0]); if (t.k === "acc") return nm(target); if (t.k === "boss") return nm(vis(bosses())[0]);
     if (t.k === "lvl"){ const u = lvlUp(); return u && u.min != null ? "~" + dur(u.min) : ""; } if (GTILE[t.k]) return gearNow(t); if (t.k === "quest"){ const L = myQuests(); return L.length ? `${L.length} at Lv ${L[0].lv}` : ""; } if (t.k === "dmg") return `${fmt(dmgOf.low)}–${fmt(dmgOf.high)}`; if (t.k === "hit") return `${hit100.length} / ${all.length}`; return ""; };
+  rndPick();
   const TT = tilesOn(), freeT = TILE_MAX - TT.length, addTile = (side, x) => freeT ? `<button type="button" class="panel tile tadd${x ? " txtra" : ""}" data-tileadd="${side}"><span class="tplus" aria-hidden="true">+</span><b>Add your own tile</b><small>Room for ${freeT} more</small></button>` : '';
   const safe = t => { try { return xTile(t); } catch(e){ console.error(e); return plain(t, ` data-xt="${t.id}"`, "❔", "#8c9bb8", "This tile didn't load", "—", "Use Change to pick something else."); } };
-  setTiles($("summary"), (tileOpen() === 1 ? addTile("l") : "") + TT.map(x => typeof x === "string" ? STD[x]() : safe(x)).join("") + Array.from({length:tileOpen()}, (_, i) => addTile("r", i)).join(""));
+  setTiles($("summary"), (tileOpen() === 1 ? addTile("l") : "") + TT.map(x => typeof x === "string" ? STD[x]() : safe(tileLive(x))).join("") + Array.from({length:tileOpen()}, (_, i) => addTile("r", i)).join(""));
   if (!DRAG) { deckFit(); deckApply(); } tileResetBtn();
   const top = pool.slice(0, 5);
   const wkOf = m => ["fire","ice","lightning","holy","poison"].filter(k => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1));
@@ -3124,7 +3147,7 @@ function renderSummary(){
   const elTry = n => { const L = [!elFix && elK(cr) && "switch + Elemental off", n && "try another hits-to-kill option"].filter(Boolean); return L.length ? ` (${L.join(" or ")})` : ""; };   // what to do about an empty list
   const trCtrls = mkCtrls("", km, hk, tg, [["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]);
   const tc = S.topList !== "train";   // closed by default; opens from the "Best EXP per hit" tile
-  const ox = /^x/.test(S.topList || "") ? tileById(S.topList.slice(1)) : null, tk = ox ? ox.k : S.topList;   // ox = the list of one of your own tiles
+  const ox = /^x/.test(S.topList || "") ? tileLive(tileById(S.topList.slice(1))) : null, tk = ox ? ox.k : S.topList;   // ox = the list of one of your own tiles
   if (ox && (tk === "train" || tk === "weak")){
     const R = xRank(ox), list = R.L.slice(0, 5), g = ox.g || "exph"; km = ox.ko || "low"; elFix = tk === "weak"; cr = elFix ? wOpts(ox.cr) : opts(ox.cr, ox.el); ctlL = list; hk = ox.hk || 0; colSel = g;
     list.forEach(e => { const w = R.W(e); e._ko = w.ko; e._low = e.level < S.level - 15; e._mz = w.mz; e._mph = w.mph; });
@@ -5805,7 +5828,7 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 #summary .tile[data-tid]:hover .tctl{opacity:.2;pointer-events:auto}#summary .tile[data-tid] .tctl:is(.live,:has(:focus-visible)){opacity:1;pointer-events:auto}@media (hover:hover){#summary .tile[data-tid] .tctl:hover{opacity:1}}#summary .tile.skipping .tctl{display:none}
 @media (hover:none){#summary .tctl{opacity:.2;pointer-events:auto}#summary .tctl button{height:34px;min-width:36px}}
 @media (max-width:1000px){html body #summary .tile.tadd:is([data-tileadd="l"],.txtra){display:none}}
-#summary .tile.tnew{animation:tnew .45s cubic-bezier(.2,.9,.3,1.15)}@keyframes tnew{from{opacity:0;transform:scale(.88)}}
+#summary .tile[data-rnd] .ti{position:relative;overflow:visible}#summary .tile[data-rnd] .ti::after{content:"🎲";position:absolute;right:-7px;bottom:-7px;font-size:15px;line-height:1}#summary .tile.tnew{animation:tnew .45s cubic-bezier(.2,.9,.3,1.15)}@keyframes tnew{from{opacity:0;transform:scale(.88)}}
 #summary .tile.t-own .s b{white-space:nowrap}
 .xrows{display:grid;gap:5px;margin-top:auto;padding-top:8px}.xrows > div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;padding:3px 10px;border-radius:9px;background:rgba(0,0,0,.24);font-size:13px}.xrows i.up{color:var(--good);font-style:normal}.xrows i.down{color:var(--bad);font-style:normal}
 /* tiles about gear, build and job (geartiles.js) */
