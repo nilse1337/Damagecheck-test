@@ -97,6 +97,11 @@ h3{margin:0 0 10px;font-size:16px}
 .galbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;max-width:min(96vw,1200px);max-height:92vh;overflow:auto;width:max-content}
 .galpics{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}.galpics figure{margin:0}.galpics img{max-width:min(90vw,560px);max-height:70vh;border-radius:8px;background:#000;display:block;cursor:zoom-in}
 .zoomov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;z-index:20;cursor:zoom-out}.zoomov img{max-width:96vw;max-height:94vh;image-rendering:auto}
+.sw{appearance:none;width:42px;height:24px;margin:0;border-radius:12px;background:var(--line);position:relative;cursor:pointer;vertical-align:middle;transition:background .15s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw:checked{background:var(--ok)}.sw:checked::after{transform:translateX(18px)}
+.sw:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.sw:disabled{opacity:.45;cursor:default}
+.acttab td:nth-child(3){max-width:520px}
 textarea{width:min(900px,90vw);height:55vh;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
 a{color:#8ab4ff}
 h3{margin:0 0 8px;font-size:15px}
@@ -151,7 +156,7 @@ async function start(){
 }
 
 /* ---- navigation: #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
-const TABS = [["users", "Accounts"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
+const TABS = [["users", "Accounts"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
 function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${l}${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : ""}</button>`).join(""); }
 $("#nav").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) location.hash = b.dataset.v; });
 addEventListener("hashchange", () => { if (ME) route(); });
@@ -159,7 +164,7 @@ function route(){
   const h = location.hash.slice(1).split("?")[0], m = h.match(/^user=(\d{5,25})$/);
   view = m ? "user" : TABS.some(t => t[0] === h) ? h : "users"; nav();
   main.innerHTML = `<p class="muted">Loading…</p>`;
-  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, scans: showScans, flagged: showFlagged, admins: showAdmins, bans: showBans, log: showLog}[view];
+  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, scans: showScans, flagged: showFlagged, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
   f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
 const goUser = id => { location.hash = "user=" + id; };
@@ -511,6 +516,20 @@ async function showAdmins(){
   const rows = [...j.owners.map(id => ({id, name: nm(id) || "(hasn't logged in yet)", role: "owner"})), ...j.admins.map(a => ({id: a.id, name: nm(a.id) || a.name, role: "admin", by: nm(a.by) || a.by, t: a.t}))];
   main.innerHTML = `<div class="card"><h3>Admins (${rows.length})</h3><table><tr><th>Name</th><th>Role</th><th>Since</th><th>Made admin by</th></tr>${rows.map(r => `<tr class="click" data-user="${esc(r.id)}"><td>${esc(r.name)}</td><td>${roleTag(r.role)}</td><td>${r.t ? esc(when(r.t)) : "–"}</td><td class="muted">${r.role === "owner" ? "Worker setting ADMIN_IDS" : esc(r.by)}</td></tr>`).join("")}</table>
     <p class="muted small">${j.owner ? "Make someone admin from their account page (⭐ Make this user admin). They have to have logged in once." : "Only an owner can add or remove admins."}</p></div>`;
+}
+/* ---- everything that runs by itself, with an on/off switch (list: SWITCHES in the login Worker) ---- */
+async function showActions(){
+  const j = await api("/admin/switches");
+  main.innerHTML = [...new Set(j.switches.map(s => s.group))].map(g => `<div class="card"><h3>${esc(g)}</h3><div style="overflow:auto"><table class="acttab"><tr><th>On</th><th>Action</th><th>What</th></tr>
+    ${j.switches.filter(s => s.group === g).map(s => `<tr><td><input type="checkbox" role="switch" class="sw" data-k="${esc(s.k)}" aria-label="${esc(s.name)}"${s.on ? " checked" : ""}${j.owner && !s.wait ? "" : " disabled"}></td>
+      <td>${esc(s.name)}${s.wait ? '<span class="tag warn">not connected yet</span>' : ""}<div class="muted small">${esc(s.when)}</div></td><td class="muted small">${esc(s.what)}</td></tr>`).join("")}</table></div></div>`).join("")
+    + `<p class="muted small">An Action that is off still shows up on GitHub at its usual time, but skips its work.${j.owner ? "" : " Only an owner can use the switches."}</p>`;
+  main.querySelectorAll(".sw").forEach(c => c.onchange = async () => {
+    c.disabled = true;
+    try { await api("/admin/action", "POST", {action: "switch", k: c.dataset.k, on: c.checked}); toast(c.ariaLabel + (c.checked ? " is on" : " is off")); }
+    catch (e) { c.checked = !c.checked; toast("Failed: " + e.message); }
+    c.disabled = false;
+  });
 }
 /* ---- banned accounts ---- */
 async function showBans(){
