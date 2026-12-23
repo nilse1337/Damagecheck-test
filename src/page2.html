@@ -3836,7 +3836,7 @@ $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME =
   // the scan then becomes a new saved character, or only updates this one when it is the same character (see impFinish)
   try { IMPW.fromName = hasChar() ? charKey(S.charName) : null; if (histDirty() && !(S.histNoAuto && skey(snapNow("")) === S.histNoAuto)){ histSnapshot("Saved before adding a new character"); toast(`💾 ${S.charName || "Your character"} saved to your saved characters`); } } catch(e){}
   $("resetNew").onclick(); };
-$("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
+$("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.man = IMPW.cr = null; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
 
@@ -4414,6 +4414,7 @@ function impMageFields(){ const j = JOBS[($("impCls") || {}).value], mage = j &&
 document.addEventListener("change", e => { if (e.target.id === "impCls") impMageFields(); });
 function statShow(res, pic, sc, djIn){
     const c = $("impCanvas"); c.width = pic.width; c.height = pic.height; c.getContext("2d").drawImage(pic, 0, 0);
+    if (IMPW.man && IMPW.cr){ const c = IMPW.cr; res.name = c.name; if (!res.job && !djIn && c.job) djIn = {job:c.job, conf:1}; if (res.values.level === undefined) res.values.level = c.level; }   // found on ClassicRank
     const v = res.values, n = IMP_FIELDS.filter(([k]) => v[k] !== undefined).length;
     impLast = v;
     const dj = djIn || detectJob(res.job, v);
@@ -4523,6 +4524,8 @@ function gearSums(){ const o = {str:0, dex:0, int:0, luk:0, matk:0, acc:0, watk:
 function syncStatsToGear(){
   const Rf = S.statRef, c = S.char; if (!Rf || !S.charImported || !Object.keys(S.gear || {}).length) return;
   const G = gearSums();
+  // typed in by hand: the totals already count your items, so filling those in (or adding their scrolls) right after must not add them again
+  if (Date.now() < Rf.fillTo){ Rf.gear = G; MAINST.forEach(k => { if (Rf.base[k] != null) Rf.base[k] = c[k] - G[k]; }); return; }
   if (!Rf.gear){ if (!(S.gearAt > Rf.t)) return; Rf.gear = Object.assign({}, G, {matk: G.matk, acc: G.acc}); Rf.first = true; }
   const d = {}; let any = false; for (const k in G){ d[k] = G[k] - (Rf.gear[k] || 0); if (d[k]) any = true; }
   const before = {str:c.str, dex:c.dex, int:c.int, luk:c.luk, magic:c.magic, acc:S.baseAcc, atkMin:c.atkMin, atkMax:c.atkMax, critRate:c.critRate, critDmg:c.critDmg}, first = Rf.first; Rf.first = false;
@@ -4709,6 +4712,7 @@ function applyImpFields(){
   impBuffTake(v, $("impCls").value);
   applyStatValues(v, $("impCls").value);
   const nm = $("impName"); if (nm){ const n = nm.value.trim(); if (n !== (S.charName || "")){ S.charName = n; S.charLook = null; } }
+  if (IMPW.man){ S.statRef.fillTo = Date.now() + 30 * 60e3; if (IMPW.cr && IMPW.cr.name === S.charName) S.fame = IMPW.cr.fame; }
 }
 
 /* ---------- character head (name + picture) and reminders to update ---------- */
@@ -5126,10 +5130,11 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   #impLive .mphoto > b{font-size:15px}#impLive .mphoto small{color:var(--muted);font-size:12.5px;line-height:1.4}
   #impLive .mpbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   #impLive .mpbtns .btn{display:flex;align-items:center;margin:0;min-height:52px;justify-content:center;font-size:14.5px;cursor:pointer}
+  #impLive #manName{width:100%;min-height:48px;font-size:16px}
   #impLive .mpoff{opacity:.55;cursor:not-allowed}
   #impLive .mpbtns .mpoff{flex-direction:column;gap:2px;min-width:0;padding-inline:6px;white-space:normal;cursor:not-allowed}
   #impLive .mpbtns .mpoff small{font-size:11.5px;color:inherit}
-  #impLive .mphoto [data-impman]{width:100%;min-height:48px;margin:0;justify-content:center}
+  #impLive .mphoto > .btn:not(.mpcam){display:flex;align-items:center;width:100%;min-height:48px;margin:0;justify-content:center}
   #impResult.manual #impCanvas,#impResult.manual #impRetry,#impResult.manual .chkred{display:none}
   /* import window: the screen-share card stacks */
   #impLive.implive{flex-wrap:wrap}#impLive.implive .btn{flex:1 1 100%;min-height:46px}#impLive .sctxt{flex:1 1 0;min-width:0}
