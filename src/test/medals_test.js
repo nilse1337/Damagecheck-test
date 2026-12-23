@@ -9,10 +9,10 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   await add("11111", 1); await add("22222", Date.now()); await add("33333", 1); await add("44444", Date.now());
   const call = async (id, body) => (await mf.dispatchFetch("https://a/medals", {method: "POST", headers: {...O, Authorization: "Bearer " + tok(id)}, body: JSON.stringify(body)})).json();
 
-  const a = await call("11111", {ev: {day: ["2026-12-01", "2026-12-02"]}, got: {day: [500]}, row: ["day"], rowT: 10});
+  const a = await call("11111", {ev: {day: ["2026-12-01", "2026-12-02"]}, got: {day: [500]}, row: ["day"], frame: "gold", rowT: 10});
   assert.match(a.code, /^[\w-]{11}$/); assert.equal(a.invited, 0);
-  const b = await call("11111", {ev: {day: ["2026-12-02", "2026-12-03"], "<x>": ["1"], idea: ["<b>", 5, "ok"]}, got: {day: [400, 900], idea: ["x"]}, row: ["idea", "<x>", 3], rowT: 5});   // another device: added up, older row loses, junk dropped
-  assert.deepEqual(b.medals, {ev: {day: ["2026-12-01", "2026-12-02", "2026-12-03"], idea: ["ok"]}, got: {day: [400, 900], idea: []}, row: ["day", null, null, null, null], rowT: 10});
+  const b = await call("11111", {ev: {day: ["2026-12-02", "2026-12-03"], "<x>": ["1"], idea: ["<b>", 5, "ok"]}, got: {day: [400, 900], idea: ["x"]}, row: ["idea", "<x>", 3], frame: "<b>", rowT: 5});   // another device: added up, older row loses, junk dropped
+  assert.deepEqual(b.medals, {ev: {day: ["2026-12-01", "2026-12-02", "2026-12-03"], idea: ["ok"]}, got: {day: [400, 900], idea: []}, row: ["day", null, null, null, null], frame: "gold", rowT: 10});
   assert.equal(b.code, a.code);
   await call("11111", {by: a.code}); await call("33333", {by: a.code}); await call("22222", {by: "x".repeat(11)});     // yourself, an old account, an unknown link
   assert.equal((await call("11111", {})).invited, 0);
