@@ -85,7 +85,11 @@ function debugLabels(data){
   for (const [k, v] of Object.entries(f)) if (/^[a-zA-Z]{1,20}$/.test(k) && n(v) !== undefined) form[k] = n(v);
   for (const [k, g] of Object.entries(data.sure || {})) if (/^[a-zA-Z]{1,20}$/.test(k) && g && typeof g === "object"){ const o = {};
     for (const [q, v] of Object.entries(g)) if (/^[a-zA-Z]{1,20}$/.test(q) && n(v) !== undefined) o[q] = n(v); if (Object.keys(o).length) sure[k] = o; }
-  return {name: txt(f.name, 20).replace(/[^A-Za-z0-9]/g, ""), job: txt(f.job, 30), form, sure, part: txt(data.part, 8)};
+  // what the scanner read from each photo of this report (photo-1, photo-2, ... in order), next to the checked values above
+  const reads = (Array.isArray(data.photos) ? data.photos : []).slice(0, 8).map((p, i) => { const v = {}, pv = p && typeof p.values === "object" && p.values || {};
+    for (const [q, x] of Object.entries(pv)) if (/^[a-zA-Z]{1,20}$/.test(q) && n(x) !== undefined) v[q] = n(x);
+    return {photo: i + 1, name: txt(p && p.name, 20), job: txt(p && p.job, 30), values: v}; });
+  return {name: txt(f.name, 20).replace(/[^A-Za-z0-9]/g, ""), job: txt(f.job, 30), form, sure, part: txt(data.part, 8), reads};
 }
 function scanText(data, item, when, site){
   const f = data.form || {}, p0 = Array.isArray(data.photos) && data.photos[0] || {}, read = p0.values && typeof p0.values === "object" ? p0.values : {};
