@@ -104,9 +104,12 @@ const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k 
 const medalWon = () => MEDALS.filter(m => medalRank(m.k)).map(m => m.k).sort((a, b) => Math.max(...MED.got[b]) - Math.max(...MED.got[a]));
 const medalRow = () => { const L = (MED.row || medalWon()).slice(0, 5).map(k => medalRank(k) ? k : null); while (L.length < 5) L.push(null); return L; };
 // the border around the character block: MED.frame, saved and synced like the row. Every 7 achievements (each rank of each medal is one) you choose
-// one to unlock; the choices are kept in MED.ev.border. Admins have them all
-const FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameHas = k => !!MED.admin || (MED.ev.border || []).includes(k);
-const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - (MED.ev.border || []).length));
+// one to unlock; the choices are kept in MED.ev.border. Admins have them all. Cherry blossom can't be chosen: it is for whoever plays AngelsResist (now or in
+// the character history) or is in the guild EightySix on 86Hub (GUILD: found with the Discord login, guild.js)
+const FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => k !== "cherry"),
+  frameSecret = () => [S, ...HIST.snaps].some(x => /^angelsresist$/i.test(x.charName || x.name || "")) || typeof GUILD !== "undefined" && !!GUILD.d && !!GUILD.d.guild && GUILD.d.guild.name === "EightySix",
+  frameHas = k => !!MED.admin || (k === "cherry" ? frameSecret() : frameOwn().includes(k));
+const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => f.k !== "cherry" && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
 function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 function frameDraw(){
   const v = frameOf(MED.frame) && frameHas(MED.frame) ? MED.frame : "", bar = $("charbar"); if ((bar.dataset.frame || "") === v) return;
@@ -125,18 +128,18 @@ let frameAsk = null;   // unlocking takes two clicks: a choice can't be taken ba
 const frameRedo = {};  // admins: borders asked to be redrawn, k: "…" (sending) / "✓" / "!" (failed)
 const frameAt = {};    // the border each theme shows; starts at the one you wear, else the last one you have
 function frameCards(){
-  const left = framePicks(), n = medalTotal() % FRAME_PER;
+  const picks = framePicks(), n = medalTotal() % FRAME_PER;
   return `<h4 class="mext" id="frameTitle">Borders around your character</h4>${MED.admin ? `<p class="note">You're an admin: every border is unlocked.</p>` : `<p class="note">Every ${FRAME_PER} achievements you choose one border to unlock, from any theme. Each rank of a medal is one achievement.</p>
-    ${left ? `<p><b>You can unlock ${left} ${left > 1 ? "borders" : "border"}. Choose below.</b></p>` : `<div class="mbar" role="progressbar" aria-valuenow="${n}" aria-valuemax="${FRAME_PER}" aria-label="Next border"><i style="transform:scaleX(${n / FRAME_PER})"></i></div><small class="mnum">${n} / ${FRAME_PER} for your next border</small>`}`}
+    ${picks ? `<p><b>You can unlock ${picks} ${picks > 1 ? "borders" : "border"}. Choose below.</b></p>` : `<div class="mbar" role="progressbar" aria-valuenow="${n}" aria-valuemax="${FRAME_PER}" aria-label="Next border"><i style="transform:scaleX(${n / FRAME_PER})"></i></div><small class="mnum">${n} / ${FRAME_PER} for your next border</small>`}`}
     <div class="fgrid">${FRAME_SETS.map(([name, L], t) => {
       if (!(t in frameAt)) frameAt[t] = L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
-      const at = frameAt[t], k = L[at], f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
-      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox">${frameHtml(k)}</span><b>${f.n}</b><small>${on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : "Locked"}</small></button>
-        <div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>${MED.admin ? `<button type="button" class="btn small fredo" data-fredo="${k}"${/[…✓]/.test(frameRedo[k]) ? " disabled" : ""}>${{"…":"Sending…", "✓":"✓ New version asked", "!":"Not sent. Try again"}[frameRedo[k]] || "↻ Ask for a new version"}</button>` : ""}</div>`; }).join("")}</div>`;
+      const at = frameAt[t], k = L[at], left = k === "cherry" ? 0 : picks, f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
+      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox">${frameHtml(k)}</span><b>${f.n}</b><small>${on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : k === "cherry" ? "Locked: only for a few" : "Locked"}</small></button>
+        ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin ? `<button type="button" class="btn small fredo" data-fredo="${k}"${/[…✓]/.test(frameRedo[k]) ? " disabled" : ""}>${{"…":"Sending…", "✓":"✓ New version asked", "!":"Not sent. Try again"}[frameRedo[k]] || "↻ Ask for a new version"}</button>` : ""}</div>`; }).join("")}</div>`;
 }
 function frameClick(k){
   if (frameHas(k)) return frameSet(k);
-  if (!framePicks()) return;
+  if (!framePicks() || k === "cherry") return;
   if (frameAsk !== k){ frameAsk = k; medalWindow(); $("medalBody").querySelector(`[data-frame="${k}"]`).focus({preventScroll:true}); return; }
   frameAsk = null; medalAdd("border", k); MED.frame = null; frameSet(k); toast(`${frameOf(k).n} unlocked!`);
 }
@@ -229,4 +232,4 @@ function medalPop(){
   d.onclick = () => { clearTimeout(t); off(); medalOpen(); };
 }
 // after auth.js has started (it comes last in the build)
-setTimeout(() => { medalAdd("day"); medalCheck(); medalDraw(); medalSync(); setInterval(medalPop, 1000); }, 0);
+setTimeout(() => { medalAdd("day"); medalCheck(); medalDraw(); medalSync(); setInterval(() => { medalPop(); frameDraw(); }, 1000); }, 0);
