@@ -974,15 +974,15 @@ function impNextGear(){
   // Back to this step later ("Change" on Equipment, after Continue): the items read in this import stay, to fix or add to
   if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; LIVE.tipDone = []; if (IMPW.cr) crGearFill(); }
   IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive(); }
-/* phones: no screen sharing; pick a picture of the game window or type everything in. "Take a photo" and "Live scan" are off for now
-   (Niels, 23 Dec): to bring them back, give the buttons data-mphelp="${kind}" and data-gearcam="1" / data-statcam="stat" or "cinfo" again instead of disabled */
+/* phones: no screen sharing. The ways to import, best one first (Niels, 23 Dec). "Live scan" is off for now: to bring it back, give the button
+   data-gearcam="1" / data-statcam="stat" or "cinfo" again instead of disabled. "Take a photo" is gone; its button had data-mphelp="${kind}" */
 function phoneShot(kind, next){
-  const what = kind === "gear" ? "an item tooltip (hover the item in game)" : kind === "cinfo" ? "your CHARACTER INFO window (double-click your character)" : "your CHARACTER STAT window (with DETAIL open)";
-  return `<div class="mphoto${next ? " mpnext" : ""}">${next ? `<span class="mpstep">✓ Stats done · Step 3 · Equipment</span><b>🛡 Next: scan your equipment</b><small>Pick a screenshot of each item's tooltip, or input your equipment manually.</small>` : `<b>📸 Import on your phone</b><small>Pick a screenshot of ${what}${kind === "cinfo" ? "" : ", or input all settings manually"}.</small>`}
-    ${phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam mpoff" disabled>🎥 Live scan <span class="beta">bèta</span><small>Temporarily unavailable</small></button>` : ""}
-    <div class="mpbtns"><button type="button" class="btn mpoff" disabled>📷 Take a photo<small>Temporarily unavailable</small></button>
-    <label class="btn">🖼 From gallery<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label></div>
-    ${kind === "cinfo" ? "" : `<button type="button" class="btn go" data-impman="${kind}">✏️ ${kind === "gear" ? "Input equipment manually" : "Input all settings manually"}</button>`}
+  const what = kind === "gear" ? "Screenshots of your item tooltips" : kind === "cinfo" ? "Screenshot of your CHARACTER INFO window" : "Stat window screenshot, DETAIL open";
+  const opt = (ico, t, sub) => `<span class="mpico" aria-hidden="true">${ico}</span><span class="mptxt"><b>${t}</b><small>${sub}</small></span>`;
+  return `<div class="mphoto${next ? " mpnext" : ""}">${next ? `<span class="mpstep">✓ Stats done · Step 3 · Equipment</span><b>🛡 Next: add your equipment</b>` : kind === "cinfo" ? "" : `<b>Choose how to import</b>`}
+    ${kind === "cinfo" ? "" : `<button type="button" class="btn primary mpopt" data-impman="${kind}">${opt("✏️", kind === "gear" ? "Input equipment manually" : "Input all settings manually", kind === "gear" ? "Pick your items and their stats" : "Start with your character name")}</button>`}
+    <label class="btn mpopt">${opt("🖼", "From gallery", what)}<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label>
+    ${phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn mpopt" disabled>${opt("🎥", "Live scan", "Temporarily unavailable")}</button>` : ""}
     ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the picture.</small>' : ''}</div>`;
 }
 /* "Input manually" on phones. Stats: first your name (IMPW.man "ask"), ClassicRank fills in what it knows (IMPW.cr), then the check form

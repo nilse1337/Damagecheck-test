@@ -597,7 +597,7 @@ html body #topTrain .tthead .kxp > button{border-radius:7px 0 0 7px}html body #t
 .tdim{position:absolute;inset:0;background:rgba(4,6,12,.8)}
 .tspot{position:absolute;border-radius:14px;box-shadow:0 0 0 3px var(--accent);pointer-events:none}.tspot[hidden]{display:none}
 html.touring body > header{z-index:20!important}
-html.touring .savetoast,html.touring .totop,html.touring #kofiTab,html.touring #toast,html.touring .dbgstyle,body:has(.welcome.on) .dbgstyle{display:none!important}
+html.touring .savetoast,html.touring .totop,html.touring #kofiTab,html.touring #toast,html.touring .dbgstyle,body:has(.welcome.on) .dbgstyle,body:has(#impModal.open) .wcard{display:none!important}
 .tcard{position:absolute;width:380px;max-width:calc(100% - 20px);background:linear-gradient(var(--panel),var(--panel)),var(--bg);border:1px solid var(--accent);border-radius:14px;padding:16px 16px 12px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
 .tcard h4{margin:4px 0 6px;font-size:17px}.tcard .ttext{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--text)}
 .tstep{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
@@ -5131,10 +5131,13 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   #impLive .mpbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   #impLive .mpbtns .btn{display:flex;align-items:center;margin:0;min-height:52px;justify-content:center;font-size:14.5px;cursor:pointer}
   #impLive #manName{width:100%;min-height:48px;font-size:16px}
-  #impLive .mpoff{opacity:.55;cursor:not-allowed}
-  #impLive .mpbtns .mpoff{flex-direction:column;gap:2px;min-width:0;padding-inline:6px;white-space:normal;cursor:not-allowed}
-  #impLive .mpbtns .mpoff small{font-size:11.5px;color:inherit}
-  #impLive .mphoto > .btn:not(.mpcam){display:flex;align-items:center;width:100%;min-height:48px;margin:0;justify-content:center}
+  #impLive .mphoto > .btn{display:flex;align-items:center;width:100%;min-height:48px;margin:0;justify-content:center}
+  /* the ways to import: big buttons with an icon, a title and one line of explanation */
+  #impLive:has(.mpopt){padding:0;border:0;background:none}
+  #impLive .mphoto > .mpopt{justify-content:flex-start;gap:12px;min-height:72px;padding:12px 14px;border-radius:14px;text-align:left;white-space:normal;cursor:pointer}
+  #impLive .mpopt:disabled{opacity:.5;cursor:not-allowed}
+  .mpico{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;font-size:22px;background:rgba(255,255,255,.14)}
+  .mptxt{display:grid;gap:2px;min-width:0}.mptxt b{font-size:16px;line-height:1.25}#impLive .mptxt small{color:inherit;opacity:.8;font-weight:500}
   #impResult.manual #impCanvas,#impResult.manual #impRetry,#impResult.manual .chkred{display:none}
   /* import window: the screen-share card stacks */
   #impLive.implive{flex-wrap:wrap}#impLive.implive .btn{flex:1 1 100%;min-height:46px}#impLive .sctxt{flex:1 1 0;min-width:0}
@@ -5246,8 +5249,6 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .mpcbtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;justify-content:center}.mpcbtns .btn{min-height:48px;padding:10px 16px;font-size:15px}
 
 /* gear camera scanner */
-#impLive .mpcam{width:100%;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:15.5px;margin:4px 0 2px}
-#impLive .mpcam small{font-weight:500;font-size:11.5px;opacity:.85}
 .gcam{position:fixed;inset:0;z-index:2147483000;background:#000;color:#fff;overflow:hidden}
 .gcam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .gcam.camoff video{display:none}.gcam.camoff .gchint{display:none}.gcam.camoff .scread .scrwin,.gcam.camoff .scread .scrdet{background:rgba(236,232,224,.96)}
@@ -5416,7 +5417,7 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 #impLive.implive:has(.remopt){flex-wrap:wrap}.remopt{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}.remopt .sctxt{flex:1;min-width:0}
 .remwait{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line2);font-weight:700}
 .rembanner{position:fixed;left:10px;right:10px;top:10px;z-index:2147482000;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0b3b2a;color:#d1fae5;border:1px solid #10b981;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px}.rembanner span{flex:1}.rembanner button{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer}
-.gcam ~ .rembanner,body:has(.gcam) .rembanner{display:none}.mpcam small{white-space:normal;display:block;line-height:1.3}.mpcam .beta{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);vertical-align:2px;margin-left:4px;letter-spacing:.04em}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
+.gcam ~ .rembanner,body:has(.gcam) .rembanner{display:none}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}
 /* footer: wider than the page, so the list's edges vanish behind it, with a soft fade outside them */
 @media (min-width:901px){body > .sitefoot{max-width:calc(var(--pageW,1560px) + 84px)!important;margin-left:auto;margin-right:auto;
   -webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
