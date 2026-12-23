@@ -1,0 +1,89 @@
+name: Retrain the phone stat model
+
+# Niels (23 Dec): every 100 new photos from the debug camera (test site, "Debug: stat window photos") retrain the stat model.
+# Looks every 6 hours; trains only when 100+ debug photos are new since the last run (src/train/statrec/used.json).
+# The new model replaces ocr/paddle/statrec.onnx only when it reads the 42 hand-checked phone photos at least as well.
+# Needs the secret DEBUG_REPO_TOKEN: a fine-grained token with read access (Contents) to nilse1337/damagecheck-debug.
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Train now, also with fewer than 100 new photos"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: statrec
+  cancel-in-progress: false
+
+jobs:
+  switch:   # on/off on the admin page (Actions tab); on when the login Worker can't be reached
+    runs-on: ubuntu-latest
+    outputs:
+      off: ${{ steps.s.outputs.off }}
+    steps:
+      - id: s
+        run: |
+          if curl -fsS -m 20 --retry 2 -H "Origin: https://damagecheck.it" https://damagecheck-auth.damagecheck.workers.dev/online | grep -q '"test-statrec"'; then
+            echo "off=1" >> "$GITHUB_OUTPUT"; echo "::notice::Switched off on the admin page"
+          fi
+  train:
+    needs: switch
+    if: needs.switch.outputs.off != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Token there?
+        id: tok
+        env:
+          T: ${{ secrets.DEBUG_REPO_TOKEN }}
+        run: |
+          if [ -z "$T" ]; then echo "::warning::Secret DEBUG_REPO_TOKEN is missing: can't read the debug repo"; echo "ok=0" >> "$GITHUB_OUTPUT"; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.tok.outputs.ok == '1'
+        with:
+          repository: nilse1337/damagecheck-debug
+          token: ${{ secrets.DEBUG_REPO_TOKEN }}
+          path: _debug
+          fetch-depth: 1
+      - name: How many new debug photos?
+        if: steps.tok.outputs.ok == '1'
+        id: n
+        run: |
+          python3 src/train/statrec/lists.py _debug /tmp/rt src/train/statrec/used.json
+          N=$(cat /tmp/rt/new.txt); echo "new=$N" >> "$GITHUB_OUTPUT"
+          if [ "$N" -ge 100 ] || [ "${{ inputs.force }}" = "true" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "::notice::$N new debug photos, training at 100"; fi
+      - uses: actions/setup-python@v5
+        if: steps.n.outputs.go == '1'
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        if: steps.n.outputs.go == '1'
+        with:
+          node-version: "20"
+      - name: Install
+        if: steps.n.outputs.go == '1'
+        run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy opencv-python-headless onnx pillow
+          npm i --no-save -q playwright && npx playwright install --with-deps chromium
+      - name: Train
+        if: steps.n.outputs.go == '1'
+        run: bash src/train/statrec/retrain.sh _debug /tmp/rt 2>&1 | grep -v -i "warning\|_generic_rnn"
+      - name: Commit
+        if: steps.n.outputs.go == '1'
+        run: |
+          R=$(cat /tmp/rt/result.txt)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add ocr/paddle/statrec.onnx src/train/statrec/statrec.pt src/train/statrec/used.json
+          git commit -m "Stat model retrained on ${{ steps.n.outputs.new }} new debug photos: $R"
+          git pull --rebase -q || true
+          git push

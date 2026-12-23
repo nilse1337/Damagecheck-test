@@ -69,7 +69,7 @@ def decode(lp):
 
 if __name__ == "__main__":
     torch.set_num_threads(4); random.seed(1); np.random.seed(1); torch.manual_seed(1)
-    rows = load(sys.argv[2].split(",")); EP = int(sys.argv[3]) if len(sys.argv) > 3 else 12
+    rows = load(sys.argv[2].split(",")) if not os.environ.get("EVAL_ONLY") else []; EP = int(sys.argv[3]) if len(sys.argv) > 3 else 12
     PER = int(sys.argv[4]) if len(sys.argv) > 4 else 0
     ph = load([sys.argv[5]]) if len(sys.argv) > 5 else []
     caps = sorted(set(r[2] for r in rows)); hold = set(caps[::10])
@@ -77,6 +77,12 @@ if __name__ == "__main__":
     print(len(tr), "train", len(va), "val", flush=True)
     net = Net(); LR = float(os.environ.get("LR", "2e-3"))
     if os.environ.get("INIT"): net.load_state_dict(torch.load(os.environ["INIT"]))   # go on from a checkpoint (fine-tune)
+    if os.environ.get("EVAL_ONLY"):   # just score a checkpoint on the phone set (the retrain Action compares old and new)
+        net.eval(); ok = 0
+        with torch.no_grad():
+            for i in range(0, len(ph), 256):
+                b = ph[i:i + 256]; lp = net(torch.tensor(np.stack([prep(r[0], False) for r in b]))[:, None]); ok += sum(decode(lp[j]) == b[j][1] for j in range(len(b)))
+        print("PHONE %.4f %d" % (ok / max(1, len(ph)), len(ph))); sys.exit(0)
     opt = torch.optim.AdamW(net.parameters(), LR, weight_decay=1e-4)
     BS = 64; NB = (PER or len(tr)) // BS; steps = EP * NB; sch = torch.optim.lr_scheduler.OneCycleLR(opt, LR, total_steps=steps)
     ctc = nn.CTCLoss(zero_infinity=True)

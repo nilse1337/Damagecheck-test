@@ -56,6 +56,8 @@ export default {
     if (!photos.length) return out({ok: false, error: "no photo"}, 400);
     const files = photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.${p.startsWith("iVBOR") ? "png" : "jpg"}`, content: p, encoding: "base64"}));
     files.push({path: `${dir}/scan.txt`, content: scanText(data, item, nl, site), encoding: "utf-8"});
+    // a debug-camera series: the checked values as training labels for the stat model (numbers and the name only)
+    if (dbgTag) files.push({path: `${dir}/labels.json`, content: JSON.stringify(debugLabels(data)), encoding: "utf-8"});
     try { await commit(env, files, `${item ? "Item " + slot : "Scan"} ${name} ${nl.slice(0, 16)} (${site})`); }
     catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
     // a small picture of the stat window (≤ 640 px JPEG) for the admin page, kept in the login database next to the report row
@@ -77,6 +79,14 @@ async function isOff(env, k){ try { return !!(await env.DB.prepare("SELECT 1 FRO
 const FIELDS = [["level", "Level"], ["expPct", "EXP %"], ["accuracy", "Accuracy"], ["str", "STR"], ["dex", "DEX"], ["int", "INT"], ["luk", "LUK"],
   ["attackMin", "Attack min"], ["attackMax", "Attack max"], ["magic", "Magic"], ["critRate", "Crit rate %"], ["critDamage", "Crit dmg %"]];
 const txt = (v, n = 40) => String(v == null ? "" : typeof v === "object" ? JSON.stringify(v) : v).replace(/[^\x20-\x7e]/g, "").trim().slice(0, n);
+function debugLabels(data){
+  const n = v => (typeof v === "number" || (typeof v === "string" && /^-?\d{1,7}(\.\d{1,2})?$/.test(v.trim()))) ? +v : undefined;
+  const form = {}, sure = {}, f = data.form || {};
+  for (const [k, v] of Object.entries(f)) if (/^[a-zA-Z]{1,20}$/.test(k) && n(v) !== undefined) form[k] = n(v);
+  for (const [k, g] of Object.entries(data.sure || {})) if (/^[a-zA-Z]{1,20}$/.test(k) && g && typeof g === "object"){ const o = {};
+    for (const [q, v] of Object.entries(g)) if (/^[a-zA-Z]{1,20}$/.test(q) && n(v) !== undefined) o[q] = n(v); if (Object.keys(o).length) sure[k] = o; }
+  return {name: txt(f.name, 20).replace(/[^A-Za-z0-9]/g, ""), job: txt(f.job, 30), form, sure, part: txt(data.part, 8)};
+}
 function scanText(data, item, when, site){
   const f = data.form || {}, p0 = Array.isArray(data.photos) && data.photos[0] || {}, read = p0.values && typeof p0.values === "object" ? p0.values : {};
   const L = [`Damage Check scan · ${when} (Dutch time) · ${site} site · ${txt(data.source, 20) || "?"}`, ""];
