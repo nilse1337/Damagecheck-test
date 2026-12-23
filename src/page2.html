@@ -4333,6 +4333,12 @@ document.addEventListener("click", e => {
   // only the stat window picture(s): not the whole shared screen a PC scan also keeps for 🐞
   const A = Object.assign({}, D, {photos:D.photos.filter(p => !(p.values && typeof p.values === "object" && !Object.keys(p.values).length))});
   if (!A.photos.length) return;
+  // debug photos (test site, 🐞 Debug: stat window photos): up to 16, sent 4 per report (the relay takes 8 MB / 8 photos)
+  if (D.debugMode){ const parts = []; for (let i = 0; i < A.photos.length; i += 4) parts.push(Object.assign({}, A, {photos:A.photos.slice(i, i + 4)}));
+    (async () => { for (const [i, P] of parts.entries()){ const d = scanDebugData(P); d.debugMode = true; d.part = `${i + 1}/${parts.length}`;
+        try { await scanDebugSend(P, d, true); } catch(x){ console.warn("debug upload:", x && x.message); try { toast("⚠ Debug photos " + d.part + " not sent: " + (x && x.message || "error")); } catch(y){} return; } }
+      try { toast(`🐞 ${A.photos.length} debug photos sent`); } catch(y){} })();
+    return; }
   try { scanDebugSend(A, scanDebugData(A), true).then(() => { if (window.dcScanBump) window.dcScanBump(); }).catch(x => { D.autoSent = false; console.warn("scan upload:", x && x.message); }); } catch(x){ D.autoSent = false; }
 }, true);   // before the click handlers that close the form
 document.addEventListener("click", e => {
