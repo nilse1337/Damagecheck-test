@@ -786,7 +786,7 @@ async function scanEquipWin(f){
 // opening the scan window, pasting a screenshot or using a paste box starts it in the background
 { const go = () => { try { if (TESS.state === "off") tessStart(); } catch(e){} };
   // phones: the mobile scanner (≈11 MB) only starts once a phone scan is chosen, not when the scan window opens
-  const phoneFlow = "[data-gearcam],[data-statcam],[data-mphelp],[data-mphoto],.mphoto";
+  const phoneFlow = "[data-gearcam],[data-statcam],[data-mphelp],[data-mphoto]";
   document.addEventListener("click", ev => { if (ocrMobile() ? ev.target.closest(phoneFlow) : ev.target.closest("#btnNewScan,#btnImport,#gpPaste,.qview,.impcard,[data-scan],#impModal")) go(); }, true);
   document.addEventListener("paste", go, true); document.addEventListener("dragover", go, {capture: true, once: true}); }
    // item names, pictures and MeowDB links   // load the precise scanner in the background, right away
@@ -974,16 +974,35 @@ function impNextGear(){
   // Back to this step later ("Change" on Equipment, after Continue): the items read in this import stay, to fix or add to
   if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; LIVE.tipDone = []; }
   IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive(); }
-/* phones: no screen sharing; take a photo of the game window on your screen with the phone camera, or pick a picture */
+/* phones: no screen sharing; pick a picture of the game window or type everything in. "Take a photo" and "Live scan" are off for now
+   (Niels, 23 Dec): to bring them back, give the buttons data-mphelp="${kind}" and data-gearcam="1" / data-statcam="stat" or "cinfo" again instead of disabled */
 function phoneShot(kind, next){
   const what = kind === "gear" ? "an item tooltip (hover the item in game)" : kind === "cinfo" ? "your CHARACTER INFO window (double-click your character)" : "your CHARACTER STAT window (with DETAIL open)";
-  return `<div class="mphoto${next ? " mpnext" : ""}">${next ? `<span class="mpstep">✓ Stats done · Step 3 · Equipment</span><b>🛡 Next: scan your equipment</b><small>Hover an item in MapleStory so its tooltip shows, then scan it. Do this item after item — choose how:</small>` : `<b>📸 Scan with your phone</b><small>Take a photo of ${what} on your computer screen, or pick a screenshot.</small>`}
-    ${kind === "gear" && phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-gearcam="1">🎥 Live scan <span class="beta">bèta</span><small>hover item after item, no going back and forth</small></button>` : ""}
-    ${kind !== "gear" && phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam" data-statcam="${kind === "cinfo" ? "cinfo" : "stat"}">🎥 Live scan <span class="beta">bèta</span><small>point at your ${kind === "cinfo" ? "character info" : "stat"} window — the picture is taken by itself</small></button>` : ""}
-    <div class="mpbtns"><button type="button" class="btn" data-mphelp="${kind}">📷 Take a photo</button>
+  return `<div class="mphoto${next ? " mpnext" : ""}">${next ? `<span class="mpstep">✓ Stats done · Step 3 · Equipment</span><b>🛡 Next: scan your equipment</b><small>Pick a screenshot of each item's tooltip, or input your equipment manually.</small>` : `<b>📸 Import on your phone</b><small>Pick a screenshot of ${what}${kind === "cinfo" ? "" : ", or input all settings manually"}.</small>`}
+    ${phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn go mpcam mpoff" disabled>🎥 Live scan <span class="beta">bèta</span><small>Temporarily unavailable</small></button>` : ""}
+    <div class="mpbtns"><button type="button" class="btn mpoff" disabled>📷 Take a photo<small>Temporarily unavailable</small></button>
     <label class="btn">🖼 From gallery<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label></div>
-    ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the photo.</small>' : ''}</div>`;
+    ${kind === "cinfo" ? "" : `<button type="button" class="btn go" data-impman="${kind}">✏️ ${kind === "gear" ? "Input equipment manually" : "Input all settings manually"}</button>`}
+    ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the picture.</small>' : ''}</div>`;
 }
+/* "Input manually" on phones. Stats: the check form, empty. Equipment: finish the import and open the fill-in form on Gear & Upgrades */
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-impman]"); if (!b) return;
+  if (b.dataset.impman === "stat"){
+    window.__scanDebug = null;   // nothing was scanned: no scan picture to send along
+    const c = document.createElement("canvas"); c.width = c.height = 1; statShow({values:{}}, c);
+    $("impResult").classList.add("manual");
+    $("impStatus").innerHTML = "Copy the numbers from your <b>CHARACTER STAT</b> window (with DETAIL open). Your job, level, STR, DEX, INT and LUK are required.";
+    document.querySelectorAll("#impGrid .miss").forEach(e => e.classList.remove("miss"));
+    if (!IMPW.only) $("impName").value = "";   // a new character, not the one you had
+    $("impResult").scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  if (IMPW.only === "gear") $("impModal").classList.remove("open");
+  else {
+    if (IMPW.gearStash && !Object.keys(S.gear || {}).length && stashFits()) S.gear = IMPW.gearStash;
+    IMPW.gearStash = null; IMPW.step = "done"; LIVE.mode = "idle"; NEWSCAN_NOTOUR = true; renderLive(); $("impFinish").click();
+    const n = $("setNotice"); if (n) n.remove(); }
+  location.hash = "#gear"; setTimeout(() => $("btnManualGear").click(), 100);   // after the page switch
+});
 /* "Take a photo": first a short example of a good photo, then the camera */
 function photoHelp(kind){
   const gear = kind === "gear";
@@ -2183,7 +2202,7 @@ function renderImp(){
   }
   const st = IMPW.step, order = ["stat","check","cinfo","gear","build","done"], at = order.indexOf(st === "cinfocheck" ? "cinfo" : st);
   const chip = (t, from, to) => `<span class="${at > to ? 'ok' : at >= from ? 'cur' : ''}">${at > to ? '✓ ' : ''}${t}</span>`;
-  const badge = TESS.state === "ready" ? `<span class="tbadge ok" title="Text is read with Tesseract${TESS.mode === 'page' ? ' (on the page)' : ''}">🔬 Precise scanner on</span>`
+  const badge = TESS.state === "off" ? "" : TESS.state === "ready" ? `<span class="tbadge ok" title="Text is read with Tesseract${TESS.mode === 'page' ? ' (on the page)' : ''}">🔬 Precise scanner on</span>`
     : TESS.state === "fail" ? `<span class="tbadge bad" title="${esc(TESS.err)}">⚠ Precise scanner couldn't start — basic reader</span>` : `<span class="tbadge">⏳ Loading precise scanner…</span>`;
   set("impSteps", badge + (IMPW.only === "gear" ? chip("1 · Equipment", 3, 3) + chip("2 · All set", 5, 5) : IMPW.only === "stat" ? chip("1 · Stats", 0, 1) + (IMPW.lvl ? chip("2 · All set", 5, 5) : chip("2 · Character", 2, 2) + chip("3 · All set", 5, 5))
     : chip("1 · Stats", 0, 1) + chip(IMPW.crUsed ? "2 · Picture from ClassicRank" : "2 · Character", 2, 2) + chip("3 · Equipment", 3, 3) + chip("4 · Build", 4, 4) + chip("5 · All set", 5, 5)));
@@ -2215,7 +2234,7 @@ function renderImp(){
   if (shotFull && st === "cinfo"){   // screenshots / phone: a picture of the CHARACTER INFO window
     const phone = matchMedia("(max-width:900px)").matches;
     set("impLive", `<div class="impbig" style="flex-wrap:wrap"><div style="flex:1;min-width:0"><h4>👉 Now your CHARACTER INFO window</h4>
-      <ol><li>In MapleStory, <b>double-click your character</b>.</li><li>${phone ? "Scan it with your phone below" : "Take a screenshot and paste it here (Ctrl+V), or pick it"} — your picture, level, job and fame are read from it.</li></ol>
+      <ol><li>In MapleStory, <b>double-click your character</b>.</li><li>${phone ? "Pick a screenshot below" : "Take a screenshot and paste it here (Ctrl+V), or pick it"} — your picture, level, job and fame are read from it.</li></ol>
       ${phone ? phoneShot("cinfo") : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><label class="btn small">🖼 Pick a screenshot<input type="file" accept="image/*" hidden data-mphoto="cinfo"></label></div>`}
       <button class="btn small" data-impgo="gear" style="margin-top:8px">Skip this step</button></div></div>`);
     // your picture from ClassicRank, when it has your character: one tap instead of a photo
