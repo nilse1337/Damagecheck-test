@@ -50,7 +50,9 @@ export default {
     const name = String(data.form && data.form.name || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20) || "unknown";
     const nl = new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Amsterdam", year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false}).format(new Date(when));   // "2026-12-18 17:44:05"
-    const id = `${nl.replace(" ", "_").replace(/:/g, "-")}_${name}${item ? "_" + slot : ""}`, dir = `reports/${id}`;
+    // debug photo series from the test site (several reports in a row): "_debug1", "_debug2" so they never share a folder
+    const dbgTag = data.debugMode && site === "test" ? "_debug" + (parseInt(String(data.part || "1"), 10) || 1) : "";
+    const id = `${nl.replace(" ", "_").replace(/:/g, "-")}_${name}${item ? "_" + slot : ""}${dbgTag}`, dir = `reports/${id}`;
     if (!photos.length) return out({ok: false, error: "no photo"}, 400);
     const files = photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.${p.startsWith("iVBOR") ? "png" : "jpg"}`, content: p, encoding: "base64"}));
     files.push({path: `${dir}/scan.txt`, content: scanText(data, item, nl, site), encoding: "utf-8"});
