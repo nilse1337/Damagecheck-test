@@ -2185,7 +2185,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
         <div class="impgrid" id="impGrid"></div>
         <div id="impBuffs"></div>
         <div id="impCheck"></div>
-        <div class="note" style="margin-top:10px">Check the values (red = not found). Buffs or potions on while you scanned? Pick them above: they're taken off, so your own stats are saved.</div>
+        <div class="note" style="margin-top:10px"><span class="chkred">Check the values (red = not found). </span>Buffs or potions on while you scanned? Pick them above: they're taken off, so your own stats are saved.</div>
         <div class="impbtns" style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="impRetry" title="Not right? Read the CHARACTER STAT window again">↻ Read again</button><button class="btn" data-close="impModal" style="margin-left:auto">Cancel</button><button class="btn primary" id="impApply">Apply</button><button class="btn primary" id="impNext" style="display:none">Looks good — next: equipment ▸</button></div>
       </div>
     </div>
@@ -4422,7 +4422,7 @@ function statShow(res, pic, sc, djIn){
       IMP_FIELDS.map(([k,l]) => { const ph = k === "level" && v.level === undefined ? (levelFromStats(v) ? "≈" + levelFromStats(v) + " (from stats)" : "") : k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) === null ? "auto from stats" : "";
         if (k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) !== null) return `<div><label>${l} <span class="note">(from your stats)</span></label><input class="txt mono" data-imp="accuracy" value="${accFromStatsV(v, dj.job)}" inputmode="numeric"></div>`;
         return `<div><label>${l}</label><input class="txt mono ${v[k]===undefined && !ph?'miss':''}" data-imp="${k}" value="${v[k] ?? ''}" placeholder="${ph}" inputmode="numeric"></div>`; }).join("");
-    $("impResult").style.display = "";
+    $("impResult").style.display = ""; $("impResult").classList.remove("manual");
     IMP_BUFFS = null; try { renderImpBuffs(); } catch(e){}
     try { impMageFields(); } catch(e){}
     try { renderImpCheck(); } catch(e){}
@@ -5125,7 +5125,12 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   #impLive .mpstep{align-self:flex-start;font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
   #impLive .mphoto > b{font-size:15px}#impLive .mphoto small{color:var(--muted);font-size:12.5px;line-height:1.4}
   #impLive .mpbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  #impLive .mpbtns .btn{min-height:52px;justify-content:center;font-size:14.5px;cursor:pointer}
+  #impLive .mpbtns .btn{display:flex;align-items:center;margin:0;min-height:52px;justify-content:center;font-size:14.5px;cursor:pointer}
+  #impLive .mpoff{opacity:.55;cursor:not-allowed}
+  #impLive .mpbtns .mpoff{flex-direction:column;gap:2px;min-width:0;padding-inline:6px;white-space:normal;cursor:not-allowed}
+  #impLive .mpbtns .mpoff small{font-size:11.5px;color:inherit}
+  #impLive .mphoto [data-impman]{width:100%;min-height:48px;margin:0;justify-content:center}
+  #impResult.manual #impCanvas,#impResult.manual #impRetry,#impResult.manual .chkred{display:none}
   /* import window: the screen-share card stacks */
   #impLive.implive{flex-wrap:wrap}#impLive.implive .btn{flex:1 1 100%;min-height:46px}#impLive .sctxt{flex:1 1 0;min-width:0}
   /* header: logo, then the page tabs, then the buttons; when scrolling, tabs + buttons stay */
