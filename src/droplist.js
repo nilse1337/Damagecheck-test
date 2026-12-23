@@ -84,13 +84,13 @@ function itemHtml(id){
 /* ---- the map window: the map in large with every monster on it ---- */
 const MAP_DOTS = ["#f43f5e", "#38bdf8", "#facc15", "#4ade80", "#c084fc", "#fb923c", "#f1f5f9", "#2dd4bf"];
 function mapHtml(id){
-  const [map, street] = MAP_NAMES[id], d = MOB_SPAWNS[id], m = {map, street, id}, on = S.showSpawns !== false, src = `https://meowdb.com/msclassic/maps/minimaps/${id}.png`;
+  const [map, street] = MAP_NAMES[id], d = MOB_SPAWNS[id], m = {map, street, id}, on = S.showSpawns !== false;
   const mobs = Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.find(q => q[0] === id) || [0, 0])[1], e:BYID.get("m" + mob)})).filter(q => q.n && q.e && (S.showSpecial || !isSpecialMob(q.e))).sort((a, b) => b.n - a.n);
   mobs.forEach((q, i) => { q.c = d && d.mobs[q.mob] ? MAP_DOTS[i % MAP_DOTS.length] : ""; });
   const dots = mobs.filter(q => q.c), xr = mapExpRate(m), mr = mapMesoRate(m), tot = mobs.reduce((t, q) => t + q.n, 0);
   return winHead("📍", `https://meowdb.com/msclassic/maps/${id}`, map, `<span class="note">${esc(street)}</span>`)
-    + `<div class="smapwrap"><div class="smap${on ? "" : " off"}"${d ? ` style="--ar:${d.w / d.h}"` : ""}><img src="${src}" alt="Map of ${esc(map)}" referrerpolicy="no-referrer" onerror="this.closest('.smapwrap').remove()">${dots.map(q => d.mobs[q.mob].map(([x, y]) => `<i style="left:${x}%;top:${y}%;--sc:${q.c}"></i>`).join("")).join("")}</div>${dots.length ? `<button type="button" class="spawntog${on ? " on" : ""}" data-spawntog><span class="sw"></span>Show spawns</button>` : ""}</div>`
-    + `<h3 class="ptitle">👾 Monsters here <small>${tot} spawn${tot === 1 ? "" : "s"}</small></h3><div class="dlmobs">${mobs.map(q => mobRow(q.e, `👾 ${q.n}`, q.c)).join("")}</div>${dots.length && dots.length < mobs.length ? `<div class="note" style="margin:-6px 0 14px">Monsters without a coloured dot also spawn here, but their exact spots are not known yet.</div>` : ""}`
+    + `<div class="smapwrap"><div class="smap${on ? "" : " off"}"${d ? ` style="--ar:${d.w / d.h}"` : ""}><img src="maps/${id}.webp" alt="Map of ${esc(map)}" referrerpolicy="no-referrer" onerror="if(this.parentNode.classList.contains('mini'))this.closest('.smapwrap').remove();else{this.parentNode.classList.add('mini');this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}">${dots.map(q => d.mobs[q.mob].map(([x, y]) => `<i style="left:${x}%;top:${y}%;--sc:${q.c}"></i>`).join("")).join("")}</div>${dots.length ? `<button type="button" class="spawntog${on ? " on" : ""}" data-spawntog><span class="sw"></span>Show spawns</button>` : ""}</div>`
+    + `<h3 class="ptitle">👾 Monsters here <small>${tot} spawn${tot === 1 ? "" : "s"}</small></h3><div class="dlmobs">${mobs.map(q => mobRow(q.e, `👾 ${q.n}`, q.c)).join("")}</div>${dots.some(q => d.mobs[q.mob].length < q.n) ? `<div class="note" style="margin:-6px 0 14px">Some spawn spots on this map are not known yet.</div>` : ""}`
     + (xr || mr ? `<div class="maprates">${xr ? `<div>${expRateTip(m, xr)}</div>` : ""}${mr ? `<div>${mesoRateTip(m, mr)}</div>` : ""}</div>` : "");
 }
 
