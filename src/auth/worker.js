@@ -6,11 +6,14 @@
 //   ADMIN_IDS              Discord user id(s) of the owner(s): always admin, and the only ones who can make others admin  (plain variable)
 //   GH_TOKEN, DEBUG_REPO   optional: read-only GitHub token (secret) + "nilse1337/damagecheck-debug" (plain), so the admin page
 //                          can show reports/flagged.txt and scans.txt and every report's full photos from the debug repo
+//   STATREC_TOKEN          optional: GitHub token (secret, put here by the "Deploy workers" Action from the repository secret with the same
+//                          name; fine-grained, only Damagecheck-test, Actions read and write) for the admin button that starts the stat model training
 //   CLASSICRANK_KEY        optional: ClassicRank API key (secret, put here by the "Deploy workers" Action from the repository secret with the same
 //                          name), for the level history on the Your progress tile
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
 const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+const STATREC_REPO = "nilse1337/Damagecheck-test", STATREC_AT = 50;   // where the stat model Action lives, and how many new debug photos start it
 const SESSION_DAYS = 30, MAX_DATA = 1.5e6, STATE_MIN = 10;
 const okOrigin = o => ORIGINS.some(r => r.test(o || ""));
 
@@ -394,6 +397,25 @@ async function admin(req, url, env, me, out){
   }
   if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), requests: (await db.prepare("SELECT * FROM suggestions ORDER BY t DESC LIMIT 1000").all()).results});
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
+  // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
+  if (p === "statrec" && req.method === "GET"){
+    const H = t => ({"Authorization": `Bearer ${t}`, "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28", "Accept": "application/vnd.github+json"});
+    let count = null, err = "";
+    if (env.GH_TOKEN && env.DEBUG_REPO){
+      try {
+        const [tr, us] = await Promise.all([fetch(`https://api.github.com/repos/${env.DEBUG_REPO}/git/trees/HEAD?recursive=1`, {headers: H(env.GH_TOKEN)}),
+          fetch(`https://raw.githubusercontent.com/${STATREC_REPO}/main/src/train/statrec/used.json`)]);
+        if (!tr.ok) throw new Error("GitHub " + tr.status);
+        const paths = ((await tr.json()).tree || []).map(x => x.path), used = new Set(us.ok ? await us.json() : []);
+        const labelled = new Set(paths.map(x => (x.match(/^reports\/([^/]+_debug\d+)\/labels\.json$/) || [])[1]).filter(Boolean));
+        count = paths.filter(x => { const m = x.match(/^reports\/([^/]+_debug\d+)\/photo-[^/]+$/); return m && labelled.has(m[1]) && !used.has(m[1]); }).length;
+      } catch (e) { err = String(e.message || e); }
+    } else err = "GH_TOKEN / DEBUG_REPO missing in the login Worker";
+    let last = null;
+    try { const r = await fetch(`https://api.github.com/repos/${STATREC_REPO}/actions/workflows/statrec.yml/runs?per_page=1`, {headers: env.STATREC_TOKEN ? H(env.STATREC_TOKEN) : {"User-Agent": "damagecheck-admin"}});
+      const x = r.ok ? ((await r.json()).workflow_runs || [])[0] : null; if (x) last = {t: Date.parse(x.created_at), status: x.status, result: x.conclusion, url: x.html_url, manual: x.event === "workflow_dispatch"}; } catch (e) {}
+    return out({ok: true, count, at: STATREC_AT, err, canStart: !!env.STATREC_TOKEN && isOwner(env, me.id), owner: isOwner(env, me.id), last});
+  }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
   if (p === "flagged" && req.method === "GET"){
     // from the private debug repo, read only: the hostile notes the scanner task wrote down, and the list of processed reports
@@ -413,6 +435,15 @@ async function admin(req, url, env, me, out){
       const r = await (topic ? db.prepare("UPDATE suggestions SET topic = ? WHERE id = ?").bind(b.topic, String(b.request || "")) : db.prepare("UPDATE suggestions SET status = ?, decided = ? WHERE id = ?").bind(b.status, b.status === "new" ? null : now, String(b.request || ""))).run();
       if (!r.meta.changes) return out({ok: false, error: "no such suggestion"}, 404);
       await log(a, b.request, topic ? "topic: " + b.topic : b.status); return out({ok: true, decided: b.status === "new" ? null : now});
+    }
+    if (a === "statrec"){   // start the training now (Action statrec.yml with force), whatever the count
+      if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can start the training"}, 403);
+      if (!env.STATREC_TOKEN) return out({ok: false, error: "STATREC_TOKEN is not set up yet"}, 400);
+      const r = await fetch(`https://api.github.com/repos/${STATREC_REPO}/actions/workflows/statrec.yml/dispatches`, {method: "POST",
+        headers: {"Authorization": `Bearer ${env.STATREC_TOKEN}`, "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28", "Accept": "application/vnd.github+json", "Content-Type": "application/json"},
+        body: JSON.stringify({ref: "main", inputs: {force: "true"}})});
+      if (r.status !== 204) return out({ok: false, error: "GitHub " + r.status}, 502);
+      await log(a, "statrec.yml", "started by hand"); return out({ok: true});
     }
     if (a === "switch"){
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can switch actions"}, 403);

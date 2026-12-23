@@ -576,6 +576,20 @@ async function showActions(){
     catch (e) { c.checked = !c.checked; toast("Failed: " + e.message); }
     c.disabled = false;
   });
+  statrecRow();
+}
+/* the phone stat model's row: new debug photos since the last training (it starts by itself at 50), its last run, and Train now */
+async function statrecRow(){
+  const c = main.querySelector('.sw[data-k="test-statrec"]'); if (!c) return;
+  const cell = c.closest("tr").children[1], box = document.createElement("div"); box.className = "small"; box.style.marginTop = "6px"; box.textContent = "Counting debug photos…"; cell.appendChild(box);
+  let j; try { j = await api("/admin/statrec"); } catch (e) { box.textContent = "Couldn't count: " + e.message; return; }
+  const running = j.last && j.last.status !== "completed", res = j.last ? (running ? "running now" : j.last.result === "success" ? "done" : j.last.result || "?") : "";
+  box.innerHTML = `<b style="font-size:15px">${j.count === null ? "?" : j.count} / ${j.at}</b> new debug photos${j.err ? ` <span class="muted">(${esc(j.err)})</span>` : ""}`
+    + (j.last ? `<div class="muted">Last run: <a href="${esc(j.last.url)}" target="_blank" rel="noopener">${esc(when(j.last.t))}</a> · ${esc(res)}${j.last.manual ? " · by hand" : ""}</div>` : "")
+    + (j.owner ? `<button class="btn" data-strain style="margin-top:6px"${j.canStart && !running ? "" : " disabled"}>▶ Train now</button>${j.canStart ? "" : `<div class="muted">Needs the STATREC_TOKEN secret.</div>`}` : "");
+  const b = box.querySelector("[data-strain]"); if (b) b.onclick = async () => {
+    if (!confirm(`Start the training now with ${j.count === null ? "the" : j.count} new debug photos? It takes about an hour; a new model only goes on the test site when it reads better.`)) return;
+    b.disabled = true; try { await api("/admin/action", "POST", {action: "statrec"}); toast("Training started"); b.textContent = "Started"; } catch (e) { b.disabled = false; toast("Failed: " + e.message); } };
 }
 /* ---- banned accounts ---- */
 async function showBans(){

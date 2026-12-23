@@ -4,6 +4,7 @@
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
 #   CF_API_TOKEN   Cloudflare API token with "Workers Scripts: Edit" on the account
 #   CF_ACCOUNT_ID  the Cloudflare account id
+# Optional: STATREC_TOKEN (GitHub token, Actions read+write on this repo) goes on damagecheck-auth too, for the admin "Train now" button.
 # Optional: CLASSICRANK_KEY (ClassicRank API key) is put on damagecheck-auth as a secret, for the level history on Your progress.
 # Only the code is replaced: every binding, variable and secret set in the Cloudflare dashboard (DB, DISCORD_*, ADMIN_IDS, GH_TOKEN, ...)
 # is kept (keep_bindings), and the Worker keeps its own compatibility date.
@@ -45,6 +46,7 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CLASSICRANK_KEY: ${{ secrets.CLASSICRANK_KEY }}
+          STATREC_TOKEN: ${{ secrets.STATREC_TOKEN }}
           WHICH: ${{ github.event.inputs.which }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
@@ -73,5 +75,10 @@ jobs:
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
               echo "Secret CLASSICRANK_KEY set on damagecheck-auth"
             else echo "::warning::Secret CLASSICRANK_KEY is not set: no level history"; fi
+            if [ -n "$STATREC_TOKEN" ]; then   # admin "Train now" button for the phone stat model
+              jq -n '{name: "STATREC_TOKEN", text: (env.STATREC_TOKEN | gsub("^\\s*(Bearer\\s+)?|\\s+$"; "")), type: "secret_text"}' \
+                | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
+              echo "Secret STATREC_TOKEN set on damagecheck-auth"
+            else echo "::warning::Secret STATREC_TOKEN is not set: no Train now button on the admin page"; fi
           fi
           if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; } && changed src/relay/worker.js; then deploy damagecheck-debug src/relay/worker.js; fi
