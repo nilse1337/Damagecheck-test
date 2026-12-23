@@ -242,8 +242,8 @@ async function thanks(req, env, user, out){
   const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
   const seen = list(b.seen), ids = list(b.ids);
   if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
-  const {results} = await env.DB.prepare(`SELECT id, msg FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
-  return out({ok: true, thanks: results.map(r => ({id: r.id, msg: r.msg.slice(0, 140)}))});
+  const {results} = await env.DB.prepare(`SELECT id FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  return out({ok: true, thanks: results.map(r => r.id)});
 }
 
 async function ensure(env){

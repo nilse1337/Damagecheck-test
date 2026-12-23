@@ -8,7 +8,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   for (const [id, t] of [["11111", A], ["22222", B]]){ await db.prepare("INSERT INTO users (id, name, updated, created) VALUES (?, 'T', 0, 1)").bind(id).run();
     await db.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)").bind(crypto.createHash("sha256").update(t).digest("base64url"), id, Date.now() + 1e6).run(); }
   const call = async (p, body, t, ip = "1") => (await mf.dispatchFetch("https://a" + p, {method: body ? "POST" : "GET", headers: {Origin: "https://damagecheck.it", "CF-Connecting-IP": ip, ...(t ? {Authorization: "Bearer " + t} : {})}, body: body && JSON.stringify(body)})).json();
-  const judge = (request, x) => call("/admin/action", {action: "request", request, ...x}, A), open = async (ids, t) => (await call("/thanks", {ids}, t)).thanks.map(x => x.id);
+  const judge = (request, x) => call("/admin/action", {action: "request", request, ...x}, A), open = async (ids, t) => (await call("/thanks", {ids}, t)).thanks;
 
   const anon = (await call("/suggest", {msg: "The scanner misreads my screenshot", char: "Foo"})).id, mine = (await call("/suggest", {msg: "Please show drops for every monster", char: "Foo"}, B)).id;
   const other = (await call("/suggest", {msg: "Something else entirely", user: "22222", discord: {id: "22222"}}, null, "2")).id;   // claims an account: ignored
