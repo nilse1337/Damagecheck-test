@@ -74,9 +74,11 @@
   /* sticky header: on phones only the page tabs stay on screen, the rest scrolls away */
   function hdr(){
     const h = document.querySelector("body > header, header"), n = h && h.querySelector(".nav"); if (!h || !n) return;
-    document.documentElement.style.setProperty("--hdrHide", isM() ? Math.max(0, n.offsetTop - 6) + "px" : "0px");
-    document.documentElement.style.setProperty("--navH", isM() ? (n.offsetHeight + 12) + "px" : "0px");
-    const f = document.querySelector("body > .sitefoot"); if (f) document.documentElement.style.setProperty("--footH", f.offsetHeight + "px");
+    // measure everything first, then set: in turns, every one of them made the browser lay out the whole page again
+    const f = document.querySelector("body > .sitefoot"), top = n.offsetTop, nh = n.offsetHeight, fh = f && f.offsetHeight, st = document.documentElement.style;
+    st.setProperty("--hdrHide", isM() ? Math.max(0, top - 6) + "px" : "0px");
+    st.setProperty("--navH", isM() ? (nh + 12) + "px" : "0px");
+    if (f) st.setProperty("--footH", fh + "px");
   }
 
 

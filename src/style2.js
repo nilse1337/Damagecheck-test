@@ -13,8 +13,10 @@
   box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button><i class="stmin" title="Hide the style picker" role="button" aria-label="Hide">‹</i>`;
   document.body.appendChild(box);
   let cv = null, raf = 0;
-  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "9":"family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
-  function fonts(v){ if (!FONTS[v] || document.getElementById("stfonts" + v)) return; const l = document.createElement("link"); l.id = "stfonts" + v; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + FONTS[v] + "&display=swap"; document.head.appendChild(l); }
+  const FONTS = {"2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
+  let f500 = false;   // style 9 also uses the 500 weight of the page's own fonts (page2.html)
+  function fonts(v){ if (v === "9" && !f500){ f500 = true; ["Nunito", "Fredoka"].forEach(n => document.fonts.add(new FontFace(n, `url(fonts/${n.toLowerCase()}.woff2)`, {weight:"500", display:"swap"}))); }
+    if (!FONTS[v] || document.getElementById("stfonts" + v)) return; const l = document.createElement("link"); l.id = "stfonts" + v; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + FONTS[v] + "&display=swap"; document.head.appendChild(l); }
   // style 6: a sunset sun and a moving neon grid floor behind the page
   function synth(on){ let el = document.getElementById("st6bg"); if (on && !el){ el = document.createElement("div"); el.id = "st6bg"; el.innerHTML = '<div class="sun"></div><div class="grid"></div>'; document.body.prepend(el); } else if (!on && el) el.remove(); }
   // the spinning point silhouette in the background: an egg shape of glowing dots, drawn without perspective
@@ -137,11 +139,10 @@
       {y: 112, a: 26, h: 58, b: .65, s: .05, p: 2.1},
       {y: 62, a: 22, h: 48, b: .4, s: .09, p: 4.3}];
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let last = 0, scr = -1e3; addEventListener("scroll", () => { scr = performance.now(); }, {passive:true});
+    let scr = -1e3; addEventListener("scroll", () => { scr = performance.now(); }, {passive:true});
     const frame = now => {
       if (!cv.isConnected) return;
-      if (!still) requestAnimationFrame(frame);
-      if (now - last < 40) return; last = now;
+      if (!still) setTimeout(() => requestAnimationFrame(frame), 40);   // 20 times a second; asking for every frame kept the whole page busy
       if (document.hidden || now - scr < 200) return;   // stands still while you scroll: all the drawing power is for the page then
       const t = now / 1000;
       g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
