@@ -184,8 +184,12 @@ function killOdds(dm){
   if (KILLODDS.size > 4000) KILLODDS.clear();
   const f = killOddsSim(dm); KILLODDS.set(key, f); return f;
 }
+let RND_SEED = 12345; const RNDS = [];   // every simulation draws the same row of random numbers: work each one out only once
 function killOddsSim(dm){
-  let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  let i = 0, own; const lcg = x => (x * 1103515245 + 12345) & 0x7fffffff;
+  const rnd = () => { if (i < RNDS.length) return RNDS[i++];
+    if (i < 1 << 19){ RND_SEED = lcg(RND_SEED); RNDS.push(RND_SEED / 0x7fffffff); return RNDS[i++]; }
+    own = lcg(own === undefined ? RND_SEED : own); return own / 0x7fffffff; };   // past the kept ones (very many hits)
   const N = 4000, cnt = {};
   for (let t = 0; t < N; t++){
     let hp = dm.hp, n = 0;

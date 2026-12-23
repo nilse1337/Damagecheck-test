@@ -25,6 +25,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `gear.js`, `sets.js`, `stars.js`, `scrolls.json` | equipment, sets, throwing stars and arrows, scrolls |
 | `crprog.js` | level graph on the Your progress tile: own saves + ClassicRank (`S.crLv`): level now from their public API, every earlier level through `/levels` in `auth/worker.js` (secret `CLASSICRANK_KEY`, put on the Worker by the "Deploy workers" Action). Also `crDaily()`: once a day level, job, fame and picture of every saved character (public API, 20 names a request); test: `test/cr_daily.js` |
 | `quests.js` | Next quests tile: the next level with new quests, from `quests.json`, made by `../scripts/fetch_quests.py` in the drops Action (format at the top of the file; test: `test/quests_test.js`) |
+| `../fonts/` | Nunito, Fredoka and Press Start 2P (latin, OFL), used by `page2.html` and `style2.js`; goes along to the live site |
 | `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers |
 | `paddle.js`, `mobile.js` | phone scanner (PaddleOCR via ONNX Runtime Web) |
 | `sync.js`, `qr.js` | phone ↔ computer link |
@@ -42,6 +43,8 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `paddle-prep/` | script for preparing the PaddleOCR model |
 
 ## Rules
+- `build.py` also writes `scan.js` (`ocr.js`, `tipocr.js`, `glyph.js`), loaded after the page. It goes along with every `index.html`, to the test site and the live site.
+- No `html:has()` / `body:has()` and no `[style]` inside `:has()` in the CSS for things that change often: every change then restyles the whole page (each frame of a monster animation did). Use a class or `html[data-win~="…"]` (open windows).
 - Changes go to the test site first. They go to main only when Niels asks for it.
 - No API keys and no e-mail address in the code. The Cozy key lives only in the GitHub Actions secret `COZY_KEY`, the Maple Classic Tracker key only in `MCT_KEY`.
 - The Random tile (`k:"rnd"`) picks from `TILE_KINDS` + `GTILE_KINDS` by itself, so a tile left out there is never shown; test: `test/random_tile.js`.

@@ -1,5 +1,5 @@
 p=open('page2.html').read(); g=open('gear.js').read()
-s=p.replace("/*__OCR__*/",open('ocr.js').read()).replace("/*__TIPOCR__*/",open('tipocr.js').read()).replace("/*__RAW__*/",open('raw.js').read()).replace("/*__LOGIC__*/",open('logic.js').read() + "\n" + open('skillicons.js').read()).replace("/*__JOBS__*/",open('jobs.js').read() + "\n" + open('mapspawns.js').read() + "\n" + open('spawns.js').read())
+s=p.replace("/*__RAW__*/",open('raw.js').read()).replace("/*__LOGIC__*/",open('logic.js').read() + "\n" + open('skillicons.js').read()).replace("/*__JOBS__*/",open('jobs.js').read() + "\n" + open('mapspawns.js').read() + "\n" + open('spawns.js').read())
 import json as _j
 _items=_j.load(open('items.json')); _req=_j.load(open('reqs.json'))
 for it in _items: it.append(_req.get(it[0],""))
@@ -13,11 +13,13 @@ for r in open('extra_items.txt').read().strip().split(';'):
     f=r.split('|')
     if f[0] in _have: continue
     _have.add(f[0]); _items.append([f[0],int(f[1]),int(f[2]),int(f[3]),int(f[4]),int(f[5]),f[6],f[7]])
-g = open("icons.js").read() + "\n" + open("gender.js").read() + "\n" + open("paddle.js").read() + "\n" + open("glyph.js").read().replace("/*__GLYPHS__*/", open("glyphs.txt").read().strip()) + "\n" + open("tess.js").read() + "\n" + open("statrec.js").read() + "\n" + open("charinfo.js").read() + "\n" + g + "\n" + open("history.js").read() + "\n" + open("builds.js").read() + "\n" + open("ladder.js").read() + "\n" + open("stars.js").read() + "\n" + open("sets.js").read() + "\n" + open("geartiles.js").read() + "\n" + open("quests.js").read() + "\n" + open("crprog.js").read() + "\n" + open("dmginfo.js").read() + "\n" + open("style2.js").read() + "\n" + open("qr.js").read() + "\n" + open("sync.js").read() + "\n" + open("mobile.js").read() + "\n" + open("medals.js").read() + "\n" + open("auth.js").read()
+g = open("icons.js").read() + "\n" + open("gender.js").read() + "\n" + open("paddle.js").read() + "\n" + open("tess.js").read() + "\n" + open("statrec.js").read() + "\n" + open("charinfo.js").read() + "\n" + g + "\n" + open("history.js").read() + "\n" + open("builds.js").read() + "\n" + open("ladder.js").read() + "\n" + open("stars.js").read() + "\n" + open("sets.js").read() + "\n" + open("geartiles.js").read() + "\n" + open("quests.js").read() + "\n" + open("crprog.js").read() + "\n" + open("dmginfo.js").read() + "\n" + open("style2.js").read() + "\n" + open("qr.js").read() + "\n" + open("sync.js").read() + "\n" + open("mobile.js").read() + "\n" + open("medals.js").read() + "\n" + open("auth.js").read()
 s=s.replace("/*__GEAR__*/", g.replace("/*__ITEMS__*/[]", _j.dumps(_items,ensure_ascii=False,separators=(',',':'))).replace("/*__SCROLLS__*/[]", open('scrolls.json').read().strip()))
 import time as _t
 s=s.replace('__BUILDVER__', str(int(_t.time())))
 open('/home/claude/acc-sim/index.html','w').write(s)
+# scan.js: the picture readers, loaded after the page (they stand on their own, the rest of the scanner is in the page)
+open('/home/claude/acc-sim/scan.js','w').write("\n".join([open('ocr.js').read(), open('tipocr.js').read(), open('glyph.js').read().replace("/*__GLYPHS__*/", open("glyphs.txt").read().strip())]))
 import re
 for i,m in enumerate(re.findall(r'<script>(.*?)</script>',s,re.S)): open(f'/tmp/g{i}.js','w').write(m)
 import shutil; shutil.copy('mscw_icons.json','/home/claude/acc-sim/mscw_icons.json')
@@ -34,4 +36,4 @@ _j.dump(sorted(_pn), open('/home/claude/acc-sim/price_names.json','w'), separato
 # smaller download: keep a readable copy for debugging, then minify the inline CSS and JS of the real page
 import subprocess
 shutil.copy('/home/claude/acc-sim/index.html', '/tmp/index.full.html')
-subprocess.run(['node', '/home/claude/work/minify.js', '/home/claude/acc-sim/index.html'], check=True)
+for f in ('index.html', 'scan.js'): subprocess.run(['node', '/home/claude/work/minify.js', '/home/claude/acc-sim/'+f], check=True)
