@@ -31,6 +31,7 @@ export default {
       if (url.pathname === "/login") return login(url, env, redirect);
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
       if (url.pathname === "/online") return await online(origin, env, out);
+      if (url.pathname === "/borders") return out({ok: true, asks: (await env.DB.prepare("SELECT k, t FROM borderasks ORDER BY t DESC").all()).results});   // which borders an admin wants redrawn: only names and times, read by whoever draws them
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
       if (url.pathname === "/char") return await charNow(origin, url, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
@@ -292,6 +293,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS borderasks (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS invited_by ON invited(by)"),
@@ -438,6 +440,10 @@ async function admin(req, url, env, me, out){
       const r = await (topic ? db.prepare("UPDATE suggestions SET topic = ? WHERE id = ?").bind(b.topic, String(b.request || "")) : db.prepare("UPDATE suggestions SET status = ?, decided = ? WHERE id = ?").bind(b.status, b.status === "new" ? null : now, String(b.request || ""))).run();
       if (!r.meta.changes) return out({ok: false, error: "no such suggestion"}, 404);
       await log(a, b.request, topic ? "topic: " + b.topic : b.status); return out({ok: true, decided: b.status === "new" ? null : now});
+    }
+    if (a === "border"){   // redraw this border, please
+      if (!/^[a-z]{2,20}$/.test(b.border)) return out({ok: false, error: "no such border"}, 400);
+      await db.prepare("INSERT OR REPLACE INTO borderasks (k, t) VALUES (?, ?)").bind(b.border, now).run(); await log(a, b.border, "new version asked"); return out({ok: true});
     }
     if (a === "statrec"){   // start the training now (Action statrec.yml with force), whatever the count
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can start the training"}, 403);

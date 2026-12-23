@@ -20,6 +20,10 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.equal((await call("11111", {})).invited, 0);
   await call("22222", {by: a.code}); await call("22222", {by: a.code}); await call("44444", {by: a.code});
   assert.equal((await call("11111", {})).invited, 2);                                                                 // new accounts, once each
+  // asking for a new version of a border: admins only, and only a border's name
+  const ask = async (id, border) => (await mf.dispatchFetch("https://a/admin/action", {method: "POST", headers: {...O, Authorization: "Bearer " + tok(id)}, body: JSON.stringify({action: "border", border})})).status;
+  assert.deepEqual([await ask("11111", "zombie"), await ask("33333", "<b>"), await ask("33333", "zombie"), await ask("33333", "zombie")], [403, 400, 200, 200]);
+  assert.deepEqual((await (await mf.dispatchFetch("https://a/borders")).json()).asks.map(x => x.k), ["zombie"]);
   assert.equal((await mf.dispatchFetch("https://a/medals", {method: "POST", headers: O, body: "{}"})).status, 401);
   await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {...O, Authorization: "Bearer " + tok("11111")}});
   assert.equal((await db.prepare("SELECT (SELECT COUNT(*) FROM medals WHERE user = '11111') + (SELECT COUNT(*) FROM invited) AS n").first()).n, 0);
