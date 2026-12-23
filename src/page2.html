@@ -1208,7 +1208,10 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .hview{display:flex;justify-content:flex-end;margin:-6px 0 10px}.hview .seg button{padding:5px 12px;font-size:12.5px}
 .hlist.flat{gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}.hlist.flat .hrow{border:0;border-radius:0;border-bottom:1px solid var(--line);background:transparent}.hlist.flat .hrow:last-child{border-bottom:0}
 .updtoast{position:fixed;top:14px;right:14px;z-index:10050;display:flex;align-items:center;gap:12px;max-width:min(420px,calc(100vw - 28px));padding:12px 12px 12px 14px;border-radius:14px;background:#0f1522;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line2));box-shadow:0 14px 40px rgba(0,0,0,.5);opacity:0;transform:translateY(-10px);transition:opacity .3s,transform .3s}
-.updtoast.on{opacity:1;transform:none}.updtoast .ui{font-size:22px}.updtoast b{display:block;font-size:13.5px}.updtoast small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.updtoast.on{opacity:1;transform:none}.updtoast .ui{font-size:22px;background:none}.updtoast b{display:block;font-size:13.5px}.updtoast small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.updtoast.dcthank.dcthank.dcthank{left:0;right:0;margin:0 auto;width:max-content;max-width:min(460px,calc(100vw - 28px));padding:16px 14px 16px 18px;gap:14px;background:linear-gradient(120deg,#6d28d9,#be185d 60%,#c2410c)!important;border:2px solid #ffd84d!important;color:#fff!important;box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 26px rgba(255,216,77,.4)!important}
+.dcthank .ui{font-size:38px!important;animation:dcwave .5s ease-in-out 4 alternate}.dcthank b{font-size:17px;color:#fff!important}.dcthank small{font-size:14px;line-height:1.4;color:#fff!important}.dcthank .updx{color:#fff;align-self:flex-start}
+@keyframes dcwave{from{transform:rotate(-12deg)}to{transform:rotate(14deg) scale(1.15)}}@media (prefers-reduced-motion:reduce){.dcthank .ui{animation:none}}
 .updtoast .btn{white-space:nowrap}.updx{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:4px}.updx:hover{color:var(--text)}
 .pickmob{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line2));background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--text);font:inherit;font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle}.pickmob:hover{background:color-mix(in srgb,var(--accent) 22%,transparent)}
 .worldsel{display:inline-flex;gap:2px;padding:3px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2)}.worldsel:empty{display:none}
@@ -5051,7 +5054,8 @@ $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
         name: from || "anonymous", message: msg, page: location.href, character: `${jobOf().label} Lv ${S.level}`, browser: navigator.userAgent})});
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.success !== false){ sent.push(Date.now()); try { localStorage.setItem("msacc-cf", JSON.stringify(sent)); } catch(e){} $("cfMsg").value = ""; say("✓ Sent. Thank you!", "ok");
-      waNote({kind:"contact", type:cfType, from, note:msg, discord:typeof dbgUser === "function" ? dbgUser() : undefined}); }
+      waNote({kind:"contact", type:cfType, from, note:msg, discord:typeof dbgUser === "function" ? dbgUser() : undefined});
+      if (cfType === "idea" && window.__dcSuggest) __dcSuggest({msg, from, char:hasChar() ? `${S.charName || "No name"} · ${jobOf().label} Lv ${S.level}` : ""}); }
     else say("Couldn't send right now — please try again later.", "bad");
   } catch(e){ say("Couldn't send right now — check your connection.", "bad"); }
   $("cfSend").disabled = false; });
@@ -5392,6 +5396,12 @@ document.addEventListener("click", e => {
   // only the stat window picture(s): not the whole shared screen a PC scan also keeps for 🐞
   const A = Object.assign({}, D, {photos:D.photos.filter(p => !(p.values && typeof p.values === "object" && !Object.keys(p.values).length))});
   if (!A.photos.length) return;
+  // debug photos (test site, 🐞 Debug: stat window photos): up to 16, sent 4 per report (the relay takes 8 MB / 8 photos)
+  if (D.debugMode){ const parts = []; for (let i = 0; i < A.photos.length; i += 4) parts.push(Object.assign({}, A, {photos:A.photos.slice(i, i + 4)}));
+    (async () => { for (const [i, P] of parts.entries()){ const d = scanDebugData(P); d.debugMode = true; d.part = `${i + 1}/${parts.length}`;
+        try { await scanDebugSend(P, d, true); } catch(x){ console.warn("debug upload:", x && x.message); try { toast("⚠ Debug photos " + d.part + " not sent: " + (x && x.message || "error")); } catch(y){} return; } }
+      try { toast(`🐞 ${A.photos.length} debug photos sent`); } catch(y){} })();
+    return; }
   try { scanDebugSend(A, scanDebugData(A), true).then(() => { if (window.dcScanBump) window.dcScanBump(); }).catch(x => { D.autoSent = false; console.warn("scan upload:", x && x.message); }); } catch(x){ D.autoSent = false; }
 }, true);   // before the click handlers that close the form
 document.addEventListener("click", e => {

@@ -985,6 +985,7 @@ function phoneShot(kind, next){
     ${kind === "cinfo" ? "" : `<button type="button" class="btn primary mpopt" data-impman="${kind}">${opt("✏️", kind === "gear" ? "Input equipment manually" : "Input all settings manually", kind === "gear" ? "Pick your items and their stats" : "Start with your character name")}</button>`}
     <label class="btn mpopt">${opt("🖼", "From gallery", what)}<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label>
     ${liveScanOn() ? `<button type="button" class="btn mpopt" ${kind === "gear" ? 'data-gearcam="1"' : `data-statcam="${kind}"`}>${opt("🎥", "Live scan", "Point your camera at " + (kind === "gear" ? "your item tooltips" : kind === "cinfo" ? "your CHARACTER INFO window" : "your stat window, DETAIL open"))}</button>` : ""}
+    ${kind === "stat" && liveScanOn() ? `<button type="button" class="btn mpopt" data-statcam="statdbg">${opt("🐞", "Debug: stat window photos", "Many photos, Done sends them to train the scanner")}</button>` : ""}
     ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the picture.</small>' : ''}${kind === "stat" ? IMPBACK : ""}</div>`;
 }
 /* "Input manually" on phones. Stats: first your name (IMPW.man "ask"), ClassicRank fills in what it knows (IMPW.cr), then the check form
@@ -1285,11 +1286,15 @@ function camWatch(ov, v, getStream, restart){
 /* later: photos of the window taken earlier in this scan (Niels, 23 Dec: first everything is scanned, the stat window and
    then the items, and only then is it all read): no camera, straight to the reading card */
 function statCam(kind, later){
+  // Niels (23 Dec), test site: "statdbg" = photos of the stat window only, as many as you like; Done → read, check, and all
+  // photos with the checked values go to the debug repo (training material for the stat model, src/train/statrec)
+  const dbgM = kind === "statdbg"; if (dbgM) kind = "stat";
+  let dbgDone = false, dbgCap = false;
   const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
     <div class="gcframe"><canvas class="gcdbg"></canvas>${ci ? "" : `<div class="gcnum"><i>1</i><i>2</i><i>3</i></div>`}</div>
-    <div class="gctop"><button type="button" class="btn small" data-sc="close" aria-label="Close">✕</button></div>
+    <div class="gctop"><button type="button" class="btn small" data-sc="close" aria-label="Close">✕</button>${dbgM ? `<b class="gcstate">🐞 Debug photos</b><b class="gccount">0 photos</b><button type="button" class="btn small go" data-sc="done">Done</button>` : ""}</div>
     <div class="gcguide"><b>Point at your ${WN} window</b><small>${ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory"}</small></div>
     ${ci ? `<div class="gchint">Hold your phone steady — the photo is taken by itself.</div>` : ""}`;
   document.body.appendChild(ov);
@@ -1450,6 +1455,7 @@ function statCam(kind, later){
   const RANGE = {level:[1, 200], str:[4, 999], dex:[4, 999], int:[4, 999], luk:[4, 999], hp:[1, 99999], maxHp:[50, 99999], mp:[1, 99999], maxMp:[5, 99999], expPct:[0, 99], fame:[-999, 9999],
     attackMin:[1, 9999], attackMax:[1, 9999], wdef:[0, 3000], magic:[0, 2000], mdef:[0, 3000], accuracy:[0, 999], evasion:[0, 999], critRate:[0, 100], critDamage:[100, 400], speed:[100, 140], jump:[100, 123]};
   async function multiRead(){
+    dbgCap = true;
     const card = document.createElement("div"); card.className = "scread";
     const col = (g, list) => `<div class="scrcol ${g}">${list.map(([k, l]) => `<div class="scrrow" data-f="${k}"><span class="scrlab">${l}</span><span class="scrval"><i class="scrspin"></i></span></div>`).join("")}</div>`;
     card.innerHTML = `<div class="scrwin">${col("pink", FIELDS.pink)}${col("kh", FIELDS.kh)}</div><div class="scrdet">${col("blue", FIELDS.blue)}</div>`;
@@ -1488,7 +1494,8 @@ function statCam(kind, later){
     const prog = (done, next, sub) => { pDone = Math.max(pDone, done); pNext = Math.max(pDone, next); if (sub !== undefined) pSub = sub; pShown = Math.max(pShown, pDone);
       if (!pT) pT = setInterval(pShow, 120); pShow(); };
     lit(0);
-    while (stream && shots.length < N && tries < 14){
+    const DBG_MAX = 16;   // the relay takes 8 photos per report: two reports at most
+    while (stream && (dbgM ? !dbgDone && shots.length < DBG_MAX : shots.length < N && tries < 14)){
       // a frame of the live video (a full camera photo freezes the preview on many phones while it's taken): the picture
       // stays live the whole time, so you can see what the camera sees if you moved away
       const full = lowRes() ? await sharp() : grab(2400, true); if (!full || !stream) break;
@@ -1504,13 +1511,18 @@ function statCam(kind, later){
       shots.push({pic, sh});   // Niels (12 Dec): the 3 photos straight after each other, the reading only starts when all are taken
       frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
       say("good", "📸 Hold still", "");
+      if (dbgM){ const n = shots.length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " photo" : " photos");
+        say("good", `📸 ${n} photo${n === 1 ? "" : "s"}`, n >= DBG_MAX ? "That's the most — reading now" : "Move or tilt a little for the next one · Done when finished");
+        await new Promise(ok => setTimeout(ok, 900)); }
     }
     if (closed) return;
     // a whole import: the photos wait, the items are scanned first; both are read at the end (Continue on the items)
-    if (!later && shots.length && !ci && IMPW.only !== "stat" && typeof gearCam === "function"){
+    if (!later && !dbgM && shots.length && !ci && IMPW.only !== "stat" && typeof gearCam === "function"){
       try { navigator.vibrate && navigator.vibrate(60); } catch(e){}
       IMPW.statLater = shots.map(x => x.pic); stop(); impNextGear(); gearCam({statLater:true}); return; }
-    if (shots.length){ try { navigator.vibrate && navigator.vibrate(60); } catch(e){} shots.forEach(x => readPic(x.pic)); }
+    // debug photos: the 3 sharpest are read for the check (reading all would take minutes); every photo is sent
+    const toRead = dbgM ? shots.slice().sort((a, b) => b.sh - a.sh).slice(0, 3) : shots;
+    if (shots.length){ try { navigator.vibrate && navigator.vibrate(60); } catch(e){} toRead.forEach(x => readPic(x.pic)); }
     if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't get a sharp photo", "Hold the phone still on the window."); return; }
     // 2) camera off: only the reading is left, the card with the fields shows up now
     const vidInfo = later ? {video:[0, 0], crop:Math.round(later[0].width), later:true} : {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
@@ -1543,7 +1555,8 @@ function statCam(kind, later){
     if (pool.length){ const nm = nameGreyPick(nameRaw, nameGrey, 4) || nameMedoid(cl.length >= 2 ? cl : pool); sure.name = {name:nm}; fill("name", {name:nm}); nameReads.splice(0, nameReads.length, ...(cl.length >= 2 ? cl : pool)); }
     window.__statPics = pics.map(q => q.pic);   // for "↻ read again" on the name
     // test site: everything this scan saw, for the 🐞 button in the next step
-    window.__scanDebug = Object.assign({source:"camera", session:scanSession(true)}, vidInfo, {photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt, log:q.log || [], careful:q.careful || null})), nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))});
+    window.__scanDebug = Object.assign({source:"camera", session:scanSession(true)}, vidInfo, {photos:pics.map(q => ({pic:q.pic, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt, log:q.log || [], careful:q.careful || null}))
+      .concat(dbgM ? shots.filter(x => !toRead.includes(x)).map(x => ({pic:x.pic, values:null, unread:true})) : []), debugMode:dbgM || undefined, nameReads, votes, sure:Object.fromEntries(Object.entries(sure).map(([k, v]) => [k, v]))});
     // only what's sure is filled in: the rest stays empty for you to type (a single read of a photo is too often wrong)
     const out = {values:{}, name:"", job:null, txt:{}, ang:0};
     for (const k of keys){ const val = sure[k];
@@ -1568,7 +1581,8 @@ function statCam(kind, later){
     stop(); statFromPhoto(out, best ? best.pic : null, null);
     const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· ${pics.length} photos, ${ns} of ${keys.length} values sure</span>`);
   }
-  ov.addEventListener("click", e => { const b = e.target.closest("[data-sc]"); if (b && b.dataset.sc === "close") stop(); });
+  ov.addEventListener("click", e => { const b = e.target.closest("[data-sc]"); if (b && b.dataset.sc === "close") stop();
+    if (b && b.dataset.sc === "done"){ b.disabled = true; dbgDone = true; if (!dbgCap) stop(); } });
   if (later){ ov.classList.add("camoff"); say("good", "Reading your stat window…", ""); setTimeout(() => { if (!closed) multiRead(); }, 0); }
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-statcam]"); if (b) statCam(b.dataset.statcam); });
