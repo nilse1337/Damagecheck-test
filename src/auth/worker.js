@@ -124,10 +124,10 @@ let ready = false;
 /* ---------- switches: everything that runs by itself, on/off on the admin page (Actions tab). Only what is off is stored (table offswitches), so a new
    entry starts on. The GitHub Actions and the site read the off list from /online, the relay Worker reads the table; if that fails, things stay on. ---------- */
 const SWITCHES = [
-  {k: "live-drops", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops.", wait: true},
-  {k: "live-exprates", group: "Live site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker.", wait: true},
-  {k: "live-prices", group: "Live site · GitHub Actions", name: "Cozy Markets prices", when: "4x a day", what: "Fetches the item prices, also used by the test site.", wait: true},
-  {k: "live-stats", group: "Live site · GitHub Actions", name: "Visitor stats", when: "every hour", what: "Fetches the visitor numbers for the stats page.", wait: true},
+  {k: "live-drops", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops."},
+  {k: "live-exprates", group: "Live site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
+  {k: "live-prices", group: "Live site · GitHub Actions", name: "Cozy Markets prices", when: "4x a day", what: "Fetches the item prices, also used by the test site."},
+  {k: "live-stats", group: "Live site · GitHub Actions", name: "Visitor stats", when: "every hour", what: "Fetches the visitor numbers for the stats page."},
   {k: "test-drops", group: "Test site · GitHub Actions", name: "MeowDB drops and quests", when: "daily", what: "Fetches the confirmed drops and the quests."},
   {k: "test-exprates", group: "Test site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
   {k: "workers", group: "Test site · GitHub Actions", name: "Deploy workers", when: "when their code changes", what: "Puts new Cloudflare Worker code live. Code pushed while this is off is not deployed by itself later: switch it on, then run the Action by hand on GitHub."},

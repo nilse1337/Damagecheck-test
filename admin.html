@@ -521,8 +521,8 @@ async function showAdmins(){
 async function showActions(){
   const j = await api("/admin/switches");
   main.innerHTML = [...new Set(j.switches.map(s => s.group))].map(g => `<div class="card"><h3>${esc(g)}</h3><div style="overflow:auto"><table class="acttab"><tr><th>On</th><th>Action</th><th>What</th></tr>
-    ${j.switches.filter(s => s.group === g).map(s => `<tr><td><input type="checkbox" role="switch" class="sw" data-k="${esc(s.k)}" aria-label="${esc(s.name)}"${s.on ? " checked" : ""}${j.owner && !s.wait ? "" : " disabled"}></td>
-      <td>${esc(s.name)}${s.wait ? '<span class="tag warn">not connected yet</span>' : ""}<div class="muted small">${esc(s.when)}</div></td><td class="muted small">${esc(s.what)}</td></tr>`).join("")}</table></div></div>`).join("")
+    ${j.switches.filter(s => s.group === g).map(s => `<tr><td><input type="checkbox" role="switch" class="sw" data-k="${esc(s.k)}" aria-label="${esc(s.name)}"${s.on ? " checked" : ""}${j.owner ? "" : " disabled"}></td>
+      <td>${esc(s.name)}<div class="muted small">${esc(s.when)}</div></td><td class="muted small">${esc(s.what)}</td></tr>`).join("")}</table></div></div>`).join("")
     + `<p class="muted small">An Action that is off still shows up on GitHub at its usual time, but skips its work.${j.owner ? "" : " Only an owner can use the switches."}</p>`;
   main.querySelectorAll(".sw").forEach(c => c.onchange = async () => {
     c.disabled = true;
