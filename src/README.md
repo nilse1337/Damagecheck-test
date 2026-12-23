@@ -25,6 +25,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `gear.js`, `sets.js`, `stars.js`, `scrolls.json` | equipment, sets, throwing stars and arrows, scrolls |
 | `crprog.js` | level graph on the Your progress tile: own saves + ClassicRank (`S.crLv`): level now from their public API, every earlier level through `/levels` in `auth/worker.js` (secret `CLASSICRANK_KEY`, put on the Worker by the "Deploy workers" Action). Also `crDaily()`: once a day level, job, fame and picture of every saved character (public API, 20 names a request); test: `test/cr_daily.js` |
 | `quests.js` | Next quests tile: the next level with new quests, from `quests.json`, made by `../scripts/fetch_quests.py` in the drops Action (format at the top of the file; test: `test/quests_test.js`) |
+| `guild.js` | guild tiles (Your guild, Guild mates near you, Guilds you can join) from 86Hub, through `/guild` in `auth/worker.js`; test: `test/guild_test.js` |
 | `../fonts/` | Nunito, Fredoka and Press Start 2P (latin, OFL), used by `page2.html` and `style2.js`; goes along to the live site |
 | `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers |
 | `paddle.js`, `mobile.js` | phone scanner (PaddleOCR via ONNX Runtime Web) |

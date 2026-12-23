@@ -186,6 +186,8 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-gs
   renderAll(); if (q(".gmix")) q(".gmix").scrollTop = b.dataset.greset ? 0 : top; const f = b.dataset.gstep && q(`[data-gstep="${b.dataset.gstep}"]`); if (f && !f.disabled) f.focus({preventScroll:true}); });
 /* About your job: the next tip by itself every 10 seconds, round and round. It waits while you point at the tile, or drag one, or the page is in the background */
 const GTIP = {}, GTIP_MS = 10000; let gtipAt = performance.now();
+// ‹ dots › under tiles with several cards
+const gtipNav = (id, L, i, what) => L.length < 2 ? "" : `<div class="gopts dctl gctl"><button type="button" class="gnav" data-gtip="${id}:-1" aria-label="Previous ${what}">‹</button><span class="gdots">${L.map((_, k) => `<i class="${k === i ? "on" : ""}" data-gdot="${id}:${k}"></i>`).join("")}</span><button type="button" class="gnav" data-gtip="${id}:1" aria-label="Next ${what}">›</button></div>`;
 function gtipShow(id, i){ const el = document.querySelector(`#summary [data-tid="${id}"]`), L = el ? [...el.querySelectorAll(".gtip")] : [], n = L.length; if (!n) return; GTIP[id] = i = ((i % n) + n) % n;
   L.forEach((x, k) => { x.classList.toggle("on", k === i); x.setAttribute("aria-hidden", k !== i); }); el.querySelectorAll(".gdots i").forEach((x, k) => x.classList.toggle("on", k === i)); el.querySelector(".gtn").textContent = i + 1; }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-gtip],[data-gdot]"); if (!b) return; const [id, i] = (b.dataset.gtip || b.dataset.gdot).split(":"); gtipAt = performance.now(); gtipShow(id, b.dataset.gtip ? (GTIP[id] || 0) + +i : +i); });

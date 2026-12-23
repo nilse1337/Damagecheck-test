@@ -25,5 +25,5 @@ function questTile(t, at, plain){
       <div class="qnpc">${pic ? img("https://meowdb.com" + pic, "qface") : ""}<span><b>${esc(npc)}</b><small>${q.self ? "Starts by itself" + (place ? " · " : "") : ""}${esc(place)}</small></span></div><div class="qrws">${R.join("") || "<small>No reward listed</small>"}</div></div>`; };
   const d = L[0].lv - S.level;
   return out(`Lv ${L[0].lv} <span class="vunit">in ${d} level${d === 1 ? "" : "s"}</span>`, `Quest <span class="gtn">${i + 1}</span> of ${n} · Source: <a class="gctl" href="https://meowdb.com/msclassic/quest-tracker" target="_blank" rel="noopener">NiaDB</a>`,
-    `<div class="gtips">${L.map(one).join("")}</div>${n > 1 ? `<div class="gopts dctl gctl"><button type="button" class="gnav" data-gtip="${t.id}:-1" aria-label="Previous quest">‹</button><span class="gdots">${L.map((_, k) => `<i class="${k === i ? "on" : ""}" data-gdot="${t.id}:${k}"></i>`).join("")}</span><button type="button" class="gnav" data-gtip="${t.id}:1" aria-label="Next quest">›</button></div>` : ""}`);
+    `<div class="gtips">${L.map(one).join("")}</div>` + gtipNav(t.id, L, i, "quest"));
 }
