@@ -4435,6 +4435,7 @@ function impMageFields(){ const j = JOBS[($("impCls") || {}).value], mage = j &&
 document.addEventListener("change", e => { if (e.target.id === "impCls") impMageFields(); });
 function statShow(res, pic, sc, djIn){
     const c = $("impCanvas"); c.width = pic.width; c.height = pic.height; c.getContext("2d").drawImage(pic, 0, 0);
+    if (IMPW.man === "fill" && !IMPW.cr) res.name = IMPW.manName;   // the name you typed beats the one on the picture
     if (IMPW.man && IMPW.cr){ const c = IMPW.cr; res.name = c.name; if (!res.job && !djIn && c.job) djIn = {job:c.job, conf:1}; if (res.values.level === undefined) res.values.level = c.level; }   // found on ClassicRank
     const v = res.values, n = IMP_FIELDS.filter(([k]) => v[k] !== undefined).length;
     impLast = v;
@@ -5156,7 +5157,6 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   /* the ways to import: big buttons with an icon, a title and one line of explanation */
   #impLive:has(.mpopt){padding:0;border:0;background:none}
   #impLive .mphoto > .mpopt{justify-content:flex-start;gap:12px;min-height:72px;padding:12px 14px;border-radius:14px;text-align:left;white-space:normal;cursor:pointer}
-  #impLive .mpopt:disabled{opacity:.5;cursor:not-allowed}
   .mpico{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;font-size:22px;background:rgba(255,255,255,.14)}
   .mptxt{display:grid;gap:2px;min-width:0}.mptxt b{font-size:16px;line-height:1.25}#impLive .mptxt small{color:inherit;opacity:.8;font-weight:500}
   #impResult.manual #impCanvas,#impResult.manual #impRetry,#impResult.manual .chkred{display:none}

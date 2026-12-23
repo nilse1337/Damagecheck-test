@@ -974,16 +974,16 @@ function impNextGear(){
   // Back to this step later ("Change" on Equipment, after Continue): the items read in this import stay, to fix or add to
   if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; LIVE.tipDone = []; if (IMPW.cr) crGearFill(); }
   IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive(); }
-/* phones: no screen sharing. The ways to import, best one first (Niels, 23 Dec). "Live scan" is off for now: to bring it back, give the button
-   data-gearcam="1" / data-statcam="stat" or "cinfo" again instead of disabled. "Take a photo" is gone; its button had data-mphelp="${kind}" */
+/* phones: no screen sharing. The ways to import, best one first (Niels, 23 Dec). "Live scan" only shows where phoneScanOn() (test site). "Take a photo" is gone; its button had data-mphelp="${kind}" */
 const IMPBACK = `<button type="button" class="btn impback" data-close="impModal">◂ Back</button>`;   // first step: back to where you came from (the welcome window, or the page)
+const liveScanOn = () => phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
 function phoneShot(kind, next){
   const what = kind === "gear" ? "Screenshots of your item tooltips" : kind === "cinfo" ? "Screenshot of your CHARACTER INFO window" : "Stat window screenshot, DETAIL open";
   const opt = (ico, t, sub) => `<span class="mpico" aria-hidden="true">${ico}</span><span class="mptxt"><b>${t}</b><small>${sub}</small></span>`;
   return `<div class="mphoto${next ? " mpnext" : ""}">${next ? `<span class="mpstep">✓ Stats done · Step 3 · Equipment</span><b>🛡 Next: add your equipment</b>` : kind === "cinfo" ? "" : `<b>Choose how to import</b>`}
     ${kind === "cinfo" ? "" : `<button type="button" class="btn primary mpopt" data-impman="${kind}">${opt("✏️", kind === "gear" ? "Input equipment manually" : "Input all settings manually", kind === "gear" ? "Pick your items and their stats" : "Start with your character name")}</button>`}
     <label class="btn mpopt">${opt("🖼", "From gallery", what)}<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label>
-    ${phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn mpopt" disabled>${opt("🎥", "Live scan", "Temporarily unavailable")}</button>` : ""}
+    ${liveScanOn() ? `<button type="button" class="btn mpopt" ${kind === "gear" ? 'data-gearcam="1"' : `data-statcam="${kind}"`}>${opt("🎥", "Live scan", "Point your camera at " + (kind === "gear" ? "your item tooltips" : kind === "cinfo" ? "your CHARACTER INFO window" : "your stat window, DETAIL open"))}</button>` : ""}
     ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the picture.</small>' : ''}${kind === "stat" ? IMPBACK : ""}</div>`;
 }
 /* "Input manually" on phones. Stats: first your name (IMPW.man "ask"), ClassicRank fills in what it knows (IMPW.cr), then the check form
@@ -1008,12 +1008,12 @@ function manCard(){
     <input class="txt" id="manName" value="${esc(IMPW.manName || "")}" placeholder="Character name" aria-label="Character name" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="mpbtns">${["windia", "zenith"].map(x => `<button type="button" class="btn ${x === w ? "primary" : ""}" data-cozyw="${x}" aria-pressed="${x === w}"><img src="${WORLD_ICON[x]}" alt="">${x === "windia" ? "Windia" : "Zenith"}</button>`).join("")}</div>
     ${IMPW.manMsg ? `<small class="near" role="status">${esc(IMPW.manMsg)}</small>` : ""}
-    <button type="button" class="btn go" data-man="find" ${IMPW.manBusy ? "disabled" : ""}>${IMPW.manBusy ? "Looking you up…" : "Find my character ▸"}</button>
-    <div class="mpbtns"><button type="button" class="btn" data-man="back">◂ Back</button><button type="button" class="btn" data-man="skip">Fill in everything</button></div></div>`;
+    <div class="mpbtns"><button type="button" class="btn" data-man="back">◂ Back</button><button type="button" class="btn primary" data-man="find" ${IMPW.manBusy ? "disabled" : ""}>${IMPW.manBusy ? "Looking you up…" : "Next ▸"}</button></div></div>`;
   const n = c ? Object.keys(c.gear).length : 0;
   return `<div class="mphoto">${c ? `<div class="crfound"><img src="https://classicrank.com/api/avatar/${w}/${encodeURIComponent(c.name)}" alt="" onerror="this.remove()"><div><b>${esc(c.name)}</b><small>Found on <a href="https://classicrank.com" target="_blank" rel="noopener" style="color:inherit;font-weight:700">classicrank.com</a></small><br><small>Lv ${c.level}${c.job ? ` · ${esc(JOBS[c.job].label)}` : ""}${n ? ` · ${n} item${n > 1 ? "s" : ""}` : ""}</small></div></div>` : ""}
-    <b>${c ? "Now the rest" : "Your stats"}</b><small>Fill in the empty fields below, or add a screenshot of your CHARACTER STAT window (with DETAIL open).</small>
+    <b>${c ? "Now the rest" : "Your stats"}</b>${IMPW.manMsg ? `<small class="near" role="status">${esc(IMPW.manMsg)}</small>` : ""}<small>Fill in the empty fields below, or add ${liveScanOn() ? "a screenshot or live scan" : "a screenshot"} of your CHARACTER STAT window (with DETAIL open).</small>
     <label class="btn go">🖼 Add stat window screenshot<input type="file" accept="image/*" hidden data-mphoto="stat"></label>
+    ${liveScanOn() ? `<button type="button" class="btn go" data-statcam="stat">🎥 Live scan your stat window</button>` : ""}
     <button type="button" class="btn" data-man="ask">◂ Other character</button></div>`;
 }
 function manFill(){   // the check form with what ClassicRank knows; the rest is empty
@@ -1032,14 +1032,13 @@ document.addEventListener("click", async ev => {
   if (IMPW.man === "ask" && ev.target.closest("#impLive [data-cozyw]")){ IMPW.manMsg = ""; setTimeout(renderLive, 0); return; }
   const b = ev.target.closest("[data-man]"); if (!b) return; const a = b.dataset.man;
   if (a === "back" || a === "ask"){ IMPW.man = a === "ask" ? "ask" : null; IMPW.cr = null; IMPW.manMsg = ""; $("impResult").style.display = "none"; renderLive(); return; }
-  if (a === "skip"){ IMPW.cr = null; manFill(); return; }
   const name = IMPW.manName || ""; if (!/^[A-Za-z0-9]{3,12}$/.test(name)){ IMPW.manMsg = "Type your name as it is in the game (3 to 12 letters or numbers)."; renderLive(); return; }
   IMPW.manBusy = true; IMPW.manMsg = ""; renderLive();
   const c = await crChar(name); IMPW.manBusy = false;
   if (IMPW.man !== "ask" || IMPW.manName !== name){ renderLive(); return; }   // went on without it, or another name by now
-  if (c){ IMPW.cr = c; manFill(); return; }
-  IMPW.manMsg = c === null ? `${name} isn't on ClassicRank in this world. Check the name and world, or fill in everything yourself.` : "Couldn't reach ClassicRank right now. Try again, or fill in everything yourself.";
-  renderLive();
+  IMPW.cr = c || null;   // not found: on to the form anyway, with the name you typed
+  if (!c) IMPW.manMsg = c === null ? `${name} isn't on ClassicRank in this world. Typed it wrong? Go back with "Other character".` : "Couldn't reach ClassicRank right now, so nothing is filled in for you.";
+  manFill();
 });
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-impman]"); if (!b) return;
