@@ -699,7 +699,7 @@ html.touring #toast,html[data-win~="impModal"] .wcard{display:none!important}
 .mslot:hover{background:color-mix(in srgb,var(--text) 8%,transparent);transform:translateY(-2px)}.mslot.over{background:color-mix(in srgb,var(--accent) 28%,transparent)}.mslot:focus-visible,.medpop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.mall{margin-left:6px;white-space:nowrap}
 @media (min-width:901px){.cb-top .cb-who{flex:0 1 300px}.cb-top .cb-actions{margin-left:auto}}@media (min-width:901px) and (max-width:1150px){.mslot{padding:3px 2px}}
 @media (max-width:900px){.mslot,.mput,.mauto,.mpick{display:none!important}.mall{margin:0}}
-.minv{display:flex;align-items:center;gap:8px;margin:0 10px 0 auto;font-size:13px}.mcard small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}.mcard a{color:inherit;font-weight:700}
+.minv{display:flex;align-items:center;gap:8px;margin:0 10px 0 auto;font-size:13px}.mcard small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}.mcard a{color:inherit;font-weight:700}.mext{margin:0 0 14px;padding-top:14px;border-top:1px solid var(--line2);font-size:14px}
 .minv input{width:270px;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:9px;padding:7px 10px;font:inherit;font-size:13px}@media (max-width:700px){#medalModal .mhead{flex-wrap:wrap}#medalModal .mhead [data-close]{margin-left:auto}.minv{order:3;width:100%;margin:10px 0 0}.minv b{display:none}.minv input,.minv [data-dcgo]{flex:1}}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:18px 22px;margin-bottom:14px}.mcard{display:flex;gap:12px;align-items:flex-start}.mcard>div{flex:1;min-width:0}.mcard.no b{color:var(--muted)}
 .mrk{font-size:12px;font-weight:700;margin-left:8px;padding:1px 8px;border-radius:99px;color:var(--mdin);background:var(--md1)}.mrk.r2{background:var(--md2)}.mrk.r3{background:var(--md3)}.mrk.r4{background:var(--md4)}
@@ -4814,9 +4814,9 @@ document.addEventListener("click", ev => {
     // go to the top of the monster list to see the result (below the sticky header)
     setTimeout(() => { const L = document.querySelector("#pageCalc .panel.list") || $("tbody"); if (!L) return; const h = document.querySelector("body > header"), off = (h ? h.getBoundingClientRect().bottom : 0) + 10;
       window.scrollTo({top: L.getBoundingClientRect().top + window.scrollY - off, behavior: "smooth"}); }, 60); }
-  else if (t.dataset.jump !== undefined){ if (!t.dataset.jump) return; S.selectedId = t.dataset.jump; renderAll(); setDrawer(true); return; }   // At a glance / top 5: open the monster page right away, no scrolling
+  else if (t.dataset.jump !== undefined){ if (!t.dataset.jump) return; S.selectedId = t.dataset.jump; medalAdd("mobs", t.dataset.jump); renderAll(); setDrawer(true); return; }   // At a glance / top 5: open the monster page right away, no scrolling
   else if (t.dataset.sort){ const [k, d] = S.sort.split(":"); const defDir = {hit:-1}[t.dataset.sort] || 1; S.sort = t.dataset.sort + ":" + (k === t.dataset.sort ? -d : defDir); }
-  else if (t.dataset.id){ S.selectedId = t.dataset.id; renderAll(); setDrawer(true); return; }
+  else if (t.dataset.id){ S.selectedId = t.dataset.id; medalAdd("mobs", t.dataset.id); renderAll(); setDrawer(true); return; }
   renderAll();
 });
 function keepFocus(el){ const pos = el.selectionStart; renderAll(); if (document.activeElement !== el){ el.focus(); try { el.setSelectionRange(pos, pos); } catch(e){} } }
@@ -4982,6 +4982,7 @@ function tourPlace(scroll){
   c.style.top = W <= 900 ? "" : (ok ? y2 + 12 : (H - ch) / 2) + "px"; c.style.left = W <= 900 ? "" : (ok ? Math.max(12, Math.min(W - c.offsetWidth - 20, x1)) : (W - c.offsetWidth) / 2) + "px";
 }
 function tourEnd(done){
+  if (done) medalAdd("tour", 1);
   $("tour").classList.remove("on"); tourAt = -1; document.documentElement.classList.remove("touring");
   S.tour = "off";   // shown once (first visit); it only comes back when switched on in Settings
   if ((location.hash || "#calc") !== "#calc") location.hash = "#calc";   // back to the Monsters page

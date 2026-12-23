@@ -1,6 +1,6 @@
 /* ---------- medals: achievements for using the site well, with up to four ranks ----------
-   MEDALS: k = key, n = name, d = what to do for the next rank, at = Bronze, Silver, Gold, Diamond (only one goal = one Gold medal), x = extra line in the window, steps = every rank is its own task (val = how many are done in a row), ev = counted from events (medalAdd), val = worked out from what is saved.
-   Every goal must be possible in the game: 3 characters per account, level cap 100, 7 pieces with an overall + two-handed weapon (so an overall counts as 2).
+   MEDALS: k = key, n = name, d = what to do for the next rank, at = Bronze, Silver, Gold, Diamond (only one goal = one Gold medal), x = extra line in the window, ext = about another tool, below the line, steps = every rank is its own task (val = how many are done in a row), ev = counted from events (medalAdd), val = worked out from what is saved.
+   Every goal must be possible in the game (and on the site: 86 monsters): 3 characters per account, level cap 100, 7 pieces with an overall + two-handed weapon (so an overall counts as 2).
    Kept apart from the character (S), so a new character, a reset or a sync conflict never touches them. Logged in: the login Worker (/medals) merges the
    medals of all your devices and counts the players who came in through your invite link. Test: test/medals_test.js */
 const MEDALS = [
@@ -15,8 +15,22 @@ const MEDALS = [
   {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions" : "suggestion"} (accepted = 2)`, at:[1, 3, 5, 10], val:() => ["idea", "ok"].reduce((n, k) => n + (MED.ev[k] || []).length, 0), c:"#ca8a04", i:".xxxx.|xxxxxx|xxxxxx|.xxxx.|......|.xxxx."},
   {k:"login", n:"Linked up", d:() => "Log in with Discord", at:[1], val:() => window.__dcIn && __dcIn() ? 1 : 0, c:"#5865f2", i:".x..x.|xxxxxx|x.xx.x|xxxxxx|xx..xx|......"},
   {k:"tabs", n:"Explorer", d:() => "Use all 4 tabs: Monsters, Gear, History and Tools", at:[4], ev:1, c:"#0891b2", i:"xx..xx|xx..xx|......|......|xx..xx|xx..xx"},
-  {k:"rank", n:"On the charts", d:() => "Have your character on ClassicRank", at:[1], ev:1, c:"#dc2626", i:"..xx..|..xx..|xxxx..|xxxxxx|xxxxxx|xxxxxx",
-    x:`Not on it yet? Register at <a href="https://classicrank.com/update" target="_blank" rel="noopener">classicrank.com</a> with Discord and a screenshot of your Character Info.`}];
+  {k:"level", n:"High level", d:n => `Reach level ${n} with a saved character`, at:[30, 50, 70, 90], val:() => Math.max(0, ...medalChars().flat()), c:"#dc2626", i:"x.xx.x|x.xx.x|xxxxxx|xxxxxx|......|xxxxxx"},
+  {k:"fame", n:"Famous", d:n => `Reach ${n} fame with a saved character`, at:[5, 15, 50, 100], val:() => Math.max(0, ...ownSnaps().map(s => +s.fame || 0)), c:"#e11d48", i:".x..x.|xxxxxx|xxxxxx|.xxxx.|..xx..|......"},
+  {k:"mobs", n:"Monster scholar", d:n => `Open the details of ${n} different monsters`, at:[5, 20, 40, 75], ev:1, c:"#65a30d", i:".xxxx.|xxxxxx|x.xx.x|xxxxxx|.xxxx.|.x..x."},
+  {k:"diary", n:"Bookkeeper", d:n => `Save a change to your character on ${n} days`, at:[2, 5, 15, 40], ev:1, c:"#92400e", i:"xxxxxx|......|xxxx..|......|xxxxxx|xxxx.."},
+  {k:"shop", n:"Smart shopper", d:n => `Look at your best possible upgrades on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#c026d3", i:"..xx..|.x..x.|xxxxxx|xxxxxx|xxxxxx|xxxxxx"},
+  {k:"tour", n:"Tour guide", d:() => "Finish the site tour (start it from Help)", at:[1], ev:1, c:"#2563eb", i:"xxxxx.|xxxxxx|xxxxx.|x.....|x.....|x....."},
+  // other tools, below the line. ClassicRank's API tells about a character; 86Hub and Maple Classic Tracker have nothing public about a player, so those two count opening them from here
+  {k:"rank", ext:1, n:"On the charts", d:() => "Have your character on ClassicRank", at:[1], ev:1, c:"#dc2626", i:"..xx..|..xx..|xxxx..|xxxxxx|xxxxxx|xxxxxx",
+    x:`Not on it yet? Register at <a href="https://classicrank.com/update" target="_blank" rel="noopener">classicrank.com</a> with Discord and a screenshot of your Character Info.`},
+  {k:"top", ext:1, steps:1, n:"Top of the charts", d:n => `Reach the top ${fmt(CR_TOP[n - 1])} of your world on ClassicRank`, at:[1, 2, 3, 4], ev:1, c:"#ea580c", i:"..xx..|.xxxx.|xx..xx|..xx..|.xxxx.|xx..xx"},
+  {k:"claim", ext:1, n:"That's me", d:() => "Claim your character on ClassicRank", at:[1], ev:1, c:"#5865f2", i:".....x|....xx|x..xx.|xxxx..|.xx...|......"},
+  {k:"hub", ext:1, n:"Guild mate", d:n => `Open 86Hub from this site on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#ca8a04", i:"x.xx.x|xxxxxx|xxxxxx|xx..xx|xx..xx|xx..xx",
+    x:`For running or finding a guild: <a href="https://86hub.app/" target="_blank" rel="noopener">86hub.app</a>`},
+  {k:"mct", ext:1, n:"Time keeper", d:n => `Open Maple Classic Tracker from this site on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#16a34a", i:".xxxx.|xx.xxx|xx.xxx|xx...x|xxxxxx|.xxxx.",
+    x:`Your EXP and mesos per hour: <a href="https://mapleclassictracker.app/" target="_blank" rel="noopener">mapleclassictracker.app</a>`}];
+const CR_TOP = [10000, 5000, 1000, 100];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
 // row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code: from the login Worker
@@ -24,9 +38,14 @@ let MED = {ev:{}, got:{}, row:null, rowT:0};
 try { MED = Object.assign(MED, JSON.parse(localStorage.getItem(MEDAL_KEY) || "{}")); } catch(e){}
 const medalDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const medalRank = k => medalOf(k) ? (MED.got[k] || []).length : 0, medalTier = (m, r) => m.at.length > 1 ? r : 3, medalName = (m, r) => MEDAL_RANKS[medalTier(m, r) - 1], medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
-// levels per saved character, without the random example ones
-function medalChars(){ const by = {}, fake = new Set(HIST.snaps.filter(s => s.why === "Random character").map(skey));
-  HIST.snaps.forEach(s => { if (s.name && +s.lv && !fake.has(skey(s))) (by[charKey(s.name)] = by[charKey(s.name)] || []).push(+s.lv); }); return Object.values(by); }
+// your saves, without the random example characters · their levels, per character
+function ownSnaps(){ const fake = new Set(HIST.snaps.filter(s => s.why === "Random character").map(skey)); return HIST.snaps.filter(s => s.name && +s.lv && !fake.has(skey(s))); }
+function medalChars(){ const by = {}; ownSnaps().forEach(s => (by[charKey(s.name)] = by[charKey(s.name)] || []).push(+s.lv)); return Object.values(by); }
+// what ClassicRank says about a character: only counts when it's one you saved, at about that level (else a name was typed or read wrong)
+function medalCR(d){
+  if (!ownSnaps().some(s => charKey(s.name) === charKey(d.name) && Math.abs(s.lv - d.level) <= 5)) return;
+  CR_TOP.forEach(n => { if (d.overall_rank > 0 && d.overall_rank <= n) medalAdd("top", n); }); if (d.claimed) medalAdd("claim", 1);
+}
 let medalT = 0, medalQ = [];
 function medalSave(){ try { localStorage.setItem(MEDAL_KEY, JSON.stringify(MED)); } catch(e){} clearTimeout(medalT); medalT = setTimeout(medalSync, 3000); }
 function medalAdd(k, id){ id = String(id || medalDay()); const L = MED.ev[k] = MED.ev[k] || []; if (L.includes(id)) return; L.push(id); if (L.length > 100) L.shift(); medalSave(); medalCheck(); }
@@ -34,6 +53,7 @@ const ownTiles = () => (S.tiles || []).filter(t => t && t.id).length;
 // a save of your own character (a = the save before it): scanned again, or changed by hand
 function medalUse(a, b){
   if (!S.charImported) return;
+  if (a && snapSig(a) !== snapSig(b)) medalAdd("diary");
   const stats = s => [s.lv, s.st.str, s.st.dex, s.st.int, s.st.luk].join(), did = w => new RegExp(`^(${w}|Character) updated`).test(b.why);
   if (did("Stats") || a && stats(a) !== stats(b)) medalAdd("use", "stat");
   if (did("Gear") || a && Object.keys(a.gear || {}).length && JSON.stringify(a.gear) !== JSON.stringify(b.gear)) medalAdd("use", "gear");
@@ -116,10 +136,10 @@ function medalWindow(){
     : `<button type="button" class="btn small primary" data-dcgo>Log in with Discord for your invite link</button>`;
   $("medalBody").innerHTML = `
     ${medalAt !== null ? `<p class="note mpick">Pick the medal for place ${medalAt + 1} next to your character.</p>` : ""}
-    <div class="mgrid">${MEDALS.map(m => { const r = medalRank(m.k), v = medalVal(m), next = m.at[r], on = row.includes(m.k);
+    ${[0, 1].map(x => `${x ? `<h4 class="mext">Other tools</h4>` : ""}<div class="mgrid">${MEDALS.filter(m => !m.ext === !x).map(m => { const r = medalRank(m.k), v = medalVal(m), next = m.at[r], on = row.includes(m.k);
       return `<div class="mcard${r ? "" : " no"}">${medalPic(m.k)}<div><b>${m.n}</b>${r ? `<span class="mrk r${medalTier(m, r)}">${medalName(m, r)}</span>` : ""}<small>${next ? m.d(next) + (m.at.length > 1 ? ` for ${MEDAL_RANKS[r]}` : "") : m.at.length > 1 ? "Highest rank reached" : m.d(m.at[0])}</small>${m.x ? `<small>${m.x}</small>` : ""}
         ${next > 1 && !m.steps ? `<div class="mbar" role="progressbar" aria-valuenow="${Math.min(v, next)}" aria-valuemax="${next}" aria-label="${m.n}"><i style="transform:scaleX(${Math.min(1, v / next)})"></i></div><small class="mnum">${Math.min(v, next)} / ${next}</small>` : ""}
-        </div>${r ? `<button type="button" class="btn small mput${on ? " on" : ""}" data-mput="${m.k}" title="${on ? "Next to your character. Click to take it off" : "Show next to your character"}" aria-label="${m.n}: ${on ? "selected, take off" : "show next to your character"}">${on ? "Selected" : "+"}</button>` : ""}</div>`; }).join("")}</div>
+        </div>${r ? `<button type="button" class="btn small mput${on ? " on" : ""}" data-mput="${m.k}" title="${on ? "Next to your character. Click to take it off" : "Show next to your character"}" aria-label="${m.n}: ${on ? "selected, take off" : "show next to your character"}">${on ? "Selected" : "+"}</button>` : ""}</div>`; }).join("")}</div>`).join("")}
     ${MED.row ? `<button type="button" class="btn small mauto" data-mauto>Show my newest five again</button>` : ""}
     <p class="note">${inn ? "Your medals are saved with your account." : "Your medals are kept in this browser. Log in with Discord to keep them on every device."}</p>`;
 }
@@ -134,7 +154,8 @@ $("medalModal").addEventListener("click", async ev => {
     try { if (navigator.share && matchMedia("(hover:none)").matches) await navigator.share({title:"MS Classic Damage Check", url}); else { await navigator.clipboard.writeText(url); toast("✓ Link copied. Thanks for sharing!"); } medalAdd("share"); }
     catch(e){ if (e.name !== "AbortError"){ const f = $("medalInv").querySelector("input"); f.focus(); f.select(); toast("Couldn't copy by itself. The link is selected, copy it by hand."); } } }
 });
-document.addEventListener("click", ev => { if (ev.target.closest("[data-medals]")) medalOpen(); });
+document.addEventListener("click", ev => { if (ev.target.closest("[data-medals]")) medalOpen();
+  const a = ev.target.closest('a[href^="https://86hub.app"],a[href^="https://mapleclassictracker.app"]'); if (a) medalAdd(a.href.includes("86hub") ? "hub" : "mct"); });
 
 /* ---- a new rank: a card at the top left under the bar (computer), a small pill (phone). One at a time, never over a window; three or more at once become one ---- */
 let medalUp = null;

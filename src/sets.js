@@ -649,7 +649,7 @@ function setFoldUi(){
   const open = !!S.setOpen; $("sets3").classList.toggle("setclosed", !open);
   $("setFold").innerHTML = `<div class="setfold"><h3>✨ Best possible upgrades</h3><div class="note">Curious what your best possible item set looks like for your level and build?</div><button class="btn primary small" data-setfold="1">▾ Show my best set</button></div>`;
 }
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-setfold]"); if (!b) return; S.setOpen = b.dataset.setfold === "1"; save(); renderAll(); });
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-setfold]"); if (!b) return; S.setOpen = b.dataset.setfold === "1"; if (S.setOpen) medalAdd("shop"); save(); renderAll(); });
 /* the switch tab cut out of the panel's corner: the gap, the window's edge bending along it and the tab's edge.
    Colours and thicknesses come from the panel's own borders, so it fits every style */
 function tabCut(btn){
