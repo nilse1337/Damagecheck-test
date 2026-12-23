@@ -1,6 +1,6 @@
 /* ================= AT A GLANCE: YOUR GUILD (86Hub) =================
    Three tiles from one answer of our own Worker (/guild in auth/worker.js, which holds the 86Hub key):
-   {guild: null | {id, name, emblem, master, n: members, rank: your in-game rank, joined, left: this month, mem: [[name, level, job, rank]]},
+   {guild: null | {id, name, emblem, master, n: members, rank: your in-game rank, joined, left: this month, lv: level you need, desc, news: the last line of the guild history, mem: [[name, level, job, rank]]},
     open: [{id, name, emblem, n, lv: level you need, desc}] = guilds of your world that take members}. Asked once an hour per character */
 const GUILD_API = "https://damagecheck-auth.damagecheck.workers.dev/guild", GUILD = {k:null, t:0, d:null, st:"idle"};
 function guildLoad(){
@@ -12,7 +12,7 @@ function guildLoad(){
 /* where you stand: your place by level (the same level = the same place), the average, and the members closest to your level */
 function guildRank(mem, name, lv){
   const me = name.toLowerCase(), R = mem.filter(m => m[0].toLowerCase() !== me), L = R.filter(m => m[1] > 0);
-  return {place:L.filter(m => m[1] > lv).length + 1, avg:Math.round((L.reduce((a, m) => a + m[1], 0) + lv) / (L.length + 1)), near:L.sort((a, b) => Math.abs(a[1] - lv) - Math.abs(b[1] - lv) || b[1] - a[1]).slice(0, 5)};
+  return {place:L.filter(m => m[1] > lv).length + 1, avg:Math.round((L.reduce((a, m) => a + m[1], 0) + lv) / (L.length + 1)), job:Object.entries(L.reduce((a, m) => (a[m[2]] = (a[m[2]] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1])[0], near:L.sort((a, b) => Math.abs(a[1] - lv) - Math.abs(b[1] - lv) || b[1] - a[1]).slice(0, 5)};
 }
 const guildOpen = (L, lv) => L.filter(g => !(g.lv > lv)).sort((a, b) => (b.lv || 0) - (a.lv || 0) || b.n - a.n).slice(0, 8);
 const GUILD_LBL = {guild:["🛡️", "#2f7fd6", "Your guild"], mates:["🤝", "#0f9f8f", "Guild mates near you"], gjoin:["🚩", "#c2571a", "Guilds you can join"]};
@@ -27,6 +27,10 @@ function guildTile(t, at, plain){
   if (!g) return out("—", `${esc(S.charName)} is in no guild on ${hub}.`);
   const R = guildRank(g.mem, S.charName, S.level);
   if (t.k === "mates") return out(esc(g.name), `Closest to your level ${S.level} · Source: ${hub}`, R.near.length ? `<div class="xrows">${R.near.map(m => row(`${esc(m[0])} <small>${esc(m[2])}</small>`, `Lv ${m[1]}`)).join("")}</div>` : "");
-  return out(`<span class="ghubrow">${pic(g)}<span class="gname">${esc(g.name)}</span></span>`, `Guild Master ${esc(g.master)} · Source: ${hub}`, `<div class="xrows">${row("Your rank", esc(g.rank))}${row("Your place by level", `${R.place} <small>of ${fmt(g.n)}</small>`)}${row("Average level", R.avg)}${row("This month", `<i class="up">+${fmt(g.joined)}</i> <i class="down">−${fmt(g.left)}</i>`)}</div>`);
+  // the emblem on a banner that hangs from the top left corner (Niels, 23 Dec). Who paid isn't public on 86Hub and anyone can type any name here, so the page only links there
+  const cell = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
+  return plain(t, at, `<span class="gban"><i>${pic(g) || "🛡️"}</i></span>`, col, lbl, `<span class="gname">${esc(g.name)}</span>`, `<b class="grank">${esc(g.rank)}</b> · ${cozyWorld().replace(/^./, c => c.toUpperCase())}`,
+    `<div class="gcells">${cell("Guild Master", esc(g.master))}${cell("Members", `${fmt(g.n)} <i class="up">+${fmt(g.joined)}</i> <i class="down">−${fmt(g.left)}</i>`)}${cell("Your place by level", `${R.place} <small>of ${fmt(g.n)}</small>`)}${cell("Average level", R.avg)}${cell("Most played", R.job ? `${esc(R.job[0])} <small>${R.job[1]}×</small>` : "—")}${cell("Takes members from", g.lv > 1 ? `Lv ${g.lv}` : "Any level")}</div>
+    ${g.desc ? `<p class="gdesc">${esc(g.desc)}</p>` : ""}<div class="xrows">${g.news ? `<div><span class="gl" title="${esc(g.news)}">📜 ${esc(g.news)}</span></div>` : ""}${row("Paid this month", `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">Check on 86Hub</a>`)}</div>`);
 }
 const guildNow = t => { const d = GUILD.d, g = d && d.guild; if (GUILD.k !== crKey() || !d) return ""; return t.k === "gjoin" ? `${guildOpen(d.open || [], S.level).length || ""}` : g ? g.name : ""; };
