@@ -103,6 +103,7 @@
   // the phone scan via the QR code: the phone saves to the account at once, the computer loads it when the phone says it's done
   window.__dcSync = {
     on: () => !!auth, pull: () => pull(),
+    settled: () => !auth || state === "ok" && !busy && !applying,   // this device holds the newest save of the account
     pushNow: async () => { if (!auth) return false; for (let i = 0; busy && i < 40; i++) await new Promise(r => setTimeout(r, 250)); meta.t = Date.now(); keep(); await push(true, local()); return state === "ok"; },
     loadNow: async () => { if (!auth) return false; for (let i = 0; busy && i < 40; i++) await new Promise(r => setTimeout(r, 250));
       const r = await api("/data"); if (!r.ok || !r.data) return false; loadKeep(r.data, r.updated); return true; }

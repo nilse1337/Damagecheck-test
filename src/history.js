@@ -23,7 +23,7 @@ function maxLevelAfter(lv, ms){
 /* can snapshot b be the same character later on than a? same name, level never goes down, job only moves forward in its line */
 function sameCharLater(a, b){
   if (charKey(a.name) !== charKey(b.name) || (b.lv || 0) < (a.lv || 0)) return false;
-  if ((b.lv || 0) > maxLevelAfter(a.lv || 1, Math.max(0, (b.t || 0) - (a.t || 0)))) return false;   // can't level that fast
+  if (!b.cr && (b.lv || 0) > maxLevelAfter(a.lv || 1, Math.max(0, (b.t || 0) - (a.t || 0)))) return false;   // can't level that fast (b.cr = ClassicRank said so, crRefresh checked it)
   const ja = JOBS[a.job], jb = JOBS[b.job]; if (!ja || !jb) return a.job === b.job;
   if (ja.cls === "beginner") return true;                                  // beginner → any job
   if (ja.cls !== jb.cls) return false;
