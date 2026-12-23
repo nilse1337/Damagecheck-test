@@ -39,10 +39,11 @@ async function crLvLoad(){
   if (Date.now() - (at[k] || 0) < CR_WAIT) return;
   const [w, n] = k.split("/"), cls = S.char.cls;
   try {
-    const r = await fetch(`${CR_API}${encodeURIComponent(n)}?world=${w}&fields=level,family,last_checked,level_updated`, {referrerPolicy:"no-referrer"}); if (!r.ok && r.status !== 404) return;
+    const r = await fetch(`${CR_API}${encodeURIComponent(n)}?world=${w}&fields=name,level,family,last_checked,level_updated,overall_rank,claimed`, {referrerPolicy:"no-referrer"}); if (!r.ok && r.status !== 404) return;
     try { localStorage.setItem("dc_crlv_v1", JSON.stringify({[k]:Date.now()})); } catch(e){}
     if (!r.ok) return; const d = (await r.json()).data, f = d && String(d.family || "").toLowerCase();
     if (!d || ["warrior", "magician", "bowman", "thief"].includes(f) && cls !== "beginner" && f !== cls) return;   // another class: the name was misread and this is someone else
+    medalCR(d);
     const put = old => { if (crLvAdd(k, d, old)){ save(); if (crKey() === k) renderAll(); } }; put();
     // the levels before now: the first time for a character this takes a few seconds
     for (let i = 0; i < 4 && crKey() === k; i++){
@@ -76,13 +77,14 @@ async function crDaily(){
     const rows = [], w = cozyWorld();
     for (let i = 0; i < names.length; i += 20){   // 20 names a request is what they allow without a key
       if (i) await new Promise(r => setTimeout(r, 1100));
-      const r = await fetch(`${CR_API.slice(0, -1)}?names=${names.slice(i, i + 20).join(",")}&world=${w}&fields=name,level,job,fame,last_checked`, {referrerPolicy:"no-referrer"}); if (!r.ok) return;
+      const r = await fetch(`${CR_API.slice(0, -1)}?names=${names.slice(i, i + 20).join(",")}&world=${w}&fields=name,level,job,fame,last_checked,overall_rank,claimed`, {referrerPolicy:"no-referrer"}); if (!r.ok) return;
       rows.push(...(await r.json()).data); }
     if (rows.length) medalAdd("rank", 1);
     for (const d of rows) d.pic = await crAvatar(d.name, w, true);
     if (!crFree()) return;
     localStorage.setItem(CR_DAY, day);
     if (rows.filter(crRefresh).length){ histSave(); save(); renderAll(); renderHistory(); }
+    rows.forEach(medalCR);
   } catch(e){} finally { crDayBusy = false; }
 }
 function crRefresh(d){   // true = something changed
