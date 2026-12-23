@@ -1,0 +1,25 @@
+// Medals: merging over devices and counting invites, against a throwaway database. Needs miniflare@3 (npm i miniflare@3); run: node src/test/medals_test.js
+const {Miniflare} = require("miniflare"), assert = require("assert"), fs = require("fs"), path = require("path"), crypto = require("crypto");
+(async () => {
+  const mf = new Miniflare({modules: true, script: fs.readFileSync(path.join(__dirname, "../auth/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x"}});
+  const db = await mf.getD1Database("DB"), O = {Origin: "https://damagecheck.it"};
+  for (const q of fs.readFileSync(path.join(__dirname, "../auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await db.prepare(q).run();
+  const tok = id => id.repeat(6), add = async (id, created) => { await db.prepare("INSERT INTO users (id, name, updated, created) VALUES (?, 'T', 0, ?)").bind(id, created).run();
+    await db.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)").bind(crypto.createHash("sha256").update(tok(id)).digest("base64url"), id, Date.now() + 1e6).run(); };
+  await add("11111", 1); await add("22222", Date.now()); await add("33333", 1); await add("44444", Date.now());
+  const call = async (id, body) => (await mf.dispatchFetch("https://a/medals", {method: "POST", headers: {...O, Authorization: "Bearer " + tok(id)}, body: JSON.stringify(body)})).json();
+
+  const a = await call("11111", {ev: {day: ["2026-12-01", "2026-12-02"]}, got: {day: [500]}, row: ["day"], rowT: 10});
+  assert.match(a.code, /^[\w-]{11}$/); assert.equal(a.invited, 0);
+  const b = await call("11111", {ev: {day: ["2026-12-02", "2026-12-03"], "<x>": ["1"], idea: ["<b>", 5, "ok"]}, got: {day: [400, 900], idea: ["x"]}, row: ["idea", "<x>", 3], rowT: 5});   // another device: added up, older row loses, junk dropped
+  assert.deepEqual(b.medals, {ev: {day: ["2026-12-01", "2026-12-02", "2026-12-03"], idea: ["ok"]}, got: {day: [400, 900], idea: []}, row: ["day", null, null, null, null], rowT: 10});
+  assert.equal(b.code, a.code);
+  await call("11111", {by: a.code}); await call("33333", {by: a.code}); await call("22222", {by: "x".repeat(11)});     // yourself, an old account, an unknown link
+  assert.equal((await call("11111", {})).invited, 0);
+  await call("22222", {by: a.code}); await call("22222", {by: a.code}); await call("44444", {by: a.code});
+  assert.equal((await call("11111", {})).invited, 2);                                                                 // new accounts, once each
+  assert.equal((await mf.dispatchFetch("https://a/medals", {method: "POST", headers: O, body: "{}"})).status, 401);
+  await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {...O, Authorization: "Bearer " + tok("11111")}});
+  assert.equal((await db.prepare("SELECT (SELECT COUNT(*) FROM medals WHERE user = '11111') + (SELECT COUNT(*) FROM invited) AS n").first()).n, 0);
+  console.log("medals ok"); await mf.dispose();
+})().catch(e => { console.error(e); process.exit(1); });
