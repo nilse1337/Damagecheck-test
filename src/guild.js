@@ -1,14 +1,18 @@
 /* ================= AT A GLANCE: YOUR GUILD (86Hub) =================
-   Three tiles from one answer of our own Worker (/guild in auth/worker.js, which holds the 86Hub key):
-   {guild: null | {id, name, emblem, master, n: members, rank: your in-game rank, joined, left: this month, lv: level you need, desc, news: the last line of the guild history, mem: [[name, level, job, rank]]},
+   Three tiles from one answer of our own Worker (POST /guild {world, name} in auth/worker.js, which holds the 86Hub key). Your guild is found with the
+   Discord account of your login here, never with a name or id from the page: only you see what isn't public (paid).
+   {st: "login" = not logged in | "link" = this Discord account isn't on 86Hub yet | "ok",
+    guild: null | {id, name, emblem, master, n: members, rank: your in-game rank, joined, left: this month, lv: level you need, desc, news: the last line of
+      the guild history, paid: true | false | null = 86Hub doesn't say, mem: [[name, level, job, rank]]},
     open: [{id, name, emblem, n, lv: level you need, desc}] = guilds of your world that take members}. Asked once an hour per character */
-const GUILD_API = "https://damagecheck-auth.damagecheck.workers.dev/guild", GUILD = {k:null, t:0, d:null, st:"idle"};
+const GUILD = {k:null, t:0, d:null, st:"idle"}, guildKey = () => crKey() && crKey() + (window.__dcIn && __dcIn() ? "+" : "");
 function guildLoad(){
-  const k = crKey(); if (GUILD.k === k && Date.now() - GUILD.t < 36e5) return;
+  const k = guildKey(); if (GUILD.k === k && Date.now() - GUILD.t < 36e5) return;
   Object.assign(GUILD, {k, t:Date.now(), d:null, st:k ? "loading" : "none"}); if (!k) return;
-  const [w, n] = k.split("/"), done = d => { if (GUILD.k !== k) return; GUILD.d = d; GUILD.st = d ? "ok" : "fail"; renderSoon(); };
-  fetch(`${GUILD_API}?world=${w}&name=${encodeURIComponent(n)}`).then(r => r.ok ? r.json() : null).then(d => done(d && d.ok ? d : null)).catch(() => done(null));
+  const [world, name] = crKey().split("/"), done = d => { if (GUILD.k !== k) return; GUILD.d = d; GUILD.st = d ? "ok" : "fail"; renderSoon(); };
+  (window.__dcPost ? __dcPost("/guild", {world, name}) : Promise.reject()).then(d => done(d && d.ok ? d : null)).catch(() => done(null));
 }
+document.addEventListener("click", ev => { if (ev.target.closest("[data-guildagain]")){ GUILD.k = null; renderAll(); } });
 /* where you stand: your place by level (the same level = the same place), the average, and the members closest to your level */
 function guildRank(mem, name, lv){
   const me = name.toLowerCase(), R = mem.filter(m => m[0].toLowerCase() !== me), L = R.filter(m => m[1] > 0);
@@ -24,13 +28,16 @@ function guildTile(t, at, plain){
     const L = guildOpen(d.open || [], S.level), n = L.length, i = (GTIP[t.id] || 0) % (n || 1); if (!n) return out("—", `No guild on ${hub} takes your level now.`);
     return out(`${n} <span class="vunit">guild${n === 1 ? "" : "s"} for level ${S.level}</span>`, `Guild <span class="gtn">${i + 1}</span> of ${n} · Source: ${hub}`, `<div class="gtips">${L.map((x, k) => `<div class="gtip${k === i ? " on" : ""}" aria-hidden="${k !== i}"><div class="ghubrow">${pic(x)}<span><b>${esc(x.name)}</b><small>${fmt(x.n)} members · ${x.lv > 1 ? `Level ${x.lv}+` : "Any level"}</small></span></div><p class="gdesc">${esc(x.desc || "")}</p></div>`).join("")}</div>` + gtipNav(t.id, L, i, "guild"));
   }
-  if (!g) return out("—", `${esc(S.charName)} is in no guild on ${hub}.`);
+  if (d.st !== "ok"){ const inn = d.st === "link";   // what is left to do before this tile works
+    return out("Set up this tile", inn ? "Your Discord account isn't on 86Hub yet." : "Log in to see your own guild here.", `<ol class="gsteps"><li class="${inn ? "done" : ""}">Log in here with Discord</li><li>Register on ${hub} with the same Discord account</li><li>Add your character and guild there</li></ol>
+      <div class="gopts dctl gctl">${inn ? `<a class="btn primary small" href="https://86hub.app/" target="_blank" rel="noopener">Open 86Hub</a><button type="button" class="btn small" data-guildagain>Check again</button>` : `<button type="button" class="btn primary small" data-dcgo>Log in with Discord</button>`}</div>`); }
+  if (!g) return out("—", `Your account on ${hub} is in no guild yet.`);
   const R = guildRank(g.mem, S.charName, S.level);
   if (t.k === "mates") return out(esc(g.name), `Closest to your level ${S.level} · Source: ${hub}`, R.near.length ? `<div class="xrows">${R.near.map(m => row(`${esc(m[0])} <small>${esc(m[2])}</small>`, `Lv ${m[1]}`)).join("")}</div>` : "");
-  // the emblem on a banner that hangs from the top left corner (Niels, 23 Dec). Who paid isn't public on 86Hub and anyone can type any name here, so the page only links there
+  // the emblem on a banner that hangs from the top left corner (Niels, 23 Dec)
   const cell = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
   return plain(t, at, `<span class="gban"><i>${pic(g) || "🛡️"}</i></span>`, col, lbl, `<span class="gname">${esc(g.name)}</span>`, `<b class="grank">${esc(g.rank)}</b> · ${cozyWorld().replace(/^./, c => c.toUpperCase())}`,
     `<div class="gcells">${cell("Guild Master", esc(g.master))}${cell("Members", `${fmt(g.n)} <i class="up">+${fmt(g.joined)}</i> <i class="down">−${fmt(g.left)}</i>`)}${cell("Your place by level", `${R.place} <small>of ${fmt(g.n)}</small>`)}${cell("Average level", R.avg)}${cell("Most played", R.job ? `${esc(R.job[0])} <small>${R.job[1]}×</small>` : "—")}${cell("Takes members from", g.lv > 1 ? `Lv ${g.lv}` : "Any level")}</div>
-    ${g.desc ? `<p class="gdesc">${esc(g.desc)}</p>` : ""}<div class="xrows">${g.news ? `<div><span class="gl" title="${esc(g.news)}">📜 ${esc(g.news)}</span></div>` : ""}${row("Paid this month", `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">Check on 86Hub</a>`)}</div>`);
+    ${g.desc ? `<p class="gdesc">${esc(g.desc)}</p>` : ""}<div class="xrows">${g.news ? `<div><span class="gl" title="${esc(g.news)}">📜 ${esc(g.news)}</span></div>` : ""}${row("Paid this month", g.paid === true ? `<i class="up">✓ Paid</i>` : g.paid === false ? "Not yet" : `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">Check on 86Hub</a>`)}</div>`);
 }
-const guildNow = t => { const d = GUILD.d, g = d && d.guild; if (GUILD.k !== crKey() || !d) return ""; return t.k === "gjoin" ? `${guildOpen(d.open || [], S.level).length || ""}` : g ? g.name : ""; };
+const guildNow = t => { const d = GUILD.d, g = d && d.guild; if (GUILD.k !== guildKey() || !d) return ""; return t.k === "gjoin" ? `${guildOpen(d.open || [], S.level).length || ""}` : g ? g.name : ""; };
