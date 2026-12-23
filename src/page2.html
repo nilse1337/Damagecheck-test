@@ -835,7 +835,7 @@ th{padding:8px 8px!important}
 body.mdrawer > header,body.mdrawer .dbgstyle,body.mdrawer #pageCalc > :not(#layoutMain),body.mdrawer #layoutMain > .list{filter:blur(3px)}
 body.mdrawer .mshade{opacity:1;pointer-events:auto}
 #pageCalc .rcol{position:fixed;top:74px;right:16px;bottom:16px;width:min(920px,calc(100vw - 32px));z-index:70;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:12px;align-items:start;max-height:none;transform:translateX(calc(100% + 32px));opacity:0;visibility:hidden;will-change:transform,opacity;transition:transform .28s cubic-bezier(.4,0,1,1),opacity .2s linear .08s,visibility 0s linear .28s;pointer-events:none}
-body.mdrawer #pageCalc .rcol{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform .34s cubic-bezier(.16,1,.3,1),opacity .12s,visibility 0s}
+body.mdrawer #pageCalc .rcol.on{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform .34s cubic-bezier(.16,1,.3,1),opacity .12s,visibility 0s}
 #pageCalc .rcol > .panel{max-height:calc(100vh - 90px);overflow:auto;margin:0;border-radius:16px;border-color:var(--line2);box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03)}
 #pageCalc .rcol .insp{position:static;padding:16px}
 #pageCalc .rcol{grid-template-rows:auto 1fr}#pageCalc .rcol > .insp{grid-column:1;grid-row:1}#pageCalc .rcol > .drside{grid-column:1;grid-row:2;align-self:start;padding:14px 16px}#pageCalc .rcol > .rside{grid-column:2;grid-row:1 / span 2}
@@ -2653,6 +2653,30 @@ body.mdrawer .dbgstyle{display:none!important}
 @media (max-width:900px){.mdclose,.iact .btn{box-sizing:border-box!important;width:36px!important;min-width:36px!important;height:42px!important;padding:0!important}
   .iact .iclose{visibility:hidden}
   body.mdrawer .mdclose{display:grid!important;place-items:center;position:fixed!important;top:27px;right:25px;margin:0!important;z-index:10001;background-color:var(--panel2)!important}}
+/* ---- Drop list, item window, map window (droplist.js) ---- */
+.tabs.sw.listsw{margin:0 0 12px;max-width:560px}.tabs.sw.listsw button{padding:13px 10px;font-size:16px;font-weight:800}
+.list.drops .fwrap{display:none}#tbody tr[data-item]{cursor:pointer}
+.dlpic{flex:none;display:grid;place-items:center;width:40px;height:36px}.dlpic img{max-width:34px;max-height:34px;object-fit:contain;image-rendering:pixelated}
+.dlkind{font-size:11.5px;font-weight:700;color:color-mix(in srgb,var(--qc) 70%,var(--text))}
+#mobWins{display:contents}
+#pageCalc .dwin{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+.dwin .ipic{cursor:default;display:grid;place-items:center;font-size:24px;min-width:48px;min-height:48px}.dwin .iwho h2{overflow-wrap:anywhere}.dwin .itags{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dwin .kgrid{grid-template-columns:repeat(auto-fit,minmax(105px,1fr));margin-bottom:14px}.dwin .kst b{font-size:15px;white-space:normal;overflow-wrap:anywhere}
+.dlmobs{display:grid;gap:5px;margin:0 0 14px}.dwin .mprow{grid-template-columns:56px auto auto minmax(0,1fr);gap:1px 10px}.dwin .mppic{grid-row:1/3}.dwin .mpname{grid-column:2/-1}.dwin .mplv,.dwin .mphit{text-align:left}
+.dwin .imnm small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.mdot{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;background:var(--sc);box-shadow:0 0 0 1.5px #0b0f17}
+#mapDrawer .smap{--ar:1.5;width:min(100%,calc(62vh*var(--ar)));height:auto;max-width:none;aspect-ratio:var(--ar)}#mapDrawer .smap img{object-fit:contain}#mapDrawer .smap i{width:9px;height:9px;margin:-4.5px 0 0 -4.5px}
+.maprates{display:grid;gap:12px;font-size:12.5px;line-height:1.45;color:var(--muted)}.maprates b{color:var(--text)}
+.mdback[hidden]{display:none!important}
+@media (min-width:901px){.mdback{position:fixed!important;top:66px;z-index:75;display:grid;place-items:center;box-sizing:border-box;width:44px!important;height:44px!important;min-width:0!important;padding:0!important;border-radius:50%!important;border:1px solid rgba(255,255,255,.35)!important;background:rgba(10,14,24,.92)!important;color:#fff!important;font-size:20px!important;line-height:1!important;box-shadow:0 4px 16px rgba(0,0,0,.5)!important}
+  .mdback:hover{background:var(--accent)!important;color:#111!important}
+  .dwin .ihead2{padding-right:30px}body.mback.msolo .dwin .ihead2{padding-right:84px}}
+@media (max-width:900px){.mdback{position:fixed!important;top:27px;right:67px;z-index:10001;display:grid;place-items:center;box-sizing:border-box!important;width:36px!important;min-width:36px!important;height:42px!important;margin:0!important;padding:0!important;font-size:18px;background-color:var(--panel2)!important}
+  .dwin .ihead2{padding-right:44px}body.mback .dwin .ihead2{padding-right:86px}body.mback #mobDrawer .iact .iclose{margin-left:42px}
+  /* the map: a card in front, everything behind it blurred */
+  #pageCalc #mapDrawer{top:52px;bottom:auto;max-height:calc(100vh - 68px);max-height:calc(100dvh - 68px);z-index:10000}
+  body.mapfront .mdclose{top:71px}body.mapfront .mdback{top:71px}
+  body.mdrawer #pageCalc .rcol.under{filter:blur(4px) brightness(.6);pointer-events:none}}
 /* top bar: the same font in every style; the two big action buttons always use the Christmas style's rounded font */
 html body header .nav a,html body header .btn,html body header .worldsel button,html body header .seg button,html body header .lbl{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif!important;font-weight:800!important;letter-spacing:0!important}
 html body header .btn.newscan,html body header .btn.resetbtn{font-family:Fredoka,Nunito,system-ui,sans-serif!important;font-weight:700!important;letter-spacing:.01em!important}
@@ -3042,9 +3066,10 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
   </div>
 
   <!-- 3. MONSTERS + INSPECTOR -->
-  <div class="sechead" data-c="mobs"><b>Monsters</b><span class="sh-sub">pick one in the list to see its details on the right</span></div>
+  <div class="sechead" data-c="mobs"><b>Monsters</b><span class="sh-sub">switch between monsters and drops, pick one to see its details</span></div>
   <section class="layout" id="layoutMain">
     <div class="panel list">
+      <div class="tabs sw listsw" role="tablist" aria-label="Which list"><button type="button" role="tab" data-listtab="mobs">👾 Monster list</button><button type="button" role="tab" data-listtab="drops">🎁 Drop list</button></div>
       <div class="toolbar mtool">
         <div class="msearch"><input class="txt" id="inSearch" placeholder="Search monster…" autocomplete="off"><button type="button" class="sclear" id="btnSearchClear" title="Clear search (Esc)" aria-label="Clear search">✕</button><div class="qbar">
 <div class="fwrap"><button class="fbtn qfun" id="btnFilters" type="button" title="All filters and columns" aria-label="All filters"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 2h13l-5 6.2V13l-3 1.5V8.2z"/></svg><b id="fCount"></b></button>
@@ -3077,7 +3102,7 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
         </table>
       </div>
     </div>
-    <div class="mshade" id="mobShade" data-mclose="1"></div><button type="button" class="btn small iclose mdclose" data-mclose="1" aria-label="Close">✕</button><div class="rcol" id="mobDrawer"><aside class="panel insp" id="insp"></aside><section class="panel drside" id="dropPanel" hidden></section><div class="rside"><section class="panel kside" id="killPanel"></section><section class="panel dside" id="dmgPanel" hidden></section></div></div>
+    <div class="mshade" id="mobShade" data-mclose="1"></div><button type="button" class="btn small iclose mdclose" data-mclose="1" aria-label="Close">✕</button><div id="mobWins"><button type="button" class="btn small mdback" id="winBack" title="Back" aria-label="Back" hidden>←</button><div class="rcol" id="mobDrawer"><aside class="panel insp" id="insp"></aside><section class="panel drside" id="dropPanel" hidden></section><div class="rside"><section class="panel kside" id="killPanel"></section><section class="panel dside" id="dmgPanel" hidden></section></div></div><div class="rcol dwin" id="itemDrawer"><aside class="panel insp"></aside></div><div class="rcol dwin" id="mapDrawer"><aside class="panel insp"></aside></div></div>
   </section>
 </main>
 
@@ -3130,7 +3155,7 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
       <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener">☕ <span class="sfl">Support me on </span>Ko-fi</a>
     </nav>
   </div>
-  <div class="sf-legal">© <span id="sfYear">2026</span> MS Classic Damage Check · Game data: <a href="https://meowdb.com" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-underline-offset:2px">NiaDB</a> · damagecheck.it · Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon.</div>
+  <div class="sf-legal">© <span id="sfYear">2026</span> MS Classic Damage Check · damagecheck.it · Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon.</div>
 </footer>
 <button type="button" id="kofiTab" title="Support Damage Check on Ko-fi"><svg class="kcup" viewBox="0 0 26 22" width="20" height="17" aria-hidden="true"><path d="M2 3h17v8a7 7 0 0 1-7 7H9a7 7 0 0 1-7-7z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/><path d="M19 6h1.8a3.4 3.4 0 0 1 0 6.8H19" fill="none" stroke="#111" stroke-width="1.8"/><path d="M10.5 14.2s-3.6-2.2-3.6-4.4a1.9 1.9 0 0 1 3.6-.9 1.9 1.9 0 0 1 3.6.9c0 2.2-3.6 4.4-3.6 4.4z" fill="#ff5e5b"/></svg><span>Support me</span></button>
 <div class="modal" id="syncModal"><div class="panel" style="max-width:420px">
@@ -4256,7 +4281,7 @@ function renderSummary(){
         const T = (txt) => `data-tip="${esc(txt)}"`;
         const url = mapUrl(m), per = t.per >= 10 ? Math.round(t.per) : t.per.toFixed(1);
         const chips = [
-          `<span class="pchip map" ${T(`<b>${esc(m.map)}</b> · ${esc(m.street)}<br>${m.best ? `The best average EXP / hr of the maps with plenty of ${esc(e.name)}.` : `The map with the most ${esc(e.name)} (MeowDB).`}${url ? '<br>Click to open it on MeowDB.' : ''}`)}>📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(m.map)}</a>` : esc(m.map)}</span>`,
+          `<span class="pchip map" ${T(`<b>${esc(m.map)}</b> · ${esc(m.street)}<br>${m.best ? `The best average EXP / hr of the maps with plenty of ${esc(e.name)}.` : `The map with the most ${esc(e.name)} (MeowDB).`}${url ? '<br>Click to see the whole map.' : ''}`)}>📍 ${url ? `<a class="maplink" href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(m.map)}</a>` : esc(m.map)}</span>`,
           `<span class="pchip pspawn" ${T(`${(() => { const mid = mapId(m); return mid ? spawnMapHtml(mid, String(e.id).replace(/^m/, ""), (e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e")) : ""; })()}<b>${m.n} ${esc(e.name)}</b> spawn on ${esc(m.map)}${m.total > m.n ? ` (${m.total} monsters in total)` : ''}.`)}>👾 ${m.n} <span class="spw">spawnpoints</span></span>`,
           (() => { const r = mapExpRate(m); return r ? `<span class="pchip pexp" ${T(expRateTip(m, r))}>📈 ${fmt(r.exp)} EXP/hr <small>${rateFrom(r)}</small></span>` : ''; })(),   // phones and tablets; wider screens have it as a column
           // (party size chip removed: keep the top 5 short)
@@ -4341,7 +4366,10 @@ function renderSummary(){
 
 /* ---------- render: list ---------- */
 function renderList(){
-  { const sb = document.querySelector(".msearch"); if (sb) sb.classList.toggle("has", !!S.search); }
+  const dl = S.listTab === "drops", sw = document.querySelector(".listsw");
+  document.querySelector("#layoutMain > .list").classList.toggle("drops", dl); sw.classList.toggle("dmg", dl); sw.querySelectorAll("button").forEach(b => { const on = (b.dataset.listtab === "drops") === dl; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  $("inSearch").placeholder = dl ? "Search drop…" : "Search monster…"; document.querySelector(".msearch").classList.toggle("has", !!(dl ? DLS.q : S.search));
+  if (dl) return renderDropList();
   { const on = mobCols().map(c => c[0]); $("colChips").innerHTML = MCOLS.map(([k, l]) => `<button type="button" class="colchip ${on.includes(k) ? 'on' : ''}" data-mcol="${k}">${on.includes(k) ? '✓' : '+'} ${l}</button>`).join("");
     $("fSpecial").checked = !!S.showSpecial;
     const n = (S.region !== "all") + (S.status !== "all") + (S.elFilter && S.elFilter !== "all") + ((S.exclude || []).length ? 1 : 0) + (S.showSpecial ? 1 : 0);
@@ -4417,10 +4445,13 @@ function renderList(){
       ${cols.map(c => cell[c[0]]()).join("")}
     </tr>`;
   };
-  // only the first rows are built straight away; the rest follows as soon as the visitor starts scrolling (once per visit)
-  const first = LIST_FULL ? rows.length : Math.max(LIST_FIRST, rows.findIndex(e => e.id === S.selectedId) + 1);
-  const html = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more monsters…</td></tr>` : "");
-  const tb = $("tbody"); if (!window.__phone1 || tb._html !== html || !tb.querySelector("tr[data-id]")){ tb.innerHTML = html; tb._html = html; }   // phones: the same rows stay, drawing them again blinks
+  listDraw(rows, rowHtml, Math.max(LIST_FIRST, rows.findIndex(e => e.id === S.selectedId) + 1), "monsters");
+}
+/* only the first rows are built straight away; the rest follows as soon as the visitor starts scrolling (once per visit) */
+function listDraw(rows, rowHtml, n, what){
+  const first = LIST_FULL ? rows.length : n;
+  const html = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more ${what}…</td></tr>` : "");
+  const tb = $("tbody"); if (!window.__phone1 || tb._html !== html || !tb.querySelector("tr[data-id],tr[data-item]")){ tb.innerHTML = html; tb._html = html; }   // phones: the same rows stay, drawing them again blinks
   LIST_REST = first < rows.length ? () => rows.slice(first).map(rowHtml).join("") : null;
 }
 /* the rest of the monster list (phones build every row at once): built on the first scroll (or when something needs every row, like stepping through monsters) */
@@ -4640,7 +4671,7 @@ function renderInspector(){
     ${elChips ? `<div class="elchips">${elChips}</div>` : '<div class="note" style="margin:2px 0 10px">No weaknesses or resistances.</div>'}
     ${maps.length ? (() => { const scol = e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e", mobNo = String(e.id).replace(/^m/, "");
       const chip = (q, i) => { const {id, n, nm, x} = q, best = id === bmId, lv = x && x.far ? ` <small>Lv ${x.lv}</small>` : "";
-        return `<a class="imap${best ? " imbest" : ""}${i > 2 ? " imx" : ""}" href="https://meowdb.com/msclassic/maps/${id}" target="_blank" rel="noopener" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.` : ""}${x ? `<br><br>${expRateTip(q.m, x)}` : ""}<br>Click to open it on MeowDB.`)}"><span class="imnm"><i class="impin">📍 </i>${esc(nm[0])}</span><span class="imapn">👾 <b>${n}</b></span>${bmId ? `<span class="imxr">${x ? `<b>${fmt(q.avg)}</b>${best ? `/hr <em>AVG EXP</em>` : " EXP/hr"}${lv}` : "—"}</span>` : ""}</a>`; };
+        return `<a class="imap${best ? " imbest" : ""}${i > 2 ? " imx" : ""}" href="https://meowdb.com/msclassic/maps/${id}" target="_blank" rel="noopener" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.` : ""}${x ? `<br><br>${expRateTip(q.m, x)}` : ""}<br>Click to see the whole map.`)}"><span class="imnm"><i class="impin">📍 </i>${esc(nm[0])}</span><span class="imapn">👾 <b>${n}</b></span>${bmId ? `<span class="imxr">${x ? `<b>${fmt(q.avg)}</b>${best ? `/hr <em>AVG EXP</em>` : " EXP/hr"}${lv}` : "—"}</span>` : ""}</a>`; };
       const more = maps.length - 3, cut = maps.findIndex(q => q.g === 2);
       return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((q, i) => (i === cut ? `<div class="imsep${i > 2 ? " imx" : ""}">Few spawns, or EXP tracked at another level</div>` : "") + chip(q, i)).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}</div>`; })() : ''}
     ${WIDE.matches ? `<h3 class="ptitle">⚔ Damage</h3><div id="dmgSlot" class="dslot"></div>` : `<div class="tabs sw ${S.tab==='dmg'?'dmg':''}" title="Switch between accuracy and damage"><button data-tab="acc" class="${S.tab==='acc'?'on':''}">🎯 Accuracy</button><span class="swhint">⇄</span><button data-tab="dmg" class="${S.tab==='dmg'?'on':''}">⚔ Damage</button></div>
@@ -4820,7 +4851,7 @@ function renderAll(){
       RR = rawRange(); EVAL = monsters().map(m => evaluate(m, RR)); BYID = new Map(EVAL.map(e => [e.id, e]));
     } catch(e){ saved = REALC = null; prev = null; }
   }
-  renderChar(); { const t = $("topTrain"), sm = $("summary"); if (t && sm && sm.contains(t)) $("tview").after(t); } renderSummary(); placeTopList(); requestAnimationFrame(ttLink); renderList(); renderInspector(); renderSettings();
+  renderChar(); { const t = $("topTrain"), sm = $("summary"); if (t && sm && sm.contains(t)) $("tview").after(t); } renderSummary(); placeTopList(); requestAnimationFrame(ttLink); renderList(); renderInspector(); if (MDRAWER) winDraw(); renderSettings();
   const bar = $("previewBar");
   if (prev){
     bar.style.display = "";
@@ -4867,7 +4898,7 @@ document.addEventListener("click", ev => {
     // go to the top of the monster list to see the result (below the sticky header)
     setTimeout(() => { const L = document.querySelector("#pageCalc .panel.list") || $("tbody"); if (!L) return; const h = document.querySelector("body > header"), off = (h ? h.getBoundingClientRect().bottom : 0) + 10;
       window.scrollTo({top: L.getBoundingClientRect().top + window.scrollY - off, behavior: "smooth"}); }, 60); }
-  else if (t.dataset.jump !== undefined){ if (!t.dataset.jump) return; S.selectedId = t.dataset.jump; medalAdd("mobs", t.dataset.jump); renderAll(); setDrawer(true); return; }   // At a glance / top 5: open the monster page right away, no scrolling
+  else if (t.dataset.jump !== undefined){ if (!t.dataset.jump) return; S.selectedId = t.dataset.jump; medalAdd("mobs", t.dataset.jump); renderAll(); winOpen("mob", S.selectedId, t); return; }   // At a glance / top 5: open the monster page right away, no scrolling
   else if (t.dataset.sort){ const [k, d] = S.sort.split(":"); const defDir = {hit:-1}[t.dataset.sort] || 1; S.sort = t.dataset.sort + ":" + (k === t.dataset.sort ? -d : defDir); }
   else if (t.dataset.id){ S.selectedId = t.dataset.id; medalAdd("mobs", t.dataset.id); renderAll(); setDrawer(true); return; }
   renderAll();
@@ -4967,8 +4998,8 @@ $("qChips").onclick = e => { const b = e.target.closest("[data-qf]"); if (!b) re
   if (k === "region"){ $("fRegion").value = S.region === v ? "all" : v; $("fRegion").onchange({target: $("fRegion")}); return; }
   S[k] = S[k] === v ? "all" : v; fUse(k, S[k]); renderAll(); };
 $("fElement").onchange = e => { S.elFilter = e.target.value; fUse("elFilter", S.elFilter); renderAll(); };
-$("inSearch").addEventListener("input", e => { S.search = e.target.value; renderAll(); if (S.search.trim().length > 2) medalAdd("use", "mob"); });
-const clearSearch = () => { S.search = ""; $("inSearch").value = ""; renderAll(); $("inSearch").focus(); };
+$("inSearch").addEventListener("input", e => { if (S.listTab === "drops"){ DLS.q = e.target.value; renderList(); return; } S.search = e.target.value; renderAll(); if (S.search.trim().length > 2) medalAdd("use", "mob"); });
+const clearSearch = () => { if (S.listTab === "drops") DLS.q = ""; else S.search = ""; $("inSearch").value = ""; renderAll(); $("inSearch").focus(); };
 $("btnSearchClear").onclick = clearSearch;
 $("inSearch").addEventListener("keydown", e => { if (e.key === "Escape" && $("inSearch").value){ e.stopPropagation(); clearSearch(); } });
 ["inWeakMul","inStrongMul"].forEach((id, i) => $(id).addEventListener("input", e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0){ S[i ? "strongMul" : "weakMul"] = v; renderAll(); } }));
@@ -5100,7 +5131,7 @@ document.addEventListener("click", ev => { if ($("fPanel").classList.contains("o
 document.addEventListener("click", ev => { const c = ev.target.closest("[data-mcol]"); if (!c) return; const k = c.dataset.mcol; let on = Array.isArray(S.mobCols) ? [...S.mobCols] : [...MCOL_DEF]; on = on.includes(k) ? on.filter(x => x !== k) : [...on, k]; S.mobCols = on; renderAll(); });
 
 $("fSpecial").onchange = e => { S.showSpecial = e.target.checked; renderAll(); };
-$("btnResetFilters").onclick = () => { Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all", exclude:[], showSpecial:false}); $("inSearch").value = ""; renderAll(); };
+$("btnResetFilters").onclick = () => { if (S.listTab === "drops"){ DLS.q = ""; DLS.cat = -1; renderList(); return; } Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all", exclude:[], showSpecial:false}); $("inSearch").value = ""; renderAll(); };
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-sfpop]"); if (b) $(b.dataset.sfpop).classList.add("open"); });
 $("kofiTab").onclick = () => { const f = $("kofiFrame"); if (!f.firstChild) f.innerHTML = '<iframe src="https://ko-fi.com/damagecheck/?hidefeed=true&widget=true&embed=true&preview=true" title="Ko-fi" style="border:none;width:100%;display:block;background:#f9f9f9" height="640"></iframe>'; $("kofiModal").classList.add("open"); };
 /* contact form: messages go by e-mail through a form service (the address itself is only stored there, never in this page).
@@ -5148,13 +5179,13 @@ const XONLY = "#impModal,#syncModal";   // the scan windows: only the ✕ (or Ca
 document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m && !m.matches(XONLY)) m.classList.remove("open"); }));
 /* one window at a time: while something lies on top (a window, the welcome screen, the tour, the monster window, an enlarged picture) the page behind it
    can't scroll, be clicked or be reached with the keyboard; of two windows only the newest works. Phones: the footer stays usable on the welcome screen (Niels) */
-{ const WIN = ".modal.open,#welcome.on,#tour.on,body.mdrawer #mobDrawer", TOP = ".zoomov,.piczoom,.eggov,.mphelp", PAGE = [...document.querySelectorAll("#skipLink,body > header,#liteBar,main,.sitefoot")];
+{ const WIN = ".modal.open,#welcome.on,#tour.on,body.mdrawer #mobWins", TOP = ".zoomov,.piczoom,.eggov,.mphelp", PAGE = [...document.querySelectorAll("#skipLink,body > header,#liteBar,main,.sitefoot")];
   let stack = [], off = [];
   const lock = () => {
     const now = [...document.querySelectorAll(WIN)], top = document.querySelector(TOP); stack = stack.filter(w => now.includes(w)); stack.push(...now.filter(w => !stack.includes(w)));
     const front = stack[stack.length - 1], next = new Set(stack.slice(0, -1));
     if (front || top) PAGE.forEach(e => next.add(e));
-    if (!top && front && front.id === "mobDrawer") for (let e = front; e !== document.body; e = e.parentElement){ next.delete(e); if (e.tagName !== "MAIN") [...e.parentElement.children].forEach(x => { if (x !== e && !x.dataset.mclose) next.add(x); }); }
+    if (!top && front && front.id === "mobWins") for (let e = front; e !== document.body; e = e.parentElement){ next.delete(e); if (e.tagName !== "MAIN") [...e.parentElement.children].forEach(x => { if (x !== e && !x.dataset.mclose) next.add(x); }); }
     if (!top && front && front.id === "welcome" && matchMedia("(max-width:900px)").matches) next.delete(document.querySelector(".sitefoot"));
     off.forEach(e => { if (!next.has(e)) e.inert = false; }); next.forEach(e => { e.inert = true; }); off = [...next];
     document.documentElement.dataset.win = now.map(w => w.id).join(" ");   // for the css: html:has() / body:has() made the browser restyle the whole page on every change
@@ -5169,7 +5200,7 @@ document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e =
     if (e.target.closest && e.target.closest(".gcresume,.gcam,.mpcrop,.gcadd,.dbgstyle,#toast,.ftip,.modal:not(#" + m.id + ")")) return null; return m; };
   document.addEventListener("pointerdown", e => { downOut = !!outside(e); }, true);
   document.addEventListener("click", e => { const m = outside(e); if (m && downOut){ m.classList.remove("open"); downOut = false; } }, true); }
-document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (document.querySelector(".modal.open")) document.querySelectorAll(".modal.open").forEach(m => { if (!m.matches(XONLY)) m.classList.remove("open"); }); else setDrawer(false); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (document.querySelector(".modal.open")) document.querySelectorAll(".modal.open").forEach(m => { if (!m.matches(XONLY)) m.classList.remove("open"); }); else winShow(WINS.slice(0, -1)); } });
 /* "Save current character" / "Save new character" appears in Your character whenever something changed */
 let SAVE_DISMISS = null;
 document.addEventListener("click", ev => { if (!ev.target.closest("[data-savedismiss]")) return; SAVE_DISMISS = $("saveToast").dataset.sig || null; $("saveToast").classList.remove("on"); });
@@ -5221,11 +5252,11 @@ document.addEventListener("click", ev => {
 document.addEventListener("keydown", ev => { const pz = $("picZoom"); if (pz && ev.key === "Escape"){ pz.remove(); ev.stopImmediatePropagation(); } }, true);
 /* monster details drawer: slides over the list */
 var MDRAWER = false;
-function setDrawer(on){ MDRAWER = !!on; document.body.classList.toggle("mdrawer", MDRAWER); if (MDRAWER) drawerTop(); }
+function setDrawer(on){ if (on) winOpen("mob", S.selectedId); else winShow([]); }
 /* another monster starts at the top of the window again */
 function drawerTop(){ const rc = $("mobDrawer"); if (rc) rc.scrollTop = 0; }
-function mobStep(d){ listFull(); const ids = [...document.querySelectorAll("#tbody tr[data-id]")].map(r => r.dataset.id); if (!ids.length) return; let i = ids.indexOf(S.selectedId); i = i < 0 ? 0 : (i + d + ids.length) % ids.length; S.selectedId = ids[i]; renderAll(); drawerTop(); const row = document.querySelector(`#tbody tr[data-id="${CSS.escape(S.selectedId)}"]`); if (row) row.scrollIntoView({block:"nearest"}); }
-document.addEventListener("keydown", e => { if (!MDRAWER || $("mobDrawer").inert || e.target.closest("input,select,textarea")) return; if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); mobStep(e.key === "ArrowDown" ? 1 : -1); } });
+function mobStep(d){ listFull(); const ids = [...document.querySelectorAll("#tbody tr[data-id]")].map(r => r.dataset.id); if (!ids.length) return; let i = ids.indexOf(S.selectedId); i = i < 0 ? 0 : (i + d + ids.length) % ids.length; S.selectedId = ids[i]; const w = WINS.filter(q => q.k === "mob").pop(); if (w) w.id = S.selectedId; renderAll(); drawerTop(); const row = document.querySelector(`#tbody tr[data-id="${CSS.escape(S.selectedId)}"]`); if (row) row.scrollIntoView({block:"nearest"}); }
+document.addEventListener("keydown", e => { if (!MDRAWER || $("mobWins").inert || !$("mobDrawer").classList.contains("on") || e.target.closest("input,select,textarea")) return; if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); mobStep(e.key === "ArrowDown" ? 1 : -1); } });
 
 // custom mob
 $("mRegion").innerHTML = ["Maple Island","Victoria Island","Forgotten Hollow","Custom"].map(r => `<option ${r==="Custom"?"selected":""}>${r}</option>`).join("");
