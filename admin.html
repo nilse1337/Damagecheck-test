@@ -62,7 +62,9 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .stat span{font-size:13px}
 .head{display:flex;gap:16px;align-items:center;margin-bottom:14px}
 .head img{width:72px;height:72px;border-radius:50%;box-shadow:0 0 0 3px var(--line)}
-.head h2{margin:0;font-size:22px}
+.head h2{margin:0;font-size:22px}.head img.ch{border-radius:12px;object-fit:contain;background:var(--panel2);image-rendering:pixelated}
+.disc{display:flex;align-items:center;white-space:nowrap}.disc .av{flex:none}
+@media (max-width:900px){.card{overflow-x:auto}}
 .kv{display:grid;grid-template-columns:auto auto;justify-content:start;gap:4px 18px}
 .kv span:nth-child(odd){color:var(--muted)}
 .grid{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
@@ -146,7 +148,7 @@ async function api(path, method = "GET", body){
 async function logout(){ try { await api("/logout", "POST"); } catch (e) {} tok = null; try { localStorage.removeItem(KEY); } catch (e) {} start(); }
 $("#me").addEventListener("click", e => { if (e.target.closest("[data-out]")) logout(); });
 
-let ME = null, USERS = [], BANS = [], REQN = 0, view = "users", sort = {k: "updated", d: -1}, q = "", cur = null;
+let ME = null, USERS = [], BANS = [], REQN = 0, view = "users", sort = {k: "recent", d: -1}, q = "", cur = null;
 async function start(){
   $("#nav").hidden = true; $("#me").innerHTML = "";
   if (!tok){ main.innerHTML = `<div class="center"><div><p>Admin only. Log in with the Discord account that has admin access.</p><button class="btn acc" id="go">Log in with Discord</button></div></div>`; $("#go").onclick = login; return; }
@@ -176,6 +178,7 @@ main.addEventListener("click", e => { const r = e.target.closest("[data-user]");
 /* ---- all accounts ---- */
 async function showUsers(){
   const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; REQN = j.requests || 0; nav();
+  USERS.forEach(u => { u.lead = u.cname || u.name; u.recent = Math.max(u.scan || 0, u.created || 0); });   // the character leads, Discord when there is none
   const tot = USERS.reduce((a, u) => (a.size += u.size || 0, a.sess += u.sessions || 0, a.rep += u.reports || 0, a.chars += u.cname || u.lv ? 1 : 0, a), {size: 0, sess: 0, rep: 0, chars: 0});
   const day = Date.now() - 864e5, week = Date.now() - 7 * 864e5;
   main.innerHTML = `<div class="stats">
@@ -190,17 +193,18 @@ async function showUsers(){
   table();
 }
 function table(){
-  const COLS = [["name", "Discord"], ["cname", "Character"], ["lv", "Lv"], ["job", "Job"], ["snaps", "Snapshots"], ["size", "Size"], ["updated", "Last save"], ["lastLogin", "Last login"], ["sessions", "Logins"], ["reports", "Reports"], ["created", "Since"]];
+  const COLS = [["lead", "Character"], ["lv", "Lv"], ["job", "Job"], ["name", "Discord"], ["recent", "Latest"], ["snaps", "Snapshots"], ["size", "Size"], ["updated", "Last save"], ["lastLogin", "Last login"], ["sessions", "Logins"], ["reports", "Reports"], ["created", "Since"]];
   const s = q.trim().toLowerCase();
   const list = USERS.filter(u => !s || [u.name, u.cname, u.id, u.job].some(x => String(x || "").toLowerCase().includes(s)))
     .sort((a, b) => { const x = a[sort.k], y = b[sort.k]; return (x == null) - (y == null) || (typeof x === "string" ? String(x).localeCompare(y) : (x || 0) - (y || 0)) * sort.d; });
   $("#cnt").textContent = list.length === USERS.length ? "" : list.length + " of " + USERS.length;
   $("#tbl").innerHTML = !USERS.length ? `<p class="muted">No accounts yet.</p>` : `<table><tr>${COLS.map(([k, l]) => `<th data-sort="${k}">${l}${sort.k === k ? (sort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>
-    ${list.map(u => `<tr class="click" data-user="${esc(u.id)}"><td><img class="av" src="${esc(avOk(u.avatar))}" alt="">${esc(u.name)}${roleTag(u.role)}${u.banned != null ? '<span class="tag red">banned</span>' : ""}${u.id === ME.id ? '<span class="tag">you</span>' : ""}</td>
-      <td>${esc(u.cname || "")}</td><td class="num">${esc(u.lv || "")}</td><td>${esc(u.job || "")}</td><td class="num">${u.snaps || ""}</td><td class="num">${kb(u.size)}</td>
+    ${list.map(u => `<tr class="click" data-user="${esc(u.id)}"><td><b>${esc(u.lead)}</b>${roleTag(u.role)}${u.banned != null ? '<span class="tag red">banned</span>' : ""}${u.id === ME.id ? '<span class="tag">you</span>' : ""}${u.cname ? "" : `<div class="muted small">no character${u.lv ? " name" : ""}</div>`}</td>
+      <td class="num">${esc(u.lv || "")}</td><td>${esc(u.job || "")}</td><td><div class="disc"><img class="av" src="${esc(avOk(u.avatar))}" alt=""><div>${esc(u.name)}<div class="muted small">${esc(u.id)}</div></div></div></td>
+      <td title="${esc(when(u.recent))}">${u.scan >= u.created ? "Scan" : "Joined"}<div class="muted small">${ago(u.recent)}</div></td><td class="num">${u.snaps || ""}</td><td class="num">${kb(u.size)}</td>
       <td title="${esc(when(u.updated))}">${u.updated ? ago(u.updated) : '<span class="muted">never</span>'}</td><td title="${esc(when(u.lastLogin))}">${ago(u.lastLogin)}</td>
       <td class="num">${u.sessions || ""}</td><td class="num">${u.reports || ""}</td><td>${esc(when(u.created).slice(0, 11))}</td></tr>`).join("")}</table>`;
-  $("#tbl").querySelectorAll("[data-sort]").forEach(th => th.onclick = () => { const k = th.dataset.sort; sort = {k, d: sort.k === k ? -sort.d : (k === "name" || k === "cname" || k === "job" ? 1 : -1)}; table(); });
+  $("#tbl").querySelectorAll("[data-sort]").forEach(th => th.onclick = () => { const k = th.dataset.sort; sort = {k, d: sort.k === k ? -sort.d : (k === "name" || k === "lead" || k === "job" ? 1 : -1)}; table(); });
 }
 
 /* ---- one account: everything linked to it ---- */
@@ -213,8 +217,9 @@ async function showUser(id){
   const self = id === ME.id, locked = !self && (j.role === "owner" || (j.role === "admin" && !j.canManage));
   main.innerHTML = `<p><a href="#users">← All accounts</a></p>
   <div class="grid">
-  <div class="card profile"><div class="head">${u ? `<img src="${esc(avOk(u.avatar))}" alt="">` : ""}<div><h2>${esc(u ? u.name : (j.ban && "Banned user") || "No account")}${roleTag(j.role)}${j.ban ? '<span class="tag red">banned</span>' : ""}${self ? '<span class="tag">you</span>' : ""}</h2>
-    <div class="muted small">Discord id ${esc(id)} · <a href="https://discord.com/users/${esc(id)}" target="_blank" rel="noopener">open in Discord</a></div></div></div>
+  <div class="card profile"><div class="head">${pic ? `<img class="ch" src="${esc(pic)}" alt="">` : u ? `<img src="${esc(avOk(u.avatar))}" alt="">` : ""}<div><h2>${esc(S.charName || u && u.name || j.ban && "Banned user" || "No account")}${roleTag(j.role)}${j.ban ? '<span class="tag red">banned</span>' : ""}${self ? '<span class="tag">you</span>' : ""}</h2>
+    ${S.charName ? `<div>${esc([S.level && "Lv " + S.level, c.job].filter(Boolean).join(" · "))}</div>` : u ? `<div class="muted">No character${d ? " name" : ""}</div>` : ""}
+    <div class="muted small">Discord ${u ? `<b>${esc(u.name)}</b> · ` : ""}id ${esc(id)} · <a href="https://discord.com/users/${esc(id)}" target="_blank" rel="noopener">open in Discord</a></div></div></div>
     <div class="kv">${u ? `<span>Account since</span><span>${esc(when(u.created))}</span><span>Last save</span><span>${u.updated ? esc(when(u.updated)) + " (" + ago(u.updated) + ")" : "never"}</span><span>Stored</span><span>${kb(u.size)}</span>` : `<span>Account</span><span>deleted / never logged in</span>`}
       <span>Logins</span><span>${j.sessions.filter(s => s.expires > Date.now()).length} active${j.sessions.length ? ", last " + esc(when(j.sessions[0].start)) : ""}</span>
       ${j.adminSince ? `<span>Admin since</span><span>${esc(when(j.adminSince))}</span>` : ""}
@@ -239,7 +244,7 @@ async function showUser(id){
     <p class="muted small" style="margin:8px 0 0">Red buttons ask for a second click. Every action goes in the admin log.</p></div>
   </div>
   ${d ? `<div class="grid">
-    <div class="card"><h3>Current character</h3>${pic ? `<img src="${esc(pic)}" alt="" style="max-width:220px;border-radius:8px;display:block;margin-bottom:8px">` : ""}
+    <div class="card"><h3>Current character</h3>
       ${!locked && /^[A-Za-z0-9]{3,12}$/.test(S.charName || "") ? `<div class="row" style="margin:0 0 10px"><button class="btn" data-a="crpic">🔄 Refresh picture from ClassicRank</button></div><div id="crbox"></div>` : ""}
       <div class="kv"><span>Name</span><span>${esc(S.charName || "–")}</span><span>Level</span><span>${esc(S.level || "–")}</span><span>Job</span><span>${esc(c.job || "–")}</span><span>Fame</span><span>${esc(S.fame ?? "–")}</span>
       <span>STR / DEX / INT / LUK</span><span>${[c.str, c.dex, c.int, c.luk].map(x => esc(x ?? "–")).join(" / ")}</span><span>Attack</span><span>${esc(c.atkMin ?? "–")} – ${esc(c.atkMax ?? "–")}</span><span>Magic</span><span>${esc(c.magic ?? "–")}</span><span>Accuracy</span><span>${esc(S.baseAcc ?? "–")}</span>
@@ -251,8 +256,10 @@ async function showUser(id){
     ${snaps.map(s => `<tr class="snap"><td>${imgOk((H.pics || {})[s.pic]) ? `<img src="${esc(H.pics[s.pic])}" alt="">` : ""}</td><td>${esc(when(s.t))}</td><td>${esc(s.name)}</td><td class="num">${esc(s.lv)}</td><td>${esc(s.job)}</td><td>${esc(s.build || "")}</td><td class="muted">${esc(s.why || "")}</td>
       <td><button class="btn red" data-a="delsnap" data-snap="${esc(s.id)}">Delete</button></td></tr>`).join("")}</table>` : `<p class="muted">No snapshots.</p>`}</div>` : u ? `<div class="card"><p class="muted">Nothing saved for this account.</p></div>` : ""}
   ${scanCard(j.reports, S.charName, snaps)}
-  <div class="card wide"><h3>Scanner reports sent while logged in as this account (${j.reports.length})</h3>${repTable(j.reports, false)}</div>`;
-  loadPics();
+  <div class="card wide"><h3>Scanner reports sent while logged in as this account (${j.reports.length})</h3>${repTable(j.reports, false)}</div>
+  <div class="card"><h3>Suggestions (${j.requests.length})</h3>${j.requests.map(r => reqItem(r, j.topics)).join("") || `<p class="muted">None.</p>`}</div>
+  <div class="card"><h3>Admin log of this account (${j.audit.length})</h3>${j.audit.length ? `<div style="overflow:auto"><table><tr><th>When</th><th>Action</th><th>By</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${esc(r.by || "?")}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table></div>` : `<p class="muted">Nothing yet.</p>`}</div>`;
+  loadPics(); bindReqs(j.requests, route);
   main.querySelector("#acts").addEventListener("click", act);
   main.querySelectorAll('[data-a="delsnap"],[data-a="delrep"]').forEach(b => b.addEventListener("click", act));
   { const cb = main.querySelector('[data-a="crpic"]'); if (cb) cb.closest(".card").addEventListener("click", act); }   // ClassicRank picture check
@@ -523,12 +530,10 @@ async function showAdmins(){
 /* ---- suggestions from the site's form, per topic: open, judge, and after "Accept" the sender gets one thank-you on the site ---- */
 const REQST = [["new", "New"], ["accepted", "Accepted"], ["declined", "Declined"]];
 let REQ = null, reqView = "new";
-async function showRequests(){ REQ = await api("/admin/requests"); drawRequests(); }
-function drawRequests(){
-  const n = s => REQ.requests.filter(r => r.status === s).length, L = REQ.requests.filter(r => r.status === reqView); REQN = n("new"); nav();
+// one suggestion with its buttons: on the Requests tab and on the profile of the account that sent it
+function reqItem(r, topics){
   const acts = r => [["accepted", "✓ Accept", "acc"], ["declined", "Decline", "red"], ["new", "Back to new", ""]].filter(x => x[0] !== r.status).map(([s, l, c]) => `<button class="btn ${c}" data-st="${s}">${l}</button>`).join("");
-  main.innerHTML = `<p><nav class="scanview">${REQST.map(([k, l]) => `<button data-rv="${k}" class="${reqView === k ? "on" : ""}">${l} (${n(k)})</button>`).join("")}</nav></p>`
-    + (REQ.topics.map(t => [t, L.filter(r => r.topic === t.k)]).filter(x => x[1].length).map(([t, R]) => `<div class="card"><h3>${esc(t.name)} (${R.length})</h3>${R.map(r => `<details class="req" data-id="${esc(r.id)}">
+  return `<details class="req" data-id="${esc(r.id)}">
       <summary><span class="t">${esc(r.msg)}</span><span class="muted small" title="${esc(when(r.t))}">${ago(r.t)}</span></summary>
       <p class="note">${esc(r.msg)}</p>
       <div class="kv small"><span>Sent</span><span>${esc(when(r.t))} · ${esc(r.site)} site</span>
@@ -536,18 +541,27 @@ function drawRequests(){
         ${r.char ? `<span>Character</span><span>${esc(r.char)} <span class="muted">(as shown on their page)</span></span>` : ""}${r.sender ? `<span>Name in form</span><span>${esc(r.sender)}</span>` : ""}
         ${r.decided ? `<span>${r.status === "accepted" ? "Accepted" : "Declined"}</span><span>${esc(when(r.decided))}</span>` : ""}
         ${r.seen || r.status === "accepted" ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
-      <div class="row" style="margin-top:12px">${acts(r)}<select aria-label="Topic">${REQ.topics.map(x => `<option value="${esc(x.k)}"${x.k === r.topic ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></details>`).join("")}</div>`).join("")
-    || `<div class="card"><p class="muted" style="margin:0">Nothing here.</p></div>`)
-    + `<p class="muted small">The topic is guessed from the words in the text; change it with the list if it is wrong. Only suggestions sent since this page exists are here.</p>`;
-  main.querySelectorAll("[data-rv]").forEach(b => b.onclick = () => { reqView = b.dataset.rv; drawRequests(); });
+      <div class="row" style="margin-top:12px">${acts(r)}<select aria-label="Topic">${topics.map(x => `<option value="${esc(x.k)}"${x.k === r.topic ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></details>`;
+}
+function bindReqs(list, done){
   main.querySelectorAll(".req").forEach(d => {
-    const r = REQ.requests.find(x => x.id === d.dataset.id);
+    const r = list.find(x => x.id === d.dataset.id);
     const save = async (el, ch, msg) => { el.disabled = true;
-      try { const j = await api("/admin/action", "POST", {action: "request", request: r.id, ...ch}); Object.assign(r, ch, ch.status ? {decided: j.decided} : {}); toast(msg); if (view === "requests") drawRequests(); }
+      try { const j = await api("/admin/action", "POST", {action: "request", request: r.id, ...ch}); Object.assign(r, ch, ch.status ? {decided: j.decided} : {}); toast(msg); done(); }
       catch (e) { el.disabled = false; toast("Failed: " + e.message); } };
     d.querySelectorAll("[data-st]").forEach(b => b.onclick = () => save(b, {status: b.dataset.st}, b.dataset.st === "accepted" && !r.seen ? "Accepted. They see a thank-you on the site" : "Saved"));
     d.querySelector("select").onchange = e => save(e.target, {topic: e.target.value}, "Topic changed");
   });
+}
+async function showRequests(){ REQ = await api("/admin/requests"); drawRequests(); }
+function drawRequests(){
+  const n = s => REQ.requests.filter(r => r.status === s).length, L = REQ.requests.filter(r => r.status === reqView); REQN = n("new"); nav();
+  main.innerHTML = `<p><nav class="scanview">${REQST.map(([k, l]) => `<button data-rv="${k}" class="${reqView === k ? "on" : ""}">${l} (${n(k)})</button>`).join("")}</nav></p>`
+    + (REQ.topics.map(t => [t, L.filter(r => r.topic === t.k)]).filter(x => x[1].length).map(([t, R]) => `<div class="card"><h3>${esc(t.name)} (${R.length})</h3>${R.map(r => reqItem(r, REQ.topics)).join("")}</div>`).join("")
+    || `<div class="card"><p class="muted" style="margin:0">Nothing here.</p></div>`)
+    + `<p class="muted small">The topic is guessed from the words in the text; change it with the list if it is wrong. Only suggestions sent since this page exists are here.</p>`;
+  main.querySelectorAll("[data-rv]").forEach(b => b.onclick = () => { reqView = b.dataset.rv; drawRequests(); });
+  bindReqs(REQ.requests, () => { if (view === "requests") drawRequests(); });
 }
 /* ---- everything that runs by itself, with an on/off switch (list: SWITCHES in the login Worker) ---- */
 async function showActions(){

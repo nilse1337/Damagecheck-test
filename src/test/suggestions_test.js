@@ -17,6 +17,11 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.deepEqual([anon, mine, other].map(i => by(i).user), [null, "22222", null]);
   assert.equal((await call("/admin/users", null, A)).requests, 3);
   assert.equal((await call("/admin/requests", null, B)).error, "not allowed");
+  // the account's profile has its own suggestions and admin log; the list has its last stat window scan (item reports don't count)
+  for (const [id, kind, t] of [["r1", "stats", 50], ["r2", "stats", 90], ["r3", "item", 99]]) await db.prepare("INSERT INTO reports (id, user, kind, t) VALUES (?, '22222', ?, ?)").bind(id, kind, t).run();
+  assert.deepEqual((await call("/admin/users", null, A)).users.map(u => [u.id, u.scan]).sort(), [["11111", null], ["22222", 90]]);
+  await call("/admin/action", {action: "unban", id: "22222"}, A);
+  const prof = await call("/admin/user?id=22222", null, A); assert.deepEqual(prof.requests.map(r => r.id), [mine]); assert.deepEqual(prof.audit.map(x => [x.action, x.by]), [["unban", "T"]]);
   assert.deepEqual(await open([anon, mine], B), []);                                  // not judged yet
   for (const id of [anon, mine]) assert((await judge(id, {status: "accepted"})).ok);
   assert((await judge(other, {status: "declined"})).ok);
