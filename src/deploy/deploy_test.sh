@@ -14,7 +14,7 @@ banner='''<div id="testBar" style="position:fixed;top:0;left:0;right:0;z-index:2
 s=s.replace('<body','<body',1); i=s.index('>',s.index('<body'))+1; s=s[:i]+banner+s[i:]
 open(sys.argv[2],'w',encoding='utf-8').write(s)
 PY
-mkdir -p $T/ocr && cp -ru /home/claude/mob-filer/ocr/. $T/ocr/ && cp /home/claude/mob-filer/og.png /home/claude/mob-filer/maker.png /home/claude/mob-filer/forest.webp /home/claude/mob-filer/kerning.webp /home/claude/mob-filer/kclouds.webp $T/
+cp /home/claude/acc-sim/scan.js $T/ && mkdir -p $T/ocr && cp -ru /home/claude/mob-filer/ocr/. $T/ocr/ && cp /home/claude/mob-filer/og.png /home/claude/mob-filer/maker.png /home/claude/mob-filer/forest.webp /home/claude/mob-filer/kerning.webp /home/claude/mob-filer/kclouds.webp $T/
 cd $T && git add -A && git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -q -m "$MSG
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
