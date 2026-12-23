@@ -945,7 +945,7 @@ function renderLive(){
 }
 /* update only the stats or only the gear, with the same import window */
 function openUpdate(what){
-  IMPW.only = what; IMPW.lvl = false; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false; LIVE.tipDone = [];
+  IMPW.only = what; IMPW.lvl = false; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false; IMPW.man = IMPW.cr = null; LIVE.tipDone = [];
   if (what === "gear"){ IMPW.live = true; IMPW.step = "gear"; if (LIVE.stream){ impNextGear(); } }
   else { IMPW.step = "stat"; IMPW.noob = null; IMPW.gearStash = null; if (LIVE.stream){ liveStart("stat"); } else IMPW.live = false; }
   $("impModal").classList.add("open"); try { renderLive(); } catch(e){}
@@ -972,7 +972,7 @@ function impNextGear(){
   // a full import starts the equipment from empty: only items hovered now count (old or another character's gear
   // stays out of the window and the totals). Skipping the step puts the old gear back.
   // Back to this step later ("Change" on Equipment, after Continue): the items read in this import stay, to fix or add to
-  if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; LIVE.tipDone = []; }
+  if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; LIVE.tipDone = []; if (IMPW.cr) crGearFill(); }
   IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive(); }
 /* phones: no screen sharing; pick a picture of the game window or type everything in. "Take a photo" and "Live scan" are off for now
    (Niels, 23 Dec): to bring them back, give the buttons data-mphelp="${kind}" and data-gearcam="1" / data-statcam="stat" or "cinfo" again instead of disabled */
@@ -985,17 +985,64 @@ function phoneShot(kind, next){
     ${kind === "cinfo" ? "" : `<button type="button" class="btn go" data-impman="${kind}">✏️ ${kind === "gear" ? "Input equipment manually" : "Input all settings manually"}</button>`}
     ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the picture.</small>' : ''}</div>`;
 }
-/* "Input manually" on phones. Stats: the check form, empty. Equipment: finish the import and open the fill-in form on Gear & Upgrades */
+/* "Input manually" on phones. Stats: first your name (IMPW.man "ask"), ClassicRank fills in what it knows (IMPW.cr), then the check form
+   for the rest, typed or read from a screenshot ("fill"). Equipment: finish the import and open the fill-in form on Gear & Upgrades */
+const crJob = l => { const n = x => x.replace(/ \((3rd|1st job)\)$/, ""), a = {Archer:"bowman", Swordsman:"warrior"}; return a[l] || Object.keys(JOBS).find(k => n(JOBS[k].label) === l); };
+async function crChar(name){   // {name, level, job, fame, gear:{slot: item name}} · null = not on ClassicRank · undefined = couldn't ask
+  const w = cozyWorld(), get = async u => { const r = await fetch(u, {referrerPolicy:"origin", signal:AbortSignal.timeout(8000)}); if (r.status === 404 && u.startsWith(CR_API)) return {data:null}; if (!r.ok) throw new Error(r.status); return r.json(); };
+  let d; try { d = (await get(`${CR_HIST.replace("/levels", "/char")}?world=${w}&name=${name}`)).char; }   // our Worker: with the equipment
+  catch(e){ try { d = (await get(`${CR_API}${name}?world=${w}&fields=name,level,job,fame`)).data; } catch(x){ return undefined; } }
+  return d && {name:d.name, level:d.level, job:crJob(d.job), fame:d.fame, gear:d.gear || {}};
+}
+/* the items ClassicRank saw you wear, with their normal stats (it doesn't know your scrolls); an item you had here already keeps its own */
+function crGearFill(){
+  const old = IMPW.gearStash || {};
+  for (const [k, n] of Object.entries(IMPW.cr.gear)){ const it = ITEMS.find(x => x.name === n); if (!it || SUB_TO_SLOT(it.sub) !== k) continue;
+    S.gear[k] = old[k] && old[k].name === n ? old[k] : {name:n, sub:it.sub, st:Object.fromEntries(GSTATS.filter(([q]) => it.st[q]).map(([q]) => [q, it.st[q]])), ex:exStats(it.st), slots:it.slots}; }
+  if (Object.keys(S.gear).length){ S.gearAt = Date.now(); S.gearLv = S.level; }
+}
+function manCard(){
+  const c = IMPW.cr, w = cozyWorld();
+  if (IMPW.man === "ask") return `<div class="mphoto"><b>✏️ What's your character's name?</b><small>We get what we can from <a href="https://classicrank.com" target="_blank" rel="noopener" style="color:inherit;font-weight:700">ClassicRank</a>: your level, job and equipment.</small>
+    <input class="txt" id="manName" value="${esc(IMPW.manName || "")}" placeholder="Character name" aria-label="Character name" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="mpbtns">${["windia", "zenith"].map(x => `<button type="button" class="btn ${x === w ? "primary" : ""}" data-cozyw="${x}" aria-pressed="${x === w}">${x === "windia" ? "Windia" : "Zenith"}</button>`).join("")}</div>
+    ${IMPW.manMsg ? `<small class="near" role="status">${esc(IMPW.manMsg)}</small>` : ""}
+    <button type="button" class="btn go" data-man="find" ${IMPW.manBusy ? "disabled" : ""}>${IMPW.manBusy ? "Looking you up…" : "Find my character ▸"}</button>
+    <div class="mpbtns"><button type="button" class="btn" data-man="back">◂ Back</button><button type="button" class="btn" data-man="skip">Fill in everything</button></div></div>`;
+  const n = c ? Object.keys(c.gear).length : 0;
+  return `<div class="mphoto">${c ? `<div class="crfound"><img src="https://classicrank.com/api/avatar/${w}/${encodeURIComponent(c.name)}" alt="" onerror="this.remove()"><div><b>${esc(c.name)}</b><small>Found on <a href="https://classicrank.com" target="_blank" rel="noopener" style="color:inherit;font-weight:700">classicrank.com</a></small><br><small>Lv ${c.level}${c.job ? ` · ${esc(JOBS[c.job].label)}` : ""}${n ? ` · ${n} item${n > 1 ? "s" : ""}` : ""}</small></div></div>` : ""}
+    <b>${c ? "Now the rest" : "Your stats"}</b><small>Fill in the empty fields below, or add a screenshot of your CHARACTER STAT window (with DETAIL open).</small>
+    <label class="btn go">🖼 Add stat window screenshot<input type="file" accept="image/*" hidden data-mphoto="stat"></label>
+    <button type="button" class="btn" data-man="ask">◂ Other character</button></div>`;
+}
+function manFill(){   // the check form with what ClassicRank knows; the rest is empty
+  const c = IMPW.cr, cv = document.createElement("canvas"); cv.width = cv.height = 1; IMPW.man = "fill";
+  window.__scanDebug = null; window.__statPics = null;   // nothing was scanned: no scan picture to send along
+  statShow({values:c ? {level:c.level} : {}, name:c ? c.name : IMPW.manName}, cv);
+  $("impResult").classList.add("manual");
+  $("impStatus").innerHTML = "Copy the numbers from your <b>CHARACTER STAT</b> window. Your job, level, STR, DEX, INT and LUK are required.";
+  document.querySelectorAll("#impGrid .ok").forEach((e, i) => { if (c) e.innerHTML = i ? "✓ from classicrank.com" : `✓ found on <a href="https://classicrank.com" target="_blank" rel="noopener" style="color:inherit">classicrank.com</a>`; else e.remove(); });
+  document.querySelectorAll("#impGrid .miss").forEach(e => e.classList.remove("miss"));
+  renderLive();
+}
+document.addEventListener("input", ev => { if (ev.target.id === "manName") IMPW.manName = ev.target.value.trim(); });
+document.addEventListener("keydown", ev => { if (ev.target.id === "manName" && ev.key === "Enter") document.querySelector('[data-man="find"]').click(); });
+document.addEventListener("click", async ev => {
+  if (IMPW.man === "ask" && ev.target.closest("#impLive [data-cozyw]")){ IMPW.manMsg = ""; setTimeout(renderLive, 0); return; }
+  const b = ev.target.closest("[data-man]"); if (!b) return; const a = b.dataset.man;
+  if (a === "back" || a === "ask"){ IMPW.man = a === "ask" ? "ask" : null; IMPW.cr = null; IMPW.manMsg = ""; $("impResult").style.display = "none"; renderLive(); return; }
+  if (a === "skip"){ IMPW.cr = null; manFill(); return; }
+  const name = IMPW.manName || ""; if (!/^[A-Za-z0-9]{3,12}$/.test(name)){ IMPW.manMsg = "Type your name as it is in the game (3 to 12 letters or numbers)."; renderLive(); return; }
+  IMPW.manBusy = true; IMPW.manMsg = ""; renderLive();
+  const c = await crChar(name); IMPW.manBusy = false;
+  if (IMPW.man !== "ask" || IMPW.manName !== name){ renderLive(); return; }   // went on without it, or another name by now
+  if (c){ IMPW.cr = c; manFill(); return; }
+  IMPW.manMsg = c === null ? `${name} isn't on ClassicRank in this world. Check the name and world, or fill in everything yourself.` : "Couldn't reach ClassicRank right now. Try again, or fill in everything yourself.";
+  renderLive();
+});
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-impman]"); if (!b) return;
-  if (b.dataset.impman === "stat"){
-    window.__scanDebug = null;   // nothing was scanned: no scan picture to send along
-    const c = document.createElement("canvas"); c.width = c.height = 1; statShow({values:{}}, c);
-    $("impResult").classList.add("manual");
-    $("impStatus").innerHTML = "Copy the numbers from your <b>CHARACTER STAT</b> window (with DETAIL open). Your job, level, STR, DEX, INT and LUK are required.";
-    document.querySelectorAll("#impGrid .miss").forEach(e => e.classList.remove("miss"));
-    if (!IMPW.only) $("impName").value = "";   // a new character, not the one you had
-    $("impResult").scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  if (b.dataset.impman === "stat"){ IMPW.man = "ask"; IMPW.cr = null; IMPW.manMsg = ""; IMPW.manName = IMPW.only ? S.charName || "" : ""; $("impResult").style.display = "none"; renderLive(); $("manName").focus(); return; }
   if (IMPW.only === "gear") $("impModal").classList.remove("open");
   else {
     if (IMPW.gearStash && !Object.keys(S.gear || {}).length && stashFits()) S.gear = IMPW.gearStash;
@@ -2194,6 +2241,7 @@ function renderImp(){
         + (phoneScanOn() ? `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value — and please be patient if you decide to use this.</small><button class="btn" data-remotescan="1">Try it</button></div>` : "")
         + `<div class="scopt paste" data-qopen="1"><span class="scbig">🖼</span><b>Paste Screenshots</b><small>Paste your stat window, character info and item tooltips with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</small><button class="btn" data-qopen="1">Open</button></div>`;
     }
+    else if (phone && IMPW.man) set("impLive", manCard());
     else im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`;
     ["impIntro","drop"].forEach(i => show(i, !phone && !(shotFull && !IMPW.only))); show("impApply", !shotFull); show("impNext", shotFull);
     ["impSumStat","impSumGear","impGear","impBuild","impSumBuild","impDone"].forEach(i => set(i, ""));
@@ -2286,7 +2334,7 @@ function renderImp(){
     const head = !got.length && !seen.length && shotFull ? ''   // nothing read yet: the scan block above already says what to do next
       : !got.length
       ? `<div class="impcheck" style="border-color:var(--accent)"><span class="livedot"></span><div><b>${seen.length ? `Found your equipment window — ${seen.length} item${seen.length > 1 ? 's' : ''} recognised` : 'Waiting for your items…'}</b><div class="note">${shotFull ? 'Add a photo or screenshot of each item tooltip (hover the item in game first). Each item shows up here.' : seen.length ? 'Now hover each item in MapleStory so its exact stats (scrolls included) are read.' : 'Hover each item in your EQUIPMENT inventory in MapleStory.'}</div></div></div>`
-      : `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>${got.length} item${got.length > 1 ? 's' : ''} read — please check</b><div class="note">${shotFull ? 'Add more items, or the same item again to fix it.' : 'Hover more items to add them. Click an item on the left to change it.'}${LIVE.msg ? '<br>' + esc(LIVE.msg) : ''}</div></div></div>`;
+      : `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>${got.length} item${got.length > 1 ? 's' : ''} ${IMPW.cr ? 'from ClassicRank' : 'read'} — please check</b><div class="note">${IMPW.cr ? 'These are the normal stats of your items: ClassicRank doesn\'t know your scrolls. Tap <b>✎ Edit</b> to put in your own numbers, or add a screenshot of the item.' : shotFull ? 'Add more items, or the same item again to fix it.' : 'Hover more items to add them. Click an item on the left to change it.'}${LIVE.msg ? '<br>' + esc(LIVE.msg) : ''}</div></div></div>`;
     set("impGear", `<div class="impgearwrap ${shotFull && !got.length ? 'noeq' : ''}">${shotFull && !got.length ? '' : `<div class="impeq ${seen.length ? 'lit' : ''} ${got.length ? 'pick' : ''}">${(() => {
         // items recognised in the game's EQUIPMENT window light up here with their own pictures; before that: example starter gear
         const sg = {}; seen.forEach(([k, v]) => { const it = ITEMS.find(i => i.name === v.name); sg[k] = {name:v.name, sub:it ? it.sub : 0, st:{}, pic:v.pic}; });
@@ -2337,7 +2385,7 @@ document.addEventListener("click", ev => {
     if (IMPW.edit){ const f = document.querySelector("#impGear .impform"); if (f) f.scrollIntoView({block:"nearest", behavior:"smooth"}); } return; }
   const ie = ev.target.closest("[data-impedit]");
   if (ie){ const k = ie.dataset.impedit; IMPW.edit = IMPW.edit === k ? null : k; S.gearSel = k; S.gearEdit = IMPW.edit; renderLive(); return; }
-  if (IMPW.live && ev.target.closest("#impGear [data-gsave], #impGear [data-gcancel]")){ setTimeout(() => { IMPW.edit = null; renderLive(); }, 0); }
+  if (ev.target.closest("#impGear [data-gsave], #impGear [data-gcancel]")){ setTimeout(() => { IMPW.edit = null; renderLive(); }, 0); }
   const ib = ev.target.closest("[data-impbuild]");
   if (ib){ const [gk, k] = ib.dataset.impbuild.split(":"); setBuild(gk, k); renderAll(); renderLive(); return; }
   if (go){ let st = go.dataset.impgo; if (st === "build" && !buildGroup()) st = "done"; IMPW.step = st;

@@ -29,6 +29,7 @@ export default {
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
       if (url.pathname === "/online") return await online(origin, env, out);
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
+      if (url.pathname === "/char") return await charNow(origin, url, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
       if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
       const user = await sessionUser(req, env);
@@ -178,6 +179,17 @@ async function levels(origin, url, env, out){
   if (!R.length && !(old && old.id)) R = await crFindRows(env, world, d.name, Math.floor(Date.parse(d.first_seen) / 1000));
   const L = R.map(o => [Date.parse(o.reached_at), +o.level]).filter(x => x[0] > 0 && x[1] >= 1 && x[1] <= 200).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(-220);
   await keepIt(R.length ? R[0].id : null, L); return out({ok: true, levels: L});
+}
+
+/* /char?world=windia&name=…: a character as ClassicRank has it now, with the names of its items (only given with the key) */
+async function charNow(origin, url, env, out){
+  if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
+  const world = url.searchParams.get("world"), name = url.searchParams.get("name") || "";
+  if (!["windia", "zenith"].includes(world) || !/^[A-Za-z0-9]{3,12}$/.test(name)) return out({ok: false, error: "bad name"}, 400);
+  if (!env.CLASSICRANK_KEY) return out({ok: false, error: "not set up"}, 503);
+  if (!await crRoom(env, 1)) return out({ok: false, error: "busy"}, 429);
+  const c = await crGet(env, `/characters/${name}?world=${world}&fields=all`), d = c && JSON.parse(c).data;
+  return out({ok: true, char: d ? {name: d.name, level: d.level, job: d.job, fame: d.fame, gear: Object.fromEntries(Object.entries(d.gear || {}).filter(([, g]) => g && g.name).map(([k, g]) => [k, g.name]))} : null});
 }
 
 async function ensure(env){
