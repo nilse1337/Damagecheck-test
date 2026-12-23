@@ -2356,7 +2356,7 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 #impLive.implive:has(.remopt){flex-wrap:wrap}.remopt{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}.remopt .sctxt{flex:1;min-width:0}
 .remwait{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line2);font-weight:700}
 .rembanner{position:fixed;left:10px;right:10px;top:10px;z-index:2147482000;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0b3b2a;color:#d1fae5;border:1px solid #10b981;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px}.rembanner span{flex:1}.rembanner button{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer}
-.gcam ~ .rembanner,body:has(.gcam) .rembanner{display:none}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}.scam.dbgm .gcframe{bottom:104px}
+.gcam ~ .rembanner,body:has(.gcam) .rembanner{display:none}.eqcell.flyhide>*{opacity:0}.eqcell.land{animation:eqland .5s ease-out}@keyframes eqland{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9);transform:scale(1.18)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0);transform:scale(1)}}.gcth .gcwarn{display:block;font-style:normal;color:#fcd34d;font-size:10px;margin-top:2px}.impunsure{margin:6px 0 2px;padding:7px 10px;border-radius:9px;background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.45);font-size:12.5px;line-height:1.4}.gctop .gcstate{flex:1}.gcshut:active{background:#fff}.scam.dbgm .gcframe{bottom:104px;border-color:transparent!important;box-shadow:none!important}.scam.dbgm .gcframe.snap{box-shadow:0 0 0 9999px rgba(255,255,255,.35)!important}.scam.dbgm .gcnum,.scam.dbgm .gcframe svg,.scam.dbgm .gcdbg{display:none}
 /* footer: wider than the page, so the list's edges vanish behind it, with a soft fade outside them */
 @media (max-width:380px){.sitefoot .sf-links > *{font-size:11px;padding:6px 2px}}
 .sitefoot .sf-links > [data-theme-tog]{border:1px solid color-mix(in srgb,currentColor 55%,transparent);border-radius:8px;padding:3px 8px;text-decoration:none}
@@ -5417,12 +5417,17 @@ document.addEventListener("click", e => {
   D.autoSent = true;
   // only the stat window picture(s): not the whole shared screen a PC scan also keeps for 🐞
   const A = Object.assign({}, D, {photos:D.photos.filter(p => !(p.values && typeof p.values === "object" && !Object.keys(p.values).length))});
-  if (!A.photos.length) return;
-  // debug photos (test site, 🐞 Debug: stat window photos): up to 16, sent 4 per report (the relay takes 8 MB / 8 photos)
-  if (D.debugMode){ const parts = []; for (let i = 0; i < A.photos.length; i += 4) parts.push(Object.assign({}, A, {photos:A.photos.slice(i, i + 4)}));
-    (async () => { for (const [i, P] of parts.entries()){ const d = scanDebugData(P); d.debugMode = true; d.part = `${i + 1}/${parts.length}`;
-        try { await scanDebugSend(P, d, true); } catch(x){ console.warn("debug upload:", x && x.message); try { toast("⚠ Debug photos " + d.part + " not sent: " + (x && x.message || "error")); } catch(y){} return; } }
-      try { toast(`🐞 ${A.photos.length} debug photos sent`); } catch(y){} })();
+  if (!A.photos.length && !D.debugMode) return;
+  // debug photos (test site, 🐞 Debug: stat window photos): every photo (25 to 50, also the ones nothing was read from), 4 per report
+  // (the relay takes 8 MB / 8 photos). The form is read now, before it closes; the photos wait as JPEGs and become pictures one report at a time
+  if (D.debugMode){ const all = D.photos, base = scanDebugData(Object.assign({}, D, {photos:[]})), parts = [];
+    for (let i = 0; i < all.length; i += 4) parts.push(all.slice(i, i + 4));
+    const pic = async p => { if (p.pic) return p.pic; const bm = await createImageBitmap(p.blob), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; c.getContext("2d").drawImage(bm, 0, 0); try { bm.close(); } catch(e){} return c; };
+    (async () => { for (const [i, ph] of parts.entries()){ const part = `${i + 1}/${parts.length}`;
+        try { const P = Object.assign({}, D, {photos:await Promise.all(ph.map(async p => Object.assign({}, p, {pic:await pic(p)})))});
+          const d = Object.assign({}, base, {photos:scanDebugData(P).photos, debugMode:true, part}); await scanDebugSend(P, d, true); }
+        catch(x){ console.warn("debug upload:", x && x.message); try { toast("⚠ Debug photos " + part + " not sent: " + (x && x.message || "error")); } catch(y){} return; } }
+      try { toast(`🐞 ${all.length} debug photos sent`); } catch(y){} })();
     return; }
   try { scanDebugSend(A, scanDebugData(A), true).then(() => { if (window.dcScanBump) window.dcScanBump(); }).catch(x => { D.autoSent = false; console.warn("scan upload:", x && x.message); }); } catch(x){ D.autoSent = false; }
 }, true);   // before the click handlers that close the form
