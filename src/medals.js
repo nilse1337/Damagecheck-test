@@ -21,8 +21,7 @@ const MEDALS = [
   {k:"diary", n:"Bookkeeper", d:n => `Save a change to your character on ${n} days`, at:[2, 5, 15, 40], ev:1, c:"#92400e", i:"xxxxxx|......|xxxx..|......|xxxxxx|xxxx.."},
   {k:"shop", n:"Smart shopper", d:n => `Look at your best possible upgrades on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#c026d3", i:"..xx..|.x..x.|xxxxxx|xxxxxx|xxxxxx|xxxxxx"},
   {k:"tour", n:"Tour guide", d:() => "Finish the site tour (start it from Help)", at:[1], ev:1, c:"#2563eb", i:"xxxxx.|xxxxxx|xxxxx.|x.....|x.....|x....."},
-  {k:"frame", n:"Show-off", d:n => `Earn ${n} different medals`, at:[3, 7, 12, 16], val:() => MEDALS.filter(m => m.k !== "frame" && medalRank(m.k)).length, c:"#9333ea", i:"xxxxxx|x....x|x....x|x....x|x....x|xxxxxx",
-    x:"Every rank unlocks a border for your character, see Borders below."},
+  {k:"frame", n:"Show-off", d:n => `Earn ${n} different medals`, at:[3, 7, 12, 16], val:() => MEDALS.filter(m => m.k !== "frame" && medalRank(m.k)).length, c:"#9333ea", i:"xxxxxx|x....x|x....x|x....x|x....x|xxxxxx"},
   // other tools, below the line. ClassicRank's API tells about a character; 86Hub and Maple Classic Tracker have nothing public about a player, so those two count opening them from here
   {k:"rank", ext:1, n:"On the charts", d:() => "Have your character on ClassicRank", at:[1], ev:1, c:"#dc2626", i:"..xx..|..xx..|xxxx..|xxxxxx|xxxxxx|xxxxxx",
     x:`Not on it yet? Register at <a href="https://classicrank.com/update" target="_blank" rel="noopener">classicrank.com</a> with Discord and a screenshot of your Character Info.`},
@@ -104,12 +103,15 @@ const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k 
 /* ---- the five places next to the character (computer) and the button to the medals window (everywhere) ---- */
 const medalWon = () => MEDALS.filter(m => medalRank(m.k)).map(m => m.k).sort((a, b) => Math.max(...MED.got[b]) - Math.max(...MED.got[a]));
 const medalRow = () => { const L = (MED.row || medalWon()).slice(0, 5).map(k => medalRank(k) ? k : null); while (L.length < 5) L.push(null); return L; };
-// the border around the character block: MED.frame, saved and synced like the row
+// the border around the character block: MED.frame, saved and synced like the row. Every 7 achievements (each rank of each medal is one) you choose
+// one to unlock; the choices are kept in MED.ev.border. Admins have them all
+const FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameHas = k => !!MED.admin || (MED.ev.border || []).includes(k);
+const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - (MED.ev.border || []).length));
 function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 function frameDraw(){
-  const f = frameOf(MED.frame), step = f ? frameStep(f) : 0, bar = $("charbar"), v = step ? f.k + step : ""; if ((bar.dataset.frame || "") === v) return;
+  const v = frameOf(MED.frame) && frameHas(MED.frame) ? MED.frame : "", bar = $("charbar"); if ((bar.dataset.frame || "") === v) return;
   bar.dataset.frame = v; const old = bar.querySelector(":scope > .cbframe"); if (old) old.remove();
-  if (step) bar.insertAdjacentHTML("beforeend", frameHtml(f.k, step)); bar.classList.toggle("framed", !!step); frameFit();
+  if (v) bar.insertAdjacentHTML("beforeend", frameHtml(v)); bar.classList.toggle("framed", !!v); frameFit();
 }
 // room for the crest: it may stand in the empty middle of the heading above, never on its text
 function frameFit(){
@@ -119,9 +121,19 @@ function frameFit(){
   if (more > 0) bar.style.marginTop = (parseFloat(getComputedStyle(bar).marginTop) || 0) + more + "px";
 }
 new ResizeObserver(frameFit).observe($("charbar"));   // also when the block first shows
+let frameAsk = null;   // unlocking takes two clicks: a choice can't be taken back
 function frameCards(){
-  return `<h4 class="mext">Borders around your character</h4><div class="fgrid">${FRAMES.map(f => { const s = frameStep(f), m = medalOf(f.need[0]), on = s && MED.frame === f.k, all = f.steps ? f.steps.length : 3, now = f.steps && f.steps[(s || all) - 1].n;
-    return `<button type="button" class="fcard${s ? "" : " no"}${on ? " on" : ""}" ${s ? `data-frame="${f.k}" aria-pressed="${!!on}"` : "disabled"}><span class="fbox">${frameHtml(f.k, s || all)}</span><b>${f.n}</b>${s && now ? `<small>${now}, ${s} of ${all}</small>` : ""}<small class="fst">${on ? "Selected" : s ? "Click to wear" : f.steps ? "Unlock: open the details of a monster" : `Unlock: ${m.n}, ${MEDAL_RANKS[(f.need[1] || 1) - 1]}`}</small>${s && s < all ? `<small>${f.steps ? `Next: ${f.steps[s].n}` : "Grows"} with ${m.n}, ${MEDAL_RANKS[f.steps ? s - 1 : s]}</small>` : ""}</button>`; }).join("")}</div>`;
+  const left = framePicks(), n = medalTotal() % FRAME_PER;
+  return `<h4 class="mext" id="frameTitle">Borders around your character</h4>${MED.admin ? `<p class="note">You're an admin: every border is unlocked.</p>` : `<p class="note">Every ${FRAME_PER} achievements you choose one border to unlock. Each rank of a medal is one achievement.</p>
+    ${left ? `<p><b>You can unlock ${left} ${left > 1 ? "borders" : "border"}. Choose below.</b></p>` : `<div class="mbar" role="progressbar" aria-valuenow="${n}" aria-valuemax="${FRAME_PER}" aria-label="Next border"><i style="transform:scaleX(${n / FRAME_PER})"></i></div><small class="mnum">${n} / ${FRAME_PER} for your next border</small>`}`}
+    <div class="fgrid">${FRAMES.map(f => { const has = frameHas(f.k), on = has && MED.frame === f.k, ask = !has && left && frameAsk === f.k;
+    return `<button type="button" class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}" ${has || left ? `data-frame="${f.k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox">${frameHtml(f.k)}</span><b>${f.n}</b><small>${on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : "Locked"}</small></button>`; }).join("")}</div>`;
+}
+function frameClick(k){
+  if (frameHas(k)) return frameSet(k);
+  if (!framePicks()) return;
+  if (frameAsk !== k){ frameAsk = k; medalWindow(); $("medalBody").querySelector(`[data-frame="${k}"]`).focus({preventScroll:true}); return; }
+  frameAsk = null; medalAdd("border", k); MED.frame = null; frameSet(k); toast(`${frameOf(k).n} unlocked!`);
 }
 function medalSetRow(L){ MED.row = L; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 function medalPlace(k, at){ const L = medalRow().map(x => x === k ? null : x); L[at] = k; medalSetRow(L); }
@@ -132,7 +144,7 @@ function medalDraw(){
   const box = $("cbMedals"); if (!box) return;
   const h = medalRow().map((k, i) => { const m = medalOf(k), r = medalRank(k), t = m ? `${medalName(m, r)} medal: ${m.n}. Drag to move, right-click to take it off` : "Open ribbon: click to pick a medal";
       return `<button type="button" class="mslot" data-mslot="${i}" draggable="${!!m}" title="${t}" aria-label="${t}">${m ? medalPic(k) : medalSvg(4)}</button>`; }).join("")
-    + `<button type="button" class="btn small mall" data-medals>Medals ${medalWon().length}/${MEDALS.length}</button>`;
+    + `<button type="button" class="btn small mall" data-medals>Medals ${medalWon().length}/${MEDALS.length}${framePicks() ? " 🎁" : ""}</button>`;
   if (box.dataset.v !== h){ const f = document.activeElement && document.activeElement.dataset.mslot; box.dataset.v = h; box.innerHTML = h; if (f) box.children[f].focus(); }
   if ($("medalModal").classList.contains("open")) medalWindow();
 }
@@ -151,7 +163,7 @@ function medalDraw(){
 
 /* ---- the window: every medal with its rank and the next goal, and the link to invite players ---- */
 let medalAt = null;   // the place you clicked: a medal you pick goes there
-function medalOpen(at){ medalAt = Number.isInteger(at) ? at : null; $("medalModal").classList.add("open"); medalWindow(); }
+function medalOpen(at){ frameAsk = null; medalAt = Number.isInteger(at) ? at : null; $("medalModal").classList.add("open"); medalWindow(); }
 const medalLink = () => MED.code ? location.origin + location.pathname + "?invite=" + MED.code : "";   // your own; the Worker makes the code
 // the same link next to the character: one click copies it. Not logged in = the window, which says how to get one
 function inviteDraw(){
@@ -169,7 +181,9 @@ function medalWindow(){
   const row = medalRow(), inn = window.__dcIn && __dcIn();
   $("medalInv").innerHTML = inn ? `<b>Invite link</b><input readonly value="${esc(medalLink())}" placeholder="Getting your link…" aria-label="Your invite link"><button type="button" class="btn small primary" data-mshare ${MED.code ? "" : "disabled"}>${navigator.share && matchMedia("(hover:none)").matches ? "Share" : "Copy"}</button>`
     : `<button type="button" class="btn small primary" data-dcgo>Log in with Discord for your invite link</button>`;
+  const picks = framePicks();
   $("medalBody").innerHTML = `
+    ${picks ? `<p>🎁 <b>You can unlock ${picks > 1 ? picks + " borders" : "a border"} for your character.</b> <button type="button" class="btn small primary" data-fgo>Choose</button></p>` : ""}
     ${medalAt !== null ? `<p class="note mpick">Pick the medal for place ${medalAt + 1} next to your character.</p>` : ""}
     ${[0, 1].map(x => `${x ? `${frameCards()}<h4 class="mext">Other tools</h4>` : ""}<div class="mgrid">${MEDALS.filter(m => !m.ext === !x).map(m => { const r = medalRank(m.k), v = medalVal(m), next = m.at[r], on = row.includes(m.k);
       return `<div class="mcard${r ? "" : " no"}">${medalPic(m.k)}<div><b>${m.n}</b>${r ? `<span class="mrk r${medalTier(m, r)}">${medalName(m, r)}</span>` : ""}<small>${next ? m.d(next) + (m.at.length > 1 ? ` for ${MEDAL_RANKS[r]}` : "") : m.at.length > 1 ? "Highest rank reached" : m.d(m.at[0])}</small>${m.x ? `<small>${m.x}</small>` : ""}
@@ -184,7 +198,8 @@ $("medalModal").addEventListener("click", async ev => {
     if (i >= 0){ L[i] = null; medalSetRow(L); }
     else if (medalAt !== null){ medalPlace(k, medalAt); $("medalModal").classList.remove("open"); } else medalPlace(k, L.includes(null) ? L.indexOf(null) : 4);
     return; }
-  const fr = ev.target.closest("[data-frame]"); if (fr && fr.closest("#medalBody")){ frameSet(fr.dataset.frame); return; }
+  const fr = ev.target.closest("[data-frame]"); if (fr && fr.closest("#medalBody")){ frameClick(fr.dataset.frame); return; }
+  if (ev.target.closest("[data-fgo]")){ $("frameTitle").scrollIntoView({block:"start"}); return; }
   if (ev.target.closest("[data-mauto]")){ medalSetRow(null); return; }
   if (ev.target.closest("[data-mshare]")) medalShare($("medalInv"), navigator.share && matchMedia("(hover:none)").matches);
 });
@@ -198,7 +213,7 @@ function medalPop(){
   if (!medalQ.length || medalUp || document.hidden || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov" + (phone ? ",.updtoast" : ""))) return;
   const L = medalQ.length > 2 ? medalQ.splice(0) : [medalQ.shift()], k = L[L.length - 1], r = medalRank(k), m = medalOf(k), many = L.length > 1;
   const d = medalUp = document.createElement("button"); d.type = "button"; d.className = "medpop"; d.setAttribute("role", "status");
-  d.innerHTML = `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}${L.some(x => FRAMES.some(f => f.need[0] === x && (f.need[1] ? f.need[1] === medalRank(x) : f.steps || medalRank(x) < 4))) ? ". New border unlocked!" : ""}</small>`}</span>`;
+  d.innerHTML = `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}${framePicks() ? ". You can choose a new border!" : ""}</small>`}</span>`;
   const hd = document.querySelector("body > header"); d.style.top = Math.max(0, hd ? hd.getBoundingClientRect().bottom : 0) + (phone ? 6 : 14) + "px";
   document.body.appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
   const off = () => { d.classList.remove("on"); setTimeout(() => { d.remove(); medalUp = null; }, 350); }, t = setTimeout(off, phone ? 3500 : 7000);
