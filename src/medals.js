@@ -122,12 +122,17 @@ function frameFit(){
 }
 new ResizeObserver(frameFit).observe($("charbar"));   // also when the block first shows
 let frameAsk = null;   // unlocking takes two clicks: a choice can't be taken back
+const frameRedo = {};  // admins: borders asked to be redrawn, k: "…" (sending) / "✓" / "!" (failed)
+const frameAt = {};    // the border each theme shows; starts at the one you wear, else the last one you have
 function frameCards(){
   const left = framePicks(), n = medalTotal() % FRAME_PER;
-  return `<h4 class="mext" id="frameTitle">Borders around your character</h4>${MED.admin ? `<p class="note">You're an admin: every border is unlocked.</p>` : `<p class="note">Every ${FRAME_PER} achievements you choose one border to unlock. Each rank of a medal is one achievement.</p>
+  return `<h4 class="mext" id="frameTitle">Borders around your character</h4>${MED.admin ? `<p class="note">You're an admin: every border is unlocked.</p>` : `<p class="note">Every ${FRAME_PER} achievements you choose one border to unlock, from any theme. Each rank of a medal is one achievement.</p>
     ${left ? `<p><b>You can unlock ${left} ${left > 1 ? "borders" : "border"}. Choose below.</b></p>` : `<div class="mbar" role="progressbar" aria-valuenow="${n}" aria-valuemax="${FRAME_PER}" aria-label="Next border"><i style="transform:scaleX(${n / FRAME_PER})"></i></div><small class="mnum">${n} / ${FRAME_PER} for your next border</small>`}`}
-    <div class="fgrid">${FRAMES.map(f => { const has = frameHas(f.k), on = has && MED.frame === f.k, ask = !has && left && frameAsk === f.k;
-    return `<button type="button" class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}" ${has || left ? `data-frame="${f.k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox">${frameHtml(f.k)}</span><b>${f.n}</b><small>${on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : "Locked"}</small></button>`; }).join("")}</div>`;
+    <div class="fgrid">${FRAME_SETS.map(([name, L], t) => {
+      if (!(t in frameAt)) frameAt[t] = L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
+      const at = frameAt[t], k = L[at], f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
+      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox">${frameHtml(k)}</span><b>${f.n}</b><small>${on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : "Locked"}</small></button>
+        <div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>${MED.admin ? `<button type="button" class="btn small fredo" data-fredo="${k}"${/[…✓]/.test(frameRedo[k]) ? " disabled" : ""}>${{"…":"Sending…", "✓":"✓ New version asked", "!":"Not sent. Try again"}[frameRedo[k]] || "↻ Ask for a new version"}</button>` : ""}</div>`; }).join("")}</div>`;
 }
 function frameClick(k){
   if (frameHas(k)) return frameSet(k);
@@ -183,7 +188,7 @@ function medalWindow(){
     : `<button type="button" class="btn small primary" data-dcgo>Log in with Discord for your invite link</button>`;
   const picks = framePicks();
   $("medalBody").innerHTML = `
-    ${picks ? `<p>🎁 <b>You can unlock ${picks > 1 ? picks + " borders" : "a border"} for your character.</b> <button type="button" class="btn small primary" data-fgo>Choose</button></p>` : ""}
+    ${picks ? `<p>🎁 <b>You can unlock ${picks > 1 ? picks + " borders" : "a border"} for your character.</b> <button type="button" class="btn small primary" data-fall>Choose</button></p>` : ""}
     ${medalAt !== null ? `<p class="note mpick">Pick the medal for place ${medalAt + 1} next to your character.</p>` : ""}
     ${[0, 1].map(x => `${x ? `${frameCards()}<h4 class="mext">Other tools</h4>` : ""}<div class="mgrid">${MEDALS.filter(m => !m.ext === !x).map(m => { const r = medalRank(m.k), v = medalVal(m), next = m.at[r], on = row.includes(m.k);
       return `<div class="mcard${r ? "" : " no"}">${medalPic(m.k)}<div><b>${m.n}</b>${r ? `<span class="mrk r${medalTier(m, r)}">${medalName(m, r)}</span>` : ""}<small>${next ? m.d(next) + (m.at.length > 1 ? ` for ${MEDAL_RANKS[r]}` : "") : m.at.length > 1 ? "Highest rank reached" : m.d(m.at[0])}</small>${m.x ? `<small>${m.x}</small>` : ""}
@@ -199,7 +204,11 @@ $("medalModal").addEventListener("click", async ev => {
     else if (medalAt !== null){ medalPlace(k, medalAt); $("medalModal").classList.remove("open"); } else medalPlace(k, L.includes(null) ? L.indexOf(null) : 4);
     return; }
   const fr = ev.target.closest("[data-frame]"); if (fr && fr.closest("#medalBody")){ frameClick(fr.dataset.frame); return; }
-  if (ev.target.closest("[data-fgo]")){ $("frameTitle").scrollIntoView({block:"start"}); return; }
+  if (ev.target.closest("[data-fall]")){ $("frameTitle").scrollIntoView({block:"start"}); return; }
+  const redo = ev.target.closest("[data-fredo]");
+  if (redo){ const k = redo.dataset.fredo; frameRedo[k] = "…"; medalWindow(); __dcPost("/admin/action", {action:"border", border:k}).then(r => r.ok, () => false).then(ok => { frameRedo[k] = ok ? "✓" : "!"; if (MED.admin) medalWindow(); }); return; }
+  const nav = ev.target.closest("[data-fgo]");   // the next or previous border of a theme; the arrow keeps the keyboard focus
+  if (nav){ const [t, i] = nav.dataset.fgo.split(":"), last = nav.matches(":last-child"); frameAt[t] = +i; frameAsk = null; medalWindow(); $("medalBody").querySelectorAll(".fnav")[t].querySelector(last ? ".btn:last-child" : ".btn").focus({preventScroll:true}); return; }
   if (ev.target.closest("[data-mauto]")){ medalSetRow(null); return; }
   if (ev.target.closest("[data-mshare]")) medalShare($("medalInv"), navigator.share && matchMedia("(hover:none)").matches);
 });
