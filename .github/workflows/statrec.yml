@@ -1,7 +1,7 @@
 name: Retrain the phone stat model
 
-# Niels (23 Dec): every 100 new photos from the debug camera (test site, "Debug: stat window photos") retrain the stat model.
-# Looks every 6 hours; trains only when 100+ debug photos are new since the last run (src/train/statrec/used.json).
+# Niels (23 Dec): every 50 new photos (was 100) from the debug camera (test site, "Debug: stat window photos") retrain the stat model.
+# Looks every 6 hours; trains only when 50+ debug photos are new since the last run (src/train/statrec/used.json).
 # The new model replaces ocr/paddle/statrec.onnx only when it reads the 42 hand-checked phone photos at least as well.
 # Needs the secret DEBUG_REPO_TOKEN: a fine-grained token with read access (Contents) to nilse1337/damagecheck-debug.
 
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: "Train now, also with fewer than 100 new photos"
+        description: "Train now, also with fewer than 50 new photos"
         type: boolean
         default: false
 
@@ -59,7 +59,7 @@ jobs:
         run: |
           python3 src/train/statrec/lists.py _debug /tmp/rt src/train/statrec/used.json
           N=$(cat /tmp/rt/new.txt); echo "new=$N" >> "$GITHUB_OUTPUT"
-          if [ "$N" -ge 100 ] || [ "${{ inputs.force }}" = "true" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "::notice::$N new debug photos, training at 100"; fi
+          if [ "$N" -ge 50 ] || [ "${{ inputs.force }}" = "true" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "::notice::$N new debug photos, training at 50"; fi
       - uses: actions/setup-python@v5
         if: steps.n.outputs.go == '1'
         with:

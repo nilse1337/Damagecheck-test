@@ -2,7 +2,7 @@
 pc.json     clean PC captures (screen share / screenshot: photo-1.png), the base of the synthetic phone photos
 phone.json  the 42 hand-checked phone photos (phone_eval.json) = the test set
 debug.json  every photo of the debug-camera series (folders ending _debugN with labels.json)
-new.txt     how many debug photos are not in used.json yet (the Action trains at 100)"""
+new.txt     how many debug photos are not in used.json yet (the Action trains at 50)"""
 import sys, os, json, glob, re
 D, O = sys.argv[1], sys.argv[2]; os.makedirs(O, exist_ok=True); R = os.path.join(D, "reports")
 used = set(json.load(open(sys.argv[3]))) if os.path.exists(sys.argv[3]) else set()
