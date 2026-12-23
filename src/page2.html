@@ -600,7 +600,7 @@ html body #topTrain .tthead .kxp > button{border-radius:7px 0 0 7px}html body #t
 .tdim{position:absolute;inset:0;background:rgba(4,6,12,.8)}
 .tspot{position:absolute;border-radius:14px;box-shadow:0 0 0 3px var(--accent);pointer-events:none}.tspot[hidden]{display:none}
 html.touring body > header{z-index:20!important}
-html.touring .savetoast,html.touring .totop,html.touring #kofiTab,html.touring #toast,html.touring .dbgstyle,body:has(.welcome.on) .dbgstyle,body:has(#impModal.open) .wcard{display:none!important}
+html.touring #toast,body:has(#impModal.open) .wcard{display:none!important}
 .tcard{position:absolute;width:380px;max-width:calc(100% - 20px);background:linear-gradient(var(--panel),var(--panel)),var(--bg);border:1px solid var(--accent);border-radius:14px;padding:16px 16px 12px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
 .tcard h4{margin:4px 0 6px;font-size:17px}.tcard .ttext{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--text)}
 .tstep{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
@@ -608,7 +608,6 @@ html.touring .savetoast,html.touring .totop,html.touring #kofiTab,html.touring #
 .tnav{display:flex;align-items:center;gap:8px}.tdots{flex:1;display:flex;justify-content:center;gap:5px}.tdots i{width:7px;height:7px;border-radius:50%;background:var(--line2)}.tdots i.on{background:var(--accent)}
 .tourtog{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
 .kodds{display:block;font:600 12px var(--mono);color:var(--muted);margin-top:3px;cursor:help}
-html.touring,html.touring body{overflow:hidden}
 @media (max-width:900px){.tcard{left:10px;right:10px;bottom:10px;width:auto;border-radius:16px;padding:14px}}
 .imptotal{margin-top:6px;padding:8px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 7%,var(--panel2));font-size:13px}.imptotal span{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}.imptotal b{color:var(--good)}
 #pageGear .gpanel{padding:14px 16px}#pageGear .gpanel .buildcard{margin:0;border:0;padding:0;background:none}
@@ -1554,7 +1553,9 @@ html body.st7 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in
 #impLive.qview .qslot{min-height:160px;justify-content:center}#impLive.qview .qslot .qico{font-size:32px}#impLive.qview .qslot b{font-size:15px}#impLive.qview .qslot small{font-size:12px}
 .qhead .sctxt b{font-size:18px}.qhead .qback{margin:0!important;flex:none}
 @media (max-width:1000px) and (min-width:901px){#impLive.scopts{grid-template-columns:1fr}}
-html.modalopen,html.modalopen body{overflow:hidden!important}
+html.modalopen{overflow:hidden!important;overscroll-behavior:none}   /* not on body too: the top bar would lose its place */
+html.modalopen .dbgstyle,html.modalopen .totop,html.modalopen #kofiTab,html.modalopen .savetoast{display:none!important}
+@media (max-width:900px){body:has(#welcome.on) > .sitefoot{z-index:46!important}#welcome{padding-bottom:calc(var(--footH,60px) + 12px)!important}}
 .modal{overscroll-behavior:contain}
 #impLive.gearopts{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:14px;padding:14px!important;align-items:stretch}
 #impLive.gearopts .gearbox{min-height:130px;justify-content:center;padding:16px 14px;cursor:pointer}
@@ -1982,9 +1983,10 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   <div class="sf-row">
     <span class="sf-brand">MS Classic Damage Check</span>
     <nav class="sf-links">
-      <button type="button" id="footHelp">❓ Help</button>
-      <button type="button" data-sfpop="sfContact">✉ Contact</button>
-      <button type="button" data-sfpop="sfContact" data-cfopen="idea">💡 <span class="sfl">Give a s</span><span class="sfs">S</span>uggestion</button>
+      <button type="button" data-theme-tog="1"></button>
+      <button type="button" id="footHelp"><span class="sfe">❓ </span>Help</button>
+      <button type="button" data-sfpop="sfContact"><span class="sfe">✉ </span>Contact</button>
+      <button type="button" data-sfpop="sfContact" data-cfopen="idea"><span class="sfe">💡 </span><span class="sfl">Give a s</span><span class="sfs">S</span>uggestion</button>
       <button type="button" data-sfpop="sfAbout">About<span class="sfl"> &amp; credits</span></button>
       <button type="button" data-sfpop="sfLegal">Disclaimer</button>
       <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener">☕ <span class="sfl">Support me on </span>Ko-fi</a>
@@ -3576,7 +3578,7 @@ function renderSettings(){
   const c = CLASSES[S.bClass]; $("lblPrimary").textContent = c.stat;
   $("outEst").textContent = classAcc(S.bClass, S.level, S.bPrimary, S.bLuk) + S.bGear;
   $("estNote").textContent = `floor((1.2 × ${c.stat.split(" ")[1]} + 2 × Lv + 0.6 × LUK) / ${c.div} + ${c.add}) + gear`;
-  document.body.classList.toggle("light", S.theme === "light"); $("btnTheme").textContent = S.theme === "light" ? "☾" : "☀"; document.querySelectorAll("[data-theme-set]").forEach(b => { const on = (b.dataset.themeSet === "light") === (S.theme === "light"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); syncLightInv();
+  document.body.classList.toggle("light", S.theme === "light"); $("btnTheme").textContent = S.theme === "light" ? "☾" : "☀"; { const b = document.querySelector("[data-theme-tog]"); b.textContent = S.theme === "light" ? "🌙 Dark" : "☀ Light"; b.setAttribute("aria-label", `Switch to the ${S.theme === "light" ? "dark" : "light"} version`); } document.querySelectorAll("[data-theme-set]").forEach(b => { const on = (b.dataset.themeSet === "light") === (S.theme === "light"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); syncLightInv();
 }
 
 
@@ -3832,7 +3834,7 @@ $("inSearch").addEventListener("keydown", e => { if (e.key === "Escape" && $("in
 ["inWeakMul","inStrongMul"].forEach((id, i) => $(id).addEventListener("input", e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0){ S[i ? "strongMul" : "weakMul"] = v; renderAll(); } }));
 $("btnSettings").onclick = () => { renderBlacklist(); $("setModal").classList.add("open"); };
 document.querySelectorAll("[data-theme-set]").forEach(b => b.onclick = () => { S.theme = b.dataset.themeSet; renderAll(); });
-$("btnTheme").onclick = () => { S.theme = S.theme === "light" ? "dark" : "light"; renderAll(); };
+$("btnTheme").onclick = document.querySelector("[data-theme-tog]").onclick = () => { S.theme = S.theme === "light" ? "dark" : "light"; renderAll(); };
 $("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPrimary, S.bLuk) + S.bGear; renderAll(); };
 { const RT = `<b>Reset everything</b><ul><li>Clears your character (stat window, class, level, skill), all gear you pasted, the best-set and upgrade choices, potions, buffs, filters and hidden monsters.</li><li>Keeps: pinned ★ monsters, monsters you edited and the light/dark theme.</li><li>Can't be undone — you'll need to paste your stat window and gear again.</li></ul>`;
   $("resetTip").dataset.tip = RT;
@@ -3855,13 +3857,13 @@ $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $(
 // x = text, n = text while there is no character yet
 const TOUR = [
   {page:"calc", sel:"#charbar", t:"Your character", x:"Everything on the site is calculated from this character. Change the level, accuracy or skill and all numbers follow.", n:"Your character comes here once you press <b>Get started</b>. Everything on the site is calculated from it."},
-  {page:"calc", sel:"#summary", t:"At a glance", x:"Quick answers, like your next accuracy goal and the best EXP. <b>Show more info</b> opens the details, and you can add tiles of your own."},
-  {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Every monster with your hit rate and hits to kill. Search or filter the list, and open a monster for its details."},
-  {page:"calc", sel:".hbtns", t:"World and characters", x:"Pick your world for the right item prices. <b>Add new character</b> imports another one, and <b>↺</b> resets your data.", n:"Pick your world for the right item prices. <b>Get started</b> imports your character."},
+  {page:"calc", sel:"#summary", t:"At a glance", x:"Your next accuracy goal, the best EXP and your damage per hit. <b>Show more info</b> opens the details. Add tiles of your own and hold one to move it."},
+  {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Your hit rate and hits to kill for every monster. Open one for its drops, weaknesses and where it spawns."},
+  {page:"calc", sel:".hbtns", t:"World and characters", x:"Pick your world for the right item prices. <b>Add new character</b> imports another one. On a phone, your character name is enough to start.", n:"Pick your world for the right item prices. <b>Get started</b> imports your character. On a phone, your name is enough to start."},
   {page:"gear", sel:"#sets3", t:"Gear & upgrades", x:"What you wear, and which items and scrolls add the most damage for your build, with market prices."},
   {page:"hist", sel:"#histBody", t:"Character history", x:"Every import is saved here. Switch back to an earlier character whenever you like."},
-  {page:"tools", sel:"#navTools", t:"Tools", x:"Other free fan-made tools for MapleStory Classic World. They open in a new tab."},
-  {page:"calc", sel:"#btnHelp", t:"Need help?", x:"This button shows where everything is. You can also start this tour again from there."}
+  {page:"calc", sel:".dcwrap", t:"On all your devices", x:"Log in with Discord and your characters are saved to your account, so you find them back on every device."},
+  {page:"calc", sel:"#btnSettings", t:"Make it yours", x:"<b>Settings</b> has the dark and light version. The <b>🎨 Style</b> tab at the side changes the whole look. Lost? The <b>?</b> button shows where everything is."}
 ];
 let tourAt = -1; window.__tourShow = i => tourShow(i);
 let tourW = 0;
@@ -3883,7 +3885,7 @@ function tourPlace(scroll){
   const el = document.querySelector(TOUR[tourAt].sel), hd = document.querySelector("header"), inHead = hd.contains(el), W = window.innerWidth, H = window.innerHeight;
   let head = null; for (let k = 0, x = el; k < 3 && x && !head; k++, x = x.parentElement){ const p = x.previousElementSibling; if (p && p.classList.contains("sechead")) head = p; }
   const top0 = () => (head || el).getBoundingClientRect().top;
-  if (scroll){ tourW = W; const bar = getComputedStyle(hd).position === "sticky" ? hd.offsetHeight + 34 : 16;
+  if (scroll){ tourW = W; const bar = getComputedStyle(hd).position === "sticky" ? hd.offsetHeight + parseFloat(getComputedStyle(hd).top) + 34 : 16;
     window.scrollTo({top: inHead ? 0 : top0() + window.scrollY - bar, behavior: "instant"}); }
   const r = el.getBoundingClientRect(), t = (head || el).getBoundingClientRect(), c = $("tourCard"), ch = c.offsetHeight, sp = $("tourSpot"), low = H - ch - 24;   // low: the hole always stops above the card
   const x1 = Math.max(5, Math.min(r.left, t.left) - 8), x2 = Math.min(document.documentElement.clientWidth - 5, Math.max(r.right, t.right) + 8), y1 = Math.max(5, t.top - 8), y2 = Math.min(low, r.bottom + 8), w = x2 - x1, h = y2 - y1, ok = r.width > 0 && h > 20;
@@ -3898,9 +3900,6 @@ function tourEnd(done){
   if ((location.hash || "#calc") !== "#calc") location.hash = "#calc";   // back to the Monsters page
   save(); window.scrollTo({top:0}); renderAll();
 }
-// no scrolling while the tour runs (wheel, touch, keys); the tour itself still moves the page
-["wheel","touchmove"].forEach(t => window.addEventListener(t, ev => { if (tourAt >= 0) ev.preventDefault(); }, {passive:false, capture:true}));
-window.addEventListener("keydown", ev => { if (tourAt >= 0 && ["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," ","Spacebar"].includes(ev.key) && !ev.target.closest("input,select,textarea,button")) ev.preventDefault(); }, true);
 $("tourNext").onclick = () => tourAt < TOUR.length - 1 ? tourShow(tourAt + 1) : tourEnd(true);
 $("tourBack").onclick = () => tourAt > 0 && tourShow(tourAt - 1);
 $("tourClose").onclick = () => tourEnd(false);
@@ -3934,8 +3933,8 @@ $("helpModal").addEventListener("click", ev => { const b = ev.target.closest("[d
 // "?" opens help (not while typing), Esc closes the welcome screen like its ✕
 document.addEventListener("keydown", ev => {
   if (ev.target.closest && ev.target.closest("input,select,textarea,[contenteditable]")) return;
-  if (ev.key === "?" && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !document.querySelector(".modal.open")){ ev.preventDefault(); helpOpen(); }
-  else if (ev.key === "Escape" && $("welcome").classList.contains("on")) $("welcomeClose").click(); });
+  if (ev.key === "?" && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !document.documentElement.classList.contains("modalopen")){ ev.preventDefault(); helpOpen(); }
+  else if (ev.key === "Escape" && $("welcome").classList.contains("on") && !document.querySelector(".modal.open")) $("welcomeClose").click(); });
 // skip link: straight to the content of the page you are on (for keyboard and screen reader users)
 $("skipLink").onclick = () => { const m = document.querySelector("main.page.on") || document.querySelector("main.page"); if (!m) return; m.setAttribute("tabindex", "-1"); m.focus({preventScroll: true}); window.scrollTo(0, 0); };
 // the open page is announced as the current one
@@ -4005,9 +4004,20 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ma
 WIDE.addEventListener ? WIDE.addEventListener("change", () => renderAll()) : WIDE.addListener(() => renderAll());
 const XONLY = "#impModal,#syncModal";   // the scan windows: only the ✕ (or Cancel) closes them, so a stray click never throws away a scan
 document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m && !m.matches(XONLY)) m.classList.remove("open"); }));
-// while any window is open the page behind it doesn't scroll
-{ const lock = () => document.documentElement.classList.toggle("modalopen", !!document.querySelector(".modal.open"));
-  const mo = new MutationObserver(lock); document.querySelectorAll(".modal").forEach(m => mo.observe(m, {attributes:true, attributeFilter:["class"]})); lock(); }
+/* one window at a time: while something lies on top (a window, the welcome screen, the tour, the monster window, an enlarged picture) the page behind it
+   can't scroll, be clicked or be reached with the keyboard; of two windows only the newest works. Phones: the footer stays usable on the welcome screen (Niels) */
+{ const WIN = ".modal.open,#welcome.on,#tour.on,body.mdrawer #mobDrawer", TOP = ".zoomov,.piczoom,.eggov,.mphelp", PAGE = [...document.querySelectorAll("#skipLink,body > header,#liteBar,main,.sitefoot")];
+  let stack = [], off = [];
+  const lock = () => {
+    const now = [...document.querySelectorAll(WIN)], top = document.querySelector(TOP); stack = stack.filter(w => now.includes(w)); stack.push(...now.filter(w => !stack.includes(w)));
+    const front = stack[stack.length - 1], next = new Set(stack.slice(0, -1));
+    if (front || top) PAGE.forEach(e => next.add(e));
+    if (!top && front && front.id === "mobDrawer") for (let e = front; e !== document.body; e = e.parentElement){ next.delete(e); if (e.tagName !== "MAIN") [...e.parentElement.children].forEach(x => { if (x !== e && !x.dataset.mclose) next.add(x); }); }
+    if (!top && front && front.id === "welcome" && matchMedia("(max-width:900px)").matches) next.delete(document.querySelector(".sitefoot"));
+    off.forEach(e => { if (!next.has(e)) e.inert = false; }); next.forEach(e => { e.inert = true; }); off = [...next];
+    document.documentElement.classList.toggle("modalopen", !!(front || top)); };
+  const mo = new MutationObserver(lock), cls = {attributes:true, attributeFilter:["class"]};
+  document.querySelectorAll(".modal,#welcome,#tour").forEach(m => mo.observe(m, cls)); mo.observe(document.body, {...cls, childList:true}); matchMedia("(max-width:900px)").addEventListener("change", lock); lock(); }
 /* clicking anywhere outside the window closes it — also when something else (a tour layer, a background layer) sits over the dark backdrop.
    Checked in the capture phase, before a click can re-draw the window, and only when the press also started outside */
 { let downOut = false;
@@ -4072,7 +4082,7 @@ function setDrawer(on){ MDRAWER = !!on; document.body.classList.toggle("mdrawer"
 /* another monster starts at the top of the window again */
 function drawerTop(){ const rc = $("mobDrawer"); if (rc) rc.scrollTop = 0; }
 function mobStep(d){ listFull(); const ids = [...document.querySelectorAll("#tbody tr[data-id]")].map(r => r.dataset.id); if (!ids.length) return; let i = ids.indexOf(S.selectedId); i = i < 0 ? 0 : (i + d + ids.length) % ids.length; S.selectedId = ids[i]; renderAll(); drawerTop(); const row = document.querySelector(`#tbody tr[data-id="${CSS.escape(S.selectedId)}"]`); if (row) row.scrollIntoView({block:"nearest"}); }
-document.addEventListener("keydown", e => { if (!MDRAWER || e.target.closest("input,select,textarea")) return; if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); mobStep(e.key === "ArrowDown" ? 1 : -1); } });
+document.addEventListener("keydown", e => { if (!MDRAWER || $("mobDrawer").inert || e.target.closest("input,select,textarea")) return; if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); mobStep(e.key === "ArrowDown" ? 1 : -1); } });
 
 // custom mob
 $("mRegion").innerHTML = ["Maple Island","Victoria Island","Forgotten Hollow","Custom"].map(r => `<option ${r==="Custom"?"selected":""}>${r}</option>`).join("");
@@ -4103,6 +4113,7 @@ drop.addEventListener("drop", e => { const f = [...e.dataTransfer.files].find(f 
 document.addEventListener("paste", e => {
   const items = [...((e.clipboardData || {}).items || [])].filter(i => i.type && i.type.startsWith("image/"));
   if (!items.length) return; e.preventDefault();
+  if (tourAt >= 0 || document.querySelector(".modal.open:not(#impModal)")) return;   // another window is on top: nothing opens behind it
   if (typeof qActive === "function" && qActive()){ qPaste(null, items.map(i => i.getAsFile())); return; }   // the screenshot boxes of a new scan
   if (LV_SEL && !$("impModal").classList.contains("open") && document.querySelector("#summary .lvscan")){ lvScanFile(items[0].getAsFile()); return; }   // the scan box on the Time to level up tile
   if ($("impModal").classList.contains("open") && !IMPW.only && !(IMPW.live && LIVE.stream) && IMPW.step === "cinfo"){ const f = items[0].getAsFile(), u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); handleCinfoPhoto(shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200)); }; im.src = u; return; }
@@ -5091,10 +5102,10 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   /* footer: always visible at the bottom of the screen, compact */
   body > .sitefoot{position:sticky!important;bottom:0;z-index:40!important;margin-top:16px;padding:6px 10px calc(4px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
   .sitefoot .sf-row{display:block;margin:0}
-  .sitefoot .sf-brand,.sitefoot .sfl{display:none}.sitefoot .sfs{display:inline}
-  .sitefoot .sf-links{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:none;justify-content:space-between}
+  .sitefoot .sf-brand,.sitefoot .sfl,.sitefoot .sfe{display:none}.sitefoot .sfs{display:inline}
+  .sitefoot .sf-links{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:space-between;gap:0}
   .sitefoot .sf-links::-webkit-scrollbar{display:none}
-  .sitefoot .sf-links > *{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:6px 6px;min-height:32px}
+  .sitefoot .sf-links > *{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:6px 3px;min-height:32px}
   .sitefoot .sf-legal{font-size:9.5px;line-height:1.3;margin-top:2px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #kofiTab{display:none!important}
   .totop{bottom:calc(var(--footH, 70px) + 12px)!important;right:14px!important}
@@ -5487,7 +5498,7 @@ html body #summary .tile.has-split .th .tf{position:relative!important;top:auto!
 #summary .tile.split-on .tsplit > span:active{background:rgba(6,8,14,.8)}
 /* narrow phones: the header buttons fit on one row (Reset shows only its icon, a bit less padding) */
 @media (max-width:560px){
-html body header .hbtns{gap:5px!important}
+html body header .hbtns{gap:3px!important}
 html body header .btn.resetbtn .lbltxt{display:none!important}
 html body header .btn.resetbtn{padding-left:12px!important;padding-right:12px!important}
 html body header .btn.newscan{padding-left:10px!important;padding-right:10px!important}
@@ -5499,16 +5510,20 @@ html body header .hbtns{gap:4px!important}
 html body header .btn.resetbtn{padding-left:10px!important;padding-right:10px!important}
 html body header .worldsel .wswap{padding:0 6px;gap:4px}
 html body header .worldsel{padding:2px}
-html body header #btnSettings,html body header #btnTheme{padding-left:6px!important;padding-right:6px!important}
+html body header #btnSettings{padding-left:6px!important;padding-right:6px!important}html body header #btnTheme{display:none!important}   /* phones: light / dark is in the footer and in Settings; here it fell off the screen */
 html body header .btn.newscan{padding-left:8px!important;padding-right:8px!important}
 }
 /* touch screens: lighter work for the phone's graphics chip (against parts of the top bar vanishing and white flashes while scrolling):
    the page background is a fixed layer of its own instead of a background-attachment:fixed repaint, no blur behind the top bar, no shadows under the snow islands */
 @media (pointer:coarse){
-html body{background-attachment:scroll!important}
-html body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:inherit;background-attachment:scroll!important;transform:translateZ(0)}
+html body[class]{background-attachment:scroll!important}   /* [class]: the Christmas style sets its own fixed background with !important */
+/* these layers keep one height (100lvh) while the address bar slides in and out: otherwise the whole screen is drawn again each time */
+html body::before{content:"";position:fixed;inset:0 0 auto;height:100lvh;z-index:-1;pointer-events:none;background:inherit;background-attachment:scroll!important;transform:translateZ(0)}
 html body > header{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#st9snow{bottom:auto;height:100lvh}
+body.st9{isolation:isolate}   /* or the page's own background covers the fixed layer */
 body.st9 #st9bg .isl,body.st9 #st9bg .xcloud{filter:none!important}
+body.st9 #st9bg .xcloud{animation:none}   /* one moving cloud gave every island behind the page its own big layer in the phone's memory */
 }
 /* At a glance tile headers: a line icon in a small tinted badge + a calm title in the site font (instead of emoji + loose text) */
 html body #summary .tile.tile .th{gap:10px}
@@ -5657,7 +5672,6 @@ html.lite #xlights .b{filter:drop-shadow(0 0 4px var(--c))}
 .mdclose{display:none!important}
 .dbgstyle.dragging{box-shadow:0 0 0 2px var(--accent),0 8px 24px rgba(0,0,0,.6)!important;transition:none!important}
 body.mdrawer .dbgstyle{display:none!important}
-html:has(body.mdrawer),body.mdrawer{overflow:hidden!important;overscroll-behavior:none}
 #pageCalc .rcol{overscroll-behavior:contain}
 /* PC: one round close button on the top right corner of the whole monster window, instead of the square one next to the star */
 @media (min-width:901px){.iact .iclose{display:none!important}

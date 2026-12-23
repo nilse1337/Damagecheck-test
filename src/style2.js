@@ -137,12 +137,12 @@
       {y: 112, a: 26, h: 58, b: .65, s: .05, p: 2.1},
       {y: 62, a: 22, h: 48, b: .4, s: .09, p: 4.3}];
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let last = 0;
+    let last = 0, scr = -1e3; addEventListener("scroll", () => { scr = performance.now(); }, {passive:true});
     const frame = now => {
       if (!cv.isConnected) return;
       if (!still) requestAnimationFrame(frame);
       if (now - last < 40) return; last = now;
-      if (document.hidden) return;
+      if (document.hidden || now - scr < 200) return;   // stands still while you scroll: all the drawing power is for the page then
       const t = now / 1000;
       g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
       for (const c of cur){
