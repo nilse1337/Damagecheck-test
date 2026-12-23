@@ -592,21 +592,21 @@ html body #topTrain .tthead .kxp > button{border-radius:7px 0 0 7px}html body #t
 .welcome .wcard{text-align:center;max-width:520px;padding:10px 20px}.welcome h2{margin:0 0 10px;font-size:26px;color:#fff}.welcome p{margin:0 0 20px;color:#d7dde8;font-size:15px}
 .welcome .wgo{font-size:18px;padding:14px 34px;border-radius:12px;box-shadow:0 8px 30px rgba(245,158,11,.35)}
 .btn.resetbtn{background:#b4232c;border-color:#d43a43;color:#fff}.btn.resetbtn:hover{background:#c92a34}
-.tour{position:fixed;inset:0;z-index:46;display:none}.tour.on{display:block}
-.tspot{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(4,6,12,.80),0 0 0 3px var(--accent),0 0 22px 4px color-mix(in srgb,var(--accent) 60%,transparent);pointer-events:none;transition:all .25s ease;animation:tspotPulse 1.6s ease-in-out infinite}
-@keyframes tspotPulse{50%{box-shadow:0 0 0 9999px rgba(4,6,12,.80),0 0 0 3px var(--accent),0 0 34px 8px color-mix(in srgb,var(--accent) 70%,transparent)}}
-@media (prefers-reduced-motion:reduce){.tspot{animation:none}}
+/* the dark layer is one plain colour with a hole cut out: nothing in it moves or glows, so phones don't have to repaint the whole screen (that was the flashing) */
+.tour{position:fixed;inset:0;z-index:46;display:none;will-change:transform}.tour.on{display:block}
+.tdim{position:absolute;inset:0;background:rgba(4,6,12,.8)}
+.tspot{position:absolute;border-radius:14px;box-shadow:0 0 0 3px var(--accent);pointer-events:none}.tspot[hidden]{display:none}
 html.touring body > header{z-index:20!important}
-html.touring .savetoast,html.touring .totop,html.touring #kofiTab,html.touring #toast{display:none!important}
-.tcard{position:fixed;background:var(--panel);border:1px solid var(--accent);border-radius:14px;padding:16px 16px 12px;box-shadow:0 14px 40px rgba(0,0,0,.5);transition:top .25s ease,left .25s ease}
-.tcard h4{margin:4px 0 6px;font-size:17px}.tcard .ttext{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--text)}.tcard .ttext ul{margin:6px 0 0;padding-left:18px}.tcard .ttext li{margin:2px 0}
+html.touring .savetoast,html.touring .totop,html.touring #kofiTab,html.touring #toast,html.touring .dbgstyle,body:has(.welcome.on) .dbgstyle{display:none!important}
+.tcard{position:absolute;width:380px;max-width:calc(100% - 20px);background:linear-gradient(var(--panel),var(--panel)),var(--bg);border:1px solid var(--accent);border-radius:14px;padding:16px 16px 12px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.tcard h4{margin:4px 0 6px;font-size:17px}.tcard .ttext{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--text)}
 .tstep{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
 .tclose{position:absolute;top:8px;right:10px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer;opacity:.8}.tclose:hover{opacity:1}
 .tnav{display:flex;align-items:center;gap:8px}.tdots{flex:1;display:flex;justify-content:center;gap:5px}.tdots i{width:7px;height:7px;border-radius:50%;background:var(--line2)}.tdots i.on{background:var(--accent)}
-.tskip{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--muted);cursor:pointer}
 .tourtog{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
 .kodds{display:block;font:600 12px var(--mono);color:var(--muted);margin-top:3px;cursor:help}
 html.touring,html.touring body{overflow:hidden}
+@media (max-width:900px){.tcard{left:10px;right:10px;bottom:10px;width:auto;border-radius:16px;padding:14px}}
 .imptotal{margin-top:6px;padding:8px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 7%,var(--panel2));font-size:13px}.imptotal span{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}.imptotal b{color:var(--good)}
 #pageGear .gpanel{padding:14px 16px}#pageGear .gpanel .buildcard{margin:0;border:0;padding:0;background:none}
 #pageGear .col{padding:16px 18px}
@@ -2139,25 +2139,27 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <div id="welcome" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
   <div class="wcard">
     <button class="wclose" id="welcomeClose" title="Just look around (Esc)" aria-label="Close and just look around">✕</button>
-    <div class="wkick">Free tool for MapleStory Classic World</div>
-    <h2 id="welcomeTitle">Find the best monsters &amp; gear for your character</h2>
+    <div class="wbrand"><img id="welcomeLogo" width="28" height="28" alt=""><b class="pxbrand">damagecheck<i>.it</i></b></div>
+    <h2 id="welcomeTitle">MapleStory Classic World Damage Checker</h2>
     <ol class="wsteps">
-      <li><span class="wn">1</span><b>Import your stats</b><span>Paste or screen-share your in-game <b>CHARACTER STAT</b> window. Takes about a minute.</span></li>
-      <li><span class="wn">2</span><b>See where to train</b><span>Hit rate, hits to kill and EXP for every monster, best spots first.</span></li>
-      <li><span class="wn">3</span><b>Upgrade your gear</b><span>Which items and scrolls add the most damage, with market prices.</span></li>
+      <li><span class="wn">1</span><b>Import your stats</b></li>
+      <li><span class="wn">2</span><b>See where to train</b></li>
+      <li><span class="wn">3</span><b>Upgrade your gear</b></li>
     </ol>
-    <button class="btn primary wgo" id="welcomeGo">Get started →</button>
-    <div class="walt"><button type="button" class="wlink" id="welcomeTry">🎲 Try it with an example character</button><span aria-hidden="true">·</span><button type="button" class="wlink" id="welcomeTour">🧭 Show me around first</button></div>
+    <div class="wbtns">
+      <button class="btn primary wgo" id="welcomeGo">Get started →</button>
+      <button type="button" class="btn" id="welcomeTry">🎲 Try an example character</button>
+      <button type="button" class="btn" id="welcomeTour">🧭 Show me around first</button>
+    </div>
   </div>
 </div>
-<div id="tour" class="tour"><div class="tspot" id="tourSpot"></div>
+<div id="tour" class="tour" role="dialog" aria-labelledby="tourTitle"><div class="tdim" id="tourDim"></div><div class="tspot" id="tourSpot" hidden></div>
   <div class="tcard" id="tourCard">
     <button class="tclose" id="tourClose" title="Close the tour">✕</button>
     <div class="tstep" id="tourStep"></div>
     <h4 id="tourTitle"></h4>
     <div class="ttext" id="tourText"></div>
     <div class="tnav"><button class="btn small" id="tourBack">← Back</button><span class="tdots" id="tourDots"></span><button class="btn primary small" id="tourNext">Next →</button></div>
-    <label class="tskip" style="display:none"><input type="checkbox" id="tourSkip"> Don't show this tour again</label>
   </div>
 </div>
 <div class="modal" id="resetModal">
@@ -3840,49 +3842,46 @@ $("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) 
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
 
-/* ---------- site tour: 6 steps on the dimmed page; first visit only (or switched on again in Settings) ---------- */
+/* ---------- site tour: 8 steps on the dimmed page; first visit only (or switched on again in Settings) ---------- */
+// x = text, n = text while there is no character yet
 const TOUR = [
-  {page:"calc", sel:"#charbar", t:"Character", x:"Everything on the site is calculated from this character.<ul><li>Level, job, accuracy and skill — pick another skill to compare</li><li><b>More stats &amp; buffs</b> (on a phone: <b>Edit character &amp; buffs</b>): potions, buffs and <b>Update stat window</b></li><li><b>💾 Save</b> appears when something changed, so it lands in your history</li></ul>"},
-  {page:"calc", sel:"#summary", t:"At a glance", x:"Quick answers for your character:<ul><li>How many monsters you hit 100%</li><li>Your next accuracy goal, or for magicians the best monster weak to your element</li><li>The best EXP — <b>Show more info</b> for the top 5</li><li><b>Add your own tile</b>: pick what else you want to see. Hold a tile to move it</li></ul>"},
-  {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Every MSCW monster with your hit rate and hits to kill.<ul><li>Search, or <b>⚙ Filters</b> for region, element and columns</li><li>★ pins a monster to the top</li><li>Click one for details, weaknesses and where it spawns</li></ul>"},
-  {page:"calc", sel:".hbtns", t:"Scan, reset & world", x:"<ul><li><b>➕ Add new character</b>: scan another character to add it to your saved characters — the current one is saved first. Scan the same one again and it is only updated</li><li><b>↺ Reset data</b>: clear this character or everything. Your history stays unless you clear all</li><li><b>Windia / Zenith</b>: the world you play on. It sets the item and scroll prices on the <b>Gear &amp; Upgrades</b> page</li></ul>"},
-  {page:"gear", sel:"#colScrHead", t:"Gear & Upgrades", x:"This page is about your equipment.<ul><li>Pick your <b>build</b> — the advice follows it</li><li><b>Most useful upgrades</b>: what adds the most damage, with item + scroll prices</li><li><b>Best possible set</b> for your level, folded away until you open it</li></ul>"},
-  {page:"hist", sel:"#histBody", t:"Character history", x:"Every scan and random character gets a row.<ul><li><b>💾 Save current character</b> adds a new row</li><li><b>Per character</b> (slots) or <b>One list</b></li><li><b>⇄ Use this</b> switches every page to that character</li></ul>"},
-  {page:"tools", sel:"#navTools", t:"Tools", x:"This page lists other free fan-made tools for MapleStory Classic World, like an EXP tracker. They open in a new tab."},
-  {page:"calc", sel:"#btnHelp", t:"Help is always here", x:"Not sure where something is? Press <b>❓ Help</b> (or the <b>?</b> key) for a map of the whole site. You can start this tour again from there."}
+  {page:"calc", sel:"#charbar", t:"Your character", x:"Everything on the site is calculated from this character. Change the level, accuracy or skill and all numbers follow.", n:"Your character comes here once you press <b>Get started</b>. Everything on the site is calculated from it."},
+  {page:"calc", sel:"#summary", t:"At a glance", x:"Quick answers, like your next accuracy goal and the best EXP. <b>Show more info</b> opens the details, and you can add tiles of your own."},
+  {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Every monster with your hit rate and hits to kill. Search or filter the list, and open a monster for its details."},
+  {page:"calc", sel:".hbtns", t:"World and characters", x:"Pick your world for the right item prices. <b>Add new character</b> imports another one, and <b>↺</b> resets your data.", n:"Pick your world for the right item prices. <b>Get started</b> imports your character."},
+  {page:"gear", sel:"#sets3", t:"Gear & upgrades", x:"What you wear, and which items and scrolls add the most damage for your build, with market prices."},
+  {page:"hist", sel:"#histBody", t:"Character history", x:"Every import is saved here. Switch back to an earlier character whenever you like."},
+  {page:"tools", sel:"#navTools", t:"Tools", x:"Other free fan-made tools for MapleStory Classic World. They open in a new tab."},
+  {page:"calc", sel:"#btnHelp", t:"Need help?", x:"This button shows where everything is. You can also start this tour again from there."}
 ];
 let tourAt = -1; window.__tourShow = i => tourShow(i);
+let tourW = 0;
 function tourShow(i){
   if ($("impModal").classList.contains("open")) return;   // never during the import window
-  tourAt = i; const st = TOUR[i], want = {calc:"#calc", gear:"#gear", hist:"#history", tools:"#tools"}[st.page || "calc"];
-  if ((location.hash || "#calc") !== want){ location.hash = want; setTimeout(() => tourAt === i && tourShow(i), 180); return; }   // switch page first, then point at it
-  const el0 = document.querySelector(st.sel); if (!el0){ tourEnd(true); return; }
-  // point at the part together with its section title above it (YOUR CHARACTER, AT A GLANCE, MONSTERS), so you see what it is
-  let head = null; { let x = el0; for (let k = 0; k < 3 && x && !head; k++){ const p = x.previousElementSibling; if (p && p.classList.contains("sechead")) head = p; x = x.parentElement; } }
-  const el = {offsetHeight: el0.offsetHeight + (head ? head.offsetHeight + 12 : 0), scrollIntoView: o => (head || el0).scrollIntoView(o),
-    getBoundingClientRect: () => { const a = el0.getBoundingClientRect(); if (!head) return a; const b = head.getBoundingClientRect(); const top = Math.min(a.top, b.top), left = Math.min(a.left, b.left), right = Math.max(a.right, b.right), bottom = Math.max(a.bottom, b.bottom); return {top, left, right, bottom, width: right - left, height: bottom - top}; }};
+  tourAt = i; const st = TOUR[i], want = {calc:"#calc", gear:"#gear", hist:"#history", tools:"#tools"}[st.page];
+  $("tourStep").textContent = `Step ${i+1} of ${TOUR.length}`; $("tourTitle").textContent = st.t; $("tourText").innerHTML = st.n && !S.charImported && !S.charTemplate ? st.n : st.x;
+  $("tourDots").innerHTML = TOUR.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join("");
+  $("tourBack").style.visibility = i ? "visible" : "hidden"; $("tourNext").textContent = i === TOUR.length - 1 ? "Done ✓" : "Next →";
   $("tour").classList.add("on"); $("welcome").classList.remove("on"); document.documentElement.classList.add("touring");
-  const big = el.offsetHeight > window.innerHeight * 0.6;
-  if (big){ const hh = (document.querySelector("header") || {offsetHeight:70}).offsetHeight; window.scrollTo({top: el.getBoundingClientRect().top + window.scrollY - hh - 50}); }
-  else el.scrollIntoView({block:"center"});
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const r = el.getBoundingClientRect(), pad = 8, top = Math.max(4, r.top - pad), h = Math.min(window.innerHeight - 8 - top, r.height + pad*2);
-    const sp = $("tourSpot"); sp.style.left = (r.left - pad) + "px"; sp.style.top = top + "px"; sp.style.width = (r.width + pad*2) + "px"; sp.style.height = h + "px";
-    const c = $("tourCard"), cw = Math.min(380, window.innerWidth - 24); c.style.width = cw + "px";
-    $("tourStep").textContent = `Step ${i+1} of ${TOUR.length}`; $("tourTitle").textContent = st.t; $("tourText").innerHTML = st.x;
-    $("tourDots").innerHTML = TOUR.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join("");
-    $("tourBack").style.visibility = i ? "visible" : "hidden"; $("tourNext").textContent = i === TOUR.length - 1 ? "Done ✓" : "Next →";
-    if (window.innerWidth <= 900){   // phone: full-width card at the bottom (or top), the highlighted part stays clear
-      c.style.width = (window.innerWidth - 20) + "px"; c.style.left = "10px";
-      const ch = c.offsetHeight, below = window.innerHeight - (top + h), above = top;
-      c.style.top = (below >= ch + 16 || below >= above ? Math.max(top + h + 10, window.innerHeight - ch - 10) : Math.max(8, Math.min(top - ch - 10, 8))) + "px";
-      if (below < ch + 16 && above < ch + 16){   // the part is too tall: shrink the highlight so the card fits underneath
-        const nh = Math.max(80, window.innerHeight - ch - 30 - top); sp.style.height = nh + "px"; c.style.top = (top + nh + 10) + "px"; }
-      return;
-    }
-    const ch = c.offsetHeight; let y = top + h + 12; if (y + ch > window.innerHeight - 8) y = top - ch - 12; if (y < 8) y = Math.min(window.innerHeight - ch - 8, top + 20);
-    c.style.top = y + "px"; c.style.left = Math.max(12, Math.min(window.innerWidth - cw - 12, r.left)) + "px";
-  }));
+  if ((location.hash || "#calc") === want) return tourPlace(true);
+  // other page: everything stays dark while it is built, then the hole opens on the right part
+  $("tourDim").style.clipPath = ""; $("tourSpot").hidden = true;
+  location.hash = want; setTimeout(() => tourAt === i && tourPlace(true), 180);
+}
+// cut the hole around the part (with its section title) and put the card under it; scroll = also bring the part to the top
+function tourPlace(scroll){
+  if (tourAt < 0) return;
+  const el = document.querySelector(TOUR[tourAt].sel), hd = document.querySelector("header"), inHead = hd.contains(el), W = window.innerWidth, H = window.innerHeight;
+  let head = null; for (let k = 0, x = el; k < 3 && x && !head; k++, x = x.parentElement){ const p = x.previousElementSibling; if (p && p.classList.contains("sechead")) head = p; }
+  const top0 = () => (head || el).getBoundingClientRect().top;
+  if (scroll){ tourW = W; const bar = getComputedStyle(hd).position === "sticky" ? hd.offsetHeight + 34 : 16;
+    window.scrollTo({top: inHead ? 0 : top0() + window.scrollY - bar, behavior: "instant"}); }
+  const r = el.getBoundingClientRect(), t = (head || el).getBoundingClientRect(), c = $("tourCard"), ch = c.offsetHeight, sp = $("tourSpot"), low = H - ch - 24;   // low: the hole always stops above the card
+  const x1 = Math.max(5, Math.min(r.left, t.left) - 8), x2 = Math.min(document.documentElement.clientWidth - 5, Math.max(r.right, t.right) + 8), y1 = Math.max(5, t.top - 8), y2 = Math.min(low, r.bottom + 8), w = x2 - x1, h = y2 - y1, ok = r.width > 0 && h > 20;
+  sp.hidden = !ok; sp.style.cssText = `left:${x1}px;top:${y1}px;width:${w}px;height:${h}px`;
+  $("tourDim").style.clipPath = ok ? `path(evenodd,"M0 0H${W}V${H}H0ZM${x1+14} ${y1}h${w-28}a14 14 0 0 1 14 14v${h-28}a14 14 0 0 1 -14 14h${28-w}a14 14 0 0 1 -14 -14v${28-h}a14 14 0 0 1 14 -14Z")` : "";
+  // phone: always at the same place at the bottom (css); PC: right under the part
+  c.style.top = W <= 900 ? "" : (ok ? y2 + 12 : (H - ch) / 2) + "px"; c.style.left = W <= 900 ? "" : (ok ? Math.max(12, Math.min(W - c.offsetWidth - 20, x1)) : (W - c.offsetWidth) / 2) + "px";
 }
 function tourEnd(done){
   $("tour").classList.remove("on"); tourAt = -1; document.documentElement.classList.remove("touring");
@@ -3896,22 +3895,24 @@ window.addEventListener("keydown", ev => { if (tourAt >= 0 && ["ArrowUp","ArrowD
 $("tourNext").onclick = () => tourAt < TOUR.length - 1 ? tourShow(tourAt + 1) : tourEnd(true);
 $("tourBack").onclick = () => tourAt > 0 && tourShow(tourAt - 1);
 $("tourClose").onclick = () => tourEnd(false);
-window.addEventListener("resize", () => { if (tourAt >= 0) tourShow(tourAt); });
+window.addEventListener("resize", () => tourPlace(window.innerWidth !== tourW));   // the address bar of a phone only changes the height: no scrolling then
+new ResizeObserver(() => tourPlace(false)).observe(document.body);   // the page grew (pictures, data): keep the hole on the part
 $("tourOn").onchange = () => { S.tour = $("tourOn").checked ? "on" : "off"; save(); };
-{ const closeSet = () => { if (S.tour === "on" && tourAt < 0 && S.importDone) setTimeout(() => { $("tourSkip").checked = false; tourShow(0); }, 150); };
+{ const closeSet = () => { if (S.tour === "on" && tourAt < 0 && S.importDone) setTimeout(() => { tourShow(0); }, 150); };
   new MutationObserver(() => { if (!$("setModal").classList.contains("open")) closeSet(); }).observe($("setModal"), {attributes:true, attributeFilter:["class"]}); }
 // first visit (or switched on again): start the tour
 const tourPending = () => S.tour === undefined || S.tour === "on";
 // the tour only comes after a complete import (stat window → equipment → build → Apply)
 window.__tourAfterImport = () => tourAfterImport();
-function tourAfterImport(){ S.importDone = Date.now(); if (NEWSCAN_NOTOUR){ NEWSCAN_NOTOUR = false; if (S.tour === undefined) S.tour = "off"; save(); return false; } save(); if (!tourPending()) return false; setTimeout(() => { $("tourSkip").checked = false; tourShow(0); }, 450); return true; }
+function tourAfterImport(){ S.importDone = Date.now(); if (NEWSCAN_NOTOUR){ NEWSCAN_NOTOUR = false; if (S.tour === undefined) S.tour = "off"; save(); return false; } save(); if (!tourPending()) return false; setTimeout(() => { tourShow(0); }, 450); return true; }
 setTimeout(() => { if (S.importDone && tourPending() && !$("setModal").classList.contains("open") && !$("impModal").classList.contains("open")) tourShow(0); }, 400);
 var WELCOME_PEEK = false;
+$("welcomeLogo").src = document.querySelector("header .logo img").src;
 $("welcomeClose").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); };
 /* ---------- first-time help: welcome choices, the ❓ Help window ("where is what"), keyboard and a header that always fits ---------- */
 $("welcomeTry").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); randomTemplate(); };
 $("welcomeTour").onclick = () => helpTour();
-function helpTour(){ WELCOME_PEEK = true; $("welcome").classList.remove("on"); $("helpModal").classList.remove("open"); $("tourSkip").checked = false; setTimeout(() => tourShow(0), 60); }
+function helpTour(){ WELCOME_PEEK = true; $("welcome").classList.remove("on"); $("helpModal").classList.remove("open"); tourShow(0); }
 function helpOpen(){ if (tourAt >= 0) return; $("helpModal").classList.add("open"); setTimeout(() => { const b = $("helpModal").querySelector("[data-close]"); b && b.focus(); }, 30); }
 $("btnHelp").onclick = helpOpen; $("footHelp").onclick = helpOpen;
 $("helpModal").addEventListener("click", ev => { const b = ev.target.closest("[data-help]"); if (!b) return; const h = b.dataset.help;
@@ -5098,7 +5099,6 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   .iwho h2{overflow-wrap:anywhere;line-height:1.15;font-size:clamp(17px,5.4vw,22px)!important}
   .iact{flex-wrap:nowrap!important;flex:0 0 auto}
   /* tour on phones */
-  .tcard{border-radius:16px;padding:14px 14px 10px;box-shadow:0 -6px 30px rgba(0,0,0,.6)}
   .tcard h4{font-size:18px}.tcard .ttext{font-size:14px}
   .tcard .btn{min-height:44px;padding:8px 16px}
   /* top-5 options fold into one line that says what's picked */
@@ -5704,22 +5704,18 @@ html{scrollbar-gutter:stable}
 /* ===== usability pass: welcome screen, ❓ Help window, header that always fits, keyboard focus ===== */
 /* welcome: a solid card (readable also in the light version, where the blur behind it is off) with 3 steps and two easy ways out */
 html body .welcome{background:rgba(5,8,15,.74);padding:16px;overflow:auto}
-html body .welcome .wcard{position:relative;max-width:640px;width:100%;padding:30px 30px 24px;border-radius:18px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line2);box-shadow:0 24px 70px rgba(0,0,0,.55)}
+html body .welcome .wcard{position:relative;max-width:560px;width:100%;padding:28px 28px 24px;border-radius:18px;background:linear-gradient(var(--panel),var(--panel)),var(--bg);border:1px solid var(--line2);box-shadow:0 24px 70px rgba(0,0,0,.55)}
 html body .welcome .wclose{top:10px;right:12px;font-size:20px;color:var(--muted);border-radius:8px;width:36px;height:36px;padding:0}
 html body .welcome .wclose:hover{color:var(--text);background:rgba(255,255,255,.06)}
-.welcome .wkick{font:800 11.5px/1 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
-html body .welcome h2{font-size:25px;line-height:1.25;margin:0 0 18px;color:var(--text)}
-.wsteps{list-style:none;margin:0 0 22px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:left}
-.wsteps li{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
-.wsteps li b{font-size:14px;color:var(--text)}.wsteps li span:not(.wn){font-size:12.5px;line-height:1.45;color:var(--muted)}
+.wbrand{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:14px}.wbrand img{image-rendering:pixelated}.wbrand .pxbrand{font:400 13px/1.25 "Press Start 2P",var(--mono);color:var(--text)}.wbrand .pxbrand i{font-style:normal;color:var(--accent)}
+html body .welcome h2{font-size:25px;line-height:1.25;margin:0 0 18px;color:var(--text);text-wrap:balance}
+.wsteps{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.wsteps li{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:14px;line-height:1.3;color:var(--text)}
 .wn{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;flex:none;background:var(--accent);color:#111;font:900 13px/1 system-ui,sans-serif}
-.walt{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;color:var(--dim);font-size:13px}
-.wlink{background:none;border:0;padding:4px 2px;font:inherit;font-weight:700;color:var(--muted);cursor:pointer;text-decoration:underline;text-underline-offset:3px}.wlink:hover{color:var(--text)}
+.wbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wbtns .btn{justify-content:center;min-height:46px;font-size:14.5px}html body .welcome .wbtns .wgo{grid-column:1/-1;font-size:17px;min-height:52px;padding:10px;box-shadow:none}
 html body .welcome .dcwel{margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
-body.light .welcome .wsteps li,body.day .welcome .wsteps li{background:rgba(0,0,0,.035)}
-@media (max-width:640px){.wsteps{grid-template-columns:1fr;gap:8px}.wsteps li{display:grid;grid-template-columns:24px 1fr;column-gap:10px;padding:10px}.wsteps li .wn{grid-row:span 2}
-  html body .welcome .wcard{padding:24px 16px 18px}html body .welcome h2{font-size:21px;padding:0 24px}}
-@media (max-width:640px){.walt > span{display:none}.walt{flex-direction:column;gap:2px}}
+@media (max-width:640px){.wbtns{grid-template-columns:1fr}.wsteps{gap:8px}.wsteps li{font-size:13px;padding:10px 6px}
+  html body .welcome .wcard{padding:22px 16px 18px}html body .welcome h2{font-size:21px}}
 /* ❓ Help button + window */
 .helpbtn .hq{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;font:900 11.5px/1 system-ui,sans-serif}
 html body .modal .panel.helppanel{width:min(780px,100%);padding:20px 22px}
