@@ -44,7 +44,7 @@ async function medalSync(){
 }
 
 /* ---- pictures: pixel art like the game's own item icons, 18 x 23 pixels. Five ribbon shapes (t = ribbon, b = medal, last = row above the 6 x 6 sign);
-   the dark edge, light and shade are worked out from the shape. Open = only a dashed edge ---- */
+   the dark edge, light and shade are worked out from the shape. Open (no medal) = only a dashed edge; not won yet = dimmed ---- */
 const MEDAL_SHAPES = [
   ["..ttt......ttt..|..tttt....tttt..|...tttt..tttt...|....tttttttt....|.....tttttt.....|......bbbb......|....bbbbbbbb....|...bbbbbbbbbb...|...bbbbbbbbbb...|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|...bbbbbbbbbb...|...bbbbbbbbbb...|....bbbbbbbb....|......bbbb......", 7],   // medal on a ribbon
   ["....bbb..bbb....|...bbbbbbbbbb...|.bbbbbbbbbbbbbb.|.bbbbbbbbbbbbbb.|..bbbbbbbbbbbb..|.bbbbbbbbbbbbbb.|.bbbbbbbbbbbbbb.|.bbbbbbbbbbbbbb.|..bbbbbbbbbbbb..|.bbbbbbbbbbbbbb.|.bbbbbbbbbbbbbb.|...bbbbbbbbbb...|....bbb..bbb....|...tttt..tttt...|...tttt..tttt...|..tttt....tttt..|..tt.t....t.tt..", 2],   // rosette
@@ -53,16 +53,16 @@ const MEDAL_SHAPES = [
   ["tttttttttttttttt|tttttttttttttttt|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbb..bbbbb..|..bbbb....bbbb..|..bb........bb..", 4]]   // banner
   .map(([g, y]) => [g.split("|"), y]);
 function medalSvg(shape, k, rank){
-  const [G, sy] = MEDAL_SHAPES[shape % 5], m = medalOf(k), won = m && rank, sign = m ? m.i.split("|") : null, D = {};
+  const [G, sy] = MEDAL_SHAPES[shape % 5], m = medalOf(k), sign = m ? m.i.split("|") : null, D = {};
   const at = (x, y) => (G[y - 1] || "")[x - 1] || ".", px = (c, x, y) => { D[c] = (D[c] || "") + `M${x} ${y}h1v1h-1z`; };
   for (let y = 0; y < 19; y++) for (let x = 0; x < 18; x++){
     const p = at(x, y);
-    if (p === "."){ if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => "tb".includes(at(x + i, y + j)))) if (won || (x + y) % 3) px("me", x, y); continue; }
+    if (p === "."){ if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => "tb".includes(at(x + i, y + j)))) if (m || (x + y) % 3) px("me", x, y); continue; }
     if (sign && (sign[y - 2 - sy] || "")[x - 6] === "x" && p === "b"){ px("mi", x, y); continue; }
-    if (won) px(p + (at(x, y - 1) !== p || at(x - 1, y) !== p ? "l" : at(x, y + 1) !== p || at(x + 1, y) !== p ? "d" : "m"), x, y); else px("mf", x, y);
+    if (m) px(p + (at(x, y - 1) !== p || at(x - 1, y) !== p ? "l" : at(x, y + 1) !== p || at(x + 1, y) !== p ? "d" : "m"), x, y); else px("mf", x, y);
   }
-  if (won) for (let i = 0; i < rank; i++){ const x = 9 - rank * 2 + i * 4; [[1, 0, "bl"], [0, 1, "bl"], [1, 1, "bm"], [2, 1, "bd"], [1, 2, "bd"]].forEach(([a, b, c]) => px(c, x + a, 20 + b)); }   // one stone per rank
-  return `<svg class="mdl${won ? " r" + rank : " open"}" viewBox="0 0 18 23" shape-rendering="crispEdges" aria-hidden="true"${m ? ` style="--mr:${m.c}"` : ""}>${Object.entries(D).map(([c, d]) => `<path class="${c}" d="${d}"/>`).join("")}</svg>`;
+  if (m) for (let i = 0; i < rank; i++){ const x = 9 - rank * 2 + i * 4; [[1, 0, "bl"], [0, 1, "bl"], [1, 1, "bm"], [2, 1, "bd"], [1, 2, "bd"]].forEach(([a, b, c]) => px(c, x + a, 20 + b)); }   // one stone per rank
+  return `<svg class="mdl${m ? ` r${rank || 1}${rank ? "" : " dim"}` : " open"}" viewBox="0 0 18 23" shape-rendering="crispEdges" aria-hidden="true"${m ? ` style="--mr:${m.c}"` : ""}>${Object.entries(D).map(([c, d]) => `<path class="${c}" d="${d}"/>`).join("")}</svg>`;
 }
 const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k === k), k, rank);
 
@@ -76,7 +76,7 @@ function medalOff(at){ const L = medalRow(); if (!L[at]) return; L[at] = null; m
 function medalDraw(){
   const box = $("cbMedals"); if (!box) return;
   const h = medalRow().map((k, i) => { const m = medalOf(k), r = medalRank(k), t = m ? `${MEDAL_RANKS[r - 1]} medal: ${m.n}. Drag to move, right-click to take it off` : "Open ribbon: click to pick a medal";
-      return `<button type="button" class="mslot" data-mslot="${i}" draggable="${!!m}" title="${t}" aria-label="${t}">${medalSvg(i, k, r)}</button>`; }).join("")
+      return `<button type="button" class="mslot" data-mslot="${i}" draggable="${!!m}" title="${t}" aria-label="${t}">${m ? medalPic(k) : medalSvg(4)}</button>`; }).join("")
     + `<button type="button" class="btn small mall" data-medals>Medals ${medalWon().length}/${MEDALS.length}</button>`;
   if (box.dataset.v !== h){ const f = document.activeElement && document.activeElement.dataset.mslot; box.dataset.v = h; box.innerHTML = h; if (f) box.children[f].focus(); }
   if ($("medalModal").classList.contains("open")) medalWindow();
@@ -106,15 +106,15 @@ function medalWindow(){
     <div class="mgrid">${MEDALS.map(m => { const r = medalRank(m.k), v = medalVal(m), next = m.at[r], on = row.includes(m.k);
       return `<div class="mcard${r ? "" : " no"}">${medalPic(m.k)}<div><b>${m.n}</b>${r ? `<span class="mrk r${r}">${MEDAL_RANKS[r - 1]}</span>` : ""}<small>${next ? `${m.d(next)} for ${MEDAL_RANKS[r]}` : "Highest rank reached"}</small>
         ${next ? `<div class="mbar" role="progressbar" aria-valuenow="${Math.min(v, next)}" aria-valuemax="${next}" aria-label="${m.n}"><i style="transform:scaleX(${Math.min(1, v / next)})"></i></div><small class="mnum">${Math.min(v, next)} / ${next}</small>` : ""}
-        ${r ? `<button type="button" class="btn small mput" data-mput="${m.k}">${on && medalAt === null ? "Take off" : "Show next to character"}</button>` : ""}</div></div>`; }).join("")}</div>
+        </div>${r ? `<button type="button" class="btn small mput${on ? " on" : ""}" data-mput="${m.k}" title="${on ? "Next to your character. Click to take it off" : "Show next to your character"}" aria-label="${m.n}: ${on ? "selected, take off" : "show next to your character"}">${on ? "Selected" : "+"}</button>` : ""}</div>`; }).join("")}</div>
     ${MED.row ? `<button type="button" class="btn small mauto" data-mauto>Show my newest five again</button>` : ""}
     <p class="note">${inn ? "Your medals are saved with your account." : "Your medals are kept in this browser. Log in with Discord to keep them on every device."}</p>`;
 }
 $("medalBody").addEventListener("click", async ev => {
   const p = ev.target.closest("[data-mput]");
   if (p){ const k = p.dataset.mput, L = medalRow(), i = L.indexOf(k);
-    if (medalAt !== null){ medalPlace(k, medalAt); $("medalModal").classList.remove("open"); }
-    else if (i >= 0){ L[i] = null; medalSetRow(L); } else medalPlace(k, L.includes(null) ? L.indexOf(null) : 4);
+    if (i >= 0){ L[i] = null; medalSetRow(L); }
+    else if (medalAt !== null){ medalPlace(k, medalAt); $("medalModal").classList.remove("open"); } else medalPlace(k, L.includes(null) ? L.indexOf(null) : 4);
     return; }
   if (ev.target.closest("[data-mauto]")){ medalSetRow(null); return; }
   if (ev.target.closest("[data-mshare]")){ const url = medalLink();
