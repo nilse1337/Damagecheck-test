@@ -3440,7 +3440,7 @@ function renderInspector(){
   const EL = [["fire","🔥","Fire"],["ice","❄","Ice"],["lightning","⚡","Lightning"],["holy","✨","Holy"],["poison","☠","Poison"]];
   const ev = k => k === "fire" ? e.fire : k === "ice" ? e.ice : (e.el && e.el[k]) || 0;
   const elChips = EL.filter(([k]) => ev(k)).map(([k, ic, nm]) => { const x = ev(k), kind = x === 1 ? "weak" : x === -2 ? "immune" : "resist";
-    return `<span class="elchip ${kind} ec-${k}" title="${nm}: ${kind === 'weak' ? 'takes extra damage' : kind === 'immune' ? 'takes no damage' : 'takes less damage'}">${ic} ${nm} <b>${kind === "weak" ? "×1.25" : kind === "immune" ? "×0" : "×0.75"}</b></span>`; }).join("")
+    return `<span class="elchip ${kind} ec-${k}" title="${nm}: ${kind === 'weak' ? 'takes extra damage' : kind === 'immune' ? 'takes no damage' : 'takes less damage'}">${ic} ${nm}${kind === "weak" ? " weakness" : ""} <b>${kind === "weak" ? "×1.25" : kind === "immune" ? "×0" : "×0.75"}</b></span>`; }).join("")
     + (e.isUndead ? `<span class="elchip undead ec-undead" title="A Cleric's Heal damages it">💀 Undead <b>Heal</b></span>` : "");
   const KC = {ok:"#10b981", near:"#eab308", bad:"#ef4444"};
   const kst = (lab, val, sub, cls, col) => `<div class="kst ${cls || ''}" style="--kc:${col || KC[cls] || '#64748b'}"><span>${lab}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
