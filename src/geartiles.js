@@ -177,9 +177,9 @@ function gearTile(t, at, plain){ return gReal(() => { const [ico, col, lbl] = GT
 /* the line "Now: …" in the window behind the + */
 function gearNow(t){ return gReal(() => t.k === "job" ? `${gTips().length} tips` : t.k === "stat" ? (s => s.rate ? `1 ${s.A} ≈ ${s.rate.toFixed(1)} ${s.main}` : "")(gStats()) : !gHasGear() ? "" :
   t.k === "perf" ? `${Math.round(gPerfect(60).pc * 100)}%` : t.k === "upg" ? (x => x ? `${x.name} ${gPc(x.g)}` : "")(gUpgrades(60)[0]) : t.k === "slots" ? `${gOpen()} open` : (x => x ? `${x.name} (Lv ${x.lv})` : "")(gSoon()[0])); }
-document.addEventListener("change", ev => { const e = ev.target.closest && ev.target.closest("[data-gopt]"); if (!e) return; const [id, k] = e.dataset.gopt.split(":"), t = tileById(id); if (!t) return; t[k] = k === "by" ? e.value : +e.value; renderAll(); });
+document.addEventListener("change", ev => { const e = ev.target.closest && ev.target.closest("[data-gopt]"); if (!e) return; const [id, k] = e.dataset.gopt.split(":"), t = tileLive(tileById(id)); if (!t) return; t[k] = k === "by" ? e.value : +e.value; renderAll(); });
 /* − and + on the list for a budget, and Reset. The list keeps its place while the tile is drawn again */
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-gstep],[data-greset]"); if (!b) return; const [id, i, d] = (b.dataset.gstep || b.dataset.greset).split(":"), t = tileById(id); if (!t) return;
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-gstep],[data-greset]"); if (!b) return; const [id, i, d] = (b.dataset.gstep || b.dataset.greset).split(":"), t = tileLive(tileById(id)); if (!t) return;
   const g = gGrade(t), mx = gMax(t), k = gMixKey(g, mx), own = Object.assign({}, t.own), q = s => document.querySelector(`#summary [data-tid="${id}"] ${s}`), top = q(".gmix") ? q(".gmix").scrollTop : 0;
   if (b.dataset.greset) delete own[k]; else { const L = gReal(() => gMix(own[k] || null, g, mx)).rows.map(({slot, name, sc, n}) => ({slot, name, sc, n})); if (!L[i]) return; L[i].n += +d; own[k] = L; }
   if (Object.keys(own).length) t.own = own; else delete t.own;
