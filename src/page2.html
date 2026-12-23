@@ -2419,7 +2419,6 @@ html body #summary .tile.has-split .th .tf{position:relative!important;top:auto!
 /* narrow phones: the header buttons fit on one row (Reset shows only its icon, a bit less padding) */
 @media (max-width:560px){
 html body header .hbtns{gap:5px!important}
-html body header #btnTheme{display:none!important}   /* phones: light / dark is in the footer and in Settings; here it fell off the screen */
 html body header .btn.resetbtn .lbltxt{display:none!important}
 html body header .btn.resetbtn{padding-left:12px!important;padding-right:12px!important}
 html body header .btn.newscan{padding-left:10px!important;padding-right:10px!important}
@@ -2905,7 +2904,6 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
     <button class="btn resetbtn" id="btnImport" title="Reset data" aria-label="Reset data">↺ <span class="lbltxt">Reset data</span></button>
     <button class="btn helpbtn" id="btnHelp" aria-label="Help: how the site works and where everything is" data-tip="<b>❓ Help</b><br>How the site works and where everything is. Shortcut: press <b>?</b>"><span class="hq" aria-hidden="true">?</span> <span class="lbltxt">Help</span></button>
     <button class="btn" id="btnSettings" title="Settings" aria-label="Settings">⚙ <span class="lbltxt">Settings</span></button>
-    <button class="btn" id="btnTheme" title="Switch between dark and light" aria-label="Switch between dark and light">☀</button>
   </div>
 </header>
 <div class="litebar" id="liteBar">⚡ Light version: hardware acceleration is off in your browser, so the animated backgrounds are switched off to keep things fast. <button type="button" id="liteFull">Show the full version</button><button type="button" class="x" id="liteX" title="Hide this message">✕</button></div>
@@ -3197,7 +3195,7 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
       <li><b>↺ Reset data</b> start over. Your saved history stays.</li>
       <li><b>Windia / Zenith</b> your world. It sets the market prices.</li>
       <li><b>⚙ Settings</b> formulas, darkness, ACC estimate, hidden suggestions.</li>
-      <li><b>☀ / ☾</b> dark or light. <b>🎨 STYLE</b> (left edge) changes the look of the whole site.</li>
+      <li><b>☀ Light / 🌙 Dark</b> (bottom of the page) dark or light. <b>🎨 STYLE</b> (left edge) changes the look of the whole site.</li>
       <li><b>Discord</b> (optional) keeps your character on every device.</li>
     </ul>
     <div class="hsh">Good to know</div>
@@ -4666,7 +4664,7 @@ function renderSettings(){
   const c = CLASSES[S.bClass]; $("lblPrimary").textContent = c.stat;
   $("outEst").textContent = classAcc(S.bClass, S.level, S.bPrimary, S.bLuk) + S.bGear;
   $("estNote").textContent = `floor((1.2 × ${c.stat.split(" ")[1]} + 2 × Lv + 0.6 × LUK) / ${c.div} + ${c.add}) + gear`;
-  document.body.classList.toggle("light", S.theme === "light"); $("btnTheme").textContent = S.theme === "light" ? "☾" : "☀"; { const b = document.querySelector("[data-theme-tog]"); b.textContent = S.theme === "light" ? "🌙 Dark" : "☀ Light"; b.setAttribute("aria-label", `Switch to the ${S.theme === "light" ? "dark" : "light"} version`); } document.querySelectorAll("[data-theme-set]").forEach(b => { const on = (b.dataset.themeSet === "light") === (S.theme === "light"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); syncLightInv();
+  document.body.classList.toggle("light", S.theme === "light"); { const b = document.querySelector("[data-theme-tog]"); b.textContent = S.theme === "light" ? "🌙 Dark" : "☀ Light"; b.setAttribute("aria-label", `Switch to the ${S.theme === "light" ? "dark" : "light"} version`); } document.querySelectorAll("[data-theme-set]").forEach(b => { const on = (b.dataset.themeSet === "light") === (S.theme === "light"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); syncLightInv();
 }
 
 
@@ -4922,7 +4920,7 @@ $("inSearch").addEventListener("keydown", e => { if (e.key === "Escape" && $("in
 ["inWeakMul","inStrongMul"].forEach((id, i) => $(id).addEventListener("input", e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0){ S[i ? "strongMul" : "weakMul"] = v; renderAll(); } }));
 $("btnSettings").onclick = () => { renderBlacklist(); $("setModal").classList.add("open"); };
 document.querySelectorAll("[data-theme-set]").forEach(b => b.onclick = () => { S.theme = b.dataset.themeSet; renderAll(); });
-$("btnTheme").onclick = document.querySelector("[data-theme-tog]").onclick = () => { S.theme = S.theme === "light" ? "dark" : "light"; renderAll(); };
+document.querySelector("[data-theme-tog]").onclick = () => { S.theme = S.theme === "light" ? "dark" : "light"; renderAll(); };
 $("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPrimary, S.bLuk) + S.bGear; renderAll(); };
 { const RT = `<b>Reset everything</b><ul><li>Clears your character (stat window, class, level, skill), all gear you pasted, the best-set and upgrade choices, potions, buffs, filters and hidden monsters.</li><li>Keeps: pinned ★ monsters, monsters you edited and the light/dark theme.</li><li>Can't be undone — you'll need to paste your stat window and gear again.</li></ul>`;
   $("resetTip").dataset.tip = RT;
