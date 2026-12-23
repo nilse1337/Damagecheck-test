@@ -35,7 +35,7 @@ const MEDALS = [
 const CR_TOP = [10000, 5000, 1000, 100];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
-// row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code: from the login Worker
+// row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code, admin: from the login Worker
 let MED = {ev:{}, got:{}, row:null, rowT:0};
 try { MED = Object.assign(MED, JSON.parse(localStorage.getItem(MEDAL_KEY) || "{}")); } catch(e){}
 const medalDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -73,7 +73,7 @@ async function medalSync(){
   let by = null; try { by = localStorage.getItem("dc_invite_v1"); } catch(e){}
   try { const r = await __dcPost("/medals", {ev:MED.ev, got:MED.got, row:MED.row, frame:MED.frame, rowT:MED.rowT, by}); if (!r.ok) return;
     if (by) localStorage.removeItem("dc_invite_v1");
-    const now = JSON.stringify(MED); MED = {...MED, ...r.medals, code:r.code, inv:r.invited}; if (JSON.stringify(MED) === now) return;
+    const now = JSON.stringify(MED); MED = {...MED, ...r.medals, code:r.code, inv:r.invited, admin:!!r.admin}; if (JSON.stringify(MED) === now) return;
     try { localStorage.setItem(MEDAL_KEY, JSON.stringify(MED)); } catch(e){} medalCheck(); medalDraw(); } catch(e){}
 }
 
