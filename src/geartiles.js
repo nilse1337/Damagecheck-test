@@ -4,13 +4,12 @@
 let REALC = null;
 const GTILE = {
   perf:["🏆", "#c2740a", "Perfect build"], upg:["⬆", "#2563eb", "Best next upgrade"], slots:["📜", "#0f8f80", "Open scroll slots"], next:["🎁", "#7c3aed", "New gear soon"],
-  stat:["⚖", "#be2a78", "What raises your damage"], build:["🧭", "#0b87a8", "Build check"], job:["🎓", "#4f46e5", "About your job"]};
+  stat:["⚖", "#be2a78", "What raises your damage"], job:["🎓", "#4f46e5", "About your job"]};
 const GTILE_KINDS = [["Your gear and build", [
   ["perf", "🏆", "Perfect build", "How close your gear is to the best you can wear at your level.", {k:"perf"}],
   ["upg", "⬆", "Best next upgrade", "The change that adds the most damage, or the most for your mesos.", {k:"upg"}],
   ["slots", "📜", "Open scroll slots", "The slots you still have open and what to scroll on them.", {k:"slots"}],
-  ["next", "🎁", "New gear soon", "Better gear you can wear within 10 levels.", {k:"next"}],
-  ["build", "🧭", "Build check", "What to look at in your build: stats, accuracy, gear and skill.", {k:"build"}]]],
+  ["next", "🎁", "New gear soon", "Better gear you can wear within 10 levels.", {k:"next"}]]],
  ["Your job", [
   ["job", "🎓", "About your job", "Short tips for your job, worked out from your own character.", {k:"job"}],
   ["stat", "⚖", "What raises your damage", "What 5 points of each stat are worth to you.", {k:"stat"}]]]];
@@ -105,23 +104,6 @@ const gStats = () => gMemo("stat", () => { const model = gearModel(), b = gAvg({
   const m1 = v({[main]:20}), a1 = v({[atk]:20});
   return {A, main:up(main), rate:m1 > 0 ? a1 / m1 : 0, rows:rows.sort((x, y) => y[1] - x[1]).slice(0, 5)}; });
 
-/* ---------- build check: only things worth a look, the most important first ---------- */
-const gChecks = () => gMemo("build", () => { const L = [], add = (t, x, bad) => L.push({t, x, bad:bad !== false}), G = BUILDS[buildGroup()] || null, cb = currentBuild(), sk = RR.sk;
-  if (S.skillLv < sk.max) add(`${esc(sk.name)} is Lv ${S.skillLv} of ${sk.max}`, "Every level of your attack skill adds damage.");
-  if (gHasGear()){
-    if (S.gearLv && S.level > S.gearLv) add(`Gear scanned at Lv ${S.gearLv}, you are ${S.level}`, "Scan it again if you changed something.");
-    if (G && cb && cb.gk !== "bandit" && S.charImported){ const b = baseStats(), up = G.stat.toUpperCase(), M = G.main.toUpperCase(), have = b[G.stat], need = secReq(S.level), floor = cb.gk === "assassin" ? DEX_FLOOR : 4;
-      if (cb.k === "std" && have < need) add(`${need - have} more ${up} for gear of Lv ${S.level}`, `Your build keeps ${up} at about your level − 10. You have ${have} without gear.`);
-      else if (cb.k === "std" && have > need + 10) add(`${have - need} more ${up} than your gear needs`, `Put your next points in ${M}.`);
-      else if (cb.k === "none" && have > floor + 3) add(`You picked ${esc((G.list.find(x => x.k === "none") || {}).l || "")}, but have ${have} ${up}`, `That build keeps ${up} at ${floor}. Not your build? Pick another one on the Gear page.`); }
-    const P = gPerfect(60), w = P.rows.find(x => x.label === "Weapon" && x.p.it && !x.p.keep); if (w && w.g > 0.05) add(`A better weapon: ${esc(w.p.name)}`, `${gPc(w.g)} damage per hit with 60% scrolls that all work.`);
-    const none = P.rows.filter(x => { const s = SLOTS.find(y => y[1] === x.label); return s && !S.gear[s[0]] && !((s[0] === "top" || s[0] === "bottom") && S.gear.overall) && !(s[0] === "overall" && (S.gear.top || S.gear.bottom)); }).map(x => x.label.toLowerCase());
-    if (none.length) add(`Nothing on: ${none.join(", ")}`, "You can already wear something there that adds damage.");
-    const open = gOpen(); if (open) add(`${open} open scroll slot${open === 1 ? "" : "s"}`, "Free room for more damage."); }
-  { const A = totalAcc(), near = EVAL.filter(e => !e.isPQ && !e.isBoss && !isSpecialMob(e) && Math.abs(e.level - S.level) <= 5), miss = near.filter(e => hitChance(S.level, A, e.level, e.avoid, S.mode) < 0.995);
-    if (miss.length) add(near.length === 1 ? `You sometimes miss ${esc(miss[0].name)}` : `You sometimes miss ${miss.length === near.length ? "all" : miss.length + " of the"} ${near.length} monsters around your level`, `More ACC helps there: every ${S.char.cls === "magician" ? "INT" : "DEX"} gives ${(1.2 / CLASSES[S.char.cls].div).toFixed(2)} ACC.`); }
-  return L; });
-
 /* ---------- job tips: only what follows from the site's own skill, weapon and monster numbers ---------- */
 const gTips = () => gMemo("job", () => { const j = jobOf(), T = [], add = (t, x) => T.push([t, x]), claw = (S.gear.weapon ? S.gear.weapon.sub : defaultWeapon()) === 22, L = skillsForJob().filter(s => s.k !== "basic" && (j.cls !== "thief" || claw === ["lucky-seven", "drain", "avenger"].includes(s.k))),   // thieves: only the skills of the weapon in hand
     cls = CLASSES[S.char.cls], G = BUILDS[buildGroup()] || null;
@@ -174,7 +156,6 @@ function gearTile(t, at, plain){ return gReal(() => { const [ico, col, lbl] = GT
   if (t.k === "job"){ const T = gTips(), n = T.length, i = (GTIP[t.id] || 0) % n;   // every tip is there, on top of each other: the tile keeps its size and they fade over
     return out("", `${esc(jobOf().label.replace(/ \(.*/, ""))} · <span class="gtn">${i + 1}</span> of ${n}`, `<div class="gtips">${T.map((x, k) => `<div class="gtip${k === i ? " on" : ""}" aria-hidden="${k !== i}"><b>${x[0]}</b><p>${x[1]}</p></div>`).join("")}</div>${opts(`<button type="button" class="gnav" data-gtip="${t.id}:-1" aria-label="Previous tip">‹</button><span class="gdots">${T.map((_, k) => `<i class="${k === i ? "on" : ""}" data-gdot="${t.id}:${k}"></i>`).join("")}</span><button type="button" class="gnav" data-gtip="${t.id}:1" aria-label="Next tip">›</button>`)}`); }
   if (t.k === "stat"){ const s = gStats(); return out(s.rate ? `1 ${s.A} <span class="vunit">≈ ${s.rate.toFixed(1)} ${s.main}</span>` : "—", "Extra damage per hit, crits counted:", rows(s.rows.map(([l, v]) => gRow(l, `<i class="${v > 0.00005 ? "up" : ""}">+${(v * 100).toFixed(1)}%</i>`)))); }
-  if (t.k === "build"){ const L = gChecks(), n = L.length; return out(n ? `${n} <span class="vunit">thing${n === 1 ? "" : "s"} to look at</span>` : `<span class="ok">Looks good</span>`, n ? "" : gHasGear() ? "Your stats, accuracy, gear and skill are in order for your level." : "Scan your gear too, so this tile can check it.", n ? `<div class="glist">${L.slice(0, 3).map(x => `<div><b>${x.t}</b><small>${x.x}</small></div>`).join("")}${n > 3 ? `<em>and ${n - 3} more: ${L.slice(3).map(x => x.t).join(" · ")}</em>` : ""}</div>` : "", gHasGear() ? go : at + ' data-tilego="#gear"'); }
   if (!gHasGear()) return out("—", G_ASK, `<div class="tf"><span class="tmore">Go to Gear</span></div>`, go);
   if (t.k === "perf"){ const g = gGrade(t), mx = PRICES.d ? gMax(t) : 0, own = mx && t.own && t.own[gMixKey(g, mx)];
     if (mx){ const M = gMix(own || null, g, mx), over = M.spent - mx, w = Math.min(100, M.spent / mx * 100), any = M.rows.length, sum = `~${fmtMz(Math.round(M.spent))}`;
@@ -194,7 +175,7 @@ function gearTile(t, at, plain){ return gReal(() => { const [ico, col, lbl] = GT
   return out(x ? `<span class="gname">${esc(x.name)}</span>` : "—", x ? `${x.label} from <b>Lv ${x.lv}</b>: <b class="gup">${gPc(x.g)}</b> damage per hit, without scrolls.` : `No new gear up to Lv ${S.level + 10} does more damage than what you can already wear.`,
     L.length > 1 ? rows(L.slice(1, 5).sort((a, b) => a.lv - b.lv).map(y => gRow(`Lv ${y.lv}: ${esc(y.name)}`, `<i class="up">${gPc(y.g)}</i>`, y.label))) : "", go); }); }
 /* the line "Now: …" in the window behind the + */
-function gearNow(t){ return gReal(() => t.k === "job" ? `${gTips().length} tips` : t.k === "stat" ? (s => s.rate ? `1 ${s.A} ≈ ${s.rate.toFixed(1)} ${s.main}` : "")(gStats()) : t.k === "build" ? (n => n ? `${n} to look at` : "looks good")(gChecks().length) : !gHasGear() ? "" :
+function gearNow(t){ return gReal(() => t.k === "job" ? `${gTips().length} tips` : t.k === "stat" ? (s => s.rate ? `1 ${s.A} ≈ ${s.rate.toFixed(1)} ${s.main}` : "")(gStats()) : !gHasGear() ? "" :
   t.k === "perf" ? `${Math.round(gPerfect(60).pc * 100)}%` : t.k === "upg" ? (x => x ? `${x.name} ${gPc(x.g)}` : "")(gUpgrades(60)[0]) : t.k === "slots" ? `${gOpen()} open` : (x => x ? `${x.name} (Lv ${x.lv})` : "")(gSoon()[0])); }
 document.addEventListener("change", ev => { const e = ev.target.closest && ev.target.closest("[data-gopt]"); if (!e) return; const [id, k] = e.dataset.gopt.split(":"), t = tileById(id); if (!t) return; t[k] = k === "by" ? e.value : +e.value; renderAll(); });
 /* − and + on the list for a budget, and Reset. The list keeps its place while the tile is drawn again */
