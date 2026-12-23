@@ -1669,6 +1669,7 @@ body.nodata #btnNewScan{background:linear-gradient(180deg,#ffd84a,#f5a623)!impor
 #impModal:has(#impLive.scopts) .panel.wide{width:fit-content!important;max-width:min(1120px,100%)}
 #impLive.scopts{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(260px,330px)}
 @media (max-width:1000px){#impLive.scopts{grid-auto-flow:row}}
+#impLive.scopts .impback{justify-self:start;margin:0}@media (min-width:1001px){#impLive.scopts .scopt{grid-row:1}#impLive.scopts .impback{grid-area:2/1}}
 .eggov .egghint{position:absolute;top:14px;right:18px;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:700 12px/1.6 system-ui;opacity:.7;pointer-events:none}
 /* style 9 (button 7): Happyville at Christmas — night sky, falling snow, snowy islands, the town at the bottom (maplestory.io) */
 body.st9{--bg:#0b1428;--panel:rgba(14,24,46,.9);--panel2:rgba(22,36,66,.92);--line:#23385f;--line2:#2f4a7a;--text:#f2f6ff;--muted:#b9c8e6;--dim:#7e90b4;
@@ -5130,6 +5131,7 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   #impLive .mphoto > b{font-size:15px}#impLive .mphoto small{color:var(--muted);font-size:12.5px;line-height:1.4}
   #impLive .mpbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   #impLive .mpbtns .btn{display:flex;align-items:center;margin:0;min-height:52px;justify-content:center;font-size:14.5px;cursor:pointer}
+  #impLive .mpbtns img{width:24px;height:24px;object-fit:contain;margin-right:8px}
   #impLive #manName{width:100%;min-height:48px;font-size:16px}
   #impLive .mphoto > .btn{display:flex;align-items:center;width:100%;min-height:48px;margin:0;justify-content:center}
   /* the ways to import: big buttons with an icon, a title and one line of explanation */

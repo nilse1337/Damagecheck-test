@@ -976,6 +976,7 @@ function impNextGear(){
   IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive(); }
 /* phones: no screen sharing. The ways to import, best one first (Niels, 23 Dec). "Live scan" is off for now: to bring it back, give the button
    data-gearcam="1" / data-statcam="stat" or "cinfo" again instead of disabled. "Take a photo" is gone; its button had data-mphelp="${kind}" */
+const IMPBACK = `<button type="button" class="btn impback" data-close="impModal">◂ Back</button>`;   // first step: back to where you came from (the welcome window, or the page)
 function phoneShot(kind, next){
   const what = kind === "gear" ? "Screenshots of your item tooltips" : kind === "cinfo" ? "Screenshot of your CHARACTER INFO window" : "Stat window screenshot, DETAIL open";
   const opt = (ico, t, sub) => `<span class="mpico" aria-hidden="true">${ico}</span><span class="mptxt"><b>${t}</b><small>${sub}</small></span>`;
@@ -983,7 +984,7 @@ function phoneShot(kind, next){
     ${kind === "cinfo" ? "" : `<button type="button" class="btn primary mpopt" data-impman="${kind}">${opt("✏️", kind === "gear" ? "Input equipment manually" : "Input all settings manually", kind === "gear" ? "Pick your items and their stats" : "Start with your character name")}</button>`}
     <label class="btn mpopt">${opt("🖼", "From gallery", what)}<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label>
     ${phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn mpopt" disabled>${opt("🎥", "Live scan", "Temporarily unavailable")}</button>` : ""}
-    ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the picture.</small>' : ''}</div>`;
+    ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the picture.</small>' : ''}${kind === "stat" ? IMPBACK : ""}</div>`;
 }
 /* "Input manually" on phones. Stats: first your name (IMPW.man "ask"), ClassicRank fills in what it knows (IMPW.cr), then the check form
    for the rest, typed or read from a screenshot ("fill"). Equipment: finish the import and open the fill-in form on Gear & Upgrades */
@@ -1005,7 +1006,7 @@ function manCard(){
   const c = IMPW.cr, w = cozyWorld();
   if (IMPW.man === "ask") return `<div class="mphoto"><b>✏️ What's your character's name?</b><small>We get what we can from <a href="https://classicrank.com" target="_blank" rel="noopener" style="color:inherit;font-weight:700">ClassicRank</a>: your level, job and equipment.</small>
     <input class="txt" id="manName" value="${esc(IMPW.manName || "")}" placeholder="Character name" aria-label="Character name" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div class="mpbtns">${["windia", "zenith"].map(x => `<button type="button" class="btn ${x === w ? "primary" : ""}" data-cozyw="${x}" aria-pressed="${x === w}">${x === "windia" ? "Windia" : "Zenith"}</button>`).join("")}</div>
+    <div class="mpbtns">${["windia", "zenith"].map(x => `<button type="button" class="btn ${x === w ? "primary" : ""}" data-cozyw="${x}" aria-pressed="${x === w}"><img src="${WORLD_ICON[x]}" alt="">${x === "windia" ? "Windia" : "Zenith"}</button>`).join("")}</div>
     ${IMPW.manMsg ? `<small class="near" role="status">${esc(IMPW.manMsg)}</small>` : ""}
     <button type="button" class="btn go" data-man="find" ${IMPW.manBusy ? "disabled" : ""}>${IMPW.manBusy ? "Looking you up…" : "Find my character ▸"}</button>
     <div class="mpbtns"><button type="button" class="btn" data-man="back">◂ Back</button><button type="button" class="btn" data-man="skip">Fill in everything</button></div></div>`;
@@ -2239,7 +2240,7 @@ function renderImp(){
     else if (opts){ im.className = "implive scopts";
       im.innerHTML = `<div class="scopt main"><span class="scbig">🖥</span><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small><button class="btn go" data-livestat="1">Share screen</button></div>`
         + (phoneScanOn() ? `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value — and please be patient if you decide to use this.</small><button class="btn" data-remotescan="1">Try it</button></div>` : "")
-        + `<div class="scopt paste" data-qopen="1"><span class="scbig">🖼</span><b>Paste Screenshots</b><small>Paste your stat window, character info and item tooltips with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</small><button class="btn" data-qopen="1">Open</button></div>`;
+        + `<div class="scopt paste" data-qopen="1"><span class="scbig">🖼</span><b>Paste Screenshots</b><small>Paste your stat window, character info and item tooltips with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</small><button class="btn" data-qopen="1">Open</button></div>` + IMPBACK;
     }
     else if (phone && IMPW.man) set("impLive", manCard());
     else im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`;
