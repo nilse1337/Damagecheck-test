@@ -642,7 +642,7 @@ function findTooltip(c){
   while (y1 - y > 80 && frac(x, y1, x1, y1) < 0.45) y1--;
   return {x, y, w: x1 - x + 1, h: y1 - y + 1, n: best.n};
 }
-window.__mfGear = {S: () => S, crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), tipPrint: c => tipPrint(c), tipSame: (a, b) => tipSame(a, b), trimTip: c => trimTip(c), tipBest: c => tipBest(c), eqLearn: () => equipLearn(), eqLearned: () => equipLearned(), encFeat: f => encodeFeat(f), decFeat: s => decodeFeat(s)};
+window.__mfGear = {S: () => S, statLater: pics => statCam("stat", pics), crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), tipPrint: c => tipPrint(c), tipSame: (a, b) => tipSame(a, b), trimTip: c => trimTip(c), tipBest: c => tipBest(c), eqLearn: () => equipLearn(), eqLearned: () => equipLearned(), encFeat: f => encodeFeat(f), decFeat: s => decodeFeat(s)};
 /* ---------- EQUIPMENT INVENTORY window: find it on the shared screen and name every worn item from its picture.
    Stats are NOT taken from here — only from the tooltip when you hover an item. ---------- */
 // cell (row, column) of each slot in the 5-wide grid; 33 px per cell at the game's own size
@@ -973,7 +973,8 @@ function impNextGear(){
   // stays out of the window and the totals). Skipping the step puts the old gear back.
   // Back to this step later ("Change" on Equipment, after Continue): the items read in this import stay, to fix or add to
   if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; LIVE.tipDone = []; if (IMPW.cr) crGearFill(); }
-  IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive(); }
+  IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive();
+  if (IMPW.gearReview){ const r = IMPW.gearReview; IMPW.gearReview = null; gearCam({found:r.found, review:true}); } }
 /* phones: no screen sharing. The ways to import, best one first (Niels, 23 Dec). "Live scan" is off for now: to bring it back, give the button
    data-gearcam="1" / data-statcam="stat" or "cinfo" again instead of disabled. "Take a photo" is gone; its button had data-mphelp="${kind}" */
 function phoneShot(kind, next){
@@ -1281,7 +1282,9 @@ function camWatch(ov, v, getStream, restart){
   const stopWatch = () => { clearInterval(iv); document.removeEventListener("visibilitychange", vis); };
   return stopWatch;
 }
-function statCam(kind){
+/* later: photos of the window taken earlier in this scan (Niels, 23 Dec: first everything is scanned, the stat window and
+   then the items, and only then is it all read): no camera, straight to the reading card */
+function statCam(kind, later){
   const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
@@ -1305,7 +1308,7 @@ function statCam(kind){
   const unwatch = camWatch(ov, v, () => stream, () => { stop(); statCam(kind); });
   // the stat window's small digits need pixels: ask for 4K video (phones that can't give it take the best they have)
   const big = ci ? {width:{ideal:1920}, height:{ideal:1080}} : {width:{ideal:3840}, height:{ideal:2160}};
-  navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:{ideal:"environment"}}, big), audio:false})
+  if (!later) navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:{ideal:"environment"}}, big), audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 420); })
     .catch(e => say("bad", "Couldn't open the camera", `${esc(e && e.name || "blocked")} — allow camera access for this site, or use "From gallery".`));
   // the part of the video under the guide box, and a margin around it (PADF of its size on each side, as far as the video
@@ -1470,7 +1473,7 @@ function statCam(kind){
       } };
     // 1) three sharp photos while you hold the phone on the window (a blurry one is taken again); each is read as soon as
     //    it's taken, one after the other, while the next photo is being made
-    const N = 3, shots = []; let tries = 0, queue = Promise.resolve();
+    const N = 3, shots = later ? later.map(pic => ({pic, sh:camSharpness(pic)})) : []; let tries = 0, queue = Promise.resolve();
     const status = () => `${nSure()} of ${keys.length} values sure`;
     // every cut-out the reader read and what it made of it, for the 🐞 report (training pairs: picture → text)
     const logged = async (pic, opt) => { window.__tessLog = []; let pv = null; try { pv = await photoStat(pic, opt); } catch(e){} const log = window.__tessLog || []; window.__tessLog = null; return {pv, log}; };
@@ -1503,10 +1506,14 @@ function statCam(kind){
       say("good", "📸 Hold still", "");
     }
     if (closed) return;
+    // a whole import: the photos wait, the items are scanned first; both are read at the end (Continue on the items)
+    if (!later && shots.length && !ci && IMPW.only !== "stat" && typeof gearCam === "function"){
+      try { navigator.vibrate && navigator.vibrate(60); } catch(e){}
+      IMPW.statLater = shots.map(x => x.pic); stop(); impNextGear(); gearCam({statLater:true}); return; }
     if (shots.length){ try { navigator.vibrate && navigator.vibrate(60); } catch(e){} shots.forEach(x => readPic(x.pic)); }
     if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't get a sharp photo", "Hold the phone still on the window."); return; }
     // 2) camera off: only the reading is left, the card with the fields shows up now
-    const vidInfo = {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
+    const vidInfo = later ? {video:[0, 0], crop:Math.round(later[0].width), later:true} : {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
     camOff(); ov.classList.add("camoff"); frame.appendChild(card); frame.classList.add("reading");
     prog(15 * pics.length, 15 * Math.min(N, pics.length + 1), "You can put your phone down.");
     await queue; if (closed) return;
@@ -1562,6 +1569,7 @@ function statCam(kind){
     const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· ${pics.length} photos, ${ns} of ${keys.length} values sure</span>`);
   }
   ov.addEventListener("click", e => { const b = e.target.closest("[data-sc]"); if (b && b.dataset.sc === "close") stop(); });
+  if (later){ ov.classList.add("camoff"); say("good", "Reading your stat window…", ""); setTimeout(() => { if (!closed) multiRead(); }, 0); }
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-statcam]"); if (b) statCam(b.dataset.statcam); });
 /* a picture of the CHARACTER INFO window (photo, screenshot or camera) → the check step with your picture, level, job and fame */
@@ -1651,7 +1659,7 @@ function gearCam(resume){
     <div class="gctop"><button type="button" class="btn small" data-gc="close" aria-label="Close">✕</button>
       <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
-    <div class="gchint">Hover an item, hold still a moment — at <b>Scan next</b>, go on to the next item.</div>
+    <div class="gchint">${resume && resume.statLater ? "<b>✓ Stat window scanned</b> — now your items. " : ""}Hover an item, hold still a moment — at <b>Scan next</b>, go on to the next item.</div>
     <div class="gcstrip"></div>
     <div class="gcbot"><div class="gczoom" hidden><button type="button" data-zf="1">1×</button><button type="button" data-zf="3">3×</button><button type="button" data-zf="6">6×</button></div><button type="button" class="btn go" data-gc="check">Continue</button></div>
     <div class="gcrev" hidden></div>`;
@@ -1864,11 +1872,17 @@ function gearCam(resume){
   // Check items: the camera stops, every scanned item is read now (with a percentage), then the check list shows
   async function finish(){
     if (finishing) return; finishing = true; paused = true; camStop();
-    const total = groups.length + (busy ? 1 : 0); if (!total){ finishing = false; return showReview(); }
+    const total = groups.length + (busy ? 1 : 0); if (!total){ finishing = false; return afterRead(); }
     const pc = document.createElement("div"); pc.className = "gcproc"; ov.appendChild(pc);
     const upd = () => { const left = groups.length + (busy ? 1 : 0); pc.innerHTML = `<b>Processing your items… ${Math.round(100 * (total - left) / total)}%</b><small>${total - left} of ${total} read</small>`; };
     upd(); while ((groups.length || busy) && ov.isConnected){ await new Promise(r => setTimeout(r, 250)); upd(); }
-    pc.remove(); finishing = false; if (ov.isConnected) showReview(); }
+    pc.remove(); finishing = false; if (ov.isConnected) afterRead(); }
+  // everything is read: the stat photos taken before the items now too (the stat check first, then this item check)
+  function afterRead(){
+    const pics = IMPW.statLater; if (!pics) return showReview();
+    IMPW.statLater = null; IMPW.gearReview = {found:Object.assign({}, found)}; persist(true); close(true); scanSave({cam:{found, review:true}});
+    IMPW.step = "stat"; LIVE.mode = "idle"; try { renderAll(); renderLive(); } catch(e){}   // the stat check shows on the stats step
+    statCam("stat", pics); }
   async function workGroup(gp){
     for (let i = 0; i < gp.pics.length; i++){ if (!ov.isConnected) return;
       for (let w = 0; capBusy && w < 100; w++) await new Promise(r => setTimeout(r, 100));   // the next item's 3 photos come first, then reading goes on

@@ -1026,7 +1026,16 @@ function statWarp(L){
       o[p + 3] = 255; } }
   ox.putImageData(od, 0, 0); out.__quad = [[0,0],[736,0],[736,556],[0,556]].map(q => H.map(q[0], q[1])); out.__corners = L.corners && L.corners.C; out.__warpErr = H.err; out.__key = H.key; out.__S = S; out.__M = M; return out;
 }
+/* the phone's stat reader: the cell reader below, and next to it the stat model (statrec.js) on the same photo; the model's
+   sure reads win (42 debug phone photos: see src/train/statrec/score.py) */
 async function photoStat(c, opt){
+  opt = opt || {};
+  const useRec = !opt.strips && !opt.only && typeof statRecRead === "function" && !window.__statRecOff && (window.__statRecOn || ocrMobile());
+  if (!useRec) return photoStatCells(c, opt);
+  const rec = statRecRead(c).catch(() => null), old = await photoStatCells(c, opt);
+  return statRecMerge(old, await rec);
+}
+async function photoStatCells(c, opt){
   opt = opt || {};
   if (TESS.state !== "ready"){ try { await tessStart(); } catch(e){ return null; } }
   let L = photoCells(c); if (L.pink.length + L.kh.length + L.blue.length < 6) return null;
@@ -1045,7 +1054,8 @@ async function photoStat(c, opt){
   }
   const g = c.getContext("2d", {willReadFrequently:true});
   // value strip: right of the label; stop before the other window / the +/- buttons
-  const cut = (b, k, blurPx, thAdj, down) => {
+  // where the value is: the strip right of the label, up to the other window, the window's edge or the +/- buttons
+  const stripOf = (b, k) => {
     // label width: at least what the row pitch says (a label cut off by the picture's edge measures too short)
     const lw = Math.max(b.x1 - b.x0, Math.round(L.pitch * (b.k === 3 ? 3.3 : 2.45))), h = b.y1 - b.y0 + 1; let x0 = b.x1 + Math.round(lw * 0.06);
     const lim = b.k === 3 ? c.width : right;
@@ -1070,6 +1080,14 @@ async function photoStat(c, opt){
     { const g1 = c.getContext("2d", {willReadFrequently:true}), dd1 = g1.getImageData(xs, yy0, w0, Math.max(1, hh0)).data; let dark = 0;
       for (let x = 0; x < w0; x++){ let n = 0; for (let y = 0; y < hh0; y++){ const o = (y * w0 + x) * 4; if (dd1[o] + dd1[o + 1] + dd1[o + 2] < 200) n++; }
         if (n > hh0 * 0.7){ if (++dark > Math.max(6, hh0 * 1.5)){ w0 = Math.max(10, x - dark); break; } } else dark = 0; } }
+    return {xs, yy0, w0, hh0, h};
+  };
+  // the value strip in grey, 32 px tall: what the stat-cell model (statrec, ocr/statrec.onnx) reads
+  const grayStrip = (b, k) => { const {xs, yy0, w0, hh0} = stripOf(b, k), py = Math.round(hh0 * 0.12), y0 = Math.max(0, yy0 - py), hh = Math.min(c.height - y0, hh0 + py * 2);
+    const H = 32, W = Math.max(8, Math.min(512, Math.round(w0 * H / Math.max(1, hh)))), o = document.createElement("canvas"); o.width = W; o.height = H;
+    const ox = o.getContext("2d", {willReadFrequently:true}); ox.imageSmoothingQuality = "high"; ox.drawImage(c, xs, y0, w0, hh, 0, 0, W, H); return o; };
+  const cut = (b, k, blurPx, thAdj, down) => {
+    const {xs, yy0, w0: w00, hh0, h} = stripOf(b, k); let w0 = w00;
     // a small window in the picture: blow the strip up smoothly first, so the black/white step below doesn't make blocky digits
     // and a very big one (a close-up photo) smoothly down: the screen's dot pattern melts away at that size
     const U = hh0 < 36 ? Math.min(3, 40 / Math.max(8, hh0)) : down && hh0 > 44 ? 36 / hh0 : 1, w = Math.round(w0 * U), hh = Math.round(hh0 * U);
@@ -1107,6 +1125,7 @@ async function photoStat(c, opt){
     for (let p = 0; p < w * hh; p++){ const v = lum[p] < th && p % w < wEnd && p % w >= wSt ? 0 : 255; od.data[p * 4] = od.data[p * 4 + 1] = od.data[p * 4 + 2] = v; od.data[p * 4 + 3] = 255; }
     ox.putImageData(od, pad, pad); o.__u = U; if (window.__tessDbg) window.__tessDbg[k] = o.toDataURL(); return o;
   };
+  if (opt.strips) return {strips:Object.entries(cells).filter(([k]) => k !== "job").map(([k, b]) => ({k, c:grayStrip(b, k)})), warped:!!L.warped, n:Object.keys(cells).length};
   const out = {}, txt = {}, NUMWL = "0123456789()+-/%";
   const sc = Math.max(0.6, Math.min(3, 52 / Math.max(10, L.pitch * 0.83)));
   for (const [k, b] of Object.entries(cells)){
