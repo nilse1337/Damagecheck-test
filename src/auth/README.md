@@ -60,5 +60,7 @@ get anything back; the Worker checks this on every call, so the page itself (whi
 - **Photos**: the 📷 Photos button on a scan or report opens its full photos from the debug repo (same `DEBUG_REPO` + `GH_TOKEN` as below).
 - **Flagged notes**: shows `reports/flagged.txt` and `reports/scans.txt` from the private debug repo. Needs on this Worker: `DEBUG_REPO` (Text)
   = `nilse1337/damagecheck-debug` and `GH_TOKEN` (Secret) = a fine-grained GitHub token for only that repo with **Contents: Read-only**.
+- **Actions**: on/off switches for everything that runs by itself (GitHub Actions of both sites, saving scans, WhatsApp, ClassicRank refresh). Only owners
+  can switch. A new one: add it to `SWITCHES` in `worker.js` and let the job look for its key in `off` from `/online` (see the `switch` job in `drops.yml`).
 - **Owners and admins**: the ids in `ADMIN_IDS` are owners (can't be changed from the page). An owner can press **⭐ Make this user admin** on an account (they must have logged in once); admins can do everything except manage other admins or touch owners. Listed under **Admins**. **🔨 Ban account** logs them out everywhere and stops them logging in (and takes away admin).
 - New tables (`bans`, `admins`, `reports`, `audit`) are made by the Worker itself; `schema.sql` doesn't have to be run again.

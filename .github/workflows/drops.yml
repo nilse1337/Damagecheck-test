@@ -17,7 +17,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  switch:   # on/off on the admin page (Actions tab); on when the login Worker can't be reached
+    runs-on: ubuntu-latest
+    outputs:
+      off: ${{ steps.s.outputs.off }}
+    steps:
+      - id: s
+        run: |
+          if curl -fsS -m 20 --retry 2 -H "Origin: https://damagecheck.it" https://damagecheck-auth.damagecheck.workers.dev/online | grep -q '"test-drops"'; then
+            echo "off=1" >> "$GITHUB_OUTPUT"; echo "::notice::Switched off on the admin page"
+          fi
   drops:
+    needs: switch
+    if: needs.switch.outputs.off != '1'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

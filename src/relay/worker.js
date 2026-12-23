@@ -41,6 +41,7 @@ export default {
     if (data.source === "equip-learn") return out({ok: true, id: null, task: "off"});
     const site = LIVE.test(origin) ? "live" : "test";
     if (site === "live" && data.source === "item-feedback") return out({ok: false, error: "not allowed"}, 403);
+    if (data.source !== "item-feedback" && await isOff(env, "scans")) return out({ok: true, id: null, task: "off"});
     if (!env.GH_TOKEN || !env.REPO) return out({ok: false, error: "relay not set up"}, 500);
 
     // one folder per scan: reports/<date>_<time>_<character name>/ (Dutch time) with only the picture(s) of the scan in it
@@ -66,6 +67,9 @@ export default {
     return out({ok: true, id, task});
   }
 };
+
+// switched off on the admin page (Actions tab)? The table is made by the login Worker; not reachable = on
+async function isOff(env, k){ try { return !!(await env.DB.prepare("SELECT 1 FROM offswitches WHERE k = ?").bind(k).first()); } catch (e) { return false; } }
 
 // scan.txt: what the scanner read and what was applied, one line per value (sent by a visitor: only short plain text kept)
 const FIELDS = [["level", "Level"], ["expPct", "EXP %"], ["accuracy", "Accuracy"], ["str", "STR"], ["dex", "DEX"], ["int", "INT"], ["luk", "LUK"],
@@ -162,6 +166,7 @@ async function tooMany(env, ip){
 }
 async function whatsapp(env, n, req){
   if (!env.WA_PHONE || !env.WA_KEY) return "not set up (WA_PHONE / WA_KEY missing in the Worker)";
+  if (await isOff(env, "whatsapp")) return "off";
   const note = clean(n.note, 700); if (!note) return false;
   if (await tooMany(env, req.headers.get("CF-Connecting-IP") || "?")) return "too many";
   // who: the Discord account the browser says it is; checked against the login database when it's there

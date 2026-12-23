@@ -120,14 +120,30 @@ async function sessionUser(req, env){
 
 // tables added after the first setup: made here once per Worker start, so the schema never has to be run again by hand
 let ready = false;
+
+/* ---------- switches: everything that runs by itself, on/off on the admin page (Actions tab). Only what is off is stored (table offswitches), so a new
+   entry starts on. The GitHub Actions and the site read the off list from /online, the relay Worker reads the table; if that fails, things stay on. ---------- */
+const SWITCHES = [
+  {k: "live-drops", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops.", wait: true},
+  {k: "live-exprates", group: "Live site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker.", wait: true},
+  {k: "live-prices", group: "Live site · GitHub Actions", name: "Cozy Markets prices", when: "4x a day", what: "Fetches the item prices, also used by the test site.", wait: true},
+  {k: "live-stats", group: "Live site · GitHub Actions", name: "Visitor stats", when: "every hour", what: "Fetches the visitor numbers for the stats page.", wait: true},
+  {k: "test-drops", group: "Test site · GitHub Actions", name: "MeowDB drops and quests", when: "daily", what: "Fetches the confirmed drops and the quests."},
+  {k: "test-exprates", group: "Test site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
+  {k: "workers", group: "Test site · GitHub Actions", name: "Deploy workers", when: "when their code changes", what: "Puts new Cloudflare Worker code live. Code pushed while this is off is not deployed by itself later: switch it on, then run the Action by hand on GitHub."},
+  {k: "crdaily", group: "Outside GitHub · both sites", name: "Daily ClassicRank refresh", when: "daily per visitor", what: "Refreshes a visitor's characters from ClassicRank when they open the site."},
+  {k: "scans", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
+  {k: "whatsapp", group: "Outside GitHub · both sites", name: "WhatsApp messages", when: "with every comment", what: "Sends feedback and contact form comments to WhatsApp."},
+];
+const offKeys = async env => (await env.DB.prepare("SELECT k FROM offswitches").all()).results.map(r => r.k);
 // "N online" under the site's logo = the number of active logins (unexpired sessions), the same number as "active logins" on the admin page,
-// plus "N scans" = how many stat window scans have been saved.
+// plus "N scans" = how many stat window scans have been saved, and off = the switches that are off (the site and the GitHub Actions read it here).
 async function online(origin, env, out){
   if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
   const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires > ?").bind(Date.now()).first();
   // scans: every stat window scan saved so far (the relay lists each one in reports, kind "stats"), shown next to it as a rolling counter
   let scans = null; try { const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE kind = 'stats'").first(); scans = c ? c.n : 0; } catch (e) {}   // no reports table yet
-  return out({ok: true, n: r ? r.n : 0, scans});
+  return out({ok: true, n: r ? r.n : 0, scans, off: await offKeys(env)});
 }
 
 /* ---------- /levels?world=windia&name=…: every level of a character with the date it got it, from ClassicRank (Premium Partner key) ----------
@@ -204,6 +220,7 @@ async function ensure(env){
     env.DB.prepare("CREATE INDEX IF NOT EXISTS crmarks_t ON crmarks(t)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS crpace (m INTEGER PRIMARY KEY, n INTEGER)"),
     env.DB.prepare("DELETE FROM crpace WHERE m < ?").bind(Math.floor(Date.now() / 60e3) - 60),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
   for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
@@ -301,6 +318,7 @@ async function admin(req, url, env, me, out){
     const scans = ids.map(id => ({id, changed: changed[id] || null, user: who[id] && who[id].user || null, uname: who[id] && who[id].user ? who[id].name || "" : "", created: who[id] && who[id].t || null}));
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
   }
+  if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
   if (p === "flagged" && req.method === "GET"){
     // from the private debug repo, read only: the hostile notes the scanner task wrote down, and the list of processed reports
@@ -315,6 +333,12 @@ async function admin(req, url, env, me, out){
     let b; try { b = await req.json(); } catch (e) { return out({ok: false, error: "bad json"}, 400); }
     const a = String(b.action || ""), id = String(b.id || "");
     if (a === "delreport"){ await db.prepare("DELETE FROM reports WHERE id = ?").bind(String(b.report || "")).run(); await log(a, b.report); return out({ok: true}); }
+    if (a === "switch"){
+      if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can switch actions"}, 403);
+      const s = SWITCHES.find(x => x.k === b.k); if (!s || typeof b.on !== "boolean") return out({ok: false, error: "no such action"}, 400);
+      await (b.on ? db.prepare("DELETE FROM offswitches WHERE k = ?").bind(s.k) : db.prepare("INSERT OR IGNORE INTO offswitches (k, t) VALUES (?, ?)").bind(s.k, now)).run();
+      await log(a, s.k, b.on ? "on" : "off"); return out({ok: true});
+    }
     if (!okId(id)) return out({ok: false, error: "bad id"}, 400);
     if (id === me.id && ["ban", "delete", "removeadmin"].includes(a)) return out({ok: false, error: "not on your own account"}, 400);
     // owners can't be touched from here; other admins only by an owner
