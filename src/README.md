@@ -29,7 +29,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers |
 | `paddle.js`, `mobile.js` | phone scanner (PaddleOCR via ONNX Runtime Web) |
 | `sync.js`, `qr.js` | phone ↔ computer link |
-| `frames.js` | borders around the character block: own pixel art drawn from shapes (`FRAMES`), unlocked by medals, chosen in the medals window |
+| `frames.js` | borders around the character block: own pixel art drawn from shapes (`FRAMES`), one to choose per 7 achievements in the medals window |
 | `medals.js` | medals: achievements with up to four ranks (`MEDALS`), the five places next to the character, the medals window with the invite link, the pop-ups; merged over devices and invites counted by `/medals` in `auth/worker.js`; test: `test/medals_test.js` |
 | `auth.js`, `auth/` | optional Log in with Discord + online saving of character and history (Worker, D1 schema, setup in `auth/README.md`) |
 | `../admin.html` | admin page (accounts, what is linked to them, scanner reports, flagged notes, blocking). Readable, not built; lives in the repo root. Only Discord ids in the Worker's `ADMIN_IDS` get data |
