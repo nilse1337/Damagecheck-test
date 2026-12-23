@@ -3,16 +3,16 @@
    Kept apart from the character (S), so a new character, a reset or a sync conflict never touches them. Logged in: the login Worker (/medals) merges the
    medals of all your devices and counts the players who came in through your invite link. Test: test/medals_test.js */
 const MEDALS = [
-  {k:"day", n:"Regular", d:n => `Visit the site on ${n} days`, at:[3, 10, 30, 100], ev:1, c:"#3b82f6", i:"M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 15l2 2 4-4"},
-  {k:"fresh", n:"Up to date", d:n => `Import or update your character on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 5, 15, 40], ev:1, c:"#0d9488", i:"M20 11a8 8 0 0 0-14.500-4L3 9.500M3 4v5.500h5.500M4 13a8 8 0 0 0 14.500 4l2.500-2.500M21 20v-5.500h-5.500"},
-  {k:"gear", n:"Fully equipped", d:n => `Have ${n} pieces of equipment on your character`, at:[3, 5, 7, 8], val:() => S.charImported ? Object.values(S.gear || {}).filter(g => g && g.name).length : 0, c:"#64748b", i:"M12 3l8 3v5c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10V6z"},
-  {k:"climb", n:"Climber", d:n => `Gain ${n} ${n > 1 ? "levels" : "level"} since you first saved a character`, at:[1, 5, 15, 30], val:() => Math.max(0, ...medalChars().map(L => Math.max(...L) - Math.min(...L))), c:"#16a34a", i:"M4 18l6-6 4 4 7-8M15 8h6v6"},
-  {k:"alts", n:"Full roster", d:n => `Save ${n} different characters`, at:[2, 3, 5, 8], val:() => medalChars().length, c:"#9333ea", i:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-7 7-7s7 3 7 7M16 3.500a4 4 0 0 1 0 7M18 14.500c2.500.8 4 3.200 4 6.500"},
-  {k:"share", n:"Town crier", d:n => `Share the site on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#ea580c", i:"M3 10v4h4l9 5V5l-9 5zM19.500 9a4 4 0 0 1 0 6M7 14l1.500 6H11l-1-5"},
-  {k:"invite", n:"Party leader", d:n => `Get ${n} new ${n > 1 ? "players" : "player"} to log in through your invite link`, at:[1, 3, 5, 10], val:() => MED.inv || 0, c:"#db2777", i:"M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21c0-4 3-7 7-7 1.500 0 3 .4 4 1.200M18 14v7M14.500 17.500h7"},
-  {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions" : "suggestion"}`, at:[1, 3, 5, 10], ev:1, c:"#ca8a04", i:"M9 18h6M10 21h4M8.500 15C6.500 13.500 5.500 11.500 5.500 9.500a6.500 6.500 0 0 1 13 0c0 2-1 4-3 5.500z"},
-  {k:"ok", n:"Town hero", d:n => `Get ${n} ${n > 1 ? "suggestions" : "suggestion"} accepted`, at:[1, 2, 4, 8], ev:1, c:"#dc2626", i:"M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200-5.600-3.100L6.400 20l1.200-6.200L3 9.500l6.300-.8z"},
-  {k:"bug", n:"Bug hunter", d:n => `Report ${n} ${n > 1 ? "problems" : "problem"}`, at:[1, 3, 5, 10], ev:1, c:"#65a30d", i:"M8 9a4 4 0 0 1 8 0M7 9h10v5a5 5 0 0 1-10 0zM12 9v10M3 12h4M17 12h4M4 6l3 3M20 6l-3 3M4.500 19L8 16.500M19.500 19L16 16.500"}];
+  {k:"day", n:"Regular", d:n => `Visit the site on ${n} days`, at:[3, 10, 30, 100], ev:1, c:"#3b82f6", i:"x.xx.x|.xxxx.|xxxxxx|xxxxxx|.xxxx.|x.xx.x"},
+  {k:"fresh", n:"Up to date", d:n => `Import or update your character on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 5, 15, 40], ev:1, c:"#0d9488", i:".xxx.x|x..xxx|x..xxx|x.....|x....x|.xxxx."},
+  {k:"gear", n:"Fully equipped", d:n => `Have ${n} pieces of equipment on your character`, at:[3, 5, 7, 8], val:() => S.charImported ? Object.values(S.gear || {}).filter(g => g && g.name).length : 0, c:"#64748b", i:"....xx|...xxx|x.xxx.|.xxx..|.xx...|x..x.."},
+  {k:"climb", n:"Climber", d:n => `Gain ${n} ${n > 1 ? "levels" : "level"} since you first saved a character`, at:[1, 5, 15, 30], val:() => Math.max(0, ...medalChars().map(L => Math.max(...L) - Math.min(...L))), c:"#16a34a", i:"..xx..|.xxxx.|xxxxxx|..xx..|..xx..|..xx.."},
+  {k:"alts", n:"Full roster", d:n => `Save ${n} different characters`, at:[2, 3, 5, 8], val:() => medalChars().length, c:"#9333ea", i:"..xx..|..xx..|......|.xxxx.|xxxxxx|xxxxxx"},
+  {k:"share", n:"Town crier", d:n => `Share the site on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#ea580c", i:"....xx|..xxxx|xxxxxx|xxxxxx|..xxxx|.x..xx"},
+  {k:"invite", n:"Party leader", d:n => `Get ${n} new ${n > 1 ? "players" : "player"} to log in through your invite link`, at:[1, 3, 5, 10], val:() => MED.inv || 0, c:"#db2777", i:"..xx..|..xx..|xxxxxx|xxxxxx|..xx..|..xx.."},
+  {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions" : "suggestion"}`, at:[1, 3, 5, 10], ev:1, c:"#ca8a04", i:".xxxx.|xxxxxx|xxxxxx|.xxxx.|......|.xxxx."},
+  {k:"ok", n:"Town hero", d:n => `Get ${n} ${n > 1 ? "suggestions" : "suggestion"} accepted`, at:[1, 2, 4, 8], ev:1, c:"#dc2626", i:"x.xx.x|x.xx.x|xxxxxx|xxxxxx|......|xxxxxx"},
+  {k:"bug", n:"Bug hunter", d:n => `Report ${n} ${n > 1 ? "problems" : "problem"}`, at:[1, 3, 5, 10], ev:1, c:"#65a30d", i:".x..x.|..xx..|xxxxxx|.xxxx.|xxxxxx|.x..x."}];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
 // row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code: from the login Worker
@@ -43,16 +43,26 @@ async function medalSync(){
     try { localStorage.setItem(MEDAL_KEY, JSON.stringify(MED)); } catch(e){} medalCheck(); medalDraw(); } catch(e){}
 }
 
-/* ---- pictures: five ribbon shapes, open (dashed) or filled in the colour of the rank, with the medal's sign and one stone per rank ---- */
+/* ---- pictures: pixel art like the game's own item icons, 18 x 23 pixels. Five ribbon shapes (t = ribbon, b = medal, last = row above the 6 x 6 sign);
+   the dark edge, light and shade are worked out from the shape. Open = only a dashed edge ---- */
 const MEDAL_SHAPES = [
-  ["M10 2h11l7 15h-9zM38 2H27l-7 15h9z", "M24 15a18 18 0 1 0 0 36 18 18 0 0 0 0-36z", 33],                                                              // medal on a ribbon
-  ["M14 30L8 52l9-4 5 6 4-20zM34 30l6 22-9-4-5 6-4-20z", "M24 3l5 4 6-1 2 6 6 3-1 6 4 5-4 5 1 6-6 3-2 6-6-1-5 4-5-4-6 1-2-6-6-3 1-6-4-5 4-5-1-6 6-3 2-6 6 1z", 26],   // rosette
-  ["M6 2h36v9H6z", "M7 13h34v17c0 11-8 18-17 22C15 48 7 41 7 30z", 30],                                                                               // shield
-  ["M15 2h18v18H15z", "M24 13l6 10 12 1-7 10 3 12-14-4-14 4 3-12-7-10 12-1z", 31],                                                                    // star
-  ["M5 2h38v7H5z", "M9 8h30v44l-15-8-15 8z", 25]];                                                                                                    // banner
+  ["..ttt......ttt..|..tttt....tttt..|...tttt..tttt...|....tttttttt....|.....tttttt.....|......bbbb......|....bbbbbbbb....|...bbbbbbbbbb...|...bbbbbbbbbb...|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|...bbbbbbbbbb...|...bbbbbbbbbb...|....bbbbbbbb....|......bbbb......", 7],   // medal on a ribbon
+  ["....bbb..bbb....|...bbbbbbbbbb...|.bbbbbbbbbbbbbb.|.bbbbbbbbbbbbbb.|..bbbbbbbbbbbb..|.bbbbbbbbbbbbbb.|.bbbbbbbbbbbbbb.|.bbbbbbbbbbbbbb.|..bbbbbbbbbbbb..|.bbbbbbbbbbbbbb.|.bbbbbbbbbbbbbb.|...bbbbbbbbbb...|....bbb..bbb....|...tttt..tttt...|...tttt..tttt...|..tttt....tttt..|..tt.t....t.tt..", 2],   // rosette
+  [".tttttttttttttt.|.tttttttttttttt.|.tttttttttttttt.|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|...bbbbbbbbbb...|....bbbbbbbb....|.....bbbbbb.....|......bbbb......|.......bb.......", 4],   // shield
+  [".....tttttt.....|.....tttttt.....|.....tttttt.....|.......bb.......|......bbbb......|.....bbbbbb.....|bbbbbbbbbbbbbbbb|bbbbbbbbbbbbbbbb|.bbbbbbbbbbbbbb.|..bbbbbbbbbbbb..|...bbbbbbbbbb...|...bbbbbbbbbb...|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|.bbbbb....bbbbb.|.bbb........bbb.", 6],   // star
+  ["tttttttttttttttt|tttttttttttttttt|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbb..bbbbb..|..bbbb....bbbb..|..bb........bb..", 4]]   // banner
+  .map(([g, y]) => [g.split("|"), y]);
 function medalSvg(shape, k, rank){
-  const [tail, body, y] = MEDAL_SHAPES[shape % 5], m = medalOf(k), s = shape % 5 === 3 ? .72 : .92;
-  return `<svg class="mdl${m && rank ? " r" + rank : " open"}" viewBox="0 0 48 64" aria-hidden="true"${m ? ` style="--mr:${m.c}"` : ""}><path class="mt" d="${tail}"/><path class="mb" d="${body}"/>${m ? `<path class="mi" transform="translate(${24 - 12 * s} ${y - 12 * s}) scale(${s})" d="${m.i}"/>` : ""}${m && rank ? Array.from({length:rank}, (_, i) => `<path class="mp" d="M${24 + (i - (rank - 1) / 2) * 8} 56l3 3.500-3 3.500-3-3.500z"/>`).join("") : ""}</svg>`;
+  const [G, sy] = MEDAL_SHAPES[shape % 5], m = medalOf(k), won = m && rank, sign = m ? m.i.split("|") : null, D = {};
+  const at = (x, y) => (G[y - 1] || "")[x - 1] || ".", px = (c, x, y) => { D[c] = (D[c] || "") + `M${x} ${y}h1v1h-1z`; };
+  for (let y = 0; y < 19; y++) for (let x = 0; x < 18; x++){
+    const p = at(x, y);
+    if (p === "."){ if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => "tb".includes(at(x + i, y + j)))) if (won || (x + y) % 3) px("me", x, y); continue; }
+    if (sign && (sign[y - 2 - sy] || "")[x - 6] === "x" && p === "b"){ px("mi", x, y); continue; }
+    if (won) px(p + (at(x, y - 1) !== p || at(x - 1, y) !== p ? "l" : at(x, y + 1) !== p || at(x + 1, y) !== p ? "d" : "m"), x, y); else px("mf", x, y);
+  }
+  if (won) for (let i = 0; i < rank; i++){ const x = 9 - rank * 2 + i * 4; [[1, 0, "bl"], [0, 1, "bl"], [1, 1, "bm"], [2, 1, "bd"], [1, 2, "bd"]].forEach(([a, b, c]) => px(c, x + a, 20 + b)); }   // one stone per rank
+  return `<svg class="mdl${won ? " r" + rank : " open"}" viewBox="0 0 18 23" shape-rendering="crispEdges" aria-hidden="true"${m ? ` style="--mr:${m.c}"` : ""}>${Object.entries(D).map(([c, d]) => `<path class="${c}" d="${d}"/>`).join("")}</svg>`;
 }
 const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k === k), k, rank);
 
