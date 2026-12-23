@@ -1,13 +1,14 @@
-/* ---------- medals: achievements for using the site well, each with four ranks ----------
+/* ---------- medals: achievements for using the site well, each with four ranks (Full roster: three) ----------
    MEDALS: k = key, n = name, d = what to do for the next rank, at = Bronze, Silver, Gold, Diamond, ev = counted from events (medalAdd), val = worked out from what is saved.
+   Every goal must be possible in the game: 3 characters per account, level cap 100, 7 pieces with an overall + two-handed weapon (so an overall counts as 2).
    Kept apart from the character (S), so a new character, a reset or a sync conflict never touches them. Logged in: the login Worker (/medals) merges the
    medals of all your devices and counts the players who came in through your invite link. Test: test/medals_test.js */
 const MEDALS = [
   {k:"day", n:"Regular", d:n => `Visit the site on ${n} days`, at:[3, 10, 30, 100], ev:1, c:"#3b82f6", i:"x.xx.x|.xxxx.|xxxxxx|xxxxxx|.xxxx.|x.xx.x"},
   {k:"fresh", n:"Up to date", d:n => `Import or update your character on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 5, 15, 40], ev:1, c:"#0d9488", i:".xxx.x|x..xxx|x..xxx|x.....|x....x|.xxxx."},
-  {k:"gear", n:"Fully equipped", d:n => `Have ${n} pieces of equipment on your character`, at:[3, 5, 7, 8], val:() => S.charImported ? Object.values(S.gear || {}).filter(g => g && g.name).length : 0, c:"#64748b", i:"....xx|...xxx|x.xxx.|.xxx..|.xx...|x..x.."},
-  {k:"climb", n:"Climber", d:n => `Gain ${n} ${n > 1 ? "levels" : "level"} since you first saved a character`, at:[1, 5, 15, 30], val:() => Math.max(0, ...medalChars().map(L => Math.max(...L) - Math.min(...L))), c:"#16a34a", i:"..xx..|.xxxx.|xxxxxx|..xx..|..xx..|..xx.."},
-  {k:"alts", n:"Full roster", d:n => `Save ${n} different characters`, at:[2, 3, 5, 8], val:() => medalChars().length, c:"#9333ea", i:"..xx..|..xx..|......|.xxxx.|xxxxxx|xxxxxx"},
+  {k:"gear", n:"Fully equipped", d:n => `Wear ${n} pieces of equipment (overall = 2)`, at:[3, 5, 7, 8], val:() => { const G = S.charImported && S.gear || {}, on = k => G[k] && G[k].name ? 1 : 0; return SLOTS.reduce((n, [k]) => n + on(k), 0) + (on("overall") && !on("top") && !on("bottom") ? 1 : 0); }, c:"#64748b", i:"....xx|...xxx|x.xxx.|.xxx..|.xx...|x..x.."},
+  {k:"climb", n:"Climber", d:n => `Gain ${n} ${n > 1 ? "levels" : "level"} in total on your saved characters`, at:[1, 5, 15, 30], val:() => medalChars().reduce((n, L) => n + Math.max(...L) - Math.min(...L), 0), c:"#16a34a", i:"..xx..|.xxxx.|xxxxxx|..xx..|..xx..|..xx.."},
+  {k:"alts", n:"Full roster", d:n => `Save ${n} ${n > 1 ? "different characters" : "character"}`, at:[1, 2, 3], val:() => medalChars().length, c:"#9333ea", i:"..xx..|..xx..|......|.xxxx.|xxxxxx|xxxxxx"},
   {k:"share", n:"Town crier", d:n => `Share the site on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#ea580c", i:"....xx|..xxxx|xxxxxx|xxxxxx|..xxxx|.x..xx"},
   {k:"invite", n:"Party leader", d:n => `Get ${n} new ${n > 1 ? "players" : "player"} to log in through your invite link`, at:[1, 3, 5, 10], val:() => MED.inv || 0, c:"#db2777", i:"..xx..|..xx..|xxxxxx|xxxxxx|..xx..|..xx.."},
   {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions" : "suggestion"}`, at:[1, 3, 5, 10], ev:1, c:"#ca8a04", i:".xxxx.|xxxxxx|xxxxxx|.xxxx.|......|.xxxx."},
@@ -61,7 +62,7 @@ function medalSvg(shape, k, rank){
     if (sign && (sign[y - 2 - sy] || "")[x - 6] === "x" && p === "b"){ px("mi", x, y); continue; }
     if (m) px(p + (at(x, y - 1) !== p || at(x - 1, y) !== p ? "l" : at(x, y + 1) !== p || at(x + 1, y) !== p ? "d" : "m"), x, y); else px("mf", x, y);
   }
-  if (m) for (let i = 0; i < 4; i++) [[1, 0, "bl"], [0, 1, "bl"], [1, 1, "bm"], [2, 1, "bd"], [1, 2, "bd"]].forEach(([a, b, c]) => { if (i < rank || c !== "bm") px(i < rank ? c : "bo", 1 + i * 4 + a, 20 + b); });   // one stone per rank; still to win = open
+  if (m) for (let i = 0; i < m.at.length; i++) [[1, 0, "bl"], [0, 1, "bl"], [1, 1, "bm"], [2, 1, "bd"], [1, 2, "bd"]].forEach(([a, b, c]) => { if (i < rank || c !== "bm") px(i < rank ? c : "bo", 9 - m.at.length * 2 + i * 4 + a, 20 + b); });   // one stone per rank; still to win = open
   return `<svg class="mdl${m ? ` r${rank || 1}${rank ? "" : " dim"}` : " open"}" viewBox="0 0 18 23" shape-rendering="crispEdges" aria-hidden="true"${m ? ` style="--mr:${m.c}"` : ""}>${Object.entries(D).map(([c, d]) => `<path class="${c}" d="${d}"/>`).join("")}</svg>`;
 }
 const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k === k), k, rank);
