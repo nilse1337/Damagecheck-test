@@ -57,6 +57,7 @@ get anything back; the Worker checks this on every call, so the page itself (whi
   (also logs it out, or a device would save its copy again), delete one history snapshot, block from logging in / unblock, delete the account.
 - **Scanner reports**: needs the debug relay Worker (`damagecheck-debug`) to have a D1 binding `DB` → `damagecheck-users`. Each report is then
   listed with the Discord user the browser sent (unverified) and a link to its photos in the debug repo.
+- **Style**: the site style each account uses (last device wins). The site sends it along as `?style=` with `/data` and `/me`; the Worker keeps it in `users.style`. New style = also add its name to `STYLES` in `admin.html`.
 - **Photos**: the 📷 Photos button on a scan or report opens its full photos from the debug repo (same `DEBUG_REPO` + `GH_TOKEN` as below).
 - **Flagged notes**: shows `reports/flagged.txt` and `reports/scans.txt` from the private debug repo. Needs on this Worker: `DEBUG_REPO` (Text)
   = `nilse1337/damagecheck-debug` and `GH_TOKEN` (Secret) = a fine-grained GitHub token for only that repo with **Contents: Read-only**.

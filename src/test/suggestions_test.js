@@ -22,6 +22,9 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.deepEqual((await call("/admin/users", null, A)).users.map(u => [u.id, u.scan]).sort(), [["11111", null], ["22222", 90]]);
   await call("/admin/action", {action: "unban", id: "22222"}, A);
   const prof = await call("/admin/user?id=22222", null, A); assert.deepEqual(prof.requests.map(r => r.id), [mine]); assert.deepEqual(prof.audit.map(x => [x.action, x.by]), [["unban", "T"]]);
+  // the site style an account uses: from its own calls, last one wins, nonsense is ignored
+  for (const st of ["9", "10", "11", "x"]) await call("/me?style=" + st, null, B);
+  assert.equal((await call("/admin/user?id=22222", null, A)).user.style, "10"); assert.deepEqual((await call("/admin/users", null, A)).users.map(u => [u.id, u.style]).sort(), [["11111", null], ["22222", "10"]]);
   assert.deepEqual(await open([anon, mine], B), []);                                  // not judged yet
   for (const id of [anon, mine]) assert((await judge(id, {status: "accepted"})).ok);
   assert((await judge(other, {status: "declined"})).ok);
