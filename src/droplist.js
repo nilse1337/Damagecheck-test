@@ -112,11 +112,13 @@ function winFit(L, free, phone){
 /* from = something inside the window it was opened from; nothing = opened from the page */
 function winOpen(k, id, from){
   const box = from && from.closest("#mobWins .rcol"), i = box ? WINS.map(w => WIN_EL[w.k]).lastIndexOf(box.id) : -1;
-  winShow([...WINS.slice(0, i + 1), {k, id}]); $(WIN_EL[k]).scrollTop = 0;
+  const nx = WINS[i + 1];
+  if (i >= 0 && nx && nx.k === k && nx.id === String(id) && $(WIN_EL[k]).classList.contains("linked")){ winShow(WINS.slice(0, i + 1)); return; }   // the one that is open already: closes it, like a tile and its top 5
+  winShow([...WINS.slice(0, i + 1), {k, id:String(id)}]); $(WIN_EL[k]).scrollTop = 0;
 }
 function winShow(L){
   WINS = L; MDRAWER = L.length > 0; document.body.classList.toggle("mdrawer", MDRAWER);
-  if (!MDRAWER){ $("winBack").hidden = true; document.body.classList.remove("mback", "mapfront"); Object.values(WIN_EL).forEach(x => $(x).classList.remove("on", "under")); return; }
+  if (!MDRAWER){ $("winBack").hidden = true; $("winLines").innerHTML = ""; document.body.classList.remove("mback", "mapfront"); Object.values(WIN_EL).forEach(x => $(x).classList.remove("on", "under", "linked")); return; }
   const mob = L.filter(w => w.k === "mob").pop();
   if (mob && mob.id !== S.selectedId){ S.selectedId = mob.id; renderAll(); } else winDraw();
   winPlace();
@@ -130,14 +132,41 @@ function winDraw(){
 function winPlace(){
   if (!MDRAWER) return;
   const phone = innerWidth <= 900, zoom = +getComputedStyle(document.documentElement).zoom || 1, vis = winFit(WINS, (innerWidth - 16) / zoom - 32, phone), n = WINS.length, front = phone && WINS[n - 1].k === "map", back = $("winBack");
-  Object.values(WIN_EL).forEach(id => { const el = $(id); el.classList.remove("on", "under"); el.inert = false; el.style.right = el.style.width = ""; });
+  Object.values(WIN_EL).forEach(id => { const el = $(id); el.classList.remove("on", "under", "linked"); el.inert = false; el.style.right = el.style.width = ""; });
   let right = 16;
-  for (const [i, w] of vis){ const el = $(WIN_EL[WINS[i].k]); el.classList.add("on"); if (!phone){ el.style.right = right + "px"; el.style.width = w + "px"; } right += w + WIN_GAP; }
+  for (const [i, w] of vis){ const el = $(WIN_EL[WINS[i].k]); el.classList.add("on"); el.classList.toggle("linked", i > vis[0][0]); if (!phone){ el.style.right = right + "px"; el.style.width = w + "px"; } right += w + WIN_GAP; }
   if (front && n > 1 && WINS[n - 2].k !== "map"){ const u = $(WIN_EL[WINS[n - 2].k]); u.classList.add("on", "under"); u.inert = true; }   // phones: the map lies on top of the blurred window
   document.body.classList.toggle("mapfront", front); document.body.classList.toggle("mback", n > 1); document.body.classList.toggle("msolo", vis.length === 1);
-  back.hidden = n < 2; back.style.right = phone ? "" : vis.length > 1 ? right - WIN_GAP - vis[vis.length - 1][1] - 4 + "px" : "62px";
+  back.hidden = n < 2 || vis.length > 1;   // next to each other the line shows where a window came from
+  winLink();
 }
 addEventListener("resize", winPlace);
+/* windows next to each other: one line runs around the new window and the row it was opened from, so the two are one shape (like a tile and its top 5 list).
+   A row further to the right (a drop in the middle of its line) gets its own ring and a line under its neighbours */
+function winLink(){
+  const sv = $("winLines"), c = sv.getBoundingClientRect(), n = v => +v.toFixed(2); let out = "";
+  document.querySelectorAll("#mobWins .winsrc").forEach(e => e.classList.remove("winsrc"));
+  WINS.forEach((w, i) => {
+    const el = $(WIN_EL[w.k]); if (!i || !el.classList.contains("linked") || WINS.slice(i + 1).some(q => q.k === w.k)) return;
+    const from = $(WIN_EL[WINS[i - 1].k]), src = [...from.querySelectorAll(w.k === "mob" ? "[data-jump]" : "a[href]:not(.mlink)")].find(e => w.k === "mob" ? e.dataset.jump === w.id : e.href.endsWith((w.k === "map" ? "/maps/" : "/item-db/") + w.id));
+    const b = el.getBoundingClientRect(), z = b.width / el.offsetWidth || 1, X = v => (v - c.left) / z, Y = v => (v - c.top) / z;
+    const L = X(b.left) + 1, R = X(b.right) - 1, T = Y(b.top) + 1, B = Y(b.bottom) - 1, r = 15, box = (l, t, rt, bt, q) => `M${n(l + q)} ${n(t)}H${n(rt - q)}a${q} ${q} 0 0 1 ${q} ${q}V${n(bt - q)}a${q} ${q} 0 0 1 ${-q} ${q}H${n(l + q)}a${q} ${q} 0 0 1 ${-q} ${-q}V${n(t + q)}a${q} ${q} 0 0 1 ${q} ${-q}Z`;
+    let d = box(L, T, R, B, r), fill = "";
+    const s = src && src.getBoundingClientRect(), t = s && Y(s.top) + 1, bt = s && Y(s.bottom) - 1, sr = s && X(s.right) - 1, sl = s && X(s.left) + 1;
+    if (s && s.width && t > T + r + 8 && bt < B - r - 8){   // in view: not scrolled away
+      src.classList.add("winsrc");
+      if (sl - R < 60){
+        d = `M${n(L + r)} ${n(T)}H${n(R - r)}a${r} ${r} 0 0 1 ${r} ${r}V${n(t - 8)}a8 8 0 0 0 8 8H${n(sr - 9)}a9 9 0 0 1 9 9V${n(bt - 9)}a9 9 0 0 1 -9 9H${n(R + 8)}a8 8 0 0 0 -8 8V${n(B - r)}a${r} ${r} 0 0 1 ${-r} ${r}H${n(L + r)}a${r} ${r} 0 0 1 ${-r} ${-r}V${n(T + r)}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
+        fill = `<path class="wlf" d="M${n(R - 1)} ${n(t - 8)}H${n(R)}a8 8 0 0 0 8 8H${n(sl + 1)}V${n(bt)}H${n(R + 8)}a8 8 0 0 0 -8 8H${n(R - 1)}Z"/>`;
+      } else d += box(sl, t, sr, bt, 7) + `M${n(R)} ${n(bt + 4)}H${n(sl + 8)}a4 4 0 0 0 4 -4`;
+    }
+    out += `${fill}<path class="wll" d="${d}"/>`;
+  });
+  sv.innerHTML = out;
+}
+{ let raf = 0; const again = () => { if (!raf && WINS.length > 1) raf = requestAnimationFrame(() => { raf = 0; if (WINS.length > 1) winLink(); }); };
+  document.addEventListener("scroll", ev => { if (ev.target.closest && ev.target.closest("#mobWins")) again(); }, true);
+  const ro = new ResizeObserver(again); document.querySelectorAll("#mobWins .panel").forEach(p => ro.observe(p)); }   // pictures that load or "+N more" move the rows
 const winBack = () => winShow(WINS.slice(0, -1));
 
 document.addEventListener("click", ev => {   // capture: before the row or tile a link lies in
