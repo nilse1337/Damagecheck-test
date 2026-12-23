@@ -63,7 +63,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .head{display:flex;gap:16px;align-items:center;margin-bottom:14px}
 .head img{width:72px;height:72px;border-radius:50%;box-shadow:0 0 0 3px var(--line)}
 .head h2{margin:0;font-size:22px}
-.kv{display:grid;grid-template-columns:auto auto;gap:4px 18px}
+.kv{display:grid;grid-template-columns:auto auto;justify-content:start;gap:4px 18px}
 .kv span:nth-child(odd){color:var(--muted)}
 .grid{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
 .mod h3{display:flex;align-items:center;gap:8px}
@@ -101,6 +101,9 @@ h3{margin:0 0 10px;font-size:16px}
 .sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
 .sw:checked{background:var(--ok)}.sw:checked::after{transform:translateX(18px)}
 .sw:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.sw:disabled{opacity:.45;cursor:default}
+.req{border-top:1px solid var(--line);padding:9px 0;width:min(760px,calc(100vw - 84px))}.req summary{cursor:pointer;display:flex;gap:10px;align-items:baseline}
+.req summary .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.req[open] summary .t{visibility:hidden}.req summary::before{content:"▸";color:var(--muted)}.req[open] summary::before{content:"▾"}
+.req summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.req .note{max-width:none;margin:8px 0 12px}.req select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:14px}
 .acttab td:nth-child(3){max-width:520px}
 textarea{width:min(900px,90vw);height:55vh;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
 a{color:#8ab4ff}
@@ -143,7 +146,7 @@ async function api(path, method = "GET", body){
 async function logout(){ try { await api("/logout", "POST"); } catch (e) {} tok = null; try { localStorage.removeItem(KEY); } catch (e) {} start(); }
 $("#me").addEventListener("click", e => { if (e.target.closest("[data-out]")) logout(); });
 
-let ME = null, USERS = [], BANS = [], view = "users", sort = {k: "updated", d: -1}, q = "", cur = null;
+let ME = null, USERS = [], BANS = [], REQN = 0, view = "users", sort = {k: "updated", d: -1}, q = "", cur = null;
 async function start(){
   $("#nav").hidden = true; $("#me").innerHTML = "";
   if (!tok){ main.innerHTML = `<div class="center"><div><p>Admin only. Log in with the Discord account that has admin access.</p><button class="btn acc" id="go">Log in with Discord</button></div></div>`; $("#go").onclick = login; return; }
@@ -156,15 +159,15 @@ async function start(){
 }
 
 /* ---- navigation: #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
-const TABS = [["users", "Accounts"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
-function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${l}${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : ""}</button>`).join(""); }
+const TABS = [["users", "Accounts"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
+function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${l}${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : k === "requests" && REQN ? `<span class="n">${REQN}</span>` : ""}</button>`).join(""); }
 $("#nav").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) location.hash = b.dataset.v; });
 addEventListener("hashchange", () => { if (ME) route(); });
 function route(){
   const h = location.hash.slice(1).split("?")[0], m = h.match(/^user=(\d{5,25})$/);
   view = m ? "user" : TABS.some(t => t[0] === h) ? h : "users"; nav();
   main.innerHTML = `<p class="muted">Loading…</p>`;
-  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, scans: showScans, flagged: showFlagged, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
+  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, scans: showScans, flagged: showFlagged, requests: showRequests, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
   f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
 const goUser = id => { location.hash = "user=" + id; };
@@ -172,7 +175,7 @@ main.addEventListener("click", e => { const r = e.target.closest("[data-user]");
 
 /* ---- all accounts ---- */
 async function showUsers(){
-  const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; nav();
+  const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; REQN = j.requests || 0; nav();
   const tot = USERS.reduce((a, u) => (a.size += u.size || 0, a.sess += u.sessions || 0, a.rep += u.reports || 0, a.chars += u.cname || u.lv ? 1 : 0, a), {size: 0, sess: 0, rep: 0, chars: 0});
   const day = Date.now() - 864e5, week = Date.now() - 7 * 864e5;
   main.innerHTML = `<div class="stats">
@@ -516,6 +519,35 @@ async function showAdmins(){
   const rows = [...j.owners.map(id => ({id, name: nm(id) || "(hasn't logged in yet)", role: "owner"})), ...j.admins.map(a => ({id: a.id, name: nm(a.id) || a.name, role: "admin", by: nm(a.by) || a.by, t: a.t}))];
   main.innerHTML = `<div class="card"><h3>Admins (${rows.length})</h3><table><tr><th>Name</th><th>Role</th><th>Since</th><th>Made admin by</th></tr>${rows.map(r => `<tr class="click" data-user="${esc(r.id)}"><td>${esc(r.name)}</td><td>${roleTag(r.role)}</td><td>${r.t ? esc(when(r.t)) : "–"}</td><td class="muted">${r.role === "owner" ? "Worker setting ADMIN_IDS" : esc(r.by)}</td></tr>`).join("")}</table>
     <p class="muted small">${j.owner ? "Make someone admin from their account page (⭐ Make this user admin). They have to have logged in once." : "Only an owner can add or remove admins."}</p></div>`;
+}
+/* ---- suggestions from the site's form, per topic: open, judge, and after "Accept" the sender gets one thank-you on the site ---- */
+const REQST = [["new", "New"], ["accepted", "Accepted"], ["declined", "Declined"]];
+let REQ = null, reqView = "new";
+async function showRequests(){ REQ = await api("/admin/requests"); drawRequests(); }
+function drawRequests(){
+  const n = s => REQ.requests.filter(r => r.status === s).length, L = REQ.requests.filter(r => r.status === reqView); REQN = n("new"); nav();
+  const acts = r => [["accepted", "✓ Accept", "acc"], ["declined", "Decline", "red"], ["new", "Back to new", ""]].filter(x => x[0] !== r.status).map(([s, l, c]) => `<button class="btn ${c}" data-st="${s}">${l}</button>`).join("");
+  main.innerHTML = `<p><nav class="scanview">${REQST.map(([k, l]) => `<button data-rv="${k}" class="${reqView === k ? "on" : ""}">${l} (${n(k)})</button>`).join("")}</nav></p>`
+    + (REQ.topics.map(t => [t, L.filter(r => r.topic === t.k)]).filter(x => x[1].length).map(([t, R]) => `<div class="card"><h3>${esc(t.name)} (${R.length})</h3>${R.map(r => `<details class="req" data-id="${esc(r.id)}">
+      <summary><span class="t">${esc(r.msg)}</span><span class="muted small" title="${esc(when(r.t))}">${ago(r.t)}</span></summary>
+      <p class="note">${esc(r.msg)}</p>
+      <div class="kv small"><span>Sent</span><span>${esc(when(r.t))} · ${esc(r.site)} site</span>
+        <span>Linked to</span><span>${r.user ? `Discord account <a href="#user=${esc(r.user)}">${esc(r.uname || r.user)}</a> and the browser it was sent from` : "The browser it was sent from (not logged in)"}</span>
+        ${r.char ? `<span>Character</span><span>${esc(r.char)} <span class="muted">(as shown on their page)</span></span>` : ""}${r.sender ? `<span>Name in form</span><span>${esc(r.sender)}</span>` : ""}
+        ${r.decided ? `<span>${r.status === "accepted" ? "Accepted" : "Declined"}</span><span>${esc(when(r.decided))}</span>` : ""}
+        ${r.seen || r.status === "accepted" ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
+      <div class="row" style="margin-top:12px">${acts(r)}<select aria-label="Topic">${REQ.topics.map(x => `<option value="${esc(x.k)}"${x.k === r.topic ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></details>`).join("")}</div>`).join("")
+    || `<div class="card"><p class="muted" style="margin:0">Nothing here.</p></div>`)
+    + `<p class="muted small">The topic is guessed from the words in the text; change it with the list if it is wrong. Only suggestions sent since this page exists are here.</p>`;
+  main.querySelectorAll("[data-rv]").forEach(b => b.onclick = () => { reqView = b.dataset.rv; drawRequests(); });
+  main.querySelectorAll(".req").forEach(d => {
+    const r = REQ.requests.find(x => x.id === d.dataset.id);
+    const save = async (el, ch, msg) => { el.disabled = true;
+      try { const j = await api("/admin/action", "POST", {action: "request", request: r.id, ...ch}); Object.assign(r, ch, ch.status ? {decided: j.decided} : {}); toast(msg); if (view === "requests") drawRequests(); }
+      catch (e) { el.disabled = false; toast("Failed: " + e.message); } };
+    d.querySelectorAll("[data-st]").forEach(b => b.onclick = () => save(b, {status: b.dataset.st}, b.dataset.st === "accepted" && !r.seen ? "Accepted. They see a thank-you on the site" : "Saved"));
+    d.querySelector("select").onchange = e => save(e.target, {topic: e.target.value}, "Topic changed");
+  });
 }
 /* ---- everything that runs by itself, with an on/off switch (list: SWITCHES in the login Worker) ---- */
 async function showActions(){
