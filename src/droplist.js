@@ -27,6 +27,8 @@ function dropItems(){
 }
 const dropMobs = x => x.by.map(([id, up, down]) => ({e:BYID.get("m" + id), up, down})).filter(q => q.e && (S.showSpecial || !isSpecialMob(q.e)));
 const itemPic = x => `<span class="dlpic">${x.ico ? `<img src="https://cdn.meowdb.com/icons/${esc(x.ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.remove()">` : ""}</span>`;
+/* the level an equip needs, as "Lv 30"; other items have none */
+const itemLv = id => { const x = dropItems().get(+id); return x && x.it && x.it.lv ? `Lv ${x.it.lv}` : ""; };
 const itemKind = x => x.it ? SUBTYPES[x.it.sub] : DROP_CATS[x.cat];
 
 /* ---- the list: same table as the monsters ---- */
@@ -36,16 +38,16 @@ function renderDropList(){
   setVal("inSearch", DLS.q);
   $("btnResetFilters").classList.toggle("dirty", !!q || DLS.cat >= 0);
   $("qChips").innerHTML = DROP_CATS.map((n, c) => `<button type="button" class="qchip ${DLS.cat === c ? "on" : ""}" data-dcat="${c}" style="--qc:${DROP_COL[c]}" aria-pressed="${DLS.cat === c}"><i></i>${n}</button>`).join("");
-  const slim = matchMedia("(max-width:759px)").matches, cols = [["name", "Drop"], ["lv", "Lv"], ["mobs", slim ? "Mobs" : "Dropped by"], ["price", "Price"]];
+  const slim = matchMedia("(max-width:759px)").matches, cols = [["name", "Drop"], ["lv", slim ? "Lv" : "Item level"], ["mobs", slim ? "Mobs" : "Dropped by"], ["price", "Price"]];
   $("mobTable").style.setProperty("--mcols", slim ? "minmax(110px,1fr) 44px 52px 64px" : "minmax(200px,1.2fr) 90px minmax(180px,1fr) 120px");
   $("thead").innerHTML = cols.map(([k, l]) => `<th data-dsort="${k}" class="c-${k} ${DLS.sort === k ? "sorted" : ""}">${l} ${DLS.sort === k ? `<span class="arr">${DLS.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("");
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, price:r => r.p ? r.p[0] : 0}[DLS.sort], nm = (a, b) => a.x.name.localeCompare(b.x.name);
-  const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || r.x.name.toLowerCase().includes(q))).sort((a, b) => val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
+  const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || r.x.name.toLowerCase().includes(q))).sort((a, b) => DLS.sort === "lv" && !a.lv !== !b.lv ? !a.lv - !b.lv : val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
   $("countNote").innerHTML = DROPS.d ? `${rows.length} of ${all.length} drops` : "";
   if (!rows.length){ $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">${DROPS.d ? "No drops match this search." : DROPS.st === "none" ? "The drops could not be loaded. Try again later." : "Loading drops…"}</td></tr>`; $("tbody")._html = ""; LIST_REST = null; return; }
   const rowHtml = ({x, mobs, lv, p}) => `<tr data-item="${x.id}" tabindex="0">
       <td class="mcell c-name"><div class="mc">${itemPic(x)}<div class="mtxt"><div class="mline"><span class="mname">${esc(x.name)}</span></div><small class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</small></div></div></td>
-      <td class="num c-lv">${lv ? `<span class="lvpill ${lv > S.level ? "up" : ""}">${lv}</span>` : '<span class="dim">—</span>'}</td>
+      <td class="num c-lv">${lv ? `<span class="lvpill ${lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${lv}</span>` : '<span class="dim">—</span>'}</td>
       <td class="c-mobs">${slim ? mobs.length : `${esc(mobs[0].e.name)}${mobs.length > 1 ? ` <span class="dim">+${mobs.length - 1} more</span>` : ""}`}</td>
       <td class="num c-price">${p ? `<span class="mz">~${fmtMz(p[0])}</span>` : '<span class="dim">—</span>'}</td></tr>`;
   listDraw(rows, rowHtml, LIST_FIRST, "drops");
@@ -60,7 +62,7 @@ function itemHtml(id){
   const {it, sc} = x, K = [], star = STAR_LIST.find(s => s[0] === x.name), fx = USE_FX[x.name], pet = /^Pet Equip (\w+) Scroll: (\w+)/.exec(x.name);
   if (it){
     const req = REQ_KEYS.map((k, i) => it.req[i] ? `${it.req[i]} ${REQ_LBL[i]}` : "").filter(Boolean), jobs = Object.entries(JOB_BIT).filter(([, b]) => b && it.job & b).map(([k]) => k[0].toUpperCase() + k.slice(1));
-    K.push(kstCard("Level", it.lv || "Any", it.lv > S.level ? `${it.lv - S.level} above you` : "", "#3b82f6"), kstCard("Job", jobs.join(", ") || "All", "", "#a78bfa"));
+    K.push(kstCard("Item level", it.lv || "Any", it.lv > S.level ? `${it.lv - S.level} above you` : "", "#3b82f6"), kstCard("Job", jobs.join(", ") || "All", "", "#a78bfa"));
     if (req.length) K.push(kstCard("Needs", req.join(", "), "", "#94a3b8"));
     STAT_LBL.forEach(([k, l]) => { if (it.st[k]) K.push(kstCard(l, `${it.st[k] > 0 && SUB_TO_SLOT(it.sub) !== "weapon" ? "+" : ""}${it.st[k]}`, "", "#10b981")); });
     if (it.spd) K.push(kstCard("Attack speed", it.spd <= 3 ? "Faster" : it.spd <= 5 ? "Fast" : it.spd === 6 ? "Normal" : it.spd <= 8 ? "Slow" : "Slower", `speed ${it.spd}`, "#06b6d4"));
