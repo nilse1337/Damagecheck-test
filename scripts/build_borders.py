@@ -31,14 +31,15 @@ JAW = (-1, 29)   # how much lower the open jaw hangs
 def pic(path, whole=False):   # "acc1/dryRock/nature/11" = a thing from a map, "tile/dryRock/enH0/0" = ground, "mob/8130100/stand/0" = a monster
     a, *b = path.split("/")
     if a == "part": return part(b[0])
-    url = f"Map/Tile/{b[0]}.img/{'/'.join(b[1:])}" if a == "tile" else f"Mob/{b[0]}.img/{'/'.join(b[1:])}" if a == "mob" else f"Map/Obj/{a}.img/{'/'.join(b)}/0"
+    if a == "item": url, api = f"item/{b[0]}/iconRaw", "https://maplestory.io/api/GMS/83/"
+    else: api, url = API, f"Map/Tile/{b[0]}.img/{'/'.join(b[1:])}" if a == "tile" else f"Mob/{b[0]}.img/{'/'.join(b[1:])}" if a == "mob" else f"Map/Obj/{a}.img/{'/'.join(b)}/0"
     f = os.path.join(CACHE, url.replace("/", "_") + ".png")
-    if not os.path.exists(f): subprocess.run(["curl", "-sSf", "-m", "60", "--retry", "3", "-A", "damagecheck.it/1.0", API + url, "-o", f], check=True)
+    if not os.path.exists(f): subprocess.run(["curl", "-sSf", "-m", "60", "--retry", "3", api + url, "-o", f], check=True)
     im = Image.open(f).convert("RGBA")
     return im if a == "tile" or whole else im.crop(im.getchannel("A").point(lambda v: 255 * (v > 40)).getbbox())
 
 def size(im, k, flip=False):
-    if k != 1: im = im.convert("RGBa").resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.NEAREST if k == 2 else Image.LANCZOS).convert("RGBA")
+    if k != 1: im = im.convert("RGBa").resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.NEAREST if k in (2, 3) else Image.LANCZOS).convert("RGBA")
     return im.transpose(Image.FLIP_LEFT_RIGHT) if flip else im
 
 def put(to, im, x, y): to.alpha_composite(im, (max(0, x), max(0, y)), (max(0, -x), max(0, -y)))   # x, y may lie outside
@@ -62,7 +63,7 @@ BORDERS = {
   "ellinia": dict(tile=["woodBridge", "darkWood", "darkWood"], k=.75, out=(18, 14, 12),
     top=[("acc1/midForest/nature/7", -72, .26), ("acc1/midForest/nature/7", 72, .26, 1), ("acc2/shineWood/foot/5", -92, .5), ("acc2/shineWood/foot/5", 92, .5, 1), ("houseSW/house2/basic/0", -46, .26), ("houseSW/house4/basic/0", 46, .21), ("houseSW/house6/basic/0", 0, .165), ("acc2/shineWood/foot/3", -22, .4), ("acc2/shineWood/foot/3", 22, .4, 1)],
     up=[("acc2/shineWood/foot/2", -4, .6, 0, 8)], low=[("acc1/midForest/nature/9", -24, .3), ("acc2/shineWood/foot/3", -24, .45, 0, 4)]),
-  "perion": dict(tile="dryRock", k=1, out=(16, 14, 14),
+  "perion": dict(tile="dryRock", k=1, out=(16, 14, 19),
     top=[("acc1/dryRock/artificiality/10", -62, .33), ("acc1/dryRock/artificiality/10", 62, .33, 1), ("acc1/dryRock/artificiality/27", 0, .5), ("acc1/dryRock/nature/11", -88, .5), ("acc1/dryRock/nature/11", 88, .5, 1), ("acc1/dryRock/artificiality/19", 0, .85, 0, -4), ("acc1/dryRock/nature/15", -34, .6), ("acc1/dryRock/nature/15", 34, .6, 1)],
     up=[("acc1/dryRock/artificiality/5", -14, .5), ("acc1/dryRock/nature/15", 12, .6)], low=[("acc1/dryRock/artificiality/6", -30, .6), ("acc1/dryRock/nature/11", -24, .6), ("acc1/dryRock/nature/16", -20, .6)]),
   "kerning": dict(tile="rustSubway", k=1, out=(16, 12, 14),
@@ -74,7 +75,7 @@ BORDERS = {
   "hollow": dict(tile="darkWood", k=1, out=(18, 14, 14),
     top=[("acc1/darkWood/nature/11", -54, .4), ("acc1/darkWood/nature/11", 54, .4, 1), ("acc1/darkWood/nature/27", -80, .45), ("acc1/darkWood/nature/27", 80, .45, 1), ("acc1/darkWood/nature/20", 0, .8), ("acc1/darkWood/nature/1", -22, .4), ("acc1/darkWood/nature/0", 20, .5), ("acc1/darkWood/nature/10", 0, .5), ("acc1/darkWood/nature/18", -98, .4), ("acc1/darkWood/nature/18", 98, .4, 1)],
     up=[("acc1/darkWood/nature/2", -14, .4), ("acc1/darkWood/nature/19", 10, .5)], low=[("acc1/darkWood/nature/31", -28, .5), ("acc1/darkWood/nature/8", -20, .4)]),
-  "sea": dict(tile="sandySeaFloor", k=.8, out=(16, 14, 12),
+  "sea": dict(tile="sandySeaFloor", k=.8, out=(16, 16, 17),
     top=[("acc5/aquaRoad/acc/40", -72, .6), ("acc5/aquaRoad/acc/47", 72, .6), ("acc5/aquarium/market/13", 0, .34), ("acc5/aquaRoad2/acc/14", 48, .42), ("acc5/aquaRoad2/acc/12", -48, .4), ("acc5/aquaRoad/acc/24", -26, .34), ("acc5/aquaRoad/acc/28", 100, .35), ("acc5/aquaRoad/acc/25", -102, .3)],
     up=[("acc5/aquaRoad/acc/44", -4, .45)], low=[("acc5/aquaRoad2/acc/11", -30, .52), ("acc5/aquaRoad2/acc/20", -20, .4)]),
   "clock": dict(tile=["yellowToyCastle", "greenToyCastle", "yellowToyCastle"], k=.8, out=(14, 16, 12),
@@ -92,10 +93,63 @@ BORDERS = {
   "lith": dict(tile="whiteMarble", k=1, out=(15, 14, 14),
     top=[("acc2/vicportTown/nature/3", -92, .32), ("acc2/vicportTown/nature/4", 96, .32), ("houseVPT/house4/basic/0", -52, .2), ("houseVPT/house5/basic/0", 56, .2), ("houseVPT/house6/basic/0", 0, .25), ("acc2/vicportTown/artificiality/5", -112, .3), ("acc2/vicportTown/artificiality/2", 112, .5), ("acc2/vicportTown/nature/13", -40, .4), ("acc2/vicportTown/nature/13", 44, .4, 1)],
     up=[("acc2/vicportTown/artificiality/2", -6, .7)], low=[("acc2/vicportTown/artificiality/5", -26, .36)]),
+  # monsters: the big one is twice its own size, pixel for pixel. Rotten Mushroom is not on maplestory.io
+  "slime": dict(tile="omegaSectorTown", k=.75, out=(18, 14, 18),
+    top=[("acc1/grassySoil/nature/1", -112, .6), ("acc1/grassySoil/nature/1", 112, .6, 1), ("acc1/grassySoil/nature/10", -44, .5), ("acc1/grassySoil/nature/10", 44, .5, 1), ("mob/0210100/stand/0", -74, 1), ("mob/0210100/stand/0", 74, 1, 1), ("mob/0210100/stand/0", 0, 2)],
+    up=[("mob/0210100/stand/0", 0, .55)], low=[("acc1/grassySoil/nature/10", -24, .45)]),
+  "orange": dict(tile="WeddingGL", k=.75, out=(18, 14, 12),
+    top=[("acc1/grassySoil/nature/17", -106, .45), ("acc1/grassySoil/nature/17", 106, .45, 1), ("acc1/grassySoil/nature/4", -44, .7), ("acc1/grassySoil/nature/4", 46, .7, 1), ("mob/1210102/stand/0", -74, 1), ("mob/1210102/stand/0", 74, 1, 1), ("mob/1210102/stand/0", 0, 2)],
+    up=[("mob/1210102/stand/0", 0, .6)], low=[("acc1/grassySoil/nature/4", -24, .6)]),
+  "horny": dict(tile="deepSeeCave", k=.65, out=(18, 16, 16),
+    top=[("acc1/darkWood/nature/12", -46, .4), ("acc1/darkWood/nature/12", 46, .4, 1), ("acc1/darkWood/nature/16", -108, .4), ("acc1/darkWood/nature/16", 108, .4, 1), ("mob/2110200/stand/0", -74, 1), ("mob/2110200/stand/0", 74, 1, 1), ("mob/2110200/stand/0", 0, 2)],
+    up=[("mob/2110200/stand/0", 0, .65)], low=[("acc1/darkWood/nature/12", -24, .35)]),
+  "zombie": dict(tile="syarenInside", k=.9, out=(16, 14, 14),
+    top=[("dungeon/blueCave/acc/1", -108, .5), ("dungeon/blueCave/acc/2", 108, .5), ("acc1/darkWood/nature/19", -44, .5), ("acc1/darkWood/nature/19", 44, .5, 1), ("mob/2230101/stand/0", -74, 1), ("mob/2230101/stand/0", 74, 1, 1), ("mob/2230101/stand/0", 0, 2)],
+    up=[("mob/2230101/stand/0", 0, .6)], low=[("dungeon/blueCave/acc/5", -24, .55)]),
+  # the prizes and the jewels: the things themselves out of the bag, two or three times their own size, pixel for pixel
+  "bronze": dict(tile="fallenLeaves", k=.75, out=(18, 14, 12),
+    top=[("acc1/midForest/nature/3", -82, .3), ("acc1/midForest/nature/3", 82, .3, 1), ("item/1012098", -58, 2), ("item/1012098", 58, 2, 1), ("item/4001126", 0, 3)],
+    up=[("item/1012098", -8, 1)], low=[("item/4001126", -26, 1)]),
+  "silver": dict(tile="syarenOutside", k=.9, out=(16, 14, 14), deep=5,
+    top=[("item/4011004", -96, 1), ("item/4011004", 96, 1, 1), ("item/4011004", -70, 2), ("item/4011004", 70, 2, 1), ("item/1102059", 0, 3), ("item/1002028", 0, 2)],
+    up=[("item/4011004", -8, 1)], low=[("item/4011004", -24, 1)]),
+  "gold": dict(tile="piramid", k=.75, out=(16, 14, 12), deep=5,
+    top=[("item/4000038", -104, 2), ("item/4000038", 104, 2, 1), ("item/4011006", -66, 2), ("item/4011006", 66, 2, 1), ("item/4032386", 0, 3)],
+    up=[("item/4011006", -8, 1)], low=[("item/4010006", -24, 1)]),
+  "diamond": dict(tile="cokeTown", k=.8, out=(18, 14, 14), deep=6,
+    top=[("item/4021007", -104, 1), ("item/4021007", 104, 1, 1), ("item/4021007", -70, 2), ("item/4021007", 70, 2, 1), ("item/1001012", 0, 3)],
+    up=[("item/4021007", -8, 1)], low=[("item/4021007", -24, 1)]),
+  "garnet": dict(tile="brownBrick", k=1, out=(18, 19, 21), deep=6,
+    top=[("item/4020000", -108, 1), ("item/4020000", 108, 1, 1), ("item/4021000", -84, 2), ("item/4021000", 84, 2, 1), ("item/4020000", -48, 2), ("item/4020000", 48, 2, 1), ("item/4021000", 0, 3)],
+    up=[("item/4020000", -12, 1), ("item/4021000", 12, 1)], low=[("item/4020000", -24, 1)]),
+  "amethyst": dict(tile="darkpurpleToyCastle", k=.8, out=(14, 16, 12), deep=6,
+    top=[("item/4020001", -108, 1), ("item/4020001", 108, 1, 1), ("item/4021001", -84, 2), ("item/4021001", 84, 2, 1), ("item/4020001", -48, 2), ("item/4020001", 48, 2, 1), ("item/4021001", 0, 3)],
+    up=[("item/4020001", -12, 1), ("item/4021001", 12, 1)], low=[("item/4020001", -24, 1)]),
+  "aqua": dict(tile="blueCave2", k=1, out=(18, 14, 14), deep=6,
+    top=[("item/4020002", -108, 1), ("item/4020002", 108, 1, 1), ("item/4021002", -84, 2), ("item/4021002", 84, 2, 1), ("item/4020002", -48, 2), ("item/4020002", 48, 2, 1), ("item/4021002", 0, 3)],
+    up=[("item/4020002", -12, 1), ("item/4021002", 12, 1)], low=[("item/4020002", -24, 1)]),
+  "emerald": dict(tile="greenCrystalCave", k=.8, out=(18, 18, 22), deep=6,
+    top=[("item/4020003", -108, 1), ("item/4020003", 108, 1, 1), ("item/4021003", -84, 2), ("item/4021003", 84, 2, 1), ("item/4020003", -48, 2), ("item/4020003", 48, 2, 1), ("item/4021003", 0, 3)],
+    up=[("item/4020003", -12, 1), ("item/4021003", 12, 1)], low=[("item/4020003", -24, 1)]),
+  "opal": dict(tile="highLand_MY", k=.9, out=(16, 14, 14), deep=6,
+    top=[("item/4020004", -108, 1), ("item/4020004", 108, 1, 1), ("item/4021004", -84, 2), ("item/4021004", 84, 2, 1), ("item/4020004", -48, 2), ("item/4020004", 48, 2, 1), ("item/4021004", 0, 3)],
+    up=[("item/4020004", -12, 1), ("item/4021004", 12, 1)], low=[("item/4020004", -24, 1)]),
+  "sapphire": dict(tile="blueCave", k=.7, out=(26, 20, 22), deep=6,
+    top=[("item/4020005", -108, 1), ("item/4020005", 108, 1, 1), ("item/4021005", -84, 2), ("item/4021005", 84, 2, 1), ("item/4020005", -48, 2), ("item/4020005", 48, 2, 1), ("item/4021005", 0, 3)],
+    up=[("item/4020005", -12, 1), ("item/4021005", 12, 1)], low=[("item/4020005", -24, 1)]),
+  "topaz": dict(tile="coalMine", k=.75, out=(18, 14, 12), deep=6,
+    top=[("item/4020006", -108, 1), ("item/4020006", 108, 1, 1), ("item/4021006", -84, 2), ("item/4021006", 84, 2, 1), ("item/4020006", -48, 2), ("item/4020006", 48, 2, 1), ("item/4021006", 0, 3)],
+    up=[("item/4020006", -12, 1), ("item/4021006", 12, 1)], low=[("item/4020006", -24, 1)]),
+  "brilliant": dict(tile="snowyLightrock", k=.8, out=(18, 14, 14), deep=6,
+    top=[("item/4020007", -108, 1), ("item/4020007", 108, 1, 1), ("item/4021007", -84, 2), ("item/4021007", 84, 2, 1), ("item/4020007", -48, 2), ("item/4020007", 48, 2, 1), ("item/4021007", 0, 3)],
+    up=[("item/4020007", -12, 1), ("item/4021007", 12, 1)], low=[("item/4020007", -24, 1)]),
+  "black": dict(tile="magatia", k=1, out=(16, 14, 14), deep=6,
+    top=[("item/4020008", -108, 1), ("item/4020008", 108, 1, 1), ("item/4021008", -84, 2), ("item/4021008", 84, 2, 1), ("item/4020008", -48, 2), ("item/4020008", 48, 2, 1), ("item/4021008", 0, 3)],
+    up=[("item/4020008", -12, 1), ("item/4021008", 12, 1)], low=[("item/4020008", -24, 1)]),
 }
-def thing(to, t, x0, y, span=None):   # span = the room there is, left and right of x0: a page has only some 28 pixels beside the block
+def thing(to, t, x0, y, span=None, high=999):   # span = the room there is, left and right of x0: a page has only some 28 pixels beside the block
     p, x, k, flip, low = (*t, 0, 0)[:5]; im = pic(p)
-    k = min(k, (y + low) / im.height, ((span[1] - span[0]) if span else 2 * (x0 - abs(x))) / im.width)   # never cut: smaller when it doesn't fit
+    k = min(k, min(high, y + low) / im.height, ((span[1] - span[0]) if span else 2 * (x0 - abs(x))) / im.width)   # never cut: smaller when it doesn't fit
     im = size(im, k, flip); at = x - im.width / 2
     if span: at = min(max(at, span[0]), span[1] - im.width)
     put(to, im, round(x0 + at), y - im.height + low)
@@ -124,7 +178,7 @@ def build(name, b):
         if not c: continue
         c = c[0]; y = H - O - I if y is None else y; x = O - s - 4; put(im, c, x, y); put(im, c.transpose(Image.FLIP_LEFT_RIGHT), W - x - c.width, y)
     side = Image.new("RGBA", (S, H))
-    for x in b["low"]: thing(side, x, O, H - O + d, (-28, 8))
+    for x in b["low"]: thing(side, x, O, H - O + d, (-28, 8), S - O + d)   # not into the part that repeats
     put(im, side, 0, 0); put(im, side.transpose(Image.FLIP_LEFT_RIGHT), W - S, 0)
     save(im, name)
     deep = b.get("deep", 8); up = t - deep
