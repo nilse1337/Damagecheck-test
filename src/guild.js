@@ -4,7 +4,7 @@
    {st: "login" = not logged in | "link" = this Discord account is in no guild on 86Hub | "ok",
     guild: null | {id, name, world, url, emblem, master, n: members, me: your character there, lv0: its level there, rank: its in-game rank, joined, left: this
       month (null = not shared), lv: level you need, desc, news: the last line of the guild history, paid: true | false | "exempt" | "off" = no monthly fee
-      | null = 86Hub doesn't say, fee: mesos a month, reset: day the next month starts (both only with a monthly fee), mem: [[name, level, job, rank]]},
+      | null = 86Hub doesn't say, fee: mesos a month, reset: day the next fee period starts (both only with a monthly fee), mem: [[name, level, job, rank]]},
     emblem = [picture of the sign, picture behind it] (none = [])
     open: [{id, name, url, emblem, n, lv: level you need, jobs: classes it takes (none = all), desc}] = guilds of your world that take members}.
    Asked once an hour per character */
@@ -59,7 +59,7 @@ function guildTile(t, at, plain){
     const Y = guildMe(g.mem, g.me, myLv), dif = myLv - R.avg, up = Y.up;
     return plain(t, at, guildBan(g), col, lbl, `<span class="gname">${esc(g.rank)}</span>`, `<b class="grank">${esc(g.me)}</b> · Lv ${myLv} · ${esc(g.name)}`,
       `<div class="gcells">${cell("Your place by level", `${R.place} <small>of ${fmt(g.n)}</small>`)}${cell("Against the average", dif ? `${Math.abs(dif)} level${Math.abs(dif) === 1 ? "" : "s"} ${dif > 0 ? "above" : "below"}` : "The same level")}${cell(`As ${esc(Y.job)}`, Y.jobN > 1 ? `${Y.jobPlace} <small>of ${Y.jobN} by level</small>` : "Only you")}${cell("Others with your rank", Y.sameRank || "Nobody")}</div>
-      <div class="xrows">${up ? row(`Next to pass: ${esc(up[0])}`, `Lv ${up[1]}`) : row("Highest level in the guild", "You")}${g.paid === "off" ? "" : row("Paid this month", guildPaid(g)) + (g.fee && g.paid !== "exempt" ? row("Monthly fee", `${fmt(g.fee)} mesos`) : "") + (g.reset ? row("Next month starts", new Date(g.reset + "T12:00").toLocaleDateString("en-GB", {day:"numeric", month:"short"})) : "")}</div>`);
+      <div class="xrows">${up ? row(`Next to pass: ${esc(up[0])}`, `Lv ${up[1]}`) : row("Highest level in the guild", "You")}${g.paid === "off" ? "" : row("Paid this month", guildPaid(g)) + (g.fee && g.paid !== "exempt" ? row("Monthly fee", `${fmt(g.fee)} mesos`) : "") + (g.reset ? row("Next fee period starts", new Date(g.reset + "T12:00").toLocaleDateString("en-GB", {day:"numeric", month:"short"})) : "")}</div>`);
   }
   return plain(t, at, guildBan(g), col, lbl, `<span class="gname">${esc(g.name)}</span>`, `<b class="grank">${esc(g.rank)}</b> · ${esc(g.world)}${mine ? "" : ` · ${esc(g.me)}`}`,
     `<div class="gcells">${cell("Guild Master", esc(g.master))}${cell("Members", `${fmt(g.n)}${g.joined == null ? "" : ` <i class="up">+${fmt(g.joined)}</i> <i class="down">−${fmt(g.left)}</i>`}`)}${cell("Your place by level", `${R.place} <small>of ${fmt(g.n)}</small>`)}${cell("Average level", R.avg)}${cell("Most played", R.job ? `${esc(R.job[0])} <small>${R.job[1]}×</small>` : "—")}${cell("Takes members from", g.lv > 1 ? `Lv ${g.lv}` : "Any level")}</div>
