@@ -35,7 +35,7 @@ const FRAMES = [
   {k:"horny", n:"Horny Mushroom", img:[300, 104, 10]},
   {k:"rotten", n:"Rotten Mushroom", img:[260, 122, 10]},
   {k:"zombie", n:"Zombie Mushroom", img:[248, 116, 8]},
-  {k:"pinkbean", n:"Pink Bean", img:[268, 96, 6, 152, 50, 4]},
+  {k:"pinkbean", n:"Pink Bean", img:[268, 96, 6]},
   /* the towns of Victoria Island (Henesys = garden, above) */
   {k:"lith", n:"Lith Harbor", img:[290, 120, 7]},
   {k:"ellinia", n:"Ellinia", img:[246, 126, 10]},
