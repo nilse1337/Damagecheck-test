@@ -5336,8 +5336,10 @@ $("gearSlots").addEventListener("drop", e => { const c = e.target.closest(".gcar
 $("gearClear").onclick = () => { S.gear = {}; Object.keys(IMGS).forEach(k => { if (k !== "stat") delete IMGS[k]; }); saveImgs(); $("gearMsg").innerHTML = ""; renderAll(); };
 function loadImage(file){
   const url = URL.createObjectURL(file), img = new Image();
-  img.onload = () => { URL.revokeObjectURL(url); statFromImage(img, img.naturalWidth, img.naturalHeight); };
-  img.onerror = () => { $("impStatus").textContent = "Could not open that image."; $("impResult").style.display = ""; };
+  // phones read a picture slowly: a loader instead of empty fields until it's done (also the Time to level up tile's "Add a screenshot")
+  const ph = matchMedia("(max-width:900px), (pointer:coarse)").matches; if (ph) impLoading(true);
+  img.onload = () => { URL.revokeObjectURL(url); setTimeout(() => statFromImage(img, img.naturalWidth, img.naturalHeight, ph), ph ? 30 : 0); };
+  img.onerror = () => { impLoading(false); $("impStatus").textContent = "Could not open that image."; $("impResult").style.display = ""; };
   img.src = url;
 }
 /* read a stat window from an image or canvas (a pasted screenshot or a frame of the shared screen); returns how many values were read */
