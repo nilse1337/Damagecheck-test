@@ -58,7 +58,7 @@ function guildTile(t, at, plain){
   if (t.k === "gme"){
     const Y = guildMe(g.mem, g.me, myLv), dif = myLv - R.avg, up = Y.up;
     return plain(t, at, guildBan(g), col, lbl, `<span class="gname">${esc(g.rank)}</span>`, `<b class="grank">${esc(g.me)}</b> · Lv ${myLv} · ${esc(g.name)}`,
-      `<div class="gcells">${cell("Your place by level", `${R.place} <small>of ${fmt(g.n)}</small>`)}${cell("Against the average", dif ? `${Math.abs(dif)} level${Math.abs(dif) === 1 ? "" : "s"} ${dif > 0 ? "above" : "below"}` : "The same level")}${cell(`As ${esc(Y.job)}`, Y.jobN > 1 ? `${Y.jobPlace} <small>of ${Y.jobN} by level</small>` : "Only you")}${cell("Others with your rank", Y.sameRank || "Nobody")}</div>
+      `<div class="gcells">${cell("Your place by level", `${R.place} <small>of ${fmt(g.n)}</small>`)}${cell("Versus average", dif ? `${Math.abs(dif)} level${Math.abs(dif) === 1 ? "" : "s"} ${dif > 0 ? "above" : "below"}` : "The same level")}${cell(`As ${esc(Y.job)}`, Y.jobN > 1 ? `${Y.jobPlace} <small>of ${Y.jobN} by level</small>` : "Only you")}${cell("Also your rank", Y.sameRank || "Nobody")}</div>
       <div class="xrows">${up ? row(`Next to pass: ${esc(up[0])}`, `Lv ${up[1]}`) : row("Highest level in the guild", "You")}${g.paid === "off" ? "" : row(`Paid<span class="gtm"> this month</span> <small>${[g.fee && g.paid !== "exempt" ? fmtMz(g.fee) : "", g.reset ? `next ${new Date(g.reset + "T12:00").toLocaleDateString("en-GB", {day:"numeric", month:"short"})}` : ""].filter(Boolean).join(" · ")}</small>`, guildPaid(g))}</div>`);
   }
   return plain(t, at, guildBan(g), col, lbl, `<span class="gname">${esc(g.name)}</span>`, `<b class="grank">${esc(g.rank)}</b> · ${esc(g.world)}${mine ? "" : ` · ${esc(g.me)}`}`,
