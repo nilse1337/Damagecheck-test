@@ -5660,6 +5660,7 @@ function impMageFields(){ const j = JOBS[($("impCls") || {}).value], mage = j &&
   document.querySelectorAll('[data-imp="attackMin"],[data-imp="attackMax"]').forEach(el => { el.disabled = !!mage; el.classList.toggle("off", !!mage); if (mage) el.classList.remove("miss"); el.placeholder = mage ? "not used for mages" : ""; }); }
 document.addEventListener("change", e => { if (e.target.id === "impCls") impMageFields(); });
 function statShow(res, pic, sc, djIn){
+    IMPW.scanLv = res.values.level;   // as read from the picture, for the High level medal
     const c = $("impCanvas"); c.width = pic.width; c.height = pic.height; c.getContext("2d").drawImage(pic, 0, 0);
     if (IMPW.man === "fill" && !IMPW.cr) res.name = IMPW.manName;   // the name you typed beats the one on the picture
     if (IMPW.man && IMPW.cr){ const c = IMPW.cr; res.name = c.name; if (!res.job && !djIn && c.job) djIn = {job:c.job, conf:1}; if (res.values.level === undefined) res.values.level = c.level; }   // found on ClassicRank
@@ -5796,7 +5797,7 @@ function syncStatsToGear(){
   if (before.atkMax !== c.atkMax) ch.push(`Attack ${before.atkMin}~${before.atkMax} → ${c.atkMin}~${c.atkMax}`);
   if (ch.length){ save(); try { if (!$("impModal").classList.contains("open")) toast(`${first ? "Stats checked against your items" : "Your gear changed"}: ${ch.join(" · ")}`); } catch(e){} }   // not over the import window
 }
-function applyStat(res){ applyStatValues(res.values, detectJob(res.job, res.values).job); }
+function applyStat(res){ const v = res.values, job = detectJob(res.job, v).job; medalLevel(v, job, v.level); applyStatValues(v, job); }
 /* a scan of a different character must not keep the previous character's equipment */
 function impNewCharGear(){
   const nm = $("impName"), newName = nm ? nm.value.trim() : "", oldName = (S.charName || "").trim();
@@ -5957,6 +5958,7 @@ function applyImpFields(){
   document.querySelectorAll("[data-imp]").forEach(el => { const n = parseInt(el.value, 10); if (Number.isFinite(n)) v[el.dataset.imp] = n; });
   ["str","dex","int","luk"].forEach(k => { if (v[k] !== impLast[k]) delete v[k+"Base"]; });
   if (impLast.exp !== undefined && v.expPct === impLast.expPct) v.exp = impLast.exp;   // the raw EXP number goes along when the % wasn't changed
+  medalLevel(v, $("impCls").value, IMPW.scanLv);
   impBuffTake(v, $("impCls").value);
   applyStatValues(v, $("impCls").value);
   const nm = $("impName"); if (nm){ const n = nm.value.trim(); if (n !== (S.charName || "")){ S.charName = n; S.charLook = null; } }

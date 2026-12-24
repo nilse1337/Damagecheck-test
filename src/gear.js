@@ -1022,7 +1022,7 @@ function manCard(){
 function manFill(){   // the check form with what ClassicRank knows; the rest is empty
   const c = IMPW.cr, cv = document.createElement("canvas"); cv.width = cv.height = 1; IMPW.man = "fill";
   window.__scanDebug = null; window.__statPics = null;   // nothing was scanned: no scan picture to send along
-  statShow({values:c ? {level:c.level} : {}, name:c ? c.name : IMPW.manName}, cv);
+  statShow({values:c ? {level:c.level} : {}, name:c ? c.name : IMPW.manName}, cv); IMPW.scanLv = 0;   // not from a scan
   $("impResult").classList.add("manual");
   $("impStatus").innerHTML = "Copy the numbers from your <b>CHARACTER STAT</b> window. Your job, level, STR, DEX, INT and LUK are required.";
   document.querySelectorAll("#impGrid .ok").forEach((e, i) => { if (c) e.innerHTML = i ? "✓ from classicrank.com" : `✓ found on <a href="https://classicrank.com" target="_blank" rel="noopener" style="color:inherit">classicrank.com</a>`; else e.remove(); });

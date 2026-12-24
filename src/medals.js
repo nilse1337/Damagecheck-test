@@ -15,7 +15,8 @@ const MEDALS = [
   {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions" : "suggestion"} (accepted = 2)`, at:[1, 3, 5, 10], val:() => ["idea", "ok"].reduce((n, k) => n + (MED.ev[k] || []).length, 0), c:"#ca8a04", i:".xxxx.|xxxxxx|xxxxxx|.xxxx.|......|.xxxx."},
   {k:"login", n:"Linked up", d:() => "Log in with Discord", at:[1], val:() => window.__dcIn && __dcIn() ? 1 : 0, c:"#5865f2", i:".x..x.|xxxxxx|x.xx.x|xxxxxx|xx..xx|......"},
   {k:"tabs", n:"Explorer", d:() => "Use all 4 tabs: Monsters, Gear, History and Tools", at:[4], ev:1, c:"#0891b2", i:"xx..xx|xx..xx|......|......|xx..xx|xx..xx"},
-  {k:"level", n:"High level", d:n => `Reach level ${n} with a saved character`, at:[30, 50, 70, 90], val:() => Math.max(0, ...medalChars().flat()), c:"#dc2626", i:"x.xx.x|x.xx.x|xxxxxx|xxxxxx|......|xxxxxx"},
+  {k:"level", n:"High level", d:n => `Reach level ${n}, read by a scan of your stat window`, at:[30, 50, 70, 90], val:() => Math.max(0, ...(MED.ev.level || []).map(Number)), c:"#dc2626", i:"x.xx.x|x.xx.x|xxxxxx|xxxxxx|......|xxxxxx",
+    x:"A level you type or change yourself doesn't count."},
   {k:"fame", n:"Famous", d:n => `Reach ${n} fame with a saved character`, at:[5, 15, 50, 100], val:() => Math.max(0, ...ownSnaps().map(s => +s.fame || 0)), c:"#e11d48", i:".x..x.|xxxxxx|xxxxxx|.xxxx.|..xx..|......"},
   {k:"mobs", n:"Monster scholar", d:n => `Open the details of ${n} different monsters`, at:[5, 20, 40, 75], ev:1, c:"#65a30d", i:".xxxx.|xxxxxx|x.xx.x|xxxxxx|.xxxx.|.x..x."},
   {k:"diary", n:"Bookkeeper", d:n => `Save a change to your character on ${n} days`, at:[2, 5, 15, 40], ev:1, c:"#92400e", i:"xxxxxx|......|xxxx..|......|xxxxxx|xxxx.."},
@@ -30,7 +31,9 @@ const MEDALS = [
   {k:"hub", ext:1, n:"Guild mate", d:n => `Open 86Hub from this site on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#ca8a04", i:"x.xx.x|xxxxxx|xxxxxx|xx..xx|xx..xx|xx..xx",
     x:`For running or finding a guild: <a href="https://86hub.app/" target="_blank" rel="noopener">86hub.app</a>`},
   {k:"mct", ext:1, n:"Time keeper", d:n => `Open Maple Classic Tracker from this site on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#16a34a", i:".xxxx.|xx.xxx|xx.xxx|xx...x|xxxxxx|.xxxx.",
-    x:`Your EXP and mesos per hour: <a href="https://mapleclassictracker.app/" target="_blank" rel="noopener">mapleclassictracker.app</a>`}];
+    x:`Your EXP and mesos per hour: <a href="https://mapleclassictracker.app/" target="_blank" rel="noopener">mapleclassictracker.app</a>`},
+  // last, so the others keep their ribbon. An admin has every border without choosing: there the borders the medals are worth count. Its own ranks count for the next border too, but there are only 4 and a border takes 7
+  {k:"border", n:"Border collector", d:n => `Unlock ${n} ${n > 1 ? "borders" : "border"} with your achievements`, at:[1, 2, 3, 5], val:() => MED.admin ? Math.floor(medalTotal() / FRAME_PER) : (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k)).length, c:"#be185d", i:"xxxx..|x..x..|x.xxxx|xxx..x|..x..x|..xxxx"}];
 const CR_TOP = [10000, 5000, 1000, 100];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
@@ -59,6 +62,8 @@ function medalUse(a, b){
   if (did("Stats") || a && stats(a) !== stats(b)) medalAdd("use", "stat");
   if (did("Gear") || a && Object.keys(a.gear || {}).length && JSON.stringify(a.gear) !== JSON.stringify(b.gear)) medalAdd("use", "gear");
 }
+// a scan of the stat window was taken over (High level): only the level as the scan read it, and only when your base stats fit it
+function medalLevel(v, job, read){ if (read > 0 && v.level === read && !statSanity(v, job).some(x => x.k === "level")) medalAdd("level", read); }
 // any new rank? A rank you have never goes away again
 function medalCheck(){
   let any = false;
