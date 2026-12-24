@@ -612,11 +612,12 @@ async function statrecRow(){
   const running = j.last && j.last.status !== "completed", res = j.last ? (running ? "running now" : j.last.result === "success" ? "done" : j.last.result || "?") : "";
   box.innerHTML = `<b style="font-size:15px">${j.count === null ? "?" : j.count} / ${j.at}</b> new debug photos${j.err ? ` <span class="muted">(${esc(j.err)})</span>` : ""}`
     + (j.last ? `<div class="muted">Last run: <a href="${esc(j.last.url)}" target="_blank" rel="noopener">${esc(when(j.last.t))}</a> · ${esc(res)}${j.last.manual ? " · by hand" : ""}</div>` : "")
+    + (j.claude ? `<div class="muted">Last Claude training: ${j.claude.url ? `<a href="${esc(j.claude.url)}" target="_blank" rel="noopener">${esc(when(j.claude.t))}</a>` : esc(when(j.claude.t))} <span class="muted">(Claude reads the photos itself, then trains; its thread shows how far it is)</span></div>` : "")
     + (running ? `<div class="small" style="margin-top:4px">⏳ Training… ${Math.round((Date.now() - j.last.t) / 60000)} min${j.last.step ? ` · step ${j.last.stepN + 1} of ${j.last.steps}: ${esc(j.last.step)}` : ""} <span class="muted">(updates by itself, takes about an hour)</span></div>` : "")
     + (j.owner ? `<button class="btn" data-strain style="margin-top:6px"${j.canStart && !running ? "" : " disabled"}>▶ Train now</button>${j.canStart ? "" : `<div class="muted">Needs the STATREC_TOKEN secret.</div>`}` : "");
   const b = box.querySelector("[data-strain]"); if (b) b.onclick = async () => {
-    if (!confirm(`Start the training now with ${j.count === null ? "the" : j.count} new debug photos? It takes about an hour; a new model only goes on the test site when it reads better.`)) return;
-    b.disabled = true; try { await api("/admin/action", "POST", {action: "statrec"}); toast("Training started"); b.textContent = "Started"; setTimeout(statrecAgain, 8000); } catch (e) { b.disabled = false; toast("Failed: " + e.message); } };
+    if (!confirm(`Start the training now with ${j.count === null ? "the" : j.count} new debug photos? ${j.byClaude ? "Claude reads the photos itself, then trains (about an hour)" : "It takes about an hour"}; a new model only goes on the test site when it reads better.`)) return;
+    b.disabled = true; try { await api("/admin/action", "POST", {action: "statrec"}); toast(j.byClaude ? "Claude is training — see its thread in the project" : "Training started"); b.textContent = "Started"; setTimeout(statrecAgain, 8000); } catch (e) { b.disabled = false; toast("Failed: " + e.message); } };
   if (running) setTimeout(statrecAgain, 20000);   // a training is going: follow it
 }
 function statrecAgain(){ if (view !== "actions" || !document.body.contains(main)) return; const box = main.querySelector(".sw[data-k=\"test-statrec\"]"); if (!box) return; const old = box.closest("tr").children[1].querySelector(".srbox"); if (old) old.remove(); statrecRow(); }
