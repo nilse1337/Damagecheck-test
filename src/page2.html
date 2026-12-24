@@ -3043,8 +3043,8 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
     </div>
     <div id="remindCalc" class="remind-slot wide"></div>
     <div class="cb-groups">
-      <div class="cb-grp cg-char">
-        <button type="button" class="gh" data-cbfold="char" aria-expanded="true" aria-controls="cb-char"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4.5"/><path d="M3.5 21c.6-5 4-7.5 8.5-7.5s7.9 2.5 8.5 7.5z"/></svg>Character<span class="cbsum" id="charSum"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
+      <div class="cb-grp cg-char shut">
+        <button type="button" class="gh" data-cbfold="char" aria-expanded="false" aria-controls="cb-char"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4.5"/><path d="M3.5 21c.6-5 4-7.5 8.5-7.5s7.9 2.5 8.5 7.5z"/></svg>Character<span class="cbsum" id="charSum"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
         <div class="gb" id="cb-char">
         <div class="gg">
           <div class="gf-main"><label class="lbl" for="cCls">Job</label><select id="cCls"></select></div>
@@ -3054,8 +3054,8 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
             <div class="step"><button data-step="baseAcc:-1" aria-label="Accuracy down">−</button><input id="inAcc" inputmode="numeric"><button data-step="baseAcc:1" aria-label="Accuracy up">+</button></div></div>
         </div>
         <dl class="gr" id="charInfo"></dl></div></div>
-      <div class="cb-grp cg-atk">
-        <button type="button" class="gh" data-cbfold="atk" aria-expanded="true" aria-controls="cb-atk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.5 15 4 7.2 11.8l5 5L20 9zM5.3 12.3l6.400 6.400-1.700 1.700-2-2-3.3 3.3-2.400-2.400L5.600 16l-2-2z"/></svg>Attack<span class="cbsum" id="skillSum"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
+      <div class="cb-grp cg-atk shut">
+        <button type="button" class="gh" data-cbfold="atk" aria-expanded="false" aria-controls="cb-atk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.5 15 4 7.2 11.8l5 5L20 9zM5.3 12.3l6.400 6.400-1.700 1.700-2-2-3.3 3.3-2.400-2.400L5.600 16l-2-2z"/></svg>Attack<span class="cbsum" id="skillSum"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
         <div class="gb" id="cb-atk">
         <div class="gg">
           <div class="gf-main"><label class="lbl" for="cSkillBtn">Skill</label><div class="skdd" id="cSkillDD"><select id="cSkill" tabindex="-1" aria-hidden="true"></select><button type="button" class="skddbtn" id="cSkillBtn" aria-haspopup="listbox" aria-expanded="false"></button><div class="skddlist" id="cSkillList" role="listbox" hidden></div></div></div>
@@ -3675,6 +3675,7 @@ const BUFF_EMO = {precise:"🎯", mastery:"📘"};
 const itIcon = (id, emo, kind) => id ? `<span class="itic"><img src="https://maplestory.io/api/GMS/83/${kind}/${id}/icon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${emo}'}))"></span>` : `<span class="itic"><i>${emo}</i></span>`;
 const potEffect = st => Object.entries(st).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v)} ${({watk:"W.ATK", matk:"M.ATK", acc:"ACC", critRate:"crit %", critDamage:"crit dmg %"})[k] || k}`).join(' · ');
 /* ---------- render: character ---------- */
+const cbShut = k => (S.cbFold || {})[k] !== false;   // Character and Attack: folded until you open them
 function renderChar(){
   const ch = S.char, sk = RR.sk, at = RR.at;
   setVal("inLevel", S.level); setVal("inAcc", S.baseAcc); setVal("inExtra", S.extraAcc); setVal("cSkillLv", S.skillLv);
@@ -3698,7 +3699,7 @@ function renderChar(){
     // a folded box says the most important things in its title bar
     $("charSum").textContent = `Lv ${S.level} · ${jobOf().label.replace(/ \((1st job|[23]\w\w)\)/, "")} · ${totalAcc()} ACC`;
     $("skillSum").textContent = `${sk.name} Lv ${S.skillLv} · ${fmt(RR.min)} – ${fmt(RR.max)}`;
-    document.querySelectorAll("[data-cbfold]").forEach(b => { const shut = !!(S.cbFold || {})[b.dataset.cbfold]; b.parentElement.classList.toggle("shut", shut); b.setAttribute("aria-expanded", !shut); }); }
+    document.querySelectorAll("[data-cbfold]").forEach(b => { const shut = cbShut(b.dataset.cbfold); b.parentElement.classList.toggle("shut", shut); b.setAttribute("aria-expanded", !shut); }); }
   const extra = totalAcc() - S.baseAcc;
   const sw = S.statWin, tag = (cur, ref, src, key) => {
     if (!sw) return "";
@@ -5016,7 +5017,7 @@ $("cSkillDD").addEventListener("keydown", e => {
 });
 document.addEventListener("pointerdown", e => { if (!$("cSkillList").hidden && !e.target.closest("#cSkillDD")) skillDDOpen(false); });
 $("cSkill").onchange = e => { S.skill = e.target.value; S.skillLv = skillByKey(S.skill).max; renderAll(); };
-document.querySelectorAll("[data-cbfold]").forEach(b => b.onclick = () => { const k = b.dataset.cbfold; S.cbFold = {...S.cbFold, [k]:!(S.cbFold || {})[k]}; renderAll(); });
+document.querySelectorAll("[data-cbfold]").forEach(b => b.onclick = () => { const k = b.dataset.cbfold; S.cbFold = {...S.cbFold, [k]:!cbShut(k)}; renderAll(); });
 $("btnMore").onclick = () => { S.moreOpen = !S.moreOpen; renderAll(); };
 function addPotion(id){ const p = POTIONS.find(x => x[0] === id); if (!p) return;
   // same group (or a combined attack buff) replaces the old one, like in game
@@ -5089,7 +5090,7 @@ $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $(
 /* ---------- site tour: 8 steps on the dimmed page; first visit only (or switched on again in Settings) ---------- */
 // x = text, n = text while there is no character yet
 const TOUR = [
-  {page:"calc", sel:"#charbar", t:"Your character", x:"Everything on the site is calculated from this character. Change the level, accuracy or skill and all numbers follow.", n:"Your character comes here once you press <b>Get started</b>. Everything on the site is calculated from it."},
+  {page:"calc", sel:"#charbar", t:"Your character", x:"Everything on the site is calculated from this character. Change the level, accuracy or skill in the Character and Attack boxes and all numbers follow.", n:"Your character comes here once you press <b>Get started</b>. Everything on the site is calculated from it."},
   {page:"calc", sel:"#summary", t:"At a glance", x:"Your next accuracy goal, the best EXP and your damage per hit. <b>Show more info</b> opens the details. Add tiles of your own and hold one to move it."},
   {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Your hit rate and hits to kill for every monster. Open one for its drops, weaknesses and where it spawns."},
   {page:"calc", sel:".hbtns", t:"World and characters", x:"Pick your world for the right item prices. <b>Add new character</b> imports another one. On a phone, your character name is enough to start.", n:"Pick your world for the right item prices. <b>Get started</b> imports your character. On a phone, your name is enough to start."},
