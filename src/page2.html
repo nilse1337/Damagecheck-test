@@ -1804,13 +1804,7 @@ body.st10 #tbody tr.sel{border-color:var(--accent)!important;box-shadow:0 0 0 1p
 body.st10 #summary .tile.t-hit{--tc:#8fdc4f!important}body.st10 #summary .tile.t-acc{--tc:#e9f03c!important}body.st10 #summary .tile.t-exp{--tc:#8c91d8!important}
 body.st10 .ftip,body.st10 #toast,body.st10 .savetoast,body.st10 .updtoast{background:var(--panel)!important;border-color:var(--line2)!important}
 body.st10 .totop{background:linear-gradient(180deg,#a3bf17,#7f9a06);color:#fff;border-color:#bcd63a}
-/* the EXP bar in blocks: a tick at every 10%, the % next to it */
 body.st10 .expbar b{color:var(--accent);text-shadow:none}
-body.st10 .expbar .ebx{height:14px;margin-right:52px;overflow:visible;border:0;border-radius:2px;background:#14152a;box-shadow:0 0 0 1px rgba(8,8,22,.6)}
-body.st10 .expbar .ebx i{background:linear-gradient(180deg,#f4f86a 0 50%,#e3ea35 50% 82%,#b3bd1c 82%);border-radius:2px 0 0 2px}
-body.st10 .expbar .ebx::after{content:"";position:absolute;inset:4px 0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(70,76,20,.75) calc(10% - 1px) 10%);clip-path:inset(0 1px 0 0)}
-body.st10 .expbar .ebx span{position:absolute;left:calc(100% + 6px);top:0;font:600 11px/14px Lexend,Nunito,sans-serif;color:var(--text);text-shadow:none}
-@media (max-width:700px){body.st10 .expbar{flex-wrap:wrap;padding-right:52px;position:relative}body.st10 .expbar .ebx{order:1;flex:0 0 calc(100% + 52px);margin:0 -52px 0 0}body.st10 .expbar .ebx span{left:auto;right:0;top:-17px}}
 /* style 10, light version: the same windows in pale lavender with dark text */
 body.st10.light{--bg:#cfd2ec;--panel:#eef0fc;--panel2:#dfe2f6;--line:#c0c4e4;--line2:#979cca;--text:#23254a;--muted:#51557f;--dim:#72769f;
   --accent:#6f7f00;--accent2:#a87400;--good:#3f8f16;--warn:#a87400;--bad:#c23a4c;--c-char:#676a9c;--c-glance:#6f7f00;--c-mobs:#3f8f16;--well:#fff;
@@ -2402,9 +2396,12 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 .crfound{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--good,#22c55e);background:rgba(34,197,94,.08)}.crfound img{width:64px;height:64px;image-rendering:pixelated}.crfound div{flex:1;min-width:0}.crfound b{display:block}.crfound small{color:var(--muted)}
 .eqcell img{background:#fff}
 .expbar{display:flex;align-items:center;gap:5px;margin:5px 0 1px;font:800 11px/1 system-ui}.expbar[hidden]{display:none}
-.expbar b{color:#fde047;letter-spacing:.04em;text-shadow:0 1px 0 #000}.expbar .ebx{position:relative;width:150px;height:11px;border-radius:2px;background:#2b2b2b;border:1px solid #111;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(255,255,255,.18);overflow:hidden}
-.expbar .ebx i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#e8ff8a 0%,#b6e62d 45%,#7fb514 100%);transition:width .6s ease}
-.expbar .ebx span{position:relative;display:block;text-align:center;font:800 9.5px/11px system-ui;color:#fff;text-shadow:0 0 2px #000,0 1px 1px #000}.expbar small{color:var(--muted);font-weight:600;font-size:11px}
+/* a tick at every 10%, a white line where your EXP ends, the % next to it (phones: above it) */
+.expbar b{color:#fde047;letter-spacing:.04em;text-shadow:0 1px 0 #000}.expbar .ebx{position:relative;width:166px;height:14px;margin-right:62px;border-radius:3px;background:#1b1c2a;box-shadow:0 0 0 1px rgba(8,8,22,.6)}
+.expbar .ebx i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#e4f04b 0 60%,#eeff4e 60% 92%,#a8b03c 92%);border-right:2px solid #fff;border-radius:3px 0 0 3px;transition:width .6s ease}
+.expbar .ebx::after{content:"";position:absolute;inset:4px 0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(30,34,20,.45) calc(10% - 2px) 10%);clip-path:inset(0 2px 0 0)}
+.expbar .ebx span{position:absolute;left:calc(100% + 6px);top:0;font-size:11px;line-height:14px;white-space:nowrap;color:var(--text)}.expbar small{color:var(--muted);font-weight:600;font-size:11px}
+@media (max-width:700px){.expbar{flex-wrap:wrap;padding-right:52px;position:relative}.expbar .ebx{order:1;flex:0 0 calc(100% + 52px);margin:0 -52px 0 0}.expbar .ebx span{left:auto;right:0;top:-17px}}
 #impLive.implive:has(.remopt){flex-wrap:wrap}.remopt{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}.remopt .sctxt{flex:1;min-width:0}
 .remwait{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line2);font-weight:700}
 .rembanner{position:fixed;left:10px;right:10px;top:10px;z-index:2147482000;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0b3b2a;color:#d1fae5;border:1px solid #10b981;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px}.rembanner span{flex:1}.rembanner button{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer}
@@ -5949,7 +5946,7 @@ function renderCharHead(){
   const n = $("inName"); if (n && document.activeElement !== n && n.value !== (S.charName || "")) n.value = S.charName || "";
   const j = jobOf(), sub = $("cbSub");
   if (sub) sub.textContent = `Lv ${S.level} · ${j.label}${S.charTemplate && !S.charImported ? " · example character" : ""}`;
-  // the EXP bar: always green, the % inside it
+  // the EXP bar: yellow blocks of 10%, the % next to it
   if (sub){ let eb = $("cbExp"); if (!eb){ eb = document.createElement("div"); eb.id = "cbExp"; eb.className = "expbar"; sub.insertAdjacentElement("afterend", eb); }
     const pc = Number.isFinite(S.expPct) ? Math.max(0, Math.min(99.99, S.expPct)) : null;
     eb.hidden = pc === null;
