@@ -2657,15 +2657,17 @@ body.mdrawer .dbgstyle{display:none!important}
   .iact .iclose{visibility:hidden}
   body.mdrawer .mdclose{display:grid!important;place-items:center;position:fixed!important;top:27px;right:25px;margin:0!important;z-index:10001;background-color:var(--panel2)!important}}
 /* ---- Drop list, item window, map window (droplist.js) ---- */
-/* the titles Monsters (left) and Drops (right, mirrored) are the switch; the one not shown is grey and faded */
-.sechead.listsw{flex-wrap:nowrap;justify-content:flex-start;text-align:left}.listsw .sh-sub{flex:1;width:auto!important;min-width:0}
-.listsw button{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 0;margin:-6px 0;white-space:nowrap;transition:opacity .2s,filter .2s}.listsw button:last-child{margin-left:auto}
+/* the titles Monsters (left), Maps (middle) and Drops (right, mirrored) are the switch; the ones not shown are grey and faded */
+.sechead.listsw{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);text-align:left}.lsl{display:flex;align-items:baseline;gap:8px;min-width:0}.listsw .sh-sub{flex:1;width:auto!important;min-width:0}
+.listsw button{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 0;margin:-6px 0;white-space:nowrap;transition:opacity .2s,filter .2s}.listsw button:last-child{justify-self:end}
 .listsw button:not(.on){filter:grayscale(1);opacity:.45}.listsw button:not(.on):hover{opacity:.8}.listsw button:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
 body:not(.st5) .sechead.listsw button:last-child b{flex-direction:row-reverse}
-@media (max-width:600px){.listsw .sh-sub{display:none!important}body.st5 .sechead.listsw b::after{width:120px}}
-.list.drops .fwrap{display:none}#tbody tr[data-item]{cursor:pointer}
+@media (max-width:1100px){.listsw .sh-sub{display:none!important}}
+@media (max-width:600px){.sechead.listsw{grid-template-columns:auto auto auto;justify-content:space-between}body .sechead.listsw b{font-size:18px}body.st9 .sechead.listsw b::after{content:none}body.st5 .sechead.listsw b::after{width:80px}}
+.list.drops .fwrap{display:none}#tbody tr:is([data-item],[data-map]){cursor:pointer}
 .dlpic{flex:none;display:grid;place-items:center;width:40px;height:36px}.dlpic img{max-width:34px;max-height:34px;object-fit:contain;image-rendering:pixelated}
 .idrop small{flex:none;font-size:10.5px;font-weight:700;color:var(--muted)}
+.dlmap{width:58px;border-radius:6px;overflow:hidden;background:linear-gradient(#27405f,#111a2b)}.dlmap img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;image-rendering:auto}@media (max-width:759px){.dlmap{width:42px}}
 .dlkind{font-size:11.5px;font-weight:700;color:color-mix(in srgb,var(--qc) 70%,var(--text))}
 #mobWins{display:contents}
 #winLines{position:fixed;inset:0;width:100%;height:100%;z-index:72;pointer-events:none}.wll{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}.wlf{fill:color-mix(in srgb,var(--accent) 12%,var(--panel2))}
@@ -3097,7 +3099,7 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
   </div>
 
   <!-- 3. MONSTERS + INSPECTOR -->
-  <div class="sechead listsw" data-c="mobs" role="tablist" aria-label="Which list"><button type="button" role="tab" data-listtab="mobs"><b>Monsters</b></button><span class="sh-sub"></span><button type="button" role="tab" data-listtab="drops"><b>Drops</b></button></div>
+  <div class="sechead listsw" data-c="mobs" role="tablist" aria-label="Which list"><span class="lsl"><button type="button" role="tab" data-listtab="mobs"><b>Monsters</b></button><span class="sh-sub"></span></span><button type="button" role="tab" data-listtab="maps"><b>Maps</b></button><button type="button" role="tab" data-listtab="drops"><b>Drops</b></button></div>
   <section class="layout" id="layoutMain">
     <div class="panel list">
       <div class="toolbar mtool">
@@ -4406,10 +4408,10 @@ function renderSummary(){
 
 /* ---------- render: list ---------- */
 function renderList(){
-  const dl = S.listTab === "drops", sw = document.querySelector(".listsw");
-  document.querySelector("#layoutMain > .list").classList.toggle("drops", dl); sw.querySelector(".sh-sub").textContent = dl ? "everything monsters drop, pick an item to see its details" : "every monster, pick one to see its details"; sw.querySelectorAll("button").forEach(b => { const on = (b.dataset.listtab === "drops") === dl; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-  $("inSearch").placeholder = dl ? "Search drop…" : "Search monster…"; document.querySelector(".msearch").classList.toggle("has", !!(dl ? DLS.q : S.search));
-  if (dl) return renderDropList();
+  const L = listState(), tab = L ? S.listTab : "mobs", sw = document.querySelector(".listsw");
+  document.querySelector("#layoutMain > .list").classList.toggle("drops", !!L); sw.querySelector(".sh-sub").textContent = {mobs:"every monster, pick one to see its details", maps:"every map with monsters, pick one to see it in large", drops:"everything monsters drop, pick an item to see its details"}[tab]; sw.querySelectorAll("button").forEach(b => { const on = b.dataset.listtab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  $("inSearch").placeholder = {mobs:"Search monster…", maps:"Search map or monster…", drops:"Search drop…"}[tab]; document.querySelector(".msearch").classList.toggle("has", !!(L ? L.q : S.search));
+  if (L) return L === DLS ? renderDropList() : renderMapList();
   { const on = mobCols().map(c => c[0]); $("colChips").innerHTML = MCOLS.map(([k, l]) => `<button type="button" class="colchip ${on.includes(k) ? 'on' : ''}" data-mcol="${k}">${on.includes(k) ? '✓' : '+'} ${l}</button>`).join("");
     $("fSpecial").checked = !!S.showSpecial;
     const n = (S.region !== "all") + (S.status !== "all") + (S.elFilter && S.elFilter !== "all") + ((S.exclude || []).length ? 1 : 0) + (S.showSpecial ? 1 : 0);
@@ -4491,7 +4493,7 @@ function renderList(){
 function listDraw(rows, rowHtml, n, what){
   const first = LIST_FULL ? rows.length : n;
   const html = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more ${what}…</td></tr>` : "");
-  const tb = $("tbody"); if (!window.__phone1 || tb._html !== html || !tb.querySelector("tr[data-id],tr[data-item]")){ tb.innerHTML = html; tb._html = html; }   // phones: the same rows stay, drawing them again blinks
+  const tb = $("tbody"); if (!window.__phone1 || tb._html !== html || !tb.querySelector("tr[data-id],tr[data-item],tr[data-map]")){ tb.innerHTML = html; tb._html = html; }   // phones: the same rows stay, drawing them again blinks
   LIST_REST = first < rows.length ? () => rows.slice(first).map(rowHtml).join("") : null;
 }
 /* the rest of the monster list (phones build every row at once): built on the first scroll (or when something needs every row, like stepping through monsters) */
@@ -5039,8 +5041,8 @@ $("qChips").onclick = e => { const b = e.target.closest("[data-qf]"); if (!b) re
   if (k === "region"){ $("fRegion").value = S.region === v ? "all" : v; $("fRegion").onchange({target: $("fRegion")}); return; }
   S[k] = S[k] === v ? "all" : v; fUse(k, S[k]); renderAll(); };
 $("fElement").onchange = e => { S.elFilter = e.target.value; fUse("elFilter", S.elFilter); renderAll(); };
-$("inSearch").addEventListener("input", e => { if (S.listTab === "drops"){ DLS.q = e.target.value; renderList(); return; } S.search = e.target.value; renderAll(); if (S.search.trim().length > 2) medalAdd("use", "mob"); });
-const clearSearch = () => { if (S.listTab === "drops") DLS.q = ""; else S.search = ""; $("inSearch").value = ""; renderAll(); $("inSearch").focus(); };
+$("inSearch").addEventListener("input", e => { const L = listState(); if (L){ L.q = e.target.value; renderList(); return; } S.search = e.target.value; renderAll(); if (S.search.trim().length > 2) medalAdd("use", "mob"); });
+const clearSearch = () => { const L = listState(); if (L) L.q = ""; else S.search = ""; $("inSearch").value = ""; renderAll(); $("inSearch").focus(); };
 $("btnSearchClear").onclick = clearSearch;
 $("inSearch").addEventListener("keydown", e => { if (e.key === "Escape" && $("inSearch").value){ e.stopPropagation(); clearSearch(); } });
 ["inWeakMul","inStrongMul"].forEach((id, i) => $(id).addEventListener("input", e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0){ S[i ? "strongMul" : "weakMul"] = v; renderAll(); } }));
@@ -5172,7 +5174,7 @@ document.addEventListener("click", ev => { if ($("fPanel").classList.contains("o
 document.addEventListener("click", ev => { const c = ev.target.closest("[data-mcol]"); if (!c) return; const k = c.dataset.mcol; let on = Array.isArray(S.mobCols) ? [...S.mobCols] : [...MCOL_DEF]; on = on.includes(k) ? on.filter(x => x !== k) : [...on, k]; S.mobCols = on; renderAll(); });
 
 $("fSpecial").onchange = e => { S.showSpecial = e.target.checked; renderAll(); };
-$("btnResetFilters").onclick = () => { if (S.listTab === "drops"){ DLS.q = ""; DLS.cat = -1; renderList(); return; } Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all", exclude:[], showSpecial:false}); $("inSearch").value = ""; renderAll(); };
+$("btnResetFilters").onclick = () => { const L = listState(); if (L){ L.q = ""; L.cat = -1; renderList(); return; } Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all", exclude:[], showSpecial:false}); $("inSearch").value = ""; renderAll(); };
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-sfpop]"); if (b) $(b.dataset.sfpop).classList.add("open"); });
 $("kofiTab").onclick = () => { const f = $("kofiFrame"); if (!f.firstChild) f.innerHTML = '<iframe src="https://ko-fi.com/damagecheck/?hidefeed=true&widget=true&embed=true&preview=true" title="Ko-fi" style="border:none;width:100%;display:block;background:#f9f9f9" height="640"></iframe>'; $("kofiModal").classList.add("open"); };
 /* contact form: messages go by e-mail through a form service (the address itself is only stored there, never in this page).
