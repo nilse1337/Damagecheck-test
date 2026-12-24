@@ -468,7 +468,11 @@ async function admin(req, url, env, me, out){
     } else err = "GH_TOKEN / DEBUG_REPO missing in the login Worker";
     let last = null;
     try { const r = await fetch(`https://api.github.com/repos/${STATREC_REPO}/actions/workflows/statrec.yml/runs?per_page=1`, {headers: env.STATREC_TOKEN ? H(env.STATREC_TOKEN) : {"User-Agent": "damagecheck-admin"}});
-      const x = r.ok ? ((await r.json()).workflow_runs || [])[0] : null; if (x) last = {t: Date.parse(x.created_at), status: x.status, result: x.conclusion, url: x.html_url, manual: x.event === "workflow_dispatch"}; } catch (e) {}
+      const x = r.ok ? ((await r.json()).workflow_runs || [])[0] : null; if (x) last = {t: Date.parse(x.created_at), status: x.status, result: x.conclusion, url: x.html_url, manual: x.event === "workflow_dispatch"};
+      // a run that's going: which step it is on (for the progress line on the admin page)
+      if (x && x.status !== "completed"){ const j = await fetch(x.jobs_url, {headers: env.STATREC_TOKEN ? H(env.STATREC_TOKEN) : {"User-Agent": "damagecheck-admin"}});
+        const jobs = j.ok ? (await j.json()).jobs || [] : [], steps = jobs.flatMap(q => q.steps || []), cur = steps.find(q => q.status === "in_progress");
+        last.step = cur ? cur.name : ""; last.stepN = steps.filter(q => q.status === "completed").length; last.steps = steps.length; } } catch (e) {}
     return out({ok: true, count, at: STATREC_AT, err, canStart: !!env.STATREC_TOKEN && isOwner(env, me.id), owner: isOwner(env, me.id), last});
   }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
