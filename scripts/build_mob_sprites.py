@@ -20,7 +20,7 @@ Run by .github/workflows/mobsprites.yml (by hand, or when this script changes).
 """
 import io, json, os, re, sys, time, urllib.request, urllib.error
 from datetime import datetime, timezone
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "mobs")
@@ -32,7 +32,7 @@ SHEET_W = 2048
 GAP = 2
 IDLE = ["stand", "fly", "move"]   # a one-frame stand (snails) is no animation: then fly / move first
 DEATH = ["die1", "die", "die2"]
-SHIFT = {("55", "d"): 24}   # Raffle: the game moves it far to the right while it dies, out of the site's small box: pixels back to the left
+SHIFT = {("55", "d"): 24, ("59", "d"): 24}   # Raffle, Rafflesia: the game moves them far to the right while they die, out of the site's small box: pixels back to the left
 
 
 def get(url, tries=3):
@@ -126,6 +126,17 @@ def same_shape(png, gif_crop):
     return sum(1 for x, y in zip(a, b) if x == y) / max(1, w * h)
 
 
+def locate(png, fr):
+    """(colour difference, (x, y)) of the best place for this PNG on the GIF's canvas, by colour: for glows and fade-outs, of which a GIF only keeps some of the pixels"""
+    rgb, mask = fr.convert("RGB"), fr.getchannel("A")
+    spots = [(x, y) for y in range(fr.height - png.height + 1) for x in range(fr.width - png.width + 1)]
+    def diff(at):
+        c = Image.new("RGBA", fr.size)
+        c.paste(png, at)
+        return ImageStat.Stat(ImageChops.difference(c.convert("RGB"), rgb).convert("L"), mask).mean[0]
+    return min(((diff(at), at) for at in spots), default=(255, None))
+
+
 def animation(v, gid, info, names):
     books = (info or {}).get("framebooks") or {}
     order = [a for a in names if books.get(a, 0) >= 2] + [a for a in names if books.get(a, 0) == 1]
@@ -135,7 +146,7 @@ def animation(v, gid, info, names):
             continue
         pngs = [png_frame(v, gid, anim, k) for k in range(books[anim])]
         pngs = [p for p in pngs if p]
-        good, last = [], None
+        good = []
         for k, (fr, ms) in enumerate(frames):
             box = fr.getbbox()
             best, score = None, 0.97
@@ -145,12 +156,13 @@ def animation(v, gid, info, names):
                     sc = same_shape(p, crop)
                     if sc > score:
                         best, score = p, sc
-            if not best and last and len(pngs) == len(frames) and pngs[k].size == last[0]:
-                best, box = pngs[k], last[1]   # faded too far for a GIF to show: it stays where the frame before it was
+            if not best and box:
+                (d, at), p = min(((locate(p, fr), p) for p in ([pngs[k]] if len(pngs) == len(frames) else pngs)), key=lambda t: t[0])
+                if d < 20:
+                    best, box = p, at
             if best:   # the PNG keeps soft edges and fade-outs that a GIF can't hold
-                last = (best.size, box[:2])
                 c = Image.new("RGBA", fr.size)
-                c.paste(best, last[1])
+                c.paste(best, (box[0], box[1]))
                 good.append((c, ms))
             else:
                 good.append((fr, ms))
