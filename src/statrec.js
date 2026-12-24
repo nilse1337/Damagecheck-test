@@ -146,6 +146,22 @@ function statStrips(c, fit){
     ox.putImageData(id, 0, 0); out[k] = o; }
   return out;
 }
+/* can this photo be read at all? "bright" (the numbers washed out), "blur" or null (fine, or the window wasn't found). Measured on the
+   value strips, so size and tilt don't matter: the paper's brightness, how dark the ink is on it, how hard the letters' edges are.
+   Limits from 124 debug photos (24 Dec): the blurry ones score up to 0.46, the 42 hand-checked readable ones from 0.6 */
+function statFault(c, w){   // w: the window as the camera just found it (photoWindow): its value fields, without the slow statFit
+  let S = w && w.cells.filter(q => q[0] === 4).slice(2).map(([, x0, y0, x1, y1]) => { const o = document.createElement("canvas"), h = Math.max(1, y1 - y0); o.width = Math.max(8, Math.round((x1 - x0) / h * 32)); o.height = 32;
+    const g = o.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(w.canvas, x0, y0, x1 - x0, h, 0, 0, o.width, 32); return o; });
+  if (!S || !S.length){ let fit = null; try { fit = statFit(c); } catch(e){} if (!fit || !(fit.score > 0)) return null;
+    S = Object.entries(statStrips(c, fit)).filter(([k]) => k !== "name" && k !== "job1" && k !== "job2").map(q => q[1]); }
+  const paper = [], ink = [], edge = [], pct = (a, q) => a.sort((x, y) => x - y)[Math.floor((a.length - 1) * q)];
+  for (const s of S){
+    const W = s.width, w = Math.min(W, 130), d = s.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, s.height).data, v = [], g = [];
+    for (let y = 4; y < 28; y++) for (let x = 2; x < w; x++){ const i = (y * W + x) * 4; v.push(d[i]); if (x + 2 < w) g.push(Math.abs(d[i + 8] - d[i])); }
+    const hi = pct(v, 0.9), con = hi - pct(v, 0.02); paper.push(hi); ink.push(con); edge.push(pct(g, 0.98) / Math.max(15, con)); }
+  const f = pct(paper, 0.5) >= 243 && pct(ink, 0.5) < 40 ? "bright" : pct(edge, 0.75) < 0.48 ? "blur" : null;
+  return f && w && w.cells.length ? statFault(c) : f;   // the camera's fields can sit a bit off on a tilted window: only the exact fit turns a photo down
+}
 /* the stat-cell model: ocr/paddle/statrec.onnx, loaded once the mobile scanner's ONNX runtime is there */
 const STATREC = {sess:null, ready:null, alpha:"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ()+-/%.,' "};
 function statRecStart(){
@@ -197,4 +213,4 @@ function statRecMerge(old, r){
   if (!old && Object.keys(v).length < 6) return null;
   return Object.assign({}, base, {values:v, txt:Object.assign({}, base.txt, {statrec:r.txt}), recFrom:Object.keys(from), canvas:base.canvas || null});
 }
-window.__statRec = {read: c => statRecRead(c), dbg: (c, sx, sy, tx, ty) => { const M1 = srClassMap(c, 160), I1 = [null, 1, 2, 3, 4, 5].map(cl => cl && srIntegral(M1, cl)); return [M1.w, M1.h, srScoreAxis(I1, M1.w, M1.h, sx, sy, tx, ty, SR_RECTS), SR_RECTS.map(q => +srFrac(I1[q.cl], M1.w, M1.h, tx + q.r[0] * sx, ty + q.r[1] * sy, tx + q.r[2] * sx, ty + q.r[3] * sy).toFixed(2))]; }, cmap: (c, w) => srClassMap(c, w), fit: (c, o) => statFit(c, o), strips: (c, f) => statStrips(c, f), fields: SR_FIELDS};
+window.__statRec = {fault: (c, w) => statFault(c, w), win: c => photoWindow(c), read: c => statRecRead(c), dbg: (c, sx, sy, tx, ty) => { const M1 = srClassMap(c, 160), I1 = [null, 1, 2, 3, 4, 5].map(cl => cl && srIntegral(M1, cl)); return [M1.w, M1.h, srScoreAxis(I1, M1.w, M1.h, sx, sy, tx, ty, SR_RECTS), SR_RECTS.map(q => +srFrac(I1[q.cl], M1.w, M1.h, tx + q.r[0] * sx, ty + q.r[1] * sy, tx + q.r[2] * sx, ty + q.r[3] * sy).toFixed(2))]; }, cmap: (c, w) => srClassMap(c, w), fit: (c, o) => statFit(c, o), strips: (c, f) => statStrips(c, f), fields: SR_FIELDS};

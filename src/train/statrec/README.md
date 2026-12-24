@@ -22,3 +22,7 @@ Needs: a clone of the private damagecheck-debug repo, Python with torch, onnx, o
    `export.py ckpt.pt out.onnx` for a checkpoint.
 7. `/tmp/sr/eval2.js` dumps cell reader + model reads of the phone photos; `score.py dump.json 0.8 0.3` scores old,
    model and the merge. Ship only when the merge beats the old reader.
+
+## Photos that can't be read
+`statFault` (src/statrec.js) calls a photo "bright" or "blur"; the camera then takes a new one and a gallery photo gets a notice.
+After changing it: `node src/test/photo_fault.js <debug clone>` (42 readable photos + the bad ones in `src/test/photo_fault.json`).
