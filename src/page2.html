@@ -5091,16 +5091,16 @@ $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
 
 /* ---------- site tour: 8 steps on the dimmed page; first visit only (or switched on again in Settings) ---------- */
-// x = text, n = text while there is no character yet
+// x = text, n = text while there is no character yet, solo = without the section title above it
 const TOUR = [
-  {page:"calc", sel:"#charbar", t:"Your character", x:"Everything on the site is calculated from this character. Change the level, accuracy or skill in the Character and Attack boxes and all numbers follow.", n:"Your character comes here once you press <b>Get started</b>. Everything on the site is calculated from it."},
-  {page:"calc", sel:"#summary", t:"At a glance", x:"Your next accuracy goal, the best EXP and your damage per hit. <b>Show more info</b> opens the details. Add tiles of your own and hold one to move it."},
-  {page:"calc", sel:"#layoutMain", t:"Monsters", x:"Your hit rate and hits to kill for every monster. Open one for its drops, weaknesses and where it spawns."},
+  {page:"calc", sel:"#charbar", t:"Your character", x:"Everything on the site is calculated from this character and the attack you pick. Open <b>Character</b> or <b>Attack</b> to change them. On a phone, tap <b>Edit character &amp; buffs</b> first.", n:"Your character comes here once you press <b>Get started</b>. Everything on the site is calculated from it."},
+  {page:"calc", sel:"#summary", t:"At a glance", x:"Quick answers, such as the best EXP and your damage per hit. <b>Show more info</b> opens the details. The <b>+</b> adds a tile of your own, like your guild. Hold a tile at the top to move it."},
+  {page:"calc", sel:"#layoutMain", t:"Monsters, maps and drops", x:"The titles switch the list. Open a <b>monster</b> for your hit rate and hits to kill, a <b>map</b> to see what spawns there, or a <b>drop</b> to see who drops it. In Maps you can also search for an NPC."},
   {page:"calc", sel:".hbtns", t:"World and characters", x:"Pick your world for the right item prices. <b>Add new character</b> imports another one. On a phone, your character name is enough to start.", n:"Pick your world for the right item prices. <b>Get started</b> imports your character. On a phone, your name is enough to start."},
   {page:"gear", sel:"#sets3", t:"Gear & upgrades", x:"What you wear, and which items and scrolls add the most damage for your build, with market prices."},
-  {page:"hist", sel:"#histBody", t:"Character history", x:"Every import is saved here. Switch back to an earlier character whenever you like."},
-  {page:"calc", sel:".dcwrap", t:"On all your devices", x:"Log in with Discord and your characters are saved to your account, so you find them back on every device."},
-  {page:"calc", sel:"#btnSettings", t:"Make it yours", x:"<b>Settings</b> has the dark and light version. The <b>🎨 Style</b> tab at the side changes the whole look. Lost? The <b>?</b> button shows where everything is."}
+  {page:"hist", sel:"#histBody", t:"Character history", x:"Every import is saved here, so you can always switch back. Log in with <b>Discord</b> at the top and you find your characters on every device."},
+  {page:"calc", sel:"#charbar:not(.noch) #cbMedals,#charbar.noch", solo:1, t:"Medals and borders", x:"You earn medals as your character grows and by using the site. Every 7 achievements you choose a border for your character. Press <b>Medals</b> to see them all.", n:"Your medals come next to your character. You earn them as it grows and by using the site. Every 7 achievements you choose a border for your character."},
+  {page:"calc", sel:"#btnSettings", t:"Make it yours", x:"<b>Settings</b> has the dark and light version. The <b>🎨 Style</b> tab at the side has 8 different looks. Lost? The <b>?</b> button shows where everything is."}
 ];
 let tourAt = -1; window.__tourShow = i => tourShow(i);
 let tourW = 0;
@@ -5120,7 +5120,7 @@ function tourShow(i){
 function tourPlace(scroll){
   if (tourAt < 0) return;
   const el = document.querySelector(TOUR[tourAt].sel), hd = document.querySelector("header"), inHead = hd.contains(el), W = window.innerWidth, H = window.innerHeight;
-  let head = null; for (let k = 0, x = el; k < 3 && x && !head; k++, x = x.parentElement){ const p = x.previousElementSibling; if (p && p.classList.contains("sechead")) head = p; }
+  let head = null; for (let k = TOUR[tourAt].solo ? 3 : 0, x = el; k < 3 && x && !head; k++, x = x.parentElement){ const p = x.previousElementSibling; if (p && p.classList.contains("sechead")) head = p; }
   const top0 = () => (head || el).getBoundingClientRect().top;
   if (scroll){ tourW = W; const bar = getComputedStyle(hd).position === "sticky" ? hd.offsetHeight + parseFloat(getComputedStyle(hd).top) + 34 : 16;
     window.scrollTo({top: inHead ? 0 : top0() + window.scrollY - bar, behavior: "instant"}); }
