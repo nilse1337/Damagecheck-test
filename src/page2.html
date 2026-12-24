@@ -2879,7 +2879,16 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 @media (min-width:1001px){.gmix{max-height:216px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}}@media (hover:none){.gstep button{width:36px;height:36px}.gsum button{height:36px}}
 .gtips{flex:1 1 auto;display:grid;margin-top:8px}.gtips .gtip{grid-area:1/1;margin:0;opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .9s}.gtips .gtip.on{opacity:1;visibility:visible;transition:opacity .9s ease}.gdots i[data-gdot]{position:relative;cursor:pointer;transition:opacity .9s}.gdots i[data-gdot]::after{content:"";position:absolute;inset:-12px -2.5px}@media (prefers-reduced-motion:reduce){.gtips .gtip,.gtips .gtip.on{transition:none}}
 .gnav{flex:none;width:44px;height:34px;border:0;border-radius:9px;background:rgba(0,0,0,.28);color:inherit;font:800 20px/1 Nunito,system-ui,sans-serif;cursor:pointer}.gnav:hover{background:rgba(255,255,255,.2)}.gdots{flex:1;display:flex;justify-content:center;gap:5px}.gdots i{width:7px;height:7px;border-radius:9px;background:currentColor;opacity:.35}.gdots i.on{opacity:1}
-.quest a,.t-own .s a{color:inherit}.qnpc{display:flex;align-items:center;gap:10px;margin:8px 0}.qface{width:48px;height:56px;object-fit:contain}.qnpc small{display:block;font-size:12px;opacity:.85}.qrws{display:flex;flex-wrap:wrap;gap:5px}.qrw{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.24);font-size:12.5px}.qit{width:24px;height:24px;object-fit:contain}
+.quest a,.t-own .s a,.t-own .xrows a,.gsteps a,.gtip a{color:inherit}.qnpc{display:flex;align-items:center;gap:10px;margin:8px 0}.qface{width:48px;height:56px;object-fit:contain}.qnpc small{display:block;font-size:12px;opacity:.85}.qrws{display:flex;flex-wrap:wrap;gap:5px}.qrw{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.24);font-size:12.5px}.qit{width:24px;height:24px;object-fit:contain}
+.ghubrow{display:flex;align-items:center;gap:10px;min-width:0}.ghubrow small{display:block;font-size:12px;opacity:.85}#summary .ti:has(> .gban){display:contents}.gban{position:absolute;left:14px;top:0;width:70px;height:88px;padding-top:9px;display:flex;justify-content:center;background:linear-gradient(180deg,#8a6420,#e0b040 55%,#a87a22);clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%)}.gban i{width:52px;height:52px;border-radius:50%;border:3px solid #d5d9e2;background:#1b1f2c;display:grid;place-items:center;overflow:hidden;font-style:normal;font-size:24px}.gemb{image-rendering:pixelated}.gban .gemb{width:34px;height:34px;border-radius:0}#summary .tile:has(.gban) > :is(.v,.s){margin-left:84px}#summary .tile:has(.gban) .lbl{margin-left:36px!important}
+/* your guild along the top of the character block; the banner hangs over the strip's edge, next to the text, never over it */
+.cb-guild{position:relative;display:flex;align-items:center;gap:16px;min-height:74px;margin:-14px -16px 22px;padding:10px 16px 10px 100px;border-bottom:1px solid var(--line);background:rgba(0,0,0,.14);border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0}.cb-guild[hidden]{display:none}
+.cgn{min-width:0}.cgn > b{display:block;font-size:18px;line-height:1.25;overflow-wrap:anywhere}.cgn > span{font-size:13px;color:var(--muted)}.cgr{display:inline-block;margin-right:4px;padding:1px 9px;border-radius:7px;background:rgba(224,176,64,.22);color:var(--text)}
+.cgp,.cgm{align-self:stretch;padding-left:16px;border-left:1px solid var(--line);font-size:14px}.cgp{flex:none}.cgm{flex:1;min-width:0}.cb-guild small{display:block;font-size:12px;color:var(--muted)}.cgm p{margin:2px 0 0;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.cb-guild i.up{font-style:normal;color:var(--good)}.cb-guild a{color:inherit}
+@media (max-width:640px){.cb-guild{flex-wrap:wrap;gap:6px 14px;min-height:92px}.cgn{flex:1 1 100%}.cgp{padding:0;border:0}.cgp small{display:inline;margin-right:6px}.cgm{display:none}}
+.gsteps{margin:10px 0 4px;padding-left:22px;font-size:14px;line-height:1.7}.gsteps .done{opacity:.6;text-decoration:line-through}.t-own .gopts a.btn{display:inline-flex;align-items:center;color:#fff;text-decoration:none}
+.gcells{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px}.gcells > div{min-width:0;padding:5px 10px;border-radius:9px;background:rgba(0,0,0,.24)}.gcells > div > small{display:block;font-size:11.5px;opacity:.8}.gcells b{display:block;font-size:14px;overflow-wrap:anywhere}.gcells i{font-style:normal;font-size:12px}.gcells i.up{color:#8df0a8}.gcells i.down{color:#ffb3b3}.t-own .gdesc{margin:8px 0 0;font-size:13px}body.day .gcells > div{background:rgba(255,255,255,.38)}
+.gemb{flex:none;width:36px;height:36px;border-radius:8px;object-fit:contain}.gdesc{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .xbar{position:relative;margin-top:auto;height:24px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.xbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#a3e635,#4d9a12)}.xbar span{position:relative;display:grid;place-items:center;height:100%;font:800 12.5px/1 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 body.day .xrows > div{background:rgba(255,255,255,.38)}
 /* the level graph on Your progress */
@@ -2999,6 +3008,7 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
       <div class="ce-txt"><b>No character yet</b><span class="note">Press Get started! at the top right, or try the site with a random example character.</span></div>
       <button class="btn" data-randomchar="1">🎲 Use random template</button>
     </div>
+    <div class="cb-guild" id="cbGuild" role="group" aria-label="Your guild" hidden></div>
     <div class="cb-top">
       <div class="cb-ava" id="cbAva"></div>
       <div class="cb-who"><input id="inName" class="cb-name" placeholder="Your character name" maxlength="16" autocomplete="off" spellcheck="false" title="Your character's name in MapleStory — click to change"><span class="cb-sub" id="cbSub"></span><span class="note" id="accNote"></span></div>
@@ -3851,6 +3861,10 @@ const TILE_KINDS = [
     ["lvl", "⏳", "Time to level up", "How long until your next level on your best map.", {k:"lvl"}]]],
   ["Quests", [
     ["quest", "❗", "Next quests", "The next level that opens new quests for you, with the NPC and the reward.", {k:"quest"}]]],
+  ["Your guild", [
+    ["guild", "🛡️", "Your guild", "Your rank, your place by level and how the guild grows, from 86Hub.", {k:"guild"}],
+    ["mates", "🤝", "Guild mates near you", "The guild members closest to your level, to train with.", {k:"mates"}],
+    ["gjoin", "🚩", "Guilds you can join", "Guilds in your world that take players of your level.", {k:"gjoin"}]]],
   ["Your character", [
     ["dmg", "💥", "Damage per hit", "Your lowest, average and highest hit, also on one monster.", {k:"dmg"}],
     ["prog", "📊", "Your progress", "Your level over time in a graph, and what changed since an earlier save.", {k:"prog"}],
@@ -4257,6 +4271,7 @@ function renderSummary(){
     if (t.k === "dmg") return dmgTile(t, at);
     if (GTILE[t.k]) return gearTile(t, at, plain);
     if (t.k === "quest") return questTile(t, at, plain);
+    if (GUILD_LBL[t.k]) return guildTile(t, at, plain);
     if (t.k === "lvl"){ const u = lvlUp(), done = u ? Math.min(100, u.pc) : 0;
       return plain(t, at + (u && u.m ? ` data-jump="${u.m.id}"` : ''), "⏳", "#10b981", "Time to level up", u ? (u.min != null ? `~${dur(u.min)}` : `${fmt(u.need)} EXP`) : S.level >= 200 ? "Max level" : '—', u ? `<b>${fmt(u.need)}</b> EXP to level ${S.level + 1}${u.xr ? `, at <b>${fmt(u.xr.exp)}</b> EXP / hr on ${esc(u.mp.map)}` : ""}.` : S.level >= 200 ? "" : S.expOf === S.level ? "You only just started this level. Scan again once your EXP is at 1% or more." : "Scan your stat window again to see this: it needs your EXP and EXP %.", u ? `<div class="xbar" role="img" aria-label="${done}% of this level done"><i style="width:${done}%"></i><span>${done}%</span></div>` : S.level >= 200 ? '' : lvScanBox()); }
     if (t.k === "prog"){ const p = progress(), G = hasChar() ? lvProgress() : {}, d = G.svg ? G.gain : p ? p.rows[0][2] - p.rows[0][1] : 0, rows = p ? p.rows.slice(G.svg ? 1 : 0) : [], since = p ? `Since ${crDay(p.old.t)}` : "";
@@ -4264,7 +4279,7 @@ function renderSummary(){
         (G.svg || "") + (rows.length ? `<div class="xrows">${rows.map(([l, a, b]) => `<div${G.svg ? ` data-tip="${since}"` : ''}><span>${l}</span><b>${fmt(a)} → ${fmt(b)}${b !== a ? ` <i class="${b > a ? 'up' : 'down'}">${b > a ? '+' : '−'}${fmt(Math.abs(b - a))}</i>` : ''}</b></div>`).join("")}</div>` : '')); }
     return plain(t, at, "❔", "#8c9bb8", "Empty tile", "—", "Use Change to pick what to show."); };
   TILE_NOW = t => { const nm = m => m ? m.name : ""; if (t.k === "train") return nm(xRank(t).L[0]); if (t.k === "weak") return sk.el ? nm(xRank(t).L[0]) : nm(all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit)[0]); if (t.k === "acc") return nm(target); if (t.k === "boss") return nm(vis(bosses())[0]);
-    if (t.k === "lvl"){ const u = lvlUp(); return u && u.min != null ? "~" + dur(u.min) : ""; } if (GTILE[t.k]) return gearNow(t); if (t.k === "quest"){ const L = myQuests(); return L.length ? `${L.length} at Lv ${L[0].lv}` : ""; } if (t.k === "dmg") return `${fmt(dmgOf.low)}–${fmt(dmgOf.high)}`; if (t.k === "hit") return `${hit100.length} / ${all.length}`; return ""; };
+    if (t.k === "lvl"){ const u = lvlUp(); return u && u.min != null ? "~" + dur(u.min) : ""; } if (GTILE[t.k]) return gearNow(t); if (GUILD_LBL[t.k]) return guildNow(t); if (t.k === "quest"){ const L = myQuests(); return L.length ? `${L.length} at Lv ${L[0].lv}` : ""; } if (t.k === "dmg") return `${fmt(dmgOf.low)}–${fmt(dmgOf.high)}`; if (t.k === "hit") return `${hit100.length} / ${all.length}`; return ""; };
   rndPick();
   const TT = tilesOn(), freeT = TILE_MAX - TT.length, addTile = (side, x) => freeT ? `<button type="button" class="panel tile tadd${x ? " txtra" : ""}" data-tileadd="${side}"><span class="tplus" aria-hidden="true">+</span><b>Add your own tile</b><small>Room for ${freeT} more</small></button>` : '';
   const safe = t => { try { return xTile(t); } catch(e){ console.error(e); return plain(t, ` data-xt="${t.id}"`, "❔", "#8c9bb8", "This tile didn't load", "—", "Use Change to pick something else."); } };
@@ -5940,6 +5955,7 @@ function renderCharHead(){
     eb.hidden = pc === null;
     if (pc !== null){ const t = `EXP ${pc % 1 ? pc.toFixed(2) : pc}%${Number.isFinite(S.exp) ? ` · ${S.exp.toLocaleString("en-US")}` : ""}`;
       if (eb.dataset.v !== t){ eb.dataset.v = t; eb.innerHTML = `<b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i><span>[${pc % 1 ? pc.toFixed(2) : pc}%]</span></span>${Number.isFinite(S.exp) ? `<small>${S.exp.toLocaleString("en-US")}</small>` : ""}`; eb.title = "Experience to the next level"; } } }
+  guildHead();
   const a = $("cbAva"); if (!a) return;
   { const rw = $("resetWho"); if (rw) rw.textContent = S.charName || "this character"; }
   const L = S.charLook, want = S.charPic ? `<img src="${S.charPic}" alt="" title="From your CHARACTER INFO window">` : L && L.img ? `<img src="${esc(L.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : (JOB_EMO[j.cls] || "🍁");

@@ -1,0 +1,9 @@
+// node src/test/guild_test.js : your place in the guild, the members near your level and the guilds you can join
+const fs = require("fs"), assert = require("assert"), src = fs.readFileSync(__dirname + "/../guild.js", "utf8");
+const {guildRank, guildOpen} = new Function(src.match(/function guildRank[\s\S]*?\n}\nconst GUILD_CLS.*\nconst guildOpen.*/)[0] + "; return {guildRank, guildOpen}")();
+const M = [["Me", 40], ["Aa", 50], ["Bb", 42], ["Cc", 40], ["Dd", 10], ["Ee", 0]], r = guildRank(M, "me", 45);   // your own level comes from the page, 86Hub's may be older
+assert.equal(r.place, 2); assert.equal(r.avg, 37); assert.deepEqual(r.near.map(m => m[0]), ["Bb", "Aa", "Cc", "Dd"]);
+assert.deepEqual(guildRank([["Aa", 3, "Page"], ["Bb", 4, "Cleric"], ["Cc", 5, "Cleric"]], "Me", 5).job, ["Cleric", 2]);
+assert.equal(guildRank([["Me", 5]], "Me", 5).place, 1);
+assert.deepEqual(guildOpen([{id:1, lv:50, n:9}, {id:2, n:80}, {id:3, lv:30, n:5}, {id:4, lv:30, n:7, jobs:["Rogue"]}, {id:5, n:9, jobs:["Archer"]}], 40, "thief").map(g => g.id), [4, 3, 2]);
+console.log("ok");
