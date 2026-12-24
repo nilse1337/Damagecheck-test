@@ -1,5 +1,5 @@
 /* ---------- borders around the character block: won with medals, worn through the medals window ----------
-   Balrog, Zakum and the places except Lith Harbor (img) are pictures of the game itself, put together by scripts/build_borders.py: [width, height, lift] of the part on top.
+   The bosses and the places (img) are pictures of the game itself, put together by scripts/build_borders.py: [width, height, lift] of the part on top, then [width, height, drop] of the one below.
    The rest is own pixel art, drawn from shapes: every piece is a list of [material, points] in art pixels, turned into flat pixels with a dark line around it (framePic): no light or dark edges (Niels), light and shade are pieces of their own. Two pixels to a unit.
    0,0 = the corner or the middle of the rail; crest and base are mirrored left to right (not a piece with a 1 behind it), corner and side are flipped for the other sides.
    Materials: the letters = the colours in c. A circle = "c x y r", an oval = "c x y rx ry". Capitals (W, K, R, or one in c) get no dark line of their own. rail = the four sides (FR_RAILS). side and base may be left out. Everything lies outside the block or on its empty edge
@@ -85,10 +85,10 @@ const FRAMES = [
   {k:"diamond", n:"Diamond king", rail:["shine", {s:"#36c0e8", S:"#c8f8ff", D:"#1580b4"}], c:{a:"#6fdcf4", B:"#c9f8ff", D:"#2a9cc8", W:"#ffffff", w:"#eef6ff", S:"#a9c4ea", y:"#f2b32a", Y:"#ffe88a", O:"#b8700e", b:"#2f9ed8", C:"#1a68b0"},
     corner:[...frFan(0, 0, FR_FAN.map(([a, h]) => [a, h, "aBDW"])), ["y", "9,-4 11,-1 9,2 3,2 1,4 2,9 -1,11 -4,9 -3,3 0,-1 3,-3"], ["Y", "8.6,-3 9.6,-1 3,0 -1,4 -1.6,9 -3,8.6 -2,3 1,0 4,-2"], ...frBud(-.6, -.6, 3.6, "yYO")],
     crest:[...frWing(15, -2, .96), ["b", "0,-14 5,-13 15,-17 15,-6 0,-6"], ["a", "3,-8 5,-16 8,-12 13,-15 17,-24 18.6,-24 17,-6 3,-6"], ["B", "4,-9 5.4,-14 8,-10.6 12,-12 16.6,-21 14,-9"], ["y", "0,-8 17,-9 17,1 0,3"], ["C", "0,-5.6 16,-6.6 16,-1.4 0,.4"], ["b", "3,-5 14,-5.8 14,-2.4 3,-1"], ["Y", "0,-7.4 16.4,-8.4 16.4,-7.6 0,-6.6"], ["y", "c 18 -25.4 2.6"], ["B", "c 18 -25.6 1.8"], ["y", "c 9.6 -19 2.2"], ["W", "c 9.6 -19.2 1.3"], ["y", "9,-17 10.2,-17 10.2,-12 9,-12"], ...frLeaf(0, -6, 23, 0, "aBDW", 6.6).map(p => [...p, 1]), ["y", "c 0 -30.6 3.2"], ["B", "c 0 -30.8 2.3"], ["W", "-1.6,-32.4 0,-32.4 0,-31 -1.6,-31", 1], ["y", "0,-6.6 3.6,-3 0,2"], ["Y", "0,-5 2,-3 0,-1"], ...FR_GLIT(28, -31, .7, "W"), ...FR_GLIT(51, -21, .6, "W")]},
-  {k:"garden", n:"Henesys", img:[260, 77, 12]},
-  {k:"sea", n:"Aqua Road", img:[234, 82, 10]},
-  {k:"clock", n:"Ludibrium clock", img:[230, 91, 8]},
-  {k:"bat", n:"Balrog", img:[216, 94, 12]},
+  {k:"garden", n:"Henesys", img:[276, 113, 10]},
+  {k:"sea", n:"Aqua Road", img:[234, 82, 8]},
+  {k:"clock", n:"Ludibrium clock", img:[230, 91, 6]},
+  {k:"bat", n:"Balrog", img:[162, 94, 10]},
   /* the Slime and four mushrooms: the whole border in the monster's colours, made of what makes it that monster */
   {k:"slime", n:"Slime", rail:["grass", {d:"#7a5a34", s:"#a07c4a", S:"#c8a468", g:"#3cb83c", G:"#a8f060", E:"#1c7a38"}], c:{m:"#1c9a58", g:"#7cf03c", a:"#3aa82a", t:"#1fae66", y:"#c9b04a", G:"#38d416", D:"#22b010", Y:"#ffee2a", L:"#c8ff8a", T:"#5fdc9a"},
     corner:[["y", "8,-3 12,-5 21,-6 17,-1 11,1"], ["t", "6,-5 11,-9 24,-11 20,-5 12,-3"], ["T", "11,-8 21,-9.6 17,-8 12,-7"], ["y", "-3,8 -5,12 -6,21 -1,17 1,11"], ["t", "-5,6 -9,11 -11,24 -5,20 -3,12"], ["T", "-8,11 -9.6,21 -8,17 -7,12"], ["g", "-15,-15 -4,-12 5,-9 9,-2 8,4 4,8 -2,9 -9,5 -12,-4"], ["G", "c -1 -1 6.6"], ["D", "c 1 1 4"], ["W", "c -5 -5 1.9"], ["W", "c 3.5 -4.5 .9"]],
@@ -115,31 +115,18 @@ const FRAMES = [
     side:[...FR_MOB.zombie.slice(1, 4).map(([m, d]) => FR_AT(-3, -6, .46)(m, d)), ...FR_MOB.zombie.slice(4, 6).map(([m, d]) => FR_AT(-3, -6, .46)(m, d)), ["K", "c -5 -12 .9"], ["K", "c -1 -12 .9"], ["t", "-4,-6 3,-6 3,12 -4,12"], ["R", "-2,-3 2,-3 2,-2 0,-1 2,0 2,1 0,2 2,3 2,4 0,5 1,6 1,9 0,9 0,6 -1,5 -1,4 1,3 -1,2 -1,1 1,0 -1,-1"]],
     crest:[["t", "20,-10 25,-11 26,-1 21,0"], ["R", "22,-8 24,-8 24,-7 23,-6 24,-5 24,-3 23,-3 23,-5 22,-6"], ["t", "46,-10 51,-9 50,1 45,0"], ["R", "47,-8 49,-8 49,-7 48,-6 49,-5 48,-3 47,-3 48,-5 47,-6"], ...FR_TRIO("zombie")],
     base:[["x", "c 21 2 5 4"], ["z", "13,-3 29,-3 27,1 21,2 15,1"], ["P", "14,-1 28,-1 26,.6 21,1.4 16,.6"], ["t", "0,-3 5,-3 5,15 0,15"], ...FR_SOLO([["R", "-3,0 3,0 3,1 1,1 1,3 3,3 3,4 1,4 0,6 3,7 3,8 0,8 0,12 -1,12 -1,8 -3,8 -3,7 -1,6 -1,4 -3,4 -3,3 0,3 0,1 -3,1"]])]},
-  {k:"pinkbean", n:"Pink Bean", rail:["icing", {s:"#f59ab2", S:"#ffc3d0", D:"#d96f92", g:"#fff4f6", G:"#ffffff", E:"#ff6f8e"}], c:{y:"#ffd84a", m:"#f291ad", b:"#ffb5a8", e:"#e58087", r:"#8c1226", C:"#ffc4b4", S:"#dcd8e4", Q:"#41307c", N:"#8a3038", w:"#fff4f4", p:"#5b41a0", f:"#ff7f8e", B:"#ffb5a8", E:"#e98488", L:"#ffe6d2", F:"#ff8f86", V:"#fffafa", P:"#8a72cc"},
-    corner:[FR_HEART(17, -7, .9, "f"), FR_HEART(-9, 15, .9, "f"), ["p", "-17,-17 -1,-11 -11,-1"], ["P", "-13,-12 -8,-12 -12,-7"], ["b", "c 0 0 9"], ["V", "c 1 1 5.5"], FR_HEART(1, 1.5, .7, "F")],
-    side:[["e", "-1,-14 1,-14 1,14 -1,14"], ["p", "c 0 -13 3.4"], ["W", "c -1 -14 .9"], ["p", "c 0 12 3.4"], ["W", "c -1 11 .9"], FR_HEART(-1, 0, 1.4, "f")],
-    crest:[FR_HEART(34, -11, 1.1, "f"), ["L", "c 31.4 -14 1"], ...FR_GLIT(41, -23, .8, "y"), ...FR_SOLO([
-      ["r", "-2,75 8,79 18,84 -2,84"], ["r", "56,84 65,77 72,84"], ["e", "66,76 72,74 76,68 77,58 73,48 73,37 76,37 76,47 80,58 79,70 74,77 66,79"], ["p", "c 80 31 7"], ["P", "c 79 29.6 5"], ["W", "c 77.6 28 1.8"],
-      ["e", "27,8 48,8 59,15 66,24 69,42 71,60 70,74 64,81 54,84 14,84 7,76 5,64 8,50 8,28 11,19 18,12"], ["B", "26,10 46,10 55,17 60,28 62,46 62,62 60,76 54,82 14,82 9,76 7,64 10,50 10,28 13,20 19,13"], ["C", "14,28 18,16 28,11 42,11 48,18 46,30 38,38 20,40"], ["L", "c 23 22 8.4 8"], ["V", "c 21 20 4 3.6"],
-      ["p", "11,20 11,1 15,1 29,8 18,13"], ["P", "13,3 16,3 25,8 18,10 13,15"], ["p", "46,10 64,0 69,1 69,21 62,23 53,20"], ["P", "50,10 64,3 66,5 58,16 53,17"], ["Q", "57,4 60,6 60,14 66,21 63,21 57,14"], ["Q", "50,8 53,10 54,16 60,21 56,21 51,14"], ["Q", "16,3 18,4 17,9 13,13 13,11"],
-      ["w", "c 34.4 66 26 17.6"], ["S", "50,51 58,58 60,68 54,78 44,83 52,74 55,64"],
-      ["B", "8,45 14,46 19,51 19,57 14,59 8,57"], ["K", "13,45.4 15,45.4 20,50 20,58 12,60 12,58 18,56 18,51"], ["B", "61,46 54,46 47,52 45,58 50,61 62,58"], ["K", "54,45.4 52,45.4 45,52 43,58 48,61 50,60 46,57 48,52"],
-      ["W", "45,25 47,25 49,32 53,35 49,38 47,46 45,46 43,38 39,35 43,32"], ["K", "c 18 35 4 4.4"], ["W", "c 18 35 1.8 2.2"], ["K", "c 45.6 35 4 4.4"], ["W", "c 45.6 35 1.8 2.2"], ["E", "c 14.6 42 4 1.8"], ["E", "c 51.6 42 4 1.8"], ["N", "24,39 26,41 28,41 29,39 31,39 32,41 34,41 36,39 36,41 34,43 31,43 30,42 29,43 26,43 24,41"]].map(([m, d]) => FR_AT(-15, -35.6, .4)(m, d)))],
-    base:[FR_HEART(26, 6, .8, "f"), ["p", "c 17 4 3"], ["W", "c 16 3 .9"], FR_HEART(0, 5, 1.7, "f"), ["L", "c 4.5 1.5 1.6"]]},
+  {k:"pinkbean", n:"Pink Bean", img:[268, 96, 6, 152, 50, 4]},
   /* the towns of Victoria Island (Henesys = garden, above) */
-  {k:"lith", n:"Lith Harbor", rail:["shine", {s:"#3a94e8", S:"#a9dcff", D:"#1a5cb0"}], c:{a:"#4aa4f0", B:"#a9dcff", D:"#1f64c0", W:"#ffffff", b:"#2f6fe0", C:"#7ab4ff", E:"#1a3f9c", y:"#d88a1c", Y:"#ffcf5a", O:"#8c4c0c", w:"#fff6e4", S:"#e8c8a8"},
-    corner:[...frFan(0, 0, [[30, 9, "aBDW"], [-120, 9, "aBDW"], [-2, 13, "aBDW"], [-88, 13, "aBDW"]]), ...frLeaf(-1, -1, 20, -45, "bCEW", 7.4), ...frCurl(8, -3, 5, 20, "aBD", -1), ...frCurl(-3, 8, 5, -110, "aBD"), ...frBud(-.6, -.6, 3.4, "wWS")],
-    crest:[...frFan(17, 1, [[88, 28, "aBDW"], [74, 24, "aBDW"], [58, 18, "aBDW"]]), ...frLeaf(19, -6, 16, 22, "aBDW"), ...frCurl(36, -4, 5.4, 0, "aBD", -1), ["w", "c 24 -5 5.6 4.6"], ["S", "19,-3 29.4,-4 27,-1.4 22,-.8"], ["S", "23.6,-9 24.4,-9 24.4,-3 23.6,-3"],
-      ...FR_SOLO([...[0, 45, 90, 135, 180, 225, 270, 315].flatMap(a => [["y", "-1.2,-12 -1.2,-15 -2,-17 -1.6,-19.4 0,-20.4 1.6,-19.4 2,-17 1.2,-15 1.2,-12"], ["Y", "-.8,-13 -.8,-15 -1.4,-17 -1,-19 -.2,-19.4 -.2,-13"]].map(([m, d]) => FR_AT(0, -14.5, .98, a)(m, d))), ["y", "c 0 -14.5 13"], ["Y", "c -.3 -14.8 12"], ["O", "c .3 -14.2 11"], ["K", "c 0 -14.5 10"], ...[0, 45, 90, 135, 180, 225, 270, 315].map(a => FR_AT(0, -14.5, 1, a)("y", "-.9,0 -.9,-10.4 .9,-10.4 .9,0")), ["y", "c 0 -14.5 4"], ["Y", "c -.3 -14.8 3"], ["W", "c 0 -14.5 1.5"]])]},
-  {k:"ellinia", n:"Ellinia", img:[246, 126, 12]},
-  {k:"perion", n:"Perion", img:[210, 84, 10]},
-  {k:"kerning", n:"Kerning City", img:[222, 96, 10]},
-  {k:"sleepy", n:"Sleepywood", img:[224, 87, 12]},
+  {k:"lith", n:"Lith Harbor", img:[290, 120, 7]},
+  {k:"ellinia", n:"Ellinia", img:[246, 126, 10]},
+  {k:"perion", n:"Perion", img:[210, 92, 8]},
+  {k:"kerning", n:"Kerning City", img:[222, 96, 8]},
+  {k:"sleepy", n:"Sleepywood", img:[278, 119, 10]},
   {k:"cherry", n:"Cherry blossom", rail:["shine", {s:"#ec6a9c", S:"#ffc8dc", D:"#b4386c"}], c:{m:"#ec6a9c", p:"#ff9cc0", P:"#ffc6da", Q:"#e05a90", H:"#fff0f6", E:"#c02c68", y:"#ffd23a", w:"#ffe8f0", S:"#f8b8d0", t:"#a8603c", T:"#d8946a", M:"#6e3420"},
     corner:[["t", "12,-3 13,0 4,2 2,4 1,13 -3,12 -3,4 0,-1 4,-3"], ["T", "11,-2 3,-1 -1,4 -1.6,11 -2.4,11 -2,3 1,-1.6 4,-2.4"], ...frPuff(17, -5, .8), ...frPuff(-6, 17, .8), ...frLeaf(8, -5, 7, 30, "pPQH"), ...frLeaf(-5, 9, 7, -120, "pPQH"), ...frBud(11, -6, 3.2, "pPQ"), ...frBud(-6, 11, 3.2, "pPQ"), ...frBlossom(-3.6, -3.6, 9.6, -45)],
     crest:[...frLeaf(39, -11, 7, 60, "pPQH"), ...frLeaf(46, -18, 6, 100, "pPQH"), ...frLeaf(28, -20, 6, 20, "pPQH"), ...frPuff(33, -2, .9), ...frPuff(23, -4, 1.3), ...FR_SOLO(frBlossom(0, -15, 19))]},
-  {k:"zakum", n:"Zakum", img:[182, 93, 12]},
-  {k:"hollow", n:"Forgotten Hollow", img:[240, 96, 12]},
+  {k:"zakum", n:"Zakum", front:1, img:[222, 131, -1, 134, 36, 1]},
+  {k:"hollow", n:"Forgotten Hollow", img:[240, 96, 10]},
   // the jewels of the game, in the order of the game
   frJewel("garnet", "Garnet", "round", [[88, 27, 1], [70, 25], [48, 20, 1], [104, 13]], {a:"#d81a22", b:"#ff5a50", d:"#7c0a14"}, {y:"#f08a1c", Y:"#ffd052", O:"#b0480c"}),
   frJewel("amethyst", "Amethyst", "tall", [[80, 25], [58, 24], [34, 22], [94, 13, 1]], {a:"#cc1ec0", b:"#ff86f4", d:"#6e0a78"}, {y:"#f0a020", Y:"#ffd86a", O:"#b05c0c"}),
@@ -198,7 +185,8 @@ function framePic(f, part, fx, fy, side){
 const FRAME_HTML = {}, frameOf = k => FRAMES.find(f => f.k === k);
 function frameHtml(k){
   const f = frameOf(k); if (!f) return "";
-  if (f.img){ const [w, h, up] = f.img, u = x => `calc(${x / 2}*var(--fp))`;   // pictures of the game: the sides and corners as one border-image, the things on top as another
-    return `<span class="cbframe" aria-hidden="true"><i style="border-image-source:url(borders/${k}.webp)"></i><img class="fr-crest" src="borders/${k}-top.webp" alt="" style="width:${u(w)};height:${u(h)};bottom:calc(100% + ${u(up)});margin-left:${u(-w / 2)}"></span>`; }
+  if (f.img){ const [w, h, up, bw, bh, drop] = f.img, u = x => `calc(${x / 2}*var(--fp))`, pic = (p, w, h, at) => `<img class="fr-${p === "top" ? "crest" : "base"}" src="borders/${k}-${p}.webp" alt="" style="width:${u(w)};height:${u(h)};margin-left:${u(-w / 2)};${at}">`,   // pictures of the game: the sides and corners as one border-image,
+      T = pic("top", w, h, `bottom:calc(100% + ${u(up)})`) + (bw ? pic("base", bw, bh, `margin-top:${u(drop)}`) : ""), I = `<i style="border-image-source:url(borders/${k}.webp)"></i>`;   // the things on top and below as others, with their feet behind the ground (front: before it)
+    return `<span class="cbframe" aria-hidden="true">${f.front ? I + T : T + I}</span>`; }
   return FRAME_HTML[k] = FRAME_HTML[k] || `<span class="cbframe" aria-hidden="true">${frameRail(f)}${framePic(f, "side")}${framePic(f, "side", 1)}${framePic(f, "corner")}${framePic(f, "corner", 1)}${framePic(f, "corner", 0, 1)}${framePic(f, "corner", 1, 1)}${framePic(f, "base")}${framePic(f, "crest")}</span>`;
 }
