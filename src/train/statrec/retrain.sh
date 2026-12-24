@@ -9,7 +9,7 @@ DBG=$(realpath "$1"); W=$(realpath -m "$2"); H=$(dirname "$(realpath "$0")"); RO
 mkdir -p "$W"; python3 "$H/lists.py" "$DBG" "$W" "$H/used.json"
 node "$H/dump.js" "$W/pc.json" "$W/pc" pc
 node "$H/dump.js" "$W/phone.json" "$W/ph"
-node "$H/dump.js" "$W/debug.json" "$W/dbg"
+node "$H/dump.js" "$W/debug.json" "$W/dbg" read
 python3 "$H/phone_truth.py" "$W/ph/meta.json" "$W/pht4.tsv" && cut -f1-3 "$W/pht4.tsv" > "$W/pht.tsv"
 python3 "$H/debugset.py" "$W/dbg" "$W/dbg.tsv"
 for s in 1 2; do python3 "$H/synth.py" "$W/pc/meta.json" "$W/syn$s" 3 $((s + 10)) & done; wait
