@@ -24,6 +24,8 @@ def part(name):
         t = Image.new("L", m.size); d = ImageDraw.Draw(t); [d.ellipse(q, 255) for q in ((0, 4, 30, 37), (39, 15, 60, 37), (72, 14, 93, 37), (108, 2, 139, 37))]; d.rectangle((4, 35, 138, 36), 255)
         im.paste(m, (0, 0), ImageChops.multiply(ImageChops.multiply(g, t), m.getchannel("A")))
         g = Image.new("L", im.size); ImageDraw.Draw(g).rounded_rectangle((0, -30, 141, 57), 16, 255); im.putalpha(ImageChops.multiply(im.getchannel("A"), g)); return im
+    if name == "arch":   # the map has the left half
+        im = pic("dungeon/blueCave/set2/1"); w = 171; im = im.crop((0, 0, w, im.height)); full = Image.new("RGBA", (2 * w, im.height)); put(full, im, 0, 0); put(full, im.transpose(Image.FLIP_LEFT_RIGHT), w, 0); return full
     if name == "bean-head": return pic("mob/8820001/stand/0", True).crop((9, 0, 72, 48))
 JAW = (-1, 29)   # how much lower the open jaw hangs
 
@@ -81,9 +83,9 @@ BORDERS = {
   "clock": dict(tile=["yellowToyCastle", "greenToyCastle", "yellowToyCastle"], k=.8, out=(14, 16, 12),
     top=[("acc4/toyCastle/pet/11", -56, .75), ("acc4/toyCastle/pet/15", 56, .75), ("acc4/toyCastle/nature/14", -80, .75), ("acc4/toyCastle/nature/10", 80, .75, 1), ("acc4/toyCastle/pet/0", -98, .55), ("acc4/toyCastle/pet/2", 100, .7), ("tower/TimeControlroom/object/0", 0, .22)],
     up=[("acc4/toyCastle/pet/2", -14, .7), ("acc4/toyCastle/nature/7", 14, .55)], low=[("acc4/toyCastle/pet/15", -30, .6), ("acc4/toyCastle/pet/1", -20, .5)]),
-  "bat": dict(tile="poisonForest", k=.75, out=(18, 14, 14),
-    top=[("dungeon/blueCave/boss/4", -62, .55), ("dungeon/blueCave/boss/4", 62, .55, 1), ("dungeon/blueCave/acc/1", -40, .5), ("dungeon/blueCave/acc/2", 44, .5), ("mob/8130100/stand/0", 0, .6)],
-    up=[("dungeon/blueCave/acc/5", -8, .6)], low=[("dungeon/blueCave/boss/4", -28, .48)]),
+  "bat": dict(columns="dungeon/blueCave/set2/", out=(20, 20, 20), deep=1,   # the ruins of his temple: pillars all round, he stands in the arch
+    top=[("part/arch", 0, .298), ("dungeon/blueCave/set2/2", -104, .3), ("dungeon/blueCave/set2/2", 104, .3, 1), ("dungeon/blueCave/boss/5", -72, .55), ("dungeon/blueCave/boss/5", 72, .55, 1), ("mob/8130100/stand/0", 0, .55)],
+    up=[("dungeon/blueCave/boss/5", -4, .45)], low=[]),
   "zakum": dict(tile="moltenRock", k=.7, out=(18, 14, 12), lift=-1, drop=1,
     top=[("dungeon/blueCave/boss/4", -92, .55, 0, -12), ("dungeon/blueCave/boss/4", 92, .55, 1, -12), ("part/zakum-head", 0, .62)], base=[("part/zakum-jaw", -23, .62)],
     up=[("dungeon/blueCave/acc/5", -8, .6)], low=[("dungeon/blueCave/boss/4", -28, .48)]),
@@ -93,6 +95,9 @@ BORDERS = {
   "lith": dict(tile="whiteMarble", k=1, out=(15, 14, 14),
     top=[("acc2/vicportTown/nature/3", -92, .32), ("acc2/vicportTown/nature/4", 96, .32), ("houseVPT/house4/basic/0", -52, .2), ("houseVPT/house5/basic/0", 56, .2), ("houseVPT/house6/basic/0", 0, .25), ("acc2/vicportTown/artificiality/5", -112, .3), ("acc2/vicportTown/artificiality/2", 112, .5), ("acc2/vicportTown/nature/13", -40, .4), ("acc2/vicportTown/nature/13", 44, .4, 1)],
     up=[("acc2/vicportTown/artificiality/2", -6, .7)], low=[("acc2/vicportTown/artificiality/5", -26, .36)]),
+  "xmas": dict(tile="christmas", k=.8, out=(18, 14, 14),
+    top=[("acc3/christmas/natuer/10", -58, .42), ("acc3/christmas/natuer/8", 58, .42), ("Christmas/HappyVillage/house5/0", 0, .25), ("acc3/christmas/acc/0", -92, .36, 1), ("acc3/christmas/acc/10", 104, .3), ("Christmas/Field/ani/4", -56, .8), ("Christmas/Field/ani/6", 62, .8)],
+    up=[("acc3/christmas/natuer/10", -10, .22), ("acc3/christmas/acc/0", 14, .2)], low=[("acc3/christmas/acc/0", -26, .22)]),
   # monsters: the big one is twice its own size, pixel for pixel. Rotten Mushroom only exists in Classic World
   "slime": dict(tile="omegaSectorTown", k=.75, out=(18, 14, 18),
     top=[("acc1/grassySoil/nature/1", -112, .6), ("acc1/grassySoil/nature/1", 112, .6, 1), ("acc1/grassySoil/nature/10", -44, .5), ("acc1/grassySoil/nature/10", 44, .5, 1), ("mob/0210100/stand/0", -74, 1), ("mob/0210100/stand/0", 74, 1, 1), ("mob/0210100/stand/0", 0, 2)],
@@ -157,7 +162,7 @@ def thing(to, t, x0, y, span=None, high=999):   # span = the room there is, left
     if span: at = min(max(at, span[0]), span[1] - im.width)
     put(to, im, round(x0 + at), y - im.height + low)
 
-def build(name, b):
+def ground(b):
     # The picture: corners of 90 x 90 and in between one repeat of the sides, exactly two tiles wide and one high, so no tile is stretched
     T = b["tile"] if isinstance(b["tile"], list) else [b["tile"]] * 3; k = b["k"]; t, s, d = b["out"]; S, O, I = 90, 50, 1   # I = over the block's edge
     A, B, L, R = tile(T[0], "enH0", k), tile(T[2], "enH1", k), tile(T[1], "enV0", k), tile(T[1], "enV1", k)
@@ -183,6 +188,20 @@ def build(name, b):
     side = Image.new("RGBA", (S, H))
     for x in b["low"]: thing(side, x, O, H - O + d, (-28, 8), S - O + d)   # not into the part that repeats
     put(im, side, 0, 0); put(im, side.transpose(Image.FLIP_LEFT_RIGHT), W - S, 0)
+    return im
+
+def columns(b):   # pillars instead of ground: whole pieces at half their size, a head and a foot on every corner
+    p = lambda i: size(pic(b["columns"] + str(i)), .5).crop((0, 0, 30, 20) if 9 <= i <= 12 else (0, 0, 20, 30) if 5 <= i <= 8 else None)
+    S, O = 90, 50; W, H = 2 * S + 120, 2 * S + 120; im = Image.new("RGBA", (W, H)); side = Image.new("RGBA", (S, H))
+    for x in b["up"]: thing(side, x, O, O - 19, (-28, 40))
+    for i in range(7): put(side, p(5 + i % 4), O - 20, O + 10 + 30 * i)
+    put(side, p(14), O - 26, O - 1); put(side, p(4), O - 26, H - O - 6); put(side, p(15), O - 25, H - O - 13)
+    for i in range(8):
+        for y in (O - 20, H - O): put(im, p(9 + i % 4), O - 20 + 30 * i, y)
+    put(im, side, 0, 0); put(im, side.transpose(Image.FLIP_LEFT_RIGHT), W - S, 0); return im
+
+def build(name, b):
+    t, s, d = b["out"]; im = (columns if "columns" in b else ground)(b)
     save(im, name)
     deep = b.get("deep", 8); up = t - deep
     top = Image.new("RGBA", (300, 134))

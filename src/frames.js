@@ -28,7 +28,7 @@ const FRAMES = [
   {k:"garden", n:"Henesys", img:[276, 113, 10]},
   {k:"sea", n:"Aqua Road", img:[234, 82, 8]},
   {k:"clock", n:"Ludibrium clock", img:[230, 91, 6]},
-  {k:"bat", n:"Balrog", img:[162, 94, 10]},
+  {k:"bat", n:"Balrog", img:[266, 134, 19]},
   /* the Slime and four mushrooms */
   {k:"slime", n:"Slime", img:[256, 98, 10]},
   {k:"orange", n:"Orange Mushroom", img:[276, 116, 10]},
@@ -45,6 +45,7 @@ const FRAMES = [
   {k:"cherry", n:"Cherry blossom", rail:["shine", {s:"#ec6a9c", S:"#ffc8dc", D:"#b4386c"}], c:{m:"#ec6a9c", p:"#ff9cc0", P:"#ffc6da", Q:"#e05a90", H:"#fff0f6", E:"#c02c68", y:"#ffd23a", w:"#ffe8f0", S:"#f8b8d0", t:"#a8603c", T:"#d8946a", M:"#6e3420"},
     corner:[["t", "12,-3 13,0 4,2 2,4 1,13 -3,12 -3,4 0,-1 4,-3"], ["T", "11,-2 3,-1 -1,4 -1.6,11 -2.4,11 -2,3 1,-1.6 4,-2.4"], ...frPuff(17, -5, .8), ...frPuff(-6, 17, .8), ...frLeaf(8, -5, 7, 30, "pPQH"), ...frLeaf(-5, 9, 7, -120, "pPQH"), ...frBud(11, -6, 3.2, "pPQ"), ...frBud(-6, 11, 3.2, "pPQ"), ...frBlossom(-3.6, -3.6, 9.6, -45)],
     crest:[...frLeaf(39, -11, 7, 60, "pPQH"), ...frLeaf(46, -18, 6, 100, "pPQH"), ...frLeaf(28, -20, 6, 20, "pPQH"), ...frPuff(33, -2, .9), ...frPuff(23, -4, 1.3), ...FR_SOLO(frBlossom(0, -15, 19))]},
+  {k:"xmas", n:"Christmas", img:[288, 120, 10]},   // unlocked by opening the site in December
   {k:"zakum", n:"Zakum", front:1, img:[222, 131, -1, 134, 36, 1]},
   {k:"hollow", n:"Forgotten Hollow", img:[240, 96, 10]},
   // the jewels of the game, in the order of the game
@@ -58,7 +59,7 @@ const FRAMES = [
   {k:"brilliant", n:"Diamond", img:[238, 60, 12]},
   {k:"black", n:"Black Crystal", img:[238, 87, 10]}];
 /* the themes of the medals window: one card each, you click through its borders */
-const FRAME_SETS = [["Crowns", "bronze silver gold diamond"], ["Jewels", "garnet amethyst aqua emerald opal sapphire topaz brilliant black"], ["Monsters", "slime orange horny rotten zombie"], ["Bosses", "bat zakum pinkbean"], ["Places", "lith garden ellinia perion kerning sleepy hollow sea clock"], ["Secret", "cherry"]].map(([n, k]) => [n, k.split(" ")]);
+const FRAME_SETS = [["Crowns", "bronze silver gold diamond"], ["Jewels", "garnet amethyst aqua emerald opal sapphire topaz brilliant black"], ["Monsters", "slime orange horny rotten zombie"], ["Bosses", "bat zakum pinkbean"], ["Places", "lith garden ellinia perion kerning sleepy hollow sea clock"], ["Secret", "cherry xmas"]].map(([n, k]) => [n, k.split(" ")]);
 // a thin gleaming bar, the same all along
 const FR_BAR = [["s", "0,-3.5 24,-3.5 24,1 0,1"], ["S", "0,-3 24,-3 24,-1.5 0,-1.5"], ["D", "0,0 24,0 24,1 0,1"]];
 const FR_RAILS = {
