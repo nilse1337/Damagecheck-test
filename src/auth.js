@@ -7,7 +7,7 @@
   const on = /^(www\.)?damagecheck\.it$/i.test(location.hostname) || /github\.io$/i.test(location.hostname) && /damagecheck-test/i.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   if (!on) return;
   const TOK_KEY = "dc_auth_v1", META_KEY = "dc_sync_v1";
-  const UI_ONLY = ["tab", "search", "moreOpen", "topCollapsed", "topList", "sort", "region", "status", "elFilter", "selectedId", "tileAt", "rnd"];   // per device, not synced
+  const UI_ONLY = ["tab", "search", "moreOpen", "cbFold", "topCollapsed", "topList", "sort", "region", "status", "elFilter", "selectedId", "tileAt", "rnd"];   // per device, not synced
   const MAX_SEND = 1.4e6, PUSH_WAIT = 30e3;
   const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch(e){ return d; } };
   let auth = rd(TOK_KEY, null);          // {token, user:{id,name,avatar}}
