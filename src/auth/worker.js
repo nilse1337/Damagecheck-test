@@ -257,7 +257,7 @@ async function guild(req, env, user, out){
       const {g, m} = me, sub = x => `/guilds/${g.id}/${x}`, F = await hubGet(env, [prof(g), sub("history"), sub("stats"), sub("contributions?size=200")], left);
       const p = F[prof(g)] || {}, pr = p.profile || {}, mo = ((F[sub("stats")] || {}).months || []).find(x => String(x.month).slice(0, 7) === new Date().toISOString().slice(0, 7)), stats = F[sub("stats")], c = F[sub("contributions?size=200")], pay = c && (c.members || []).find(x => x.name === m.name);
       mine = {id: g.id, name: g.name, world: g.world, url: g.url, emblem: pic(p), master: g.master, n: g.memberCount, me: m.name, lv0: m.level, rank: m.rank || "Member", joined: stats ? mo ? mo.joined : 0 : null, left: stats ? mo ? mo.left : 0 : null, lv: pr.minLevel, desc: pr.description,
-        news: ((F[sub("history")] || {}).events || []).map(e => [e.at, e.text]).sort((x, y) => x[0] < y[0] ? 1 : -1).map(e => e[1])[0] || null, paid: !c || !c.enabled ? "off" : !pay ? null : pay.exempt ? "exempt" : !!pay.paid, mem: M[mem(g)].items.map(x => [x.name, x.level, x.job || "Unknown job", x.rank])};
+        news: ((F[sub("history")] || {}).events || []).map(e => [e.at, e.text]).sort((x, y) => x[0] < y[0] ? 1 : -1).map(e => e[1])[0] || null, paid: !c || !c.enabled ? "off" : !pay ? null : pay.exempt ? "exempt" : !!pay.paid, ...(c && c.enabled ? {fee: c.monthlyFee, reset: c.nextReset} : {}), mem: M[mem(g)].items.map(x => [x.name, x.level, x.job || "Unknown job", x.rank || "Member"])};
     }
   }
   const P = await hubGet(env, here.map(prof), left);
