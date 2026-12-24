@@ -104,13 +104,14 @@ const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k 
 const medalWon = () => MEDALS.filter(m => medalRank(m.k)).map(m => m.k).sort((a, b) => Math.max(...MED.got[b]) - Math.max(...MED.got[a]));
 const medalRow = () => { const L = (MED.row || medalWon()).slice(0, 5).map(k => medalRank(k) ? k : null); while (L.length < 5) L.push(null); return L; };
 // the border around the character block: MED.frame, saved and synced like the row. Every 7 achievements (each rank of each medal is one) you choose
-// one to unlock; the choices are kept in MED.ev.border. Admins have them all. The secret ones can't be chosen. Christmas: open the site in December (kept in MED.ev.border too). Cherry blossom: for whoever plays AngelsResist (now or in
+// one to unlock; the choices are kept in MED.ev.border. Admins have them all. The secret ones can't be chosen. Christmas: open the site in December (kept in MED.ev.border too). Tiger: for whoever plays Tijgertje123. Cherry blossom: for whoever plays AngelsResist (now or in
 // the character history) or is in the guild EightySix on 86Hub (GUILD: found with the Discord login, guild.js)
 // An admin can switch a border off (kept with the switches, read from /online): nobody can see or wear it then, and whoever had chosen it may choose another.
 const frameOff = k => (window.__siteOff || []).includes("border-" + k);
-const FRAME_SECRET = ["cherry", "xmas"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k)),
-  frameSecret = () => [S, ...HIST.snaps].some(x => /^angelsresist$/i.test(x.charName || x.name || "")) || typeof GUILD !== "undefined" && !!GUILD.d && !!GUILD.d.guild && GUILD.d.guild.name === "EightySix",
-  frameHas = k => !frameOff(k) && (!!MED.admin || (k === "cherry" ? frameSecret() : (MED.ev.border || []).includes(k)));
+const FRAME_SECRET = ["cherry", "xmas", "tiger"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k)),
+  framePlays = n => [S, ...HIST.snaps].some(x => (x.charName || x.name || "").toLowerCase() === n),
+  frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && !!GUILD.d && !!GUILD.d.guild && GUILD.d.guild.name === "EightySix",
+  frameHas = k => !frameOff(k) && (!!MED.admin || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : (MED.ev.border || []).includes(k)));
 const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !FRAME_SECRET.includes(f.k) && !frameOff(f.k) && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
 function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 function frameDraw(){
@@ -145,7 +146,7 @@ function frameCards(){
       const L = MED.admin ? all : all.filter(k => !frameOff(k)); if (!L.length) return "";
       if (!(t in frameAt)) frameAt[t] = L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
       const at = Math.min(frameAt[t], L.length - 1), k = L[at], off = frameOff(k), left = off || FRAME_SECRET.includes(k) ? 0 : picks, f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
-      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox">${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : k === "cherry" ? "Locked: only for a few" : k === "xmas" ? "Locked: visit in December" : "Locked"}</small></button>
+      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox">${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : k === "cherry" || k === "tiger" ? "Locked: only for a few" : k === "xmas" ? "Locked: visit in December" : "Locked"}</small></button>
         ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin ? `<button type="button" class="btn small fredo" data-fredo="${k}"${/[…✓]/.test(frameRedo[k]) ? " disabled" : ""}>${{"…":"Sending…", "✓":"✓ New version asked", "!":"Not sent. Try again"}[frameRedo[k]] || "↻ Ask for a new version"}</button> <button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}</div>`;
 }
 function frameClick(k){

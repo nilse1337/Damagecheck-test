@@ -33,6 +33,7 @@ def pic(path, whole=False):   # "acc1/dryRock/nature/11" = a thing from a map, "
     a, *b = path.split("/")
     if a == "part": return part(b[0])
     if a == "item": url, api = f"item/{b[0]}/iconRaw", "https://maplestory.io/api/GMS/83/"
+    elif a == "pet": api, url = API, f"Item/Pet/{b[0]}.img/stand0/0"
     elif a == "mcw": url, api = f"mob/{b[0]}/icon", "https://maplestory.io/api/MCW/3.1/"   # Classic World's own monsters
     else: api, url = API, f"Map/Tile/{b[0]}.img/{'/'.join(b[1:])}" if a == "tile" else f"Mob/{b[0]}.img/{'/'.join(b[1:])}" if a == "mob" else f"Map/Obj/{a}.img/{'/'.join(b)}/0"
     f = os.path.join(CACHE, url.replace("/", "_") + ".png")
@@ -98,6 +99,10 @@ BORDERS = {
   "xmas": dict(tile="christmas", k=.8, out=(18, 14, 14),
     top=[("acc3/christmas/natuer/10", -58, .42), ("acc3/christmas/natuer/8", 58, .42), ("Christmas/HappyVillage/house5/0", 0, .25), ("acc3/christmas/acc/0", -92, .36, 1), ("acc3/christmas/acc/10", 104, .3), ("Christmas/Field/ani/4", -56, .8), ("Christmas/Field/ani/6", 62, .8)],
     up=[("acc3/christmas/natuer/10", -10, .22), ("acc3/christmas/acc/0", 14, .2)], low=[("acc3/christmas/acc/0", -26, .22)]),
+  # the tigers of Korean Folk Town in their own Tiger Forest
+  "tiger": dict(tile="folkvillige", k=.75, out=(18, 14, 14),
+    top=[("acc6/folkvillige/nature/0", -60, .5), ("acc6/folkvillige/nature/0", 60, .5, 1), ("acc6/folkvillige/nature/7", -26, .4), ("acc6/folkvillige/nature/7", 26, .4, 1), ("mob/5100003/stand/0", -92, 1, 1), ("mob/5100003/stand/0", 92, 1), ("mob/5100005/stand/0", 0, 1.25)],
+    up=[("pet/5000066", 2, .75)], low=[("acc6/folkvillige/nature/14", -24, .45)]),
   # monsters: the big one is twice its own size, pixel for pixel. Rotten Mushroom only exists in Classic World
   "slime": dict(tile="omegaSectorTown", k=.75, out=(18, 14, 18),
     top=[("acc1/grassySoil/nature/1", -112, .6), ("acc1/grassySoil/nature/1", 112, .6, 1), ("acc1/grassySoil/nature/10", -44, .5), ("acc1/grassySoil/nature/10", 44, .5, 1), ("mob/0210100/stand/0", -74, 1), ("mob/0210100/stand/0", 74, 1, 1), ("mob/0210100/stand/0", 0, 2)],
