@@ -27,10 +27,10 @@ const JOB_BIT = {warrior:1, magician:2, bowman:4, thief:8, beginner:0};
 const defaultWeapon = () => jobOf().weapons[0];
 /* weapon action multiplier W, primary / secondary stats (MeowDB MSCW formula) */
 const WEAPON_MODEL = sub => {
-  if (sub === 19 || sub === 20) return {W:2.5, P:"dex", Q:["str"]};
+  if (sub === 19 || sub === 20) return {W:sub === 20 ? 2.7 : 2.5, P:"dex", Q:["str"]};
   if (sub === 22) return {W:2.5, P:"luk", Q:["str","dex"]};
   if (sub === 21) return {W:2.0, P:"luk", Q:["str","dex"]};
-  const W = {9:1.8, 10:2.4, 11:2.4, 12:2.5, 13:3.0, 14:3.0, 15:3.5, 16:3.5, 17:1.8, 18:1.8}[sub] || 1.8;
+  const W = {9:2.0, 10:2.6, 11:2.6, 12:2.5, 13:3.0, 14:3.0, 15:3.5, 16:3.5, 17:1.8, 18:1.8}[sub] || 1.8;
   return {W, P:"str", Q:["dex"]};
 };
 const genderOK = it => { const x = itemGender(it); return !x || x === (S.gender || detectGender() || "m"); };
