@@ -243,7 +243,9 @@ async function guild(req, env, user, out){
   if (!env.HUB86_KEY) return out({ok: false, error: "not set up"}, 503);
   const left = {n: HUB_CALLS}, list = "/guilds?size=200", all = (await hubGet(env, [list], left))[list]; if (!all) return out({ok: false, error: "86Hub didn't answer"}, 502);
   const G = all.items || [], mem = g => `/guilds/${g.id}/members?size=200`, prof = g => `/guilds/${g.id}`, here = G.filter(g => low(g.world) === world);
-  const pic = p => { const e = p && p.emblem; return e && e.background ? "https://maplestory.io/api/GMS/83/GuildMark/" + ["background", e.background, e.backgroundColor, "mark", e.mark, e.markColor].map(x => encodeURIComponent(x)).join("/") : null; };
+  // the emblem as [sign, background] pictures; maplestory.io can also put them together, but that takes it minutes the first time
+  const wz = (dir, id, c) => id ? [`https://maplestory.io/api/wz/img/GMS/83/UI/GuildMark.img/${dir}/${String(+id).padStart(8, "0")}/${+c}`] : [];
+  const pic = p => { const e = p && p.emblem; return e ? [...wz("Mark/" + {2: "Animal", 3: "Plant", 4: "Pattern", 5: "Letter", 9: "Etc"}[Math.floor(e.mark / 1000)], e.mark, e.markColor), ...wz("BackGround", e.background, e.backgroundColor)] : []; };
   let st = "login", mine = null;
   if (user){
     const M = await hubGet(env, G.map(mem), left);

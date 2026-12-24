@@ -5,6 +5,7 @@
     guild: null | {id, name, world, url, emblem, master, n: members, me: your character there, lv0: its level there, rank: its in-game rank, joined, left: this
       month (null = not shared), lv: level you need, desc, news: the last line of the guild history, paid: true | false | "exempt" | "off" = no monthly fee
       | null = 86Hub doesn't say, mem: [[name, level, job, rank]]},
+    emblem = [picture of the sign, picture behind it] (none = [])
     open: [{id, name, url, emblem, n, lv: level you need, jobs: classes it takes (none = all), desc}] = guilds of your world that take members}.
    Asked once an hour per character */
 const GUILD = {k:null, t:0, d:null, st:"idle"}, guildKey = () => crKey() && crKey() + (window.__dcIn && __dcIn() ? "+" : "");
@@ -23,7 +24,7 @@ function guildRank(mem, name, lv){
 const GUILD_CLS = {warrior:"Swordsman", magician:"Magician", bowman:"Archer", thief:"Rogue", beginner:"Beginner"};   // 86Hub's names
 const guildOpen = (L, lv, cls) => L.filter(g => !(g.lv > lv) && (!(g.jobs || []).length || g.jobs.includes(GUILD_CLS[cls]))).sort((a, b) => (b.lv || 0) - (a.lv || 0) || b.n - a.n).slice(0, 8);
 const GUILD_LBL = {guild:["🛡️", "#2f7fd6", "Your guild"], mates:["🤝", "#0f9f8f", "Guild mates near you"], gjoin:["🚩", "#c2571a", "Guilds you can join"]};
-const guildPic = x => /^https:\/\//.test(x.emblem || "") ? `<img class="gemb" src="${esc(x.emblem)}" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.remove()">` : "";
+const guildPic = x => { const L = (x.emblem || []).filter(u => /^https:\/\/maplestory\.io\/[\w./]+$/.test(u)); return L.length ? `<span class="gemb" style="background-image:${L.map(u => `url(${u})`).join()}"></span>` : ""; };   // sign on top of the background
 const guildBan = g => `<span class="gban"><i>${guildPic(g) || "🛡️"}</i></span>`;   // the emblem on a banner that hangs from the top edge (Niels, 23 Dec)
 const guildPaid = g => g.paid === true ? `<i class="up">✓ Paid</i>` : g.paid === "exempt" ? "Exempt" : g.paid === false ? "Not yet" : `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">Check on 86Hub</a>`;
 /* the same guild along the top of the character block; nothing at all without a login or a guild */

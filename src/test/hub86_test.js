@@ -20,7 +20,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   let r = await ask(null, {world: "windia", name: "Me"}); assert.equal(r.st, "login"); assert.equal(r.guild, null); assert.deepEqual(r.open.map(g => g.name), ["Aa", "Bb"]);
   assert(!calls.some(c => /members|contributions/.test(c)));                    // nobody logged in: no member lists needed
   r = await ask("22222", {world: "windia", name: "me"}); assert.equal(r.st, "ok"); const g = r.guild;
-  assert.deepEqual([g.name, g.me, g.rank, g.joined, g.left, g.news, g.paid], ["Aa", "Me", "Member", 4, 1, "new", false]); assert.match(g.emblem, /GuildMark\/background\/1012\/7\/mark\/4010\/7$/);
+  assert.deepEqual([g.name, g.me, g.rank, g.joined, g.left, g.news, g.paid], ["Aa", "Me", "Member", 4, 1, "new", false]); assert.match(g.emblem.join(), /Mark\/Pattern\/00004010\/7,.*BackGround\/00001012\/7$/);
   assert.deepEqual(r.open.map(x => x.name), ["Bb"]); assert(!/33333|22222|discord/i.test(JSON.stringify(r)), "a Discord id went to the page");
   const n = calls.length; await ask("22222", {world: "windia", name: "me"}); assert.equal(calls.length, n);   // kept for 10 minutes
   r = await ask("22222", {world: "windia", name: "Other"}); assert.equal(r.guild.me, "Alt"); assert.equal(r.guild.paid, null); assert.equal(r.guild.joined, null);   // the highest one; 86Hub leaves this member out of the payments
