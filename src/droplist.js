@@ -64,6 +64,10 @@ function renderDropList(){
 /* the town a map belongs to = the start of its id */
 const MAP_AREAS = [["Maple Island", "#a3e635", "00000"], ["Lith Harbor", "#38bdf8", "010000"], ["Henesys", "#4ade80", "010001"], ["Ellinia", "#2dd4bf", "010002"], ["Perion", "#fb923c", "010004"], ["Kerning City", "#94a3b8", "010003"], ["Sleepywood", "#c084fc", "010005"], ["Florina Beach", "#facc15", "010007"], ["Forgotten Hollow", "#f472b6", "010006"]];
 const mapArea = id => (MAP_AREAS.find(a => id.startsWith(a[2])) || [""])[0];
+/* the map's own icon in the game (its "map mark"), by the start of its id; the last ones are the party quest and job test maps */
+const MAP_MARKS = {"000000":"MushroomVillage", "000001":"Amherst", "010000":"Rith", "010001":"Henesys", "010002":"Ellinia", "010003":"KerningCity", "010004":"Perion", "010005":"Dungeon", "010006":"ForgottenHollow", "010007":"Rith",
+  "080000":"Dungeon", "080000000":"KerningCity", "080001000":"Henesys", "080001100":"Ellinia", "080001200":"KerningCity", "080001300":"Perion"};
+const mapMark = id => { const m = id && (MAP_MARKS[id] || MAP_MARKS[id.slice(0, 6)]); return m ? `<img class="mmark" src="maps/mark/${m}.png" alt="">` : "📍"; };
 /* the filter panel (MLS.f): does this monster fit; a map stays when at least half of its spawns do */
 const mapMobFits = (e, f) => (!f.lo || e.level >= f.lo) && (!f.hi || e.level <= f.hi) && (!f.hit || e.raw >= 1) && (!f.ko || (e.hit > 0 && e.dmg.ko <= f.ko))
   && (!f.el || (f.el === "mine" ? e.myWeak : f.el === "holy" ? !!(e.el && e.el.holy === 1) : e[f.el] === 1));
@@ -82,7 +86,7 @@ function renderMapList(){
   $("countNote").innerHTML = `${rows.length} of ${all.length} maps`;
   if (!rows.length) return listEmpty("No maps match this search and these filters.");
   listDraw(rows, r => `<tr data-map="${r.id}" tabindex="0">
-      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}</small></div></div></td>
+      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}</small></div></div></td>
       <td class="num c-lv"><span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}</span></td>
       ${slim ? "" : `<td class="c-mobs">${esc(r.mobs[0].e.name)}${r.mobs.length > 1 ? ` <span class="dim">+${r.mobs.length - 1} more</span>` : ""}</td><td class="num c-n">${r.n}</td>`}
       <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`, LIST_FIRST, "maps");
@@ -117,7 +121,7 @@ function itemHtml(id){
   return winHead(itemPic(x), `https://meowdb.com/msclassic/item-db/${x.id}`, x.name, `<span class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</span> ${priceChip(priceOf(x.name))}`)
     + (K.length ? `<div class="kgrid">${K.join("")}</div>` : `<div class="note" style="margin:0 0 12px">${x.cat < 2 ? "Its stats are not known here yet." : "This item has no stats."}</div>`)
     + `<h3 class="ptitle">👾 Dropped by <small>${mobs.length} monster${mobs.length === 1 ? "" : "s"}, best confirmed first</small></h3><div class="dlmobs">${mobs.map(({e, up, down}) => mobRow(e, `<span title="Votes on MeowDB: ${up} up, ${down} down">👍 ${Math.round(up)}</span>`)).join("")}</div>`
-    + (maps.length ? `<h3 class="ptitle">📍 Where they are <small>${maps.length} map${maps.length === 1 ? "" : "s"}</small></h3><div class="imaps ${MAPS_OPEN ? "all" : ""}">${maps.map(([map, q], i) => `<a class="imap${i > 5 ? " imx" : ""}" href="https://meowdb.com/msclassic/maps/${map}"><span class="imnm">${esc(MAP_NAMES[map][0])}<small>${esc(q.who.join(", "))}</small></span><span class="imapn">👾 <b>${q.n}</b></span></a>`).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? "Show fewer" : `+${more} more map${more > 1 ? "s" : ""}`}</button>` : ""}</div>` : "");
+    + (maps.length ? `<h3 class="ptitle">📍 Where they are <small>${maps.length} map${maps.length === 1 ? "" : "s"}</small></h3><div class="imaps ${MAPS_OPEN ? "all" : ""}">${maps.map(([map, q], i) => `<a class="imap${i > 5 ? " imx" : ""}" href="https://meowdb.com/msclassic/maps/${map}"><span class="imnm">${mapMark(map)}${esc(MAP_NAMES[map][0])}<small>${esc(q.who.join(", "))}</small></span><span class="imapn">👾 <b>${q.n}</b></span></a>`).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? "Show fewer" : `+${more} more map${more > 1 ? "s" : ""}`}</button>` : ""}</div>` : "");
 }
 
 /* ---- the map window: the map in large with every monster on it ---- */
@@ -127,7 +131,7 @@ function mapHtml(id){
   const mobs = mapMobs(id);
   mobs.forEach((q, i) => { q.c = d && d.mobs[q.mob] ? MAP_DOTS[i % MAP_DOTS.length] : ""; });
   const dots = mobs.filter(q => q.c), xr = mapExpRate(m), mr = mapMesoRate(m), tot = mobs.reduce((t, q) => t + q.n, 0);
-  return winHead("📍", `https://meowdb.com/msclassic/maps/${id}`, map, `<span class="note">${esc(street)}</span>`)
+  return winHead(mapMark(id), `https://meowdb.com/msclassic/maps/${id}`, map, `<span class="note">${esc(street)}</span>`)
     + `<div class="smapwrap"><div class="smap${on ? "" : " off"}"${d ? ` style="--ar:${d.w / d.h}"` : ""}><img src="maps/${id}.webp" alt="Map of ${esc(map)}" referrerpolicy="no-referrer" onerror="if(this.parentNode.classList.contains('mini'))this.closest('.smapwrap').remove();else{this.parentNode.classList.add('mini');this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}">${dots.map(q => d.mobs[q.mob].map(([x, y]) => `<i style="left:${x}%;top:${y}%;--sc:${q.c}"></i>`).join("")).join("")}</div>${dots.length ? `<button type="button" class="spawntog${on ? " on" : ""}" data-spawntog><span class="sw"></span>Show spawns</button>` : ""}</div>`
     + `<h3 class="ptitle">👾 Monsters here <small>${tot} spawn${tot === 1 ? "" : "s"}</small></h3><div class="dlmobs">${mobs.map(q => mobRow(q.e, `👾 ${q.n}`, q.c)).join("")}</div>${dots.some(q => d.mobs[q.mob].length < q.n) ? `<div class="note" style="margin:-6px 0 14px">Some spawn spots on this map are not known yet.</div>` : ""}`
     + (xr || mr ? `<div class="maprates">${xr ? `<div>${expRateTip(m, xr)}</div>` : ""}${mr ? `<div>${mesoRateTip(m, mr)}</div>` : ""}</div>` : "");
