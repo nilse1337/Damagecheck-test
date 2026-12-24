@@ -30,8 +30,8 @@ const guildPaid = g => g.paid === true ? `<i class="up">✓ Paid</i>` : g.paid =
 /* the same guild along the top of the character block; nothing at all without a login or a guild */
 function guildHead(){
   const box = $("cbGuild"); if (!box) return; const inn = window.__dcIn && __dcIn(); if (inn) guildLoad();
-  const g = inn && GUILD.k === guildKey() && GUILD.d && GUILD.d.guild, col = (c, l, v) => `<div class="${c}"><small>${l}</small>${v}</div>`;
-  const h = !g ? "" : `${guildBan(g)}<div class="cgn"><b>${esc(g.name)}</b><span><b class="cgr">${esc(g.rank)}</b> ${fmt(g.n)} members</span></div>${g.paid === "off" ? "" : col("cgp", "Paid this month", `<b>${guildPaid(g)}</b>`)}${g.desc ? col("cgm", "Guild message", `<p title="${esc(g.desc)}">${esc(g.desc)}</p>`) : ""}`;
+  const g = inn && GUILD.k === guildKey() && GUILD.d && GUILD.d.guild;
+  const h = !g ? "" : `${guildBan(g)}<div class="cgn"><b>${esc(g.name)}</b><span><b class="cgr">${esc(g.rank)}</b> ${fmt(g.n)} members</span></div>${g.desc ? `<div class="cgm"><small>Guild message</small><p title="${esc(g.desc)}">${esc(g.desc)}</p></div>` : ""}`;
   box.hidden = !h; if (box.dataset.v !== h){ box.dataset.v = h; box.innerHTML = h; }
 }
 setTimeout(guildHead);   // auth.js, which knows if you are logged in, starts after the first render
