@@ -15,7 +15,8 @@ const MEDALS = [
   {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions" : "suggestion"} (accepted = 2)`, at:[1, 3, 5, 10], val:() => ["idea", "ok"].reduce((n, k) => n + (MED.ev[k] || []).length, 0), c:"#ca8a04", i:".xxxx.|xxxxxx|xxxxxx|.xxxx.|......|.xxxx."},
   {k:"login", n:"Linked up", d:() => "Log in with Discord", at:[1], val:() => window.__dcIn && __dcIn() ? 1 : 0, c:"#5865f2", i:".x..x.|xxxxxx|x.xx.x|xxxxxx|xx..xx|......"},
   {k:"tabs", n:"Explorer", d:() => "Use all 4 tabs: Monsters, Gear, History and Tools", at:[4], ev:1, c:"#0891b2", i:"xx..xx|xx..xx|......|......|xx..xx|xx..xx"},
-  {k:"level", n:"High level", d:n => `Reach level ${n} with a saved character`, at:[30, 50, 70, 90], val:() => Math.max(0, ...medalChars().flat()), c:"#dc2626", i:"x.xx.x|x.xx.x|xxxxxx|xxxxxx|......|xxxxxx"},
+  {k:"level", n:"High level", d:n => `Reach level ${n}, read by a scan of your stat window`, at:[30, 50, 70, 90], val:() => Math.max(0, ...(MED.ev.level || []).map(Number)), c:"#dc2626", i:"x.xx.x|x.xx.x|xxxxxx|xxxxxx|......|xxxxxx",
+    x:"A level you type or change yourself doesn't count."},
   {k:"fame", n:"Famous", d:n => `Reach ${n} fame with a saved character`, at:[5, 15, 50, 100], val:() => Math.max(0, ...ownSnaps().map(s => +s.fame || 0)), c:"#e11d48", i:".x..x.|xxxxxx|xxxxxx|.xxxx.|..xx..|......"},
   {k:"mobs", n:"Monster scholar", d:n => `Open the details of ${n} different monsters`, at:[5, 20, 40, 75], ev:1, c:"#65a30d", i:".xxxx.|xxxxxx|x.xx.x|xxxxxx|.xxxx.|.x..x."},
   {k:"diary", n:"Bookkeeper", d:n => `Save a change to your character on ${n} days`, at:[2, 5, 15, 40], ev:1, c:"#92400e", i:"xxxxxx|......|xxxx..|......|xxxxxx|xxxx.."},
@@ -59,6 +60,8 @@ function medalUse(a, b){
   if (did("Stats") || a && stats(a) !== stats(b)) medalAdd("use", "stat");
   if (did("Gear") || a && Object.keys(a.gear || {}).length && JSON.stringify(a.gear) !== JSON.stringify(b.gear)) medalAdd("use", "gear");
 }
+// a scan of the stat window was taken over (High level): only the level as the scan read it, and only when your base stats fit it
+function medalLevel(v, job, read){ if (read > 0 && v.level === read && !statSanity(v, job).some(x => x.k === "level")) medalAdd("level", read); }
 // any new rank? A rank you have never goes away again
 function medalCheck(){
   let any = false;
@@ -87,7 +90,7 @@ const MEDAL_SHAPES = [
   ["tttttttttttttttt|tttttttttttttttt|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbbbbbbbbb..|..bbbbb..bbbbb..|..bbbb....bbbb..|..bb........bb..", 4]]   // banner
   .map(([g, y]) => [g.split("|"), y]);
 function medalSvg(shape, k, rank){
-  const [G, sy] = MEDAL_SHAPES[shape % 5], m = medalOf(k), sign = m ? m.i.split("|") : null, D = {};
+  const [G, sy] = MEDAL_SHAPES[shape % 5], m = k && k.i ? k : medalOf(k), sign = m ? m.i.split("|") : null, D = {};
   const at = (x, y) => (G[y - 1] || "")[x - 1] || ".", px = (c, x, y) => { D[c] = (D[c] || "") + `M${x} ${y}h1v1h-1z`; };
   for (let y = 0; y < 19; y++) for (let x = 0; x < 18; x++){
     const p = at(x, y);
@@ -138,10 +141,17 @@ function frameFit(){
 let frameAsk = null;   // unlocking takes two clicks: a choice can't be taken back
 const frameRedo = {};  // admins: borders asked to be redrawn, k: "…" (sending) / "✓" / "!" (failed)
 const frameAt = {};    // the border each theme shows; starts at the one you wear, else the last one you have
+// the achievement that starts again every time: counts all the others up to 7 and then lets you choose a border. No medal of its own, so it never counts itself
+const FRAME_NEXT = {at:[FRAME_PER], c:"#be185d", i:"xxxxxx|x....x|x.xx.x|x.xx.x|x....x|xxxxxx"};
+function frameNext(){
+  const picks = framePicks(), n = picks ? FRAME_PER : medalTotal() % FRAME_PER;
+  return `<div class="mcard">${medalSvg(2, FRAME_NEXT, picks ? 1 : 0)}<div><b>New border</b><small>${picks ? `You can unlock ${picks > 1 ? picks + " borders" : "a border"} for your character` : `Earn ${FRAME_PER} achievements to choose a border. Each rank of a medal is one, then it starts again`}</small>
+        <div class="mbar" role="progressbar" aria-valuenow="${n}" aria-valuemax="${FRAME_PER}" aria-label="New border"><i style="transform:scaleX(${n / FRAME_PER})"></i></div><small class="mnum">${n} / ${FRAME_PER}</small></div>${picks ? `<button type="button" class="btn small primary" data-fall>Choose</button>` : ""}</div>`;
+}
 function frameCards(){
-  const picks = framePicks(), n = medalTotal() % FRAME_PER;
+  const picks = framePicks();
   return `<h4 class="mext" id="frameTitle">Borders around your character</h4>${MED.admin ? `<p class="note">You're an admin: every border is unlocked. A border you turn off is gone for everyone until you turn it on again.</p>` : `<p class="note">Every ${FRAME_PER} achievements you choose one border to unlock, from any theme. Each rank of a medal is one achievement.</p>
-    ${picks ? `<p><b>You can unlock ${picks} ${picks > 1 ? "borders" : "border"}. Choose below.</b></p>` : `<div class="mbar" role="progressbar" aria-valuenow="${n}" aria-valuemax="${FRAME_PER}" aria-label="Next border"><i style="transform:scaleX(${n / FRAME_PER})"></i></div><small class="mnum">${n} / ${FRAME_PER} for your next border</small>`}`}
+    ${picks ? `<p><b>You can unlock ${picks} ${picks > 1 ? "borders" : "border"}. Choose below.</b></p>` : ""}`}
     <div class="fgrid">${FRAME_SETS.map(([name, all], t) => {
       const L = MED.admin ? all : all.filter(k => !frameOff(k)); if (!L.length) return "";
       if (!(t in frameAt)) frameAt[t] = L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
@@ -201,11 +211,9 @@ function medalWindow(){
   const row = medalRow(), inn = window.__dcIn && __dcIn();
   $("medalInv").innerHTML = inn ? `<b>Invite link</b><input readonly value="${esc(medalLink())}" placeholder="Getting your link…" aria-label="Your invite link"><button type="button" class="btn small primary" data-mshare ${MED.code ? "" : "disabled"}>${navigator.share && matchMedia("(hover:none)").matches ? "Share" : "Copy"}</button>`
     : `<button type="button" class="btn small primary" data-dcgo>Log in with Discord for your invite link</button>`;
-  const picks = framePicks();
   $("medalBody").innerHTML = `
-    ${picks ? `<p>🎁 <b>You can unlock ${picks > 1 ? picks + " borders" : "a border"} for your character.</b> <button type="button" class="btn small primary" data-fall>Choose</button></p>` : ""}
     ${medalAt !== null ? `<p class="note mpick">Pick the medal for place ${medalAt + 1} next to your character.</p>` : ""}
-    ${[0, 1].map(x => `${x ? `${frameCards()}<h4 class="mext">Other tools</h4>` : ""}<div class="mgrid">${MEDALS.filter(m => !m.ext === !x).map(m => { const r = medalRank(m.k), v = medalVal(m), next = m.at[r], on = row.includes(m.k);
+    ${[0, 1].map(x => `${x ? `${frameCards()}<h4 class="mext">Other tools</h4>` : ""}<div class="mgrid">${x ? "" : frameNext()}${MEDALS.filter(m => !m.ext === !x).map(m => { const r = medalRank(m.k), v = medalVal(m), next = m.at[r], on = row.includes(m.k);
       return `<div class="mcard${r ? "" : " no"}">${medalPic(m.k)}<div><b>${m.n}</b>${r ? `<span class="mrk r${medalTier(m, r)}">${medalName(m, r)}</span>` : ""}<small>${next ? m.d(next) + (m.at.length > 1 ? ` for ${MEDAL_RANKS[r]}` : "") : m.at.length > 1 ? "Highest rank reached" : m.d(m.at[0])}</small>${m.x ? `<small>${m.x}</small>` : ""}
         ${next > 1 && !m.steps ? `<div class="mbar" role="progressbar" aria-valuenow="${Math.min(v, next)}" aria-valuemax="${next}" aria-label="${m.n}"><i style="transform:scaleX(${Math.min(1, v / next)})"></i></div><small class="mnum">${Math.min(v, next)} / ${next}</small>` : ""}
         </div>${r ? `<button type="button" class="btn small mput${on ? " on" : ""}" data-mput="${m.k}" title="${on ? "Next to your character. Click to take it off" : "Show next to your character"}" aria-label="${m.n}: ${on ? "selected, take off" : "show next to your character"}">${on ? "Selected" : "+"}</button>` : ""}</div>`; }).join("")}</div>`).join("")}
