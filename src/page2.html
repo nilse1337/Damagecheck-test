@@ -698,7 +698,7 @@ html.touring #toast,html[data-win~="impModal"] .wcard{display:none!important}
 .cb-medals{display:flex;align-items:center;gap:4px}.mslot .mdl{width:27px;height:34.5px}.mslot{background:none;border:0;border-radius:8px;padding:3px 4px;cursor:pointer;transition:transform .15s,background-color .15s}.mslot[draggable="true"]{cursor:grab}
 .mslot:hover{background:color-mix(in srgb,var(--text) 8%,transparent);transform:translateY(-2px)}.mslot.over{background:color-mix(in srgb,var(--accent) 28%,transparent)}.mslot:focus-visible,.medpop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.mall{margin-left:6px;white-space:nowrap}
 /* the top of the character, the name and the medals on one line */
-@media (min-width:901px){.cb-top{align-items:flex-start}.cb-top .cb-who{flex:0 1 300px;margin-top:-5px}.cb-medals{margin-top:-1px}.cb-top .cb-actions{margin-left:auto}}@media (min-width:901px) and (max-width:1150px){.mslot{padding:3px 2px}}
+@media (min-width:901px){.cb-top{align-items:flex-start}.framed .cb-top{margin-top:5px}.cb-top .cb-who{flex:0 1 300px;margin-top:-5px}.cb-medals{margin-top:-1px}.cb-top .cb-actions{margin-left:auto}}@media (min-width:901px) and (max-width:1150px){.mslot{padding:3px 2px}}
 @media (max-width:900px){.mslot,.mput,.mauto,.mpick{display:none!important}.mall{margin:0}}
 .minv{display:flex;align-items:center;gap:8px;margin:0 10px 0 auto;font-size:13px}.mcard small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}.mcard a{color:inherit;font-weight:700}.cbframe{--fp:2px;position:absolute;inset:calc(-1*var(--fp));pointer-events:none;z-index:3}
 .cbframe i{position:absolute;inset:calc(-25*var(--fp));border:calc(45*var(--fp)) solid transparent;border-image:none 90 round}.cbframe img{position:absolute;max-width:none}.cbframe b{position:absolute;inset:0;background-repeat:repeat-x;background-size:calc(24*var(--fp)) calc(9*var(--fp));image-rendering:pixelated}.cbframe .rl0{bottom:auto;top:calc(-7*var(--fp));height:calc(9*var(--fp))}.cbframe .rl2{top:auto;bottom:calc(-7*var(--fp));height:calc(9*var(--fp))}.cbframe .rl1,.cbframe .rl3{background-repeat:repeat-y;background-size:calc(9*var(--fp)) calc(24*var(--fp));width:calc(9*var(--fp))}.cbframe .rl1{left:auto;right:calc(-7*var(--fp))}.cbframe .rl3{right:auto;left:calc(-7*var(--fp))}.cbframe svg{position:absolute;display:block;left:0;top:0}.cbframe .fx{left:100%}.cbframe .fy{top:100%}.cbframe .fr-side{top:50%}.cbframe .fr-crest,.cbframe .fr-base{left:50%}.cbframe .fr-base{top:100%}
@@ -2396,13 +2396,13 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 #saveToast{display:none!important}
 .crfound{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--good,#22c55e);background:rgba(34,197,94,.08)}.crfound img{width:64px;height:64px;image-rendering:pixelated}.crfound div{flex:1;min-width:0}.crfound b{display:block}.crfound small{color:var(--muted)}
 .eqcell img{background:#fff}
-.expbar{display:flex;align-items:center;gap:5px;margin:5px 0 1px;font:800 11px/1 system-ui}.expbar[hidden]{display:none}
+.expbar{display:flex;align-items:center;gap:4px;margin:5px 0 1px;font:800 11px/1 system-ui}.expbar[hidden]{display:none}
 /* a tick at every 10%, a white line where your EXP ends, the % next to it (phones: above it) */
-.expbar b{color:#fde047;letter-spacing:.04em;text-shadow:0 1px 0 #000}.expbar .ebx{position:relative;width:166px;height:14px;margin-right:62px;border-radius:3px;background:#1b1c2a;box-shadow:0 0 0 1px rgba(8,8,22,.6)}
+.expbar b{color:#fde047;letter-spacing:.04em;text-shadow:0 1px 0 #000}.expbar .ebx{position:relative;width:166px;height:14px;border-radius:3px;background:#1b1c2a;box-shadow:0 0 0 1px rgba(8,8,22,.6)}
 .expbar .ebx i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#e4f04b 0 60%,#eeff4e 60% 92%,#a8b03c 92%);border-right:2px solid #fff;border-radius:3px 0 0 3px;transition:width .6s ease}
 .expbar .ebx::after{content:"";position:absolute;inset:4px 0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(30,34,20,.45) calc(10% - 2px) 10%);clip-path:inset(0 2px 0 0)}
-.expbar .ebx span{position:absolute;left:calc(100% + 6px);top:0;font-size:11px;line-height:14px;white-space:nowrap;color:var(--text)}.expbar small{color:var(--muted);font-weight:600;font-size:11px}
-@media (max-width:700px){.expbar{flex-wrap:wrap;padding-right:52px;position:relative}.expbar .ebx{order:1;flex:0 0 calc(100% + 52px);margin:0 -52px 0 0}.expbar .ebx span{left:auto;right:0;top:-17px}}
+.expbar small{color:var(--muted);font-weight:600;font-size:11px}
+@media (max-width:700px){.expbar{flex-wrap:wrap}.expbar .ebx{order:1;flex:0 0 100%}}
 #impLive.implive:has(.remopt){flex-wrap:wrap}.remopt{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}.remopt .sctxt{flex:1;min-width:0}
 .remwait{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line2);font-weight:700}
 .rembanner{position:fixed;left:10px;right:10px;top:10px;z-index:2147482000;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0b3b2a;color:#d1fae5;border:1px solid #10b981;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px}.rembanner span{flex:1}.rembanner button{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer}
@@ -5952,7 +5952,7 @@ function renderCharHead(){
     const pc = Number.isFinite(S.expPct) ? Math.max(0, Math.min(99.99, S.expPct)) : null;
     eb.hidden = pc === null;
     if (pc !== null){ const t = `EXP ${pc % 1 ? pc.toFixed(2) : pc}%${Number.isFinite(S.exp) ? ` · ${S.exp.toLocaleString("en-US")}` : ""}`;
-      if (eb.dataset.v !== t){ eb.dataset.v = t; eb.innerHTML = `<b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i><span>[${pc % 1 ? pc.toFixed(2) : pc}%]</span></span>${Number.isFinite(S.exp) ? `<small>${S.exp.toLocaleString("en-US")}</small>` : ""}`; eb.title = "Experience to the next level"; } } }
+      if (eb.dataset.v !== t){ eb.dataset.v = t; eb.innerHTML = `<b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i></span><span>[${pc % 1 ? pc.toFixed(2) : pc}%]</span>${Number.isFinite(S.exp) ? `<small>${S.exp.toLocaleString("en-US")}</small>` : ""}`; eb.title = "Experience to the next level"; } } }
   guildHead();
   const a = $("cbAva"); if (!a) return;
   { const rw = $("resetWho"); if (rw) rw.textContent = S.charName || "this character"; }
