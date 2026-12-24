@@ -32,6 +32,7 @@ def pic(path, whole=False):   # "acc1/dryRock/nature/11" = a thing from a map, "
     a, *b = path.split("/")
     if a == "part": return part(b[0])
     if a == "item": url, api = f"item/{b[0]}/iconRaw", "https://maplestory.io/api/GMS/83/"
+    elif a == "mcw": url, api = f"mob/{b[0]}/icon", "https://maplestory.io/api/MCW/3.1/"   # Classic World's own monsters
     else: api, url = API, f"Map/Tile/{b[0]}.img/{'/'.join(b[1:])}" if a == "tile" else f"Mob/{b[0]}.img/{'/'.join(b[1:])}" if a == "mob" else f"Map/Obj/{a}.img/{'/'.join(b)}/0"
     f = os.path.join(CACHE, url.replace("/", "_") + ".png")
     if not os.path.exists(f): subprocess.run(["curl", "-sSf", "-m", "60", "--retry", "3", api + url, "-o", f], check=True)
@@ -93,7 +94,7 @@ BORDERS = {
   "lith": dict(tile="whiteMarble", k=1, out=(15, 14, 14),
     top=[("acc2/vicportTown/nature/3", -92, .32), ("acc2/vicportTown/nature/4", 96, .32), ("houseVPT/house4/basic/0", -52, .2), ("houseVPT/house5/basic/0", 56, .2), ("houseVPT/house6/basic/0", 0, .25), ("acc2/vicportTown/artificiality/5", -112, .3), ("acc2/vicportTown/artificiality/2", 112, .5), ("acc2/vicportTown/nature/13", -40, .4), ("acc2/vicportTown/nature/13", 44, .4, 1)],
     up=[("acc2/vicportTown/artificiality/2", -6, .7)], low=[("acc2/vicportTown/artificiality/5", -26, .36)]),
-  # monsters: the big one is twice its own size, pixel for pixel. Rotten Mushroom is not on maplestory.io
+  # monsters: the big one is twice its own size, pixel for pixel. Rotten Mushroom only exists in Classic World
   "slime": dict(tile="omegaSectorTown", k=.75, out=(18, 14, 18),
     top=[("acc1/grassySoil/nature/1", -112, .6), ("acc1/grassySoil/nature/1", 112, .6, 1), ("acc1/grassySoil/nature/10", -44, .5), ("acc1/grassySoil/nature/10", 44, .5, 1), ("mob/0210100/stand/0", -74, 1), ("mob/0210100/stand/0", 74, 1, 1), ("mob/0210100/stand/0", 0, 2)],
     up=[("mob/0210100/stand/0", 0, .55)], low=[("acc1/grassySoil/nature/10", -24, .45)]),
@@ -103,6 +104,9 @@ BORDERS = {
   "horny": dict(tile="deepSeeCave", k=.65, out=(18, 16, 16),
     top=[("acc1/darkWood/nature/12", -46, .4), ("acc1/darkWood/nature/12", 46, .4, 1), ("acc1/darkWood/nature/16", -108, .4), ("acc1/darkWood/nature/16", 108, .4, 1), ("mob/2110200/stand/0", -74, 1), ("mob/2110200/stand/0", 74, 1, 1), ("mob/2110200/stand/0", 0, 2)],
     up=[("mob/2110200/stand/0", 0, .65)], low=[("acc1/darkWood/nature/12", -24, .35)]),
+  "rotten": dict(tile="ancientForest", k=.7, out=(18, 14, 16),
+    top=[("acc1/darkWood/nature/20", -46, .5), ("acc1/darkWood/nature/20", 46, .5, 1), ("acc1/darkWood/nature/8", -112, .35), ("acc1/darkWood/nature/8", 112, .35, 1), ("mcw/62", -74, 1), ("mcw/62", 74, 1, 1), ("mcw/62", 0, 2)],
+    up=[("mcw/62", 0, .6)], low=[("acc1/darkWood/nature/8", -24, .3)]),
   "zombie": dict(tile="syarenInside", k=.9, out=(16, 14, 14),
     top=[("dungeon/blueCave/acc/1", -108, .5), ("dungeon/blueCave/acc/2", 108, .5), ("acc1/darkWood/nature/19", -44, .5), ("acc1/darkWood/nature/19", 44, .5, 1), ("mob/2230101/stand/0", -74, 1), ("mob/2230101/stand/0", 74, 1, 1), ("mob/2230101/stand/0", 0, 2)],
     up=[("mob/2230101/stand/0", 0, .6)], low=[("dungeon/blueCave/acc/5", -24, .55)]),
