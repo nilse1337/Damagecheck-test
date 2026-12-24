@@ -115,45 +115,45 @@ const HST = [["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],["acc","ACC
 function renderHistory(){
   const box = $("histBody"); if (!box) return;
   const names = [...new Set([...HIST.snaps].sort((a, b) => a.t - b.t).map(s => skey(s)))];
-  if (!HIST.snaps.length){ box.innerHTML = `<div class="hempty"><div style="font-size:34px">📜</div><b>No history yet</b><div class="note">Every time you import or update your stats or gear, a snapshot is saved here — with the date, your stats, your gear and a picture of your character.</div>${hasChar() ? `<button class="btn savechar hsbig" data-histsave="1" style="margin-top:12px">💾 Save current character to history</button>` : `<button class="btn primary" data-newscan="1" style="margin-top:12px">➕ Add new character</button>`}</div>`; return; }
+  const head = (t, sub, more) => `<div class="sechead" data-c="char"><b>${t}</b><span class="sh-sub">${sub}</span>${more || ""}</div>`;
+  if (!HIST.snaps.length){ box.innerHTML = head("Character history", "every import and update is saved here") + `<section class="panel hempty"><div style="font-size:34px">📜</div><b>No history yet</b><div class="note">Every time you import or update your stats or gear, a snapshot is saved here — with the date, your stats, your gear and a picture of your character.</div>${hasChar() ? `<button class="btn primary" data-histsave="1" style="margin-top:12px">💾 Save current character to history</button>` : `<button class="btn primary" data-newscan="1" style="margin-top:12px">➕ Add new character</button>`}</section>`; return; }
   const flat = S.histView === "list";   // "list" = one list of every row · default = a slot per character
   const all = [...HIST.snaps].sort((a, b) => b.t - a.t || HIST.snaps.indexOf(b) - HIST.snaps.indexOf(a));
   if (!S.histChar || !names.includes(S.histChar)) S.histChar = names.includes(curKey()) ? curKey() : names[names.length - 1];
   const latestOf = n => all.find(s => skey(s) === n);
   const phone = matchMedia("(max-width:900px)").matches, adv = S.histDetail === "advanced" && !phone;   // phones: always Simple, no switch (Niels); a tap on a row still opens everything
-  const viewSw = `<div class="hview">${phone ? "" : `<div class="seg" title="How much each row shows">${[["simple","Simple"],["advanced","Advanced"]].map(([k, l]) => `<button data-histdetail="${k}" class="${(adv ? 'advanced' : 'simple') === k ? 'on' : ''}">${l}</button>`).join("")}</div>`}<div class="seg">${[["slots","👤 Per character"],["list","☰ One list"]].map(([k, l]) => `<button data-histview="${k}" class="${(flat ? 'list' : 'slots') === k ? 'on' : ''}">${l}</button>`).join("")}</div></div>`;
-  const tabs = flat ? '' : `<div class="htabs">${names.map(n => { const isCur = n === curKey(), ld = isCur && HIST.snaps.find(x => x.id === S.curSnap && skey(x) === n), l = ld || latestOf(n), p = l.pic && HIST.pics[l.pic];
-    return `<div class="htab ${n === S.histChar ? 'on' : ''} ${isCur ? 'cur' : ''}" data-histchar="${esc(n)}" role="button" tabindex="0"><button type="button" class="htabx" data-histslotdel="${esc(n)}" title="Delete this character and all its saves">✕</button>${p ? `<img src="${p}" alt="">` : '<span class="hnopic">🧍</span>'}<span class="htxt"><b>${esc(l.name || "Unnamed")}</b><small>Lv ${l.lv} · ${esc((JOBS[l.job] || {}).label || l.job)}${l.build ? ` · ${esc(buildName(l.build))}` : ''}</small>${isCur ? `<span class="hslot cur">● This is your current slot</span>` : `<button class="hslot sw" data-histuse="${l.id}" title="Use ${esc(l.name || 'this character')} on every page">⇄ Switch to this slot</button>`}</span></div>`; }).join("")}</div>`;
+  const viewSw = `<div class="hopts">${phone ? "" : `<div class="seg" title="How much each row shows">${[["simple","Simple"],["advanced","Advanced"]].map(([k, l]) => `<button data-histdetail="${k}" class="${(adv ? 'advanced' : 'simple') === k ? 'on' : ''}">${l}</button>`).join("")}</div>`}<div class="seg">${[["slots","Per character"],["list","One list"]].map(([k, l]) => `<button data-histview="${k}" class="${(flat ? 'list' : 'slots') === k ? 'on' : ''}">${l}</button>`).join("")}</div></div>`;
+  const picOf = s => { const p = s.pic && HIST.pics[s.pic]; return `<div class="hpict">${p ? `<img src="${p}" alt="">` : '<span aria-hidden="true">🧍</span>'}</div>`; }, jobN = s => esc((JOBS[s.job] || {}).label || s.job || "—");
+  const chars = flat ? '' : `<div class="hchars">${names.map(n => { const isCur = n === curKey(), ld = isCur && HIST.snaps.find(x => x.id === S.curSnap && skey(x) === n), l = ld || latestOf(n), cnt = all.filter(s => skey(s) === n).length;
+    return `<div class="panel hchr ${n === S.histChar ? 'on' : ''}" data-histchar="${esc(n)}" role="button" tabindex="0">${picOf(l)}<div><h3>${esc(l.name || "Unnamed")}</h3><p><b>Lv ${l.lv}</b> · ${jobN(l)}</p>${l.build ? `<p>${esc(buildName(l.build))}</p>` : ''}</div>
+      <button type="button" class="hdel" data-histslotdel="${esc(n)}" title="Delete this character and all its saves" aria-label="Delete this character and all its saves">✕</button>
+      <div class="hcfoot"><span>${cnt} save${cnt === 1 ? '' : 's'}</span>${isCur ? '<span class="hin">● Selected</span>' : `<button type="button" class="btn husebtn" data-histuse="${l.id}" title="Use ${esc(l.name || 'this character')} on every page">⇄ Switch</button>`}</div></div>`; }).join("")}</div>`;
   const favOf = s => !!(S.histFav && S.histFav[s.id]);
   const list = (flat ? all : all.filter(s => skey(s) === S.histChar)).slice().sort((a, b) => favOf(b) - favOf(a));   // ★ favourites on top
   const prevOf = s => list.slice(list.indexOf(s) + 1).find(x => skey(x) === skey(s));
   const fmtD = t => new Date(t).toLocaleString("en-GB", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"});
   const loadedSn = HIST.snaps.find(x => x.id === S.curSnap);
-  const rows = list.map((s, i) => {
-    const prev = prevOf(s), ref = loadedSn && loadedSn.id !== s.id ? loadedSn : null, p = s.pic && HIST.pics[s.pic], J = JOBS[s.job];
-    const chips = HST.filter(([k]) => s.st[k] !== undefined && s.st[k] !== null).map(([k, l]) => { const d = ref && ref.st[k] !== undefined && ref.st[k] !== null ? s.st[k] - ref.st[k] : 0;
-      return `<span class="hchip ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${l} <b>${s.st[k]}</b>${d ? `<i>${d > 0 ? '+' : ''}${d}</i>` : ''}</span>`; }).join("");
-    const rng = s.st.atkMax ? (() => { const d = ref && ref.st.atkMax ? s.st.atkMax - ref.st.atkMax : 0; return `<span class="hchip rng ${d > 0 ? 'up' : d < 0 ? 'down' : ''}" title="Attack range (stat window)">Range <b>${fmt(s.st.atkMin || 0)}–${fmt(s.st.atkMax)}</b>${d ? `<i>${d > 0 ? '+' : ''}${fmt(d)}</i>` : ''}</span>`; })() : '';
-    const gk = Object.keys(s.gear || {}), changed = prev ? gk.filter(k => !prev.gear[k] || prev.gear[k].name !== s.gear[k].name || JSON.stringify(prev.gear[k].st) !== JSON.stringify(s.gear[k].st)) : [];
-    const lvD = ref ? s.lv - ref.lv : 0;
-    const open = S.histOpen === s.id;
-    const gearList = gk.length ? SLOTS.filter(([k]) => s.gear[k]).map(([k, lab]) => { const g = s.gear[k];
-      return `<div class="hgear ${changed.includes(k) ? 'new' : ''}"><span class="lbl">${esc(lab)}</span><b>${esc(g.name || "—")}</b><span class="note">${esc(statLine(g.st) || "")}</span>${changed.includes(k) ? '<span class="hnew">new</span>' : ''}</div>`; }).join("") : '<div class="note">No gear in this snapshot.</div>';
-    return `<div class="hrow ${open ? 'open' : ''}">
-      <div class="hmain" data-histopen="${s.id}">
-        <span class="hfav ${favOf(s) ? 'on' : ''}" data-histfav="${s.id}" title="${favOf(s) ? 'Remove from favourites' : 'Favourite: keep it at the top'}">★</span>
-        <div class="hpic">${p ? `<img src="${p}" alt="">` : '<span>🧍</span>'}</div>
-        <div class="hwhen"><b>${esc(s.name || "Unnamed")}</b><small>${fmtD(s.t)}${s.why ? ' · ' + esc(s.why) : ''}</small></div>
-        <div class="hlv"><b>Lv ${s.lv}</b>${lvD ? `<i class="${lvD > 0 ? 'up' : 'down'}">${lvD > 0 ? '+' : ''}${lvD}</i>` : ''}<small>${esc(J ? J.label : s.job)}${s.fame != null ? ` · Fame ${s.fame}` : ''}</small>${s.build ? `<span class="hbuild ${prev && prev.build && buildName(prev.build) !== buildName(s.build) ? 'chg' : ''}" title="${prev && prev.build && buildName(prev.build) !== buildName(s.build) ? esc(`Build changed: ${buildName(prev.build)} → ${buildName(s.build)}`) : 'Build'}">🧭 ${esc(buildName(s.build))}${prev && prev.build && buildName(prev.build) !== buildName(s.build) ? ' <i>changed</i>' : ''}</span>` : ''}</div>
-        <div class="hchips">${rng}${chips}</div>
-        <div class="hgsum"><b>${gk.length}</b> items${changed.length ? `<small class="up">${changed.length} changed</small>` : '<small>&nbsp;</small>'}</div>
-        <div class="huse">${s.id === S.curSnap ? '<span class="hloaded">● Selected</span>' : `<button class="hslot sw" data-histuse="${s.id}" title="Use this character on every page">⇄ Use this</button>`}</div>
-        <button class="blbtn hdel" data-histdel2="${s.id}" title="Delete this snapshot">✕</button>
-        <span class="hcaret">${open ? '▴' : '▾'}</span>
+  const dlt = d => d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${fmt(d)}</small>` : '<small></small>';
+  const rows = list.map(s => {
+    const prev = prevOf(s), ref = loadedSn && loadedSn.id !== s.id ? loadedSn : null, open = S.histOpen === s.id, now = s.id === S.curSnap;
+    const dOf = k => ref && ref.st[k] != null ? s.st[k] - ref.st[k] : 0, lvD = ref ? s.lv - ref.lv : 0;
+    const stats = (s.st.atkMax ? `<div class="wide" title="Attack range (stat window)"><dt>Range</dt><dd>${fmt(s.st.atkMin || 0)}–${fmt(s.st.atkMax)}${dlt(dOf("atkMax"))}</dd></div>` : '')
+      + HST.filter(([k]) => s.st[k] != null).map(([k, l]) => `<div><dt>${l}</dt><dd>${s.st[k]}${dlt(dOf(k))}</dd></div>`).join("");
+    const changed = prev ? Object.keys(s.gear || {}).filter(k => !prev.gear[k] || prev.gear[k].name !== s.gear[k].name || JSON.stringify(prev.gear[k].st) !== JSON.stringify(s.gear[k].st)) : [];
+    const bChg = s.build && prev && prev.build && buildName(prev.build) !== buildName(s.build);
+    return `<div class="cb-grp hsv ${open ? 'open' : ''} ${now ? 'now' : ''}">
+      <div class="gh" data-histopen="${s.id}">
+        <button type="button" class="hfav ${favOf(s) ? 'on' : ''}" data-histfav="${s.id}" aria-pressed="${favOf(s)}" title="${favOf(s) ? 'Remove from favourites' : 'Favourite: keep it at the top'}">★</button>
+        <div class="hsh">${flat ? `<b>${esc(s.name || "Unnamed")}</b>` : ''}<b>Lv ${s.lv}${lvD ? `<i class="${lvD > 0 ? 'up' : 'down'}">${lvD > 0 ? '+' : ''}${lvD}</i>` : ''}</b><span>${jobN(s)}${s.fame != null ? ` · Fame ${s.fame}` : ''}</span>${s.build ? `<span class="hbuild ${bChg ? 'chg' : ''}" title="${bChg ? esc(`Build changed: ${buildName(prev.build)} → ${buildName(s.build)}`) : 'Build'}">${esc(buildName(s.build))}${bChg ? ' <i>changed</i>' : ''}</span>` : ''}<span class="hdate">${fmtD(s.t)}${s.why ? ' · ' + esc(s.why) : ''}</span></div>
+        ${now ? '<span class="hin">● Selected</span>' : `<button type="button" class="btn husebtn" data-histuse="${s.id}" title="Use this character on every page">⇄ Use<span class="hth"> this</span></button>`}
+        <button type="button" class="hdel" data-histdel2="${s.id}" title="Delete this snapshot" aria-label="Delete this snapshot">✕</button>
+        <svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg>
       </div>
-      ${adv || open ? histPanels(s, ref, prev) : histIcons(s, changed)}
+      ${adv || open ? histPanels(s, ref, prev) : `<div class="hsb" data-histopen="${s.id}">${picOf(s)}<dl class="gr">${stats}</dl>${histIcons(s, changed)}</div>`}
     </div>`; }).join("");
-  box.innerHTML = viewSw + tabs + `<div class="hlist ${flat ? 'flat' : ''}">${rows}</div>`;
+  const shown = latestOf(S.histChar), saves = `<section class="panel hsaves">${rows}</section>`;
+  box.innerHTML = flat ? head("Character history", "every save of all your characters, click one for its details", viewSw) + saves
+    : head("Your characters", "pick one to see its saves, switch to use it on every page") + chars + head(`Saves of ${esc(shown.name || "Unnamed")}`, "click one for its details", viewSw) + saves;
 }
 document.addEventListener("click", ev => {
   const hu0 = ev.target.closest("[data-histuse]"); if (hu0){ histUse(hu0.dataset.histuse); return; }
@@ -171,7 +171,7 @@ document.addEventListener("click", ev => {
     renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
   const hf = ev.target.closest("[data-histfav]"); if (hf){ S.histFav = S.histFav || {}; if (S.histFav[hf.dataset.histfav]) delete S.histFav[hf.dataset.histfav]; else S.histFav[hf.dataset.histfav] = 1; save(); renderHistory(); return; }
   const hx = ev.target.closest("[data-histdel2]"); if (hx){   // two clicks: ✕ → "✕ Delete?" → gone
-    if (!hx.classList.contains("sure")){ document.querySelectorAll("[data-histdel2].sure").forEach(x => { x.classList.remove("sure"); x.textContent = "✕"; }); hx.classList.add("sure"); hx.innerHTML = '<b class="blx">✕</b> Delete?'; clearTimeout(hx._t); hx._t = setTimeout(() => { hx.classList.remove("sure"); hx.textContent = "✕"; }, 3500); return; }
+    if (!hx.classList.contains("sure")){ document.querySelectorAll("[data-histdel2].sure").forEach(x => { x.classList.remove("sure"); x.textContent = "✕"; }); hx.classList.add("sure"); hx.textContent = "✕ Delete?"; clearTimeout(hx._t); hx._t = setTimeout(() => { hx.classList.remove("sure"); hx.textContent = "✕"; }, 3500); return; }
     const id = hx.dataset.histdel2, dk = HIST.snaps.find(s => s.id === id), dkk = dk && skey(dk), wasCur = dk && isCurKey(dkk), sel = id === S.curSnap, nextId = sel ? histNextIn("[data-histdel2]", "histdel2", id) : null; HIST.snaps = HIST.snaps.filter(s => s.id !== id); if (dk) noAutoIfGone(wasCur, dkk); if (S.histFav) delete S.histFav[id]; histSave(); save();
     if (nextId && HIST.snaps.some(s => s.id === nextId)) return histUse(nextId);   // the selected save is gone: the save below it is selected
     renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
@@ -205,7 +205,7 @@ function histPanels(s, ref, prev){
     return `<div class="heq ${ch ? 'new' : ''}"><div class="heqi">${histGearIcon(k, g)}</div><div class="heqt"><div class="heqn"><span class="heqs">${esc(lab)}</span>${ch ? '<span class="hnew">new</span>' : ''}${g.slots ? `<span class="heqsl" title="Upgrade slots left">${g.slots} slot${g.slots === 1 ? '' : 's'}</span>` : ''}</div><b>${esc(g.name || "—")}</b><div class="heqc">${chips || '<span class="dim">no attack stats</span>'}</div></div></div>`; };
   const equip = `<div class="hpanel"><h5>🎒 Equipment <small>${items.length} item${items.length === 1 ? '' : 's'}</small></h5>${items.length ? `<div class="heqg">${items.map(card).join("")}</div>` : '<div class="note">No gear in this snapshot.</div>'}${empty.length && items.length ? `<div class="heqe">Empty: ${empty.join(" · ")}</div>` : ''}</div>`;
   const p = s.pic && HIST.pics[s.pic], sk = s.skill ? (SKILLS.find(x => x.k === s.skill) || {}).name : null;
-  const info = `<div class="hpanel"><h5>🪪 Character</h5><div class="hci"><div class="ipic">${p ? `<img src="${p}" alt="">` : '<span style="font-size:26px">🧍</span>'}</div><div class="hcit"><b>${esc(s.name || "Unnamed")}</b><span>Lv ${s.lv} · ${esc(J ? J.label : s.job || "—")}</span>${s.build ? `<span class="hbuild">🧭 ${esc(buildName(s.build))}</span>` : ''}</div></div>
+  const info = `<div class="hpanel"><h5>🪪 Character</h5><div class="hci"><div class="hpict">${p ? `<img src="${p}" alt="">` : '<span aria-hidden="true">🧍</span>'}</div><div class="hcit"><b>${esc(s.name || "Unnamed")}</b><span>Lv ${s.lv} · ${esc(J ? J.label : s.job || "—")}</span>${s.build ? `<span>${esc(buildName(s.build))}</span>` : ''}</div></div>
       <div class="hcil">${sk ? `<div><span>Skill</span><b>${esc(sk)}${s.skillLv ? ` · Lv ${s.skillLv}` : ''}</b></div>` : ''}${s.fame != null ? `<div><span>Fame</span><b>${s.fame}</b></div>` : ''}<div><span>Saved</span><b>${new Date(s.t).toLocaleString("en-GB", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</b></div>${s.why ? `<div><span>How</span><b>${esc(s.why)}</b></div>` : ''}</div></div>`;
   return `<div class="hpanels">${stats}${equip}${info}</div>`;
 }
