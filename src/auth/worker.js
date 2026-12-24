@@ -492,6 +492,11 @@ async function admin(req, url, env, me, out){
       if (!/^[a-z]{2,20}$/.test(b.border)) return out({ok: false, error: "no such border"}, 400);
       await db.prepare("INSERT OR REPLACE INTO borderasks (k, t) VALUES (?, ?)").bind(b.border, now).run(); await log(a, b.border, "new version asked"); return out({ok: true});
     }
+    if (a === "borderoff"){   // take a border off the site for everyone, or put it back: kept with the switches, so /online tells the page
+      if (!/^[a-z]{2,20}$/.test(b.border) || typeof b.on !== "boolean") return out({ok: false, error: "no such border"}, 400);
+      const k = "border-" + b.border; await (b.on ? db.prepare("DELETE FROM offswitches WHERE k = ?").bind(k) : db.prepare("INSERT OR IGNORE INTO offswitches (k, t) VALUES (?, ?)").bind(k, now)).run();
+      await log(a, b.border, b.on ? "on" : "off"); return out({ok: true});
+    }
     if (a === "statrec"){   // start the training now (Action statrec.yml with force), whatever the count
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can start the training"}, 403);
       if (!env.STATREC_TOKEN) return out({ok: false, error: "STATREC_TOKEN is not set up yet"}, 400);
