@@ -25,7 +25,6 @@ def part(name):
         im.paste(m, (0, 0), ImageChops.multiply(ImageChops.multiply(g, t), m.getchannel("A")))
         g = Image.new("L", im.size); ImageDraw.Draw(g).rounded_rectangle((0, -30, 141, 57), 16, 255); im.putalpha(ImageChops.multiply(im.getchannel("A"), g)); return im
     if name == "bean-head": return pic("mob/8820001/stand/0", True).crop((9, 0, 72, 48))
-    if name == "bean-feet": return pic("mob/8820001/stand/0", True).crop((0, 60, 71, 85))
 JAW = (-1, 29)   # how much lower the open jaw hangs
 
 def pic(path, whole=False):   # "acc1/dryRock/nature/11" = a thing from a map, "tile/dryRock/enH0/0" = ground, "mob/8130100/stand/0" = a monster
@@ -88,8 +87,8 @@ BORDERS = {
   "zakum": dict(tile="moltenRock", k=.7, out=(18, 14, 12), lift=-1, drop=1,
     top=[("dungeon/blueCave/boss/4", -92, .55, 0, -12), ("dungeon/blueCave/boss/4", 92, .55, 1, -12), ("part/zakum-head", 0, .62)], base=[("part/zakum-jaw", -23, .62)],
     up=[("dungeon/blueCave/acc/5", -8, .6)], low=[("dungeon/blueCave/boss/4", -28, .48)]),
-  "pinkbean": dict(tile="darkpurpleToyCastle", k=.8, out=(14, 16, 12), drop=4,
-    top=[("acc4/toyCastle/pet/15", -92, .75), ("acc4/toyCastle/pet/15", 92, .75), ("acc4/toyCastle/nature/14", -116, .7), ("acc4/toyCastle/nature/14", 116, .7, 1), ("part/bean-head", 0, 2)], base=[("part/bean-feet", -5, 2)],
+  "pinkbean": dict(tile="darkpurpleToyCastle", k=.8, out=(14, 16, 12),
+    top=[("acc4/toyCastle/pet/15", -92, .75), ("acc4/toyCastle/pet/15", 92, .75), ("acc4/toyCastle/nature/14", -116, .7), ("acc4/toyCastle/nature/14", 116, .7, 1), ("part/bean-head", 0, 2)],
     up=[("acc4/toyCastle/nature/14", -14, .7), ("acc4/toyCastle/nature/10", 10, .6)], low=[("acc4/toyCastle/pet/15", -28, .6)]),
   "lith": dict(tile="whiteMarble", k=1, out=(15, 14, 14),
     top=[("acc2/vicportTown/nature/3", -92, .32), ("acc2/vicportTown/nature/4", 96, .32), ("houseVPT/house4/basic/0", -52, .2), ("houseVPT/house5/basic/0", 56, .2), ("houseVPT/house6/basic/0", 0, .25), ("acc2/vicportTown/artificiality/5", -112, .3), ("acc2/vicportTown/artificiality/2", 112, .5), ("acc2/vicportTown/nature/13", -40, .4), ("acc2/vicportTown/nature/13", 44, .4, 1)],
