@@ -333,8 +333,8 @@ function dropsHtml(e){
   if (!L.length) return `<div class="idrops">${head}<div class="note">No confirmed drops on MeowDB yet.</div></div>`;
   const chip = (r, i) => { const [iid, ico, name, t, up, down] = r;
     const p = (typeof priceOf === "function" && PRICES.d) ? priceOf(name) : null;
-    const tip = `<b>${esc(name)}</b><br>${DROP_T[t] || "Item"} · 👍 ${up} · 👎 ${down} on MeowDB${p ? `<br>Usual price ~${p[0].toLocaleString()} mesos` : ''}<br>Click to open it on MeowDB.`;
-    return `<a class="idrop d${t}${i >= DROP_SHOW ? ' imx' : ''}" href="https://meowdb.com/msclassic/item-db/${+iid}" target="_blank" rel="noopener" data-tip="${esc(tip)}">${ico ? `<img src="https://cdn.meowdb.com/icons/${esc(ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="">` : ''}<span>${esc(name)}</span></a>`; };
+    const tip = `<b>${esc(name)}</b><br>${DROP_T[t] || "Item"}${itemLv(iid) ? ` · ${itemLv(iid)}` : ""} · 👍 ${up} · 👎 ${down} on MeowDB${p ? `<br>Usual price ~${p[0].toLocaleString()} mesos` : ''}<br>Click for its stats and where it drops.`;
+    return `<a class="idrop d${t}${i >= DROP_SHOW ? ' imx' : ''}" href="https://meowdb.com/msclassic/item-db/${+iid}" target="_blank" rel="noopener" data-tip="${esc(tip)}">${ico ? `<img src="https://cdn.meowdb.com/icons/${esc(ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="">` : ''}<span>${esc(name)}</span>${itemLv(iid) ? `<small>${itemLv(iid)}</small>` : ""}</a>`; };
   const cats = DROP_CATS.map((n, c) => [n, L.filter(r => dropCat(r) === c)]).filter(q => q[1].length);
   const more = cats.reduce((n, q) => n + Math.max(0, q[1].length - DROP_SHOW), 0);   // folded: the first few of every category
   return `<div class="idrops ${DROPS_OPEN ? 'all' : ''}">${head}${cats.map(([n, R]) => `<div class="idcat"><h5>${n}</h5><div class="idlist">${R.map(chip).join("")}</div></div>`).join("")}${more > 0 ? `<button type="button" class="imore" data-dropsmore="1">${DROPS_OPEN ? 'Show fewer' : `+${more} more drop${more > 1 ? 's' : ''}`}</button>` : ''}</div>`;

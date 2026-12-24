@@ -31,6 +31,7 @@ export default {
       if (url.pathname === "/login") return login(url, env, redirect);
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
       if (url.pathname === "/online") return await online(origin, env, out);
+      if (url.pathname === "/borders") return out({ok: true, asks: (await env.DB.prepare("SELECT k, t FROM borderasks ORDER BY t DESC").all()).results});   // which borders an admin wants redrawn: only names and times, read by whoever draws them
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
       if (url.pathname === "/char") return await charNow(origin, url, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
@@ -39,6 +40,8 @@ export default {
       if (url.pathname === "/suggest" && req.method === "POST") return await suggest(req, env, user, origin, out);   // these two also work without a login
       if (url.pathname === "/thanks" && req.method === "POST") return await thanks(req, env, user, out);
       if (!user) return out({ok: false, error: "not logged in"}, 401);
+      { const st = url.searchParams.get("style");   // the site style this account uses (last device wins), for the admin page; written only when it changed
+        if (/^([1-9]|10)$/.test(st)) try { await env.DB.prepare("UPDATE users SET style = ?1 WHERE id = ?2 AND style IS NOT ?1").bind(st, user.id).run(); } catch (e) {} }
       if (url.pathname === "/medals" && req.method === "POST") return await medals(req, env, user, out);
       if (url.pathname.startsWith("/admin/")){
         // only the Discord ids in ADMIN_IDS (a Worker setting): checked here on every call, the page itself proves nothing
@@ -272,7 +275,7 @@ async function medals(req, env, user, out){
   if (typeof b.by === "string" && /^[\w-]{11}$/.test(b.by)) await env.DB.prepare("INSERT OR IGNORE INTO invited (who, by, t) SELECT ?1, m.user, ?2 FROM medals m WHERE m.code = ?3 AND m.user != ?4 AND EXISTS (SELECT 1 FROM users WHERE id = ?4 AND created > ?5)")
     .bind(await sha("invited" + user.id), now, b.by, user.id, now - 36e5).run();
   const r = await env.DB.prepare("SELECT code, (SELECT COUNT(*) FROM invited WHERE by = ?1) AS n FROM medals WHERE user = ?1").bind(user.id).first();
-  return out({ok: true, medals: m, code: r.code, invited: r.n});
+  return out({ok: true, medals: m, code: r.code, invited: r.n, admin: await isAdmin(env, user.id)});   // admin: every border on the site is unlocked
 }
 
 async function ensure(env){
@@ -290,6 +293,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS borderasks (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS invited_by ON invited(by)"),
@@ -297,6 +301,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
   for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
+  try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   ready = true;
 }
 
@@ -312,7 +317,7 @@ async function admin(req, url, env, me, out){
   const log = (action, target, detail = "") => db.prepare("INSERT INTO audit (t, admin, action, target, detail) VALUES (?, ?, ?, ?, ?)").bind(now, me.id, action, String(target || ""), String(detail).slice(0, 300)).run();
   if (p === "users" && req.method === "GET"){
     // one row per account, with a short summary of the saved character (read inside the database, so big rows aren't sent)
-    const {results} = await db.prepare(`SELECT u.id, u.name, u.avatar, u.created, u.updated, LENGTH(u.data) AS size,
+    const {results} = await db.prepare(`SELECT u.id, u.name, u.avatar, u.style, u.created, u.updated, LENGTH(u.data) AS size,
         json_extract(u.data, '$.S.charName') AS cname, json_extract(u.data, '$.S.level') AS lv, json_extract(u.data, '$.S.char.job') AS job,
         json_array_length(u.data, '$.H.snaps') AS snaps,
         (SELECT COUNT(*) FROM sessions s WHERE s.user = u.id AND s.expires > ?1) AS sessions,
@@ -329,7 +334,7 @@ async function admin(req, url, env, me, out){
   }
   if (p === "user" && req.method === "GET"){
     const id = url.searchParams.get("id"); if (!okId(id)) return out({ok: false, error: "bad id"}, 400);
-    const u = await db.prepare("SELECT id, name, avatar, created, updated, data FROM users WHERE id = ?").bind(id).first();
+    const u = await db.prepare("SELECT id, name, avatar, style, created, updated, data FROM users WHERE id = ?").bind(id).first();
     const sessions = (await db.prepare("SELECT expires FROM sessions WHERE user = ? ORDER BY expires DESC").bind(id).all()).results.map(s => ({start: s.expires - SESSION_DAYS * 864e5, expires: s.expires}));
     const reports = (await db.prepare(REP + " WHERE user = ? ORDER BY t DESC LIMIT 300").bind(id).all()).results;
     const ban = await db.prepare("SELECT reason, t FROM bans WHERE id = ?").bind(id).first(), adm = await db.prepare("SELECT by, t FROM admins WHERE id = ?").bind(id).first();
@@ -337,7 +342,7 @@ async function admin(req, url, env, me, out){
     const requests = (await db.prepare("SELECT * FROM suggestions WHERE user = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
     const audit = (await db.prepare("SELECT t, action, detail, (SELECT name FROM users WHERE id = admin) AS by FROM audit WHERE target = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
-    return out({ok: true, user: u ? Object.assign(pub(u), {created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, requests, topics: topicList(), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
+    return out({ok: true, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, requests, topics: topicList(), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
   }
   if (p === "reports" && req.method === "GET"){
     const {results} = await db.prepare(REP + " ORDER BY t DESC LIMIT 300").all();
@@ -435,6 +440,10 @@ async function admin(req, url, env, me, out){
       const r = await (topic ? db.prepare("UPDATE suggestions SET topic = ? WHERE id = ?").bind(b.topic, String(b.request || "")) : db.prepare("UPDATE suggestions SET status = ?, decided = ? WHERE id = ?").bind(b.status, b.status === "new" ? null : now, String(b.request || ""))).run();
       if (!r.meta.changes) return out({ok: false, error: "no such suggestion"}, 404);
       await log(a, b.request, topic ? "topic: " + b.topic : b.status); return out({ok: true, decided: b.status === "new" ? null : now});
+    }
+    if (a === "border"){   // redraw this border, please
+      if (!/^[a-z]{2,20}$/.test(b.border)) return out({ok: false, error: "no such border"}, 400);
+      await db.prepare("INSERT OR REPLACE INTO borderasks (k, t) VALUES (?, ?)").bind(b.border, now).run(); await log(a, b.border, "new version asked"); return out({ok: true});
     }
     if (a === "statrec"){   // start the training now (Action statrec.yml with force), whatever the count
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can start the training"}, 403);

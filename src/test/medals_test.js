@@ -11,6 +11,8 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
 
   const a = await call("11111", {ev: {day: ["2026-12-01", "2026-12-02"]}, got: {day: [500]}, row: ["day"], frame: "gold", rowT: 10});
   assert.match(a.code, /^[\w-]{11}$/); assert.equal(a.invited, 0);
+  assert.equal(a.admin, false); await db.prepare("INSERT INTO admins (id, name, by, t) VALUES ('33333', 'x', 'x', 1)").run();   // admins get every border; saying so yourself doesn't help
+  assert.equal((await call("33333", {})).admin, true); assert.equal((await call("11111", {admin: true})).admin, false);
   const b = await call("11111", {ev: {day: ["2026-12-02", "2026-12-03"], "<x>": ["1"], idea: ["<b>", 5, "ok"]}, got: {day: [400, 900], idea: ["x"]}, row: ["idea", "<x>", 3], frame: "<b>", rowT: 5});   // another device: added up, older row loses, junk dropped
   assert.deepEqual(b.medals, {ev: {day: ["2026-12-01", "2026-12-02", "2026-12-03"], idea: ["ok"]}, got: {day: [400, 900], idea: []}, row: ["day", null, null, null, null], frame: "gold", rowT: 10});
   assert.equal(b.code, a.code);
@@ -18,6 +20,10 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.equal((await call("11111", {})).invited, 0);
   await call("22222", {by: a.code}); await call("22222", {by: a.code}); await call("44444", {by: a.code});
   assert.equal((await call("11111", {})).invited, 2);                                                                 // new accounts, once each
+  // asking for a new version of a border: admins only, and only a border's name
+  const ask = async (id, border) => (await mf.dispatchFetch("https://a/admin/action", {method: "POST", headers: {...O, Authorization: "Bearer " + tok(id)}, body: JSON.stringify({action: "border", border})})).status;
+  assert.deepEqual([await ask("11111", "zombie"), await ask("33333", "<b>"), await ask("33333", "zombie"), await ask("33333", "zombie")], [403, 400, 200, 200]);
+  assert.deepEqual((await (await mf.dispatchFetch("https://a/borders")).json()).asks.map(x => x.k), ["zombie"]);
   assert.equal((await mf.dispatchFetch("https://a/medals", {method: "POST", headers: O, body: "{}"})).status, 401);
   await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {...O, Authorization: "Bearer " + tok("11111")}});
   assert.equal((await db.prepare("SELECT (SELECT COUNT(*) FROM medals WHERE user = '11111') + (SELECT COUNT(*) FROM invited) AS n").first()).n, 0);

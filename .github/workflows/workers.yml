@@ -6,6 +6,7 @@
 #   CF_ACCOUNT_ID  the Cloudflare account id
 # Optional: STATREC_TOKEN (GitHub token, Actions read+write on this repo) goes on damagecheck-auth too, for the admin "Train now" button.
 # Optional: CLASSICRANK_KEY (ClassicRank API key) is put on damagecheck-auth as a secret, for the level history on Your progress.
+# Optional: HUB86_KEY (86Hub API key) goes on damagecheck-auth too, for the guild tiles.
 # Only the code is replaced: every binding, variable and secret set in the Cloudflare dashboard (DB, DISCORD_*, ADMIN_IDS, GH_TOKEN, ...)
 # is kept (keep_bindings), and the Worker keeps its own compatibility date.
 name: Deploy workers
@@ -47,6 +48,7 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CLASSICRANK_KEY: ${{ secrets.CLASSICRANK_KEY }}
           STATREC_TOKEN: ${{ secrets.STATREC_TOKEN }}
+          HUB86_KEY: ${{ secrets.HUB86_KEY }}
           WHICH: ${{ github.event.inputs.which }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
@@ -80,5 +82,10 @@ jobs:
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
               echo "Secret STATREC_TOKEN set on damagecheck-auth"
             else echo "::warning::Secret STATREC_TOKEN is not set: no Train now button on the admin page"; fi
+            if [ -n "$HUB86_KEY" ]; then
+              jq -n '{name: "HUB86_KEY", text: (env.HUB86_KEY | gsub("^\\s+|\\s+$"; "")), type: "secret_text"}' \
+                | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
+              echo "Secret HUB86_KEY set on damagecheck-auth"
+            else echo "::warning::Secret HUB86_KEY is not set: no guild tiles"; fi
           fi
           if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; } && changed src/relay/worker.js; then deploy damagecheck-debug src/relay/worker.js; fi

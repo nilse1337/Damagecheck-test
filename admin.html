@@ -40,6 +40,7 @@ main{padding:16px 24px 30px}
 .count{margin:0 0 10px;color:var(--muted);font-size:14px}.count b{color:var(--txt)}
 .tb{border:1px solid var(--line);border-radius:6px;overflow:auto;background:var(--panel)}.tb table{width:100%}
 .tb th{background:var(--panel2)}.tb tr:last-child td{border-bottom:0}
+#tbl th,#tbl td{padding-left:6px;padding-right:6px}#tbl tr td:last-child{white-space:normal}
 .tb td.note{min-width:220px}.tb td:not(.note):not(.muted){white-space:nowrap}.tb td.row{display:table-cell}.tb td.row .btn+.btn{margin-left:10px}
 .tb .acttab td:nth-child(2){white-space:normal}.acttab th:first-child{width:80px}@media (min-width:901px){.acttab th:nth-child(2){width:320px}}
 @media (max-width:900px){
@@ -198,13 +199,14 @@ function route(){
 }
 $("#q").oninput = () => { q = $("#q").value; if ($("#tbl")) table(); };
 $("#find").onsubmit = e => { e.preventDefault(); if (view !== "users") location.hash = "users"; };   // the list there filters on what is typed
+const STYLES = {1: "1 · Standard", 2: "2 · Digital", 5: "3 · Adventurer", 6: "4 · Synthwave", 7: "5 · Forest", 8: "6 · Kerning", 9: "7 · Christmas", 10: "8 · Game window"};   // saved key → button number on the site
 const goUser = id => { location.hash = "user=" + id; };
 main.addEventListener("click", e => { const r = e.target.closest("[data-user]"); if (r && !e.target.closest("button,a")) goUser(r.dataset.user); });
 
 /* ---- all accounts ---- */
 async function showUsers(){
   const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; REQN = j.requests || 0; nav();
-  USERS.forEach(u => { u.lead = u.cname || u.name; u.recent = Math.max(u.scan || 0, u.created || 0); });   // the character leads, Discord when there is none
+  USERS.forEach(u => { u.lead = u.cname || u.name; u.recent = Math.max(u.scan || 0, u.created || 0); u.style = STYLES[u.style]; });   // the character leads, Discord when there is none
   const tot = USERS.reduce((a, u) => (a.size += u.size || 0, a.sess += u.sessions || 0, a.rep += u.reports || 0, a.chars += u.cname || u.lv ? 1 : 0, a), {size: 0, sess: 0, rep: 0, chars: 0});
   const day = Date.now() - 864e5, week = Date.now() - 7 * 864e5;
   main.innerHTML = `<div class="stats">
@@ -218,18 +220,18 @@ async function showUsers(){
   table();
 }
 function table(){
-  const COLS = [["lead", "Character"], ["lv", "Lv"], ["job", "Job"], ["name", "Discord"], ["recent", "Latest"], ["snaps", "Snapshots"], ["size", "Size"], ["updated", "Last save"], ["lastLogin", "Last login"], ["sessions", "Logins"], ["reports", "Reports"], ["created", "Since"]];
+  const COLS = [["lead", "Character"], ["lv", "Lv"], ["job", "Job"], ["style", "Style"], ["name", "Discord"], ["recent", "Latest"], ["snaps", "Snapshots"], ["size", "Size"], ["updated", "Last save"], ["lastLogin", "Last login"], ["sessions", "Logins"], ["reports", "Reports"], ["created", "Since"]];
   const s = q.trim().toLowerCase();
   const list = USERS.filter(u => !s || [u.name, u.cname, u.id, u.job].some(x => String(x || "").toLowerCase().includes(s)))
     .sort((a, b) => { const x = a[sort.k], y = b[sort.k]; return (x == null) - (y == null) || (typeof x === "string" ? String(x).localeCompare(y) : (x || 0) - (y || 0)) * sort.d; });
   $("#cnt").innerHTML = `<b>${list.length === USERS.length ? "" : list.length + " of "}${USERS.length} accounts</b>`;
   $("#tbl").innerHTML = !USERS.length ? `<p class="muted">No accounts yet.</p>` : `<table><tr>${COLS.map(([k, l]) => `<th data-sort="${k}">${l}${sort.k === k ? (sort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>
     ${list.map(u => `<tr class="click" data-user="${esc(u.id)}"><td><b>${esc(u.lead)}</b>${roleTag(u.role)}${u.banned != null ? '<span class="tag red">banned</span>' : ""}${u.id === ME.id ? '<span class="tag">you</span>' : ""}${u.cname ? "" : `<div class="muted small">no character${u.lv ? " name" : ""}</div>`}</td>
-      <td class="num">${esc(u.lv || "")}</td><td>${esc(u.job || "")}</td><td><div class="disc"><img class="av" src="${esc(avOk(u.avatar))}" alt=""><div>${esc(u.name)}<div class="muted small">${esc(u.id)}</div></div></div></td>
+      <td class="num">${esc(u.lv || "")}</td><td>${esc(u.job || "")}</td><td>${esc(u.style || "")}</td><td><div class="disc"><img class="av" src="${esc(avOk(u.avatar))}" alt=""><div>${esc(u.name)}<div class="muted small">${esc(u.id)}</div></div></div></td>
       <td title="${esc(when(u.recent))}">${u.scan >= u.created ? "Scan" : "Joined"}<div class="muted small">${ago(u.recent)}</div></td><td class="num">${u.snaps || ""}</td><td class="num">${kb(u.size)}</td>
       <td title="${esc(when(u.updated))}">${u.updated ? ago(u.updated) : '<span class="muted">never</span>'}</td><td title="${esc(when(u.lastLogin))}">${ago(u.lastLogin)}</td>
       <td class="num">${u.sessions || ""}</td><td class="num">${u.reports || ""}</td><td>${esc(when(u.created).slice(0, 11))}</td></tr>`).join("")}</table>`;
-  $("#tbl").querySelectorAll("[data-sort]").forEach(th => th.onclick = () => { const k = th.dataset.sort; sort = {k, d: sort.k === k ? -sort.d : (k === "name" || k === "lead" || k === "job" ? 1 : -1)}; table(); });
+  $("#tbl").querySelectorAll("[data-sort]").forEach(th => th.onclick = () => { const k = th.dataset.sort; sort = {k, d: sort.k === k ? -sort.d : (k === "name" || k === "lead" || k === "job" || k === "style" ? 1 : -1)}; table(); });
 }
 
 /* ---- one account: everything linked to it ---- */
@@ -245,7 +247,7 @@ async function showUser(id){
   <div class="card profile"><div class="head">${pic ? `<img class="ch" src="${esc(pic)}" alt="">` : u ? `<img src="${esc(avOk(u.avatar))}" alt="">` : ""}<div><h2>${esc(S.charName || u && u.name || j.ban && "Banned user" || "No account")}${roleTag(j.role)}${j.ban ? '<span class="tag red">banned</span>' : ""}${self ? '<span class="tag">you</span>' : ""}</h2>
     ${S.charName ? `<div>${esc([S.level && "Lv " + S.level, c.job].filter(Boolean).join(" · "))}</div>` : u ? `<div class="muted">No character${d ? " name" : ""}</div>` : ""}
     <div class="muted small">Discord ${u ? `<b>${esc(u.name)}</b> · ` : ""}id ${esc(id)} · <a href="https://discord.com/users/${esc(id)}" target="_blank" rel="noopener">open in Discord</a></div></div></div>
-    <div class="kv">${u ? `<span>Account since</span><span>${esc(when(u.created))}</span><span>Last save</span><span>${u.updated ? esc(when(u.updated)) + " (" + ago(u.updated) + ")" : "never"}</span><span>Stored</span><span>${kb(u.size)}</span>` : `<span>Account</span><span>deleted / never logged in</span>`}
+    <div class="kv">${u ? `<span>Account since</span><span>${esc(when(u.created))}</span><span>Last save</span><span>${u.updated ? esc(when(u.updated)) + " (" + ago(u.updated) + ")" : "never"}</span><span>Stored</span><span>${kb(u.size)}</span><span>Site style</span><span>${esc(STYLES[u.style] || "not known yet")}</span>` : `<span>Account</span><span>deleted / never logged in</span>`}
       <span>Logins</span><span>${j.sessions.filter(s => s.expires > Date.now()).length} active${j.sessions.length ? ", last " + esc(when(j.sessions[0].start)) : ""}</span>
       ${j.adminSince ? `<span>Admin since</span><span>${esc(when(j.adminSince))}</span>` : ""}
       ${j.ban ? `<span>Banned</span><span>${esc(when(j.ban.t))}${j.ban.reason ? " · " + esc(j.ban.reason) : ""}</span>` : ""}</div></div>
