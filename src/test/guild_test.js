@@ -12,4 +12,6 @@ const tint = new Function(src.match(/const GUILD_TINT[\s\S]*?\n}/)[0] + "; retur
 assert.deepEqual(tint(px([[0, 0, 0], 57], [[34, 34, 34], 43], [[85, 85, 85], 19], [[255, 187, 0], 4], [[204, 153, 0], 4])), [255, 187, 0]);   // EightySix: black, grey and a little gold
 assert.deepEqual(tint(px([[0, 0, 0], 90], [[120, 120, 120], 9], [[200, 200, 200], 3])), [120, 120, 120]); assert.deepEqual(tint(px([[0, 0, 0], 9])), [110, 110, 110]); assert.deepEqual(tint(px([[255, 255, 255], 9])), [235, 235, 235]);
 assert.deepEqual(tint(px([[200, 0, 10], 5], [[200, 10, 0], 5], [[0, 0, 200], 8])), [200, 0, 10]);   // two reds count together
+const rim = new Function(src.match(/function guildRim[\s\S]*?\n}/)[0] + "; return guildRim")(), R = []; for (let r = 0; r < 256; r += 17) for (let g = 0; g < 256; g += 17) for (let b = 0; b < 256; b += 17) R.push(rim([r, g, b]));   // all colours emblems are made of
+assert.equal(new Set(R).size, R.length); assert.equal(rim([255, 187, 0]), rim([255, 187, 0])); assert(!/NaN/.test(R.join()));
 console.log("ok");

@@ -53,10 +53,19 @@ function guildArt(x){
   return a;
 }
 const guildPic = x => { const a = guildArt(x); return a.L.length ? `<span class="gemb" style="background-image:${a.L.map(u => `url(${u})`).join()};background-position:${a.at.join()}"></span>` : ""; };   // sign on top of the background
-/* the shield: [height in %, how light, how solid]; it fades out towards the top, glows low on the rim, is deeper of colour in the dark parts, and has its own nicks */
+/* the shield's edge: its nicks come from the colour, so every colour has its own damage and a guild always the same (Niels, 24 Dec) */
+function guildRim(c){
+  let z = c[0] << 16 | c[1] << 8 | c[2]; const rnd = (a, b) => { z = z + 0x6D2B79F5 | 0; let t = Math.imul(z ^ z >>> 15, 1 | z); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return a + (b - a) * ((t ^ t >>> 14) >>> 0) / 4294967296; }, f = (...p) => "L" + p.map(v => v.toFixed(1)).join(" ");
+  const side = (x, d, Y) => Y.map(y => { const k = rnd(1.4, 2.8); return f(x, y - d * rnd(1, 2.6)) + f(x + d * k, y) + f(x, y + d * rnd(1, 2.6)); }).join("");
+  const tail = (x0, y0, x1, y1) => { const t = rnd(.3, .7), n = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / n, uy = (y1 - y0) / n, w = rnd(1.2, 2.6), k = rnd(1.8, 3.2), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; return f(x - ux * w, y - uy * w) + f(x + uy * k, y - ux * k) + f(x + ux * w, y + uy * w); };
+  const hi = rnd(17, 29), lo = rnd(34, 46), swap = rnd(0, 1) < .5, more = rnd(0, 1) < .5, end = rnd(0, 3);   // one nick on each side at its own height, sometimes a third, and one or two at the point
+  const l = swap ? [lo] : [hi], r = swap ? [hi] : [lo]; if (more) swap ? l.unshift(hi > 23 ? hi - 8 : hi + 7) : r.push(hi > 23 ? hi - 8 : hi + 7);
+  return `M.4-2${side(.4, 1, l)}L.4 49.500C.4 64 10.400 75 26 81.500${end < 2 ? tail(26, 81.5, 41, 88) : ""}L41 88${end > 1 ? tail(41, 88, 57, 80.5) : ""}L57 80.500C73 73 81.600 62 81.600 50${side(81.6, -1, r)}V-2`;
+}
+/* the shield: [height in %, how light, how solid]; it fades out towards the top, glows low on the rim and is deeper of colour in the dark parts */
 function guildShield(c){
   const hi = Math.max(...c), mix = k => c.map(v => Math.round(k > 1 ? v + (255 - v) * (k - 1) : hi * k * (v / hi) ** (2.6 - 1.6 * k))), id = {r:[[2, .68, 0], [25, .68, .55], [49, .68, 1], [60, .83, 1], [72, 1, 1], [85, .81, 1], [93, .7, 1]], b:[[2, .57, 0], [13, .57, .37], [25, .57, .68], [38, .57, .88], [49, .57, 1], [71, .65, 1], [91, .42, 1]], o:[[6, 1.5, 0], [38, 1.5, .4], [60, 1.5, .6], [87, 1.6, 1]], l:[[16, 1.6, 0], [41, 1.6, .35], [54, 1.6, .9], [65, 1.6, 0]]};
-  const rim = "M.4-2v47l2.200 1.600L.4 49.500C.4 64 10.400 75 26 81.500L41 88l8.500-4-.8-3 4.300 1.400 4-1.900C73 73 81.600 62 81.600 50V27l-2.200-1.900 2.200-2.600V-2", inn = "M6-2v52c.5 12 11 20 22 25.500l13 6 13-6c12-5.500 22-14.500 22-26.500V-2z";
+  const rim = guildRim(c), inn = "M6-2v52c.5 12 11 20 22 25.500l13 6 13-6c12-5.500 22-14.500 22-26.500V-2z";
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 82 89'><defs>${Object.entries(id).map(([i, S]) => `<linearGradient id='${i}' gradientUnits='userSpaceOnUse' x1='0' x2='0' y1='-1' y2='88'>${S.map(([y, k, o]) => `<stop offset='${y}%' stop-color='rgb(${mix(k)})' stop-opacity='${o}'/>`).join("")}</linearGradient>`).join("")}</defs><path fill='url(#r)' fill-rule='evenodd' d='${rim}z${inn}'/><path fill='none' stroke='url(#o)' stroke-width='.8' d='${rim}'/><path fill='url(#b)' d='${inn}'/><path fill='url(#l)' d='M5.500 0h1v56h-1zM75.500 0h1v56h-1z'/><path fill='#191919' stroke='#b4b7bd' stroke-width='2.200' d='M24 13.500h34l5.500 5.500v33L58 57.500H24L18.500 52V19z'/></svg>`).replace(/'/g, "%27")}")`;
 }
 const guildBan = g => `<span class="gban" style='background-image:${guildShield(guildArt(g).tint)}'><i>${guildPic(g) || "🛡️"}</i></span>`;   // hangs from the top edge (Niels, 23 Dec)
