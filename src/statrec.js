@@ -176,11 +176,11 @@ async function statRecRun(strips){
 async function statRecRead(c){
   if (!(await statRecStart())) return null;
   const fit = statFit(c); if (!fit) return null;
-  const R = await statRecRun(statStrips(c, fit)), values = {}, p = {}, txt = {};
-  for (const [k, r] of Object.entries(R)){ txt[k] = r.t; if (k === "name" || k === "job1" || k === "job2") continue;
+  const R = await statRecRun(statStrips(c, fit)), values = {}, p = {}, txt = {}, tp = {};
+  for (const [k, r] of Object.entries(R)){ txt[k] = r.t; tp[k] = r.p; if (k === "name" || k === "job1" || k === "job2") continue;
     const o = {}; statCellVals(k, r.t, o); for (const [kk, vv] of Object.entries(o)){ values[kk] = vv; p[kk] = r.p; } }
   const job = jobFromText([R.job1 && R.job1.t, R.job2 && R.job2.t].filter(Boolean).join("\n"));
-  return {values, p, txt, name:(R.name ? R.name.t : "").replace(/[^A-Za-z0-9]/g, ""), pName:R.name ? R.name.p : 0, job, pJob:Math.min(R.job1 ? R.job1.p : 0, R.job2 ? R.job2.p : 1), fit, fitScore:fit.score, fitCoarse:fit.coarse};
+  return {values, p, txt, tp, name:(R.name ? R.name.t : "").replace(/[^A-Za-z0-9]/g, ""), pName:R.name ? R.name.p : 0, job, pJob:Math.min(R.job1 ? R.job1.p : 0, R.job2 ? R.job2.p : 1), fit, fitScore:fit.score, fitCoarse:fit.coarse};
 }
 // the cell reader's result + the model's: a model read it is sure of wins; a less sure one only fills a gap (nothing read, or
 // something impossible: a bracket that doesn't add up, HP above max). Name and job stay the cell reader's (the model's names

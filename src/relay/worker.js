@@ -89,7 +89,7 @@ function debugLabels(data){
   const reads = (Array.isArray(data.photos) ? data.photos : []).slice(0, 8).map((p, i) => { const v = {}, pv = p && typeof p.values === "object" && p.values || {};
     for (const [q, x] of Object.entries(pv)) if (/^[a-zA-Z]{1,20}$/.test(q) && n(x) !== undefined) v[q] = n(x);
     return {photo: i + 1, name: txt(p && p.name, 20), job: txt(p && p.job, 30), values: v}; });
-  return {name: txt(f.name, 20).replace(/[^A-Za-z0-9]/g, ""), job: txt(f.job, 30), form, sure, part: txt(data.part, 8), reads};
+  return {name: txt(f.name, 20).replace(/[^A-Za-z0-9]/g, ""), job: txt(f.job, 30), form, sure, part: txt(data.part, 8), reads, series: txt(data.series, 24).replace(/[^a-z0-9]/gi, ""), photoOnly: !!data.photoOnly};
 }
 function scanText(data, item, when, site){
   const f = data.form || {}, p0 = Array.isArray(data.photos) && data.photos[0] || {}, read = p0.values && typeof p0.values === "object" ? p0.values : {};

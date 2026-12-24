@@ -985,7 +985,7 @@ function phoneShot(kind, next){
     ${kind === "cinfo" ? "" : `<button type="button" class="btn primary mpopt" data-impman="${kind}">${opt("✏️", kind === "gear" ? "Input equipment manually" : "Input all settings manually", kind === "gear" ? "Pick your items and their stats" : "Start with your character name")}</button>`}
     <label class="btn mpopt">${opt("🖼", "From gallery", what)}<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label>
     ${liveScanOn() ? `<button type="button" class="btn mpopt" ${kind === "gear" ? 'data-gearcam="1"' : `data-statcam="${kind}"`}>${opt("🎥", "Live scan", "Point your camera at " + (kind === "gear" ? "your item tooltips" : kind === "cinfo" ? "your CHARACTER INFO window" : "your stat window, DETAIL open"))}</button>` : ""}
-    ${kind === "stat" && liveScanOn() ? `<button type="button" class="btn mpopt" data-statcam="statdbg">${opt("🐞", "Debug: stat window photos", "Many photos, Done sends them to train the scanner")}</button>` : ""}
+    ${kind === "stat" && liveScanOn() ? `<button type="button" class="btn mpopt" data-statcam="statdbg">${opt("🐞", "Debug: stat window photos", "Only photos (camera or gallery), Done sends them for training")}</button>` : ""}
     ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the picture.</small>' : ''}${kind === "stat" ? IMPBACK : ""}</div>`;
 }
 /* "Input manually" on phones. Stats: first your name (IMPW.man "ask"), ClassicRank fills in what it knows (IMPW.cr), then the check form
@@ -1286,7 +1286,69 @@ function camWatch(ov, v, getStream, restart){
 }
 /* later: photos of the window taken earlier in this scan (Niels, 23 Dec: first everything is scanned, the stat window and
    then the items, and only then is it all read): no camera, straight to the reading card */
+/* 🐞 debug photos (test site; Niels 24 Dec): only photos, nothing is read on the phone. Take them with the shutter button and/or
+   add them from the gallery (many at once); Done sends them all to the debug repo, 4 per report (the relay takes 8 MB / 8 photos).
+   The training reads them later on GitHub (src/train/statrec): the values most photos of one series agree on become the labels */
+function dbgCam(){
+  const MAX = 80, PER = 4, photos = [], series = Math.random().toString(36).slice(2, 10);
+  const ov = document.createElement("div"); ov.className = "gcam scam dbgm";
+  ov.innerHTML = `<video playsinline autoplay muted></video>
+    <div class="gctop"><button type="button" class="btn small" data-dc="close" aria-label="Close">✕</button><b class="gcstate">🐞 Debug photos</b><b class="gccount">0 photos</b><button type="button" class="btn small go" data-dc="done" disabled>Done</button></div>
+    <div class="gcguide"><b>Tap the button for a photo</b><small>Or add photos from your gallery · Done sends them</small></div>
+    <div class="gcbot"><label class="btn small dcgal">🖼 Add<input type="file" accept="image/*" multiple hidden></label><button type="button" class="gcshut on" data-dc="shut" aria-label="Take a photo"></button><span class="dcgal" aria-hidden="true"></span></div>`;
+  document.body.appendChild(ov);
+  const v = ov.querySelector("video"), guide = ov.querySelector(".gcguide"), cnt = ov.querySelector(".gccount"), done = ov.querySelector('[data-dc="done"]');
+  const say = (big, small) => { guide.innerHTML = `<b>${esc(big)}</b>${small ? `<small>${esc(small)}</small>` : ""}`; };
+  let stream = null, closed = false, sending = false, busy = 0;
+  const camOff = () => { try { stream && stream.getTracks().forEach(t => t.stop()); } catch(e){} stream = null; };
+  const stop = () => { closed = true; camOff(); ov.remove(); guard.done(); };
+  const guard = camGuard(ov, () => { if (!sending) stop(); });
+  const shown = () => { const n = photos.length; cnt.textContent = n + (n === 1 ? " photo" : " photos"); done.disabled = !n || !!busy; };
+  // every photo is kept as a JPEG of at most 2400 px (50 full pictures would fill a phone's memory)
+  const keep = async src => { const c = shrinkCanvas(src, 0, 0, src.videoWidth || src.width, src.videoHeight || src.height, 2400);
+    const b = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.9)); if (b && photos.length < MAX) photos.push(b); shown(); };
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:3840}, height:{ideal:2160}}, audio:false})
+    .then(st => { if (closed){ st.getTracks().forEach(t => t.stop()); return; } stream = st; v.srcObject = st; v.play().catch(() => {}); })
+    .catch(e => say("Couldn't open the camera", "You can still add photos from your gallery."));
+  async function shoot(){
+    if (!stream || !v.videoWidth || photos.length >= MAX) return; busy++; shown();
+    try { navigator.vibrate && navigator.vibrate(30); } catch(e){}
+    ov.classList.add("flash"); setTimeout(() => ov.classList.remove("flash"), 140);
+    let src = v;   // a real photo where the phone allows it (more pixels than the video), else the video frame
+    try { const tr = stream.getVideoTracks()[0]; if (window.ImageCapture && tr){ src = await createImageBitmap(await Promise.race([new ImageCapture(tr).takePhoto(), new Promise((ok, no) => setTimeout(no, 3000))])); } } catch(e){ src = v; }
+    try { await keep(src); } catch(e){} if (src !== v) try { src.close(); } catch(e){}
+    busy--; shown(); if (photos.length >= MAX) say(`That's the most (${MAX})`, "Tap Done to send them");
+  }
+  async function gallery(files){
+    busy++; shown(); let i = 0;
+    for (const f of files){ if (closed || photos.length >= MAX) break; i++; say(`Adding photo ${i} of ${files.length}…`, "");
+      try { const bm = await createImageBitmap(f, {imageOrientation:"from-image"}); await keep(bm); bm.close(); } catch(e){} }
+    busy--; shown(); say("Tap the button for a photo", "Or add more from your gallery · Done sends them");
+  }
+  async function send(){
+    sending = true; camOff(); ov.classList.add("camoff"); ov.querySelectorAll(".gcbot, [data-dc]").forEach(x => { if (x.dataset.dc !== "close") x.style.visibility = "hidden"; });
+    const parts = Math.ceil(photos.length / PER), who = (typeof S !== "undefined" && S.charName) || "";
+    const b64 = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => ok(""); r.readAsDataURL(b); });
+    for (let i = 0; i < parts; i++){
+      if (closed) return; say(`Sending… ${i + 1} of ${parts}`, `${photos.length} photos · keep this page open`);
+      const pics = (await Promise.all(photos.slice(i * PER, i * PER + PER).map(b64))).filter(Boolean);
+      const data = {when:new Date().toISOString(), source:"camera", debugMode:true, photoOnly:true, series, part:`${i + 1}/${parts}`, session:scanSession(true),
+        discord:typeof dbgUser === "function" ? dbgUser() : undefined, ua:navigator.userAgent, form:{name:who}, photos:pics.map((p, j) => ({file:`photo-${j + 1}.jpg`}))};
+      let ok = false;
+      for (let t = 0; t < 3 && !ok; t++){ try { const r = await fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:pics})});
+        const j = await r.json().catch(() => ({})); ok = r.ok && j.ok; } catch(e){} if (!ok) await new Promise(q => setTimeout(q, 1500)); }
+      if (!ok){ say(`Couldn't send part ${i + 1} of ${parts}`, "Check your connection and try again"); sending = false; return; }
+    }
+    toast(`🐞 ${photos.length} debug photos sent`); sending = false; stop();
+  }
+  ov.addEventListener("click", e => { const b = e.target.closest("[data-dc]"); if (!b) return;
+    if (b.dataset.dc === "close" && !sending) stop();
+    if (b.dataset.dc === "shut") shoot();
+    if (b.dataset.dc === "done" && photos.length && !busy && !sending) send(); });
+  ov.querySelector('input[type="file"]').addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) gallery(f); });
+}
 function statCam(kind, later){
+  if (kind === "statdbg" && !later) return dbgCam();   // debug photos: only photos, nothing read here
   // Niels (23 Dec), test site: "statdbg" = photos of the stat window only, as many as you like; Done → read, check, and all
   // photos with the checked values go to the debug repo (training material for the stat model, src/train/statrec)
   const dbgM = kind === "statdbg"; if (dbgM) kind = "stat";
