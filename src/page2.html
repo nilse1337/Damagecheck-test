@@ -2909,7 +2909,7 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 @media (max-width:1150px){.cb-top:has(> .cb-guild:not([hidden])){flex-wrap:wrap}.cb-guild:not([hidden]) ~ .cb-actions{width:100%}}
 @media (max-width:760px){.cb-guild{flex:1 1 180px;border:0;padding:0}.cb-guild:not([hidden]) ~ .cb-who{flex:1 1 calc(100% - 130px)}}
 .gsteps{margin:10px 0 4px;padding-left:22px;font-size:14px;line-height:1.7}.gsteps .done{opacity:.6;text-decoration:line-through}.t-own .gopts a.btn{display:inline-flex;align-items:center;color:#fff;text-decoration:none}
-.gcells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}.gcells.g3{grid-template-columns:repeat(3,minmax(0,1fr))}@container tile (max-width:310px){.gcells.g3 > div{padding:5px 7px}.gtm{display:none}}.gcells > div{min-width:0;padding:5px 10px;border-radius:9px;background:rgba(0,0,0,.24)}.gcells > div > small{display:block;font-size:11.5px;opacity:.8}.gcells b{display:block;font-size:14px;overflow-wrap:anywhere}.gcells i{font-style:normal;font-size:12px}.gcells i.up{color:#8df0a8}.gcells i.down{color:#ffb3b3}.t-own .gdesc{margin:8px 0 0;font-size:13px}body.day .gcells > div{background:rgba(255,255,255,.38)}
+.gcells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}.gcells.g3{grid-template-columns:repeat(3,minmax(0,1fr))}@container tile (max-width:310px){.gcells.g3 > div{padding:5px 7px}.gtm,.dskn{display:none}#summary .t-hit:not(.t-own) .th .lbl{white-space:nowrap}}.gcells > div{min-width:0;padding:5px 10px;border-radius:9px;background:rgba(0,0,0,.24)}.gcells > div > small{display:block;font-size:11.5px;opacity:.8}.gcells b{display:block;font-size:14px;overflow-wrap:anywhere}.gcells i{font-style:normal;font-size:12px}.gcells i.up{color:#8df0a8}.gcells i.down{color:#ffb3b3}.t-own .gdesc{margin:8px 0 0;font-size:13px}body.day .gcells > div{background:rgba(255,255,255,.38)}
 .gemb{flex:none;width:17px;height:17px;zoom:2;background:center no-repeat;image-rendering:pixelated}.gdesc{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .xbar{position:relative;margin-top:auto;height:24px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.xbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#a3e635,#4d9a12)}.xbar span{position:relative;display:grid;place-items:center;height:100%;font:800 12.5px/1 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 body.day .xrows > div{background:rgba(255,255,255,.38)}
@@ -2974,7 +2974,8 @@ body.day .xrows > div{background:rgba(255,255,255,.38)}
 body.day .gearbox.split.lvscan{background:rgba(255,255,255,.38);border-color:rgba(0,0,0,.4)}body.day .gearbox.split.lvscan > .lvr{border-color:rgba(0,0,0,.4)}
 @media (min-width:1001px){
   .tview{margin-inline:calc(-1*var(--pk,46px));padding-inline:var(--pk,46px);overflow-x:clip;overflow-y:visible}
-  html body #summary{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:calc((100% - 30px)/4);left:calc(var(--ti,0)*(100% + 10px)/-4)}
+  html body #summary{grid-template-columns:none!important;grid-auto-flow:column;--dn:4;grid-auto-columns:calc((100% + 10px)/var(--dn) - 10px);left:calc(var(--ti,0)*(100% + 10px)/var(--dn)*-1)}
+  @media (min-width:1680px){html body #summary{--dn:5}}
   #summary.sliding{transition:left .42s cubic-bezier(.3,.8,.3,1)}
   html body #summary .tile.off.off{opacity:0!important;pointer-events:none;transition:opacity .42s}
   html body #summary .tile.offl.offl,html body #summary .tile.offr.offr{opacity:.38!important}
@@ -3843,7 +3844,7 @@ document.addEventListener("change", ev => { if (!ev.target.matches("[data-lvfile
 /* ---------- your own tiles ----------
    All tiles stand in one row, in the order you drag them to: the standard ones (by name) and your own, 7 at most. Both can be changed and removed: S.tileOff = the standard ones you took away (picking the same thing with the + brings it back). The arrows move the row one tile.
    S.tiles = ["dmg", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.dmgT = {cr, el, mob}: the switches and the monster on the Damage per hit tile · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
-const TILE_MAX = 8, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)");   // smaller screens have no row to move: every tile is simply shown, the + comes last
+const TILE_MAX = 8, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)"), DECK5 = matchMedia("(min-width:1680px)"), deckN = () => DECK5.matches ? 5 : 4;   // smaller screens have no row to move: every tile is simply shown, the + comes last
 const tileOff = () => Array.isArray(S.tileOff) ? S.tileOff.filter(k => TILE_STD.includes(k)) : [];
 /* until 22 Dec the first standard tile was Hit rate: a row nobody touched gets Damage per hit in its place, in a row you arranged it stays, as one of your own */
 function tilesOld(){
@@ -3880,9 +3881,9 @@ const tilesOn = () => { const out = tileOut(), t = myTiles().filter(x => x !== o
 const tileTaken = (x, but) => tilesOn().some(y => tileId(y) !== but && tileSig(y) === tileSig(x));
 const tileDup = (x, but) => { if (!tileTaken(x, but)) return false; toast("You already have a tile that shows this"); return true; };
 const tileCount = () => tilesOn().length;
-const tileOpen = () => tileCount() < TILE_MAX ? Math.max(1, 4 - tileCount()) : 0;   // the open + places at the end of the row: one, or as many as it takes to fill it
+const tileOpen = () => tileCount() < TILE_MAX ? Math.max(1, deckN() - tileCount()) : 0;   // the open + places at the end of the row: one, or as many as it takes to fill it
 const tileById = id => myTiles().find(x => x.id === id) || null;
-const deckEnds = () => { const add = tileOpen(), l = add === 1 ? 1 : 0; return [-l, Math.max(-l, tileCount() + add - 4)]; };   // the row ends with the open +, on screen from the start
+const deckEnds = () => { const add = tileOpen(), l = add === 1 ? 1 : 0; return [-l, Math.max(-l, tileCount() + add - deckN())]; };   // the row ends with the open +, on screen from the start
 /* the choices behind the + : key, icon, name, what it shows, what the tile starts with */
 const TILE_KINDS = [
   ["Where to train", [
@@ -3930,12 +3931,12 @@ function rndDue(){
 }
 setInterval(() => { if (document.hidden || !tilesOn().some(x => x.k === "rnd") || !$("summary").offsetWidth || !rndDue()) return;
   renderTops(); const el = document.querySelector(`#summary .tile[data-tid="${S.rnd.id}"]`); if (el){ el.classList.add("tnew"); setTimeout(() => el.classList.remove("tnew"), 500); } }, 1000);
-/* move the row to the right spot and mark what is outside the four places */
+/* move the row to the right spot and mark what is outside the four places (five on a wide screen) */
 function deckApply(){
   const sm = $("summary"), v = $("tview"); if (!sm || !v) return;
   const on = DECK_MQ.matches, [lo, hi] = deckEnds(), at = S.tileAt = Math.max(lo, Math.min(hi, Math.round(S.tileAt) || 0)), i0 = at - lo;
   sm.style.setProperty("--ti", on ? i0 : 0);
-  [...sm.children].filter(c => c.classList.contains("tile")).forEach((c, i) => { const d = !on ? 0 : i < i0 ? i - i0 : i > i0 + 3 ? i - i0 - 3 : 0;
+  [...sm.children].filter(c => c.classList.contains("tile")).forEach((c, i) => { const d = !on ? 0 : i < i0 ? i - i0 : i >= i0 + deckN() ? i - i0 - deckN() + 1 : 0;
     c.classList.toggle("off", !!d); c.classList.toggle("offl", d === -1); c.classList.toggle("offr", d === 1); c.inert = !!d; });
   v.querySelector(".tarr.l").disabled = at <= lo; v.querySelector(".tarr.r").disabled = at >= hi;
 }
@@ -4024,7 +4025,7 @@ function dragPlace(){ const d = DRAG, b = dragBox(d.el); d.el.style.translate = 
 function dragTick(now){
   const d = DRAG; if (!d) return; const sm = $("summary"), wide = DECK_MQ.matches;
   if (wide){   // over an arrow: the row moves on, one tile at a time
-    const v = $("tview").getBoundingClientRect(), pk = parseFloat($("tview").style.getPropertyValue("--pk")) || 46, in1 = d.y > v.top - 40 && d.y < v.bottom + 40, e = !in1 ? 0 : d.x < v.left + pk ? -1 : d.x > v.right - pk ? 1 : 0, lim = Math.max(0, tilesOn().length - 4);
+    const v = $("tview").getBoundingClientRect(), pk = parseFloat($("tview").style.getPropertyValue("--pk")) || 46, in1 = d.y > v.top - 40 && d.y < v.bottom + 40, e = !in1 ? 0 : d.x < v.left + pk ? -1 : d.x > v.right - pk ? 1 : 0, lim = Math.max(0, tilesOn().length - deckN());
     if (e !== d.edge){ d.edge = e; d.edgeT = now + 350; } else if (e && now > d.edgeT){ d.edgeT = now + 750; const to = S.tileAt + e; if (to >= 0 && to <= lim){ deckGo(e); d.wait = now + 440; } }
   } else { const m = 90, up = d.y < d.y0 - 12, dn = d.y > d.y0 + 12, e = up && d.y < m + 60 ? -1 : dn && d.y > innerHeight - m ? 1 : 0; if (e) scrollBy({top:e * 9, behavior:"instant"}); }   // phones: near the top or bottom the page scrolls along
   if (!(d.wait > now)){
@@ -4058,6 +4059,7 @@ function dragDrop(){
   sm.addEventListener("dragstart", ev => { if (ev.target.closest(".tile")) ev.preventDefault(); });
   sm.addEventListener("contextmenu", ev => { if (DRAG || (dragPress && dragPress.touch)) ev.preventDefault(); }); }
 DECK_MQ.addEventListener("change", () => { deckFit(); deckApply(); });
+DECK5.addEventListener("change", () => renderAll());
 addEventListener("resize", deckFit);
 try { new ResizeObserver(deckFit).observe($("pageCalc")); } catch(x){}
 { const q = document.querySelector(".qbar"), ro = new ResizeObserver(() => q.parentElement.style.setProperty("--qw", (innerWidth > 760 ? q.offsetWidth : 0) + "px")); ro.observe(q); ro.observe(q.parentElement); }   // room in the search box for the buttons on top of it
@@ -4287,7 +4289,7 @@ function renderSummary(){
       : !sk.el || m ? ""   // no element, or a monster where it always counts: nothing to switch
       : `<div class="seg kmode kmcr">${sw(`data-delem="${o.x ? 0 : 1}"`, o.x, false, `<b>+ Elemental: ${o.x ? "on" : "off"}</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. Switch this on to see your damage on monsters that are weak to it: <b>${elPc(S.weakMul)}</b>.`, `+ Elemental <span class="exi" aria-hidden="true">${EXI[sk.el]}</span>`)}</div>`;
     const elName = charger ? o.x : sk.el, ko = d && koInfo(m, o), kn = ko && Number.isFinite(d.ko) ? fmt(ko.n) : "∞";
-    const info = !m ? [`<b>${esc(sk.name)}</b> Lv ${RR.at.lv}`, RR.at.hits > 1 ? `${RR.at.hits} hits per attack` : "", k ? `on monsters weak to ${k}` : "", "before defense"] : m.hit > 0.005 ? [`<b>${Math.round(m.hit * 100)}%</b> hit`, `<b>${kn}</b> ${kn === "1" ? "hit" : "hits"} to kill`, on1 !== 1 && elName ? `${elName} <b>${on1 ? elPc(on1) : "immune"}</b>` : ""] : ["You can't hit it yet"];
+    const info = !m ? [`<b class="dskn">${esc(sk.name)}</b> Lv ${RR.at.lv}`, RR.at.hits > 1 ? `${RR.at.hits} hits per attack` : "", k ? `on monsters weak to ${k}` : "", "before defense"] : m.hit > 0.005 ? [`<b>${Math.round(m.hit * 100)}%</b> hit`, `<b>${kn}</b> ${kn === "1" ? "hit" : "hits"} to kill`, on1 !== 1 && elName ? `${elName} <b>${on1 ? elPc(on1) : "immune"}</b>` : ""] : ["You can't hit it yet"];
     const D = c ? dmgCr : dmgOf, num = (q, l) => { const v = fmt(row ? row[q] : k ? clampDmg(D[q] * S.weakMul) : D[q]); return `<div class="dx ${q}" style="--n:${v.length}"><small>${l}</small><b class="dval">${v}</b></div>`; };
     const key = t.id === "dmg" ? "dmg" : "x" + t.id, op = S.topList === key; DMX = {rr:RR, skk, m, d, k, o, sk, crC, crD, all, koOf:e => koInfo(e, o), dOf};
     return tile(`t-hit t-own ${op ? "open" : ""}`, `${at} data-el="none" style="--elc:#e11d2e"`, "💥", "Damage per hit", "", "", "", `<div class="dctl dmgx"><div class="dcard"><div class="dtop"><span class="dmpic${m ? "" : " sk"}">${m ? mobPic(m) : ""}<button type="button" class="dmsk" data-dmsk="1" aria-haspopup="listbox" title="${esc(sk.name)}: pick another attack" aria-label="${esc(sk.name)}: pick another attack">${skIcon(skk)}<i aria-hidden="true">▾</i></button></span><div class="dhero">${num("avg", "Average hit")}<p>${info.filter(Boolean).map((x, i, A) => `<span>${x}${i < A.length - 1 ? " ·" : ""}</span>`).join(" ")}</p></div></div>
