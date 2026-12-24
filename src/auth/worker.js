@@ -291,6 +291,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS crpace (m INTEGER PRIMARY KEY, n INTEGER)"),
     env.DB.prepare("DELETE FROM crpace WHERE m < ?").bind(Math.floor(Date.now() / 60e3) - 60),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
+    ...["garden", "ellinia", "perion", "kerning", "sleepy", "hollow", "sea", "clock", "bat", "zakum"].map(k => env.DB.prepare("INSERT OR IGNORE INTO offswitches (k, t) VALUES (?, ?)").bind("border-" + k, Date.now())),   // ONCE (Niels, 24 Dec): taken out again in the next deploy
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS borderasks (k TEXT PRIMARY KEY, t INTEGER)"),
@@ -444,6 +445,11 @@ async function admin(req, url, env, me, out){
     if (a === "border"){   // redraw this border, please
       if (!/^[a-z]{2,20}$/.test(b.border)) return out({ok: false, error: "no such border"}, 400);
       await db.prepare("INSERT OR REPLACE INTO borderasks (k, t) VALUES (?, ?)").bind(b.border, now).run(); await log(a, b.border, "new version asked"); return out({ok: true});
+    }
+    if (a === "borderoff"){   // take a border off the site for everyone, or put it back: kept with the switches, so /online tells the page
+      if (!/^[a-z]{2,20}$/.test(b.border) || typeof b.on !== "boolean") return out({ok: false, error: "no such border"}, 400);
+      const k = "border-" + b.border; await (b.on ? db.prepare("DELETE FROM offswitches WHERE k = ?").bind(k) : db.prepare("INSERT OR IGNORE INTO offswitches (k, t) VALUES (?, ?)").bind(k, now)).run();
+      await log(a, b.border, b.on ? "on" : "off"); return out({ok: true});
     }
     if (a === "statrec"){   // start the training now (Action statrec.yml with force), whatever the count
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can start the training"}, 403);

@@ -24,6 +24,11 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   const ask = async (id, border) => (await mf.dispatchFetch("https://a/admin/action", {method: "POST", headers: {...O, Authorization: "Bearer " + tok(id)}, body: JSON.stringify({action: "border", border})})).status;
   assert.deepEqual([await ask("11111", "zombie"), await ask("33333", "<b>"), await ask("33333", "zombie"), await ask("33333", "zombie")], [403, 400, 200, 200]);
   assert.deepEqual((await (await mf.dispatchFetch("https://a/borders")).json()).asks.map(x => x.k), ["zombie"]);
+  // a border off for everyone, and on again: admins only
+  const turn = async (id, border, on) => (await mf.dispatchFetch("https://a/admin/action", {method: "POST", headers: {...O, Authorization: "Bearer " + tok(id)}, body: JSON.stringify({action: "borderoff", border, on})})).status,
+    off = async () => (await (await mf.dispatchFetch("https://a/online", {headers: O})).json()).off;
+  assert.deepEqual([await turn("11111", "bat", false), await turn("33333", "<b>", false), await turn("33333", "bat"), await turn("33333", "bat", false), await turn("33333", "bat", false)], [403, 400, 400, 200, 200]);
+  assert.deepEqual(await off(), ["border-bat"]); await turn("33333", "bat", true); assert.deepEqual(await off(), []);
   assert.equal((await mf.dispatchFetch("https://a/medals", {method: "POST", headers: O, body: "{}"})).status, 401);
   await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {...O, Authorization: "Bearer " + tok("11111")}});
   assert.equal((await db.prepare("SELECT (SELECT COUNT(*) FROM medals WHERE user = '11111') + (SELECT COUNT(*) FROM invited) AS n").first()).n, 0);
