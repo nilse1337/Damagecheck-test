@@ -25,7 +25,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `gear.js`, `sets.js`, `stars.js`, `scrolls.json` | equipment, sets, throwing stars and arrows, scrolls |
 | `crprog.js` | level graph on the Your progress tile: own saves + ClassicRank (`S.crLv`): level now from their public API, every earlier level through `/levels` in `auth/worker.js` (secret `CLASSICRANK_KEY`, put on the Worker by the "Deploy workers" Action). Also `crDaily()`: once a day level, job, fame and picture of every saved character (public API, 20 names a request); test: `test/cr_daily.js` |
 | `quests.js` | Next quests tile: the next level with new quests, from `quests.json`, made by `../scripts/fetch_quests.py` in the drops Action (format at the top of the file; test: `test/quests_test.js`) |
-| `droplist.js` | the Drop list (the titles Monsters / Drops switch the lists), the item window and the map window, and how the monster, item and map windows open next to each other (`WINS`); test: `test/droplist_test.js` |
+| `droplist.js` | the Drop list and map list (the titles Monsters / Maps / Drops switch the lists), the item window and the map window, and how the monster, item and map windows open next to each other (`WINS`); test: `test/droplist_test.js` |
 | `guild.js` | guild tiles (Your guild, You in your guild, Guild mates near you, Guilds you can join) and the guild strip on the character block, from 86Hub through `/guild` in `auth/worker.js`; test: `test/guild_test.js` |
 | `../fonts/` | Nunito, Fredoka and Press Start 2P (latin, OFL), used by `page2.html` and `style2.js`; goes along to the live site |
 | `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers |
@@ -40,7 +40,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `../scripts/fetch_drops.py`, `../.github/workflows/drops.yml` | confirmed monster drops from MeowDB (`/msclassic/api/drops?monsterId=`, kept when voted up) into `drops.json`, once a day here and 4× a day on the live site by a GitHub Action, one request per 10 seconds (NiaDB's rules); the monster panel shows them |
 | `../scripts/fetch_exprates.py`, `../.github/workflows/exprates.yml` | EXP per hour per map from Maple Classic Tracker (secret `MCT_KEY`) into `exprates.json`, once a day; the Top 5 lists show it with the credit link their rules ask for |
 | `../scripts/build_mob_sprites.py`, `../mobs/` | monster animations: idle + death of every monster from maplestory.io (GMS) in one sheet `mobs/sprites.webp` + `mobs/sprites.json` (`mobs/missing.txt` = MSCW-only monsters maplestory.io doesn't have). Run it again after adding monsters; `mobSpr*` in `mapspawns.js` plays them |
-| `../scripts/build_maps.py`, `../maps/` | large map pictures for the map window (`maps/<id>.webp`) and missing spawn spots in `spawns.js`, from maplestory.io's Classic World data (region MCW). Run it again after adding maps |
+| `../scripts/build_maps.py`, `../maps/` | large map pictures for the map window (`maps/<id>.webp`), small ones for the map list (`maps/small/`) and missing spawn spots in `spawns.js`, from maplestory.io's Classic World data (region MCW). Run it again after adding maps |
 | `deploy/` | `deploy_test.sh` (test site) and `deploy_main.sh` (live site) |
 | `train/` | scripts for training the `mscw` Tesseract model (without the training data) |
 | `train/namefont/` | the PC stat window's name font (Arial 12 px, no smoothing) for the name reader in `ocr.js`; test: `test/eval_names.js` |

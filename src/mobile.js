@@ -16,7 +16,7 @@
 
   /* long lists: the first half, the rest follows while scrolling (computers only: phones show every row at once, adding rows blinked) */
   const LISTS = [
-    {box:"tbody", item:":is(tr[data-id],tr[data-item])", first:15, step:15, what:"monsters", table:true, auto:true, half:true, all:true},
+    {box:"tbody", item:":is(tr[data-id],tr[data-item],tr[data-map])", first:15, step:15, what:"monsters", table:true, auto:true, half:true, all:true},
   ];
   const shown = {};
   function page(L){
