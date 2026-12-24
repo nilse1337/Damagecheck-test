@@ -40,9 +40,19 @@ function listTop(L, chips, cols, widths, n = 0){
   setVal("inSearch", L.q);
   $("btnResetFilters").classList.toggle("dirty", !!L.q.trim() || L.cat >= 0 || n > 0);
   $("qChips").innerHTML = chips.map(([n, col], c) => `<button type="button" class="qchip ${L.cat === c ? "on" : ""}" data-dcat="${c}" style="--qc:${col}" aria-pressed="${L.cat === c}"><i></i>${n}</button>`).join("");
+  qFold();
   $("mobTable").style.setProperty("--mcols", widths);
   $("thead").innerHTML = cols.map(([k, l]) => `<th data-dsort="${k}" class="c-${k} ${L.sort === k ? "sorted" : ""}">${l} ${L.sort === k ? `<span class="arr">${L.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("");
 }
+/* the towns above the map list: three, or as many as fit in a bit less than half of the search bar; the picked one always shows */
+function qFold(){
+  const box = $("qChips"); box.querySelector(".qmore")?.remove(); if (S.listTab !== "maps"){ box.classList.remove("open"); return; }
+  let left = $("inSearch").offsetWidth * .45 - 90, n = 0;   // 90: the filter icon and the reset button
+  [...box.children].forEach((b, i) => { left -= 36 + b.textContent.length * 7.2; const x = i > 2 && left < 0 && !b.classList.contains("on"); b.classList.toggle("qx", x); n += x; });
+  if (n) box.insertAdjacentHTML("beforeend", `<button type="button" class="qchip qmore" title="Show all towns" aria-label="Show ${n} more towns">+${n}</button>`);
+}
+for (const [t, on] of [["pointerenter", true], ["pointerleave", false]]) $("qChips").addEventListener(t, ev => { if (ev.pointerType === "mouse" && S.listTab === "maps") $("qChips").classList.toggle("open", on); });
+document.addEventListener("click", ev => { const c = $("qChips"); if (ev.target.closest(".qmore")) c.classList.add("open"); else if (!ev.composedPath().includes(c)) c.classList.remove("open"); });
 const listEmpty = t => { $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">${t}</td></tr>`; $("tbody")._html = ""; LIST_REST = null; };
 function renderDropList(){
   const all = [...dropItems().values()].map(x => ({x, mobs:dropMobs(x), lv:x.it ? x.it.lv : 0, p:priceOf(x.name)})).filter(r => r.mobs.length), q = DLS.q.trim().toLowerCase();
@@ -65,7 +75,7 @@ function renderDropList(){
 const MAP_AREAS = [["Maple Island", "#a3e635", "00000"], ["Lith Harbor", "#38bdf8", "010000"], ["Henesys", "#4ade80", "010001"], ["Ellinia", "#2dd4bf", "010002"], ["Perion", "#fb923c", "010004"], ["Kerning City", "#94a3b8", "010003"], ["Sleepywood", "#c084fc", "010005"], ["Florina Beach", "#facc15", "010007"], ["Forgotten Hollow", "#f472b6", "010006"]];
 const mapArea = id => (MAP_AREAS.find(a => id.startsWith(a[2])) || [""])[0];
 /* the map's own icon in the game (its "map mark"), by the start of its id; the last ones are the party quest and job test maps */
-const MAP_MARKS = {"000000":"MushroomVillage", "000001":"Amherst", "010000":"Rith", "010001":"Henesys", "010002":"Ellinia", "010003":"KerningCity", "010004":"Perion", "010005":"Dungeon", "010006":"ForgottenHollow", "010007":"Rith",
+const MAP_MARKS = {"000000":"MushroomVillage", "000001":"Amherst", "010000":"Rith", "010001":"Henesys", "010002":"Ellinia", "010003":"KerningCity", "010004":"Perion", "010005":"Dungeon", "010006":"ForgottenHollow", "010007":"Rith", "000000060":"SouthPerry", "000000061":"SouthPerry",
   "080000":"Dungeon", "080000000":"KerningCity", "080001000":"Henesys", "080001100":"Ellinia", "080001200":"KerningCity", "080001300":"Perion"};
 const mapMark = id => { const m = id && (MAP_MARKS[id] || MAP_MARKS[id.slice(0, 6)]); return m ? `<img class="mmark" src="maps/mark/${m}.png" alt="">` : "📍"; };
 /* the filter panel (MLS.f): does this monster fit; a map stays when at least half of its spawns do */
@@ -73,22 +83,28 @@ const mapMobFits = (e, f) => (!f.lo || e.level >= f.lo) && (!f.hi || e.level <= 
   && (!f.el || (f.el === "mine" ? e.myWeak : f.el === "holy" ? !!(e.el && e.el.holy === 1) : e[f.el] === 1));
 const mapFits = (r, f) => r.mobs.reduce((t, q) => t + (mapMobFits(q.e, f) ? q.n : 0), 0) * 2 >= r.n && r.n >= (f.sp || 0) && (!f.boss || (f.boss === "yes") === r.mobs.some(q => q.e.isBoss)) && (!f.xp || !!(r.xr && r.xr.near));
 const mapMobs = id => Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.find(q => q[0] === id) || [0, 0])[1], e:BYID.get("m" + mob)})).filter(q => q.n && q.e && (S.showSpecial || !isSpecialMob(q.e))).sort((a, b) => b.n - a.n);
+/* every map with a name: the ones with monsters, and the towns, shops and other maps that only have NPCs (NPC_MAPS in spawns.js) */
+const mapName = id => MAP_NAMES[id] || NPC_MAPS[id];
 function renderMapList(){
-  const all = Object.entries(MAP_NAMES).map(([id, [map, street]]) => { const mobs = mapMobs(id), n = mobs.reduce((t, q) => t + q.n, 0), L = mobs.map(q => q.e.level);
-    return {id, map, street, area:mapArea(id), mobs, n, lv:mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }).filter(r => r.n), q = MLS.q.trim().toLowerCase();
+  const every = Object.entries({...NPC_MAPS, ...MAP_NAMES}).map(([id, [map, street]]) => { const mobs = mapMobs(id), n = mobs.reduce((t, q) => t + q.n, 0), L = mobs.map(q => q.e.level);
+    return {id, map, street, area:mapArea(id), mobs, n, lv:n && mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, npcs:(MAP_NPCS[id] || []).map(q => q[1]), lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }), all = every.filter(r => r.n), q = MLS.q.trim().toLowerCase(), hit = t => t.toLowerCase().includes(q);
   const slim = matchMedia("(max-width:759px)").matches, cat = MAP_AREAS[MLS.cat], f = MLS.f;
   document.querySelectorAll("#fPanel [data-mf]").forEach(x => { if (x.type === "checkbox") x.checked = !!f[x.dataset.mf]; else if (x !== document.activeElement) x.value = f[x.dataset.mf] || ""; });
   document.querySelectorAll("#fPanel [data-mlv]").forEach(x => x.classList.toggle("on", mapLv(x).join() === [f.lo || "", f.hi || ""].join()));
   { const o = document.querySelector('#fPanel [data-mf="el"] [value="mine"]'); o.hidden = o.disabled = !RR.sk.el; if (!RR.sk.el && f.el === "mine") f.el = ""; }
-  listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 56px" : "minmax(220px,1.2fr) 120px minmax(180px,1fr) 90px 130px", (f.lo || f.hi ? 1 : 0) + ["hit", "ko", "el", "sp", "boss", "xp"].filter(k => f[k]).length);
-  const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => MLS.sort === "exp" && !(r.xr && r.xr.near);   // EXP tracked at another level: behind the rest
-  const rows = all.filter(r => (!cat || r.area === cat[0]) && mapFits(r, f) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name)].some(t => t.toLowerCase().includes(q)))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
-  $("countNote").innerHTML = `${rows.length} of ${all.length} maps`;
+  const nf = (f.lo || f.hi ? 1 : 0) + ["hit", "ko", "el", "sp", "boss", "xp"].filter(k => f[k]).length;
+  listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 56px" : "minmax(180px,1.2fr) 120px minmax(130px,1fr) 90px 130px", nf);
+  const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // no monsters, or EXP tracked at another level: behind the rest
+  // a map without monsters only shows up when you search for it or its NPCs
+  const rows = (q ? every : all).filter(r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !nf) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
+  $("countNote").innerHTML = `${rows.length} of ${q ? every.length : all.length} maps`;
   if (!rows.length) return listEmpty("No maps match this search and these filters.");
+  const more = L => `${esc(L[0])}${L.length > 1 ? ` <span class="dim">+${L.length - 1} more</span>` : ""}`;
+  const npc = r => { const L = q ? r.npcs.filter(hit) : []; return L.length ? `<span class="npcf">🧑 ${more(L)}</span>` : ""; };
   listDraw(rows, r => `<tr data-map="${r.id}" tabindex="0">
-      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}</small></div></div></td>
-      <td class="num c-lv"><span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}</span></td>
-      ${slim ? "" : `<td class="c-mobs">${esc(r.mobs[0].e.name)}${r.mobs.length > 1 ? ` <span class="dim">+${r.mobs.length - 1} more</span>` : ""}</td><td class="num c-n">${r.n}</td>`}
+      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}</small>${npc(r)}</div></div></td>
+      <td class="num c-lv">${!r.n ? '<span class="dim">—</span>' : `<span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}</span>`}</td>
+      ${slim ? "" : `<td class="c-mobs">${r.n ? more(r.mobs.map(m => m.e.name)) : `<span class="dim">${NPC_MAPS[r.id] ? "No monsters" : "—"}</span>`}</td><td class="num c-n">${r.n || '<span class="dim">—</span>'}</td>`}
       <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`, LIST_FIRST, "maps");
 }
 /* a level button in the panel: "20-29", or "me" = within 10 levels of yours */
@@ -127,13 +143,14 @@ function itemHtml(id){
 /* ---- the map window: the map in large with every monster on it ---- */
 const MAP_DOTS = ["#f43f5e", "#38bdf8", "#facc15", "#4ade80", "#c084fc", "#fb923c", "#f1f5f9", "#2dd4bf"];
 function mapHtml(id){
-  const [map, street] = MAP_NAMES[id], d = MOB_SPAWNS[id], m = {map, street, id}, on = S.showSpawns !== false;
+  const [map, street] = mapName(id), npcs = MAP_NPCS[id] || [], mq = listState() === MLS && MLS.q.trim().toLowerCase(), d = MOB_SPAWNS[id], m = {map, street, id}, on = S.showSpawns !== false;
   const mobs = mapMobs(id);
   mobs.forEach((q, i) => { q.c = d && d.mobs[q.mob] ? MAP_DOTS[i % MAP_DOTS.length] : ""; });
   const dots = mobs.filter(q => q.c), xr = mapExpRate(m), mr = mapMesoRate(m), tot = mobs.reduce((t, q) => t + q.n, 0);
   return winHead(mapMark(id), `https://meowdb.com/msclassic/maps/${id}`, map, `<span class="note">${esc(street)}</span>`)
-    + `<div class="smapwrap"><div class="smap${on ? "" : " off"}"${d ? ` style="--ar:${d.w / d.h}"` : ""}><img src="maps/${id}.webp" alt="Map of ${esc(map)}" referrerpolicy="no-referrer" onerror="if(this.parentNode.classList.contains('mini'))this.closest('.smapwrap').remove();else{this.parentNode.classList.add('mini');this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}">${dots.map(q => d.mobs[q.mob].map(([x, y]) => `<i style="left:${x}%;top:${y}%;--sc:${q.c}"></i>`).join("")).join("")}</div>${dots.length ? `<button type="button" class="spawntog${on ? " on" : ""}" data-spawntog><span class="sw"></span>Show spawns</button>` : ""}</div>`
-    + `<h3 class="ptitle">👾 Monsters here <small>${tot} spawn${tot === 1 ? "" : "s"}</small></h3><div class="dlmobs">${mobs.map(q => mobRow(q.e, `👾 ${q.n}`, q.c)).join("")}</div>${dots.some(q => d.mobs[q.mob].length < q.n) ? `<div class="note" style="margin:-6px 0 14px">Some spawn spots on this map are not known yet.</div>` : ""}`
+    + `<div class="smapwrap"><div class="smap${on ? "" : " off"}"${d ? ` style="--ar:${d.w / d.h}"` : ""}><img src="maps/${id}.webp" alt="Map of ${esc(map)}" referrerpolicy="no-referrer" onerror="if(this.parentNode.classList.contains('mini'))this.closest('.smapwrap').remove();else{this.parentNode.classList.add('mini');this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}">${dots.map(q => d.mobs[q.mob].map(([x, y]) => `<i style="left:${x}%;top:${y}%;--sc:${q.c}"></i>`).join("")).join("")}${npcs.map(([n, name, x, y, w]) => `<img class="npc${mq && name.toLowerCase().includes(mq) ? " hit" : ""}" src="maps/npc/${n}.webp" style="left:${x}%;top:${y}%;width:${w}%" alt="" title="${esc(name)}">`).join("")}</div>${dots.length ? `<button type="button" class="spawntog${on ? " on" : ""}" data-spawntog><span class="sw"></span>Show spawns</button>` : ""}</div>`
+    + (mobs.length ? `<h3 class="ptitle">👾 Monsters here <small>${tot} spawn${tot === 1 ? "" : "s"}</small></h3><div class="dlmobs">${mobs.map(q => mobRow(q.e, `👾 ${q.n}`, q.c)).join("")}</div>${dots.some(q => d.mobs[q.mob].length < q.n) ? `<div class="note" style="margin:-6px 0 14px">Some spawn spots on this map are not known yet.</div>` : ""}` : "")
+    + (npcs.length ? `<h3 class="ptitle">🧑 NPCs here</h3><div class="npcs">${npcs.map(([n, name]) => `<span><img src="maps/npc/${n}.webp" alt="">${esc(name)}</span>`).join("")}</div>` : "")
     + (xr || mr ? `<div class="maprates">${xr ? `<div>${expRateTip(m, xr)}</div>` : ""}${mr ? `<div>${mesoRateTip(m, mr)}</div>` : ""}</div>` : "");
 }
 
@@ -224,7 +241,7 @@ document.addEventListener("click", ev => {   // capture: before the row or tile 
   b = q("#pageCalc a[href*='/msclassic/item-db/'],#pageCalc a[href*='/msclassic/maps/']");
   if (!b || b.matches(".mlink,.meowlink,.unlink") || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
   const id = b.href.split("/").pop(), k = b.href.includes("/maps/") ? "map" : "item";
-  if (k === "map" ? !MAP_NAMES[id] : !dropItems().has(+id)) return;
+  if (k === "map" ? !mapName(id) : !dropItems().has(+id)) return;
   ev.preventDefault(); ev.stopPropagation(); winOpen(k, id, b);
 }, true);
 document.addEventListener("keydown", ev => { const r = ev.key === "Enter" && ev.target.closest("#tbody tr:is([data-item],[data-map])"); if (r) r.click(); });
