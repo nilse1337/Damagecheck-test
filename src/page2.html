@@ -2657,14 +2657,21 @@ body.mdrawer .dbgstyle{display:none!important}
   .iact .iclose{visibility:hidden}
   body.mdrawer .mdclose{display:grid!important;place-items:center;position:fixed!important;top:27px;right:25px;margin:0!important;z-index:10001;background-color:var(--panel2)!important}}
 /* ---- Drop list, item window, map window (droplist.js) ---- */
-/* the titles Monsters (left), Maps (middle) and Drops (right, mirrored) are the switch; the ones not shown are grey and faded */
-.sechead.listsw{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);text-align:left}.lsl{display:flex;align-items:baseline;gap:8px;min-width:0}.listsw .sh-sub{flex:1;width:auto!important;min-width:0}
-.listsw button{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 0;margin:-6px 0;white-space:nowrap;transition:opacity .2s,filter .2s}.listsw button:last-child{justify-self:end}
+/* the titles Monsters, Maps and Drops, next to each other, are the switch: the ones not shown are grey and faded, the one shown folds out its description */
+.sechead.listsw{flex-wrap:nowrap;justify-content:flex-start;gap:0;text-align:left}
+.listsw button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;padding:6px 0;margin:-6px 22px -6px 0;white-space:nowrap;transition:opacity .2s,filter .2s}
 .listsw button:not(.on){filter:grayscale(1);opacity:.45}.listsw button:not(.on):hover{opacity:.8}.listsw button:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
-body:not(.st5) .sechead.listsw button:last-child b{flex-direction:row-reverse}
-@media (max-width:1100px){.listsw .sh-sub{display:none!important}}
-@media (max-width:600px){.sechead.listsw{grid-template-columns:auto auto auto;justify-content:space-between}body .sechead.listsw b{font-size:18px}body.st9 .sechead.listsw b::after{content:none}body.st5 .sechead.listsw b::after{width:80px}}
-.list.drops .fwrap{display:none}#tbody tr:is([data-item],[data-map]){cursor:pointer}
+.sechead.listsw .sh-sub{display:block!important;width:auto!important;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .35s ease,margin .35s ease,opacity .25s}
+.sechead.listsw .on+.sh-sub{max-width:420px;margin:0 28px 0 -12px;opacity:1;overflow:visible;clip-path:inset(-14px)}
+/* phones: the description folds out under the titles */
+@media (max-width:860px){.sechead.listsw{flex-wrap:wrap}.sechead.listsw .sh-sub{order:1;flex:0 0 100%;max-width:none;max-height:0;white-space:normal;transition:max-height .35s ease,opacity .25s}.sechead.listsw .on+.sh-sub{max-width:none;max-height:40px;margin:4px 0 0}}
+@media (max-width:600px){.listsw button{margin-right:14px}.listsw button:last-of-type{margin-right:0}body .sechead.listsw b{font-size:18px}body.st9 .sechead.listsw b::after{content:none}body.st5 .sechead.listsw b::after{width:80px}body.st10 .sechead.listsw b{font-size:16px}}
+.list.drops .fwrap,.list.maps .fpanel>:not(.fmap),.list:not(.maps) .fmap{display:none}.fwide{grid-column:1/-1}
+.mlvr{display:flex;gap:12px;font-size:13px;font-weight:600}.mlvr label{display:flex;align-items:center;gap:8px}.mlvr input{width:84px}
+.fpanel.fpanel{background-color:var(--bg)!important}@media (max-width:760px){.qbar .fpanel{top:120px;right:8px;max-height:calc(100vh - 190px)}}   /* phones: the panel opened below the screen */
+/* nine towns: under the search box as soon as they don't fit in it */
+@media (min-width:761px) and (max-width:1500px){.list.maps .msearch::before,.list.maps .msearch .sclear{top:21px}.list.maps .msearch #inSearch{padding-right:46px}.list.maps .msearch .sclear{right:7px}.list.maps .qbar{position:static;transform:none;border:0;padding:0;margin-top:8px;flex-wrap:wrap}.list.maps .qchips{flex-wrap:wrap}}
+#tbody tr:is([data-item],[data-map]){cursor:pointer}
 .dlpic{flex:none;display:grid;place-items:center;width:40px;height:36px}.dlpic img{max-width:34px;max-height:34px;object-fit:contain;image-rendering:pixelated}
 .idrop small{flex:none;font-size:10.5px;font-weight:700;color:var(--muted)}
 .dlmap{width:58px;border-radius:6px;overflow:hidden;background:linear-gradient(#27405f,#111a2b)}.dlmap img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;image-rendering:auto}@media (max-width:759px){.dlmap{width:42px}}
@@ -3099,7 +3106,7 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
   </div>
 
   <!-- 3. MONSTERS + INSPECTOR -->
-  <div class="sechead listsw" data-c="mobs" role="tablist" aria-label="Which list"><span class="lsl"><button type="button" role="tab" data-listtab="mobs"><b>Monsters</b></button><span class="sh-sub"></span></span><button type="button" role="tab" data-listtab="maps"><b>Maps</b></button><button type="button" role="tab" data-listtab="drops"><b>Drops</b></button></div>
+  <div class="sechead listsw" data-c="mobs" role="tablist" aria-label="Which list"><button type="button" role="tab" data-listtab="mobs"><b>Monsters</b></button><span class="sh-sub">every monster, pick one to see its details</span><button type="button" role="tab" data-listtab="maps"><b>Maps</b></button><span class="sh-sub">every map with monsters, pick one to see it in large</span><button type="button" role="tab" data-listtab="drops"><b>Drops</b></button><span class="sh-sub">everything monsters drop, pick an item to see its details</span></div>
   <section class="layout" id="layoutMain">
     <div class="panel list">
       <div class="toolbar mtool">
@@ -3120,6 +3127,17 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
             </div>
             <div class="fsec"><h4>Hide monsters</h4><div class="exwrap"><button class="btn small exbtn" id="btnExclude" type="button" hidden>🚫 Turn Off<span id="exCount"></span></button><div class="expop open" id="exPop"></div></div></div>
             <div class="fsec fcols"><h4>Columns in the list</h4><div class="colchips" id="colChips"></div></div>
+            <div class="fsec fmap fwide"><h4>Monster level</h4><div class="colchips"><button type="button" class="colchip" data-mlv="me">Near my level</button><button type="button" class="colchip" data-mlv="1-9">1–9</button><button type="button" class="colchip" data-mlv="10-19">10–19</button><button type="button" class="colchip" data-mlv="20-29">20–29</button><button type="button" class="colchip" data-mlv="30-39">30–39</button><button type="button" class="colchip" data-mlv="40-49">40–49</button><button type="button" class="colchip" data-mlv="50-">50+</button></div>
+              <div class="mlvr"><label>From <input type="number" class="txt" data-mf="lo" min="1" max="200" inputmode="numeric" placeholder="1"></label><label>to <input type="number" class="txt" data-mf="hi" min="1" max="200" inputmode="numeric" placeholder="any"></label></div></div>
+            <div class="fsec fmap"><h4>For your character</h4>
+              <label class="ftoggle"><input type="checkbox" data-mf="hit"> Monsters I always hit (100%)</label>
+              <label class="flab">Hits to kill</label><select data-mf="ko"><option value="">Any</option><option value="1">1 hit</option><option value="2">2 hits or fewer</option><option value="3">3 hits or fewer</option></select>
+              <label class="flab">Weakness</label><select data-mf="el"><option value="">Any</option><option value="mine">✔ Weak to my skill</option><option value="fire">🔥 Weak to fire</option><option value="ice">❄ Weak to ice</option><option value="holy">✨ Weak to holy</option></select></div>
+            <div class="fsec fmap"><h4>The map</h4>
+              <label class="ftoggle"><input type="checkbox" data-mf="xp"> EXP/hr known around my level</label>
+              <label class="flab">Spawns</label><select data-mf="sp"><option value="">Any</option><option value="20">20 or more</option><option value="30">30 or more</option><option value="40">40 or more</option></select>
+              <label class="flab">Boss</label><select data-mf="boss"><option value="">With or without</option><option value="yes">Only maps with a boss</option><option value="no">No boss</option></select></div>
+            <div class="note fmap fwide">A map stays in the list when at least half of its spawns fit the level and character filters.</div>
           </div>
         </div>
         <div class="qchips" id="qChips"></div><button class="qreset resetf" id="btnResetFilters" type="button" title="Clear search and filters" aria-label="Reset filters">↺</button></div></div>
@@ -4409,7 +4427,7 @@ function renderSummary(){
 /* ---------- render: list ---------- */
 function renderList(){
   const L = listState(), tab = L ? S.listTab : "mobs", sw = document.querySelector(".listsw");
-  document.querySelector("#layoutMain > .list").classList.toggle("drops", !!L); sw.querySelector(".sh-sub").textContent = {mobs:"every monster, pick one to see its details", maps:"every map with monsters, pick one to see it in large", drops:"everything monsters drop, pick an item to see its details"}[tab]; sw.querySelectorAll("button").forEach(b => { const on = b.dataset.listtab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  document.querySelector("#layoutMain > .list").classList.toggle("drops", tab === "drops"); document.querySelector("#layoutMain > .list").classList.toggle("maps", tab === "maps"); sw.querySelectorAll("button").forEach(b => { const on = b.dataset.listtab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
   $("inSearch").placeholder = {mobs:"Search monster…", maps:"Search map or monster…", drops:"Search drop…"}[tab]; document.querySelector(".msearch").classList.toggle("has", !!(L ? L.q : S.search));
   if (L) return L === DLS ? renderDropList() : renderMapList();
   { const on = mobCols().map(c => c[0]); $("colChips").innerHTML = MCOLS.map(([k, l]) => `<button type="button" class="colchip ${on.includes(k) ? 'on' : ''}" data-mcol="${k}">${on.includes(k) ? '✓' : '+'} ${l}</button>`).join("");
@@ -5174,7 +5192,7 @@ document.addEventListener("click", ev => { if ($("fPanel").classList.contains("o
 document.addEventListener("click", ev => { const c = ev.target.closest("[data-mcol]"); if (!c) return; const k = c.dataset.mcol; let on = Array.isArray(S.mobCols) ? [...S.mobCols] : [...MCOL_DEF]; on = on.includes(k) ? on.filter(x => x !== k) : [...on, k]; S.mobCols = on; renderAll(); });
 
 $("fSpecial").onchange = e => { S.showSpecial = e.target.checked; renderAll(); };
-$("btnResetFilters").onclick = () => { const L = listState(); if (L){ L.q = ""; L.cat = -1; renderList(); return; } Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all", exclude:[], showSpecial:false}); $("inSearch").value = ""; renderAll(); };
+$("btnResetFilters").onclick = () => { const L = listState(); if (L){ L.q = ""; L.cat = -1; if (L.f) L.f = {}; renderList(); return; } Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all", exclude:[], showSpecial:false}); $("inSearch").value = ""; renderAll(); };
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-sfpop]"); if (b) $(b.dataset.sfpop).classList.add("open"); });
 $("kofiTab").onclick = () => { const f = $("kofiFrame"); if (!f.firstChild) f.innerHTML = '<iframe src="https://ko-fi.com/damagecheck/?hidefeed=true&widget=true&embed=true&preview=true" title="Ko-fi" style="border:none;width:100%;display:block;background:#f9f9f9" height="640"></iframe>'; $("kofiModal").classList.add("open"); };
 /* contact form: messages go by e-mail through a form service (the address itself is only stored there, never in this page).

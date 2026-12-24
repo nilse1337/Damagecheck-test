@@ -32,12 +32,13 @@ const itemLv = id => { const x = dropItems().get(+id); return x && x.it && x.it.
 const itemKind = x => x.it ? SUBTYPES[x.it.sub] : DROP_CATS[x.cat];
 
 /* ---- the list: same table as the monsters ---- */
-const DLS = {q:"", cat:-1, sort:"lv", dir:1}, MLS = {q:"", cat:-1, sort:"lv", dir:1};
+const DLS = {q:"", cat:-1, sort:"lv", dir:1}, MLS = {q:"", cat:-1, sort:"lv", dir:1, f:{}};
 const listState = () => S.listTab === "drops" ? DLS : S.listTab === "maps" ? MLS : null;   // null: the monster list, which keeps its search and filters in S
-/* search box, quick filters and column titles; L = the list's state, chips = [name, colour], cols = [key, title] */
-function listTop(L, chips, cols, widths){
+/* search box, quick filters and column titles; L = the list's state, chips = [name, colour], cols = [key, title], n = filters on in the panel */
+function listTop(L, chips, cols, widths, n = 0){
+  $("fCount").textContent = n || ""; $("btnFilters").classList.toggle("on", n > 0);
   setVal("inSearch", L.q);
-  $("btnResetFilters").classList.toggle("dirty", !!L.q.trim() || L.cat >= 0);
+  $("btnResetFilters").classList.toggle("dirty", !!L.q.trim() || L.cat >= 0 || n > 0);
   $("qChips").innerHTML = chips.map(([n, col], c) => `<button type="button" class="qchip ${L.cat === c ? "on" : ""}" data-dcat="${c}" style="--qc:${col}" aria-pressed="${L.cat === c}"><i></i>${n}</button>`).join("");
   $("mobTable").style.setProperty("--mcols", widths);
   $("thead").innerHTML = cols.map(([k, l]) => `<th data-dsort="${k}" class="c-${k} ${L.sort === k ? "sorted" : ""}">${l} ${L.sort === k ? `<span class="arr">${L.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("");
@@ -60,23 +61,36 @@ function renderDropList(){
 }
 
 /* the maps: every map with monsters, their levels, and the EXP per hour players get there */
-const MAP_CATS = [["Near my level", "#60a5fa"], ["Victoria Road", "#34d399"], ["Hidden Street", "#c084fc"], ["Dungeon", "#f97316"], ["Warning Street", "#f43f5e"], ["Deep Passage", "#facc15"]];
+/* the town a map belongs to = the start of its id */
+const MAP_AREAS = [["Maple Island", "#a3e635", "00000"], ["Lith Harbor", "#38bdf8", "010000"], ["Henesys", "#4ade80", "010001"], ["Ellinia", "#2dd4bf", "010002"], ["Perion", "#fb923c", "010004"], ["Kerning City", "#94a3b8", "010003"], ["Sleepywood", "#c084fc", "010005"], ["Florina Beach", "#facc15", "010007"], ["Forgotten Hollow", "#f472b6", "010006"]];
+const mapArea = id => (MAP_AREAS.find(a => id.startsWith(a[2])) || [""])[0];
+/* the filter panel (MLS.f): does this monster fit; a map stays when at least half of its spawns do */
+const mapMobFits = (e, f) => (!f.lo || e.level >= f.lo) && (!f.hi || e.level <= f.hi) && (!f.hit || e.raw >= 1) && (!f.ko || (e.hit > 0 && e.dmg.ko <= f.ko))
+  && (!f.el || (f.el === "mine" ? e.myWeak : f.el === "holy" ? !!(e.el && e.el.holy === 1) : e[f.el] === 1));
+const mapFits = (r, f) => r.mobs.reduce((t, q) => t + (mapMobFits(q.e, f) ? q.n : 0), 0) * 2 >= r.n && r.n >= (f.sp || 0) && (!f.boss || (f.boss === "yes") === r.mobs.some(q => q.e.isBoss)) && (!f.xp || !!(r.xr && r.xr.near));
 const mapMobs = id => Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.find(q => q[0] === id) || [0, 0])[1], e:BYID.get("m" + mob)})).filter(q => q.n && q.e && (S.showSpecial || !isSpecialMob(q.e))).sort((a, b) => b.n - a.n);
 function renderMapList(){
   const all = Object.entries(MAP_NAMES).map(([id, [map, street]]) => { const mobs = mapMobs(id), n = mobs.reduce((t, q) => t + q.n, 0), L = mobs.map(q => q.e.level);
-    return {id, map, street, mobs, n, lv:mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }).filter(r => r.n), q = MLS.q.trim().toLowerCase();
-  const slim = matchMedia("(max-width:759px)").matches, cat = MAP_CATS[MLS.cat];
-  listTop(MLS, MAP_CATS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 56px" : "minmax(220px,1.2fr) 120px minmax(180px,1fr) 90px 130px");
+    return {id, map, street, area:mapArea(id), mobs, n, lv:mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }).filter(r => r.n), q = MLS.q.trim().toLowerCase();
+  const slim = matchMedia("(max-width:759px)").matches, cat = MAP_AREAS[MLS.cat], f = MLS.f;
+  document.querySelectorAll("#fPanel [data-mf]").forEach(x => { if (x.type === "checkbox") x.checked = !!f[x.dataset.mf]; else if (x !== document.activeElement) x.value = f[x.dataset.mf] || ""; });
+  document.querySelectorAll("#fPanel [data-mlv]").forEach(x => x.classList.toggle("on", mapLv(x).join() === [f.lo || "", f.hi || ""].join()));
+  { const o = document.querySelector('#fPanel [data-mf="el"] [value="mine"]'); o.hidden = o.disabled = !RR.sk.el; if (!RR.sk.el && f.el === "mine") f.el = ""; }
+  listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 56px" : "minmax(220px,1.2fr) 120px minmax(180px,1fr) 90px 130px", (f.lo || f.hi ? 1 : 0) + ["hit", "ko", "el", "sp", "boss", "xp"].filter(k => f[k]).length);
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => MLS.sort === "exp" && !(r.xr && r.xr.near);   // EXP tracked at another level: behind the rest
-  const rows = all.filter(r => (!cat || (MLS.cat ? r.street === cat[0] : Math.abs(r.lv - S.level) <= 10)) && (!q || [r.map, r.street, ...r.mobs.map(m => m.e.name)].some(t => t.toLowerCase().includes(q)))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
+  const rows = all.filter(r => (!cat || r.area === cat[0]) && mapFits(r, f) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name)].some(t => t.toLowerCase().includes(q)))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
   $("countNote").innerHTML = `${rows.length} of ${all.length} maps`;
-  if (!rows.length) return listEmpty("No maps match this search.");
+  if (!rows.length) return listEmpty("No maps match this search and these filters.");
   listDraw(rows, r => `<tr data-map="${r.id}" tabindex="0">
-      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${esc(r.street)}</small></div></div></td>
+      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}</small></div></div></td>
       <td class="num c-lv"><span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}</span></td>
       ${slim ? "" : `<td class="c-mobs">${esc(r.mobs[0].e.name)}${r.mobs.length > 1 ? ` <span class="dim">+${r.mobs.length - 1} more</span>` : ""}</td><td class="num c-n">${r.n}</td>`}
       <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`, LIST_FIRST, "maps");
 }
+/* a level button in the panel: "20-29", or "me" = within 10 levels of yours */
+const mapLv = b => b.dataset.mlv === "me" ? [Math.max(1, S.level - 10), S.level + 10] : b.dataset.mlv.split("-").map(v => +v || "");
+$("fPanel").addEventListener("input", ev => { const x = ev.target.closest("[data-mf]"); if (!x) return; MLS.f[x.dataset.mf] = x.type === "checkbox" ? x.checked : /^\d+$/.test(x.value) ? +x.value : x.value; renderList(); });
+$("fPanel").addEventListener("click", ev => { const b = ev.target.closest("[data-mlv]"); if (!b) return; [MLS.f.lo, MLS.f.hi] = b.classList.contains("on") ? ["", ""] : mapLv(b); renderList(); });
 
 /* ---- the item window ---- */
 const kstCard = (l, v, s, c) => `<div class="kst" style="--kc:${c}"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
