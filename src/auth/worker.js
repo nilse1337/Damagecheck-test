@@ -340,6 +340,7 @@ async function ensure(env){
     env.DB.prepare("DELETE FROM crpace WHERE m < ?").bind(Math.floor(Date.now() / 60e3) - 60),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS hub86 (k TEXT PRIMARY KEY, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
+    env.DB.prepare("DELETE FROM offswitches WHERE k LIKE 'border-%' AND t < 1798071760000"),   // turned off before 24 Dec 2026 00:22:40 UTC: the ten old drawings, replaced since (Niels wants the new ones on)
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS borderasks (k TEXT PRIMARY KEY, t INTEGER)"),
