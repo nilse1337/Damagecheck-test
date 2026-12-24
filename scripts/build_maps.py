@@ -3,6 +3,7 @@
 
 For every map in MAP_NAMES that has monsters (src/mapspawns.js):
   maps/<id>.webp      the map as the game draws it (platforms, trees, ladders; no background), at most MAX_W x MAX_H
+  maps/small/<id>.webp  a small cut-out for the map list
   src/spawns.js       MOB_SPAWNS_RAW: map size and the spots of every monster, in % of the picture;
                       spots that are in there already stay (they came from MeowDB, which is more up to date)
 
@@ -14,7 +15,7 @@ Run by hand after the game gets new maps:  python3 scripts/build_maps.py [cache 
 import base64, io, json, os, re, subprocess, sys, tempfile, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 Image.MAX_IMAGE_PIXELS = None
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -60,23 +61,28 @@ def build(mid):
     W, H = m["width"], m["height"]
     x, y, fit = place(im, m["canvas"]) if "canvas" in m else (m["centerX"] - im.width // 2, m["centerY"] - im.height // 2, 0)   # no minimap (a dark cabin): 0,0 is the middle
     out = os.path.join(ROOT, "maps", f"{mid}.webp")
-    full = Image.new("RGBA", (W, H)); full.paste(im.convert("RGBA"), (x, y))
+    full = Image.new("RGBA", (W, H)); at = (x, y); full.paste(im.convert("RGBA"), at)
     k = min(1, MAX_W / W, MAX_H / H)
     if k < 1:
         full = full.convert("RGBa").resize((round(W * k), round(H * k)), Image.LANCZOS).convert("RGBA")
     full.save(out, "WEBP", quality=65, alpha_quality=50, method=6)
-    if 0 < fit < .75: os.remove(out)   # Parched Land: maplestory.io draws a cliff in the wrong place; the site shows the minimap
     mobs = {}
     for q in d.get("mobs") or []:
-        mobs.setdefault(q["id"], []).append((round((q["x"] + m["centerX"]) / W * 100, 1), round((q["y"] + m["centerY"]) / H * 100, 1)))
-    return mid, fit, (x, y), (W, H), mobs, os.path.exists(out) and os.path.getsize(out)
+        mobs.setdefault(str(q["id"]), []).append((round((q["x"] + m["centerX"]) / W * 100, 1), round((q["y"] + m["centerY"]) / H * 100, 1)))
+    small = full if not 0 < fit < .75 else Image.open(io.BytesIO(base64.b64decode(m["canvas"]))).convert("RGBA")
+    w = min(small.width, round(1000 * small.width / W)); h = min(small.height, w * 72 // 116)   # about one game screen, round the middle monster
+    x, y = (sorted(p[i] for L in mobs.values() for p in L)[sum(map(len, mobs.values())) // 2] / 100 for i in (0, 1))
+    x, y = (round(min(max(0, p * s - q / 2), s - q)) for p, s, q in ((x, small.width, w), (y, small.height, h)))
+    ImageOps.fit(small.crop((x, y, x + w, y + h)).convert("RGBa"), (116, 72), Image.LANCZOS).convert("RGBA").save(os.path.join(ROOT, "maps", "small", f"{mid}.webp"), "WEBP", quality=70)
+    if 0 < fit < .75: os.remove(out)   # Parched Land: maplestory.io draws a cliff in the wrong place; the site shows the minimap
+    return mid, fit, at, (W, H), mobs, os.path.exists(out) and os.path.getsize(out)
 
 
 def main():
     src = open(os.path.join(ROOT, "src", "mapspawns.js"), encoding="utf-8").read()
     names, maps = (json.loads(re.search(r"const %s = (\{.*?\});?\n" % k, src).group(1)) for k in ("MAP_NAMES", "MOB_MAPS"))
     ids = sorted({q[0] for L in maps.values() for q in L if q[0] in names})
-    os.makedirs(CACHE, exist_ok=True); os.makedirs(os.path.join(ROOT, "maps"), exist_ok=True)
+    os.makedirs(CACHE, exist_ok=True); os.makedirs(os.path.join(ROOT, "maps", "small"), exist_ok=True)
     with ThreadPoolExecutor(3) as p:
         list(p.map(fetch, ids))
     with ProcessPoolExecutor() as p:

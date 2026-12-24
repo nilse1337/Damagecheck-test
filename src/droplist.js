@@ -1,4 +1,4 @@
-/* ---------- Drop list (the titles Monsters / Drops switch the lists), the item window and the map window ----------
+/* ---------- Drop list and map list (the titles Monsters / Maps / Drops switch the lists), the item window and the map window ----------
    Everything comes from drops.json (which monster drops what) and the item, map and spawn data the site already has. */
 /* what potions and food do (MeowDB); arrows, ores and most Etc items have no stats of their own */
 const USE_FX = {"Red Potion":"+100 HP", "Orange Potion":"+250 HP", "White Potion":"+500 HP", "Blue Potion":"+200 MP", "Elixir":"+35% HP and MP", "Orange":"+50 MP", "Lemon":"+150 MP", "Green Apple":"+30 MP", "Rainbow-colored Snail Shell":"+50 HP",
@@ -32,25 +32,50 @@ const itemLv = id => { const x = dropItems().get(+id); return x && x.it && x.it.
 const itemKind = x => x.it ? SUBTYPES[x.it.sub] : DROP_CATS[x.cat];
 
 /* ---- the list: same table as the monsters ---- */
-const DLS = {q:"", cat:-1, sort:"lv", dir:1};
+const DLS = {q:"", cat:-1, sort:"lv", dir:1}, MLS = {q:"", cat:-1, sort:"lv", dir:1};
+const listState = () => S.listTab === "drops" ? DLS : S.listTab === "maps" ? MLS : null;   // null: the monster list, which keeps its search and filters in S
+/* search box, quick filters and column titles; L = the list's state, chips = [name, colour], cols = [key, title] */
+function listTop(L, chips, cols, widths){
+  setVal("inSearch", L.q);
+  $("btnResetFilters").classList.toggle("dirty", !!L.q.trim() || L.cat >= 0);
+  $("qChips").innerHTML = chips.map(([n, col], c) => `<button type="button" class="qchip ${L.cat === c ? "on" : ""}" data-dcat="${c}" style="--qc:${col}" aria-pressed="${L.cat === c}"><i></i>${n}</button>`).join("");
+  $("mobTable").style.setProperty("--mcols", widths);
+  $("thead").innerHTML = cols.map(([k, l]) => `<th data-dsort="${k}" class="c-${k} ${L.sort === k ? "sorted" : ""}">${l} ${L.sort === k ? `<span class="arr">${L.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("");
+}
+const listEmpty = t => { $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">${t}</td></tr>`; $("tbody")._html = ""; LIST_REST = null; };
 function renderDropList(){
   const all = [...dropItems().values()].map(x => ({x, mobs:dropMobs(x), lv:x.it ? x.it.lv : 0, p:priceOf(x.name)})).filter(r => r.mobs.length), q = DLS.q.trim().toLowerCase();
-  setVal("inSearch", DLS.q);
-  $("btnResetFilters").classList.toggle("dirty", !!q || DLS.cat >= 0);
-  $("qChips").innerHTML = DROP_CATS.map((n, c) => `<button type="button" class="qchip ${DLS.cat === c ? "on" : ""}" data-dcat="${c}" style="--qc:${DROP_COL[c]}" aria-pressed="${DLS.cat === c}"><i></i>${n}</button>`).join("");
   const slim = matchMedia("(max-width:759px)").matches, cols = [["name", "Drop"], ["lv", slim ? "Lv" : "Item level"], ["mobs", slim ? "Mobs" : "Dropped by"], ["price", "Price"]];
-  $("mobTable").style.setProperty("--mcols", slim ? "minmax(110px,1fr) 44px 52px 64px" : "minmax(200px,1.2fr) 90px minmax(180px,1fr) 120px");
-  $("thead").innerHTML = cols.map(([k, l]) => `<th data-dsort="${k}" class="c-${k} ${DLS.sort === k ? "sorted" : ""}">${l} ${DLS.sort === k ? `<span class="arr">${DLS.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("");
+  listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), cols, slim ? "minmax(110px,1fr) 44px 52px 64px" : "minmax(200px,1.2fr) 90px minmax(180px,1fr) 120px");
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, price:r => r.p ? r.p[0] : 0}[DLS.sort], nm = (a, b) => a.x.name.localeCompare(b.x.name);
   const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || r.x.name.toLowerCase().includes(q))).sort((a, b) => DLS.sort === "lv" && !a.lv !== !b.lv ? !a.lv - !b.lv : val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
   $("countNote").innerHTML = DROPS.d ? `${rows.length} of ${all.length} drops` : "";
-  if (!rows.length){ $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">${DROPS.d ? "No drops match this search." : DROPS.st === "none" ? "The drops could not be loaded. Try again later." : "Loading drops…"}</td></tr>`; $("tbody")._html = ""; LIST_REST = null; return; }
+  if (!rows.length) return listEmpty(DROPS.d ? "No drops match this search." : DROPS.st === "none" ? "The drops could not be loaded. Try again later." : "Loading drops…");
   const rowHtml = ({x, mobs, lv, p}) => `<tr data-item="${x.id}" tabindex="0">
       <td class="mcell c-name"><div class="mc">${itemPic(x)}<div class="mtxt"><div class="mline"><span class="mname">${esc(x.name)}</span></div><small class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</small></div></div></td>
       <td class="num c-lv">${lv ? `<span class="lvpill ${lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${lv}</span>` : '<span class="dim">—</span>'}</td>
       <td class="c-mobs">${slim ? mobs.length : `${esc(mobs[0].e.name)}${mobs.length > 1 ? ` <span class="dim">+${mobs.length - 1} more</span>` : ""}`}</td>
       <td class="num c-price">${p ? `<span class="mz">~${fmtMz(p[0])}</span>` : '<span class="dim">—</span>'}</td></tr>`;
   listDraw(rows, rowHtml, LIST_FIRST, "drops");
+}
+
+/* the maps: every map with monsters, their levels, and the EXP per hour players get there */
+const MAP_CATS = [["Near my level", "#60a5fa"], ["Victoria Road", "#34d399"], ["Hidden Street", "#c084fc"], ["Dungeon", "#f97316"], ["Warning Street", "#f43f5e"], ["Deep Passage", "#facc15"]];
+const mapMobs = id => Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.find(q => q[0] === id) || [0, 0])[1], e:BYID.get("m" + mob)})).filter(q => q.n && q.e && (S.showSpecial || !isSpecialMob(q.e))).sort((a, b) => b.n - a.n);
+function renderMapList(){
+  const all = Object.entries(MAP_NAMES).map(([id, [map, street]]) => { const mobs = mapMobs(id), n = mobs.reduce((t, q) => t + q.n, 0), L = mobs.map(q => q.e.level);
+    return {id, map, street, mobs, n, lv:mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }).filter(r => r.n), q = MLS.q.trim().toLowerCase();
+  const slim = matchMedia("(max-width:759px)").matches, cat = MAP_CATS[MLS.cat];
+  listTop(MLS, MAP_CATS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 56px" : "minmax(220px,1.2fr) 120px minmax(180px,1fr) 90px 130px");
+  const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => MLS.sort === "exp" && !(r.xr && r.xr.near);   // EXP tracked at another level: behind the rest
+  const rows = all.filter(r => (!cat || (MLS.cat ? r.street === cat[0] : Math.abs(r.lv - S.level) <= 10)) && (!q || [r.map, r.street, ...r.mobs.map(m => m.e.name)].some(t => t.toLowerCase().includes(q)))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
+  $("countNote").innerHTML = `${rows.length} of ${all.length} maps`;
+  if (!rows.length) return listEmpty("No maps match this search.");
+  listDraw(rows, r => `<tr data-map="${r.id}" tabindex="0">
+      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${esc(r.street)}</small></div></div></td>
+      <td class="num c-lv"><span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}</span></td>
+      ${slim ? "" : `<td class="c-mobs">${esc(r.mobs[0].e.name)}${r.mobs.length > 1 ? ` <span class="dim">+${r.mobs.length - 1} more</span>` : ""}</td><td class="num c-n">${r.n}</td>`}
+      <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`, LIST_FIRST, "maps");
 }
 
 /* ---- the item window ---- */
@@ -85,7 +110,7 @@ function itemHtml(id){
 const MAP_DOTS = ["#f43f5e", "#38bdf8", "#facc15", "#4ade80", "#c084fc", "#fb923c", "#f1f5f9", "#2dd4bf"];
 function mapHtml(id){
   const [map, street] = MAP_NAMES[id], d = MOB_SPAWNS[id], m = {map, street, id}, on = S.showSpawns !== false;
-  const mobs = Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.find(q => q[0] === id) || [0, 0])[1], e:BYID.get("m" + mob)})).filter(q => q.n && q.e && (S.showSpecial || !isSpecialMob(q.e))).sort((a, b) => b.n - a.n);
+  const mobs = mapMobs(id);
   mobs.forEach((q, i) => { q.c = d && d.mobs[q.mob] ? MAP_DOTS[i % MAP_DOTS.length] : ""; });
   const dots = mobs.filter(q => q.c), xr = mapExpRate(m), mr = mapMesoRate(m), tot = mobs.reduce((t, q) => t + q.n, 0);
   return winHead("📍", `https://meowdb.com/msclassic/maps/${id}`, map, `<span class="note">${esc(street)}</span>`)
@@ -173,9 +198,10 @@ document.addEventListener("click", ev => {   // capture: before the row or tile 
   const q = s => ev.target.closest && ev.target.closest(s); let b;
   if (q("#winBack") || (q("#mobShade") && document.body.classList.contains("mapfront") && WINS.length > 1)){ ev.stopPropagation(); winBack(); return; }
   if (b = q("[data-listtab]")){ if (S.listTab !== b.dataset.listtab){ S.listTab = b.dataset.listtab; save(); renderList(); } return; }
-  if (b = q("[data-dcat]")){ DLS.cat = DLS.cat === +b.dataset.dcat ? -1 : +b.dataset.dcat; renderList(); return; }
-  if (b = q("[data-dsort]")){ const k = b.dataset.dsort; DLS.dir = DLS.sort === k ? -DLS.dir : k === "mobs" || k === "price" ? -1 : 1; DLS.sort = k; renderList(); return; }
+  if (b = q("[data-dcat]")){ const L = listState(); L.cat = L.cat === +b.dataset.dcat ? -1 : +b.dataset.dcat; renderList(); return; }
+  if (b = q("[data-dsort]")){ const L = listState(), k = b.dataset.dsort; L.dir = L.sort === k ? -L.dir : k === "name" || k === "lv" ? 1 : -1; L.sort = k; renderList(); return; }
   if (b = q("#tbody tr[data-item]")){ winOpen("item", b.dataset.item); return; }
+  if (b = q("#tbody tr[data-map]")){ winOpen("map", b.dataset.map); return; }
   // links to an item or a map on MeowDB open our own window; the name in that window goes to MeowDB (as does ctrl or middle click)
   b = q("#pageCalc a[href*='/msclassic/item-db/'],#pageCalc a[href*='/msclassic/maps/']");
   if (!b || b.matches(".mlink,.meowlink,.unlink") || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
@@ -183,4 +209,4 @@ document.addEventListener("click", ev => {   // capture: before the row or tile 
   if (k === "map" ? !MAP_NAMES[id] : !dropItems().has(+id)) return;
   ev.preventDefault(); ev.stopPropagation(); winOpen(k, id, b);
 }, true);
-document.addEventListener("keydown", ev => { const r = ev.key === "Enter" && ev.target.closest("#tbody tr[data-item]"); if (r) winOpen("item", r.dataset.item); });
+document.addEventListener("keydown", ev => { const r = ev.key === "Enter" && ev.target.closest("#tbody tr:is([data-item],[data-map])"); if (r) r.click(); });
