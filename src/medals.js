@@ -128,8 +128,7 @@ function frameFit(){
   bar.style.marginTop = bar.style.marginBottom = hd.style.marginTop = hd.style.paddingLeft = hd.style.paddingRight = ""; if (!c) return;
   c.style.left = c.style.transform = ""; if (low) low.style.left = ""; if (!box(c).height) return;   // no character yet, or another page
   let gap; const fp = parseFloat(getComputedStyle(c.parentNode).getPropertyValue("--fp")), px = (e, k) => parseFloat(getComputedStyle(e)[k]) || 0, B = box(bar), q = box(c), end = B.right - 20 * fp - q.width, right = () => Math.max(...[...hd.children].map(e => text(e).right)) + 12; gap = B.top - box(hd).bottom;
-  hd.style.paddingLeft = px(hd, "paddingLeft") + Math.max(0, B.left + 20 * fp + 6 - box(hd.firstElementChild).left) + "px";   // past the things on the corner
-  if (right() > Math.max(end, q.left)) hd.style.paddingRight = box(hd).right - end + 12 + "px";   // too narrow: the text wraps
+  if (right() > Math.max(end, q.left)) { hd.style.paddingRight = box(hd).right - end + 12 + "px"; if (fp > 1 && getComputedStyle(hd).textAlign === "center") hd.style.paddingLeft = hd.style.paddingRight; }   // too narrow: the text wraps, and stays in the middle when the style has it there
   const to = Math.max(q.left, right()), k = Math.min(1, 1 - (to - Math.max(end, q.left)) / q.width), fits = k > .7; if (fits) for (const e of [c, low]) if (e) e.style.left = `calc(50% + ${to - q.left}px)`;
   if (fits && k < 1){ c.style.transformOrigin = "0 100%"; c.style.transform = `scale(${k})`; }   // phone: a bit smaller, in proportion
   const top = box(hd).top; gap += fits ? 10 * fp : B.top - q.top + 4;   // 10: the ground
