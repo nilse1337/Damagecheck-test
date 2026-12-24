@@ -100,7 +100,7 @@ function histUse(id){
   S.gear = {};
   for (const [k, g] of Object.entries(sn.gear || {})){ const it = g.sub === undefined && g.name ? ITEMS.find(i => i.name === g.name) : null; S.gear[k] = Object.assign({}, g, it ? {sub:it.sub} : {}); }
   S.builds = sn.builds ? JSON.parse(JSON.stringify(sn.builds)) : {}; S.buildPick = {...(sn.buildPick || {})}; delete S.buildTpl;
-  if (sn.skill) S.skill = sn.skill; if (sn.skillLv) S.skillLv = sn.skillLv;
+  delete S.skLvs; if (sn.skill) S.skill = sn.skill; if (sn.skillLv) S.skillLv = sn.skillLv;
   S.charImported = S.charImported || Date.now(); S.importDone = true; S.gearAt = sn.t;
   { const G = gearSums(), base = {}; MAINST.forEach(k => base[k] = st[k] != null ? st[k] - G[k] : null); S.statRef = {t: Date.now(), base, gear: G}; } S.gearLv = sn.lv; S.histChar = skey(sn);
   S.histChar = S.curSlot = skey(sn); S.curSnap = sn.id; S.histOpen = null;

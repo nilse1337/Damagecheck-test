@@ -60,11 +60,11 @@ function dmiPanel(x, key){
     if (b.dataset.dmv) DMI.v = b.dataset.dmv; else { const id = b.dataset.dmpick, T = S.dmgT = {...(S.dmgT || {})}; if (DMI.v === "one" && T.mob === id) delete T.mob; else T.mob = id; DMI.v = "one"; }
     const st = DMI.st; draw(); DMI.st = st; const p = document.querySelector(".dminfo"), h = document.querySelector("body > header"), top = (h ? Math.max(0, h.getBoundingClientRect().bottom) : 0) + 10;
     if (p && p.getBoundingClientRect().top < top) scrollBy({top:p.getBoundingClientRect().top - top, behavior:"instant"}); }, true); }   // chosen far down the list: the result comes into view
-/* the attacks to choose from: a list with their icons that unfolds from the icon on the tile (or the button in the panel). The pick is S.dmgT.sk and only counts for this tile; page2.html handles it */
+/* the attacks to choose from: a list with their icons that unfolds from the icon on the tile (or the button in the panel). It changes your attack on the whole site: pickSkill() in page2.html */
 function dmSkClose(){ const M = $("dmSkMenu"); if (M) M.remove(); }
 { const open = b => { const was = $("dmSkMenu"); dmSkClose(); if (was && was._by === b) return;
-    const T = (S.dmgT || {}).sk, L = skillsForJob(), cur = L.some(k => k.k === T) ? T : S.skill, M = document.createElement("div"); M.id = "dmSkMenu"; M._by = b; M.setAttribute("role", "listbox"); M.setAttribute("aria-label", "Attack");
-    M.innerHTML = L.map(k => `<button type="button" role="option" data-dmskk="${k.k}" aria-selected="${k.k === cur}" class="${k.k === cur ? "on" : ""}">${skIcon(k.k)}<span>${esc(k.name)}<small>Lv ${k.k === S.skill ? S.skillLv : k.max}${k.k === S.skill ? " · your attack above" : ""}</small></span></button>`).join("");
+    const L = skillsForJob(), cur = S.skill, M = document.createElement("div"); M.id = "dmSkMenu"; M._by = b; M.setAttribute("role", "listbox"); M.setAttribute("aria-label", "Attack");
+    M.innerHTML = L.map(k => `<button type="button" role="option" data-dmskk="${k.k}" aria-selected="${k.k === cur}" class="${k.k === cur ? "on" : ""}">${skIcon(k.k)}<span>${esc(k.name)}<small>Lv ${skillLvOf(k.k)}</small></span></button>`).join("");
     document.body.appendChild(M); const r = b.getBoundingClientRect(), h = M.offsetHeight, w = M.offsetWidth, below = innerHeight - r.bottom - 12;
     M.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; M.style.top = (h <= below || below > r.top ? Math.min(r.bottom + 8, Math.max(8, innerHeight - h - 8)) : Math.max(8, r.top - h - 8)) + "px";
     const on = M.querySelector(".on"); if (on){ on.scrollIntoView({block:"nearest"}); on.focus({preventScroll:true}); } };
