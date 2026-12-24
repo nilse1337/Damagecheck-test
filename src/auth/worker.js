@@ -246,7 +246,7 @@ async function guild(req, env, user, out){
   // the emblem as [sign, background] pictures; maplestory.io can also put them together, but that takes it minutes the first time
   const wz = (dir, id, c) => id ? [`https://maplestory.io/api/wz/img/GMS/83/UI/GuildMark.img/${dir}/${String(+id).padStart(8, "0")}/${+c}`] : [];
   const pic = p => { const e = p && p.emblem; return e ? [...wz("Mark/" + {2: "Animal", 3: "Plant", 4: "Pattern", 5: "Letter", 9: "Etc"}[Math.floor(e.mark / 1000)], e.mark, e.markColor), ...wz("BackGround", e.background, e.backgroundColor)] : []; };
-  let st = "login", mine = null, raw = null;
+  let st = "login", mine = null;
   if (user){
     const M = await hubGet(env, G.map(mem), left);
     // the character on your page first, then your highest one in this world, then in the other
@@ -254,7 +254,6 @@ async function guild(req, env, user, out){
     if (!me && G.some(g => M[mem(g)] === undefined)) return out({ok: false, error: "86Hub didn't answer"}, 502);   // a list is missing: "not registered" would be a guess
     st = me ? "ok" : "link";
     if (me){
-      raw = {...me.m, discordId: "yours"};   // temporary: the owner's own row as 86Hub sends it
       const {g, m} = me, sub = x => `/guilds/${g.id}/${x}`, F = await hubGet(env, [prof(g), sub("history"), sub("stats"), sub("contributions?size=200")], left);
       const p = F[prof(g)] || {}, pr = p.profile || {}, mo = ((F[sub("stats")] || {}).months || []).find(x => String(x.month).slice(0, 7) === new Date().toISOString().slice(0, 7)), stats = F[sub("stats")], c = F[sub("contributions?size=200")], pay = c && (c.members || []).find(x => x.name === m.name);
       mine = {id: g.id, name: g.name, world: g.world, url: g.url, emblem: pic(p), master: g.master, n: g.memberCount, me: m.name, lv0: m.level, rank: m.rank, joined: stats ? mo ? mo.joined : 0 : null, left: stats ? mo ? mo.left : 0 : null, lv: pr.minLevel, desc: pr.description,
@@ -264,7 +263,7 @@ async function guild(req, env, user, out){
   const P = await hubGet(env, here.map(prof), left);
   const open = here.filter(g => !(mine && mine.id === g.id)).map(g => ({g, p: P[prof(g)]})).filter(x => x.p && x.p.profile && x.p.profile.recruitment === "OPEN")
     .map(({g, p}) => ({id: g.id, name: g.name, url: g.url, emblem: pic(p), n: g.memberCount, lv: p.profile.minLevel, jobs: p.profile.jobs || [], desc: p.profile.description}));
-  return out({ok: true, st, guild: mine, open, ...(mine && isOwner(env, user.id) ? {raw: raw} : {})});
+  return out({ok: true, st, guild: mine, open});
 }
 
 /* ---------- suggestions from the site's form: judged on the admin page (Requests tab), and once accepted the sender gets one thank-you on the site.
