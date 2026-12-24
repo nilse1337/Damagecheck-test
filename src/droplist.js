@@ -1,4 +1,4 @@
-/* ---------- Drop list (the switch above the monster list), the item window and the map window ----------
+/* ---------- Drop list (the titles Monsters / Drops switch the lists), the item window and the map window ----------
    Everything comes from drops.json (which monster drops what) and the item, map and spawn data the site already has. */
 /* what potions and food do (MeowDB); arrows, ores and most Etc items have no stats of their own */
 const USE_FX = {"Red Potion":"+100 HP", "Orange Potion":"+250 HP", "White Potion":"+500 HP", "Blue Potion":"+200 MP", "Elixir":"+35% HP and MP", "Orange":"+50 MP", "Lemon":"+150 MP", "Green Apple":"+30 MP", "Rainbow-colored Snail Shell":"+50 HP",
