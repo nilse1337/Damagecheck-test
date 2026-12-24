@@ -120,9 +120,10 @@ function frameDraw(){
 }
 // room for the crest: it may stand in the empty middle of the heading above, never on its text
 function frameFit(){
-  const bar = $("charbar"), c = bar.querySelector(".fr-crest"), hd = bar.previousElementSibling; bar.style.marginTop = ""; if (!c) return;
+  const bar = $("charbar"), c = bar.querySelector(".fr-crest"), low = bar.querySelector(".fr-base"), hd = bar.previousElementSibling; bar.style.marginTop = bar.style.marginBottom = ""; if (!c) return;
   const q = c.getBoundingClientRect(), h = hd.getBoundingClientRect(), top = bar.getBoundingClientRect().top; if (!q.height) return;   // no character yet, or another page
   const over = Math.max(...[...hd.children].map(e => e.getBoundingClientRect().right)) + 10 < q.left ? h.height : 0, more = h.bottom + 4 - over - q.top;
+  if (low) bar.style.marginBottom = Math.max(parseFloat(getComputedStyle(bar).marginBottom), low.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom + 8) + "px";
   if (more > 0) bar.style.marginTop = (parseFloat(getComputedStyle(bar).marginTop) || 0) + more + "px";
 }
 new ResizeObserver(frameFit).observe($("charbar"));   // also when the block first shows
@@ -178,16 +179,16 @@ function medalOpen(at){ frameAsk = null; medalAt = Number.isInteger(at) ? at : n
 const medalLink = () => MED.code ? location.origin + location.pathname + "?invite=" + MED.code : "";   // your own; the Worker makes the code
 // the same link next to the character: one click copies it. Not logged in = the window, which says how to get one
 function inviteDraw(){
-  const box = $("cbInv"), url = window.__dcIn && __dcIn() ? medalLink() : "", h = url ? `<input readonly value="${esc(url)}" title="${esc(url)}" aria-label="Your invite link"><button type="button" class="btn small" data-mcopy title="Copy your personal invite link">🔗 Copy invite link</button>`
+  const box = $("cbInv"), url = window.__dcIn && __dcIn() ? medalLink() : "", h = url ? `<button type="button" class="btn small" data-mcopy title="Copy your personal invite link">🔗 Copy invite link</button>`
     : `<button type="button" class="btn small" data-medals title="Log in with Discord for your personal invite link">🔗 Invite link</button>`;
   if (box.dataset.v !== h){ box.dataset.v = h; box.innerHTML = h; }
 }
 async function medalShare(box, share){
   const url = medalLink();
   try { if (share) await navigator.share({title:"MS Classic Damage Check", url}); else { await navigator.clipboard.writeText(url); toast("✓ Link copied. Thanks for sharing!"); } medalAdd("share"); }
-  catch(e){ if (e.name !== "AbortError"){ const f = box.querySelector("input"); f.style.display = "block"; f.focus(); f.select(); toast("Couldn't copy by itself. The link is selected, copy it by hand."); } }
+  catch(e){ if (e.name !== "AbortError"){ const f = box.querySelector("input"); if (!f) return toast(`Couldn't copy by itself. Your link: <b>${esc(url)}</b>`); f.style.display = "block"; f.focus(); f.select(); toast("Couldn't copy by itself. The link is selected, copy it by hand."); } }
 }
-$("cbInv").addEventListener("click", ev => { if (ev.target.closest("[data-mcopy]")) medalShare($("cbInv")); else if (ev.target.matches("input")) ev.target.select(); });
+$("cbInv").addEventListener("click", ev => { if (ev.target.closest("[data-mcopy]")) medalShare($("cbInv")); });
 function medalWindow(){
   const row = medalRow(), inn = window.__dcIn && __dcIn();
   $("medalInv").innerHTML = inn ? `<b>Invite link</b><input readonly value="${esc(medalLink())}" placeholder="Getting your link…" aria-label="Your invite link"><button type="button" class="btn small primary" data-mshare ${MED.code ? "" : "disabled"}>${navigator.share && matchMedia("(hover:none)").matches ? "Share" : "Copy"}</button>`
