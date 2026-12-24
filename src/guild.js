@@ -29,8 +29,37 @@ function guildMe(mem, name, lv){
 const GUILD_CLS = {warrior:"Swordsman", magician:"Magician", bowman:"Archer", thief:"Rogue", beginner:"Beginner"};   // 86Hub's names
 const guildOpen = (L, lv, cls) => L.filter(g => !(g.lv > lv) && (!(g.jobs || []).length || g.jobs.includes(GUILD_CLS[cls]))).sort((a, b) => (b.lv || 0) - (a.lv || 0) || b.n - a.n).slice(0, 8);
 const GUILD_LBL = {guild:["🛡️", "#2f7fd6", "Your guild"], gme:["🎖️", "#7a4fc4", "You in your guild"], mates:["🤝", "#0f9f8f", "Guild mates near you"], gjoin:["🚩", "#c2571a", "Guilds you can join"]};
-const guildPic = x => { const L = (x.emblem || []).filter(u => /^https:\/\/maplestory\.io\/[\w./]+$/.test(u)); return L.length ? `<span class="gemb" style="background-image:${L.map(u => `url(${u})`).join()}"></span>` : ""; };   // sign on top of the background
-const guildBan = g => `<span class="gban"><i>${guildPic(g) || "🛡️"}</i></span>`;   // the emblem on a gold shield that hangs from the top edge (Niels, 24 Dec)
+/* the emblem: its two pictures on each other, on whole pixels like 86Hub does, and the colour of the shield behind it (Niels, 24 Dec: a colour of the emblem itself).
+   The most present real colour wins; an emblem without one gives its most used grey. Until the pictures are in, or without them: GUILD_TINT.
+   ?c: reading pixels needs an answer of its own, the browser may keep one for the page's background-image that can't be read */
+const GUILD_TINT = [159, 176, 200], GART = {};
+function guildTint(px){
+  const N = {}, H = {}; let best = null, grey = null;
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200){ const k = [px[i], px[i + 1], px[i + 2]].join(); N[k] = (N[k] || 0) + 1; }
+  const L = Object.entries(N).map(([k, n]) => { const c = k.split(",").map(Number), hi = Math.max(...c), d = hi - Math.min(...c), [r, g, b] = c;
+    return {c, n, hi, d, w:n * d * hi, h:d && Math.round((hi === r ? (g - b) / d + 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6) % 6}; });
+  L.filter(x => x.d > 60).forEach(x => { const o = H[x.h] = H[x.h] || {w:0, top:x}; o.w += x.w; if (x.w > o.top.w) o.top = x; if (!best || o.w > best.w) best = o; });
+  L.forEach(x => { if (!grey || (x.hi > 60 ? x.n : 0) > (grey.hi > 60 ? grey.n : 0)) grey = x; });
+  const c = best ? best.top.c : grey ? grey.c : GUILD_TINT, up = Math.max(0, 110 - Math.max(...c)); return Math.min(...c) > 225 ? [235, 235, 235] : c.map(v => v + up);   // never too dark or too white to see the folds
+}
+function guildArt(x){
+  const L = (x.emblem || []).filter(u => /^https:\/\/maplestory\.io\/[\w./]+$/.test(u)), k = L.join(); if (GART[k]) return GART[k];
+  const a = GART[k] = {L, at:L.map(() => "center"), tint:GUILD_TINT}; if (!k) return a;
+  Promise.all(L.map(u => new Promise(ok => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u + "?c"; }))).then(I => {
+    const g = Object.assign(document.createElement("canvas"), {width:17, height:17}).getContext("2d");
+    I.map((i, n) => [i, n]).reverse().forEach(([i, n]) => { if (!i) return; const p = [Math.floor((17 - i.width) / 2), Math.floor((17 - i.height) / 2)]; a.at[n] = p.map(v => v + "px").join(" "); g.drawImage(i, ...p); });
+    if (I.some(Boolean)) try { a.tint = guildTint(g.getImageData(0, 0, 17, 17).data); } catch (e) {}
+    guildHead(); renderSoon(); });
+  return a;
+}
+const guildPic = x => { const a = guildArt(x); return a.L.length ? `<span class="gemb" style="background-image:${a.L.map(u => `url(${u})`).join()};background-position:${a.at.join()}"></span>` : ""; };   // sign on top of the background
+/* the shield: [height in %, how light, how solid]; it fades out towards the top, glows low on the rim, is deeper of colour in the dark parts, and has its own nicks */
+function guildShield(c){
+  const hi = Math.max(...c), mix = k => c.map(v => Math.round(k > 1 ? v + (255 - v) * (k - 1) : hi * k * (v / hi) ** (2.6 - 1.6 * k))), id = {r:[[2, .68, 0], [25, .68, .55], [49, .68, 1], [60, .83, 1], [72, 1, 1], [85, .81, 1], [93, .7, 1]], b:[[2, .57, 0], [13, .57, .37], [25, .57, .68], [38, .57, .88], [49, .57, 1], [71, .65, 1], [91, .42, 1]], o:[[6, 1.5, 0], [38, 1.5, .4], [60, 1.5, .6], [87, 1.6, 1]], l:[[16, 1.6, 0], [41, 1.6, .35], [54, 1.6, .9], [65, 1.6, 0]]};
+  const rim = "M.4-2v47l2.200 1.600L.4 49.500C.4 64 10.400 75 26 81.500L41 88l8.500-4-.8-3 4.300 1.400 4-1.900C73 73 81.600 62 81.600 50V27l-2.200-1.900 2.200-2.600V-2", inn = "M6-2v52c.5 12 11 20 22 25.500l13 6 13-6c12-5.500 22-14.500 22-26.500V-2z";
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 82 89'><defs>${Object.entries(id).map(([i, S]) => `<linearGradient id='${i}' gradientUnits='userSpaceOnUse' x1='0' x2='0' y1='-1' y2='88'>${S.map(([y, k, o]) => `<stop offset='${y}%' stop-color='rgb(${mix(k)})' stop-opacity='${o}'/>`).join("")}</linearGradient>`).join("")}</defs><path fill='url(#r)' fill-rule='evenodd' d='${rim}z${inn}'/><path fill='none' stroke='url(#o)' stroke-width='.8' d='${rim}'/><path fill='url(#b)' d='${inn}'/><path fill='url(#l)' d='M5.500 0h1v56h-1zM75.500 0h1v56h-1z'/><path fill='#191919' stroke='#b4b7bd' stroke-width='2.200' d='M24 13.500h34l5.500 5.500v33L58 57.500H24L18.500 52V19z'/></svg>`).replace(/'/g, "%27")}")`;
+}
+const guildBan = g => `<span class="gban" style='background-image:${guildShield(guildArt(g).tint)}'><i>${guildPic(g) || "🛡️"}</i></span>`;   // hangs from the top edge (Niels, 23 Dec)
 const guildPaid = g => g.paid === true ? `<i class="up">✓ Paid</i>` : g.paid === "exempt" ? "Exempt" : g.paid === false ? "Not yet" : `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">Check on 86Hub</a>`;
 /* the same guild left of the character; nothing at all without a login or a guild */
 function guildHead(){
