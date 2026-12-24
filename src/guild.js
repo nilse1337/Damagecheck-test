@@ -27,11 +27,11 @@ const GUILD_LBL = {guild:["🛡️", "#2f7fd6", "Your guild"], mates:["🤝", "#
 const guildPic = x => { const L = (x.emblem || []).filter(u => /^https:\/\/maplestory\.io\/[\w./]+$/.test(u)); return L.length ? `<span class="gemb" style="background-image:${L.map(u => `url(${u})`).join()}"></span>` : ""; };   // sign on top of the background
 const guildBan = g => `<span class="gban"><i>${guildPic(g) || "🛡️"}</i></span>`;   // the emblem on a banner that hangs from the top edge (Niels, 23 Dec)
 const guildPaid = g => g.paid === true ? `<i class="up">✓ Paid</i>` : g.paid === "exempt" ? "Exempt" : g.paid === false ? "Not yet" : `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">Check on 86Hub</a>`;
-/* the same guild along the top of the character block; nothing at all without a login or a guild */
+/* the same guild left of the character; nothing at all without a login or a guild */
 function guildHead(){
   const box = $("cbGuild"); if (!box) return; const inn = window.__dcIn && __dcIn(); if (inn) guildLoad();
   const g = inn && GUILD.k === guildKey() && GUILD.d && GUILD.d.guild;
-  const h = !g ? "" : `${guildBan(g)}<div class="cgn"><b>${esc(g.name)}</b><span><b class="cgr">${esc(g.rank)}</b> ${fmt(g.n)} members</span></div>${g.desc ? `<div class="cgm"><small>Guild message</small><p title="${esc(g.desc)}">${esc(g.desc)}</p></div>` : ""}`;
+  const h = !g ? "" : `${guildBan(g)}<div class="cgn"><b>${esc(g.name)}</b><span><b class="cgr">${esc(g.rank)}</b> ${fmt(g.n)}&nbsp;members</span>${g.desc ? `<p class="cgm" title="Guild message: ${esc(g.desc)}">${esc(g.desc)}</p>` : ""}</div>`;
   box.hidden = !h; if (box.dataset.v !== h){ box.dataset.v = h; box.innerHTML = h; }
 }
 setTimeout(guildHead);   // auth.js, which knows if you are logged in, starts after the first render
