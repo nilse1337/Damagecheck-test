@@ -118,15 +118,22 @@ function frameDraw(){
   bar.dataset.frame = v; const old = bar.querySelector(":scope > .cbframe"); if (old) old.remove();
   if (v) bar.insertAdjacentHTML("beforeend", frameHtml(v)); bar.classList.toggle("framed", !!v); frameFit();
 }
-// room for the crest: it may stand in the empty middle of the heading above, never on its text
+// the heading stands on the border as close as the other headings stand on their block; the things on the border go beside its text, never on it
 function frameFit(){
-  const bar = $("charbar"), c = bar.querySelector(".fr-crest"), low = bar.querySelector(".fr-base"), hd = bar.previousElementSibling; bar.style.marginTop = bar.style.marginBottom = ""; if (!c) return;
-  const q = c.getBoundingClientRect(), h = hd.getBoundingClientRect(), top = bar.getBoundingClientRect().top; if (!q.height) return;   // no character yet, or another page
-  const over = Math.max(...[...hd.children].map(e => e.getBoundingClientRect().right)) + 10 < q.left ? h.height : 0, more = h.bottom + 4 - over - q.top;
-  if (low) bar.style.marginBottom = Math.max(parseFloat(getComputedStyle(bar).marginBottom), low.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom + 8) + "px";
-  if (more > 0) bar.style.marginTop = (parseFloat(getComputedStyle(bar).marginTop) || 0) + more + "px";
+  const bar = $("charbar"), c = bar.querySelector(".fr-crest"), low = bar.querySelector(".fr-base"), hd = bar.previousElementSibling, box = e => e.getBoundingClientRect(), text = e => { const r = document.createRange(); r.selectNodeContents(e); return box(r); };
+  bar.style.marginTop = bar.style.marginBottom = hd.style.marginTop = hd.style.paddingLeft = hd.style.paddingRight = ""; if (!c) return;
+  c.style.left = c.style.transform = ""; if (low) low.style.left = ""; if (!box(c).height) return;   // no character yet, or another page
+  let gap; const fp = parseFloat(getComputedStyle(c.parentNode).getPropertyValue("--fp")), px = (e, k) => parseFloat(getComputedStyle(e)[k]) || 0, B = box(bar), q = box(c), end = B.right - 20 * fp - q.width, right = () => Math.max(...[...hd.children].map(e => text(e).right)) + 12; gap = B.top - box(hd).bottom;
+  hd.style.paddingLeft = px(hd, "paddingLeft") + Math.max(0, B.left + 20 * fp + 6 - box(hd.firstElementChild).left) + "px";   // past the things on the corner
+  if (right() > Math.max(end, q.left)) hd.style.paddingRight = box(hd).right - end + 12 + "px";   // too narrow: the text wraps
+  const to = Math.max(q.left, right()), k = Math.min(1, 1 - (to - Math.max(end, q.left)) / q.width), fits = k > .7; if (fits) for (const e of [c, low]) if (e) e.style.left = `calc(50% + ${to - q.left}px)`;
+  if (fits && k < 1){ c.style.transformOrigin = "0 100%"; c.style.transform = `scale(${k})`; }   // phone: a bit smaller, in proportion
+  const top = box(hd).top; gap += fits ? 10 * fp : B.top - q.top + 4;   // 10: the ground
+  for (let i = 0; i < 2; i++) bar.style.marginTop = px(bar, "marginTop") + gap - box(bar).top + box(hd).bottom + "px";   // twice: margins can fall together
+  if (low) bar.style.marginBottom = Math.max(px(bar, "marginBottom"), box(low).bottom - box(bar).bottom + 8) + "px";
+  if (fits) hd.style.setProperty("margin-top", px(hd, "marginTop") + Math.max(0, top - box(c).top) + "px", "important");
 }
-new ResizeObserver(frameFit).observe($("charbar"));   // also when the block first shows
+{ const o = new ResizeObserver(frameFit), bar = $("charbar"); for (const e of [bar, ...bar.previousElementSibling.children]) o.observe(e); }   // also when the block first shows, or the heading gets another font
 let frameAsk = null;   // unlocking takes two clicks: a choice can't be taken back
 const frameRedo = {};  // admins: borders asked to be redrawn, k: "…" (sending) / "✓" / "!" (failed)
 const frameAt = {};    // the border each theme shows; starts at the one you wear, else the last one you have
