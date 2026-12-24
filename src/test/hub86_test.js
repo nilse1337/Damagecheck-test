@@ -5,7 +5,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   const m = (name, level, discordId = null) => ({name, rank: "Member", level, job: "Cleric", discordId}), prof = (g, recruitment, emblem = null) => ({...g, emblem, profile: {description: "Hi", minLevel: 30, jobs: [], recruitment}});
   const A = G(1, "Aa", "Windia"), B = G(2, "Bb", "Windia"), C = G(3, "Cc", "Zenith"), month = new Date().toISOString().slice(0, 7) + "-01";
   const hub = {"/guilds": page([A, B, C]), "/guilds/1": prof(A, "OPEN", {background: 1012, backgroundColor: 7, mark: 4010, markColor: 7}), "/guilds/2": prof(B, "OPEN"), "/guilds/3": prof(C, "OPEN"),
-    "/guilds/1/members": page([m("Me", 40, "22222"), m("Pal", 50, "33333")]), "/guilds/2/members": page([m("Alt", 60, "22222")]),   // guild 3 keeps its list off: 404
+    "/guilds/1/members": page([m("Me", 40, "22222"), {...m("Pal", 50, "33333"), rank: null, job: null}]), "/guilds/2/members": page([m("Alt", 60, "22222")]),   // guild 3 keeps its list off: 404
     "/guilds/1/history": {events: [{at: "2026-12-01T00:00:00Z", text: "old"}, {at: "2026-12-20T00:00:00Z", text: "new"}]}, "/guilds/1/stats": {months: [{month, joined: 4, left: 1}]},
     "/guilds/1/contributions": {enabled: true, members: [{name: "Me", paid: false, exempt: false}]}, "/guilds/2/contributions": {enabled: true, members: []}};
   const mf = new Miniflare({modules: true, script: fs.readFileSync(path.join(__dirname, "../auth/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", HUB86_KEY: "k"},
@@ -23,6 +23,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.deepEqual([g.name, g.me, g.rank, g.joined, g.left, g.news, g.paid], ["Aa", "Me", "Member", 4, 1, "new", false]); assert.match(g.emblem.join(), /Mark\/Pattern\/00004010\/7,.*BackGround\/00001012\/7$/);
   assert.deepEqual(r.open.map(x => x.name), ["Bb"]); assert(!/33333|22222|discord/i.test(JSON.stringify(r)), "a Discord id went to the page");
   const n = calls.length; await ask("22222", {world: "windia", name: "me"}); assert.equal(calls.length, n);   // kept for 10 minutes
+  r = await ask("33333", {world: "windia", name: "Pal"}); assert.equal(r.guild.rank, "Member"); assert.equal(r.guild.mem.find(x => x[0] === "Pal")[2], "Unknown job");   // their OpenAPI file: rank and job may be null
   r = await ask("22222", {world: "windia", name: "Other"}); assert.equal(r.guild.me, "Alt"); assert.equal(r.guild.paid, null); assert.equal(r.guild.joined, null);   // the highest one; 86Hub leaves this member out of the payments
   r = await ask("33333", {world: "windia", name: "Me"}); assert.equal(r.guild.me, "Pal"); assert.equal(r.guild.paid, null);   // someone else's name doesn't give their payment
   assert.equal((await ask("44444", {world: "windia", name: "Me"})).st, "link");
