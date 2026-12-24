@@ -84,8 +84,8 @@ function killsPerHour(e, ko, plan){
   return k;
 }
 
-/* monster pictures: maplestory.io by GMS id; MSCW-only monsters use MeowDB's sprite */
-const MOB_GMS = {"Fairy":"95:3000001","Axe Stump":1130100,"Blue Mushroom":2220100,"Blue Snail":100101,"Bubbling":1210103,"Clang":4230104,"Cold Eye":4230100,"Commander Skeleton":7130103,"Copper Drake":4130100,"Croco":5130103,"Curse Eye":3230100,"Dark Axe Stump":2130100,"Dark Stone Golem":5130102,"Dark Stump":1110101,"Drake":5130100,"Evil Eye":2230100,"Fire Boar":3210100,"Ghost Stump":1140100,"Green Mushroom":1110100,"Horny Mushroom":2110200,"Iron Hog":4230103,"Jr. Balrog":6400008,"Jr. Boogie 1":3230300,"Jr. Boogie 2":3230301,"Jr. Necki":2130103,"Jr. Wraith":3230101,"King Slime":9300003,"Ligator":3110100,"Lorang":3230102,"Lupin":3210800,"Malady":5300100,"Mano":2220000,"Mummydog":4230126,"Mushmom":6130101,"Octopus":1120100,"Officer Skeleton":6230602,"Orange Mushroom":1210102,"Pig":1210100,"Red Drake":6130100,"Red Snail":130101,"Ribbon Pig":1210101,"Rocky Mask":2230111,"Shade":5090000,"Shroom":120100,"Skeledog":4230125,"Skeleton Soldier":5150001,"Slime":210100,"Snail":100100,"Stirge":2300100,"Stone Golem":5130101,"Stump":130100,"Stumpy":3220000,"Tauromacis":7130100,"Taurospear":7130101,"Tortie":4130101,"Tutorial Jr. Sentinel":9300018,"Wild Boar":2230102,"Wild Kargo":6230100,"Wooden Mask":2230110,"Wraith":4230102,"Zombie Lupin":4230101,"Zombie Mushmom":6300005,"Zombie Mushroom":2230101};
+/* monster pictures: maplestory.io by GMS id ("version:id", or "region/version:id" for Classic World itself = MCW); other MSCW-only monsters use MeowDB's sprite */
+const MOB_GMS = {"Fairy":"95:3000001","Axe Stump":1130100,"Blue Mushroom":2220100,"Blue Snail":100101,"Bubbling":1210103,"Clang":4230104,"Cold Eye":4230100,"Commander Skeleton":7130103,"Copper Drake":4130100,"Croco":5130103,"Curse Eye":3230100,"Dark Axe Stump":2130100,"Dark Stone Golem":5130102,"Dark Stump":1110101,"Drake":5130100,"Evil Eye":2230100,"Fire Boar":3210100,"Ghost Stump":1140100,"Green Mushroom":1110100,"Horny Mushroom":2110200,"Iron Hog":4230103,"Jr. Balrog":6400008,"Jr. Boogie 1":3230300,"Jr. Boogie 2":3230301,"Jr. Necki":2130103,"Jr. Wraith":3230101,"King Slime":9300003,"Ligator":3110100,"Lorang":3230102,"Lupin":3210800,"Malady":5300100,"Mano":2220000,"Mummydog":4230126,"Mushmom":6130101,"Octopus":1120100,"Officer Skeleton":6230602,"Orange Mushroom":1210102,"Pig":1210100,"Raffle":"MCW/3.1:55","Red Drake":6130100,"Red Snail":130101,"Ribbon Pig":1210101,"Rocky Mask":2230111,"Shade":5090000,"Shroom":120100,"Skeledog":4230125,"Skeleton Soldier":5150001,"Slime":210100,"Snail":100100,"Stirge":2300100,"Stone Golem":5130101,"Stump":130100,"Stumpy":3220000,"Tauromacis":7130100,"Taurospear":7130101,"Tortie":4130101,"Tutorial Jr. Sentinel":9300018,"Wild Boar":2230102,"Wild Kargo":6230100,"Wooden Mask":2230110,"Wraith":4230102,"Zombie Lupin":4230101,"Zombie Mushmom":6300005,"Zombie Mushroom":2230101};
 /* MSCW-only monsters (not on maplestory.io) whose MeowDB still picture is a poor pose: MeowDB's own animation instead (an animated WebP) */
 const MOB_MEOW_ANIM = {"56":"fly"};   // Golden Stirge flies
 /* the size a monster really has in those still pictures, in game pixels: some have an empty border (measured) */
@@ -123,11 +123,15 @@ function mobStillFit(img){
   if (MOB_SOFT[el.dataset.mob]) mobSharp(img);
 }
 window.mobStillFit = mobStillFit;   // for onload in mobPic
+/* the monster's address on maplestory.io; "" when it only has a MeowDB picture */
+function mobApi(e){
+  const g = String(MOB_GMS[String(e.name).replace(/\s*\(.*\)\s*$/, "").trim()] || ""), [v, gid] = g.includes(":") ? g.split(":") : ["83", g];
+  return gid && `https://maplestory.io/api/${v.includes("/") ? v : "GMS/" + v}/mob/${gid}`;
+}
 function mobPic(e){
-  const base = String(e.name).replace(/\s*\(.*\)\s*$/, "").trim(), g = String(MOB_GMS[base] || ""), id = String(e.id).replace(/^m/, "");
-  const [v, gid] = g.includes(":") ? g.split(":") : ["83", g];
-  const still = `https://meowdb.com/msclassic/monsters/sprites/mob_${id}.png`, an = !gid && MOB_MEOW_ANIM[id];
-  const src = gid ? `https://maplestory.io/api/GMS/${v}/mob/${gid}/icon` : an ? `https://meowdb.com/msclassic/monsters/anim/${id.padStart(7, "0")}.${an}.webp` : still;
+  const api = mobApi(e), id = String(e.id).replace(/^m/, "");
+  const still = `https://meowdb.com/msclassic/monsters/sprites/mob_${id}.png`, an = !api && MOB_MEOW_ANIM[id];
+  const src = api ? `${api}/icon` : an ? `https://meowdb.com/msclassic/monsters/anim/${id.padStart(7, "0")}.${an}.webp` : still;
   return `<span class="mobpic" data-mob="${id}"><img src="${src}" alt="" ${window.__phone1 ? `decoding="sync"` : `loading="lazy"`} referrerpolicy="no-referrer" onload="mobStillFit(this)"${an ? ` data-fb="${still}"` : ''} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else this.parentNode.classList.contains('spr')||this.parentNode.classList.add('none')"></span>`;
 }
 

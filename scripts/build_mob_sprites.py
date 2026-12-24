@@ -24,14 +24,15 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "mobs")
-API = "https://maplestory.io/api/GMS/{v}"
-VERSIONS = ["83", "95", "111", "176"]   # v83 first (the site's other pictures), newer GMS for monsters v83 doesn't have
+API = "https://maplestory.io/api/{v}"
+VERSIONS = ["GMS/83", "GMS/95", "GMS/111", "GMS/176"]   # v83 first (the site's other pictures), newer GMS for monsters v83 doesn't have
 UA = "damagecheck.it sprite builder"
 PAUSE = 0.4
 SHEET_W = 2048
 GAP = 2
 IDLE = ["stand", "fly", "move"]   # a one-frame stand (snails) is no animation: then fly / move first
 DEATH = ["die1", "die", "die2"]
+SHIFT = {("55", "d"): 24}   # Raffle: the game moves it far to the right while it dies, out of the site's small box: pixels back to the left
 
 
 def get(url, tries=3):
@@ -134,8 +135,8 @@ def animation(v, gid, info, names):
             continue
         pngs = [png_frame(v, gid, anim, k) for k in range(books[anim])]
         pngs = [p for p in pngs if p]
-        good = []
-        for fr, ms in frames:
+        good, last = [], None
+        for k, (fr, ms) in enumerate(frames):
             box = fr.getbbox()
             best, score = None, 0.97
             if box:
@@ -144,9 +145,12 @@ def animation(v, gid, info, names):
                     sc = same_shape(p, crop)
                     if sc > score:
                         best, score = p, sc
+            if not best and last and len(pngs) == len(frames) and pngs[k].size == last[0]:
+                best, box = pngs[k], last[1]   # faded too far for a GIF to show: it stays where the frame before it was
             if best:   # the PNG keeps soft edges and fade-outs that a GIF can't hold
+                last = (best.size, box[:2])
                 c = Image.new("RGBA", fr.size)
-                c.paste(best, (box[0], box[1]))
+                c.paste(best, last[1])
                 good.append((c, ms))
             else:
                 good.append((fr, ms))
@@ -156,12 +160,12 @@ def animation(v, gid, info, names):
 
 def origin(v, gid, anim):
     """the monster's anchor point (feet) in frame 0 of this animation, from the game data; follows a monster's link to another one's pictures"""
-    wz = f"https://maplestory.io/api/wz/GMS/{v}/Mob/{str(gid).zfill(7)}.img"
+    wz = f"https://maplestory.io/api/wz/{v}/Mob/{str(gid).zfill(7)}.img"
     j = get_json(f"{wz}/{anim}/0/origin")
     if not (j and j.get("value")):
         l = get_json(f"{wz}/info/link")
         if l and l.get("value"):
-            j = get_json(f"https://maplestory.io/api/wz/GMS/{v}/Mob/{str(l['value']).zfill(7)}.img/{anim}/0/origin")
+            j = get_json(f"https://maplestory.io/api/wz/{v}/Mob/{str(l['value']).zfill(7)}.img/{anim}/0/origin")
     return j and j.get("value")
 
 
@@ -193,8 +197,10 @@ def main():
     missing = []
     for mid, name in rows:
         b = base_name(name)
-        g = str(gms.get(b, ""))   # GMS id, or "version:id" for monsters v83 doesn't have
+        g = str(gms.get(b, ""))   # GMS id, "version:id" for monsters v83 doesn't have, or "region/version:id" (MCW = Classic World itself)
         v, gid = (g.split(":") if ":" in g else ("83", g)) if g else find_by_name(b)
+        if v and "/" not in v:
+            v = "GMS/" + v
         if not gid:
             missing.append(f"m{mid} {name}: not on maplestory.io")
             continue
@@ -208,8 +214,9 @@ def main():
                 got += 1
                 o = anchor(v, gid, anim, s[2][0])
                 if o:
+                    o[0] += SHIFT.get((mid, key), 0)
                     anchors[(mid, key)] = o
-        print(f"m{mid} {name}: GMS v{v} {gid}, {got} animations", flush=True)
+        print(f"m{mid} {name}: {v} {gid}, {got} animations", flush=True)
         if got < 2:
             missing.append(f"m{mid} {name}: {got}/2 animations")
 
