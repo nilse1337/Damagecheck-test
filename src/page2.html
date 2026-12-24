@@ -2657,7 +2657,12 @@ body.mdrawer .dbgstyle{display:none!important}
   .iact .iclose{visibility:hidden}
   body.mdrawer .mdclose{display:grid!important;place-items:center;position:fixed!important;top:27px;right:25px;margin:0!important;z-index:10001;background-color:var(--panel2)!important}}
 /* ---- Drop list, item window, map window (droplist.js) ---- */
-.tabs.sw.listsw{margin:0 0 12px;max-width:560px}.tabs.sw.listsw button{padding:13px 10px;font-size:16px;font-weight:800}
+/* the titles Monsters (left) and Drops (right, mirrored) are the switch; the one not shown is grey and faded */
+.sechead.listsw{flex-wrap:nowrap;justify-content:flex-start;text-align:left}.listsw .sh-sub{flex:1;width:auto!important;min-width:0}
+.listsw button{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 0;margin:-6px 0;white-space:nowrap;transition:opacity .2s,filter .2s}.listsw button:last-child{margin-left:auto}
+.listsw button:not(.on){filter:grayscale(1);opacity:.45}.listsw button:not(.on):hover{opacity:.8}.listsw button:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+body:not(.st5) .sechead.listsw button:last-child b{flex-direction:row-reverse}
+@media (max-width:600px){.listsw .sh-sub{display:none!important}body.st5 .sechead.listsw b::after{width:120px}}
 .list.drops .fwrap{display:none}#tbody tr[data-item]{cursor:pointer}
 .dlpic{flex:none;display:grid;place-items:center;width:40px;height:36px}.dlpic img{max-width:34px;max-height:34px;object-fit:contain;image-rendering:pixelated}
 .idrop small{flex:none;font-size:10.5px;font-weight:700;color:var(--muted)}
@@ -3089,10 +3094,9 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
   </div>
 
   <!-- 3. MONSTERS + INSPECTOR -->
-  <div class="sechead" data-c="mobs"><b>Monsters</b><span class="sh-sub">switch between monsters and drops, pick one to see its details</span></div>
+  <div class="sechead listsw" data-c="mobs" role="tablist" aria-label="Which list"><button type="button" role="tab" data-listtab="mobs"><b>Monsters</b></button><span class="sh-sub"></span><button type="button" role="tab" data-listtab="drops"><b>Drops</b></button></div>
   <section class="layout" id="layoutMain">
     <div class="panel list">
-      <div class="tabs sw listsw" role="tablist" aria-label="Which list"><button type="button" role="tab" data-listtab="mobs">👾 Monster list</button><button type="button" role="tab" data-listtab="drops">🎁 Drop list</button></div>
       <div class="toolbar mtool">
         <div class="msearch"><input class="txt" id="inSearch" placeholder="Search monster…" autocomplete="off"><button type="button" class="sclear" id="btnSearchClear" title="Clear search (Esc)" aria-label="Clear search">✕</button><div class="qbar">
 <div class="fwrap"><button class="fbtn qfun" id="btnFilters" type="button" title="All filters and columns" aria-label="All filters"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 2h13l-5 6.2V13l-3 1.5V8.2z"/></svg><b id="fCount"></b></button>
@@ -4400,7 +4404,7 @@ function renderSummary(){
 /* ---------- render: list ---------- */
 function renderList(){
   const dl = S.listTab === "drops", sw = document.querySelector(".listsw");
-  document.querySelector("#layoutMain > .list").classList.toggle("drops", dl); sw.classList.toggle("dmg", dl); sw.querySelectorAll("button").forEach(b => { const on = (b.dataset.listtab === "drops") === dl; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  document.querySelector("#layoutMain > .list").classList.toggle("drops", dl); sw.querySelector(".sh-sub").textContent = dl ? "everything monsters drop, pick an item to see its details" : "every monster, pick one to see its details"; sw.querySelectorAll("button").forEach(b => { const on = (b.dataset.listtab === "drops") === dl; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
   $("inSearch").placeholder = dl ? "Search drop…" : "Search monster…"; document.querySelector(".msearch").classList.toggle("has", !!(dl ? DLS.q : S.search));
   if (dl) return renderDropList();
   { const on = mobCols().map(c => c[0]); $("colChips").innerHTML = MCOLS.map(([k, l]) => `<button type="button" class="colchip ${on.includes(k) ? 'on' : ''}" data-mcol="${k}">${on.includes(k) ? '✓' : '+'} ${l}</button>`).join("");
