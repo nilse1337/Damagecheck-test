@@ -3,6 +3,8 @@
    quests.json (scripts/fetch_quests.py, only quests that open by reaching a level): {t: time, q: [{id, n: name, lv, npc: [name, picture, map], self: 1 = starts by itself,
    job: [class] (none = everyone), from, to: dates of an event, exp, mesos, fame, tx: [rewards as text], it: [item], rnd: [[class, [item]]] = one of these at random, pick: the same, but you choose}]}
    item = [icon id, name, how many, class it is for]. Every quest links to its own page on NiaDB, which their reuse rules ask for */
+/* only on the test site: Niels doesn't want this tile live yet (23 Dec). Off = not in the + menu, never picked by Random */
+const QUESTS_ON = /github\.io$/i.test(location.hostname) && /damagecheck-test/i.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const QUESTS = {d:null, st:"idle"};
 function loadQuests(){
   if (QUESTS.st !== "idle") return; QUESTS.st = "loading";
