@@ -2932,11 +2932,11 @@ body.day .xrows > div{background:rgba(255,255,255,.38)}
 .dtop{flex:1 1 auto;display:flex;align-items:center;gap:12px;padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.13)}
 .dhero{flex:1 1 0;min-width:0;container-type:inline-size}.dhero p{margin:3px 0 0;font-size:12.5px;line-height:1.3;color:#ffe3df}.dhero p span{white-space:nowrap}.dhero p b{color:#fff}
 .dmpic{flex:0 0 68px;height:68px;display:grid;place-items:center;border-radius:10px;background:rgba(0,0,0,.24);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.dmpic:not(.sk){background:none;box-shadow:none}#summary .dmpic .mobpic{width:68px;height:68px;background:none;border:0;box-shadow:none;min-height:0;display:grid;place-items:center}.dmpic .mobpic img{max-width:100%;height:68px;max-height:68px;object-fit:contain}.dmpic{position:relative}.dmsk{display:grid;place-items:center;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:none;color:#fff;cursor:pointer}.dmsk:hover,.dmsk:focus-visible{box-shadow:inset 0 0 0 2px #fff}.dmsk i{position:absolute;right:-5px;bottom:-5px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#fff;color:#7f1020;font:900 11px/1 system-ui,sans-serif}
-.dmpic:not(.sk) .dmsk{position:absolute;right:-1px;bottom:-7px;width:32px;height:32px;border-radius:8px;background:rgba(20,6,10,.85)}.dmpic:not(.sk) .dmsk .skic{width:26px!important;height:26px!important;font-size:18px;line-height:26px}.dmpic:not(.sk) .dmsk i{width:14px;height:14px;font-size:9px}.dmsk::after{content:"";position:absolute;inset:-6px}
+.dmpic:not(.sk) .dmsk{position:absolute;right:-1px;bottom:-7px;width:32px;height:32px;border-radius:8px;background:#1c070c}.dmpic:not(.sk) .dmsk .skic{width:26px!important;height:26px!important;font-size:18px;line-height:26px}.dmpic:not(.sk) .dmsk i{width:14px;height:14px;font-size:9px}.dmsk::after{content:"";position:absolute;inset:-6px}
 #dmSkMenu{position:fixed;z-index:90;display:grid;gap:2px;min-width:210px;max-height:min(420px,calc(100vh - 24px));overflow-y:auto;padding:6px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(var(--panel),var(--panel)),var(--bg);box-shadow:0 12px 32px rgba(0,0,0,.5);scrollbar-width:thin;transform-origin:top;animation:dmskin .16s ease-out}@keyframes dmskin{from{opacity:0;transform:scaleY(.85)}}@media (prefers-reduced-motion:reduce){#dmSkMenu{animation:none}}
 #dmSkMenu button{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 12px 4px 6px;border:0;border-radius:8px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}#dmSkMenu button:hover,#dmSkMenu button:focus-visible{background:color-mix(in srgb,var(--text) 9%,transparent)}#dmSkMenu button.on{background:color-mix(in srgb,var(--accent) 24%,transparent)}#dmSkMenu .skic{width:32px;height:32px;flex:none;image-rendering:pixelated}#dmSkMenu small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
 .dmskl{height:42px;margin:0 0 12px 10px;vertical-align:top;display:inline-flex;align-items:center;gap:8px;padding:2px 12px 2px 7px;border:1px solid var(--line2);border-radius:11px;background:none;color:var(--text);font:inherit;font-weight:700;cursor:pointer}.dmskl:hover{border-color:var(--accent)}.dmskl .skic{width:28px!important;height:28px!important}
-.dmpic .skic{width:48px;height:48px;font-size:34px;line-height:48px;text-align:center;image-rendering:pixelated}
+.dmpic .skic{will-change:transform;width:48px;height:48px;font-size:34px;line-height:48px;text-align:center;image-rendering:pixelated}
 .dx small{display:block;font-size:12px;font-weight:700;color:#ffe3df;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .dval{display:block;font-size:min(38px,calc(150cqw / var(--n)));font-weight:800;line-height:1;letter-spacing:-.01em;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)}.dhero small{margin-bottom:3px}
 .dlh{display:grid;grid-template-columns:1fr 1fr}.dlh .dx{container-type:inline-size;min-width:0;padding:4px 8px 6px;text-align:center}.dlh .dx + .dx{border-left:1px solid rgba(255,255,255,.13)}.dlh .dval{font-size:min(26px,calc(150cqw / var(--n)))}.dx.low .dval{color:#8fd3ff}.dx.high .dval{color:#ff9fbd}
@@ -3818,10 +3818,10 @@ function setTiles(sm, html){
   if (DRAG) return;   // a tile is being dragged: letting go draws everything again
   const tp = document.createElement("div"); tp.innerHTML = html;
   const nw = [...tp.children], old = [...sm.children].filter(c => c.id !== "topTrain");
-  nw.forEach(n => { n._src = n.outerHTML; const b = n.querySelector(".tbpic"); if (b) b._pic = b.innerHTML; });
+  const pics = [".tbpic", ".dmpic > .mobpic", ".dmsk"];
+  nw.forEach(n => { n._src = n.outerHTML; pics.forEach(q => { const b = n.querySelector(q); if (b) b._pic = b.outerHTML; }); });
   if (old.length === nw.length && old.every(o => o._src)) nw.forEach((n, i) => { if (old[i]._src === n._src) return;
-    const a = old[i].querySelector(".tbpic"), b = n.querySelector(".tbpic");
-    if (a && b && a._pic === b._pic) b.replaceWith(a);   // the same monster: keep its loaded picture, a new one blinks
+    pics.forEach(q => { const a = old[i].querySelector(q), b = n.querySelector(q); if (a && b && a._pic === b._pic) b.replaceWith(a); });   // the same monster or attack: keep its loaded picture, a new one blinks
     old[i].replaceWith(n); });
   else { const L = nw.map(n => { const i = old.findIndex(o => o._src && o._src === n._src); return i < 0 ? n : old.splice(i, 1)[0]; }); old.forEach(o => o.remove()); sm.prepend(...L); }
 }
