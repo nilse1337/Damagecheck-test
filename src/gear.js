@@ -1024,7 +1024,7 @@ function manFill(){   // the check form with what ClassicRank knows; the rest is
   window.__scanDebug = null; window.__statPics = null;   // nothing was scanned: no scan picture to send along
   statShow({values:c ? {level:c.level} : {}, name:c ? c.name : IMPW.manName}, cv);
   $("impResult").classList.add("manual");
-  $("impStatus").innerHTML = "Copy the numbers from your <b>CHARACTER STAT</b> window. Your job, level, STR, DEX, INT and LUK are required.";
+  impFault(""); $("impStatus").innerHTML = "Copy the numbers from your <b>CHARACTER STAT</b> window. Your job, level, STR, DEX, INT and LUK are required.";
   document.querySelectorAll("#impGrid .ok").forEach((e, i) => { if (c) e.innerHTML = i ? "✓ from classicrank.com" : `✓ found on <a href="https://classicrank.com" target="_blank" rel="noopener" style="color:inherit">classicrank.com</a>`; else e.remove(); });
   document.querySelectorAll("#impGrid .miss").forEach(e => e.classList.remove("miss"));
   renderLive();
@@ -1506,6 +1506,7 @@ function statCam(kind, later){
       if (w.good || w.near || !ci) miss = 0; else if (++miss >= 2){ miss = 0; rot = [0, 90, 270, 180][([0, 90, 270, 180].indexOf(rot) + 1) % 4]; }   // nothing: maybe the phone is sideways / upside down (CHARACTER INFO only: the stat window is always read upright)
       if (w.good && !far) say("good", steady ? "Hold still…" : "Found it — hold still", rot ? `Your phone is ${rot === 180 ? "upside down" : "sideways"} — that's fine, I turn the picture.` : "");
       else if (far) say("bad", "Come closer", ci ? "Let the window fill most of the box." : "The window may be smaller than the outline — just not this small.");
+      else if (!ci && !w.good && w.cells.length && statFault(turned, w) === "bright") say("bad", "Too bright", "Dim your screen or tilt your phone a little.");   // washed-out labels: the window isn't found at all
       else if (w.near) say("bad", "Keep the whole window inside the box", "Part of it is outside the box.");
       else say("", `Point at your ${WN} window`, ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory");
       if (steady >= 1){ try { navigator.vibrate && navigator.vibrate(40); } catch(e){} paused = true;
@@ -1550,7 +1551,7 @@ function statCam(kind, later){
       } };
     // 1) three sharp photos while you hold the phone on the window (a blurry one is taken again); each is read as soon as
     //    it's taken, one after the other, while the next photo is being made
-    const N = 3, shots = later ? later.map(pic => ({pic, sh:camSharpness(pic)})) : []; let tries = 0, queue = Promise.resolve();
+    const N = 3, shots = later ? later.map(pic => ({pic, sh:camSharpness(pic)})) : []; let tries = 0, fault = null, queue = Promise.resolve();
     const status = () => `${nSure()} of ${keys.length} values sure`;
     // every cut-out the reader read and what it made of it, for the 🐞 report (training pairs: picture → text)
     const logged = async (pic, opt) => { window.__tessLog = []; let pv = null; try { pv = await photoStat(pic, opt); } catch(e){} const log = window.__tessLog || []; window.__tessLog = null; return {pv, log}; };
@@ -1586,6 +1587,7 @@ function statCam(kind, later){
       const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
       const pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
       if (!manual && shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", ""); continue; }   // much softer than the best one: again
+      if (!dbgM && (fault = statFault(pic, w))){ say("bad", fault === "bright" ? "Too bright — dim your screen or tilt your phone" : "Too blurry — hold still", ""); await new Promise(ok => setTimeout(ok, 700)); continue; }
       shots.push({pic, sh});   // Niels (12 Dec): the 3 photos straight after each other, the reading only starts when all are taken
       frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
       say("good", "📸 Hold still", "");
@@ -1605,7 +1607,7 @@ function statCam(kind, later){
       const d = pics.length, N2 = shots.length; if (!closed) prog(90 * d / N2, 90 * Math.min(N2, d + 1) / N2, `Photo ${d} of ${N2} · ${status()}`); }); };
     if (shots.length){ try { navigator.vibrate && navigator.vibrate(60); } catch(e){} toRead.forEach(x => manualDbg ? readBlob(x) : readPic(x.pic)); }
     if (!shots.length && dbgM && dbgDone){ stop(); return; }   // Done before any photo: just close
-    if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", "Couldn't get a sharp photo", "Hold the phone still on the window."); return; }
+    if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", fault === "bright" ? "The photos are too bright" : "Couldn't get a sharp photo", fault === "bright" ? "Dim your screen or tilt your phone a little." : "Hold the phone still on the window."); return; }
     // 2) camera off: only the reading is left, the card with the fields shows up now
     const vidInfo = later ? {video:[0, 0], crop:Math.round(later[0].width), later:true} : {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
     camOff(); ov.classList.add("camoff"); frame.appendChild(card); frame.classList.add("reading");

@@ -3389,7 +3389,7 @@ html body.light:not(.st7):not(.st8):not(.st9) #summary .tile.tile .tbtxt .s{colo
     <div class="implive" id="impLive"></div>
     <label class="drop" id="drop">Drop screenshot here · click to choose · or Ctrl+V (tip: Ctrl+V anywhere on the site works too)<input type="file" id="impFile" accept="image/*" hidden></label>
     <div class="imp" id="impResult" style="display:none">
-      <div><canvas id="impCanvas"></canvas><div class="status" id="impStatus"></div></div>
+      <div><canvas id="impCanvas"></canvas><div id="impFault" role="status"></div><div class="status" id="impStatus"></div></div>
       <div>
         <div class="impgrid" id="impGrid"></div>
         <div id="impBuffs"></div>
@@ -5446,7 +5446,12 @@ function statSane(v){
 }
 window.__statFromImage = (...a) => statFromImage(...a);
 window.__statLive = {read:(...a) => statRead(...a), show:(...a) => statShow(...a), dbl:(...a) => statDoubleCheck(...a), tess:(...a) => tessStat(...a)};   // test hook: the PC live scan steps
+/* a photo too blurry or too bright to trust: say so and ask for a new one ("" clears it) */
+function impFault(f){
+  $("impFault").innerHTML = f ? `<div class="impwarn"><b>⚠ This photo is ${f === "bright" ? "too bright" : "too blurry"}</b><p>Numbers may be wrong or missing. Please take a new photo${f === "bright" ? " with your screen less bright, or tilt your phone a little" : " and hold your phone still"}.</p><label class="btn go">📷 New photo<input type="file" accept="image/*" hidden data-mphoto="stat"></label></div>` : "";
+}
 function statFromImage(src, W, H){
+  impFault("");
   const r = statRead(src, W, H); const ok = statShow(r.res, r.c, r.sc);
   if (ok >= 8 && statSane(r.res.values)){ statDoubleCheck(r, null);
     try { if (r.c){ window.__scanDebug = {source:"screenshot", session:scanSession(true), pixelReader:r.res.values, soft:!!r.res.soft, photos:[{pic:r.c, values:r.res.values, job:r.res.job}]}; scanDebugBtn(); } } catch(e){}   // test site: 🐞 for screenshots too
@@ -5457,6 +5462,7 @@ function statFromImage(src, W, H){
   window.__statPics = [c];
   photoStat(c).then(pv => {
     const d = $("impPh"); if (d) d.remove();
+    impFault(statFault(c));
     window.__scanDebug = {source:"photo", session:scanSession(true), photos:[{pic:c, values:pv && pv.values, name:pv && pv.name, job:pv && pv.job, txt:pv && pv.txt}], pixelReader:r.res && r.res.values};
     statFromPhoto(pv, c, r);
   }).catch(() => { const d = $("impPh"); if (d) d.remove(); statDoubleCheck(r, null); });
@@ -5465,6 +5471,7 @@ function statFromImage(src, W, H){
 /* a stat window read the photo way (a gallery picture, or the camera's votes over several photos) → the check step.
    r: what the pixel reader made of the same picture, or null (the camera) */
 function statFromPhoto(pv, c, r){
+    if (!r) impFault("");   // the camera only takes good photos
     r = r || {res:{values:{}}, c, sc:1};
     const n = pv ? Object.keys(pv.values).length : 0;
     if (!pv || n < 4){ if (r.res && Object.keys(r.res.values).length) statDoubleCheck(r, null); return; }
