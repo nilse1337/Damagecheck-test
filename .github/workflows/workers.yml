@@ -48,6 +48,7 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CLASSICRANK_KEY: ${{ secrets.CLASSICRANK_KEY }}
           STATREC_TOKEN: ${{ secrets.STATREC_TOKEN }}
+          CLAUDE_ROUTINE_TOKEN: ${{ secrets.CLAUDE_ROUTINE_TOKEN }}
           HUB86_KEY: ${{ secrets.HUB86_KEY }}
           WHICH: ${{ github.event.inputs.which }}
           EVENT: ${{ github.event_name }}
@@ -82,6 +83,11 @@ jobs:
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
               echo "Secret STATREC_TOKEN set on damagecheck-auth"
             else echo "::warning::Secret STATREC_TOKEN is not set: no Train now button on the admin page"; fi
+            if [ -n "$CLAUDE_ROUTINE_TOKEN" ]; then   # Train now starts the Claude task instead of the Action
+              jq -n '{name: "CLAUDE_ROUTINE_TOKEN", text: (env.CLAUDE_ROUTINE_TOKEN | gsub("^\\s*(Bearer\\s+)?|\\s+$"; "")), type: "secret_text"}' \
+                | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
+              echo "Secret CLAUDE_ROUTINE_TOKEN set on damagecheck-auth"
+            fi
             if [ -n "$HUB86_KEY" ]; then
               jq -n '{name: "HUB86_KEY", text: (env.HUB86_KEY | gsub("^\\s+|\\s+$"; "")), type: "secret_text"}' \
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null

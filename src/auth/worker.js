@@ -8,13 +8,17 @@
 //                          can show reports/flagged.txt and scans.txt and every report's full photos from the debug repo
 //   STATREC_TOKEN          optional: GitHub token (secret, put here by the "Deploy workers" Action from the repository secret with the same
 //                          name; fine-grained, only Damagecheck-test, Actions read and write) for the admin button that starts the stat model training
+//   CLAUDE_ROUTINE_TOKEN   optional: the API token of the Claude task that trains the stat model (secret, from claude.ai/code/routines;
+//                          put here by the "Deploy workers" Action from the repository secret with the same name). Without it Train now starts the GitHub Action
 //   CLASSICRANK_KEY        optional: ClassicRank API key (secret, put here by the "Deploy workers" Action from the repository secret with the same
 //                          name), for the level history on the Your progress tile
 //   HUB86_KEY              optional: 86Hub API key (secret, put here by the same Action from the repository secret with the same name), for the guild tiles
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
 const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
-const STATREC_REPO = "nilse1337/Damagecheck-test", STATREC_AT = 50;   // where the stat model Action lives, and how many new debug photos start it
+const STATREC_REPO = "nilse1337/Damagecheck-test", STATREC_AT = 50;
+// Niels (24 Dec): "Train now" starts a Claude task (it reads the photos itself, then trains) — the scheduled task "Train phone stat model"
+const STATREC_ROUTINE = "trig_01TKvPkokLtfd79g5sdqPoY6";   // where the stat model Action lives, and how many new debug photos start it
 const SESSION_DAYS = 30, MAX_DATA = 1.5e6, STATE_MIN = 10;
 const okOrigin = o => ORIGINS.some(r => r.test(o || ""));
 
@@ -473,7 +477,8 @@ async function admin(req, url, env, me, out){
       if (x && x.status !== "completed"){ const j = await fetch(x.jobs_url, {headers: env.STATREC_TOKEN ? H(env.STATREC_TOKEN) : {"User-Agent": "damagecheck-admin"}});
         const jobs = j.ok ? (await j.json()).jobs || [] : [], steps = jobs.flatMap(q => q.steps || []), cur = steps.find(q => q.status === "in_progress");
         last.step = cur ? cur.name : ""; last.stepN = steps.filter(q => q.status === "completed").length; last.steps = steps.length; } } catch (e) {}
-    return out({ok: true, count, at: STATREC_AT, err, canStart: !!env.STATREC_TOKEN && isOwner(env, me.id), owner: isOwner(env, me.id), last});
+    let claude = null; try { claude = await db.prepare("SELECT t, url FROM statrec_fires ORDER BY t DESC LIMIT 1").first(); } catch (e) {}
+    return out({ok: true, count, at: STATREC_AT, err, canStart: !!(env.STATREC_TOKEN || env.CLAUDE_ROUTINE_TOKEN) && isOwner(env, me.id), byClaude: !!env.CLAUDE_ROUTINE_TOKEN, claude, owner: isOwner(env, me.id), last});
   }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
   if (p === "flagged" && req.method === "GET"){
@@ -504,8 +509,18 @@ async function admin(req, url, env, me, out){
       const k = "border-" + b.border; await (b.on ? db.prepare("DELETE FROM offswitches WHERE k = ?").bind(k) : db.prepare("INSERT OR IGNORE INTO offswitches (k, t) VALUES (?, ?)").bind(k, now)).run();
       await log(a, b.border, b.on ? "on" : "off"); return out({ok: true});
     }
-    if (a === "statrec"){   // start the training now (Action statrec.yml with force), whatever the count
+    if (a === "statrec"){   // start the training now, whatever the count: the Claude task when its token is there, else the Action statrec.yml
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can start the training"}, 403);
+      if (env.CLAUDE_ROUTINE_TOKEN){
+        const r = await fetch(`https://api.anthropic.com/v1/claude_code/routines/${STATREC_ROUTINE}/fire`, {method: "POST",
+          headers: {"Authorization": `Bearer ${env.CLAUDE_ROUTINE_TOKEN}`, "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
+          body: JSON.stringify({text: `Started from the admin page by ${me.name || me.id}.`})});
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return out({ok: false, error: "Claude: " + ((j.error && j.error.message) || r.status)}, 502);
+        await db.prepare("CREATE TABLE IF NOT EXISTS statrec_fires (t INTEGER, url TEXT)").run();
+        await db.prepare("INSERT INTO statrec_fires (t, url) VALUES (?, ?)").bind(now, String(j.claude_code_session_url || "")).run();
+        await log(a, "claude", "started by hand"); return out({ok: true, claude: true, url: j.claude_code_session_url || ""});
+      }
       if (!env.STATREC_TOKEN) return out({ok: false, error: "STATREC_TOKEN is not set up yet"}, 400);
       const r = await fetch(`https://api.github.com/repos/${STATREC_REPO}/actions/workflows/statrec.yml/dispatches`, {method: "POST",
         headers: {"Authorization": `Bearer ${env.STATREC_TOKEN}`, "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28", "Accept": "application/vnd.github+json", "Content-Type": "application/json"},
