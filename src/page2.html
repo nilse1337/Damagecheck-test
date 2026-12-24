@@ -3646,7 +3646,10 @@ function sorter(){
   return (a,b) => { const va=val(a), vb=val(b); if (va < vb) return -dir; if (va > vb) return dir; return a.level - b.level || a.name.localeCompare(b.name); };
 }
 const skillsForJob = () => { const j = jobOf(); return SKILLS.filter(s => s.cls === "all" || (s.cls === j.cls && j.tags.includes(s.job))); };
-function setJob(k){ if (!JOBS[k]) return; S.char.job = k; S.char.cls = JOBS[k].cls; S.bClass = JOBS[k].cls; S.skill = JOBS[k].skill; S.skillLv = skillByKey(S.skill).max; }
+function setJob(k){ if (!JOBS[k]) return; S.char.job = k; S.char.cls = JOBS[k].cls; S.bClass = JOBS[k].cls; S.skill = JOBS[k].skill; S.skillLv = skillByKey(S.skill).max; delete S.skLvs; }
+/* your attack, one for the whole site: the Attack box and Damage per hit (tile + info) all pick it here. A level you set yourself is kept per attack (S.skLvs) for when you come back to it */
+const skillLvOf = k => k === S.skill ? S.skillLv : (S.skLvs || {})[k] || skillByKey(k).max;
+function pickSkill(k){ const lv = skillLvOf(k); S.skLvs = {...(S.skLvs || {}), [S.skill]:S.skillLv}; S.skill = k; S.skillLv = lv; renderAll(); }
 function normSkill(){
   if (!JOBS[S.char.job]) S.char.job = JOBS[S.char.cls] ? S.char.cls : "beginner";
   S.char.cls = JOBS[S.char.job].cls;
@@ -3992,9 +3995,10 @@ document.addEventListener("click", ev => {
     if (def.k !== "mob"){ tileSet({...def}); return; }
     TPICK.mob = true; $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => $("mpSearch").focus(), 30); return; }   // the monster comes from the normal monster window
   if (q("[data-pickmob]")) TPICK = null;
-  if ((b = q("[data-dcrit],[data-delem],[data-dmob],[data-dmobx],[data-dmskk]"))){ ev.stopPropagation(); if (b.getAttribute("aria-disabled")) return; const T = S.dmgT = {...(S.dmgT || {})};   // the Damage per hit tile
+  if (b = q("[data-dmskk]")){ ev.stopPropagation(); dmSkClose(); pickSkill(b.dataset.dmskk); return; }
+  if ((b = q("[data-dcrit],[data-delem],[data-dmob],[data-dmobx]"))){ ev.stopPropagation(); if (b.getAttribute("aria-disabled")) return; const T = S.dmgT = {...(S.dmgT || {})};   // the Damage per hit tile
     if (b.dataset.dmob){ TPICK = {dmg:true}; $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => { $("mpSearch").focus(); const on = $("mpList").querySelector(".on"); if (on) on.scrollIntoView({block:"center"}); }, 30); return; }
-    if (b.dataset.dcrit) T.cr = b.dataset.dcrit === "1"; else if (b.dataset.delem) T.el = elemVal(b.dataset.delem); else if (b.dataset.dmskk){ dmSkClose(); if (b.dataset.dmskk === S.skill) delete T.sk; else T.sk = b.dataset.dmskk; } else delete T.mob;
+    if (b.dataset.dcrit) T.cr = b.dataset.dcrit === "1"; else if (b.dataset.delem) T.el = elemVal(b.dataset.delem); else delete T.mob;
     renderAll(); return; }
   if ((b = q("[data-mppick]")) && TPICK && TPICK.dmg){ ev.stopPropagation(); TPICK = null; $("mobPick").classList.remove("open"); S.dmgT = {...(S.dmgT || {}), mob:b.dataset.mppick}; renderAll(); return; }
   if ((b = q("[data-mppick]")) && TPICK && TPICK.mob){ ev.stopPropagation(); $("mobPick").classList.remove("open"); tileSet({k:"mob", mob:b.dataset.mppick}); return; }
@@ -4087,8 +4091,7 @@ function renderSummary(){
   let km = S.koMode || "low", cr = opts(S.crit, S.elem);
   // the monster's damage numbers with those switches
   const noCrit = o => o && o.c ? Object.assign({}, o, {c:false}) : o;   // + Crit only counts for Highest (Niels: that is how the game shows it), so Lowest and Average leave crits out
-  const calc = (RR, own) => {   // RR = the damage range of an attack, own(e) = its plain numbers on a monster
-  const VAR = new Map(), dOf = (e, o) => { const d = own(e); if (!o) return d;
+  const VAR = new Map(), dOf = (e, o) => { const d = e.dmg; if (!o) return d;
     const em = charger ? (o.x ? elMult({el:o.x}, e) : 1) : d.em, c = o.c ? d.c : 0; if (em === d.em && c === d.c) return d;
     const key = e.id + "|" + c + "|" + em; let n = VAR.get(key); if (n) return n;
     const k = d.defF * em * d.ls, cm = c ? d.cm : 1, lo = clampDmg(RR.min * k), hi = clampDmg(RR.max * k), critHi = clampDmg(RR.max * k * cm), avgHit = (lo + hi) / 2 * (1 + c * (cm - 1)), perCast = avgHit * d.lines * d.hitP;
@@ -4103,8 +4106,6 @@ function renderSummary(){
         r = b < n && p >= 0.2 ? {n, txt:`${b} to ${n} <small class="kopct">(${pc(p)})</small>`, plain:`${b} to ${n}`, pct:pc(p), two:true, lowN:b, tip:`${b} hit${b > 1 ? 's' : ''} (${pc(p)}) – ${n} (${pc(od(n))}); counted as ${n}`}
           : {n, txt:String(n), tip:`${n} hit${n > 1 ? 's' : ''}: ${pc(od(n))}${b < n ? ` (${b}: ${pc(p)})` : ''}`}; } }
     KOC.set(key, r); return r; };
-  return {dOf, koInfo}; };
-  const {dOf, koInfo} = calc(RR, e => e.dmg);
   const koCell = (e) => koInfo(e, cr);
   const koTop = (e, o) => { const d = dOf(e, o), h = d.c > 0 ? d.critHi : d.hi; return h > 0 ? Math.ceil(e.hp / (h * RR.at.hits)) : Infinity; };
   const koN = (e, md, o) => md === "low" ? koInfo(e, o).n : md === "high" ? koTop(e, o) : dOf(e, noCrit(o)).koAvg;   // hits to kill for a pick under Damage range
@@ -4273,12 +4274,7 @@ function renderSummary(){
   const vis = L => L.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name)));
   /* Damage per hit: before the monster's defense, or on the monster you selected (its defense, level and element counted) */
   let DMX = null;   // what the info under the tile needs (dmginfo.js)
-  // the attack picked on the tile itself (S.dmgT.sk) only counts there, at its highest level; without a pick it is the attack at the top
-  const dmgSkill = () => { const k = (S.dmgT || {}).sk; if (!k || k === S.skill || !skillsForJob().some(x => x.k === k)) return {key:S.skill, RR, sk, dOf, koInfo, dmgOf, dmgCr};
-    const o = [S.skill, S.skillLv]; let R; S.skill = k; S.skillLv = skillByKey(k).max; try { R = rawRange(); } finally { [S.skill, S.skillLv] = o; }
-    const C = new Map(), own = e => { let d = C.get(e.id); if (!d) C.set(e.id, d = damageVs(e, R, e.hit)); return d; }, of = {low:clampDmg(R.min), avg:clampDmg((R.min + R.max) / 2), high:clampDmg(R.max)};
-    return {key:k, RR:R, sk:R.sk, ...calc(R, own), dmgOf:of, dmgCr:{low:of.low, avg:of.avg, high:clampDmg(R.max * (crC ? crD / 100 : 1))}}; };
-  const dmgTile = (t, at) => { const {key:skk, RR, sk, dOf, koInfo, dmgOf, dmgCr} = dmgSkill();
+  const dmgTile = (t, at) => { const skk = S.skill;
     const T = S.dmgT || {}, m = T.mob ? BYID.get(T.mob) : null, o = opts(T.cr === true, T.el, sk), k = elK(o, sk), d = m && dOf(m, o), noCr = !crC || crD <= 100, c = o.c && !noCr;
     const row = d ? {low:d.lo, avg:Math.round((d.lo + d.hi) / 2), high:c ? d.critHi : d.hi} : null, N = x => x[0].toUpperCase() + x.slice(1);
     const sw = (a, on, dis, tip, h, lbl) => `<button type="button" ${a} class="${on ? "on" : ""}" role="switch" aria-checked="${on}" ${dis ? 'aria-disabled="true"' : ""} ${lbl ? `aria-label="${lbl}"` : ""} data-tip="${esc(tip)}">${h}</button>`;
@@ -5016,7 +5012,7 @@ $("cSkillDD").addEventListener("keydown", e => {
   items.forEach((b, j) => b.classList.toggle("hi", j === i)); items[i].scrollIntoView({block:"nearest"});
 });
 document.addEventListener("pointerdown", e => { if (!$("cSkillList").hidden && !e.target.closest("#cSkillDD")) skillDDOpen(false); });
-$("cSkill").onchange = e => { S.skill = e.target.value; S.skillLv = skillByKey(S.skill).max; renderAll(); };
+$("cSkill").onchange = e => pickSkill(e.target.value);
 document.querySelectorAll("[data-cbfold]").forEach(b => b.onclick = () => { const k = b.dataset.cbfold; S.cbFold = {...S.cbFold, [k]:!cbShut(k)}; renderAll(); });
 $("btnMore").onclick = () => { S.moreOpen = !S.moreOpen; renderAll(); };
 function addPotion(id){ const p = POTIONS.find(x => x[0] === id); if (!p) return;
