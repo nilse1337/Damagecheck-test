@@ -2398,9 +2398,9 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 .eqcell img{background:#fff}
 .expbar{display:flex;align-items:center;gap:4px;margin:5px 0 1px;font:800 11px/1 system-ui}.expbar[hidden]{display:none}
 /* a tick at every 10%, a white line where your EXP ends, the % next to it (phones: above it) */
-.expbar b{color:#fde047;letter-spacing:.04em;text-shadow:0 1px 0 #000}.expbar .ebx{position:relative;width:166px;height:14px;border-radius:3px;background:#1b1c2a;box-shadow:0 0 0 1px rgba(8,8,22,.6)}
+.expbar b{color:#fde047;letter-spacing:.04em;text-shadow:0 1px 0 #000}.expbar .ebx{position:relative;width:166px;height:10px;border-radius:3px;background:#1b1c2a;box-shadow:0 0 0 1px rgba(8,8,22,.6)}
 .expbar .ebx i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#e4f04b 0 60%,#eeff4e 60% 92%,#a8b03c 92%);border-right:2px solid #fff;border-radius:3px 0 0 3px;transition:width .6s ease}
-.expbar .ebx::after{content:"";position:absolute;inset:4px 0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(30,34,20,.45) calc(10% - 2px) 10%);clip-path:inset(0 2px 0 0)}
+.expbar .ebx::after{content:"";position:absolute;inset:3px 0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(30,34,20,.45) calc(10% - 2px) 10%);clip-path:inset(0 2px 0 0)}
 .expbar small{color:var(--muted);font-weight:600;font-size:11px}
 @media (max-width:700px){.expbar{flex-wrap:wrap}.expbar .ebx{order:1;flex:0 0 100%}}
 #impLive.implive:has(.remopt){flex-wrap:wrap}.remopt{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}.remopt .sctxt{flex:1;min-width:0}
