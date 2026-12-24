@@ -2687,6 +2687,10 @@ html{scrollbar-gutter:stable}
 #tbody > tr.listload td{display:flex;align-items:center;justify-content:center;gap:10px;padding:18px 10px;color:var(--muted);font-size:13px;font-weight:700}
 #tbody > tr.listload .spin{width:18px;height:18px;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:lspin .8s linear infinite}
 @keyframes lspin{to{transform:rotate(360deg)}}
+#impModal.imploading .panel > :not(.mhead):not(#impSteps):not(#impLoad){display:none!important}
+#impLoad{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:36px 16px}
+#impLoad b{font-size:16px}#impLoad small{color:var(--muted);font-size:13px;line-height:1.4;max-width:30ch}
+#impLoad .ilspin{width:40px;height:40px;margin-bottom:8px;border-radius:50%;border:4px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:lspin .8s linear infinite}
 /* ↻ on your character picture: get a fresh one from ClassicRank (otherwise the saved one is used) */
 .cb-ava{position:relative}
 .cb-ava .avarefresh{position:absolute;right:-4px;top:-4px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line2);background:var(--panel);color:var(--text);font:800 15px/1 system-ui,sans-serif;display:grid;place-items:center;cursor:pointer;opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s;box-shadow:0 2px 8px rgba(0,0,0,.4);z-index:2;padding:0}
@@ -5421,22 +5425,25 @@ window.__statLive = {read:(...a) => statRead(...a), show:(...a) => statShow(...a
 function impFault(f){
   $("impFault").innerHTML = f ? `<div class="impwarn"><b>⚠ This photo is ${f === "bright" ? "too bright" : "too blurry"}</b><p>Numbers may be wrong or missing. Please take a new photo${f === "bright" ? " with your screen less bright, or tilt your phone a little" : " and hold your phone still"}.</p><label class="btn go">📷 New photo<input type="file" accept="image/*" hidden data-mphoto="stat"></label></div>` : "";
 }
-function statFromImage(src, W, H){
+function statFromImage(src, W, H, load){
   impFault("");
-  const r = statRead(src, W, H); const ok = statShow(r.res, r.c, r.sc);
-  if (ok >= 8 && statSane(r.res.values)){ statDoubleCheck(r, null);
+  // load: a phone gallery picture with the loader up (impLoading): it goes away once the last read is done, whatever happened
+  const end = p => { if (load) Promise.resolve(p).catch(() => {}).then(() => { try { impLoading(false); } catch(e){} }); };
+  let r; try { r = statRead(src, W, H); } catch(e){ end(); throw e; }
+  const ok = statShow(r.res, r.c, r.sc);
+  if (ok >= 8 && statSane(r.res.values)){ end(statDoubleCheck(r, null));
     try { if (r.c){ window.__scanDebug = {source:"screenshot", session:scanSession(true), pixelReader:r.res.values, soft:!!r.res.soft, photos:[{pic:r.c, values:r.res.values, job:r.res.job}]}; scanDebugBtn(); } } catch(e){}   // test site: 🐞 for screenshots too
     return ok; }
   // few values: probably a photo of a screen → read it the photo way (label colours + text recognition)
   const st = $("impStatus"); if (st) st.insertAdjacentHTML("beforeend", ' <span class="note" id="impPh">· reading it as a photo…</span>');
   let c = src; if (!(src instanceof HTMLCanvasElement)){ c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(src, 0, 0, W, H); }
   window.__statPics = [c];
-  photoStat(c).then(pv => {
+  end(photoStat(c).then(pv => {
     const d = $("impPh"); if (d) d.remove();
     impFault(statFault(c));
     window.__scanDebug = {source:"photo", session:scanSession(true), photos:[{pic:c, values:pv && pv.values, name:pv && pv.name, job:pv && pv.job, txt:pv && pv.txt}], pixelReader:r.res && r.res.values};
-    statFromPhoto(pv, c, r);
-  }).catch(() => { const d = $("impPh"); if (d) d.remove(); statDoubleCheck(r, null); });
+    return statFromPhoto(pv, c, r);
+  }).catch(() => { const d = $("impPh"); if (d) d.remove(); return statDoubleCheck(r, null); }));
   return ok;
 }
 /* a stat window read the photo way (a gallery picture, or the camera's votes over several photos) → the check step.
@@ -5445,7 +5452,7 @@ function statFromPhoto(pv, c, r){
     if (!r) impFault("");   // the camera only takes good photos
     r = r || {res:{values:{}}, c, sc:1};
     const n = pv ? Object.keys(pv.values).length : 0;
-    if (!pv || n < 4){ if (r.res && Object.keys(r.res.values).length) statDoubleCheck(r, null); return; }
+    if (!pv || n < 4){ if (r.res && Object.keys(r.res.values).length) return statDoubleCheck(r, null); return; }
     // a blurry name ("Tiigertiel23") that looks like a character you saved before: use the saved spelling
     // enough read the photo way: the pixel reader's numbers from a photo are guesses, so leave them out
     const photoOnly = n >= 8 || !statSane(r.res.values);
@@ -5613,7 +5620,7 @@ function statDoubleCheck(got, dj){
   if (!got || !got.res || TESS.state !== "ready") return;
   const st = $("impStatus"); if (st) st.insertAdjacentHTML("beforeend", ' <span class="note" id="impDbl">· double-checking…</span>');
   // Tesseract over the stat window, then the game's status bar at the bottom of the same picture (name, HP, MP, EXP again)
-  tessStat(got.c, got.res).then(async tv => {
+  return tessStat(got.c, got.res).then(async tv => {
     if (!tv || !$("impModal").classList.contains("open")) return;
     let bar = null, barC = null; try { if (got.src && got.W){ barC = statBarCut(got.src, got.W, got.H); bar = await statBarRead(barC); } } catch(e){}
     const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#impGrid");

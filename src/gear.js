@@ -2198,32 +2198,52 @@ function flyIn(cards){
 document.addEventListener("click", e => { if (e.target.closest("[data-gearcam]")) gearCam(); });
 if (window.__tess) window.__tess.item = tv => photoItem(tv);   // test hook: a tooltip read → the item
 document.addEventListener("click", e => { const b = e.target.closest("[data-mphelp]"); if (b) photoHelp(b.dataset.mphelp); });
+/* a gallery picture is being read (phones take a while): the fields stay hidden behind a loader until the values are in */
+function impLoading(on, title, sub){
+  const m = $("impModal"); if (!m) return; clearTimeout(impLoading.t);
+  let d = $("impLoad");
+  if (!on){ m.classList.remove("imploading"); if (d) d.remove(); return; }
+  if (!d){ d = document.createElement("div"); d.id = "impLoad"; d.setAttribute("role", "status"); const h = m.querySelector("#impSteps") || m.querySelector(".mhead"); h.after(d); }
+  d.innerHTML = `<span class="ilspin" aria-hidden="true"></span><b>${esc(title || "Reading your screenshot…")}</b><small>${esc(sub || "This can take a moment. We're reading the data from your screenshot.")}</small>`;
+  m.classList.add("imploading");
+  impLoading.t = setTimeout(() => impLoading(false), 120000);   // never spins for ever
+}
+document.addEventListener("click", e => { if (e.target.closest('[data-close="impModal"]')) impLoading(false); });
 document.addEventListener("change", e => {
   const inp = e.target.closest && e.target.closest("[data-mphoto]"); if (!inp) return;
   const fs = [...inp.files], kind = inp.dataset.mphoto, cam = inp.hasAttribute("capture"); inp.value = ""; if (!fs.length) return;
   const one = f => new Promise(res => { const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); res(null); }; im.src = u; });
+  const many = fs.length > 1, what = kind === "gear" ? (many ? "item screenshots" : "item screenshot") : kind === "cinfo" ? "character info" : "screenshot";
+  impLoading(true, `Reading your ${what}…`);
   (async () => {
-    const out = [];
+    const out = []; let bad = false;
     for (const f of fs){
-      const im = await one(f); if (!im){ continue; }
+      if (kind === "gear" && many) impLoading(true, `Reading your item screenshots… (${out.length + 1} of ${fs.length})`);
+      await new Promise(r => setTimeout(r, 30));   // let the loader show before the heavy reading starts
+      const im = await one(f); if (!im){ bad = true; continue; }
       if (kind === "cinfo"){   // CHARACTER INFO may be photographed with the phone sideways: turned the way the window is found
         // (or, found nowhere, a tall picture laid on its long side), then shown with ⟲ / ⟳ and the box to fix it yourself
         const c0 = shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200); let t = null, box = null;
         for (const deg of [0, 180, 90, 270]){ const tt = turnCanvas(c0, deg); let f = null; try { f = photoCharInfoFind(tt); } catch(e){} if (f && f.lx){ t = tt; if (f.box && f.canvas === tt) box = f.box; break; } }
         if (!t) t = c0.height > c0.width ? turnCanvas(c0, 90) : c0;
-        photoCrop(t, cc => { if (cc) handleCinfoPhoto(cc); }, "cinfo", {check:true, box}); return; }
+        impLoading(false); photoCrop(t, cc => { if (cc){ impLoading(true, "Reading your character info…"); handleCinfoPhoto(cc).finally(() => impLoading(false)); } }, "cinfo", {check:true, box}); return; }
       const big = Math.max(im.naturalWidth, im.naturalHeight) > 2200;
       // camera photos and big pictures: crop first; normal screenshots go straight in
       // a tooltip photo: the box starts around the blue see-through tooltip (you can still move it)
       let box0 = null; if (kind === "gear"){ try { box0 = tipRegion(im); } catch(e){} }
+      if (cam || big) impLoading(false);   // you crop it first
       const c = (cam || big) ? await new Promise(res => photoCrop(im, res, kind, box0 ? {box:box0} : undefined)) : null;
       if ((cam || big) && !c) continue;
+      impLoading(true, `Reading your ${what}…`); await new Promise(r => setTimeout(r, 30));
       if (kind === "gear"){ const cc = c || shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200);
         out.push(await new Promise(res => cc.toBlob(b => res(new File([b], f.name || "photo.png", {type:"image/png"})), "image/png"))); }
-      else { const cc = c || im; statFromImage(cc, cc.width || cc.naturalWidth, cc.height || cc.naturalHeight); return; }
+      else { const cc = c || im; statFromImage(cc, cc.width || cc.naturalWidth, cc.height || cc.naturalHeight, true); return; }
     }
-    if (kind === "gear" && out.length) handleGearFiles(out, null).then(rs => { if ((rs || []).some(r => r && r.ok) && IMPW.step === "gear") gearFlash(rs); });
-  })();
+    if (kind === "gear" && out.length) return handleGearFiles(out, null, (i, n) => { if (n > 1) impLoading(true, `Reading your item screenshots… (${i + 1} of ${n})`); })
+      .then(rs => { impLoading(false); if ((rs || []).some(r => r && r.ok) && IMPW.step === "gear") gearFlash(rs); });
+    impLoading(false);   // nothing could be opened (or the crop was cancelled)
+    if (bad && !out.length) toast("⚠ Couldn't open that picture");
+  })().catch(() => impLoading(false));
 });
 /* ---------- third way in: paste screenshots into boxes (Ctrl+V) — each box turns green once it's been read ---------- */
 /* the stat window couldn't be read: a warning over the picture, with a small drawing of how to take the screenshot */
@@ -2667,9 +2687,9 @@ function scanToast(r){
   t._f = setTimeout(() => t.classList.add("fade"), 1300);
   t._r = setTimeout(() => t.remove(), 2000);
 }
-async function handleGearFiles(files, forceSlot){
+async function handleGearFiles(files, forceSlot, step){
   const msgs = [], results = [];
-  for (const f of files){
+  for (const f of files){ if (step) step(results.length, files.length);
     const r = await readTipFile(f, forceSlot); results.push(r);
     if (r.ok && r.slot) await nameFromIcon(r.slot).catch(() => {});
     scanToast(r);
