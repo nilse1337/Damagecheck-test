@@ -2880,7 +2880,7 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 .quest a,.t-own .s a,.t-own .xrows a,.gsteps a,.gtip a{color:inherit}.qnpc{display:flex;align-items:center;gap:10px;margin:8px 0}.qface{width:48px;height:56px;object-fit:contain}.qnpc small{display:block;font-size:12px;opacity:.85}.qrws{display:flex;flex-wrap:wrap;gap:5px}.qrw{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.24);font-size:12.5px}.qit{width:24px;height:24px;object-fit:contain}
 .ghubrow{display:flex;align-items:center;gap:10px;min-width:0}.ghubrow small{display:block;font-size:12px;opacity:.85}#summary .ti:has(> .gban){display:contents}.gban{position:absolute;left:14px;top:0;width:70px;height:88px;padding-top:9px;display:flex;justify-content:center;background:linear-gradient(180deg,#8a6420,#e0b040 55%,#a87a22);clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%)}.gban i{width:52px;height:52px;border-radius:50%;border:3px solid #d5d9e2;background:#1b1f2c;display:grid;place-items:center;overflow:hidden;font-style:normal;font-size:24px}#summary .tile:has(.gban) > :is(.v,.s){margin-left:84px}#summary .tile:has(.gban) .lbl{margin-left:36px!important}
 /* your guild, left of the character, which moves over a little */
-.cb-guild{flex:0 1 270px;display:flex;align-items:flex-start;gap:12px;min-width:0;padding-right:14px;border-right:1px solid var(--line)}.cb-guild[hidden]{display:none}.cb-guild .gban{position:static;flex:none;width:62px;height:84px}
+.cb-guild{flex:0 1 270px;display:flex;align-items:flex-start;gap:12px;min-width:0;padding-right:14px;border-right:1px solid var(--line)}.cb-guild[hidden]{display:none}.cb-guild .gban{left:auto;top:0;width:62px;height:96px;padding-top:14px}.charbar{position:relative}.cb-guild .cgn{min-height:78px;padding-left:74px}
 .cgn{min-width:0}.cgn > b{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.cgn > span{font-size:13px;color:var(--muted)}.cgr{display:inline-block;margin-right:4px;padding:1px 9px;border-radius:7px;background:rgba(224,176,64,.22);color:var(--text)}
 .cgm{margin:3px 0 0;font-size:12.5px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:1150px) and (min-width:761px){.cb-guild{flex:none;max-width:225px}.cgm{display:none}.cb-guild:not([hidden]) ~ .cb-who{flex:1 1 180px}}
@@ -3863,6 +3863,7 @@ const TILE_KINDS = [
     ["quest", "❗", "Next quests", "The next level that opens new quests for you, with the NPC and the reward.", {k:"quest"}]]],
   ["Your guild", [
     ["guild", "🛡️", "Your guild", "Your rank, your place by level and how the guild grows, from 86Hub.", {k:"guild"}],
+    ["gme", "🎖️", "You in your guild", "Your rank, your place by level and in your job, who you can pass next and if you paid this month.", {k:"gme"}],
     ["mates", "🤝", "Guild mates near you", "The guild members closest to your level, to train with.", {k:"mates"}],
     ["gjoin", "🚩", "Guilds you can join", "Guilds in your world that take players of your level.", {k:"gjoin"}]]],
   ["Your character", [
