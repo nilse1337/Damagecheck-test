@@ -10,6 +10,7 @@
 //                          name; fine-grained, only Damagecheck-test, Actions read and write) for the admin button that starts the stat model training
 //   CLASSICRANK_KEY        optional: ClassicRank API key (secret, put here by the "Deploy workers" Action from the repository secret with the same
 //                          name), for the level history on the Your progress tile
+//   HUB86_KEY              optional: 86Hub API key (secret, put here by the same Action from the repository secret with the same name), for the guild tiles
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
 const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -37,8 +38,9 @@ export default {
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
       if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
       const user = await sessionUser(req, env);
-      if (url.pathname === "/suggest" && req.method === "POST") return await suggest(req, env, user, origin, out);   // these two also work without a login
+      if (url.pathname === "/suggest" && req.method === "POST") return await suggest(req, env, user, origin, out);   // these three also work without a login
       if (url.pathname === "/thanks" && req.method === "POST") return await thanks(req, env, user, out);
+      if (url.pathname === "/guild" && req.method === "POST") return await guild(req, env, user, out);
       if (!user) return out({ok: false, error: "not logged in"}, 401);
       { const st = url.searchParams.get("style");   // the site style this account uses (last device wins), for the admin page; written only when it changed
         if (/^([1-9]|10)$/.test(st)) try { await env.DB.prepare("UPDATE users SET style = ?1 WHERE id = ?2 AND style IS NOT ?1").bind(st, user.id).run(); } catch (e) {} }
@@ -218,6 +220,50 @@ async function charNow(origin, url, env, out){
   return out({ok: true, char: d ? {name: d.name, level: d.level, job: d.job, fame: d.fame, gear: Object.fromEntries(Object.entries(d.gear || {}).filter(([, g]) => g && g.name).map(([k, g]) => [k, g.name]))} : null});
 }
 
+/* ---------- /guild {world, name}: your guild on 86Hub and the guilds that take members (what the page gets: top of src/guild.js) ----------
+   You are found in the member lists by the Discord id of your session here, so only you get your own payment. Discord ids never go to the page.
+   Every answer of 86Hub is kept in hub86 for 10 minutes (theirs can be 10 minutes old too), shared by all visitors. Their limit: 60 calls a minute.
+   shortcut: every visit reads all member lists; from about 100 guilds on, give the members a table of their own */
+const HUB = "https://api.86hub.app/api/public/v1", HUB_KEEP = 10 * 60e3, HUB_CALLS = 30;
+async function hubGet(env, paths, left){   // {path: answer, or null when 86Hub has no such part for that guild} · left.n = calls this visit may still make
+  const now = Date.now(), {results} = await env.DB.prepare("SELECT k, data, t FROM hub86 WHERE k IN (SELECT value FROM json_each(?))").bind(JSON.stringify(paths)).all(), R = {}, old = {};
+  results.forEach(r => { old[r.k] = r; R[r.k] = r.data ? JSON.parse(r.data) : null; });
+  const go = paths.filter(k => !old[k] || now - old[k].t > HUB_KEEP).sort((a, b) => (old[a] ? old[a].t : 0) - (old[b] ? old[b].t : 0)).slice(0, left.n); left.n -= go.length;
+  await Promise.all(go.map(async k => {
+    // whoever moves the time on asks 86Hub, the others get the old answer meanwhile
+    if (old[k] && !(await env.DB.prepare("UPDATE hub86 SET t = ? WHERE k = ? AND t = ?").bind(now, k, old[k].t).run()).meta.changes) return;
+    let data; try { const r = await fetch(HUB + k, {headers: {"X-API-Key": env.HUB86_KEY, "Accept": "application/json", "User-Agent": "damagecheck.it/1.0"}}); if (r.ok) data = await r.json(); else if (r.status === 404) data = null; else console.log("86hub", r.status, k); } catch (e) {}
+    if (data === undefined){ if (old[k]) await env.DB.prepare("UPDATE hub86 SET t = ? WHERE k = ?").bind(now - HUB_KEEP + 60e3, k).run(); return; }   // no answer: the old one stays, again in a minute
+    R[k] = data; await env.DB.prepare("INSERT INTO hub86 (k, data, t) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET data = ?2, t = ?3").bind(k, data && JSON.stringify(data), now).run(); }));
+  return R;
+}
+async function guild(req, env, user, out){
+  let b; try { b = await req.json(); } catch (e) { b = null; } b = b || {}; const low = x => String(x || "").toLowerCase(), world = low(b.world), name = low(b.name);
+  if (!["windia", "zenith"].includes(world)) return out({ok: false, error: "bad world"}, 400);
+  if (!env.HUB86_KEY) return out({ok: false, error: "not set up"}, 503);
+  const left = {n: HUB_CALLS}, list = "/guilds?size=200", all = (await hubGet(env, [list], left))[list]; if (!all) return out({ok: false, error: "86Hub didn't answer"}, 502);
+  const G = all.items || [], mem = g => `/guilds/${g.id}/members?size=200`, prof = g => `/guilds/${g.id}`, here = G.filter(g => low(g.world) === world);
+  const pic = p => { const e = p && p.emblem; return e && e.background ? "https://maplestory.io/api/GMS/83/GuildMark/" + ["background", e.background, e.backgroundColor, "mark", e.mark, e.markColor].map(x => encodeURIComponent(x)).join("/") : null; };
+  let st = "login", mine = null;
+  if (user){
+    const M = await hubGet(env, G.map(mem), left);
+    // the character on your page first, then your highest one in this world, then in the other
+    const me = G.flatMap(g => ((M[mem(g)] || {}).items || []).filter(m => m.discordId && String(m.discordId) === String(user.id)).map(m => ({g, m, s: (low(g.world) === world ? 2000 : 0) + (low(m.name) === name ? 1000 : 0) + (m.level || 0)}))).sort((x, y) => y.s - x.s)[0];
+    if (!me && G.some(g => M[mem(g)] === undefined)) return out({ok: false, error: "86Hub didn't answer"}, 502);   // a list is missing: "not registered" would be a guess
+    st = me ? "ok" : "link";
+    if (me){
+      const {g, m} = me, sub = x => `/guilds/${g.id}/${x}`, F = await hubGet(env, [prof(g), sub("history"), sub("stats"), sub("contributions?size=200")], left);
+      const p = F[prof(g)] || {}, pr = p.profile || {}, mo = ((F[sub("stats")] || {}).months || []).find(x => String(x.month).slice(0, 7) === new Date().toISOString().slice(0, 7)), stats = F[sub("stats")], c = F[sub("contributions?size=200")], pay = c && (c.members || []).find(x => x.name === m.name);
+      mine = {id: g.id, name: g.name, world: g.world, url: g.url, emblem: pic(p), master: g.master, n: g.memberCount, me: m.name, lv0: m.level, rank: m.rank, joined: stats ? mo ? mo.joined : 0 : null, left: stats ? mo ? mo.left : 0 : null, lv: pr.minLevel, desc: pr.description,
+        news: ((F[sub("history")] || {}).events || []).map(e => [e.at, e.text]).sort((x, y) => x[0] < y[0] ? 1 : -1).map(e => e[1])[0] || null, paid: !c || !c.enabled ? "off" : !pay ? null : pay.exempt ? "exempt" : !!pay.paid, mem: M[mem(g)].items.map(x => [x.name, x.level, x.job, x.rank])};
+    }
+  }
+  const P = await hubGet(env, here.map(prof), left);
+  const open = here.filter(g => !(mine && mine.id === g.id)).map(g => ({g, p: P[prof(g)]})).filter(x => x.p && x.p.profile && x.p.profile.recruitment === "OPEN")
+    .map(({g, p}) => ({id: g.id, name: g.name, url: g.url, emblem: pic(p), n: g.memberCount, lv: p.profile.minLevel, jobs: p.profile.jobs || [], desc: p.profile.description}));
+  return out({ok: true, st, guild: mine, open});
+}
+
 /* ---------- suggestions from the site's form: judged on the admin page (Requests tab), and once accepted the sender gets one thank-you on the site.
    Who sent it: the logged-in account (from the session, not what the page says) and the random id only the sending browser gets back.
    The character name is typed by the visitor, so it is only shown to the admin and never decides who gets the thank-you. ---------- */
@@ -290,6 +336,7 @@ async function ensure(env){
     env.DB.prepare("CREATE INDEX IF NOT EXISTS crmarks_t ON crmarks(t)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS crpace (m INTEGER PRIMARY KEY, n INTEGER)"),
     env.DB.prepare("DELETE FROM crpace WHERE m < ?").bind(Math.floor(Date.now() / 60e3) - 60),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS hub86 (k TEXT PRIMARY KEY, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
