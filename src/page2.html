@@ -2668,8 +2668,12 @@ body.mdrawer .dbgstyle{display:none!important}
 .list.drops .fwrap,.list.maps .fpanel>:not(.fmap),.list:not(.maps) .fmap{display:none}.fwide{grid-column:1/-1}
 .mlvr{display:flex;gap:12px;font-size:13px;font-weight:600}.mlvr label{display:flex;align-items:center;gap:8px}.mlvr input{width:84px}
 .fpanel.fpanel{background-color:var(--bg)!important}@media (max-width:760px){.qbar .fpanel{top:120px;right:8px;max-height:calc(100vh - 190px)}}   /* phones: the panel opened below the screen */
-/* nine towns: under the search box as soon as they don't fit in it */
-@media (min-width:761px) and (max-width:1500px){.list.maps .msearch::before,.list.maps .msearch .sclear{top:21px}.list.maps .msearch #inSearch{padding-right:46px}.list.maps .msearch .sclear{right:7px}.list.maps .qbar{position:static;transform:none;border:0;padding:0;margin-top:8px;flex-wrap:wrap}.list.maps .qchips{flex-wrap:wrap}}
+/* the towns in the search bar: a few of them, the rest slides open while the mouse is on them (touch: a tap on "+6"); see qFold() */
+.qchip{overflow:hidden;box-sizing:border-box;max-width:180px}.list.maps .qchip{transition:max-width .3s ease,margin .3s ease,padding .3s ease,opacity .2s,background .15s,border-color .15s,color .15s,box-shadow .15s}
+.qchips:not(.open) .qx{max-width:0;margin-right:-5px;padding:0;border-width:0;opacity:0;visibility:hidden}.qchips.open .qmore{display:none}.qmore{--qc:#94a3b8;padding:0 9px}
+@media (min-width:761px){.list.maps .qbar{max-width:calc(100% - 10px);box-sizing:border-box}.list.maps .fwrap{order:1}.list.maps .qreset{order:2}.list.maps .msearch #inSearch{padding-right:min(var(--qw) + 50px,100% - 60px)}}
+@media (min-width:761px) and (max-width:1150px){.list.maps .qbar{top:5px;transform:none;align-items:flex-start;border-radius:9px}.list.maps .qbar:has(.open){background:var(--bg);box-shadow:0 0 0 5px var(--bg)}.list.maps .qchips.open{flex-wrap:wrap;justify-content:flex-end}}
+@media (max-width:760px){.qchips:not(.open) .qx{display:none}}
 #tbody tr:is([data-item],[data-map]){cursor:pointer}
 .dlpic{flex:none;display:grid;place-items:center;width:40px;height:36px}.dlpic img{max-width:34px;max-height:34px;object-fit:contain;image-rendering:pixelated}
 .idrop small{flex:none;font-size:10.5px;font-weight:700;color:var(--muted)}
@@ -2689,6 +2693,9 @@ body.mdrawer .dbgstyle{display:none!important}
 .dwin .imnm small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 .mdot{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;background:var(--sc);box-shadow:0 0 0 1.5px #0b0f17}
 #mapDrawer .smap{--ar:1.5;width:min(100%,max(300px,62vh*var(--ar)));height:auto;max-width:none;aspect-ratio:var(--ar);background:linear-gradient(#27405f,#111a2b)}#mapDrawer .smap.mini{max-width:320px}#mapDrawer .smap:not(.mini) img{image-rendering:auto}#mapDrawer .smap i{width:9px;height:9px;margin:-4.5px 0 0 -4.5px}
+#mapDrawer .smap .npc{position:absolute;height:auto;min-width:14px;transform:translate(-50%,-100%)}#mapDrawer .smap .npc.hit{min-width:24px;z-index:1;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #facc15)}
+.npcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 10px;margin:0 0 14px;font-weight:700}.npcs span{display:flex;align-items:center;gap:8px;min-width:0}.npcs img{width:38px;height:38px;object-fit:contain;flex:none}
+.npcf{display:block;font-size:12px;font-weight:700}
 .maprates{display:grid;gap:12px;font-size:12.5px;line-height:1.45;color:var(--muted)}.maprates b{color:var(--text)}
 .mdback[hidden]{display:none!important}
 @media (min-width:901px){.mdback{position:fixed!important;top:66px;right:62px;z-index:75;display:grid;place-items:center;box-sizing:border-box;width:44px!important;height:44px!important;min-width:0!important;padding:0!important;border-radius:50%!important;border:1px solid rgba(255,255,255,.35)!important;background:rgba(10,14,24,.92)!important;color:#fff!important;font-size:20px!important;line-height:1!important;box-shadow:0 4px 16px rgba(0,0,0,.5)!important}
@@ -4061,7 +4068,7 @@ DECK_MQ.addEventListener("change", () => { deckFit(); deckApply(); });
 DECK5.addEventListener("change", () => renderAll());
 addEventListener("resize", deckFit);
 try { new ResizeObserver(deckFit).observe($("pageCalc")); } catch(x){}
-{ const q = document.querySelector(".qbar"), ro = new ResizeObserver(() => q.parentElement.style.setProperty("--qw", (innerWidth > 760 ? q.offsetWidth : 0) + "px")); ro.observe(q); ro.observe(q.parentElement); }   // room in the search box for the buttons on top of it
+{ const q = document.querySelector(".qbar"), ro = new ResizeObserver(() => q.parentElement.style.setProperty("--qw", (innerWidth > 760 ? q.offsetWidth : 0) + "px")), rf = new ResizeObserver(() => qFold()); rf.observe(q.parentElement); ro.observe(q); ro.observe(q.parentElement); }   // room in the search box for the buttons on top of it
 if (window.TTOPTS === undefined) window.TTOPTS = true;   // the Top 5 filters are unfolded by default
 /* the drop-downs in the Top 5 filters (EXP, Hits to kill): a click opens one, a pick, a click elsewhere or Esc closes it */
 { const shut = not => document.querySelectorAll(".kdd.open").forEach(d => { if (d !== not){ d.classList.remove("open"); d.firstElementChild.setAttribute("aria-expanded", "false"); } });
@@ -4429,7 +4436,7 @@ function renderSummary(){
 function renderList(){
   const L = listState(), tab = L ? S.listTab : "mobs", sw = document.querySelector(".listsw");
   document.querySelector("#layoutMain > .list").classList.toggle("drops", tab === "drops"); document.querySelector("#layoutMain > .list").classList.toggle("maps", tab === "maps"); sw.querySelectorAll("button").forEach(b => { const on = b.dataset.listtab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-  $("inSearch").placeholder = {mobs:"Search monster…", maps:"Search map or monster…", drops:"Search drop…"}[tab]; document.querySelector(".msearch").classList.toggle("has", !!(L ? L.q : S.search));
+  $("inSearch").placeholder = {mobs:"Search monster…", maps:"Search map, monster or NPC…", drops:"Search drop…"}[tab]; document.querySelector(".msearch").classList.toggle("has", !!(L ? L.q : S.search));
   if (L) return L === DLS ? renderDropList() : renderMapList();
   { const on = mobCols().map(c => c[0]); $("colChips").innerHTML = MCOLS.map(([k, l]) => `<button type="button" class="colchip ${on.includes(k) ? 'on' : ''}" data-mcol="${k}">${on.includes(k) ? '✓' : '+'} ${l}</button>`).join("");
     $("fSpecial").checked = !!S.showSpecial;
