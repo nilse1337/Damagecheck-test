@@ -58,7 +58,7 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
   assert.deepEqual((await P.call("/chars?world=zenith&name=Newer")).char.levels, lv[0].levels);
   // search: part of a name, names that start with it first, one world
   await P.call("/scan", null, ch("Anew")); await P.call("/scan", null, ch("Newbie")); const find = async (q, w = "windia") => (await P.call(`/chars?world=${w}&q=${q}`)).chars;
-  assert.deepEqual((await find("NEW")).map(c => c.name), ["Newbie", "Anew"]); assert.deepEqual((await find("new", "zenith")).map(c => c.name), ["Newer"]); assert.deepEqual(await find("zzz"), []); assert.equal((await P.call("/chars?world=windia&q=%25")).ok, false);
+  assert.deepEqual((await find("NEW")).map(c => c.name), ["Newbie", "Anew"]); assert.deepEqual((await find("new", "zenith")).map(c => c.name), ["Newer"]); assert.deepEqual(await find("zzz"), []); for (const t of ["newbei", "nwebie", "newby", "nevbie", "newble", "newbiee"]) assert.equal((await find(t))[0].name, "Newbie", t); assert.deepEqual(await find("thranduil"), []); assert.equal((await P.call("/chars?world=windia&q=%25")).ok, false);
   await P.mf.dispose();
   // account deleted: its characters go too
   await call("/scan", "c", ch("Gone")); await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {Origin: "https://damagecheck.it", Authorization: "Bearer " + "c".repeat(30)}}); assert.equal(await get("gone", "a"), null); assert.equal(await db.prepare("SELECT 1 FROM charlevels WHERE name = 'gone'").first(), null);
