@@ -230,7 +230,7 @@ function setColumn(R){
   if (usesStars() || R.load.stars){
     const c = curStar(), n = R.load.stars, keep = !n;
     const one = keep ? 0 : evalLoadout({stars:n}, R.model, R.mob, R.base).pct;
-    rows.push(`<div class="brow ${keep ? 'keep' : ''}"><div class="bico"><img class="bimg" src="https://cdn.meowdb.com/icons/${keep ? c[2] : n.id}.png" referrerpolicy="no-referrer" alt=""></div>
+    rows.push(`<div class="brow ${keep ? 'keep' : ''}"><div class="bico"><img class="bimg" src="icons/${keep ? c[2] : n.id}.png" referrerpolicy="no-referrer" alt=""></div>
       <div class="bmain"><div class="btop"><span class="bslot">${ammoKind() === "stars" ? "Stars" : "Arrows"}</span><b class="bname">${esc(keep ? c[0] : n.name)}</b>${keep ? '<span class="tag t-cus">KEEP</span>' : ''}</div>
         <div class="bchips"><span class="bchip ${keep ? '' : 'up'}">W.ATK +${keep ? c[1] : n.watk}</span></div>
         <div class="bmeta">${keep ? 'best stars available' : `vs your ${esc(c[0])}${S[ammoKey()] ? '' : ' (assumed — click the stars in the inventory)'}`}</div></div>
