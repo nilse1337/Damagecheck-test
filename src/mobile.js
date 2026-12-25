@@ -76,7 +76,7 @@
     const h = document.querySelector("body > header, header"), n = h && h.querySelector(".nav"); if (!h || !n) return;
     // measure everything first, then set: in turns, every one of them made the browser lay out the whole page again
     const f = document.querySelector("body > .sitefoot"), top = n.offsetTop, nh = n.offsetHeight, fh = f && f.offsetHeight, st = document.documentElement.style;
-    st.setProperty("--hdrHide", isM() ? Math.max(0, top - 6) + "px" : "0px");
+    st.setProperty("--hdrHide", isM() && top > 40 ? top - 6 + "px" : "0px");
     st.setProperty("--navH", isM() ? (nh + 12) + "px" : "0px");
     if (f) st.setProperty("--footH", fh + "px");
   }

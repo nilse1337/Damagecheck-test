@@ -839,7 +839,7 @@ th{padding:8px 8px!important}
 @media (max-width:560px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---- Monsters v2: full-width card rows + details drawer ---- */
-#layoutMain{grid-template-columns:1fr}
+#layoutMain{grid-template-columns:minmax(0,1fr)}
 #mobTable,#mobTable thead,#mobTable tbody{display:block}
 #mobTable{--mcols:minmax(250px,2.7fr) 60px 84px 76px 66px minmax(190px,1.8fr) 84px 86px 80px}
 #mobTable tr{display:grid;grid-template-columns:var(--mcols);align-items:center}
@@ -1067,9 +1067,9 @@ html,body{overflow-x:clip}
   #tbody .mname{font-size:14px}
   #tbody .mline{flex-wrap:wrap;row-gap:3px}
 }
-/* tablets: header on two rows, nothing wider than the screen */
+/* nothing wider than the screen */
 main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
-@media (max-width:1000px){
+@media (max-width:700px){
   header{flex-wrap:wrap;row-gap:8px}
   header .nav{order:3;flex:1 1 100%;margin:0}
   header .nav a{flex:1;justify-content:center;text-align:center}
@@ -2148,9 +2148,9 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   body > header{position:sticky!important;top:calc(-1 * var(--hdrHide, 0px))!important;z-index:30!important}
   body.mdrawer > header,body.mdrawer > .sitefoot{z-index:0!important}
   body > header .logo,body > header .title{order:0}
-  body > header .nav{order:2!important}
+  @media (max-width:700px){body > header .nav{order:2!important}
   body > header .hbtns{order:3;flex:1 1 100%;margin-left:0;justify-content:space-between}
-  body > header .hbtns .worldsel{flex:0 0 auto;margin-right:auto}
+  body > header .hbtns .worldsel{flex:0 0 auto;margin-right:auto}}
   #topTrain,#charbar .cb-groups,.mmore{scroll-margin-top:var(--navH, 60px)}
   /* character editor folds away */
   .cbedit{display:inline-flex}
@@ -2422,6 +2422,9 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
   mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
   padding-left:calc(66px + var(--fpl,0px))!important;padding-right:66px!important;background:color-mix(in srgb,var(--bg) 98%,transparent)!important}}
 @media (min-width:901px) and (max-width:1500px){body > .sitefoot{--fpl:111px}}
+@media (min-width:901px) and (max-width:1199px){.sitefoot .sf-brand,.sitefoot .sf-kofi{display:none}}   /* the links on one line; the Ko-fi tab stands next to them */
+/* tablets: the style tab stays in the empty edge, and a border's top part gets the heading's line to itself */
+@media (min-width:701px) and (max-width:1000px){html body .dbgstyle.mini span{width:19px;font-size:9px!important;letter-spacing:.1em}}@media (max-width:1000px){.sechead:has(+ .framed) .sh-sub{display:none}}
 /* Most useful upgrades: only the title makes room for the tab; the choices use the full width, side by side */
 .colhead.uhead:has(.gpswap) > div:first-child{padding-right:0!important;min-width:0}
 .colhead.uhead:has(.gpswap) > div:first-child > h3,.colhead.uhead:has(.gpswap) > div:first-child > .note{padding-right:340px}
@@ -2510,7 +2513,7 @@ html body #summary .tile.tile .th .lbl{font-family:Nunito,system-ui,-apple-syste
 html body.day #summary .tile.tile .ti{color:color-mix(in srgb,var(--tc) 70%,#111);background:color-mix(in srgb,var(--tc) 18%,#fff)!important}
 html body.day #summary .tile.tile .th .lbl{color:color-mix(in srgb,var(--tc,var(--accent)) 55%,#1a1430)!important;text-shadow:none!important}
 /* PC screens: everything 10% bigger (like browser zoom 110%), only with a mouse and enough room */
-@media (min-width:1280px) and (pointer:fine){html{zoom:1.1}
+@media (min-width:1366px) and (pointer:fine){html{zoom:1.1}
   /* pop-ups that are placed with screen coordinates (tooltips, menus, notices, tour, crop box) undo the zoom, so they land exactly where they belong */
   .ftip,.dcmenu,.starpop2,.setnotice,#tour,.mpcrop{zoom:.909091}}
 /* the page never gets wider than --pageW (Niels, 25 Dec); on wider windows the top bar's contents line up with it */
@@ -2679,6 +2682,7 @@ body.mdrawer .dbgstyle{display:none!important}
 @media (min-width:761px){.list.maps .qbar{max-width:calc(100% - 10px);box-sizing:border-box}.list.maps .fwrap{order:1}.list.maps .qreset{order:2}.list.maps .msearch #inSearch{padding-right:min(var(--qw) + 50px,100% - 60px)}}
 @media (min-width:761px) and (max-width:1150px){.list.maps .qbar{top:5px;transform:none;align-items:flex-start;border-radius:9px}.list.maps .qbar:has(.open){background:var(--bg);box-shadow:0 0 0 5px var(--bg)}.list.maps .qchips.open{flex-wrap:wrap;justify-content:flex-end}}
 @media (max-width:760px){.qchips:not(.open) .qx{display:none}}
+@media (min-width:761px) and (max-width:900px){.list.drops .msearch::before,.list.drops .msearch .sclear{top:21px!important}.list.drops .msearch #inSearch{padding-right:46px}.list.drops .msearch .sclear{right:7px}.list.drops .qbar{position:static;transform:none;border:0;padding:0;margin-top:8px}}   /* seven kinds: a line of their own, or nothing is left to type in */
 #tbody tr:is([data-item],[data-map]){cursor:pointer}
 .dlpic{flex:none;display:grid;place-items:center;width:40px;height:36px}.dlpic img{max-width:34px;max-height:34px;object-fit:contain;image-rendering:pixelated}
 .idrop small{flex:none;font-size:10.5px;font-weight:700;color:var(--muted)}
@@ -2807,7 +2811,10 @@ html body header.hc1 #btnHelp .lbltxt,html body header.hc1 #btnSettings .lbltxt,
 html body header.hc2 .nav .nvl{display:none}
 html body header.hc3 .btn.newscan .nsw{display:none}
 html body header.hc4 .title > span{display:none}
-html body header.hc5{flex-wrap:wrap;row-gap:8px}html body header.hc5 .nav{order:5;flex:1 1 100%;justify-content:center;margin:0}
+html body header.hc5 .worldsel button:not(.wswap){display:none}html body header.hc5 .worldsel .wswap{display:inline-flex}
+html body header.hc6 .btn.newscan .nsc{display:none}
+/* above phones: everything on one row, or two: the logo and the buttons, then the pages over the full width */
+@media (min-width:701px){html body > header:not(.hcrow){flex-wrap:nowrap}html body > header.hcrow{flex-wrap:wrap;row-gap:6px}html body header.hcrow .nav{order:5;flex:1 1 100%;margin:0}html body header.hcrow .nav a{flex:1;justify-content:center;text-align:center}}
 /* keyboard users always see where they are */
 .skiplink{position:fixed;left:12px;top:-60px;z-index:2147483647;padding:10px 16px;border-radius:10px;border:2px solid var(--accent);background:var(--panel);color:var(--text);font:700 14px system-ui,sans-serif;cursor:pointer;transition:top .15s}
 .skiplink:focus{top:12px}
@@ -2936,8 +2943,9 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 .cgn{min-width:0}.cgn > b{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.cgn > span{font-size:13px;color:var(--muted)}.cgr{display:inline-block;margin-right:4px;padding:1px 9px;border-radius:7px;background:rgba(224,176,64,.22);color:var(--text)}
 .cgm{margin:3px 0 0;font-size:12.5px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:1150px) and (min-width:761px){.cb-guild{flex:none;max-width:225px}.cgm{display:none}.cb-guild:not([hidden]) ~ .cb-who{flex:1 1 180px}}
-@media (max-width:1150px){.cb-top:has(> .cb-guild:not([hidden])){flex-wrap:wrap}.cb-guild:not([hidden]) ~ .cb-right .cb-actions{width:100%}}
-@media (max-width:760px){.cb-guild{flex:1 1 180px;border:0;padding:0}.cb-guild:not([hidden]) ~ .cb-who{flex:1 1 calc(100% - 130px)}}
+/* the bars don't fit up here (cbPlace): the medals and the button under each other, right of the character */
+@media (min-width:761px){.cb-top:not(.cb-up) .cb-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none;margin-left:auto}#charbar .cb-top:not(.cb-up) .cb-actions{position:relative;margin:0;align-self:flex-end}.cb-top:not(.cb-up) .savechar{position:absolute;inset:0;z-index:1;padding:0 4px!important;background:linear-gradient(rgba(16,185,129,.18) 0 0),var(--bg);overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:760px){.cb-top:has(> .cb-guild:not([hidden])){flex-wrap:wrap}.cb-guild:not([hidden]) ~ .cb-right .cb-actions{width:100%}.cb-guild{flex:1 1 180px;border:0;padding:0}.cb-guild:not([hidden]) ~ .cb-who{flex:1 1 calc(100% - 130px)}}
 .gsteps{margin:10px 0 4px;padding-left:22px;font-size:14px;line-height:1.7}.gsteps .done{opacity:.6;text-decoration:line-through}.t-own .gopts a.btn{display:inline-flex;align-items:center;color:#fff;text-decoration:none}
 .gcells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}.gcells.g3{grid-template-columns:repeat(3,minmax(0,1fr))}@container tile (max-width:310px){.gcells.g3 > div{padding:5px 7px}.gtm,.dskn{display:none}html body #summary .tile.tile.t-hit:not(.t-own) .th .lbl{flex:none;white-space:nowrap}}.gcells > div{min-width:0;padding:5px 10px;border-radius:9px;background:rgba(0,0,0,.24)}.gcells > div > small{display:block;font-size:11.5px;opacity:.8}.gcells b{display:block;font-size:14px;overflow-wrap:anywhere}.gcells i{font-style:normal;font-size:12px}.gcells i.up{color:var(--tgreen,#8df0a8)}.gcells i.down{color:var(--tred,#ffb3b3)}.t-own .gdesc{margin:8px 0 0;font-size:13px}body.day .gcells > div{background:rgba(255,255,255,.38)}
 .gemb{flex:none;width:17px;height:17px;zoom:2;background:center no-repeat;image-rendering:pixelated}.gdesc{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -3004,6 +3012,7 @@ body.day .gearbox.split.lvscan{background:rgba(255,255,255,.38);border-color:rgb
 @media (min-width:1001px){
   .tview{margin-inline:calc(-1*var(--pk,46px));padding-inline:var(--pk,46px);overflow-x:clip;overflow-y:visible}
   html body #summary{grid-template-columns:none!important;grid-auto-flow:column;--dn:4;grid-auto-columns:calc((100% + 10px)/var(--dn) - 10px);left:calc(var(--ti,0)*(100% + 10px)/var(--dn)*-1)}
+  @media (max-width:1249px){html body #summary{--dn:3}}
   #summary.sliding{transition:left .42s cubic-bezier(.3,.8,.3,1)}
   html body #summary .tile.off.off{opacity:0!important;pointer-events:none;transition:opacity .42s}
   html body #summary .tile.offl.offl,html body #summary .tile.offr.offr{opacity:.38!important}
@@ -3098,7 +3107,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
     <div class="worldsel" id="worldSel" title="World select"></div>
-    <button class="btn newscan" id="btnNewScan" data-tip="<b>Add new character</b><br>Scan a character to add it to your saved characters.<br>💾 Your current character is saved first, so nothing gets lost.<br>🔁 Scan the same character again (same name) and it is only updated, not added twice.">➕ <span class="lbltxt">Add <span class="nsw">new </span>character</span></button>
+    <button class="btn newscan" id="btnNewScan" data-tip="<b>Add new character</b><br>Scan a character to add it to your saved characters.<br>💾 Your current character is saved first, so nothing gets lost.<br>🔁 Scan the same character again (same name) and it is only updated, not added twice.">➕ <span class="lbltxt">Add<span class="nsw"> new</span><span class="nsc"> character</span></span></button>
     <button class="btn resetbtn" id="btnImport" title="Reset data" aria-label="Reset data">↺ <span class="lbltxt">Reset data</span></button>
     <button class="btn helpbtn" id="btnHelp" aria-label="Help: how the site works and where everything is" data-tip="<b>❓ Help</b><br>How the site works and where everything is. Shortcut: press <b>?</b>"><span class="hq" aria-hidden="true">?</span> <span class="lbltxt">Help</span></button>
     <button class="btn" id="btnSettings" title="Settings" aria-label="Settings">⚙ <span class="lbltxt">Settings</span></button>
@@ -3967,7 +3976,7 @@ document.addEventListener("change", ev => { if (!ev.target.matches("[data-lvfile
 /* ---------- your own tiles ----------
    All tiles stand in one row, in the order you drag them to: the standard ones (by name) and your own, 7 at most. Both can be changed and removed: S.tileOff = the standard ones you took away (picking the same thing with the + brings it back). The arrows move the row one tile.
    S.tiles = ["dmg", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.dmgT = {cr, el, mob}: the switches and the monster on the Damage per hit tile · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
-const TILE_MAX = 8, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)"), DECK_N = 4;   // smaller screens have no row to move: every tile is simply shown, the + comes last
+const TILE_MAX = 8, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)"), DECK3 = matchMedia("(max-width:1249px)"), deckN = () => DECK3.matches ? 3 : 4;   // smaller screens have no row to move: every tile is simply shown, the + comes last
 const tileOff = () => Array.isArray(S.tileOff) ? S.tileOff.filter(k => TILE_STD.includes(k)) : [];
 /* until 22 Dec the first standard tile was Hit rate: a row nobody touched gets Damage per hit in its place, in a row you arranged it stays, as one of your own */
 function tilesOld(){
@@ -4004,9 +4013,9 @@ const tilesOn = () => { const out = tileOut(), t = myTiles().filter(x => x !== o
 const tileTaken = (x, but) => tilesOn().some(y => tileId(y) !== but && tileSig(y) === tileSig(x));
 const tileDup = (x, but) => { if (!tileTaken(x, but)) return false; toast("You already have a tile that shows this"); return true; };
 const tileCount = () => tilesOn().length;
-const tileOpen = () => tileCount() < TILE_MAX ? Math.max(1, DECK_N - tileCount()) : 0;   // the open + places at the end of the row: one, or as many as it takes to fill it
+const tileOpen = () => tileCount() < TILE_MAX ? Math.max(1, deckN() - tileCount()) : 0;   // the open + places at the end of the row: one, or as many as it takes to fill it
 const tileById = id => myTiles().find(x => x.id === id) || null;
-const deckEnds = () => { const add = tileOpen(), l = add === 1 ? 1 : 0; return [-l, Math.max(-l, tileCount() + add - DECK_N)]; };   // the row ends with the open +, on screen from the start
+const deckEnds = () => { const add = tileOpen(), l = add === 1 ? 1 : 0; return [-l, Math.max(-l, tileCount() + add - deckN())]; };   // the row ends with the open +, on screen from the start
 /* the choices behind the + : key, icon, name, what it shows, what the tile starts with */
 const TILE_KINDS = [
   ["Where to train", [
@@ -4062,7 +4071,7 @@ function deckApply(){
   const sm = $("summary"), v = $("tview"); if (!sm || !v) return;
   const on = DECK_MQ.matches, [lo, hi] = deckEnds(), at = S.tileAt = Math.max(lo, Math.min(hi, Math.round(S.tileAt) || 0)), i0 = at - lo;
   sm.style.setProperty("--ti", on ? i0 : 0);
-  [...sm.children].filter(c => c.classList.contains("tile")).forEach((c, i) => { const d = !on ? 0 : i < i0 ? i - i0 : i >= i0 + DECK_N ? i - i0 - DECK_N + 1 : 0;
+  [...sm.children].filter(c => c.classList.contains("tile")).forEach((c, i) => { const d = !on ? 0 : i < i0 ? i - i0 : i >= i0 + deckN() ? i - i0 - deckN() + 1 : 0;
     c.classList.toggle("off", !!d); c.classList.toggle("offl", d === -1); c.classList.toggle("offr", d === 1); c.inert = !!d; });
   v.querySelector(".tarr.l").disabled = at <= lo; v.querySelector(".tarr.r").disabled = at >= hi;
 }
@@ -4088,7 +4097,7 @@ function tileJump(x, but){
   const sm = $("summary"), top = () => sm.querySelector(".tile.open").getBoundingClientRect().top, was = sm.querySelector(".tile.open") && top();
   if (TTA) TTA(); S.topList = typeof y === "string" ? y : "x" + y.id; S.topCollapsed = S.topList !== "train"; renderTops();
   const L = [...sm.querySelectorAll(".tile")], i = L.findIndex(e => e.classList.contains("open")), a = L.findIndex(e => !e.classList.contains("off")); if (i < 0) return true;
-  if (L[i].classList.contains("off")) deckGo(i < a ? i - a : i - a - DECK_N + 1);
+  if (L[i].classList.contains("off")) deckGo(i < a ? i - a : i - a - deckN() + 1);
   if (LIST_IN.matches && was != null) scrollBy({top:top() - was, behavior:"instant"});   // phones: it takes the other tile's place on the screen
   return true;
 }
@@ -4162,7 +4171,7 @@ function dragPlace(){ const d = DRAG, b = dragBox(d.el); d.el.style.translate = 
 function dragTick(now){
   const d = DRAG; if (!d) return; const sm = $("summary"), wide = DECK_MQ.matches;
   if (wide){   // over an arrow: the row moves on, one tile at a time
-    const v = $("tview").getBoundingClientRect(), pk = parseFloat($("tview").style.getPropertyValue("--pk")) || 46, in1 = d.y > v.top - 40 && d.y < v.bottom + 40, e = !in1 ? 0 : d.x < v.left + pk ? -1 : d.x > v.right - pk ? 1 : 0, lim = Math.max(0, tilesOn().length - DECK_N);
+    const v = $("tview").getBoundingClientRect(), pk = parseFloat($("tview").style.getPropertyValue("--pk")) || 46, in1 = d.y > v.top - 40 && d.y < v.bottom + 40, e = !in1 ? 0 : d.x < v.left + pk ? -1 : d.x > v.right - pk ? 1 : 0, lim = Math.max(0, tilesOn().length - deckN());
     if (e !== d.edge){ d.edge = e; d.edgeT = now + 350; } else if (e && now > d.edgeT){ d.edgeT = now + 750; const to = S.tileAt + e; if (to >= 0 && to <= lim){ deckGo(e); d.wait = now + 440; } }
   } else { const m = 90, up = d.y < d.y0 - 12, dn = d.y > d.y0 + 12, e = up && d.y < m + 60 ? -1 : dn && d.y > innerHeight - m ? 1 : 0; if (e) scrollBy({top:e * 9, behavior:"instant"}); }   // phones: near the top or bottom the page scrolls along
   if (!(d.wait > now)){
@@ -4196,6 +4205,7 @@ function dragDrop(){
   sm.addEventListener("dragstart", ev => { if (ev.target.closest(".tile")) ev.preventDefault(); });
   sm.addEventListener("contextmenu", ev => { if (DRAG || (dragPress && dragPress.touch)) ev.preventDefault(); }); }
 DECK_MQ.addEventListener("change", () => { deckFit(); deckApply(); });
+DECK3.addEventListener("change", () => renderAll());
 addEventListener("resize", deckFit);
 try { new ResizeObserver(deckFit).observe($("pageCalc")); } catch(x){}
 { const q = document.querySelector(".qbar"), ro = new ResizeObserver(() => q.parentElement.style.setProperty("--qw", (innerWidth > 760 ? q.offsetWidth : 0) + "px")), rf = new ResizeObserver(() => qFold()); rf.observe(q.parentElement); ro.observe(q); ro.observe(q.parentElement); }   // room in the search box for the buttons on top of it
@@ -5035,7 +5045,7 @@ function renderAll(){
   $("btnImport").dataset.tip = '<b style="color:#ff6b6b">Reset data</b><br>Clears your character, gear and choices so you can start over. Your saved character history stays.';   // the two header buttons always stay the same
   $("welcome").classList.toggle("on", page !== "char" && !S.charImported && !S.charTemplate && !WELCOME_PEEK && !(typeof tourAt !== "undefined" && tourAt >= 0));
   { const nod = !S.charImported && !S.charTemplate; document.body.classList.toggle("nodata", nod);   // nothing scanned yet: one glowing "Get started!" instead of scan + reset
-    const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : 'Add <span class="nsw">new </span>character'; if (l.innerHTML !== t) l.innerHTML = t; } }
+    const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : 'Add<span class="nsw"> new</span><span class="nsc"> character</span>'; if (l.innerHTML !== t) l.innerHTML = t; } }
   if ($("tourOn")) $("tourOn").checked = S.tour === "on";
   RR = rawRange();
   EVAL = monsters().map(m => evaluate(m, RR));
@@ -5317,14 +5327,14 @@ $("skipLink").onclick = () => { const m = document.querySelector("main.page.on")
 { const cur = () => ["navCalc","navGear","navHist","navTools"].forEach(id => { const a = $(id); if (a) a.toggleAttribute("aria-current", a.classList.contains("on")); if (a && a.hasAttribute("aria-current")) a.setAttribute("aria-current", "page"); });
   new MutationObserver(cur).observe(document.querySelector("header .nav"), {subtree: true, attributes: true, attributeFilter: ["class"]}); cur(); }
 /* header fit: when the top bar is too wide for the window (more buttons once a character is loaded, the 110% zoom on PC),
-   fold it step by step: Help / Settings / Reset show only their icon, then short page names, then the shorter scan label, then no subtitle */
-{ const H = document.querySelector("body > header"), LV = ["hc1","hc2","hc3","hc4","hc5"];
+   fold it step by step: Help / Settings / Reset show only their icon, then short page names, then the shorter scan label, no subtitle, only your own world, only "Add"; if that is still too wide, the pages get a row of their own */
+{ const H = document.querySelector("body > header"), LV = ["hc1","hc2","hc3","hc4","hc5","hc6"];
   let busy = false;
   const over = () => { const cs = getComputedStyle(H), r = H.getBoundingClientRect(), pad = parseFloat(cs.paddingRight) * r.width / parseFloat(cs.width);   // on wide windows the padding is the empty side: it doesn't count as room
     return [...H.children].some(e => getComputedStyle(e).position !== "absolute" && e.getBoundingClientRect().right > r.right - pad + 1); };
   const fit = () => { if (busy || !H) return; busy = true;
-    H.classList.remove(...LV);
-    if (getComputedStyle(H).flexWrap === "nowrap") for (const c of LV){ if (!over()) break; H.classList.add(c); }
+    H.classList.remove(...LV, "hcrow");
+    if (getComputedStyle(H).flexWrap === "nowrap"){ for (const c of LV){ if (!over()) break; H.classList.add(c); } if (over()){ H.classList.remove(...LV); H.classList.add("hc1", "hc3", "hcrow"); const t = H.querySelector(".title"); if ([...H.querySelectorAll(":scope > .hbtns,:scope > .dcwrap")].some(e => e.offsetTop >= t.offsetTop + t.offsetHeight)) H.classList.add("hc6"); } }
     busy = false; };
   let raf = 0; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
   addEventListener("resize", later); addEventListener("load", later);
