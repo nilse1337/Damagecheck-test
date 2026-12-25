@@ -5571,7 +5571,7 @@ gdrop.addEventListener("drop", e => { const fs = [...e.dataTransfer.files].filte
 $("gearSlots").addEventListener("dragover", e => { const c = e.target.closest(".gcard,.eqcell"); if (c){ e.preventDefault(); c.classList.add("over"); } });
 $("gearSlots").addEventListener("dragleave", e => { const c = e.target.closest(".gcard,.eqcell"); if (c) c.classList.remove("over"); });
 $("gearSlots").addEventListener("drop", e => { const c = e.target.closest(".gcard,.eqcell"); if (!c) return; e.preventDefault(); const fs = [...e.dataTransfer.files].filter(f => f.type.startsWith("image/")); if (fs.length) handleGearFiles(fs, c.dataset.gslot); });
-$("gearClear").onclick = () => { S.gear = {}; Object.keys(IMGS).forEach(k => { if (k !== "stat") delete IMGS[k]; }); saveImgs(); $("gearMsg").innerHTML = ""; renderAll(); };
+$("gearClear").onclick = () => { S.gear = {}; S.gearOff = {}; Object.keys(IMGS).forEach(k => { if (k !== "stat") delete IMGS[k]; }); saveImgs(); $("gearMsg").innerHTML = ""; renderAll(); };
 function loadImage(file){
   const url = URL.createObjectURL(file), img = new Image();
   // phones read a picture slowly: a loader instead of empty fields until it's done (also the Time to level up tile's "Add a screenshot")
@@ -5984,7 +5984,7 @@ function applyStatValues(v, job){
   S.expOf = Number.isFinite(v.expPct) && Number.isFinite(v.exp) ? sw.level : null;   // the level this EXP belongs to (for the Time to level up tile)
   S.bPrimary = c.cls === "magician" ? (c.int || S.bPrimary) : (c.dex || S.bPrimary); S.bLuk = c.luk || S.bLuk;
   if (S.buildTpl){ if (S.builds) delete S.builds[S.buildTpl]; delete S.buildTpl; }   // the example character's build isn't yours
-  S.charImported = Date.now();
+  S.charImported = Date.now(); cleanMyGear();   // by job only: a misread level must not cost you your items
   // remember what the stat window said, so later gear changes can move the totals (gear sits in the "+N" of each stat)
   const G = gearSums(), known = Object.keys(S.gear || {}).length > 0, base = {};
   MAINST.forEach(k => { base[k] = v[k + "Base"] !== undefined ? v[k + "Base"] : known && v[k] !== undefined ? v[k] - G[k] : null; });
@@ -6032,7 +6032,7 @@ function impNewCharGear(){
   if (!other) return;
   expSet(null);
   S.builds = {}; S.buildPick = {}; delete S.buildTpl;   // its build is detected again
-  S.gear = {}; S.statRef = null; S.gearAt = 0; S.gearLv = 0;
+  S.gear = {}; S.gearOff = {}; S.statRef = null; S.gearAt = 0; S.gearLv = 0; forgetGearScan();
   // this character was saved before? then start from its last known equipment
   try { const sn = [...HIST.snaps].reverse().find(x => newName && norm(x.name || "") === norm(newName));
     if (sn && sn.gear) for (const [k, g] of Object.entries(sn.gear)){ const it = g.sub === undefined && g.name ? ITEMS.find(i => i.name === g.name) : null; S.gear[k] = Object.assign({}, g, it ? {sub:it.sub} : {}); } } catch(e){}

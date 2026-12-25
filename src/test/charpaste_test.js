@@ -7,7 +7,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   const f=u.pathname==='/'?'/index.html':u.pathname,p=[B+f,R+f].find(x=>fs.existsSync(x)); return p?r.fulfill({body:fs.readFileSync(p),contentType:mime[p.split('.').pop()]||'application/octet-stream'}):r.fulfill({status:404,body:''});});
  c.setDefaultTimeout(8000);const p=await c.newPage(),errs=[]; p.on('pageerror',e=>errs.push(e.message));
  await p.goto('https://damagecheck.it/'); await p.click('#welcomeTry'); await p.waitForTimeout(3000);
- const K='msacc-fire-ice-v4',st=()=>p.evaluate(k=>{const S=JSON.parse(localStorage.getItem(k));return {lv:S.level,name:S.charName,gear:JSON.stringify(S.gear),buffs:JSON.stringify(S.buffs)};},K);
+ const K='msacc-fire-ice-v4',st=()=>p.evaluate(k=>{const S=JSON.parse(localStorage.getItem(k));return {lv:S.level,name:S.charName,gear:JSON.stringify(Object.entries({...S.gear,...S.gearOff}).sort()),buffs:JSON.stringify(S.buffs)};},K);
  // the example character as if it was scanned
  await p.evaluate(k=>{const S=JSON.parse(localStorage.getItem(k));Object.assign(S,{charImported:true,charTemplate:false,charName:'Liam',tour:'done',buffs:{bless:true}});window.onbeforeunload=null;localStorage.setItem('T',JSON.stringify(S));},K);
  await c.addInitScript(k=>{const t=localStorage.getItem('T');if(t){localStorage.setItem(k,t);localStorage.removeItem('T');}},K); await p.reload(); await p.waitForTimeout(3000);

@@ -90,7 +90,7 @@ function renderCharPage(){
   else if (!c) h = cpHead(esc(k.name)) + cpEmpty("🔍", `There is no page for ${esc(k.name)} here`, "A character gets its page once its stat window is scanned on Damagecheck.");
   else {
     const off = p => c.hide.includes(p), gone = p => off(p) && !c.mine, mark = p => off(p) ? "hidden for others" : "";   // gone: not for you
-    const J = JOBS[c.job] || {label:c.job}, gear = c.gear || {}, items = Object.keys(gear).length, s = {st:c.st, gear, job:c.job}, sk = c.skill && SKILLS.find(x => x.k === c.skill), pc = c.exp;
+    const J = JOBS[c.job] || {label:c.job}, gear = {...c.gear}, items = (cleanGear(gear, J.cls, c.level), Object.keys(gear).length), s = {st:c.st, gear, job:c.job}, sk = c.skill && SKILLS.find(x => x.k === c.skill), pc = c.exp;
     const facts = [["Gear score", c.score != null ? fmt(c.score) : null], ["Build", c.build], ["Main attack", sk ? sk.name + (c.skillLv ? ` · Lv ${c.skillLv}` : "") : null], ["Fame", c.fame], ["Last scan", crDay(c.t, true)]].filter(x => x[1] != null && x[1] !== "");
     h = (c.mine && CP.mine.length > 1 ? cpHead("My characters", "pick one to see its page") + `<div class="hchars">${CP.mine.map(m => `<a class="panel hchr ${cpId(m) === cpId(c) ? "on" : ""}" href="${cpLink(m)}">${cpPic(m)}<div><h3>${esc(m.name)}</h3><p><b>Lv ${m.level}</b> · ${esc((JOBS[m.job] || {}).label || m.job)}</p></div></a>`).join("")}</div>` : "")
       + cpHead(c.mine ? "My profile" : "Character")

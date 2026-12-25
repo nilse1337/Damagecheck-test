@@ -34,7 +34,10 @@ const WEAPON_MODEL = sub => {
   return {W, P:"str", Q:["dex"]};
 };
 const genderOK = it => { const x = itemGender(it); return !x || x === (S.gender || detectGender() || "m"); };
-const usable = (it, cls) => (it.job === 0 || (it.job & (JOB_BIT[cls] || 0))) && genderOK(it);
+const jobFits = (it, cls) => it.job === 0 || !!(it.job & (JOB_BIT[cls] || 0));
+const usable = (it, cls) => jobFits(it, cls) && genderOK(it);
+/* can this class wear a saved or scanned item? One without a known name goes by its type (a claw is never a mage's) */
+function gearFits(g, cls){ const it = g.name && ITEMS.find(i => i.name === g.name); return !cls || g.sub === undefined && !it || (it ? jobFits(it, cls) : ITEMS.some(i => i.sub === g.sub && jobFits(i, cls))); }
 const weaponOK = sub => jobOf().weapons.includes(sub);
 const statLine = st => GSTATS.filter(([k]) => st[k]).map(([k,l]) => `${l} ${st[k] > 0 ? '+' : ''}${st[k]}`).join(" · ") || "no attack stats";
 
@@ -47,7 +50,9 @@ Object.values(S.gear).forEach(g => { if (g && g.st) for (const k in g.st) if (g.
 const IMG_KEY = "msacc-gear-img-v1";
 let IMGS = {};
 try { IMGS = JSON.parse(localStorage.getItem(IMG_KEY) || "{}") || {}; } catch(e){ IMGS = {}; }
+/* the pictures belong to the character they were scanned on: another character in use (switched, or loaded from your account) = they go */
 function saveImgs(){
+  for (const k in IMGS) if (!IMGS[k].own) IMGS[k].own = charKey(S.charName);
   try { localStorage.setItem(IMG_KEY, JSON.stringify(IMGS)); return true; }
   catch(e){ // storage full: first drop the big screenshots (oldest first) but keep the small item icons
     const keys = Object.keys(IMGS).sort((a,b) => (IMGS[a].t||0) - (IMGS[b].t||0));
@@ -219,7 +224,9 @@ function slotCard(slot, label, icon){
   else if (g) body = `<div class="gbody">${IMGS[slot] && IMGS[slot].src ? `<img class="gimg" src="${IMGS[slot].src}" data-gimg="${slot}" alt="" title="Click to enlarge">` : ''}<div style="min-width:0"><div class="gname">${itemIconId(g.name) ? iconImg(itemIconId(g.name), "", "iicon") + " " : ""}${esc(g.name || SUBTYPES[g.sub])}${Number.isFinite(g.plus) && g.plus > 0 ? ` <span class="gplus">(+${g.plus})</span>` : ""}</div>
       <div class="gstats">${GSTATS.filter(([k]) => g.st[k]).map(([k,l]) => `<span class="gchip ${k==='int'||k==='matk'?'mag':''}">${l} ${g.st[k]>0?'+':''}${g.st[k]}</span>`).join("")}${EXSTATS.filter(([k]) => g.ex && g.ex[k]).map(([k,l]) => `<span class="gchip def" title="Shown only — doesn't change damage">${l} ${g.ex[k]>0?'+':''}${g.ex[k]}</span>`).join("") || (GSTATS.some(([k]) => g.st[k]) ? '' : '<span class="note">no stats</span>')}</div>
       <div class="note">${g.slots > 0 ? `<b class="ok">${g.slots}</b> upgrade slot${g.slots>1?'s':''} left` : 'no slots left'}</div></div></div>`;
-  else body = `<div class="gempty">No item yet · <a href="#" data-gedit="${slot}">✏️ type it in by hand</a></div>`;
+  else { const off = (S.gearOff || {})[slot], old = oldGear(slot);
+    body = `<div class="gempty">${off ? `<b>${esc(off.name || SUBTYPES[off.sub])} is turned off</b>${esc(CLASS_LABEL[S.char.cls])}s can't wear it.<br>` : "No item yet · "}<a href="#" data-gedit="${slot}">✏️ type it in by hand</a>
+      ${old.length ? `<div class="impalts" style="justify-content:center"><span>Select older gear:</span>${old.map(([k, g], i) => `<button type="button" class="altpick" data-gold="${slot}|${i}" title="${esc(statLine(g.st || {}))}">${itemIconId(g.name) ? iconImg(itemIconId(g.name), "", "iicon") : ""}${esc(g.name || SUBTYPES[g.sub])}${g.plus > 0 ? ` (+${g.plus})` : ""}</button>`).join("")}</div>` : ""}</div>`; }
   return `<div class="gcard ${g?'has':''}" data-gslot="${slot}">
     <div class="ghead"><span>${icon} ${label}</span>${g && !editing ? `<span class="gbtns"><button class="btn ghost small" data-gedit="${slot}" title="Edit">✎</button><button class="btn ghost small" data-gclear="${slot}" title="Remove">✕</button></span>` : ''}</div>
     ${body}</div>`;
@@ -256,28 +263,46 @@ function charCard(){
 }
 const EQUIP_LAYOUT = [["hat",3,1,"HAT"],["earrings",4,2,"EAR ACC"],["cape",1,3,"CAPE"],["top",2,3,"TOP"],["weapon",4,3,"WEAPON"],["shield",5,3,"SHIELD"],["gloves",1,4,"GLOVES"],["bottom",2,4,"BOTTOM"],["shoes",2,5,"SHOES"]];
 const SLOT_ICON = {weapon:"⚔", hat:"🎩", overall:"👘", top:"👕", bottom:"👖", gloves:"🧤", shoes:"👢", cape:"🧣", shield:"🛡", earrings:"💎"};
+/* earlier items of this character for an empty slot, newest first (Niels, 25 Dec: "Select older gear") */
+function oldGear(slot){
+  const key = curKey(), seen = new Set(), L = [];
+  for (const s of [...HIST.snaps].sort((a, b) => b.t - a.t)) if (skey(s) === key) for (const k of slot === "top" ? ["top", "overall"] : [slot]){ const g = s.gear && s.gear[k]; if (!g) continue;
+    const it = ITEMS.find(i => i.name === g.name), sig = JSON.stringify([g.name, g.st, g.slots]); if (seen.has(sig) || !gearFits(g, S.char.cls) || it && it.lv > S.level) continue;
+    seen.add(sig); L.push([k, Object.assign({}, g, it ? {sub:it.sub} : {})]); }
+  return L.slice(0, 6);
+}
 /* gear another character left behind (older versions kept the previous character's gear when a new one was scanned):
-   drop every item this character can't wear — wrong class or a higher level than the character */
-function cleanGear(gear, cls, lv){
+   take out every item this character can't wear — wrong class or a higher level than the character. off: where it is kept, and
+   where it comes back from when it does fit (the job was misread) */
+function cleanGear(gear, cls, lv, off){
   let n = 0; if (!gear) return 0;
+  for (const [k, g] of Object.entries(off || {})) if (!gear[k] && !(k === "overall" ? gear.top || gear.bottom : (k === "top" || k === "bottom") && gear.overall) && gearFits(g, cls) && !(lv && (ITEMS.find(i => i.name === g.name) || {}).lv > lv)){ gear[k] = g; delete off[k]; n++; }
   for (const [k, g] of Object.entries(gear)){
-    if (!g || !g.name || k === "stars") continue;
-    const it = ITEMS.find(i => i.name === g.name); if (!it) continue;
-    const jobOk = !cls || cls === "beginner" ? it.job === 0 || cls === undefined : (it.job === 0 || (it.job & (JOB_BIT[cls] || 0)));
-    if (!jobOk || (lv && it.lv > lv)){ delete gear[k]; n++; }
+    if (!g || k === "stars") continue;
+    const it = g.name && ITEMS.find(i => i.name === g.name), jobOk = gearFits(g, cls);
+    if (!jobOk || (lv && it && it.lv > lv)){ delete gear[k]; if (off && !jobOk) off[k] = g; n++; }
   }
+  return n;
+}
+function cleanMyGear(lv){   // the character in use. Its totals come from the stat window: an item that was never on it doesn't move them
+  if (!S.gear || !(S.charImported || S.charTemplate)) return 0;
+  const n = cleanGear(S.gear, S.char && S.char.cls, lv, S.gearOff = S.gearOff || {}); if (n) Object.keys(S.gearOff).forEach(k => delete IMGS[k]); if (n && S.statRef && S.statRef.gear) S.statRef.gear = gearSums();
   return n;
 }
 function cleanAllGear(){
   try {
     let n = 0;
     const cls = j => (JOBS[j] || {}).cls;
-    if (S.gear && (S.charImported || S.charTemplate)) n += cleanGear(S.gear, S.char && S.char.cls, S.level);
-    if (typeof HIST !== "undefined") for (const sn of HIST.snaps) if (sn.gear) n += cleanGear(sn.gear, cls(sn.job), sn.lv);
+    n += cleanMyGear(S.level);
+    if (typeof HIST !== "undefined") for (const sn of HIST.snaps) if (sn.gear){ const off = sn.gearOff || {}; n += cleanGear(sn.gear, cls(sn.job), sn.lv, off); if (Object.keys(off).length) sn.gearOff = off; else delete sn.gearOff; }
+    const me = charKey(S.charName), many = new Set(HIST.snaps.map(s => charKey(s.name))).size > 1, bad = Object.keys(IMGS).filter(k => IMGS[k].own ? IMGS[k].own !== me : many);   // no owner: from before 25 Dec, could be another character's
+    if (bad.length){ bad.forEach(k => delete IMGS[k]); n++; } saveImgs();
     if (n){ save(); if (typeof histSave === "function") histSave(); renderAll(); }
   } catch(e){ console.warn("cleanAllGear", e); }
 }
 setTimeout(cleanAllGear, 0);
+/* another character: the pictures and what the live scan remembers of the last one's equipment go (an alt got the other's item names and pictures) */
+function forgetGearScan(){ Object.keys(IMGS).forEach(k => delete IMGS[k]); saveImgs(); LIVE.inv = LIVE.invFe = LIVE.invCrop = LIVE.invSig = LIVE.invCells = LIVE.hist = LIVE.lock = LIVE.picked = null; LIVE.last = ""; LIVE.tipDone = []; }
 /* a random set of starter (noob) gear, only to show what the equipment window looks like before anything is scanned */
 function noobGear(){
   const pick = subs => { const l = ITEMS.filter(it => subs.includes(it.sub) && it.lv <= 10 && !it.job && itemIconId(it.name)); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
@@ -297,10 +322,11 @@ function equipWindow(demo, extra){
     if (slot === "bottom" && GR.overall && !g) blocked = true;
     const im = demo ? null : IMGS[key];
     const inner = g ? (g.pic ? `<img src="${g.pic}" alt="">` : im && im.icon ? `<img src="${im.icon}" alt="">` : itemIconId(g.name) ? iconImg(itemIconId(g.name), SLOT_ICON[key], "eqico") : `<span class="eqemo">${SLOT_ICON[key]}</span>`) : blocked ? "" : `<span class="eqlbl">${label}</span>`;
-    const tip = g && g.pic ? `${g.name || label} — seen in your equipment window, hover it in game for its stats` : demo ? (g ? `Example: ${g.name}` : label) : g ? `${SUBTYPES[g.sub]}: ${statLine(g.st)}${g.slots ? ' · ' + g.slots + ' slots left' : ''}` : blocked ? "Covered by your overall" : `Empty — paste a ${label.toLowerCase()} tooltip or click to fill in`;
+    const turned = !g && !blocked && !demo && (S.gearOff || {})[key];
+    const tip = turned ? `${turned.name || SUBTYPES[turned.sub]} is turned off: not for a ${CLASS_LABEL[S.char.cls]}. Click to select older gear` : g && g.pic ? `${g.name || label} — seen in your equipment window, hover it in game for its stats` : demo ? (g ? `Example: ${g.name}` : label) : g ? `${SUBTYPES[g.sub]}: ${statLine(g.st)}${g.slots ? ' · ' + g.slots + ' slots left' : ''}` : blocked ? "Covered by your overall" : `Empty — paste a ${label.toLowerCase()} tooltip or click to fill in`;
     // the pop-in only the first time this picture shows in this slot (Niels: every redraw played it again, as if all were added again)
     const seenNew = g && g.pic && !demo && EQ_POPPED[key] !== g.pic.length + "|" + (g.name || ""); if (seenNew) EQ_POPPED[key] = g.pic.length + "|" + (g.name || "");
-    return `<div class="eqcell ${g ? 'has' : ''} ${g && g.pic ? (seenNew || demo ? 'seenc' : 'seenc seenq') : ''} ${blocked ? 'blocked' : ''} ${sel === key ? 'sel' : ''}" style="grid-column:${col};grid-row:${row}" data-gsel="${key}" data-gslot="${key}" title="${esc(tip)}">${inner}${g && g.slots ? `<span class="eqslots">${g.slots}</span>` : ''}${blocked ? '<span class="eqlbl">BOTTOM</span>' : ''}</div>`;
+    return `<div class="eqcell ${g ? 'has' : ''} ${g && g.pic ? (seenNew || demo ? 'seenc' : 'seenc seenq') : ''} ${blocked ? 'blocked' : ''} ${sel === key ? 'sel' : ''}" style="grid-column:${col};grid-row:${row}" data-gsel="${key}" data-gslot="${key}" title="${esc(tip)}">${inner}${g && g.slots ? `<span class="eqslots">${g.slots}</span>` : ''}${blocked ? '<span class="eqlbl">BOTTOM</span>' : ''}${turned ? '<span class="eqslots" style="color:#c2410c">!</span>' : ''}</div>`;
   }).join("");
   return `<div class="eqwin"><div class="eqtitle">EQUIPMENT INVENTORY</div>
     <div class="eqbody">
@@ -370,7 +396,7 @@ function guessName(g, v){
   const rd = k => (k === "wdef" || k === "mdef") ? (v[k] || 0) : (g.st[k] || 0);
   if (!keys.some(k => rd(k))) return "";
   let best = null, bs = Infinity, tie = false;
-  ITEMS.filter(it => it.sub === g.sub).forEach(it => {
+  ITEMS.filter(it => it.sub === g.sub && jobFits(it, S.char.cls)).forEach(it => {
     const hasDef = it.st.wdef || it.st.mdef, ks = hasDef ? keys : keys.filter(k => k !== "wdef" && k !== "mdef");   // no defense data for this item: compare the other stats only
     if (!ks.every(k => (it.st[k] || 0) <= rd(k) + 0.1)) return;
     if (fitPenalty(it, Object.assign({}, g, {ex: exStats(v)})) >= 0.25) return;   // MeowDB's numbers for it don't fit what you read
@@ -475,6 +501,9 @@ function gearFromTip(res){
 }
 function placeGear(g, forceSlot){
   const slot = forceSlot || SUB_TO_SLOT(g.sub);
+  if ((S.charImported || S.charTemplate) && !gearFits(g, S.char.cls)){   // Niels, 25 Dec: refuse gear of another job, the job from the stat window decides
+    toast(`✕ Not added: ${esc(g.name || SUBTYPES[g.sub])} is not for a ${esc(CLASS_LABEL[S.char.cls])}`); return null; }
+  if (S.gearOff) (slot === "overall" ? ["overall", "top", "bottom"] : slot === "top" || slot === "bottom" ? [slot, "overall"] : [slot]).forEach(k => delete S.gearOff[k]);
   if (slot === "overall"){ delete S.gear.top; delete S.gear.bottom; }
   if (slot === "top" || slot === "bottom") delete S.gear.overall;
   // guess the item name from MeowDB: same subtype, base stats ≤ read stats, closest total
@@ -577,7 +606,7 @@ function readTipCanvas0(c, forceSlot, res, live, tv){
             S[ammoKey()] = (hit.find(s => s[0] === S[ammoKey()]) || hit[0])[0]; IMGS[ammoKey()] = {src:snapshot(c), t:Date.now()}; saveImgs(); res({ok:true, stars:true}); }); return; }
         }
         if (!g){ res({ok:false}); return; }
-        const slot = placeGear(g, null); IMGS[slot] = {src:snapshot(c), icon:iconCrop(cc, r.icon), t:Date.now()}; if (slot === "overall"){ delete IMGS.top; delete IMGS.bottom; } if (slot === "top" || slot === "bottom") delete IMGS.overall; saveImgs(); res({ok:true, slot, g}); return;
+        const slot = placeGear(g, null); if (!slot){ res({ok:false, job:true}); return; } IMGS[slot] = {src:snapshot(c), icon:iconCrop(cc, r.icon), t:Date.now()}; if (slot === "overall"){ delete IMGS.top; delete IMGS.bottom; } if (slot === "top" || slot === "bottom") delete IMGS.overall; saveImgs(); res({ok:true, slot, g}); return;
       }
       // stars slot selected: a throwing-star tooltip → match the stars by their W.ATK
       const starSel = (forceSlot || S.gearSel) === "stars";
@@ -600,8 +629,8 @@ function readTipCanvas0(c, forceSlot, res, live, tv){
       if (!r.lines.length && !live){ try { sv = StatOCR.read(x.getImageData(0, 0, c.width, c.height)); } catch(e){} }
       if (sv && Object.keys(sv.values).length >= 5){ applyStat(sv); IMGS.stat = {src:snapshot(c), t:Date.now()}; saveImgs(); res({ok:true, stat:true}); return; }
       const g = gearFromTip(r); if (g) tessNameInto(g, r);
-      if (g){ const slot = placeGear(g, forceSlot && SLOT_SUBS[forceSlot].includes(g.sub) ? forceSlot : null); IMGS[slot] = {src:snapshot(c), icon:iconCrop(cc, r.icon), t:Date.now()}; if (slot === "overall"){ delete IMGS.top; delete IMGS.bottom; } if (slot === "top" || slot === "bottom") delete IMGS.overall; saveImgs(); res({ok:true, slot, g}); }
-      else if (r.lines.length && forceSlot){ IMGS[forceSlot] = {src:snapshot(c), icon:iconCrop(cc, r.icon), t:Date.now()}; saveImgs(); S.gear[forceSlot] = {sub:SLOT_SUBS[forceSlot][0], st:Object.fromEntries(GSTATS.filter(([k]) => r.values[k]).map(([k]) => [k, r.values[k]])), slots:r.values.slots || 0, name:"", ex:exStats(r.values)}; S.gear[forceSlot].name = guessName(S.gear[forceSlot], r.values); res({ok:true, slot:forceSlot}); }
+      if (g){ const slot = placeGear(g, forceSlot && SLOT_SUBS[forceSlot].includes(g.sub) ? forceSlot : null); if (!slot){ res({ok:false, job:true}); return; } IMGS[slot] = {src:snapshot(c), icon:iconCrop(cc, r.icon), t:Date.now()}; if (slot === "overall"){ delete IMGS.top; delete IMGS.bottom; } if (slot === "top" || slot === "bottom") delete IMGS.overall; saveImgs(); res({ok:true, slot, g}); }
+      else if (r.lines.length && forceSlot){ IMGS[forceSlot] = {src:snapshot(c), icon:iconCrop(cc, r.icon), t:Date.now()}; saveImgs(); S.gear[forceSlot] = {sub:forceSlot === "weapon" ? defaultWeapon() : SLOT_SUBS[forceSlot][0], st:Object.fromEntries(GSTATS.filter(([k]) => r.values[k]).map(([k]) => [k, r.values[k]])), slots:r.values.slots || 0, name:"", ex:exStats(r.values)}; S.gear[forceSlot].name = guessName(S.gear[forceSlot], r.values); res({ok:true, slot:forceSlot}); }
       else {
         // maybe it's the character stat window
         let sv = null; try { sv = StatOCR.read(x.getImageData(0, 0, c.width, c.height)); } catch(e){}
@@ -973,7 +1002,7 @@ function impNextGear(){
   // a full import starts the equipment from empty: only items hovered now count (old or another character's gear
   // stays out of the window and the totals). Skipping the step puts the old gear back.
   // Back to this step later ("Change" on Equipment, after Continue): the items read in this import stay, to fix or add to
-  if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; IMPW.slots = {}; LIVE.tipDone = []; if (IMPW.cr) crGearFill(); }
+  if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; S.gearOff = {}; IMPW.slots = {}; LIVE.tipDone = []; if (IMPW.cr) crGearFill(); }
   IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive();
   if (IMPW.gearReview){ const r = IMPW.gearReview; IMPW.gearReview = null; gearCam({found:r.found, review:true}); } }
 /* phones: no screen sharing. The ways to import, best one first (Niels, 23 Dec). "Live scan" only shows where phoneScanOn() (test site). "Take a photo" is gone; its button had data-mphelp="${kind}" */
@@ -1002,7 +1031,8 @@ async function crChar(name){   // {name, level, job, fame, gear:{slot: item name
 /* the items ClassicRank saw you wear, with their normal stats (it doesn't know your scrolls); an item you had here already keeps its own */
 function crGearFill(){
   const old = IMPW.gearStash || {};
-  for (const [k, n] of Object.entries(IMPW.cr.gear)){ const it = ITEMS.find(x => x.name === n); if (!it || SUB_TO_SLOT(it.sub) !== k) continue;
+  for (const [k, n] of Object.entries(IMPW.cr.gear)){ const it = ITEMS.find(x => x.name === n); if (!it || SUB_TO_SLOT(it.sub) !== k || S.char.cls && !jobFits(it, S.char.cls)) continue;
+    if (!(old[k] && old[k].name === n)) delete IMGS[k];
     S.gear[k] = old[k] && old[k].name === n ? old[k] : {name:n, sub:it.sub, st:Object.fromEntries(GSTATS.filter(([q]) => it.st[q]).map(([q]) => [q, it.st[q]])), ex:exStats(it.st), slots:it.slots}; }
   if (Object.keys(S.gear).length){ S.gearAt = Date.now(); S.gearLv = S.level; }
 }
@@ -2036,7 +2066,7 @@ function gearCam(resume){
     // fly from the check list into the EQUIPMENT INVENTORY, then save
     const cards = [...rev.querySelectorAll("[data-rslot]")].map(el => { const ic = el.querySelector("img.gcrico"); return {slot:el.dataset.rslot, r:(ic || el).getBoundingClientRect(), src:ic ? ic.src : found[el.dataset.rslot].pic}; });
     Object.entries(found).forEach(([slot, f]) => { const g = Object.assign({}, f.g); if (g.unsure && rev.querySelector(`[data-rslot="${slot}"]`)) { delete g.unsure; delete g.unsureKeys; g.edited = true; }
-      const at = placeGear(g, null); IMGS[at] = {src:f.pic, t:Date.now()}; });
+      const at = placeGear(g, null); if (at) IMGS[at] = {src:f.pic, t:Date.now()}; });
     saveImgs(); save(); close(); S.gearEdit = null; renderAll();   // close() also forgets the saved scan
     try { if ($("impModal").classList.contains("open")) renderLive(); } catch(e){}
     flyIn(cards);
@@ -2626,7 +2656,7 @@ async function nameFromIcon(slot){
   const g = S.gear[slot], im = IMGS[slot]; if (!g || !im || !im.icon || g.nameSure) return;   // name already read as text
   const crop = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = im.icon; });
   if (!crop) return; const mine = iconFeat(crop, false); if (!mine) return;
-  const cands = ITEMS.filter(it => it.sub === g.sub && it.lv <= S.level + 10 && itemIconId(it.name));
+  const cands = ITEMS.filter(it => it.sub === g.sub && jobFits(it, S.char.cls) && it.lv <= S.level + 10 && itemIconId(it.name));
   if (cands.length > 400) return;   // features come from the table: a few hundred comparisons is still instant
   const feats = await Promise.all(cands.map(it => loadIconFeat(itemIconId(it.name))));
   let best = null, second = null; const rank = [];
@@ -2657,7 +2687,7 @@ const NAMED_TRY = new Set();
 function nameOldItems(){
   // first: an unnamed item that can only be one item (base stats + used slots)
   Object.keys(S.gear).forEach(sl => { const g = S.gear[sl]; if (!g || g.name || typeof couldBe !== "function") return;
-    const m = ITEMS.filter(it => it.lv <= S.level + 10 && couldBe(it, g) && Object.keys(it.st).some(k => GSTATS.some(([q]) => q === k)));
+    const m = ITEMS.filter(it => it.lv <= S.level + 10 && jobFits(it, S.char.cls) && couldBe(it, g) && Object.keys(it.st).some(k => GSTATS.some(([q]) => q === k)));
     if (m.length === 1) g.name = m[0].name; });
   const todo = Object.keys(S.gear).filter(sl => S.gear[sl] && !S.gear[sl].name && IMGS[sl] && IMGS[sl].icon && !NAMED_TRY.has(sl + JSON.stringify(S.gear[sl].st)));
   if (!todo.length) return;
@@ -2697,6 +2727,7 @@ async function handleGearFiles(files, forceSlot, step){
     if (r.stars){ msgs.push(r.ok ? `<span class="ok">✓</span> ${ammoName()}: ${esc(curStar()[0])} (W.ATK +${curStar()[1]})${r.amb ? ' — two kinds have this W.ATK, click that slot to switch' : ''}` : `<span class="bad">✕ Couldn't read the stars from that screenshot.</span> Pick them from the list under the inventory.`); continue; }
     if (r.ok && r.stat){ msgs.push(`<span class="ok">✓</span> Character updated from your stat window: ${esc(jobOf().label)}, Lv ${S.level}`); continue; }
     if (r.ok){ const g = S.gear[r.slot]; msgs.push(`<span class="ok">✓</span> ${SLOTS.find(s => s[0] === r.slot)[1]}: ${statLine(g.st)}${g.slots ? ` · ${g.slots} slots` : ''}`); }
+    else if (r.job) msgs.push(`<span class="bad">✕ Not added:</span> that item is not for a ${esc(CLASS_LABEL[S.char.cls])}.`);
     else msgs.push(`<span class="bad">✕ Couldn't read that tooltip.</span> Use an uncropped PNG screenshot with the whole tooltip visible.`);
   }
   $("gearMsg").innerHTML = msgs.join("<br>");
@@ -2711,10 +2742,13 @@ document.addEventListener("click", ev => {
   if (cell){ const k = cell.dataset.gsel; if (cell.classList.contains("blocked")){ S.gearSel = "overall"; } else S.gearSel = k; if (!S.gear[S.gearSel]) S.gearEdit = null; renderGear(); return; }
   const im = ev.target.closest("[data-gimg]");
   if (im && IMGS[im.dataset.gimg]){ $("lightImg").src = IMGS[im.dataset.gimg].src; $("lightbox").classList.add("open"); return; }
-  const t = ev.target.closest("[data-gedit],[data-gclear],[data-gsave],[data-gcancel],[data-gfilter],[data-gpaste],[data-jumpcalc]");
+  const t = ev.target.closest("[data-gedit],[data-gclear],[data-gsave],[data-gcancel],[data-gfilter],[data-gpaste],[data-jumpcalc],[data-gold]");
   if (!t) return;
   if (t.dataset.gedit){ ev.preventDefault(); S.gearEdit = t.dataset.gedit; renderGear(); return; }
-  if (t.dataset.gclear){ delete S.gear[t.dataset.gclear]; delete IMGS[t.dataset.gclear]; saveImgs(); renderAll(); return; }
+  if (t.dataset.gclear){ delete S.gear[t.dataset.gclear]; if (S.gearOff) delete S.gearOff[t.dataset.gclear]; delete IMGS[t.dataset.gclear]; saveImgs(); renderAll(); return; }
+  if (t.dataset.gold){ const [s, i] = t.dataset.gold.split("|"), [k, g] = oldGear(s)[i];
+    if (S.statRef) S.statRef.fillTo = Date.now() + 2000;   // your stat window already counted what you wear
+    placeGear(JSON.parse(JSON.stringify(g)), k); delete IMGS[k]; saveImgs(); renderAll(); return; }
   if (t.dataset.gcancel){ S.gearEdit = null; renderGear(); return; }
   if (t.dataset.gfilter){ S.gearFilter = t.dataset.gfilter; renderAll(); return; }
   if (t.dataset.jumpcalc){ S.page = "calc"; }
@@ -2756,7 +2790,7 @@ function randomTemplate(){
   if (bk === "str") base.str = Math.min(lv + ri(0, 20), Math.floor(total * 0.35));   // STR bandit: STR for STR daggers
   base[G.main] = total - Object.keys(base).filter(k => k !== G.main).reduce((a, k) => a + base[k], 0);
   // set the character first, so the gear checks use these stats
-  S.level = lv; S.gear = {}; setJob(job);
+  S.level = lv; S.gear = {}; S.gearOff = {}; setJob(job);
   Object.assign(S.char, base, {critRate:5, critDmg:120});
   const pickFor = (subs, spread) => {
     const ok = ITEMS.filter(it => subs.includes(it.sub) && usable(it, cls) && it.lv <= lv && wearCheck(it, null).ok);
