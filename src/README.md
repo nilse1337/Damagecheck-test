@@ -31,7 +31,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `guild.js` | guild tiles (Your guild, You in your guild, Guild mates near you, Guilds you can join, Rival guilds by gear score through `/rivals`) and the guild strip on the character block, from 86Hub (then ClassicRank) through `/guild` in `auth/worker.js`; test: `test/guild_test.js` |
 | `friends.js` | the Your friends tile: sort, add someone from Damagecheck (`/chars?q=`), and the window that reads the in-game buddy list from the shared screen or at most 4 screenshots (`buddies` in `ocr.js`) and shows levels over time; saved in `S.friends`; test: `test/friends_test.js` |
 | `../fonts/` | Nunito, Fredoka and Press Start 2P (latin, OFL), used by `page2.html` and `style2.js`; goes along to the live site |
-| `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers |
+| `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers. On a shared screen `tipByLine` (`gear.js`) finds the item tooltip by its white line and orange dots; test: `test/tooltip_test.js` |
 | `paddle.js`, `mobile.js` | phone scanner (PaddleOCR via ONNX Runtime Web) |
 | `sync.js`, `qr.js` | phone ↔ computer link |
 | `frames.js` | borders around the character block: own pixel art drawn from shapes, and ten made of the game's own pictures (`borders/`, scripts/build_borders.py) (`FRAMES`), one to choose per 7 achievements in the medals window |

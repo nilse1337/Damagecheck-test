@@ -641,7 +641,36 @@ function readTipCanvas0(c, forceSlot, res, live, tv){
 /* ---------- live screen share: find the item tooltip on the shared Maple window ---------- */
 const LIVE = {stream:null, video:null, timer:null, last:"", busy:false, n:0, msg:"", mode:"gear", statOk:0};
 const isTipBg = (r, g, b) => { const mx = Math.max(r, g, b), l = 0.3*r + 0.59*g + 0.11*b; return mx <= 150 && l < 95 && b >= r - 4 && b >= g - 12 && b >= 28; };   // dark, bluish/neutral (the tooltip is semi-transparent navy)
+/* the tooltip by its own marks: the white line under the job row (224 px at normal size) with a column of orange dots under it.
+   The see-through box itself can melt together with a dark map behind it (25 Dec: Brown Guiltian in a dark forest was never found).
+   Starts at the item's name, so an owner's name above it ("BunnyLumi's") is left out. */
+function tipByLine(c){
+  const W = c.width, H = c.height, px = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, H).data;
+  const white = o => px[o] > 165 && px[o+1] > 165 && px[o+2] > 165, orange = o => px[o] > 125 && px[o] - px[o+1] > 22 && px[o] - px[o+2] > 12;
+  let best = null;
+  for (let y = 60; y < H - 30; y++) for (let x = 40; x < W; x += 40){   // the line is over 150 px long: every 40th pixel is enough to hit it
+    if (!white((y*W + x)*4)) continue;
+    const end = d => { let e = x; for (let i = x + d; i >= 0 && i < W && Math.abs(i - e) <= 3; i += d) if (white((y*W + i)*4)) e = i; return e; };   // a compressed share can break the line for a pixel or two
+    const a = end(-1), z = end(1);
+    const L = z - a + 1, sc = L / 224; x = Math.max(x, z);
+    if (L < 150 || L > 900) continue;
+    const dark = yy => { let n = 0; if (yy < 0 || yy >= H) return 0; for (let i = a; i <= z; i++) if (isTipBg(px[(yy*W + i)*4], px[(yy*W + i)*4+1], px[(yy*W + i)*4+2])) n++; return n / L; };
+    if (dark(y - Math.ceil(3*sc)) < 0.6 || dark(y + Math.ceil(4*sc)) < 0.6) continue;
+    const dots = []; let s = -1;
+    for (let yy = y + Math.round(6*sc); yy < Math.min(H, y + 330*sc); yy++){
+      let on = false; for (let i = a + Math.round(sc); i <= a + 10*sc && !on; i++) on = orange((yy*W + i)*4);
+      if (on && s < 0) s = yy; if (!on && s >= 0){ if (yy - s <= 7*sc) dots.push((s + yy - 1) / 2); s = -1; } }
+    if (dots.length < 2 || dots[0] - y > 26*sc) continue;
+    const p = dots.slice(1).map((d, i) => d - dots[i]).find(d => d >= 10*sc && d <= 22*sc); if (!p) continue;
+    let n = 1, last = dots[0]; for (const d of dots.slice(1)){ const k = Math.round((d - last) / p); if (k >= 1 && k <= 3 && Math.abs(d - last - k*p) <= p * 0.2){ last = d; n++; } }   // one or two dots may be lost
+    if (n < 2) continue;
+    if (!best || n > best.n){ const x0 = Math.max(0, Math.round(a - 7*sc)), y0 = Math.max(0, Math.round(y - 128*p/16));
+      best = {x:x0, y:y0, w:Math.min(W, Math.round(a + 230*sc)) - x0, h:Math.min(H, Math.round(last + 1.2*p)) - y0, n}; }
+  }
+  return best;
+}
 function findTooltip(c){
+  const bl = tipByLine(c); if (bl) return bl;
   const W = c.width, H = c.height, s = 4, gw = Math.floor(W / s), gh = Math.floor(H / s);
   const px = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, H).data;
   const m = new Uint8Array(gw * gh);
