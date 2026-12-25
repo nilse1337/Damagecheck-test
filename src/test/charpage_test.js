@@ -50,9 +50,18 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
   assert.equal((await P.call("/admin/action", "b", fill)).error, "not allowed"); assert.equal((await P.call("/admin/action", "a", fill)).n, 1);
   pl = await one("oldone"); assert.deepEqual([pl.name, pl.level, pl.score, pl.t, pl.claimed, pl.exp], ["OldOne", 33, 77, 5, false, 12]); assert.deepEqual(pl.st, {int: 150, acc: 80, critDmg: 120}); assert.equal((await one("loose")).level, 45); assert(!/Discordname|22222/.test(JSON.stringify(pl)));
   assert.deepEqual((await P.call("/admin/ranking", "a")).chars.map(c => c.page), [0, 1, 1]);
+  // the levels: earlier scans at the fill, then one point per new level; a level above the last scan stays out
+  for (const [id, lv, t] of [["p1", 28, 1], ["p2", 28, 2], ["p3", 88, 3], ["n1", 30, 9]]) await P.db.prepare("INSERT INTO reports (id, kind, t, char, vals) VALUES (?, 'stats', ?, 'Newer', ?)").bind(id, t, JSON.stringify({...v, level: "" + lv})).run();
+  assert.equal((await P.call("/admin/action", "a", {action: "charfill", chars: [{id: "n1", world: "zenith", score: 1}]})).n, 1);
+  await P.call("/scan", null, ch("Newer", {world: "zenith", level: 31})); await P.call("/scan", null, ch("Newer", {world: "zenith", level: 31}));
+  const lv = (await P.call("/chars?world=zenith&names=newer,nobody&levels=1")).chars; assert.equal(lv.length, 1); assert.deepEqual(lv[0].levels.map(x => x[1]), [28, 30, 31]); assert.equal(lv[0].levels[0][0], 1);
+  assert.deepEqual((await P.call("/chars?world=zenith&name=Newer")).char.levels, lv[0].levels);
+  // search: part of a name, names that start with it first, one world
+  await P.call("/scan", null, ch("Anew")); await P.call("/scan", null, ch("Newbie")); const find = async (q, w = "windia") => (await P.call(`/chars?world=${w}&q=${q}`)).chars;
+  assert.deepEqual((await find("NEW")).map(c => c.name), ["Newbie", "Anew"]); assert.deepEqual((await find("new", "zenith")).map(c => c.name), ["Newer"]); assert.deepEqual(await find("zzz"), []); assert.equal((await P.call("/chars?world=windia&q=%25")).ok, false);
   await P.mf.dispose();
   // account deleted: its characters go too
-  await call("/scan", "c", ch("Gone")); await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {Origin: "https://damagecheck.it", Authorization: "Bearer " + "c".repeat(30)}}); assert.equal(await get("gone", "a"), null);
+  await call("/scan", "c", ch("Gone")); await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {Origin: "https://damagecheck.it", Authorization: "Bearer " + "c".repeat(30)}}); assert.equal(await get("gone", "a"), null); assert.equal(await db.prepare("SELECT 1 FROM charlevels WHERE name = 'gone'").first(), null);
   await call("/scan", "b", ch("Second", {job: "cleric", level: 31, gear: {}, score: 800})); await call("/scan", null, ch("Loose"));
   console.log("worker ok");
 
