@@ -770,6 +770,13 @@ html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,va
 .tight .cbj{display:none}.cb-up .cb-medals{margin-left:-4px}
 .cb-top.cb-up{margin-bottom:0}.cb-up + .remind-slot.wide:not(:empty){margin-top:12px}
 .cb-up .cb-actions{grid-column:2;max-width:100%;flex-wrap:nowrap}.cb-up #saveSlotBox{min-width:0}.cb-up .savechar{max-width:100%;overflow:hidden;text-overflow:ellipsis}.cb-actions .btn{white-space:nowrap}   /* the Save button is there for 2 seconds: it never pushes the bars away */
+/* Stats fills the room left of an open Character or Attack box, in their look (cbPlace moves it here from More stats & buffs) */
+.cb-up.cb-st{display:grid;grid-template:auto 1fr/auto auto minmax(0,314px) minmax(0,1fr);column-gap:0}.cb-st>:is(.cb-guild,.cb-ava,.cb-who){margin-right:14px}
+.cb-st .cb-guild{grid-area:1/1;width:270px}.cb-st .cb-ava{grid-area:1/2}.cb-st .cb-who{grid-area:1/3}.cb-st .cb-right{grid-area:1/4/3/5;align-self:stretch}.cb-st .cb-bars{align-self:stretch}.cb-st .mstats{--gc:var(--c-mobs);grid-area:2/1/3/4;container-type:inline-size;align-self:stretch;margin:0 14px 0 0;display:flex;flex-direction:column;cursor:auto;border:1px solid color-mix(in srgb,var(--gc) 38%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--panel) 70%,transparent)}
+.cb-st .mstats h4{height:32px;margin:0;padding:0 5px 0 14px;flex-wrap:nowrap!important;white-space:nowrap;border-radius:11px 11px 0 0;background:color-mix(in srgb,var(--gc) 20%,transparent);font-size:15px;font-weight:800}
+.cb-st .mstats h4 .note{font-weight:500}@container (max-width:520px){.cb-st .mstats h4 .note{display:none}}.cb-st .mstats .updbtn{flex:none;min-height:0;height:24px;padding:0 9px;font-size:12.5px}
+.cb-st .statgrid{flex:1;align-content:space-evenly;gap:8px 12px;padding:8px 14px 10px}.cb-st .statgrid .lbl{margin:0 0 3px;font-size:12.5px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}.cb-st .statgrid .txt{height:34px}
+.more-grid:not(:has(.mstats)){grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
 @media (min-width:901px){.cb-who #accNote{display:none}}   /* the card shows it; on phones the cards are folded away */
 @media (max-width:760px){.cb-top{flex-wrap:wrap}.cb-actions{width:100%;justify-content:flex-start}.cb-grp dd small{display:block;margin:0}.cb-grp .gr>div{padding:0 10px}.cb-grp .gr>div:first-child{padding-left:14px}}
 
@@ -1818,8 +1825,8 @@ body.st10 .sechead{background:none!important}
 body.st10 .sechead b{font-weight:800;color:#fff}
 body.st10 .sechead b::before{width:9px;height:9px;border-radius:0;transform:rotate(45deg) scale(.8);background:var(--accent)}
 body.st10 .panel,body.st10 .tile,body.st10 .gcard,body.st10 .tablewrap,body.st10 .fpanel,body.st10 .modal .panel{background:var(--panel);border:1px solid var(--line)!important;box-shadow:0 0 0 1px rgba(8,8,22,.55),0 8px 22px rgba(5,5,20,.45)!important}
-body.st10 .cb-grp{background:color-mix(in srgb,var(--well) 45%,var(--panel))}
-body.st10 .cb-grp .gh{background:linear-gradient(180deg,var(--bar1),var(--bar2));color:#fff}body.st10 .cb-grp .gh svg{fill:#fff}
+body.st10 :is(.cb-grp,.cb-st .mstats){background:color-mix(in srgb,var(--well) 45%,var(--panel))}
+body.st10 :is(.cb-grp .gh,.cb-st .mstats h4){background:linear-gradient(180deg,var(--bar1),var(--bar2));color:#fff}body.st10 .cb-grp .gh svg{fill:#fff}
 body.st10 .btn{background:linear-gradient(180deg,#5d6090,#4c4f7a);border:1px solid #7074a6;box-shadow:inset 0 -2px 0 rgba(0,0,0,.22);color:#fff;font-weight:600}
 body.st10 .btn:hover{border-color:var(--accent)}
 html body.st10 header .btn.newscan,body.st10 .btn.primary{background:linear-gradient(180deg,#a3bf17,#7f9a06)!important;border-color:#bcd63a!important;color:#fff!important;font-weight:800;text-shadow:0 1px 1px rgba(0,0,0,.55);box-shadow:inset 0 -3px 0 #61770a!important}
@@ -3437,7 +3444,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
     <ul class="hkeys">
       <li>Nothing to install, no account needed. A scanned character gets its own public page.</li>
       <li>The site only reads pictures of your game window. It never touches the game.</li>
-      <li>Leveled up or new gear? Press <b>📷 Update stat window</b> under <b>More stats &amp; buffs</b>.</li>
+      <li>Leveled up or new gear? Press <b>📷 Update stat window</b> in the <b>Stats</b> box: open <b>Character</b> or <b>More stats &amp; buffs</b>.</li>
       <li>Keyboard: <kbd>?</kbd> opens this help, <kbd>Esc</kbd> closes a window.</li>
     </ul>
   </div>
@@ -3858,7 +3865,9 @@ function cbPlace(){
   const left = w($("cbGuild"), 270) + w($("cbAva")) + w(top.querySelector(".cb-who"), 300) + 3 * CB_GAP;
   const up = innerWidth > 900 && W - left >= Math.max(CB_BARS, line($("cbMedals"), 4) + 2 + line(top.querySelector(".cb-actions"), 8));
   top.classList.toggle("cb-up", up);
-  const on = document.activeElement, box = $(up ? "cbBars" : "cbGroups");
+  const on = document.activeElement, box = $(up ? "cbBars" : "cbGroups"), st = document.querySelector("#charbar .mstats"), stUp = up && !(cbShut("char") && cbShut("atk"));
+  top.classList.toggle("cb-st", stUp);
+  if (stUp !== (st.parentElement === top)) stUp ? top.append(st) : document.querySelector("#more .more-grid").prepend(st);
   if (!box.children.length) box.append(...document.querySelectorAll("#charbar .cb-grp"));   // both together, open or not
   for (const e of [$("charSum"), $("skillSum")]){ e.classList.remove("tight"); e.classList.toggle("tight", e.scrollWidth > e.clientWidth); }
   if (on !== document.activeElement) on.focus({preventScroll:true});   // moving a box takes the focus away
@@ -3973,7 +3982,7 @@ function lvScanBox(){
 }
 const lvSel = on => { if (LV_SEL !== on){ LV_SEL = on; $("charbar").classList.toggle("pasting", on === "char"); renderSummary(); } };
 /* a click on the character block (guild, picture, name; not on a link, button or field in it): the next Ctrl+V updates only your stat window */
-const cbSel = t => matchMedia("(hover:hover) and (pointer:fine)").matches && !!t.closest("#charbar:not(.noch) .cb-top") && !t.closest("a,button,select,label,.cb-grp");
+const cbSel = t => matchMedia("(hover:hover) and (pointer:fine)").matches && !!t.closest("#charbar:not(.noch) .cb-top") && !t.closest("a,button,select,label,.cb-grp,.mstats");
 function lvScanFile(f){ if (!f || !/^image\//.test(f.type)) return; lvSel(false); openUpdate("stat"); IMPW.lvl = true; loadImage(f); }
 async function lvScanShare(){
   lvSel(false); if (!LIVE.stream){ await liveStart("stat"); if (!LIVE.stream){ IMPW.live = false; return; } }   // picker closed without a window: nothing changes
