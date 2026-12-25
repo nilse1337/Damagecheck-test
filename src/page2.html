@@ -2689,13 +2689,13 @@ body.mdrawer .dbgstyle{display:none!important}
 /* phones: the description folds out under the titles */
 @media (max-width:860px){.sechead.listsw{flex-wrap:wrap}.sechead.listsw .sh-sub{order:1;flex:0 0 100%;max-width:none;max-height:0;white-space:normal;transition:max-height .35s ease,opacity .25s}.sechead.listsw .on+.sh-sub{max-width:none;max-height:40px;margin:4px 0 0}}
 @media (max-width:600px){.listsw button{margin-right:14px}.listsw button:last-of-type{margin-right:0}body .sechead.listsw b{font-size:18px}body.st9 .sechead.listsw b::after{content:none}body.st5 .sechead.listsw b::after{width:80px}body.st10 .sechead.listsw b{font-size:16px}}
-.list.drops .fwrap,.list.maps .fpanel>:not(.fmap),.list:not(.maps) .fmap{display:none}.fwide{grid-column:1/-1}
+.list.maps .fpanel>:not(.fmap),.list.drops .fpanel>:not(.fdrop),.list:not(.maps):not(.drops) :is(.fmap,.fdrop){display:none}.fwide{grid-column:1/-1}
 .mlvr{display:flex;gap:12px;font-size:13px;font-weight:600}.mlvr label{display:flex;align-items:center;gap:8px}.mlvr input{width:84px}
 .fpanel.fpanel{background-color:var(--bg)!important}@media (max-width:760px){.qbar .fpanel{top:120px;right:8px;max-height:calc(100vh - 190px);max-height:calc(100dvh - 128px - var(--footH,62px));overscroll-behavior:contain;padding-bottom:88px}}   /* phones: the panel opened below the screen; dvh: the browser's own bar pushes the footer up */
 /* the towns in the search bar: a few of them, the rest slides open while the mouse is on them (touch: a tap on "+6"); see qFold() */
 .qchip{overflow:hidden;box-sizing:border-box;max-width:180px}.list.maps .qchip{transition:max-width .3s ease,margin .3s ease,padding .3s ease,opacity .2s,background .15s,border-color .15s,color .15s,box-shadow .15s}
 .qchips:not(.open) .qx{max-width:0;margin-right:-5px;padding:0;border-width:0;opacity:0;visibility:hidden}.qchips.open .qmore{display:none}.qmore{--qc:#94a3b8;padding:0 9px}
-@media (min-width:761px){.list.maps .qbar{max-width:calc(100% - 10px);box-sizing:border-box}.list.maps .fwrap{order:1}.list.maps .qreset{order:2}.list.maps .msearch #inSearch{padding-right:min(var(--qw) + 50px,100% - 60px)}}
+@media (min-width:761px){.list.maps .qbar{max-width:calc(100% - 10px);box-sizing:border-box}.list:is(.maps,.drops) .fwrap{order:1}.list:is(.maps,.drops) .qreset{order:2}.list.maps .msearch #inSearch{padding-right:min(var(--qw) + 50px,100% - 60px)}}
 @media (min-width:761px) and (max-width:1150px){.list.maps .qbar{top:5px;transform:none;align-items:flex-start;border-radius:9px}.list.maps .qbar:has(.open){background:var(--qb,var(--bg));box-shadow:0 0 0 5px var(--qb,var(--bg))}.list.maps .qchips.open{flex-wrap:wrap;justify-content:flex-end}}
 @media (max-width:760px){.qchips:not(.open) .qx{display:none}}
 @media (min-width:761px) and (max-width:900px){.list.drops .msearch::before,.list.drops .msearch .sclear{top:21px!important}.list.drops .msearch #inSearch{padding-right:46px}.list.drops .msearch .sclear{right:7px}.list.drops .qbar{position:static;transform:none;border:0;padding:0;margin-top:8px}}   /* seven kinds: a line of their own, or nothing is left to type in */
@@ -3251,7 +3251,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
             </div>
             <div class="fsec"><h4>Hide monsters</h4><div class="exwrap"><button class="btn small exbtn" id="btnExclude" type="button" hidden>🚫 Turn Off<span id="exCount"></span></button><div class="expop open" id="exPop"></div></div></div>
             <div class="fsec fcols"><h4>Columns in the list</h4><div class="colchips" id="colChips"></div></div>
-            <div class="fsec fmap fwide"><h4>Monster level</h4><div class="colchips"><button type="button" class="colchip" data-mlv="me">Near my level</button><button type="button" class="colchip" data-mlv="1-9">1–9</button><button type="button" class="colchip" data-mlv="10-19">10–19</button><button type="button" class="colchip" data-mlv="20-29">20–29</button><button type="button" class="colchip" data-mlv="30-39">30–39</button><button type="button" class="colchip" data-mlv="40-49">40–49</button><button type="button" class="colchip" data-mlv="50-">50+</button></div>
+            <div class="fsec fmap fdrop fwide"><h4 id="fLvT">Monster level</h4><div class="colchips"><button type="button" class="colchip" data-mlv="me">Near my level</button><button type="button" class="colchip" data-mlv="1-9">1–9</button><button type="button" class="colchip" data-mlv="10-19">10–19</button><button type="button" class="colchip" data-mlv="20-29">20–29</button><button type="button" class="colchip" data-mlv="30-39">30–39</button><button type="button" class="colchip" data-mlv="40-49">40–49</button><button type="button" class="colchip" data-mlv="50-">50+</button></div>
               <div class="mlvr"><label>From <input type="number" class="txt" data-mf="lo" min="1" max="200" inputmode="numeric" placeholder="1"></label><label>to <input type="number" class="txt" data-mf="hi" min="1" max="200" inputmode="numeric" placeholder="any"></label></div></div>
             <div class="fsec fmap"><h4>For your character</h4>
               <label class="ftoggle"><input type="checkbox" data-mf="hit"> Monsters I always hit (100%)</label>
@@ -3261,6 +3261,16 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
               <label class="ftoggle"><input type="checkbox" data-mf="xp"> EXP/hr known around my level</label>
               <label class="flab">Spawns</label><select data-mf="sp"><option value="">Any</option><option value="20">20 or more</option><option value="30">30 or more</option><option value="40">40 or more</option></select>
               <label class="flab">Boss</label><select data-mf="boss"><option value="">With or without</option><option value="yes">Only maps with a boss</option><option value="no">No boss</option></select></div>
+            <div class="fsec fdrop"><h4>For your character</h4>
+              <label class="ftoggle"><input type="checkbox" data-mf="hit"> From monsters I always hit (100%)</label>
+              <label class="flab">Can be worn by</label><select data-mf="job"><option value="">Any job</option><option value="me">✔ My job</option><option value="warrior">Warrior</option><option value="magician">Magician</option><option value="bowman">Bowman</option><option value="thief">Thief</option></select>
+              <label class="flab">Boss drops</label><select data-mf="boss"><option value="">With or without</option><option value="yes">Only boss drops</option><option value="no">No boss needed</option></select></div>
+            <div class="fsec fdrop"><h4>The item</h4>
+              <label class="flab">Type of equip</label><select data-mf="sub" id="fSub"><option value="">Any</option></select>
+              <label class="flab">Gives</label><select data-mf="st" id="fSt"><option value="">Any stat</option></select>
+              <label class="flab">Scroll success</label><select data-mf="rate"><option value="">Any</option><option value="Lesser">100% (Lesser)</option><option value="Intermediate">60% (Intermediate)</option><option value="Greater">10% (Greater)</option></select>
+              <label class="flab">Usual price</label><select data-mf="price"><option value="">Any</option><option value="10000">10k or more</option><option value="100000">100k or more</option><option value="1000000">1m or more</option></select></div>
+            <div class="note fdrop fwide">Only equips have a level and a job, so those two filters leave the other items out.</div>
             <div class="note fmap fwide">A map stays in the list when at least half of its spawns fit the level and character filters.</div>
           </div>
         </div>
@@ -4664,7 +4674,7 @@ function renderList(){
   $("thead").innerHTML = [["name","Monster"], ...cols].map(([k,l]) => `<th data-sort="${k}" class="c-${k} ${sKey===k?'sorted':''}">${l} ${sKey===k?`<span class="arr${+sDir>0?'':' dn'}"></span>`:''}</th>`).join("");
   const rows0 = EVAL.filter(passFilters).sort(sorter()), rows = [...rows0.filter(e => S.pinned[e.id]), ...rows0.filter(e => !S.pinned[e.id])];   // pinned ★ monsters first
   const nSpec = S.showSpecial ? 0 : EVAL.filter(isSpecialMob).length;
-  $("countNote").innerHTML = `${rows.length} of ${EVAL.length} monsters${nSpec ? ` · ${nSpec} job test / tutorial / (alt) hidden` : ''}${rows.length < EVAL.length ? ' · <a href="#" data-resetf="1" style="color:var(--accent)">show all</a>' : ''}`;
+  $("countNote").innerHTML = `${rows.length} of ${EVAL.length} monsters${nSpec ? ` · ${nSpec} job test / tutorial / (alt) hidden` : ''}${rows.length < EVAL.length ? ' · <a href="#" data-resetf="1" style="color:var(--accent)">show all</a>' : ''}${linkNote()}`;
   if (!rows.length){ $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">No monsters match these filters.</td></tr>`; return; }
   const mine = myElements(), ELK = ["fire","ice","lightning","holy","poison"];
   const isW = (m, k) => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1);
@@ -5284,7 +5294,7 @@ $("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPr
   $("blTip").dataset.tip = `<b>Hidden suggestions</b><ul><li>Monsters you removed with the ✕ (clicked twice) in a top 5 list or on an At a glance tile.</li><li>They still show in the monster list — only the suggestions skip them.</li><li>Click a name here to bring it back into the suggestions.</li></ul>`; }
 $("btnResetAll").addEventListener("click", ev => { ev.stopImmediatePropagation(); $("setModal").classList.remove("open"); $("resetModal").classList.add("open"); }, true);
 function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch(e){}   // a reset also forgets an unfinished scan
- window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme, tiles:S.tiles, tileMoved:S.tileMoved, tileOff:S.tileOff, tileAt:S.tileAt}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
+ window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); localStorage.removeItem(LISTS_KEY); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme, tiles:S.tiles, tileMoved:S.tileMoved, tileOff:S.tileOff, tileAt:S.tileAt}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
 var NEWSCAN_NOTOUR = false, FROM_WELCOME = false;
 $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false;
   // "Add new character": the character you have now is saved first (unless you deleted it from your saved characters);
