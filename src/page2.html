@@ -138,7 +138,7 @@ body.st6 .title b.pxbrand i{-webkit-text-fill-color:#2ef5c8}
 .btn.small{padding:5px 9px;font-size:12px}
 .btn.danger{color:var(--bad)}
 
-main{max-width:var(--pageW,1560px);margin:0 auto;padding:16px 20px 60px;display:grid;gap:14px}
+main{max-width:var(--pageW,1357px);margin:0 auto;padding:16px 20px 60px;display:grid;gap:14px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
 .lbl{display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
 
@@ -1250,7 +1250,7 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .pzchip.none{color:var(--muted);background:var(--panel2);border-color:var(--line2)}
 #scrollList .ualts{grid-column:1/-1}
 .tile .tnote{display:block;margin-top:4px;font-size:11.5px;opacity:.75;line-height:1.35}
-.sitefoot{max-width:var(--pageW,1560px);margin:10px auto 0;padding:22px 24px 30px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+.sitefoot{max-width:var(--pageW,1357px);margin:10px auto 0;padding:22px 24px 30px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
 .sf-row{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
 .sf-brand{font-weight:800;color:var(--text)}
 .sf-links{display:flex;gap:6px 18px;flex-wrap:wrap}.sf-links button{background:none;border:0;padding:0;font:inherit;color:var(--muted);cursor:pointer}.sf-links button:hover{color:var(--accent)}.sf-list{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.6}.sf-list b{color:var(--text)}
@@ -2408,7 +2408,7 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 /* footer: wider than the page, so the list's edges vanish behind it, with a soft fade outside them */
 @media (max-width:380px){.sitefoot .sf-links > *{font-size:11px;padding:6px 2px}}
 .sitefoot .sf-links > [data-theme-tog]{border:1px solid color-mix(in srgb,currentColor 55%,transparent);border-radius:8px;padding:3px 8px;text-decoration:none}
-@media (min-width:901px){body > .sitefoot{max-width:calc(var(--pageW,1560px) + 84px)!important;margin-left:auto;margin-right:auto;
+@media (min-width:901px){body > .sitefoot{max-width:calc(var(--pageW,1357px) + 84px)!important;margin-left:auto;margin-right:auto;
   -webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
   mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
   padding-left:calc(66px + var(--fpl,0px))!important;padding-right:66px!important;background:color-mix(in srgb,var(--bg) 98%,transparent)!important}}
@@ -2504,6 +2504,8 @@ html body.day #summary .tile.tile .th .lbl{color:color-mix(in srgb,var(--tc,var(
 @media (min-width:1280px) and (pointer:fine){html{zoom:1.1}
   /* pop-ups that are placed with screen coordinates (tooltips, menus, notices, tour, crop box) undo the zoom, so they land exactly where they belong */
   .ftip,.dcmenu,.starpop2,.setnotice,#tour,.mpcrop{zoom:.909091}}
+/* the page never gets wider than --pageW (Niels, 25 Dec); on wider windows the top bar's contents line up with it */
+@media (min-width:1500px){html body > header{padding-inline:max(20px,calc((100% - var(--pageW,1357px))/2 + 20px))}}
 /* At a glance buttons v2: a tinted glass pill in the tile's own colour (fits every style, still stands out) */
 html body #summary .tile.tile .tf .tmore.tmore.tmore{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px!important;border-radius:999px!important;font:800 12.5px/1 Nunito,system-ui,sans-serif!important;letter-spacing:.01em!important;color:#fff!important;background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 88%,#fff),color-mix(in srgb,var(--tc) 82%,#000))!important;border:1px solid color-mix(in srgb,var(--tc) 45%,#fff)!important;box-shadow:0 2px 10px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18)!important;text-shadow:0 1px 2px rgba(0,0,0,.45)!important;transition:background .15s,transform .15s,box-shadow .15s;cursor:pointer;margin:0!important}
 html body #summary .tile.tile .tf .tskip::before{content:none!important}
@@ -2723,7 +2725,7 @@ html.lite footer,html.lite .tablewrap,html.lite #st9aurora{-webkit-mask:none!imp
 html.lite .panel,html.lite .tile,html.lite .btn,html.lite .ttrow,html.lite tr{box-shadow:none!important}
 html.lite img{filter:none!important}
 .litebar{display:none}
-html.lite .litebar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px auto 0;max-width:var(--pageW,1560px);padding:7px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--muted);font-size:12.5px}
+html.lite .litebar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px auto 0;max-width:var(--pageW,1357px);padding:7px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--muted);font-size:12.5px}
 html.lite .litebar button{font:inherit;font-weight:700;color:var(--accent);background:none;border:0;cursor:pointer;text-decoration:underline;padding:0}
 html.lite .litebar .x{text-decoration:none;color:var(--dim);margin-left:4px}
 /* small screens: the style picker is a small tab low on the left that opens on tap (this rule must win over the desktop position) */
@@ -2993,7 +2995,6 @@ body.day .gearbox.split.lvscan{background:rgba(255,255,255,.38);border-color:rgb
 @media (min-width:1001px){
   .tview{margin-inline:calc(-1*var(--pk,46px));padding-inline:var(--pk,46px);overflow-x:clip;overflow-y:visible}
   html body #summary{grid-template-columns:none!important;grid-auto-flow:column;--dn:4;grid-auto-columns:calc((100% + 10px)/var(--dn) - 10px);left:calc(var(--ti,0)*(100% + 10px)/var(--dn)*-1)}
-  @media (min-width:1680px){html body #summary{--dn:5}}
   #summary.sliding{transition:left .42s cubic-bezier(.3,.8,.3,1)}
   html body #summary .tile.off.off{opacity:0!important;pointer-events:none;transition:opacity .42s}
   html body #summary .tile.offl.offl,html body #summary .tile.offr.offr{opacity:.38!important}
@@ -3940,7 +3941,7 @@ document.addEventListener("change", ev => { if (!ev.target.matches("[data-lvfile
 /* ---------- your own tiles ----------
    All tiles stand in one row, in the order you drag them to: the standard ones (by name) and your own, 7 at most. Both can be changed and removed: S.tileOff = the standard ones you took away (picking the same thing with the + brings it back). The arrows move the row one tile.
    S.tiles = ["dmg", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.dmgT = {cr, el, mob}: the switches and the monster on the Damage per hit tile · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
-const TILE_MAX = 8, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)"), DECK5 = matchMedia("(min-width:1680px)"), deckN = () => DECK5.matches ? 5 : 4;   // smaller screens have no row to move: every tile is simply shown, the + comes last
+const TILE_MAX = 8, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)"), DECK_N = 4;   // smaller screens have no row to move: every tile is simply shown, the + comes last
 const tileOff = () => Array.isArray(S.tileOff) ? S.tileOff.filter(k => TILE_STD.includes(k)) : [];
 /* until 22 Dec the first standard tile was Hit rate: a row nobody touched gets Damage per hit in its place, in a row you arranged it stays, as one of your own */
 function tilesOld(){
@@ -3977,9 +3978,9 @@ const tilesOn = () => { const out = tileOut(), t = myTiles().filter(x => x !== o
 const tileTaken = (x, but) => tilesOn().some(y => tileId(y) !== but && tileSig(y) === tileSig(x));
 const tileDup = (x, but) => { if (!tileTaken(x, but)) return false; toast("You already have a tile that shows this"); return true; };
 const tileCount = () => tilesOn().length;
-const tileOpen = () => tileCount() < TILE_MAX ? Math.max(1, deckN() - tileCount()) : 0;   // the open + places at the end of the row: one, or as many as it takes to fill it
+const tileOpen = () => tileCount() < TILE_MAX ? Math.max(1, DECK_N - tileCount()) : 0;   // the open + places at the end of the row: one, or as many as it takes to fill it
 const tileById = id => myTiles().find(x => x.id === id) || null;
-const deckEnds = () => { const add = tileOpen(), l = add === 1 ? 1 : 0; return [-l, Math.max(-l, tileCount() + add - deckN())]; };   // the row ends with the open +, on screen from the start
+const deckEnds = () => { const add = tileOpen(), l = add === 1 ? 1 : 0; return [-l, Math.max(-l, tileCount() + add - DECK_N)]; };   // the row ends with the open +, on screen from the start
 /* the choices behind the + : key, icon, name, what it shows, what the tile starts with */
 const TILE_KINDS = [
   ["Where to train", [
@@ -4032,7 +4033,7 @@ function deckApply(){
   const sm = $("summary"), v = $("tview"); if (!sm || !v) return;
   const on = DECK_MQ.matches, [lo, hi] = deckEnds(), at = S.tileAt = Math.max(lo, Math.min(hi, Math.round(S.tileAt) || 0)), i0 = at - lo;
   sm.style.setProperty("--ti", on ? i0 : 0);
-  [...sm.children].filter(c => c.classList.contains("tile")).forEach((c, i) => { const d = !on ? 0 : i < i0 ? i - i0 : i >= i0 + deckN() ? i - i0 - deckN() + 1 : 0;
+  [...sm.children].filter(c => c.classList.contains("tile")).forEach((c, i) => { const d = !on ? 0 : i < i0 ? i - i0 : i >= i0 + DECK_N ? i - i0 - DECK_N + 1 : 0;
     c.classList.toggle("off", !!d); c.classList.toggle("offl", d === -1); c.classList.toggle("offr", d === 1); c.inert = !!d; });
   v.querySelector(".tarr.l").disabled = at <= lo; v.querySelector(".tarr.r").disabled = at >= hi;
 }
@@ -4058,7 +4059,7 @@ function tileJump(x, but){
   const sm = $("summary"), top = () => sm.querySelector(".tile.open").getBoundingClientRect().top, was = sm.querySelector(".tile.open") && top();
   if (TTA) TTA(); S.topList = typeof y === "string" ? y : "x" + y.id; S.topCollapsed = S.topList !== "train"; renderTops();
   const L = [...sm.querySelectorAll(".tile")], i = L.findIndex(e => e.classList.contains("open")), a = L.findIndex(e => !e.classList.contains("off")); if (i < 0) return true;
-  if (L[i].classList.contains("off")) deckGo(i < a ? i - a : i - a - deckN() + 1);
+  if (L[i].classList.contains("off")) deckGo(i < a ? i - a : i - a - DECK_N + 1);
   if (LIST_IN.matches && was != null) scrollBy({top:top() - was, behavior:"instant"});   // phones: it takes the other tile's place on the screen
   return true;
 }
@@ -4132,7 +4133,7 @@ function dragPlace(){ const d = DRAG, b = dragBox(d.el); d.el.style.translate = 
 function dragTick(now){
   const d = DRAG; if (!d) return; const sm = $("summary"), wide = DECK_MQ.matches;
   if (wide){   // over an arrow: the row moves on, one tile at a time
-    const v = $("tview").getBoundingClientRect(), pk = parseFloat($("tview").style.getPropertyValue("--pk")) || 46, in1 = d.y > v.top - 40 && d.y < v.bottom + 40, e = !in1 ? 0 : d.x < v.left + pk ? -1 : d.x > v.right - pk ? 1 : 0, lim = Math.max(0, tilesOn().length - deckN());
+    const v = $("tview").getBoundingClientRect(), pk = parseFloat($("tview").style.getPropertyValue("--pk")) || 46, in1 = d.y > v.top - 40 && d.y < v.bottom + 40, e = !in1 ? 0 : d.x < v.left + pk ? -1 : d.x > v.right - pk ? 1 : 0, lim = Math.max(0, tilesOn().length - DECK_N);
     if (e !== d.edge){ d.edge = e; d.edgeT = now + 350; } else if (e && now > d.edgeT){ d.edgeT = now + 750; const to = S.tileAt + e; if (to >= 0 && to <= lim){ deckGo(e); d.wait = now + 440; } }
   } else { const m = 90, up = d.y < d.y0 - 12, dn = d.y > d.y0 + 12, e = up && d.y < m + 60 ? -1 : dn && d.y > innerHeight - m ? 1 : 0; if (e) scrollBy({top:e * 9, behavior:"instant"}); }   // phones: near the top or bottom the page scrolls along
   if (!(d.wait > now)){
@@ -4166,7 +4167,6 @@ function dragDrop(){
   sm.addEventListener("dragstart", ev => { if (ev.target.closest(".tile")) ev.preventDefault(); });
   sm.addEventListener("contextmenu", ev => { if (DRAG || (dragPress && dragPress.touch)) ev.preventDefault(); }); }
 DECK_MQ.addEventListener("change", () => { deckFit(); deckApply(); });
-DECK5.addEventListener("change", () => renderAll());
 addEventListener("resize", deckFit);
 try { new ResizeObserver(deckFit).observe($("pageCalc")); } catch(x){}
 { const q = document.querySelector(".qbar"), ro = new ResizeObserver(() => q.parentElement.style.setProperty("--qw", (innerWidth > 760 ? q.offsetWidth : 0) + "px")), rf = new ResizeObserver(() => qFold()); rf.observe(q.parentElement); ro.observe(q); ro.observe(q.parentElement); }   // room in the search box for the buttons on top of it
@@ -5288,9 +5288,11 @@ $("skipLink").onclick = () => { const m = document.querySelector("main.page.on")
    fold it step by step: Help / Settings / Reset show only their icon, then short page names, then the shorter scan label, then no subtitle */
 { const H = document.querySelector("body > header"), LV = ["hc1","hc2","hc3","hc4","hc5"];
   let busy = false;
+  const over = () => { const cs = getComputedStyle(H), r = H.getBoundingClientRect(), pad = parseFloat(cs.paddingRight) * r.width / parseFloat(cs.width);   // on wide windows the padding is the empty side: it doesn't count as room
+    return [...H.children].some(e => getComputedStyle(e).position !== "absolute" && e.getBoundingClientRect().right > r.right - pad + 1); };
   const fit = () => { if (busy || !H) return; busy = true;
     H.classList.remove(...LV);
-    if (getComputedStyle(H).flexWrap === "nowrap") for (const c of LV){ if (H.scrollWidth <= H.clientWidth + 1) break; H.classList.add(c); }
+    if (getComputedStyle(H).flexWrap === "nowrap") for (const c of LV){ if (!over()) break; H.classList.add(c); }
     busy = false; };
   let raf = 0; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
   addEventListener("resize", later); addEventListener("load", later);
