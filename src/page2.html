@@ -5596,7 +5596,7 @@ $("mAdd").onclick = () => {
 
 /* ---------- stat window import ---------- */
 let impLast = {};
-const IMP_FIELDS = [["level","Level"],["expPct","EXP %"],["accuracy","Accuracy"],["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],["attackMin","Attack min"],["attackMax","Attack max"],["magic","Magic"],["critRate","Crit rate %"],["critDamage","Crit dmg %"]];
+const IMP_FIELDS = [["level","Level"],["exp","EXP"],["expPct","EXP %"],["accuracy","Accuracy"],["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],["attackMin","Attack min"],["attackMax","Attack max"],["magic","Magic"],["critRate","Crit rate %"],["critDamage","Crit dmg %"]];
 function guessClass(v){
   const st = {warrior:v.str||0, bowman:v.dex||0, magician:v.int||0, thief:v.luk||0};
   const best = Object.entries(st).sort((a,b) => b[1]-a[1])[0];
@@ -6047,7 +6047,7 @@ function applyStatValues(v, job){
   if (!keepSkill) setJob(job); else { c.job = job; c.cls = JOBS[job].cls; S.bClass = c.cls; }
   // EXP: the % to the next level (and the raw number when it was read)
   if (Number.isFinite(v.expPct) && v.expPct >= 0 && v.expPct < 100) S.expPct = v.expPct;
-  if (Number.isFinite(v.exp) && v.exp >= 0) S.exp = v.exp;
+  if (Number.isFinite(v.exp) && v.exp >= 0) S.exp = v.exp; else if (Number.isFinite(v.expPct)) delete S.exp;   // a new % without its number: the old number no longer belongs to it
   const sw = {};
   if (v.level){ sw.level = v.level; sw.levelSrc = "stat"; }
   else { const d = levelFromStats(v); if (d){ sw.level = d; sw.levelSrc = "derived"; } else { sw.level = S.level; sw.levelSrc = "kept"; } }
@@ -6256,9 +6256,8 @@ function rageFromGear(v, job){
 function applyImpFields(){
   try { impNewCharGear(); } catch(e){}
   const v = {}; ["str","dex","int","luk"].forEach(k => { if (impLast[k+"Base"] !== undefined) v[k+"Base"] = impLast[k+"Base"]; });
-  document.querySelectorAll("[data-imp]").forEach(el => { const n = parseInt(el.value, 10); if (Number.isFinite(n)) v[el.dataset.imp] = n; });
+  document.querySelectorAll("[data-imp]").forEach(el => { const n = parseInt(el.dataset.imp === "exp" ? el.value.replace(/\D/g, "") : el.value, 10); if (Number.isFinite(n)) v[el.dataset.imp] = n; });
   ["str","dex","int","luk"].forEach(k => { if (v[k] !== impLast[k]) delete v[k+"Base"]; });
-  if (impLast.exp !== undefined && v.expPct === impLast.expPct) v.exp = impLast.exp;   // the raw EXP number goes along when the % wasn't changed
   const lvs = lvScanned(v.level); medalLevel(v, $("impCls").value, IMPW.scanLv); const scoreOk = IMPW.scanLv > 0 && v.level === IMPW.scanLv && medalScoreOk(v, $("impCls").value, impLast);
   impBuffTake(v, $("impCls").value);
   applyStatValues(v, $("impCls").value); S.statWin.scan = lvs; if (scoreOk) medalScore();
