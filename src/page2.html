@@ -2683,7 +2683,7 @@ body.mdrawer .dbgstyle{display:none!important}
   .iact .iclose{visibility:hidden}
   body.mdrawer .mdclose{display:grid!important;place-items:center;position:fixed!important;top:27px;right:25px;margin:0!important;z-index:10001;background-color:var(--panel2)!important}}
 /* ---- Drop list, item window, map window (droplist.js) ---- */
-/* the titles Monsters, Maps and Drops, next to each other, are the switch: the ones not shown are grey and faded, the one shown folds out its description */
+/* the titles Monsters, Maps and Items, next to each other, are the switch: the ones not shown are grey and faded, the one shown folds out its description */
 .sechead.listsw{flex-wrap:nowrap;justify-content:flex-start;gap:0;text-align:left}
 .listsw button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;padding:6px 0;margin:-6px 22px -6px 0;white-space:nowrap;transition:opacity .2s,filter .2s}
 .listsw button:not(.on){filter:grayscale(1);opacity:.45}.listsw button:not(.on):hover{opacity:.8}.listsw button:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
@@ -3263,7 +3263,7 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
   </div>
 
   <!-- 3. MONSTERS + INSPECTOR -->
-  <div class="sechead listsw" data-c="mobs" role="tablist" aria-label="Which list"><button type="button" role="tab" data-listtab="mobs"><b>Monsters</b></button><span class="sh-sub">every monster, pick one to see its details</span><button type="button" role="tab" data-listtab="maps"><b>Maps</b></button><span class="sh-sub">every map with monsters, pick one to see it in large</span><button type="button" role="tab" data-listtab="drops"><b>Drops</b></button><span class="sh-sub">everything monsters drop, pick an item to see its details</span></div>
+  <div class="sechead listsw" data-c="mobs" role="tablist" aria-label="Which list"><button type="button" role="tab" data-listtab="mobs"><b>Monsters</b></button><span class="sh-sub">every monster, pick one to see its details</span><button type="button" role="tab" data-listtab="maps"><b>Maps</b></button><span class="sh-sub">every map with monsters, pick one to see it in large</span><button type="button" role="tab" data-listtab="drops"><b>Items</b></button><span class="sh-sub">every item you can get as far as we know, pick one to see its details</span></div>
   <section class="layout" id="layoutMain">
     <div class="panel list">
       <div class="toolbar mtool">
@@ -4659,7 +4659,7 @@ function renderSummary(){
 function renderList(){
   const L = listState(), tab = L ? S.listTab : "mobs", sw = document.querySelector(".listsw"); shareSync();
   document.querySelector("#layoutMain > .list").classList.toggle("drops", tab === "drops"); document.querySelector("#layoutMain > .list").classList.toggle("maps", tab === "maps"); sw.querySelectorAll("button").forEach(b => { const on = b.dataset.listtab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-  $("inSearch").placeholder = {mobs:"Search monster…", maps:"Search map, monster or NPC…", drops:"Search drop…"}[tab]; document.querySelector(".msearch").classList.toggle("has", !!(L ? L.q : S.search));
+  $("inSearch").placeholder = {mobs:"Search monster…", maps:"Search map, monster or NPC…", drops:"Search item…"}[tab]; document.querySelector(".msearch").classList.toggle("has", !!(L ? L.q : S.search));
   if (L) return L === DLS ? renderDropList() : renderMapList();
   { const on = mobCols().map(c => c[0]); $("colChips").innerHTML = MCOLS.map(([k, l]) => `<button type="button" class="colchip ${on.includes(k) ? 'on' : ''}" data-mcol="${k}">${on.includes(k) ? '✓' : '+'} ${l}</button>`).join("");
     $("fSpecial").checked = !!S.showSpecial;
@@ -5346,7 +5346,7 @@ $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $(
 const TOUR = [
   {page:"calc", sel:"#charbar", t:"Your character", x:"Everything on the site is calculated from this character and the attack you pick. Open <b>Character</b> or <b>Attack</b> to change them. On a phone, tap <b>Edit character &amp; buffs</b> first.", n:"Your character comes here once you press <b>Get started</b>. Everything on the site is calculated from it."},
   {page:"calc", sel:"#summary", t:"At a glance", x:"Quick answers, such as the best EXP and your damage per hit. <b>Show more info</b> opens the details. The <b>+</b> adds a tile of your own, like your guild. Hold a tile at the top to move it."},
-  {page:"calc", sel:"#layoutMain", t:"Monsters, maps and drops", x:"The titles switch the list. Open a <b>monster</b> for your hit rate and hits to kill, a <b>map</b> to see what spawns there, or a <b>drop</b> to see who drops it. In Maps you can also search for an NPC."},
+  {page:"calc", sel:"#layoutMain", t:"Monsters, maps and items", x:"The titles switch the list. Open a <b>monster</b> for your hit rate and hits to kill, a <b>map</b> to see what spawns there, or an <b>item</b> to see its stats and who drops it. In Maps you can also search for an NPC."},
   {page:"calc", sel:".hbtns", t:"World and characters", x:"Pick your world for the right item prices. <b>Add new character</b> imports another one. On a phone, your character name is enough to start.", n:"Pick your world for the right item prices. <b>Get started</b> imports your character. On a phone, your name is enough to start."},
   {page:"gear", sel:"#sets3", t:"Gear & upgrades", x:"What you wear, and which items and scrolls add the most damage for your build, with market prices."},
   {page:"hist", sel:"#histBody", t:"Characters", x:"Every import is saved here, so you can always switch back. Log in with <b>Discord</b> at the top and you find your characters on every device."},

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Item pictures of the site: icons/<item id>.png, from maplestory.io's Classic World data (region MCW, same ids as the game).
 
-Every equip (ICON_RAW in src/icons.js), scroll, throwing star and arrow, and what monsters drop or quests give
+Every equip (ICON_RAW in src/icons.js), scroll, throwing star and arrow, the other items in the list (MORE_ITEMS in src/droplist.js), and what monsters drop or quests give
 (drops.json, quests.json). Only what isn't in icons/ yet is fetched; run it again after adding items.
 An item that is not in here yet is shown straight from maplestory.io (src/icons.js).
 usage: python3 scripts/build_icons.py
@@ -20,6 +20,7 @@ def wanted():
     for n in re.findall(r":(\d{7})", re.search(r"SCROLL_INT = \{(.*?)\}", js).group(1)):
         ids |= {str(int(n) + d) for d in (-1, 0, 1, 2)}
     ids |= set(re.findall(r'"(20[67]\d{4})"', rd("src/stars.js")))
+    ids |= set(re.findall(r"[\"|](\d{7})=", re.search(r'MORE_ITEMS = "(.*?)";', rd("src/droplist.js")).group(1).join('""')))
     ids |= {str(x[1]) for v in json.loads(rd("drops.json"))["m"].values() for x in v if x[1]}
     ids |= set(re.findall(r'\["(\d{7})", ?"', rd("quests.json")))
     return ids
