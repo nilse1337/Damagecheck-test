@@ -33,6 +33,7 @@ header{position:relative;min-height:15px;padding:14px 24px;border-bottom:1px sol
 .prio select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:14px}.prio{margin-bottom:12px;gap:10px 18px}.prio label{display:flex;align-items:center;gap:6px}
 .rank th,.rank td{padding:7px}.rank th.num{text-align:right}.rank tr.click td:nth-child(2){position:sticky;left:0;background:var(--panel)}.rank tr.click:hover td:nth-child(2){background:#18203f}.rank .fold{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;cursor:pointer}.rank .fold::before{content:"▸";color:var(--muted);display:inline-block;width:16px}.rank .fold[aria-expanded=true]::before{content:"▾"}
 .rank .fold:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.rank th button{all:unset;cursor:pointer}.rank th button:hover{color:var(--txt)}.rank th button:focus-visible{outline:2px solid var(--acc)}.rank th sup{color:#a9b8ff}
+.rank .pic{display:inline-block;width:34px;height:34px;margin:-6px 8px -6px 0;vertical-align:middle}.rank .pic img,.rank .rpic img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block}.rank .rpic{width:max-content;margin-bottom:14px}.rank .rpic .big{width:128px;height:128px;margin-bottom:8px}
 .rank .more>td{background:var(--bg)}.rank .more .grid{position:sticky;left:10px;width:max-content;max-width:min(100%,calc(100vw - 270px))}.rank .more td{padding:4px 10px}.rank .more>td{padding:14px 10px}.rank img.sp{max-width:min(320px,70vw);border-radius:6px;cursor:zoom-in;display:block}
 @media (max-width:900px){.rank .more .grid{max-width:calc(100vw - 50px)}}
 #nav{display:flex;flex-direction:column;gap:2px}#nav[hidden]{display:none}
@@ -589,7 +590,7 @@ function drawRank(){
   main.querySelectorAll("[data-pd]").forEach((b, i) => { const {k, d} = PRIO[i]; b.hidden = !k; b.textContent = rText(k) ? (d > 0 ? "A → Z" : "Z → A") : d < 0 ? "▼ High first" : "▲ Low first"; if (k === "t") b.textContent = d < 0 ? "▼ Newest first" : "▲ Oldest first"; });
   const cell = (r, k) => k === "t" ? `<td title="${esc(when(r.t))}">${ago(r.t)}</td>` : k === "job" ? `<td>${esc(r.job || "–")}</td>` : `<td class="num">${r[k] == null ? '<span class="muted">–</span>' : k === "score" ? `<b>${r[k].toLocaleString("en-US")}</b>` : r[k]}</td>`;
   $("#rank").innerHTML = !RANK.length ? `<p class="muted">No scans yet.</p>` : `<table><tr><th>#</th>${RCOLS.map(([k, l]) => { const i = PRIO.findIndex(p => p.k === k); return `<th${rText(k) || k === "t" ? "" : ' class="num"'}><button data-rk="${k}" title="Make this priority 1">${l}${i < 0 ? "" : (PRIO[i].d > 0 ? " ▲" : " ▼") + `<sup>${i + 1}</sup>`}</button></th>`; }).join("")}</tr>
-    ${RANK.map((r, i) => `<tr class="click" data-char="${esc(r.char)}"><td class="num">${i + 1}</td><td><button class="fold" aria-expanded="false">${esc(r.char)}</button></td>${RCOLS.slice(1).map(([k]) => cell(r, k)).join("")}</tr>`).join("")}</table>`;
+    ${RANK.map((r, i) => `<tr class="click" data-char="${esc(r.char)}"><td class="num">${i + 1}</td><td><button class="fold" aria-expanded="false"><span class="pic">${rankPic(r)}</span>${esc(r.char)}</button></td>${RCOLS.slice(1).map(([k]) => cell(r, k)).join("")}</tr>`).join("")}</table>`;
   $("#rank").querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { const k = b.dataset.rk; setPrio(0, PRIO[0].k === k ? {k, d: -PRIO[0].d} : rNew(k)); });
   $("#rank").querySelectorAll("[data-char]").forEach(tr => { tr.onclick = () => foldRank(tr); if (ROPEN.has(tr.dataset.char)) foldRank(tr); });
 }
@@ -598,8 +599,20 @@ async function foldRank(tr){
   b.setAttribute("aria-expanded", open); if (!open){ ROPEN.delete(name); tr.nextElementSibling.remove(); return; }
   ROPEN.add(name); tr.insertAdjacentHTML("afterend", `<tr class="more"><td colspan="${RCOLS.length + 1}"><p class="muted">Loading…</p></td></tr>`);
   const box = tr.nextElementSibling.firstElementChild;
-  try { box.innerHTML = await (RDET[name] = RDET[name] || rankInfo(name)); if (box.isConnected) loadPics(); }
+  try { box.innerHTML = await (RDET[name] = RDET[name] || rankInfo(name)); if (box.isConnected){ drawPic(tr, box); loadPics(); } }
   catch (e) { delete RDET[name]; box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+/* the character's picture comes straight from ClassicRank, nothing is stored: works without an account too. No world = ClassicRank didn't know the name */
+const RPIC = {}, crUrl = (world, name) => `https://classicrank.com/api/avatar/${world}/${encodeURIComponent(name)}`;
+const rankPic = r => RPIC[r.char] || r.world ? `<img src="${esc(RPIC[r.char] || crUrl(r.world, r.char))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+function drawPic(tr, box, msg = ""){
+  const r = RANK.find(x => x.char === tr.dataset.char), e = box.querySelector(".rpic"); if (!e) return;
+  e.innerHTML = `${RPIC[r.char] || r.world ? `<div class="big">${rankPic(r)}</div>` : '<p class="muted" style="margin:0 0 8px">No picture on ClassicRank</p>'}<button class="btn">🔄 Refresh picture from ClassicRank</button><div class="muted small" role="status">${msg}</div>`;
+  e.querySelector("button").onclick = async ev => { ev.target.disabled = true; ev.target.textContent = "Asking ClassicRank…"; let res = "ClassicRank has no picture of this character right now.";
+    for (const w of r.world ? [r.world] : ["windia", "zenith"]) try {
+      const q = await fetch(crUrl(w, r.char), {cache: "reload", referrerPolicy: "no-referrer"}); if (!q.ok) continue;   // reload: also replaces the copy the browser kept
+      RPIC[r.char] = URL.createObjectURL(await q.blob()); tr.querySelector(".pic").innerHTML = rankPic(r); res = "✓ Newest picture of ClassicRank"; break; } catch (x) { res = "Couldn't reach ClassicRank."; }
+    drawPic(tr, box, res); };
 }
 async function rankInfo(name){
   const j = await api("/admin/ranking?char=" + encodeURIComponent(name)), r = j.scans[0], who = j.scans.find(x => x.user), a = j.account, o = RANK.find(x => x.char === name);
@@ -608,7 +621,7 @@ async function rankInfo(name){
   const kv = [["Gear score", o.score == null ? null : o.score.toLocaleString("en-US")], ["Job", o.job], ...VLAB.map(([k, l]) => [l, o.v[k]]), ...also.map(m => [m[1], m[2]])].filter(x => x[1] != null && x[1] !== "");
   const items = x => Object.entries(x || {}).filter(([, g]) => g && g.name), seen = items(j.gear && j.gear.items), gear = seen.length ? seen : items(a && a.gear), eq = j.equip;
   return `<div class="grid">
-    <div>${r.haspic ? `<img class="sp" data-pic="${esc(r.id)}" alt="Stat window">` : `<p class="muted">No picture</p>`}<button class="btn" data-photos="${esc(r.id)}" style="margin-top:8px">📷 Photos</button></div>
+    <div><div class="rpic"></div>${r.haspic ? `<img class="sp" data-pic="${esc(r.id)}" alt="Stat window">` : `<p class="muted">No picture</p>`}<button class="btn" data-photos="${esc(r.id)}" style="margin-top:8px">📷 Photos</button></div>
     <div><h3>Last scan</h3><div class="kv"><span>When</span><span>${esc(when(r.t))}</span>${kv.map(([l, v]) => `<span>${esc(l)}</span><span>${esc(v)}</span>`).join("")}</div></div>
     <div><h3>Account</h3>${a ? `<a href="#user=${esc(a.id)}">${esc(a.name)}</a> <span class="muted small">has this character saved</span>` : who ? `<a href="#user=${esc(who.user)}">${esc(who.name || who.user)}</a> <span class="tag warn" title="The Discord id the browser sent with the scan, not checked by the server">unverified</span>` : `<span class="muted">Scanned without logging in</span>`}
       <h3 style="margin-top:14px">Equipment</h3>${gear.length ? `<p class="muted small" style="margin:0 0 6px">${seen.length ? "Scanned " + esc(when(j.gear.t)) : "From the account"}</p>` + gearTable(gear) : `<p class="muted" style="margin:0">No equipment scanned yet.</p>`}

@@ -54,12 +54,13 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
   await call("/online"); const pages = async () => (await db.prepare("SELECT world, name, user FROM chars ORDER BY name").all()).results; for (let i = 0; i < 40 && (await pages()).length < 2; i++) await new Promise(r => setTimeout(r, 200));
   assert.deepEqual(await pages(), [{world: "windia", name: "alpha", user: null}, {world: "zenith", name: "beta", user: null}]);
   for (const [n, o] of [["pc", {viewport: {width: 1600, height: 900}}], ["telefoon", {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]]){
-    const c = await b.newContext({...o, deviceScaleFactor: 2}), hosts = [];
+    const c = await b.newContext({...o, deviceScaleFactor: 2}), hosts = [], avatars = [];
     await c.route("**/*", async r => { const u = new URL(r.request().url()), cors = {"access-control-allow-origin": "https://damagecheck.it", "access-control-allow-headers": "authorization,content-type"};
       if (u.hostname === "damagecheck.it"){ const f = path.join(ROOT, u.pathname === "/" ? "index.html" : u.pathname); return fs.existsSync(f) ? r.fulfill({body: fs.readFileSync(f), contentType: mime[f.split(".").pop()] || "application/octet-stream"}) : r.fulfill({status: 404, body: ""}); }
       if (u.hostname.startsWith("damagecheck-auth")){ if (r.request().method() === "OPTIONS") return r.fulfill({status: 204, headers: cors});
         if (u.pathname === "/admin/reportphotos") return r.fulfill({headers: cors, json: {ok: true, photos: [], text: "x\n\nAlso read:\nHP           1294 / 1294\nWeapon Def   147\n"}});
         const a = await mf.dispatchFetch("https://a" + u.pathname + u.search, {method: r.request().method(), body: r.request().postData() || undefined, headers: {Origin: "https://damagecheck.it", Authorization: r.request().headers().authorization || ""}}); return r.fulfill({status: a.status, headers: cors, json: await a.json()}); }
+      if (u.hostname === "classicrank.com" && u.pathname.startsWith("/api/avatar/")){ avatars.push(u.pathname.slice(12)); return /windia\/alpha|zenith\/gamma/i.test(u.pathname) ? r.fulfill({body: fs.readFileSync(path.join(ROOT, "maker.png")), contentType: "image/png", headers: {"access-control-allow-origin": "*"}}) : r.fulfill({status: 404, body: "", headers: {"access-control-allow-origin": "*"}}); }
       hosts.push(u.hostname); return r.abort(); });
     const p = await c.newPage(); p.on("pageerror", e => { throw e; });
     await p.goto("https://damagecheck.it/admin.html"); await p.evaluate(t => { localStorage.setItem("dc_admin_v1", t); localStorage.setItem("msacc-fire-ice-v4", "mine"); }, T);
@@ -84,6 +85,10 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
     await p.waitForFunction(() => document.querySelector("#rstate").textContent === "", null, {timeout: 25000}); await p.click('[data-rk="score"]');
     await p.click('tr[data-char="ALPHA"] .fold'); await p.waitForSelector(".more .grid"); await p.waitForTimeout(400);
     const t = await p.locator(".more").innerText(); for (const x of ["Maple Wagner", "Old Raggedy Cape", "Scanned", "Items (", "Player", "1294 / 1294", "Weapon Def", "Scans (2)"]) assert(t.includes(x), x);
+    // the picture: from ClassicRank in the row and the opened row, and a fresh one with the button; without a known world both are asked
+    assert.equal(await p.locator('tr[data-char="ALPHA"] .pic img').count(), 1); assert.equal(await p.locator('tr[data-char="Gamma"] .pic img').count(), 0); let at = avatars.length;
+    await p.click(".rpic button"); await p.waitForFunction(() => /✓/.test(document.querySelector(".rpic").textContent)); assert.deepEqual(avatars.slice(at), ["windia/ALPHA"]); assert(await p.evaluate(() => [...document.querySelectorAll('tr[data-char="ALPHA"] .pic img, .rpic img')].every(i => i.src.startsWith("blob:"))));
+    await p.click('tr[data-char="Gamma"] .fold'); await p.waitForSelector('tr[data-char="Gamma"] + .more .rpic button'); at = avatars.length; await p.click('tr[data-char="Gamma"] + .more .rpic button'); await p.waitForSelector('tr[data-char="Gamma"] .pic img'); assert.deepEqual(avatars.slice(at), ["windia/Gamma", "zenith/Gamma"]); await p.click('tr[data-char="Gamma"] .fold');
     await p.click('[data-rk="magic"]'); await p.waitForSelector(".more .grid"); assert.equal(await p.locator(".more").count(), 1);   // stays open in another order
     if (OUT) await p.screenshot({path: `${OUT}/${n}.png`});
     await p.click('tr[data-char="ALPHA"]'); assert.equal(await p.locator(".more").count(), 0);
