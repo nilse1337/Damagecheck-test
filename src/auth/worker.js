@@ -356,7 +356,9 @@ async function medals(req, env, user, out){
   // Christmas gift: registered or scanned from 24 to 26 December, wherever you live (so a bit wider in UTC). Until spring it's about last Christmas
   const y = new Date(now - 90 * 864e5).getUTCFullYear(), xm = [user.id, Date.UTC(y, 11, 23, 10), Date.UTC(y, 11, 27, 12)];
   const xmas = !!await env.DB.prepare("SELECT 1 FROM users WHERE id = ?1 AND created BETWEEN ?2 AND ?3 UNION SELECT 1 FROM reports WHERE user = ?1 AND kind = 'stats' AND t BETWEEN ?2 AND ?3").bind(...xm).first();
-  return out({ok: true, medals: m, code: r.code, invited: r.n, xmas, admin: await isAdmin(env, user.id)});   // admin: every border on the site is unlocked
+  // Sakura Castle: only the account that owns Mitrandir (Windia), and only through a stat window scan (typed in = lvby 'cr')
+  const mitrandir = !!await env.DB.prepare("SELECT 1 FROM chars WHERE world = 'windia' AND name = 'mitrandir' AND user = ? AND lvby IN ('scan', 'admin') AND fault IS NULL").bind(user.id).first();
+  return out({ok: true, medals: m, code: r.code, invited: r.n, xmas, mitrandir, admin: await isAdmin(env, user.id)});   // admin: every border on the site is unlocked
 }
 
 /* ---------- scanned characters: one row per world + name (table chars), for the character pages (charpage.js on the site) and the tiles that compare characters ----------

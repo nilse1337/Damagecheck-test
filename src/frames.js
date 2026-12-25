@@ -61,7 +61,7 @@ const FRAMES = [
   {k:"brilliant", n:"Diamond", img:[238, 60, 12]},
   {k:"black", n:"Black Crystal", img:[238, 87, 10]}];
 /* the themes of the medals window: one card each, you click through its borders */
-const FRAME_SETS = [["Crowns", "bronze silver gold diamond"], ["Jewels", "garnet amethyst aqua emerald opal sapphire topaz brilliant black"], ["Monsters", "slime orange horny rotten zombie"], ["Bosses", "bat zakum pinkbean"], ["Places", "lith garden ellinia perion kerning sleepy hollow sea clock sakura"], ["Secret", "cherry xmas tiger"]].map(([n, k]) => [n, k.split(" ")]);
+const FRAME_SETS = [["Crowns", "bronze silver gold diamond"], ["Jewels", "garnet amethyst aqua emerald opal sapphire topaz brilliant black"], ["Monsters", "slime orange horny rotten zombie"], ["Bosses", "bat zakum pinkbean"], ["Places", "lith garden ellinia perion kerning sleepy hollow sea clock"], ["Secret", "cherry xmas tiger sakura"]].map(([n, k]) => [n, k.split(" ")]);
 // a thin gleaming bar, the same all along
 const FR_BAR = [["s", "0,-3.5 24,-3.5 24,1 0,1"], ["S", "0,-3 24,-3 24,-1.5 0,-1.5"], ["D", "0,0 24,0 24,1 0,1"]];
 const FR_RAILS = {
