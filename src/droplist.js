@@ -32,10 +32,16 @@ const itemLv = id => { const x = dropItems().get(+id); return x && x.it && x.it.
 const itemKind = x => x.it ? SUBTYPES[x.it.sub] : DROP_CATS[x.cat];
 
 /* ---- the list: same table as the monsters ---- */
-const DLS = {q:"", cat:-1, sort:"lv", dir:1}, MLS = {q:"", cat:-1, sort:"lv", dir:1, f:{}};
+const DLS = {q:"", cat:-1, sort:"lv", dir:1, f:{}}, MLS = {q:"", cat:-1, sort:"lv", dir:1, f:{}};
 const listState = () => S.listTab === "drops" ? DLS : S.listTab === "maps" ? MLS : null;   // null: the monster list, which keeps its search and filters in S
-/* search box, quick filters and column titles; L = the list's state, chips = [name, colour], cols = [key, title], n = filters on in the panel */
-function listTop(L, chips, cols, widths, n = 0){
+/* the filter panel's fields of the shown list; both lists keep what is picked in their f */
+const fEls = t => document.querySelectorAll(`#fPanel .${S.listTab === "drops" ? "fdrop" : "fmap"} ${t}`);
+const fCount = f => (f.lo || f.hi ? 1 : 0) + Object.keys(f).filter(k => k !== "lo" && k !== "hi" && f[k]).length;
+/* search box, quick filters, filter panel and column titles; L = the list's state, chips = [name, colour], cols = [key, title] */
+function listTop(L, chips, cols, widths){
+  const f = L.f, n = fCount(f); $("fLvT").textContent = L === DLS ? "Item level" : "Monster level";
+  fEls("[data-mf]").forEach(x => { if (x.type === "checkbox") x.checked = !!f[x.dataset.mf]; else if (x !== document.activeElement) x.value = f[x.dataset.mf] || ""; });
+  fEls("[data-mlv]").forEach(x => x.classList.toggle("on", mapLv(x).join() === [f.lo || "", f.hi || ""].join()));
   $("fCount").textContent = n || ""; $("btnFilters").classList.toggle("on", n > 0);
   setVal("inSearch", L.q);
   $("btnResetFilters").classList.toggle("dirty", !!L.q.trim() || L.cat >= 0 || n > 0);
@@ -54,14 +60,21 @@ function qFold(){
 for (const [t, on] of [["pointerenter", true], ["pointerleave", false]]) $("qChips").addEventListener(t, ev => { if (ev.pointerType === "mouse" && S.listTab === "maps") $("qChips").classList.toggle("open", on); });
 document.addEventListener("click", ev => { const c = $("qChips"); if (ev.target.closest(".qmore")) c.classList.add("open"); else if (!ev.composedPath().includes(c)) c.classList.remove("open"); });
 const listEmpty = t => { $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">${t}</td></tr>`; $("tbody")._html = ""; LIST_REST = null; };
+/* the stats an equip or scroll gives; scrolls we have no numbers for: from their name */
+const SCR_ST = [["hp", / HP /], ["mp", / MP /], ["wdef", / DEF |Weapon Def/], ["mdef", /Magic Def/], ["avoid", /Evasion/], ["speed", /Speed/], ["jump", /Jump/], ["critDamage", /Crit\. Damage/]];
+const dropGives = (x, k) => x.it ? x.it.st[k] > 0 : x.sc ? x.sc.st[k] > 0 : x.cat === 2 && SCR_ST.some(([s, re]) => s === k && re.test(x.name));
+const dropFits = ({x, mobs, lv, p}, f) => (!f.lo || lv >= f.lo) && (!f.hi || lv && lv <= f.hi) && (!f.hit || mobs.some(q => q.e.raw >= 1)) && (!f.job || x.it && jobFits(x.it, f.job === "me" ? S.char.cls : f.job))
+  && (!f.boss || (f.boss === "yes" ? mobs.every(q => q.e.isBoss) : mobs.some(q => !q.e.isBoss))) && (!f.sub || x.it && "e" + x.it.sub === f.sub) && (!f.st || dropGives(x, f.st)) && (!f.rate || x.cat === 2 && x.name.endsWith(": " + f.rate)) && (!f.price || p && p[0] >= f.price);
+$("fSub").insertAdjacentHTML("beforeend", SUBTYPES.map((n, i) => `<option value="e${i}">${n}</option>`).join(""));
+$("fSt").insertAdjacentHTML("beforeend", STAT_LBL.map(([k, l]) => `<option value="${k}">${l}</option>`).join(""));
 function renderDropList(){
   const all = [...dropItems().values()].map(x => ({x, mobs:dropMobs(x), lv:x.it ? x.it.lv : 0, p:priceOf(x.name)})).filter(r => r.mobs.length), q = DLS.q.trim().toLowerCase();
   const slim = matchMedia("(max-width:759px)").matches, cols = [["name", "Drop"], ["lv", slim ? "Lv" : "Item level"], ["mobs", slim ? "Mobs" : "Dropped by"], ["price", "Price"]];
   listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), cols, slim ? "minmax(110px,1fr) 44px 60px 64px" : "minmax(200px,1.2fr) 108px minmax(180px,1fr) 120px");
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, price:r => r.p ? r.p[0] : 0}[DLS.sort], nm = (a, b) => a.x.name.localeCompare(b.x.name);
-  const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || r.x.name.toLowerCase().includes(q))).sort((a, b) => DLS.sort === "lv" && !a.lv !== !b.lv ? !a.lv - !b.lv : val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
-  $("countNote").innerHTML = DROPS.d ? `${rows.length} of ${all.length} drops` : "";
-  if (!rows.length) return listEmpty(DROPS.d ? "No drops match this search." : DROPS.st === "none" ? "The drops could not be loaded. Try again later." : "Loading drops…");
+  const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || r.x.name.toLowerCase().includes(q)) && dropFits(r, DLS.f)).sort((a, b) => DLS.sort === "lv" && !a.lv !== !b.lv ? !a.lv - !b.lv : val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
+  $("countNote").innerHTML = DROPS.d ? `${rows.length} of ${all.length} drops${linkNote()}` : "";
+  if (!rows.length) return listEmpty(DROPS.d ? "No drops match this search and these filters." : DROPS.st === "none" ? "The drops could not be loaded. Try again later." : "Loading drops…");
   const rowHtml = ({x, mobs, lv, p}) => `<tr data-item="${x.id}" tabindex="0">
       <td class="mcell c-name"><div class="mc">${itemPic(x)}<div class="mtxt"><div class="mline"><span class="mname">${esc(x.name)}</span></div><small class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</small></div></div></td>
       <td class="num c-lv">${lv ? `<span class="lvpill ${lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${lv}</span>` : '<span class="dim">—</span>'}</td>
@@ -78,7 +91,7 @@ const mapArea = id => (MAP_AREAS.find(a => id.startsWith(a[2])) || [""])[0];
 const MAP_MARKS = {"000000":"MushroomVillage", "000001":"Amherst", "010000":"Rith", "010001":"Henesys", "010002":"Ellinia", "010003":"KerningCity", "010004":"Perion", "010005":"Dungeon", "010006":"ForgottenHollow", "010007":"Rith", "000000060":"SouthPerry", "000000061":"SouthPerry",
   "080000":"Dungeon", "080000000":"KerningCity", "080001000":"Henesys", "080001100":"Ellinia", "080001200":"KerningCity", "080001300":"Perion"};
 const mapMark = id => { const m = id && (MAP_MARKS[id] || MAP_MARKS[id.slice(0, 6)]); return m ? `<img class="mmark" src="maps/mark/${m}.png" alt="">` : "📍"; };
-/* the filter panel (MLS.f): does this monster fit; a map stays when at least half of its spawns do */
+/* the filter panel: does this monster fit; a map stays when at least half of its spawns do */
 const mapMobFits = (e, f) => (!f.lo || e.level >= f.lo) && (!f.hi || e.level <= f.hi) && (!f.hit || e.raw >= 1) && (!f.ko || (e.hit > 0 && e.dmg.ko <= f.ko))
   && (!f.el || (f.el === "mine" ? e.myWeak : f.el === "holy" ? !!(e.el && e.el.holy === 1) : e[f.el] === 1));
 const mapFits = (r, f) => r.mobs.reduce((t, q) => t + (mapMobFits(q.e, f) ? q.n : 0), 0) * 2 >= r.n && r.n >= (f.sp || 0) && (!f.boss || (f.boss === "yes") === r.mobs.some(q => q.e.isBoss)) && (!f.xp || !!(r.xr && r.xr.near));
@@ -89,15 +102,12 @@ function renderMapList(){
   const every = Object.entries({...NPC_MAPS, ...MAP_NAMES}).map(([id, [map, street]]) => { const mobs = mapMobs(id), n = mobs.reduce((t, q) => t + q.n, 0), L = mobs.map(q => q.e.level);
     return {id, map, street, area:mapArea(id), mobs, n, lv:n && mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, npcs:(MAP_NPCS[id] || []).map(q => q[1]), lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }), all = every.filter(r => r.n), q = MLS.q.trim().toLowerCase(), hit = t => t.toLowerCase().includes(q);
   const slim = matchMedia("(max-width:759px)").matches, cat = MAP_AREAS[MLS.cat], f = MLS.f;
-  document.querySelectorAll("#fPanel [data-mf]").forEach(x => { if (x.type === "checkbox") x.checked = !!f[x.dataset.mf]; else if (x !== document.activeElement) x.value = f[x.dataset.mf] || ""; });
-  document.querySelectorAll("#fPanel [data-mlv]").forEach(x => x.classList.toggle("on", mapLv(x).join() === [f.lo || "", f.hi || ""].join()));
   { const o = document.querySelector('#fPanel [data-mf="el"] [value="mine"]'); o.hidden = o.disabled = !RR.sk.el; if (!RR.sk.el && f.el === "mine") f.el = ""; }
-  const nf = (f.lo || f.hi ? 1 : 0) + ["hit", "ko", "el", "sp", "boss", "xp"].filter(k => f[k]).length;
-  listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 68px" : "minmax(200px,1.2fr) 142px minmax(140px,1fr) minmax(64px,90px) minmax(84px,130px)", nf);
+  listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 68px" : "minmax(200px,1.2fr) 142px minmax(140px,1fr) minmax(64px,90px) minmax(84px,130px)");
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => r.map.toLowerCase() === q ? -1 : MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // the map with exactly this name first; no monsters, or EXP tracked at another level: behind the rest
   // a map without monsters only shows up when you search for it or its NPCs
-  const rows = (q ? every : all).filter(r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !nf) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
-  $("countNote").innerHTML = `${rows.length} of ${q ? every.length : all.length} maps`;
+  const rows = (q ? every : all).filter(r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !fCount(f)) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
+  $("countNote").innerHTML = `${rows.length} of ${q ? every.length : all.length} maps${linkNote()}`;
   if (!rows.length) return listEmpty("No maps match this search and these filters.");
   const more = L => `${esc(L[0])}${L.length > 1 ? ` <span class="dim">+${L.length - 1} more</span>` : ""}`;
   const npc = r => { const L = q ? r.npcs.filter(hit) : []; return L.length ? `<span class="npcf">🧑 ${more(L)}</span>` : ""; };
@@ -109,8 +119,10 @@ function renderMapList(){
 }
 /* a level button in the panel: "20-29", or "me" = within 10 levels of yours */
 const mapLv = b => b.dataset.mlv === "me" ? [Math.max(1, S.level - 10), S.level + 10] : b.dataset.mlv.split("-").map(v => +v || "");
-$("fPanel").addEventListener("input", ev => { const x = ev.target.closest("[data-mf]"); if (!x) return; MLS.f[x.dataset.mf] = x.type === "checkbox" ? x.checked : /^\d+$/.test(x.value) ? +x.value : x.value; renderList(); });
-$("fPanel").addEventListener("click", ev => { const b = ev.target.closest("[data-mlv]"); if (!b) return; [MLS.f.lo, MLS.f.hi] = b.classList.contains("on") ? ["", ""] : mapLv(b); renderList(); });
+$("fPanel").addEventListener("input", ev => { const x = ev.target.closest("[data-mf]"); if (!x) return; listState().f[x.dataset.mf] = x.type === "checkbox" ? x.checked : /^\d+$/.test(x.value) ? +x.value : x.value; renderList(); });
+$("fPanel").addEventListener("click", ev => { const b = ev.target.closest("[data-mlv]"); if (!b) return; const f = listState().f; [f.lo, f.hi] = b.classList.contains("on") ? ["", ""] : mapLv(b); renderList(); });
+
+document.addEventListener("click", ev => { if (!ev.target.closest("[data-ownf]")) return; ev.preventDefault(); LINKED = false; MLS.q = DLS.q = ""; listsOwn(); renderAll(); });
 
 /* ---- the item window ---- */
 const mobRow = (e, right, dot) => `<button type="button" class="mprow" data-jump="${esc(e.id)}"><span class="mppic">${mobPic(e)}</span><span class="mpname">${dot ? `<i class="mdot" style="--sc:${dot}"></i>` : ""}${esc(e.name)}</span><span class="mplv">Lv ${e.level}</span><span class="mphit ${e.raw >= 1 ? "ok" : e.hit > 0.5 ? "near" : "bad"}">${Math.round(e.hit * 100)}% hit</span><span class="mpko">${right}</span></button>`;
