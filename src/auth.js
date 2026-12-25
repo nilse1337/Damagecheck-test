@@ -263,7 +263,7 @@ body > header > .dcwrap{margin-left:8px}
     if (!auth){
       wrap.innerHTML = `<button type="button" class="dcbtn dcout" data-dc="menu" title="Log in with Discord (optional): your character on every device">${DC}</button>`;
       menu.innerHTML = `<b>Save your character to your account</b>
-        <p class="note" style="margin-top:6px">Optional. Log in with Discord and your character and character history are saved, so you can open them on your phone and your computer without scanning again.</p>
+        <p class="note" style="margin-top:6px">Optional. Log in with Discord and your character and character history are saved, so you can open them on your phone and your computer without scanning again. They also get a public page. You choose what others see there on My Profile.</p>
         <p class="note">We only get your Discord name and picture (no e-mail, no password). Not logged in? Everything keeps working, and your history stays in this browser only.</p>
         <div class="dcrow" style="margin-top:10px"><button type="button" class="btn dclogin" data-dc="go">${DC} Continue with Discord</button></div>`;
       return show();
@@ -274,7 +274,7 @@ body > header > .dcwrap{margin-left:8px}
         <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span></div>
         <p class="dcst${state === "err" ? " err" : ""}">${st}</p>
         <div class="dcrow"><button type="button" class="btn primary" data-dc="profile">My Profile</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites</button><button type="button" class="btn" data-dc="out">Log out</button></div>
-        <p class="note">Your character and character history are saved to your account and loaded on every device you log in on.</p>
+        <p class="note">Your character and character history are saved to your account and loaded on every device you log in on. Your characters have a public page: choose what others see on My Profile.</p>
         <button type="button" class="dcdel${delSure ? " sure" : ""}" data-dc="del">${delSure ? "Sure? Click again to delete everything saved online" : "Delete my saved data"}</button>`;
     show();
   }
