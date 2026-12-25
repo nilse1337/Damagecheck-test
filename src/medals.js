@@ -148,7 +148,7 @@ function frameFit(){
   if (right() > Math.max(end, q.left)) { hd.style.paddingRight = box(hd).right - end + 12 + "px"; if (fp > 1 && getComputedStyle(hd).textAlign === "center") hd.style.paddingLeft = hd.style.paddingRight; }   // too narrow: the text wraps, and stays in the middle when the style has it there
   const to = Math.max(q.left, right()), k = Math.min(1, 1 - (to - Math.max(end, q.left)) / q.width), fits = k > .7; if (fits) for (const e of [c, low]) if (e) e.style.left = `calc(50% + ${to - q.left}px)`;
   if (fits && k < 1){ c.style.transformOrigin = "0 100%"; c.style.transform = `scale(${k})`; }   // phone: a bit smaller, in proportion
-  const top = box(hd).top; gap += fits ? 10 * fp : B.top - q.top + 4;   // 10: the ground
+  const top = box(hd).top; gap += fits ? (frameOf(bar.dataset.frame).hi || 10) * fp : B.top - q.top + 4;   // the ground
   for (let i = 0; i < 2; i++) bar.style.marginTop = px(bar, "marginTop") + gap - box(bar).top + box(hd).bottom + "px";   // twice: margins can fall together
   if (low) bar.style.marginBottom = Math.max(px(bar, "marginBottom"), box(low).bottom - box(bar).bottom + 8) + "px";
   if (fits) hd.style.setProperty("margin-top", px(hd, "marginTop") + Math.max(0, top - box(c).top) + "px", "important");

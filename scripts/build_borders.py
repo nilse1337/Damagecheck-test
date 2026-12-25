@@ -35,6 +35,7 @@ def pic(path, whole=False):   # "acc1/dryRock/nature/11" = a thing from a map, "
     if a == "item": url, api = f"item/{b[0]}/iconRaw", "https://maplestory.io/api/GMS/83/"
     elif a == "pet": api, url = API, f"Item/Pet/{b[0]}.img/stand0/0"
     elif a == "mcw": url, api = f"mob/{b[0]}/icon", "https://maplestory.io/api/MCW/3.1/"   # Classic World's own monsters
+    elif a == "new": url, api = f"Map/{b[0]}/{b[1]}.img/{'/'.join(b[2:])}", "https://maplestory.io/api/wz/img/GMS/233/"   # later maps (Zipangu's Sakura Castle)
     else: api, url = API, f"Map/Tile/{b[0]}.img/{'/'.join(b[1:])}" if a == "tile" else f"Mob/{b[0]}.img/{'/'.join(b[1:])}" if a == "mob" else f"Map/Obj/{a}.img/{'/'.join(b)}/0"
     f = os.path.join(CACHE, url.replace("/", "_") + ".png")
     if not os.path.exists(f): subprocess.run(["curl", "-sSf", "-m", "60", "--retry", "3", api + url, "-o", f], check=True)
@@ -57,6 +58,7 @@ def tile(t, part, k):   # the kinds of a tile (some have only one), at their own
     return L
 
 # tile = ground, or [top, sides, bottom]; k = its size; out = how far it sticks out: top, sides, bottom
+# fence = (picture, wide per piece, higher than the ground): a fence all along the upper side, on the ground, one piece between two posts
 # a thing: (picture, middle, size, turned round?, lower by). top: middle from the middle of the block; up / low = the upper and lower left corner, middle from the
 # block's edge (minus = outside; up stays within UP), at most 38 and 50 high, standing on the upper and lower side. The right side is the same, mirrored
 BORDERS = {
@@ -81,6 +83,9 @@ BORDERS = {
   "sea": dict(tile="sandySeaFloor", k=.8, out=(16, 16, 17),
     top=[("acc5/aquaRoad/acc/40", -72, .6), ("acc5/aquaRoad/acc/47", 72, .6), ("acc5/aquarium/market/13", 0, .34), ("acc5/aquaRoad2/acc/14", 48, .42), ("acc5/aquaRoad2/acc/12", -48, .4), ("acc5/aquaRoad/acc/24", -26, .34), ("acc5/aquaRoad/acc/28", 100, .35), ("acc5/aquaRoad/acc/25", -102, .3)],
     up=[("acc5/aquaRoad/acc/44", -4, .45)], low=[("acc5/aquaRoad2/acc/11", -30, .52), ("acc5/aquaRoad2/acc/20", -20, .4)]),
+  "sakura": dict(tile="mushCatle", k=1, out=(10, 14, 12), deep=2, behind=14, fence=("globalJP/flowerViewing/artificiality/13", 60),
+    top=[("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -82, .255), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 82, .255, 1), ("new/Back/TD_sakuraCastle/back/15", 0, .33), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -116, .235), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", 116, .235, 1)],
+    up=[], low=[("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -6, .1)]),
   "clock": dict(tile=["yellowToyCastle", "greenToyCastle", "yellowToyCastle"], k=.8, out=(14, 16, 12),
     top=[("acc4/toyCastle/pet/11", -56, .75), ("acc4/toyCastle/pet/15", 56, .75), ("acc4/toyCastle/nature/14", -80, .75), ("acc4/toyCastle/nature/10", 80, .75, 1), ("acc4/toyCastle/pet/0", -98, .55), ("acc4/toyCastle/pet/2", 100, .7), ("tower/TimeControlroom/object/0", 0, .22)],
     up=[("acc4/toyCastle/pet/2", -8, .7)], low=[("acc4/toyCastle/pet/15", -30, .6), ("acc4/toyCastle/pet/1", -20, .5)]),
@@ -186,15 +191,21 @@ def ground(b):
             m = L[0]; y = S + i * h; a, z = max(y, y0), min(y + h, y1)
             if a < z: m = m.crop((m.width - min(m.width, s + I) if far else 0, a - y, m.width if far else min(m.width, s + I), z - y)); put(im, m, x - m.width if far else x, a)
     down(L, O - s, O - 4, H - O + 4, False); down(R, W - O + s, O - 4, H - O + 4, True)
-    e = O - s + 5; along(B, e, W - e, H - O + d, True); along(A, e, W - e, O - t, False)
+    e = O - s + 5; along(B, e, W - e, H - O + d, True); a = 34 if "fence" in b else e; along(A, a, W - a, O - t, False)
     for part, y in ("edD", None), ("edU", O - t):   # the end pieces of the ground on the corners
         c = tile(T[0 if part == "edU" else 2], part, k)
         if not c: continue
         c = c[0]; c = c.crop((0, 0, 32, c.height)) if b.get("behind") and y else c; y = H - O - I if y is None else y; x = O - s - 4; put(im, c, x, y); put(im, c.transpose(Image.FLIP_LEFT_RIGHT), W - x - c.width, y)
+    if "fence" in b:   # a post in the middle of every join, so both ends of the fence are a whole post
+        f, w = b["fence"]; f = pic(f); post = 16; f = size(f, w / (f.width - post)); r = round(post * w / (pic(b["fence"][0]).width - post) / 2)
+        for i in range(-2, 3): put(im, f, W // 2 + i * w - w // 2 - r, O - t - f.height + 3)
+        c = im.crop((0, 0, 48, O - t + 3)); im.paste((0, 0, 0, 0), (0, 0, 48, O - t + 3)); put(im, c.crop((0, 0, 40, c.height)), 8, 0)   # the last piece is 8 shorter (rails only): a page has some 20 pixels beside the block
+        c = im.crop((0, 0, S, O - t + 3)); im.paste((0, 0, 0, 0), (W - S, 0, W, O - t + 3)); put(im, c.transpose(Image.FLIP_LEFT_RIGHT), W - S, 0)
     side = Image.new("RGBA", (S, H))
     for x in b["low"]: thing(side, x, O, H - O + d, (-28, 8), S - O + d)   # not into the part that repeats
     put(im, side, 0, 0); put(im, side.transpose(Image.FLIP_LEFT_RIGHT), W - S, 0)
-    if b.get("behind"): im.paste((0, 0, 0, 0), (O + I, O + I, W - O - I, H - O - I))
+    if b.get("behind"):   # more than 1 = as round as the block's corners
+        m = Image.new("L", im.size); ImageDraw.Draw(m).rounded_rectangle((O + I, O + I, W - O - I - 1, H - O - I - 1), b["behind"] - 1, 255); im.paste((0, 0, 0, 0), (0, 0), m)
     return im
 
 def columns(b):   # pillars instead of ground: whole pieces at half their size, a head and a foot on every corner
