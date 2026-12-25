@@ -770,7 +770,7 @@ html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,va
 .tight .cbj{display:none}.cb-up .cb-medals{margin-left:-4px}
 .cb-top.cb-up{margin-bottom:0}.cb-up + .remind-slot.wide:not(:empty){margin-top:12px}
 .cb-up .cb-actions{grid-column:2;max-width:100%;flex-wrap:nowrap}.cb-up #saveSlotBox{min-width:0}.cb-up .savechar{max-width:100%;overflow:hidden;text-overflow:ellipsis}.cb-actions .btn{white-space:nowrap}   /* the Save button is there for 2 seconds: it never pushes the bars away */
-/* Stats fills the room left of an open Character or Attack box, in their look (cbPlace moves it here from More stats & buffs) */
+/* Stats opens together with the Character box, in the room left of it, in their look (cbPlace moves it here from More stats & buffs) */
 .cb-up.cb-st{display:grid;grid-template:auto 1fr/auto auto minmax(0,314px) minmax(0,1fr);column-gap:0}.cb-st>:is(.cb-guild,.cb-ava,.cb-who){margin-right:14px}
 .cb-st .cb-guild{grid-area:1/1;width:270px}.cb-st .cb-ava{grid-area:1/2}.cb-st .cb-who{grid-area:1/3}.cb-st .cb-right{grid-area:1/4/3/5;align-self:stretch}.cb-st .cb-bars{align-self:stretch}.cb-st .mstats{--gc:var(--c-mobs);grid-area:2/1/3/4;container-type:inline-size;align-self:stretch;margin:0 14px 0 0;display:flex;flex-direction:column;cursor:auto;border:1px solid color-mix(in srgb,var(--gc) 38%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--panel) 70%,transparent)}
 .cb-st .mstats h4{height:32px;margin:0;padding:0 5px 0 14px;flex-wrap:nowrap!important;white-space:nowrap;border-radius:11px 11px 0 0;background:color-mix(in srgb,var(--gc) 20%,transparent);font-size:15px;font-weight:800}
@@ -3866,7 +3866,7 @@ function cbPlace(){
   const left = w($("cbGuild"), 270) + w($("cbAva")) + w(top.querySelector(".cb-who"), 300) + 3 * CB_GAP;
   const up = innerWidth > 900 && W - left >= Math.max(CB_BARS, line($("cbMedals"), 4) + 2 + line(top.querySelector(".cb-actions"), 8));
   top.classList.toggle("cb-up", up);
-  const on = document.activeElement, box = $(up ? "cbBars" : "cbGroups"), st = document.querySelector("#charbar .mstats"), stUp = up && !(cbShut("char") && cbShut("atk"));
+  const on = document.activeElement, box = $(up ? "cbBars" : "cbGroups"), st = document.querySelector("#charbar .mstats"), stUp = up && !cbShut("char");
   top.classList.toggle("cb-st", stUp);
   if (stUp !== (st.parentElement === top)) stUp ? top.append(st) : document.querySelector("#more .more-grid").prepend(st);
   if (!box.children.length) box.append(...document.querySelectorAll("#charbar .cb-grp"));   // both together, open or not
