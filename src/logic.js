@@ -1,5 +1,5 @@
 /* monsters that fly (MeowDB "fly" pose) */
-const FLYING_MOBS = new Set(["stirge","golden stirge","malady","flyeye"]);
+const FLYING_MOBS = new Set(["stirge","golden stirge","malady","flyeye","jr. boogie 1","jr. boogie 2"]);   // Jr. Boogies float: out for warriors too
 const ELEMENTS = ["fire","ice","lightning","holy","poison"];
 function parseEl(code){
   const out = {fire:0, ice:0, lightning:0, holy:0, poison:0}; code = code || "";
