@@ -63,11 +63,13 @@ function snapNow(why){
   const c = S.char, gear = {};
   for (const [k, g] of Object.entries(S.gear || {})) if (g) gear[k] = JSON.parse(JSON.stringify(g));
   let pic = ""; if (S.charPic){ pic = picKey(S.charPic); HIST.pics[pic] = S.charPic; }
-  const snap = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:Date.now(), why:why || "", name:S.charName || "", world:S.cozyWorld, pic, lv:S.level, job:c.job, fame:S.fame,
+  const snap = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:Date.now(), why:why || "", name:S.charName || "", world:S.cozyWorld, pic, lv:S.level, scan:S.statWin ? S.statWin.scan === undefined ? S.statWin.level : S.statWin.scan : null, job:c.job, fame:S.fame,
     st:{str:c.str, dex:c.dex, int:c.int, luk:c.luk, acc:S.baseAcc, atkMin:c.atkMin, atkMax:c.atkMax, magic:c.magic, critRate:c.critRate, critDmg:c.critDmg}, gear, builds:S.builds ? JSON.parse(JSON.stringify(S.builds)) : null, buildPick:S.buildPick ? {...S.buildPick} : null, build:curBuildLabel(), skill:S.skill, skillLv:S.skillLv};
   if (Number.isFinite(S.expPct) && expFits()) snap.exp = {pct:S.expPct, n:S.exp, lv:S.level};
   return snap;
 }
+/* the level of a save as far as it's real: from a scan or from ClassicRank, not typed. null = only typed. Saves from before 25 Dec don't say, so those count */
+const lvOf = s => s.cr || s.scan === undefined ? s.lv : s.scan;
 const buildName = b => b === "DEX daggers" ? "LUK bandit" : b;   // older saves used another name
 const snapSig = s => JSON.stringify([s.lv, s.job, s.fame, s.st, s.gear, s.pic, s.build || null]);
 /* the build in use right now (picked or detected), as its label — e.g. "STR bandit" */
@@ -92,7 +94,7 @@ function histSnapshot(why, force){
   const prev = [...HIST.snaps].reverse().find(s => skey(s) === skey(snap));
   medalUse(prev, snap);
   const sig = snapSig;
-  if (!force && prev && sig(prev) === sig(snap)){ prev.t = snap.t; if (snap.exp) prev.exp = snap.exp; histSave(); S.curSlot = skey(snap); S.curSnap = prev.id; return prev; }
+  if (!force && prev && sig(prev) === sig(snap)){ prev.t = snap.t; prev.scan = snap.scan; if (snap.exp) prev.exp = snap.exp; histSave(); S.curSlot = skey(snap); S.curSnap = prev.id; return prev; }
   HIST.snaps.push(snap); if (HIST.snaps.length > 200) HIST.snaps.shift(); histSave(); S.curSlot = skey(snap); S.curSnap = snap.id; return snap;
 }
 /* make a saved character (snapshot) the one every page uses */
@@ -104,7 +106,7 @@ function histUse(id){
   if (JOBS[sn.job]) setJob(sn.job);
   ["str","dex","int","luk","atkMin","atkMax","magic","critRate","critDmg"].forEach(k => { if (st[k] !== undefined) c[k] = st[k]; });
   S.level = sn.lv; expSet(sn.exp); S.baseAcc = st.acc; if (sn.fame != null) S.fame = sn.fame;
-  S.statWin = {level:sn.lv, levelSrc:"stat", acc:st.acc, accSrc:"stat", cls:c.cls, job:c.job};
+  S.statWin = {level:sn.lv, scan:sn.scan, levelSrc:"stat", acc:st.acc, accSrc:"stat", cls:c.cls, job:c.job};
   forgetGearScan();   // the pictures are of what you wore on the last scan
   S.gear = {}; S.gearOff = JSON.parse(JSON.stringify(sn.gearOff || {}));
   for (const [k, g] of Object.entries(sn.gear || {})){ const it = g.sub === undefined && g.name ? ITEMS.find(i => i.name === g.name) : null; S.gear[k] = Object.assign({}, g, it ? {sub:it.sub} : {}); }
