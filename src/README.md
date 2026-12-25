@@ -28,6 +28,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `droplist.js` | the Drop list and map list (the titles Monsters / Maps / Drops switch the lists), the item window and the map window, and how the monster, item and map windows open next to each other (`WINS`); test: `test/droplist_test.js` |
 | `gearscore.js` | the gear score under the EXP bar (formula, monsters and job factors at the top of the file); `test/gearscore_ref.js` works out the job factors and checks that the score rises every level |
 | `guild.js` | guild tiles (Your guild, You in your guild, Guild mates near you, Guilds you can join, Rival guilds by gear score through `/rivals`) and the guild strip on the character block, from 86Hub (then ClassicRank) through `/guild` in `auth/worker.js`; test: `test/guild_test.js` |
+| `friends.js` | the Your friends tile: search, sort, add someone from Damagecheck (`/chars?q=`), and the window that reads the in-game buddy list from the shared screen or at most 4 screenshots (`buddies` in `ocr.js`) and shows levels over time; saved in `S.friends`; test: `test/friends_test.js` |
 | `../fonts/` | Nunito, Fredoka and Press Start 2P (latin, OFL), used by `page2.html` and `style2.js`; goes along to the live site |
 | `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers |
 | `paddle.js`, `mobile.js` | phone scanner (PaddleOCR via ONNX Runtime Web) |
