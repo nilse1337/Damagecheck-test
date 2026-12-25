@@ -222,8 +222,9 @@
   let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
   box.addEventListener("click", ev => { if (ev.target.tagName === "SPAN") box.classList.toggle("open"); });
   // fold it away to a thin edge for a calmer page; tap the edge to bring it back (remembered)
-  const mini = on => { box.classList.toggle("mini", on); const m = box.querySelector(".stmin"); m.textContent = on ? "›" : "‹"; m.title = on ? "Show the style picker" : "Hide the style picker"; try { localStorage.setItem("msacc-stylemin", on ? "1" : "0"); } catch(e){} };
-  { let open = false; try { open = localStorage.getItem("msacc-stylemin") === "0"; } catch(e){} if (!open) mini(true); }   // folded by default; stays open only for people who opened it themselves
+  const mini = (on, keep = true) => { box.classList.toggle("mini", on); const m = box.querySelector(".stmin"); m.textContent = on ? "›" : "‹"; m.title = on ? "Show the style picker" : "Hide the style picker"; if (keep) try { localStorage.setItem("msacc-stylemin", on ? "1" : "0"); } catch(e){} };
+  { let open = false; try { open = localStorage.getItem("msacc-stylemin") === "0"; } catch(e){} if (!open) mini(true);
+    const thin = matchMedia("(min-width:701px) and (max-width:1199px)"), fold = () => { if (thin.matches) mini(true, false); }; thin.addEventListener("change", fold); fold(); }   // folded by default; stays open only for people who opened it themselves
   box.addEventListener("click", ev => { if (ev.target.closest(".stmin")){ ev.stopPropagation(); mini(!box.classList.contains("mini")); box.classList.remove("open"); } else if (box.classList.contains("mini")){ mini(false); } }, true);
   // phones: press and hold the tab, then drag it up or down along the edge (the spot is remembered)
   { const KY = "msacc-styley", put = y => { const m = innerHeight - box.offsetHeight - 8; y = Math.max(8, Math.min(m, y)); box.style.setProperty("top", y + "px", "important"); box.style.setProperty("bottom", "auto", "important"); return y; };

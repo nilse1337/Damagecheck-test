@@ -228,7 +228,7 @@
 .dclogin{display:flex;align-items:center;gap:6px;background:#5865f2;border-color:#5865f2;color:#fff}
 .dclogin svg{width:18px;height:18px;flex:0 0 auto}
 body > header > .dcwrap{margin-left:8px}
-@media (max-width:900px){body > header > .dcwrap{order:1;margin-left:auto}}
+@media (max-width:700px){body > header > .dcwrap{order:1;margin-left:auto}}
 @media (max-width:1400px) and (min-width:901px){#btnSettings .lbltxt{display:none}}
 .dcmenu{position:fixed;right:12px;top:60px;z-index:1000;width:max-content;max-width:min(300px,calc(100vw - 24px));background:var(--popbg,#131824);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:none}
 .dcmenu.open{display:block}
