@@ -1046,7 +1046,7 @@ document.addEventListener("click", async ev => {
 });
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-impman]"); if (!b) return;
-  if (b.dataset.impman === "stat"){ IMPW.man = "ask"; IMPW.cr = null; IMPW.manMsg = ""; IMPW.manName = IMPW.only ? S.charName || "" : ""; $("impResult").style.display = "none"; renderLive(); $("manName").focus(); return; }
+  if (b.dataset.impman === "stat"){ IMPW.man = "ask"; IMPW.cr = null; IMPW.manMsg = ""; IMPW.manName = IMPW.only ? S.charName || "" : IMPW.hub || ""; $("impResult").style.display = "none"; renderLive(); $("manName").focus(); return; }
   if (IMPW.only === "gear") $("impModal").classList.remove("open");
   else {
     if (IMPW.gearStash && !Object.keys(S.gear || {}).length && stashFits()) S.gear = IMPW.gearStash;

@@ -6,6 +6,7 @@ const GS_MOBS = ["Snail", "Ribbon Pig", "Blue Mushroom", "Evil Eye", "Lupin", "T
 /* the same gear quality gives every job about the same score: average of all jobs / this job. A 1st job has the lowest number of the jobs after it, so a job change never drops the score */
 const GS_JOB = {beginner:.88, warrior:.88, fighter:.93, page:.98, spearman:.88, magician:1.1, fpwizard:1.1, ilwizard:1.1, cleric:1.17, bowman:1.06, hunter:1.06, crossbowman:1.11, thief:.8, assassin:.94, bandit:.8,
   crusader:.93, whiteknight:.98, dragonknight:.88, fpmage:1.1, ilmage:1.1, priest:1.17, ranger:1.06, sniper:1.11, hermit:.94, chiefbandit:.8};   // 3rd jobs: the number of the job before
+const GS_V = 1;   // goes to 86Hub with the score: one higher when the formula, GS_MOBS or GS_JOB changes, so old and new scores are not compared
 const GS_CLAW = ["lucky-seven", "drain", "avenger"];
 /* ms per attack by weapon speed (meowdb.com/msclassic/guides/attack-speed-and-animation-times); spells always take 810, Savage Blow 120 more than a normal hit */
 const GS_MS = {2:600, 3:660, 4:720, 5:750, 6:810, 7:870, 8:900}, GS_SPD = {9:4, 10:4, 11:5, 12:5, 13:5, 14:7, 15:6, 16:8, 17:6, 18:6, 19:6, 20:7, 21:4, 22:4};
