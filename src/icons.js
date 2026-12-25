@@ -11,9 +11,10 @@ const NO_GMS = new Set("Mithril Axe|Iron Burgonet Helm|Gold Burgonet Helm|Orihal
 /* names that differ between MSCW and GMS v83 (checked by eye on maplestory.io) */
 const MANUAL_GMS = {"blue icarus cape":"1102054", "blue pao bottoms":"1060031", "red pao bottoms":"1060032", "black pao bottoms":"1060033", "brown training shirt":"1040017", "brown training pants":"1060013"};
 let MSCW_I = null;   // item name → MeowDB item page id (MapleStory Classic World)
-function meowLink(name){   // a small "MeowDB ↗" link to the item's MSCW page
+function meowLink(name){   // a small link to the item's page on Maple Classic Tracker (or MeowDB)
   const id = MSCW_I && name && MSCW_I[name.toLowerCase()];
-  return id ? `<a class="meowlink" href="https://meowdb.com/msclassic/item-db/${id}" target="_blank" rel="noopener" title="Open ${name.replace(/"/g, "&quot;")} on MeowDB (MapleStory Classic World)" onclick="event.stopPropagation()">MeowDB ↗</a>` : "";
+  if (!id) return ""; const [url, site] = itemUrl(name, id);
+  return `<a class="meowlink" href="${url}" target="_blank" rel="noopener" title="Open ${name.replace(/"/g, "&quot;")} on ${site}" onclick="event.stopPropagation()">${site} ↗</a>`;
 }
 let MSCW_K = null;   // item name → MSCW picture id (MeowDB); MSCW sometimes uses other names than GMS for the same picture
 function itemIconId(name){ if (!name) return null; const k = String(name).toLowerCase().replace(/[’']/g, "'").trim(); if (MSCW_K && MSCW_K[k]) return MSCW_K[k]; if (MANUAL_GMS[k]) return MANUAL_GMS[k]; if (NO_GMS.has(k)) return null; const id = ICON_ID[k]; return id ? String(GMS_DELTA[id] || id) : null; }
