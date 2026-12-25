@@ -156,6 +156,8 @@ h3{margin:0 0 8px;font-size:15px}
 (() => {
 "use strict";
 const API = "https://damagecheck-auth.damagecheck.workers.dev", KEY = "dc_admin_v1";
+// Quester (quest planner) keeps its own accounts; its Worker accepts this page's admin login.
+const QAPI = "https://quester-auth.damagecheck.workers.dev", QSITE = "https://nilse1337.github.io/Quester/";
 const $ = s => document.querySelector(s), main = $("#main");
 const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const when = t => t ? new Date(t).toLocaleString("en-GB", {day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "–";
@@ -195,7 +197,7 @@ async function start(){
 }
 
 /* ---- navigation: #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
-const TABS = [["users", "Accounts"], ["ranking", "Ranking"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
+const TABS = [["users", "Accounts"], ["ranking", "Ranking"], ["quester", "Quester"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
 function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${l}${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : k === "requests" && REQN ? `<span class="n">${REQN}</span>` : ""}</button>`).join("");
   const n = $("#nav"), b = n.querySelector(".on"); if (b) n.scrollLeft = b.offsetLeft - n.offsetLeft - 60; }   // phone: the menu is one row that scrolls
 $("#nav").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) location.hash = b.dataset.v; });
@@ -205,10 +207,10 @@ function route(){
   view = m ? "user" : TABS.some(t => t[0] === h) ? h : "users"; nav();
   $("#title").textContent = TABS.find(t => t[0] === (m ? "users" : view))[1];
   main.innerHTML = `<p class="muted">Loading…</p>`;
-  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, ranking: showRanking, scans: showScans, flagged: showFlagged, requests: showRequests, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
+  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, ranking: showRanking, quester: showQuester, scans: showScans, flagged: showFlagged, requests: showRequests, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
   f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
-$("#q").oninput = () => { q = $("#q").value; if ($("#tbl")) table(); };
+$("#q").oninput = () => { q = $("#q").value; if (view !== "quester" && $("#tbl")) table(); };
 $("#find").onsubmit = e => { e.preventDefault(); if (view !== "users") location.hash = "users"; };   // the list there filters on what is typed
 const STYLES = {1: "1 · Standard", 2: "2 · Digital", 5: "3 · Adventurer", 6: "4 · Synthwave", 7: "5 · Forest", 8: "6 · Kerning", 9: "7 · Christmas", 10: "8 · Game window"};   // saved key → button number on the site
 const goUser = id => { location.hash = "user=" + id; };
@@ -294,11 +296,12 @@ async function showUser(id){
   <div class="card wide"><h3>Character history (${snaps.length})</h3>${snaps.length ? `<table><tr><th></th><th>When</th><th>Name</th><th>Lv</th><th>Job</th><th>Build</th><th>Why</th><th></th></tr>
     ${snaps.map(s => `<tr class="snap"><td>${imgOk((H.pics || {})[s.pic]) ? `<img src="${esc(H.pics[s.pic])}" alt="">` : ""}</td><td>${esc(when(s.t))}</td><td>${esc(s.name)}</td><td class="num">${esc(s.lv)}</td><td>${esc(s.job)}</td><td>${esc(s.build || "")}</td><td class="muted">${esc(s.why || "")}</td>
       <td><button class="btn red" data-a="delsnap" data-snap="${esc(s.id)}">Delete</button></td></tr>`).join("")}</table>` : `<p class="muted">No snapshots.</p>`}</div>` : u ? `<div class="card"><p class="muted">Nothing saved for this account.</p></div>` : ""}
+  <div id="qcard"></div>
   ${scanCard(j.reports, S.charName, snaps)}
   <div class="card wide"><h3>Scanner reports sent while logged in as this account (${j.reports.length})</h3>${repTable(j.reports, false)}</div>
   <div class="card"><h3>Suggestions (${j.requests.length})</h3>${j.requests.map(r => reqItem(r, j.topics)).join("") || `<p class="muted">None.</p>`}</div>
   <div class="card"><h3>Admin log of this account (${j.audit.length})</h3>${j.audit.length ? `<div style="overflow:auto"><table><tr><th>When</th><th>Action</th><th>By</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${esc(r.by || "?")}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table></div>` : `<p class="muted">Nothing yet.</p>`}</div>`;
-  loadPics(); bindReqs(j.requests, route);
+  loadPics(); questerCard(id); bindReqs(j.requests, route);
   main.querySelector("#acts").addEventListener("click", act);
   main.querySelectorAll('[data-a="delsnap"],[data-a="delrep"]').forEach(b => b.addEventListener("click", act));
   { const cb = main.querySelector('[data-a="crpic"]'); if (cb) cb.closest(".card").addEventListener("click", act); }   // ClassicRank picture check
@@ -687,6 +690,59 @@ async function showFlagged(){
 
 const roleTag = r => r === "owner" ? '<span class="tag gold">owner</span>' : r === "admin" ? '<span class="tag gold">admin</span>' : "";
 /* ---- who can open this page ---- */
+/* ---- Quester: done quests per Discord account ---- */
+async function qapi(path){
+  const r = await fetch(QAPI + path, {headers: {"Authorization": "Bearer " + tok}});
+  const j = await r.json().catch(() => ({ok: false, error: "bad answer (" + r.status + ")"}));
+  if (!j.ok) throw new Error("Quester: " + (j.error || "error " + r.status));
+  return j;
+}
+let QDATA = null;   // quest id -> {name, lv, region}, from the Quester site itself
+async function qdata(){
+  if (!QDATA) QDATA = fetch(QSITE + "data/quester.json").then(r => r.json()).then(d => new Map(d.quests.map(x => [String(x.id), x]))).catch(() => new Map());
+  return QDATA;
+}
+let QUSERS = [], qq = "", qsort = {k: "updated", d: -1};
+async function showQuester(){
+  const j = await qapi("/admin/users"); QUSERS = j.users;
+  const week = Date.now() - 7 * 864e5, done = QUSERS.reduce((a, u) => a + (u.done || 0), 0);
+  main.innerHTML = `<div class="stats">
+    <div class="stat"><b>${QUSERS.length}</b><span class="muted">Quester accounts</span></div>
+    <div class="stat"><b>${QUSERS.filter(u => u.updated > week).length}</b><span class="muted">saved this week</span></div>
+    <div class="stat"><b>${done}</b><span class="muted">quests marked done</span></div></div>
+    <div class="row" style="margin-bottom:10px"><input type="search" id="qs" placeholder="Search name or Discord id" value="${esc(qq)}"><a class="small" href="${esc(QSITE)}" target="_blank" rel="noopener">Open Quester</a></div><p class="count" id="cnt"></p><div id="tbl" class="tb"></div>`;
+  const qi = $("#qs"); qi.oninput = () => { qq = qi.value; qtable(); }; qi.focus();
+  qtable();
+}
+function qtable(){
+  const COLS = [["name", "Discord"], ["done", "Quests done"], ["selected", "Selected"], ["level", "Level"], ["updated", "Last save"], ["created", "Since"]];
+  const s = qq.trim().toLowerCase();
+  const list = QUSERS.filter(u => !s || [u.name, u.id].some(x => String(x || "").toLowerCase().includes(s)))
+    .sort((a, b) => { const x = a[qsort.k], y = b[qsort.k]; return (x == null) - (y == null) || (typeof x === "string" ? String(x).localeCompare(y) : (x || 0) - (y || 0)) * qsort.d; });
+  $("#cnt").innerHTML = `<b>${list.length === QUSERS.length ? "" : list.length + " of "}${QUSERS.length} accounts</b>`;
+  $("#tbl").innerHTML = !QUSERS.length ? `<p class="muted">Nobody has logged in on Quester yet.</p>` : `<table><tr>${COLS.map(([k, l]) => `<th data-sort="${k}">${l}${qsort.k === k ? (qsort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>
+    ${list.map(u => `<tr class="click" data-user="${esc(u.id)}"><td><img class="av" src="${esc(avOk(u.avatar))}" alt="">${esc(u.name)}${u.id === ME.id ? '<span class="tag">you</span>' : ""}</td>
+      <td class="num">${u.done || ""}</td><td class="num">${u.selected || ""}</td><td class="num">${esc(u.level || "")}</td>
+      <td title="${esc(when(u.updated))}">${u.updated ? ago(u.updated) : '<span class="muted">never</span>'}</td><td>${esc(when(u.created).slice(0, 11))}</td></tr>`).join("")}</table>`;
+  $("#tbl").querySelectorAll("[data-sort]").forEach(th => th.onclick = () => { const k = th.dataset.sort; qsort = {k, d: qsort.k === k ? -qsort.d : (k === "name" ? 1 : -1)}; qtable(); });
+}
+// On an account page: the quests this Discord account finished on Quester.
+async function questerCard(id){
+  const box = $("#qcard"); if (!box) return;
+  try {
+    const [j, Q] = await Promise.all([qapi("/admin/user?id=" + id), qdata()]);
+    if (!$("#qcard")) return;
+    const d = j.data || {}, done = (d.done || []).map(String), sel = (d.selected || []).map(String);
+    if (!j.user && !j.data){ box.innerHTML = `<div class="card wide"><h3>Quester</h3><p class="muted">Never logged in on Quester.</p></div>`; return; }
+    const rows = done.map(q => Q.get(q) || {id: q, name: "Quest " + q}).sort((a, b) => (a.lv || 0) - (b.lv || 0) || String(a.name).localeCompare(b.name));
+    const names = ids => ids.map(q => esc((Q.get(q) || {}).name || "Quest " + q)).join(", ");
+    box.innerHTML = `<div class="card wide"><h3>Quester: quests done (${done.length})</h3>
+      <div class="kv"><span>Last save</span><span>${j.updated ? esc(when(j.updated)) + " (" + ago(j.updated) + ")" : "never"}</span>${d.level ? `<span>Level</span><span>${esc(d.level)}</span>` : ""}
+      <span>Selected now</span><span>${sel.length ? sel.length + " · " + names(sel.slice(0, 12)) + (sel.length > 12 ? " …" : "") : "–"}</span></div>
+      ${rows.length ? `<table style="margin-top:10px"><tr><th>Quest</th><th>Lv</th><th>Area</th></tr>${rows.map(q => `<tr><td>${esc(q.name)}</td><td class="num">${esc(q.lv ?? "")}</td><td class="muted">${esc(q.region || "")}</td></tr>`).join("")}</table>` : `<p class="muted">No quests marked done.</p>`}</div>`;
+  } catch (e) { if ($("#qcard")) box.innerHTML = `<div class="card wide"><h3>Quester</h3><p class="err">${esc(e.message)}</p></div>`; }
+}
+
 async function showAdmins(){
   const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; nav(); cur = null;
   const nm = id => (USERS.find(u => u.id === id) || {}).name;

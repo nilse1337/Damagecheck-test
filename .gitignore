@@ -1,1 +1,11 @@
 __pycache__/
+# made by the build, or comes from Mob-Filer
+/index.html
+/scan.js
+/monster/
+/item/
+/map/
+/pages.css
+/sitemap.xml
+/drops.json
+/src/ocr
