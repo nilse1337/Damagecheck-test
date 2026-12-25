@@ -283,32 +283,16 @@ async function guild(req, env, user, out){
   return out({ok: true, st, guild: mine, guilds, open});
 }
 
-/* ---------- /rivals {world}: the guilds of a world by the average gear score of their scanned members ----------
-   {ok, min, guilds: [{name, mark, url, avg, n: members with a score, of: all members (null = not on 86Hub)}]}, best first; avg null = fewer than min scores, so no place yet.
-   Who is in which guild: 86Hub, then ClassicRank (kept a day in crguild; at most RIV_ASK requests a visit, so new names fill in over a few visits) */
-const RIV_MIN = 3, RIV_KEEP = 24 * 3600e3, RIV_ASK = 2;
-async function crGuilds(env, world, names){   // {name: {name, mark} | null}, names in lower case
-  const now = Date.now(), {results} = await env.DB.prepare("SELECT name, g, t FROM crguild WHERE world = ?1 AND name IN (SELECT value FROM json_each(?2))").bind(world, JSON.stringify(names)).all(), R = Object.create(null), T = Object.create(null);
-  results.forEach(r => { R[r.name] = JSON.parse(r.g); T[r.name] = r.t; });
-  const go = names.filter(n => /^[a-z0-9]{3,12}$/.test(n) && now - (T[n] || 0) > RIV_KEEP).sort((a, b) => (T[a] || 0) - (T[b] || 0));
-  for (let i = 0; env.CLASSICRANK_KEY && i < RIV_ASK && go.length > i * 20 && await crRoom(env, 1); i++){
-    if (i) await nap(1000);
-    const L = go.slice(i * 20, i * 20 + 20); let D; try { D = JSON.parse(await crGet(env, `/characters?names=${L.join(",")}&world=${world}&fields=name,guild`) || '{"data":[]}').data; } catch (e) { break; }   // no answer: the old ones stay
-    L.forEach(n => { const G = (D.find(d => d.name.toLowerCase() === n) || {}).guild; R[n] = G && G.name ? {name: G.name, mark: crMark(G)} : null; });
-    await env.DB.batch(L.map(n => env.DB.prepare("INSERT OR REPLACE INTO crguild (world, name, g, t) VALUES (?, ?, ?, ?)").bind(world, n, JSON.stringify(R[n]), now)));
-  }
-  return R;
-}
+/* ---------- /rivals {world}: 86Hub's guilds of a world by average gear score, best first ----------
+   {ok, guilds: [{name, url, mark, avg, n: members with a score, of: all members}]}. 86Hub has the guilds and their members but no gear score (its OpenAPI file, 25 Dec), so the scores
+   are the ones of our character pages. One member with a score is enough for a place (Niels, 25 Dec: no minimum, no maximum) */
 async function rivals(req, env, out){
   const b = await readSmall(req), world = String(b && b.world || "").toLowerCase(); if (!["windia", "zenith"].includes(world)) return out({ok: false, error: "bad world"}, 400);
-  const S = (await charRows(env, null, world, null)).filter(c => c.score > 0), left = {n: HUB_CALLS}, list = "/guilds?size=200", mem = g => `/guilds/${g.id}/members?size=200`, low = x => String(x).toLowerCase(), B = Object.create(null), at = Object.create(null);
-  const H = env.HUB86_KEY ? (((await hubGet(env, [list], left))[list] || {}).items || []).filter(g => low(g.world) === world) : [], M = await hubGet(env, H.map(mem), left);
-  H.forEach(g => { B[low(g.name)] = {name: g.name, url: g.url, of: g.memberCount, id: g.id, L: []}; ((M[mem(g)] || {}).items || []).forEach(m => at[low(m.name)] = g); });
-  const C = await crGuilds(env, world, S.map(c => low(c.name)).filter(n => !at[n]));
-  S.forEach(c => { const g = at[low(c.name)] || C[low(c.name)]; if (g) (B[low(g.name)] = B[low(g.name)] || {name: g.name, mark: g.mark, of: null, L: []}).L.push(c.score); });
-  const A = Object.values(B).filter(g => g.L.length), P = await hubGet(env, A.filter(g => g.id).map(g => `/guilds/${g.id}`), left);
-  return out({ok: true, min: RIV_MIN, guilds: A.map(g => ({name: g.name, url: g.url || null, mark: g.id ? hubMark(P[`/guilds/${g.id}`]) : g.mark, n: g.L.length, of: g.of,
-    avg: g.L.length < RIV_MIN ? null : Math.round(g.L.reduce((x, y) => x + y, 0) / g.L.length)})).sort((x, y) => (y.avg || 0) - (x.avg || 0) || y.n - x.n)});
+  if (!env.HUB86_KEY) return out({ok: false, error: "not set up"}, 503);
+  const left = {n: HUB_CALLS}, list = "/guilds?size=200", mem = g => `/guilds/${g.id}/members?size=200`, low = x => String(x).toLowerCase(), all = (await hubGet(env, [list], left))[list]; if (!all) return out({ok: false, error: "86Hub didn't answer"}, 502);
+  const H = (all.items || []).filter(g => low(g.world) === world), M = await hubGet(env, H.map(mem), left), S = new Map((await charRows(env, null, world, null)).filter(c => c.score > 0).map(c => [low(c.name), c.score]));
+  const A = H.map(g => ({g, L: ((M[mem(g)] || {}).items || []).map(m => S.get(low(m.name))).filter(Boolean)})).filter(x => x.L.length), P = await hubGet(env, A.map(x => `/guilds/${x.g.id}`), left);
+  return out({ok: true, guilds: A.map(({g, L}) => ({name: g.name, url: g.url, mark: hubMark(P[`/guilds/${g.id}`]), n: L.length, of: g.memberCount, avg: Math.round(L.reduce((x, y) => x + y, 0) / L.length)})).sort((x, y) => y.avg - x.avg)});
 }
 
 /* ---------- suggestions from the site's form: judged on the admin page (Requests tab), and once accepted the sender gets one thank-you on the site.
@@ -557,7 +541,6 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS crpace (m INTEGER PRIMARY KEY, n INTEGER)"),
     env.DB.prepare("DELETE FROM crpace WHERE m < ?").bind(Math.floor(Date.now() / 60e3) - 60),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS hub86 (k TEXT PRIMARY KEY, data TEXT, t INTEGER)"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS crguild (world TEXT, name TEXT, g TEXT, t INTEGER, PRIMARY KEY (world, name))"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("DELETE FROM offswitches WHERE k LIKE 'border-%' AND t < 1798071760000"),   // turned off before 24 Dec 2026 00:22:40 UTC: the ten old drawings, replaced since (Niels wants the new ones on)
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
