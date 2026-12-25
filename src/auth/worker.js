@@ -213,15 +213,15 @@ async function levels(origin, url, env, out){
   await keepIt(R.length ? R[0].id : null, L); return out({ok: true, levels: L});
 }
 
-/* /char?world=windia&name=…: a character as ClassicRank has it now, with the names of its items (only given with the key) */
+/* /char?world=windia&name=…: a character as ClassicRank has it now, with the names of its items and its guild (both only given with the key) */
 async function charNow(origin, url, env, out){
   if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
   const world = url.searchParams.get("world"), name = url.searchParams.get("name") || "";
   if (!["windia", "zenith"].includes(world) || !/^[A-Za-z0-9]{3,12}$/.test(name)) return out({ok: false, error: "bad name"}, 400);
   if (!env.CLASSICRANK_KEY) return out({ok: false, error: "not set up"}, 503);
   if (!await crRoom(env, 1)) return out({ok: false, error: "busy"}, 429);
-  const c = await crGet(env, `/characters/${name}?world=${world}&fields=all`), d = c && JSON.parse(c).data;
-  return out({ok: true, char: d ? {name: d.name, level: d.level, job: d.job, fame: d.fame, gear: Object.fromEntries(Object.entries(d.gear || {}).filter(([, g]) => g && g.name).map(([k, g]) => [k, g.name]))} : null});
+  const c = await crGet(env, `/characters/${name}?world=${world}&fields=all`), d = c && JSON.parse(c).data, G = d && d.guild;
+  return out({ok: true, char: d ? {name: d.name, level: d.level, job: d.job, family: d.family, fame: d.fame, guild: G && G.name ? {name: G.name, mark: (/\/(\d+)-(\d+)-(\d+)-(\d+)@/.exec(G.emblem) || []).slice(1).map(Number)} : null, gear: Object.fromEntries(Object.entries(d.gear || {}).filter(([, g]) => g && g.name).map(([k, g]) => [k, g.name]))} : null});
 }
 
 /* ---------- /guild {world, name}: your guild on 86Hub and the guilds that take members (what the page gets: top of src/guild.js) ----------
