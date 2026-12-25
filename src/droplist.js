@@ -190,7 +190,7 @@ function winOpen(k, id, from){
   winShow([...WINS.slice(0, keep), {k, id:String(id)}]); $(WIN_EL[k]).scrollTop = 0;
 }
 function winShow(L){
-  WINS = L; MDRAWER = L.length > 0; document.body.classList.toggle("mdrawer", MDRAWER);
+  WINS = L; shareSync(); MDRAWER = L.length > 0; document.body.classList.toggle("mdrawer", MDRAWER);
   if (!MDRAWER){ $("winBack").hidden = true; $("winLines").innerHTML = ""; document.body.classList.remove("mback", "mapfront"); Object.values(WIN_EL).forEach(x => $(x).classList.remove("on", "under", "linked")); return; }
   const mob = L.filter(w => w.k === "mob").pop();
   if (mob && mob.id !== S.selectedId){ S.selectedId = mob.id; renderAll(); } else winDraw();
