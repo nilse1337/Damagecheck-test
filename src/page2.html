@@ -3010,6 +3010,8 @@ body.day .xrows > div{background:rgba(255,255,255,.38)}
 .lvscan button:hover,.lvscan label:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}.lvscan .sel{box-shadow:inset 0 0 0 2px var(--accent)}
 .lvscan .qico{font-size:19px;line-height:1.1}.lvscan + .xbar{flex:none;margin-top:8px}
 .lvscan kbd{display:inline-block;padding:0 4px;border:1px solid currentColor;border-bottom-width:2px;border-radius:4px;font:700 11px/1.4 system-ui}
+.cbtip{display:none}@media (hover:hover) and (pointer:fine){.cbtip{display:inline}.charbar:not(.noch) .cb-top{cursor:pointer}}
+.charbar.pasting{outline:2px solid var(--accent);outline-offset:2px}.charbar.pasting::after{content:"📋 Now press Ctrl+V to paste your stat window";position:absolute;z-index:4;top:-20px;left:50%;transform:translateX(-50%);padding:4px 14px;border:2px solid var(--accent);border-radius:99px;background:var(--panel);color:var(--text);font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none}
 body.day .gearbox.split.lvscan{background:rgba(255,255,255,.38);border-color:rgba(0,0,0,.4)}body.day .lvscan > * + *{border-color:rgba(0,0,0,.4)!important}
 @media (min-width:1001px){
   .tview{margin-inline:calc(-1*var(--pk,46px));padding-inline:var(--pk,46px);overflow-x:clip;overflow-y:visible}
@@ -3120,7 +3122,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
 <main class="page" id="pageCalc">
   <div id="previewBar" class="previewbar" style="display:none"></div>
   <!-- 1. CHARACTER -->
-  <div class="sechead" data-c="char"><b>Character</b><span class="sh-sub">level, accuracy, job &amp; skill — everything below is calculated from this</span></div>
+  <div class="sechead" data-c="char"><b>Character</b><span class="sh-sub">level, accuracy, job &amp; skill — everything below is calculated from this<span class="cbtip"> · click your character and press Ctrl+V to update your stats</span></span></div>
   <section class="panel charbar" id="charbar">
     <div class="cempty">
       <div class="ce-txt"><b>No character yet</b><span class="note">Press Get started! at the top right, or try the site with a random example character.</span></div>
@@ -3961,24 +3963,26 @@ function setTiles(sm, html){
 }
 /* ---------- the scan box on the "Time to level up" tile: only your stat window ----------
    always there, so you can update your EXP: share the MapleStory screen, paste (click, then Ctrl+V), or open (or drop) a screenshot. Without screen sharing (phones) only the picture */
-let LV_SEL = false;
+let LV_SEL = false;   // where Ctrl+V goes: "tile" = that box, "char" = the character block (cbSel)
 function lvScanBox(){
   const share = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !matchMedia("(max-width:900px)").matches;
   const file = l => `<label title="A screenshot of your stat window"><span class="qico">${share ? "📁" : "🖼"}</span>${l}<input type="file" accept="image/*" hidden data-lvfile="1"></label>`;
-  return `<small class="lvup">Update your EXP</small>` + (share ? `<div class="gearbox split lvscan"><button type="button" data-lvshare="1" title="Reads your stat window from your screen"><span class="qico">🖥</span>Share screen</button><button type="button" class="${LV_SEL ? "sel" : ""}" data-lvsel="1" title="Click here, then paste a screenshot of your stat window"><span class="qico">📋</span>${LV_SEL ? "Paste it now" : `<span><kbd>Ctrl</kbd>+<kbd>V</kbd></span>`}</button>${file("Open file")}</div>`
+  return `<small class="lvup">Update your EXP</small>` + (share ? `<div class="gearbox split lvscan"><button type="button" data-lvshare="1" title="Reads your stat window from your screen"><span class="qico">🖥</span>Share screen</button><button type="button" class="${LV_SEL === "tile" ? "sel" : ""}" data-lvsel="1" title="Click here, then paste a screenshot of your stat window"><span class="qico">📋</span>${LV_SEL === "tile" ? "Paste it now" : `<span><kbd>Ctrl</kbd>+<kbd>V</kbd></span>`}</button>${file("Open file")}</div>`
     : `<div class="gearbox split lvscan one">${file("Add a screenshot")}</div>`);
 }
-const lvSel = on => { if (LV_SEL !== on){ LV_SEL = on; renderSummary(); } };
-function lvScanFile(f){ if (!f || !/^image\//.test(f.type)) return; LV_SEL = false; openUpdate("stat"); IMPW.lvl = true; loadImage(f); }
+const lvSel = on => { if (LV_SEL !== on){ LV_SEL = on; $("charbar").classList.toggle("pasting", on === "char"); renderSummary(); } };
+/* a click on the character block (guild, picture, name; not on a link, button or field in it): the next Ctrl+V updates only your stat window */
+const cbSel = t => matchMedia("(hover:hover) and (pointer:fine)").matches && !!t.closest("#charbar:not(.noch) .cb-top") && !t.closest("a,button,select,label,.cb-grp");
+function lvScanFile(f){ if (!f || !/^image\//.test(f.type)) return; lvSel(false); openUpdate("stat"); IMPW.lvl = true; loadImage(f); }
 async function lvScanShare(){
-  LV_SEL = false; if (!LIVE.stream){ await liveStart("stat"); if (!LIVE.stream){ IMPW.live = false; return; } }   // picker closed without a window: nothing changes
+  lvSel(false); if (!LIVE.stream){ await liveStart("stat"); if (!LIVE.stream){ IMPW.live = false; return; } }   // picker closed without a window: nothing changes
   openUpdate("stat"); IMPW.lvl = true; renderLive();
 }
 /* saved, but no EXP on it: say so, the tile can't show anything yet */
 function lvScanDone(){ IMPW.lvl = false; if (S.expOf !== S.level) setTimeout(() => toast("✓ Stats updated, but your EXP couldn't be read. Try a screenshot of the whole stat window."), 30); }
 document.addEventListener("click", ev => {
-  const b = ev.target.closest(".lvscan"); if (!b){ lvSel(false); return; }
-  if (ev.target.closest("[data-lvshare]")) lvScanShare(); else if (ev.target.closest("[data-lvsel]")) lvSel(true);
+  const b = ev.target.closest(".lvscan"); if (!b){ lvSel(cbSel(ev.target) && "char"); return; }
+  if (ev.target.closest("[data-lvshare]")) lvScanShare(); else if (ev.target.closest("[data-lvsel]")) lvSel("tile");
 });
 document.addEventListener("change", ev => { if (!ev.target.matches("[data-lvfile]")) return; const f = ev.target.files[0]; ev.target.value = ""; lvScanFile(f); });
 ["dragover", "dragleave", "drop"].forEach(t => document.addEventListener(t, ev => { const b = ev.target.closest && ev.target.closest(".lvscan"); if (!b) return;
@@ -5516,7 +5520,7 @@ document.addEventListener("paste", e => {
   if ($("friendModal").classList.contains("open")){ frFiles(items.map(i => i.getAsFile())); return; }   // a screenshot of the friend list
   if (tourAt >= 0 || document.querySelector(".modal.open:not(#impModal)")) return;   // another window is on top: nothing opens behind it
   if (typeof qActive === "function" && qActive()){ qPaste(null, items.map(i => i.getAsFile())); return; }   // the screenshot boxes of a new scan
-  if (LV_SEL && !$("impModal").classList.contains("open") && document.querySelector("#summary .lvscan")){ lvScanFile(items[0].getAsFile()); return; }   // the scan box on the Time to level up tile
+  if (LV_SEL && !$("impModal").classList.contains("open") && (document.querySelector(LV_SEL === "char" ? "#charbar" : "#summary .lvscan") || {}).offsetParent){ lvScanFile(items[0].getAsFile()); return; }   // the character block or the scan box on the Time to level up tile
   if ($("impModal").classList.contains("open") && !IMPW.only && !(IMPW.live && LIVE.stream) && IMPW.step === "cinfo"){ const f = items[0].getAsFile(), u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); handleCinfoPhoto(shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200)); }; im.src = u; return; }
   if ($("impModal").classList.contains("open") && !(IMPW.step === "gear" && !IMPW.only && !(IMPW.live && LIVE.stream))){ loadImage(items[0].getAsFile()); return; }
   if ($("impModal").classList.contains("open")){ handleGearFiles(items.map(i => i.getAsFile()), null).then(rs => { if ((rs || []).some(r => r && r.ok) && typeof gearFlash === "function") gearFlash(rs); }); return; }   // equipment step of a screenshot scan: the tooltip goes into the gear
