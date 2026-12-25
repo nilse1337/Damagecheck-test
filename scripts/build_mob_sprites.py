@@ -274,7 +274,20 @@ def main():
     print(f"Sheet {W}x{H}, {len(meta)} monsters, {os.path.getsize(os.path.join(OUT_DIR, 'sprites.webp')) // 1024} KB")
     if missing:
         print("Missing:\n" + "\n".join(missing))
+    pics()
+
+
+def pics():
+    """mobs/pic/<id>.png: the first idle frame, 3x as large, for the monster pages (src/pages.js) and their link previews."""
+    d = os.path.join(OUT_DIR, "pic")
+    os.makedirs(d, exist_ok=True)
+    sheet = Image.open(os.path.join(OUT_DIR, "sprites.webp")).convert("RGBA")
+    with open(os.path.join(OUT_DIR, "sprites.json"), encoding="utf-8") as f:
+        for mid, a in json.load(f)["m"].items():
+            if "i" in a:
+                x, y, w, h = a["i"][:4]
+                sheet.crop((x, y, x + w, y + h)).resize((w * 3, h * 3), Image.NEAREST).save(os.path.join(d, mid + ".png"), optimize=True)
 
 
 if __name__ == "__main__":
-    main()
+    pics() if "--pics" in sys.argv else main()   # --pics: only the still pictures, from the sheet that is there
