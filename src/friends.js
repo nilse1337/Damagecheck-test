@@ -1,11 +1,11 @@
 /* ================= AT A GLANCE: YOUR FRIENDS =================
-   Your in-game buddy list as a tile (Niels, 25 Dec): search, sort, add someone from Damagecheck, or scan the list. The window behind "Scan buddy list" reads the MAPLE SOCIAL window with the
+   Your in-game buddy list as a tile (Niels, 25 Dec): sort, add someone from Damagecheck, or scan the list. The window behind "Scan buddy list" reads the MAPLE SOCIAL window with the
    tab Buddy open (StatOCR.buddies in ocr.js) from the shared screen, while you scroll, or from at most 4 screenshots, and shows everybody's level over time.
    S.friends = {world: [{n: name, j: job key, t: when last seen in the list, h: [[ms, level], …] one point per level}]}: saved with your own data (and your Discord login), only you see it.
    What Damagecheck knows about them comes from their page: GET /chars?world=&names=&levels=1 (auth/worker.js); someone without a page shows what the buddy list said.
    The tile is an empty box in the tile row (friendTile), filled by frDraw, so a tile that is drawn again never takes the cursor out of a search box */
 const FR_MAX = 200, FR_PICS = 4, FRD = {k:null, t:0, fail:false, by:new Map()};
-const FR = {pics:0, busy:false, msg:"", live:false, own:false, seen:new Set(), total:null, open:null, add:false, q:"", find:"", res:null, seed:1};
+const FR = {pics:0, busy:false, msg:"", live:false, own:false, seen:new Set(), total:null, open:null, add:false, q:"", res:null, seed:1};
 const FR_SORT = [["lvd", "Level ↓"], ["lva", "Level ↑"], ["az", "Name A-Z"], ["za", "Name Z-A"], ["job", "Per job"], ["mix", "Mixed"]];
 const frName = n => /^[A-Za-z0-9]{3,12}$/.test(n), frKey = n => n.toLowerCase();
 const frList = () => { const L = (S.friends || {})[cozyWorld()]; return Array.isArray(L) ? L.filter(f => f && frName(f.n) && Array.isArray(f.h)) : []; };
@@ -29,11 +29,10 @@ function frRows(){
     let top = 0; const P = [...by].map(([lv, t]) => ({t, lv})).sort((a, b) => a.t - b.t || a.lv - b.lv).filter(p => p.lv > top && (top = p.lv)), seen = Math.max(f.t || 0, c ? c.t : 0); if (P.length && seen > P[P.length - 1].t) P.push({t:seen, lv:top});
     return {name:c ? c.name : f.n, job:c && (c.t > (f.t || 0) || !f.j) ? c.job : f.j, lv:top, score:c ? c.score : null, page:c || null, P, seen}; });
 }
-const frJobTxt = j => { const J = JOBS[j]; return J ? [J.label, J.cls, J.cls === "magician" ? "mage" : J.cls === "bowman" ? "archer" : J.cls === "thief" ? "rogue" : ""].join(" ").toLowerCase() : ""; };
 const frMix = n => { let h = FR.seed; for (const c of n) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-function frSorted(R, by, q){
-  q = (q || "").trim().toLowerCase(); const az = (a, b) => a.name.localeCompare(b.name, "en", {sensitivity:"base"}), J = Object.keys(JOBS), at = r => { const i = J.indexOf(r.job); return i < 0 ? 999 : i; };
-  return R.filter(r => !q || r.name.toLowerCase().includes(q) || frJobTxt(r.job).includes(q)).sort(by === "az" ? az : by === "za" ? (a, b) => az(b, a) : by === "lva" ? (a, b) => a.lv - b.lv || az(a, b) : by === "job" ? (a, b) => at(a) - at(b) || b.lv - a.lv || az(a, b) : by === "mix" ? (a, b) => frMix(a.name) - frMix(b.name) : (a, b) => b.lv - a.lv || az(a, b));
+function frSorted(R, by){
+  const az = (a, b) => a.name.localeCompare(b.name, "en", {sensitivity:"base"}), J = Object.keys(JOBS), at = r => { const i = J.indexOf(r.job); return i < 0 ? 999 : i; };
+  return [...R].sort(by === "az" ? az : by === "za" ? (a, b) => az(b, a) : by === "lva" ? (a, b) => a.lv - b.lv || az(a, b) : by === "job" ? (a, b) => at(a) - at(b) || b.lv - a.lv || az(a, b) : by === "mix" ? (a, b) => frMix(a.name) - frMix(b.name) : (a, b) => b.lv - a.lv || az(a, b));
 }
 const frJobLbl = j => ((JOBS[j] || {}).label || "").replace(/ \((1st job|3rd)\)$/, "");
 const frLine = (r, big) => { const gain = r.P.length ? r.lv - r.P[0].lv : 0, nm = r.page ? `<a href="${cpLink(r.page)}">${esc(r.name)}</a>` : esc(r.name);
@@ -42,21 +41,20 @@ const frLine = (r, big) => { const gain = r.P.length ? r.lv - r.P[0].lv : 0, nm 
 
 /* ---------- the tile ---------- */
 function friendTile(t, at, plain){ setTimeout(frDraw);
-  return plain(t, at, "👥", "#d9578f", "Your friends", "", "", `<div class="dctl dmgx frbox"><div class="frtop"><span class="frn"></span><button type="button" class="btn small" data-fradd="1" aria-expanded="false">＋ Add friend</button></div>
+  return plain(t, at, "👥", "#d9578f", "Your friends", "", "", `<div class="dctl dmgx frbox"><div class="frtop"><span class="frn"></span><label class="gsel"><select data-frsort="1" aria-label="Sort your friends">${FR_SORT.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label><button type="button" class="btn small" data-fradd="1" aria-expanded="false">＋ Add friend</button></div>
     <div class="fradd"><div><input class="txt" data-frq="1" placeholder="Name on Damagecheck" aria-label="Search a character on Damagecheck" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
-    <div class="frctl"><input class="txt" data-frfind="1" placeholder="Name or job" aria-label="Search your friends by name or job" autocomplete="off" spellcheck="false"><label class="gsel"><select data-frsort="1" aria-label="Sort your friends">${FR_SORT.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label></div>
     <div class="xrows frows" tabindex="0" role="group" aria-label="Your friends"></div><button type="button" class="btn small frscanb" data-fropen="1">📷 Scan buddy list</button></div>`); }
 const frPutHtml = (el, h) => { if (el && el._h !== h){ el._h = h; el.innerHTML = h; } };
 function frDraw(){
   const B = document.querySelectorAll("#summary .frbox"), win = $("friendModal").classList.contains("open"); if (!B.length && !win) return; frLoad();
   const R = frRows(), n = R.length;
-  B.forEach(b => { const q = s => b.querySelector(s), I = q("[data-frfind]"), Q = q("[data-frq]"), s = q("[data-frsort]"); b.classList.toggle("adding", FR.add); b.classList.toggle("none", !n && !FR.add); q("[data-fradd]").setAttribute("aria-expanded", FR.add); q("[data-fradd]").textContent = FR.add ? "✕ Close" : "＋ Add friend"; q(".fradd").inert = !FR.add;
-    if (I.value !== FR.find) I.value = FR.find; if (Q.value !== FR.q) Q.value = FR.q; s.value = S.frSort || "lvd";
-    frPutHtml(q(".frn"), `<b>${n}</b> friend${n === 1 ? "" : "s"}`);
-    const L = frSorted(R, S.frSort, FR.find), have = new Set(R.map(r => frKey(r.name)));
+  B.forEach(b => { const q = s => b.querySelector(s), Q = q("[data-frq]"), s = q("[data-frsort]"); b.classList.toggle("adding", FR.add); b.classList.toggle("none", !n && !FR.add); q("[data-fradd]").setAttribute("aria-expanded", FR.add); q("[data-fradd]").textContent = FR.add ? "✕ Close" : "＋ Add friend"; q(".fradd").inert = !FR.add;
+    if (Q.value !== FR.q) Q.value = FR.q; s.value = S.frSort || "lvd";
+    frPutHtml(q(".frn"), `<b>${n}</b>`);
+    const L = frSorted(R, S.frSort), have = new Set(R.map(r => frKey(r.name)));
     frPutHtml(q(".frows"), FR.add ? !FR.q ? `<p>Type a name. You can pick from every character on Damagecheck.</p>` : !FR.res ? `<p>Searching…</p>` : FR.res === "fail" ? `<p>The search didn't answer. Try again later.</p>` : !FR.res.length ? `<p>This character has no scan on Damagecheck yet.</p>`
         : FR.res.map(c => { const on = have.has(frKey(c.name)); return `<button type="button" data-frpick="${esc(c.name)}" ${on ? "disabled" : ""}><span class="gl">${esc(c.name)} <small>${esc(frJobLbl(c.job))}</small></span><b>${on ? "✓ Added" : `Lv ${+c.level} ＋`}</b></button>`; }).join("")
-      : !n ? `<p>Scan the buddy list of your game, or add someone who has a character on Damagecheck.</p>` : L.map(r => frLine(r)).join("") || `<p>No friend with that name or job.</p>`); });
+      : !n ? `<p>Scan the buddy list of your game, or add someone who has a character on Damagecheck.</p>` : L.map(r => frLine(r)).join("")); });
   if (win) frWin(R);
 }
 const friendNow = () => { const n = frList().length; return n ? `${n} friend${n === 1 ? "" : "s"}` : ""; };
@@ -120,7 +118,7 @@ async function frShare(){
 }
 function frStop(){ if (!FR.live) return; FR.live = false; FR.msg = ""; if (LIVE.mode === "friends") LIVE.mode = "idle"; if (FR.own && LIVE.stream) liveStop(); frDraw(); }
 new MutationObserver(() => { if (!$("friendModal").classList.contains("open")) frStop(); }).observe($("friendModal"), {attributes:true, attributeFilter:["class"]});   // however the window closes, the reading stops
-document.addEventListener("input", ev => { const t = ev.target; if (t.dataset.frfind){ FR.find = t.value; frDraw(); } else if (t.dataset.frq) frSearch(t.value); });
+document.addEventListener("input", ev => { const t = ev.target; if (t.dataset.frq) frSearch(t.value); });
 document.addEventListener("change", ev => { const t = ev.target; if (t.id === "frFile"){ const L = [...t.files]; t.value = ""; frFiles(L); } else if (t.dataset.frsort){ S.frSort = t.value; FR.seed = Math.random() * 1e9 | 0; save(); frDraw(); } });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && FR.add && ev.target.dataset && ev.target.dataset.frq){ FR.add = false; frDraw(); } });
 document.addEventListener("click", ev => { const q = s => ev.target.closest(s); let b;
