@@ -552,14 +552,31 @@ async function showRanking(){
   RANK = j.chars.map(r => { let v = {}; try { v = JSON.parse(r.vals) || {}; } catch (e) {}
     const o = {...r, v, job: v.job || null, score: SCORES[r.id] ?? null}; RCOLS.slice(3, 14).forEach(([k]) => o[k] = v[k] == null || v[k] === "" || !isFinite(v[k]) ? null : +v[k]); return o; });
   main.innerHTML = `<div class="row prio">${PRIO.map((x, i) => `<label><span class="muted small">Priority ${i + 1}</span><select data-p="${i}">${i ? '<option value="">–</option>' : ""}${RCOLS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select><button class="btn" data-pd="${i}"></button></label>`).join("")}</div>
-    <p class="count"><b>${RANK.length} characters</b> · values of the last scan · equal on priority 1: priority 2 decides, then 3 · click a row for everything about it <span id="rstate"></span></p><div class="tb rank" id="rank"></div>`;
+    <p class="count"><b>${RANK.length} characters</b> · values of the last scan · equal on priority 1: priority 2 decides, then 3 · click a row for everything about it <span id="rstate"></span></p><div class="row" id="rfill"></div><div class="tb rank" id="rank"></div>`;
   main.querySelectorAll("[data-p]").forEach(s => s.onchange = () => setPrio(+s.dataset.p, s.value ? rNew(s.value) : {k: "", d: -1}));
   main.querySelectorAll("[data-pd]").forEach(b => b.onclick = () => setPrio(+b.dataset.pd, {...PRIO[b.dataset.pd], d: -PRIO[b.dataset.pd].d}));
   drawRank();
-  const todo = RANK.filter(r => !(r.id in SCORES)); if (!todo.length) return;
+  const todo = RANK.filter(r => !(r.id in SCORES)); if (!todo.length) return fillBtn();
   $("#rstate").textContent = "· working out gear scores…";
-  try { (await siteScores(todo.map(r => r.v))).forEach((n, i) => SCORES[todo[i].id] = todo[i].score = n); if (view === "ranking" && $("#rank")){ $("#rstate").textContent = ""; drawRank(); } }
+  try { (await siteScores(todo.map(r => r.v))).forEach((n, i) => SCORES[todo[i].id] = todo[i].score = n); if (view === "ranking" && $("#rank")){ $("#rstate").textContent = ""; drawRank(); fillBtn(); } }
   catch (e) { if ($("#rstate")) $("#rstate").textContent = "· gear scores couldn't be worked out"; }
+}
+/* scans from before the character pages have no page: ClassicRank says which world a character is on, and a name it doesn't know (misread) gets none */
+const FAM = {Warrior: /warrior|fighter|page|spearman|crusader|knight/, Magician: /mag|wizard|cleric|priest/, Bowman: /bow|hunter|ranger|sniper/, Thief: /thief|assassin|bandit|hermit/};
+const noPage = () => RANK.filter(r => !r.page && r.score != null && /^[A-Za-z0-9]{3,12}$/.test(r.char));
+function fillBtn(){ const n = noPage().length, e = $("#rfill"); if (e) e.innerHTML = n ? `<button class="btn">Make character pages for ${n} older scan${n === 1 ? "" : "s"}</button>` : ""; if (n && e) e.firstChild.onclick = fillPages; }
+async function fillPages(){
+  const L = noPage(), at = {}, e = $("#rfill"); let made = 0;
+  try {
+    for (const world of ["windia", "zenith"]) for (let i = 0; i < L.length; i += 20){   // 20 names a request is what ClassicRank allows without a key
+      e.textContent = `Looking up on ClassicRank… ${world} ${Math.min(i + 20, L.length)} / ${L.length}`;
+      const q = await fetch(`https://classicrank.com/api/v1/characters?names=${L.slice(i, i + 20).map(r => r.char.toLowerCase()).join(",")}&world=${world}&fields=name,level,family`, {referrerPolicy: "no-referrer"}); if (!q.ok) throw new Error("ClassicRank: " + q.status);
+      for (const d of (await q.json()).data){ const r = L.find(x => x.char.toLowerCase() === d.name.toLowerCase()); if (r && !at[r.id] && d.level >= r.level && (r.job === "beginner" || (FAM[d.family] || /^$/).test(r.job))) at[r.id] = world; }
+      await new Promise(x => setTimeout(x, 1100)); }
+    const ok = L.filter(r => at[r.id]);
+    for (let i = 0; i < ok.length; i += 80) made += (await api("/admin/action", "POST", {action: "charfill", chars: ok.slice(i, i + 80).map(r => ({id: r.id, world: at[r.id], score: r.score}))})).n;
+    ok.forEach(r => r.page = 1); e.textContent = `✓ ${made} character pages made. ${L.length - ok.length} not found on ClassicRank with this level and job, so without a page.`;
+  } catch (x) { e.textContent = "Stopped: " + x.message + ". Open Ranking again to go on."; }
 }
 // the gear score formula is in the site itself: open it unseen as a Debug view (its own empty storage, no visitor count) and ask it
 async function siteScores(list){
