@@ -44,8 +44,8 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   // rival guilds: average gear score per guild on 86Hub, from one member with a score
   await db.prepare("DELETE FROM hub86").run(); down = false;
   const riv = async () => (await mf.dispatchFetch("https://a/rivals", {method: "POST", headers: {Origin: "https://damagecheck.it"}, body: JSON.stringify({world: "windia"})})).json();
-  assert.deepEqual(await riv(), {ok: true, guilds: []});
+  assert.deepEqual(await riv(), {ok: true, guilds: [], more: [{name: "Aa", url: A.url, mark: [1012, 7, 4010, 7], n: 0, of: 3, avg: null}, {name: "Bb", url: B.url, mark: null, n: 0, of: 3, avg: null}]});
   for (const [n, s] of [["Me", 100], ["Pal", 301], ["Alt", 500], ["Kale", 900]]) await db.prepare("INSERT INTO chars (world, name, shown, score, t, level, lvby) VALUES ('windia', ?, ?, ?, 1, 50, 'scan')").bind(n.toLowerCase(), n, s).run();
-  r = await riv(); assert.deepEqual(r.guilds, [{name: "Bb", url: B.url, mark: null, n: 1, of: 3, avg: 500}, {name: "Aa", url: A.url, mark: [1012, 7, 4010, 7], n: 2, of: 3, avg: 201}]); assert(!/Alt|Pal|33333/.test(JSON.stringify(r)));   // only totals
+  r = await riv(); assert.deepEqual(r.guilds, [{name: "Bb", url: B.url, mark: null, n: 1, of: 3, avg: 500}, {name: "Aa", url: A.url, mark: [1012, 7, 4010, 7], n: 2, of: 3, avg: 201}]); assert.deepEqual(r.more, []); assert(!/Alt|Pal|33333/.test(JSON.stringify(r)));   // only totals
   await mf.dispose(); console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

@@ -124,24 +124,24 @@ async function guildPreview(){
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-guildprev]")) guildPreview(); });
 setTimeout(guildHead);   // auth.js, which knows if you are logged in, starts after the first render
-/* Rival guilds: your guild between the guilds just above and below it, by the average gear score of the members scanned here (POST /rivals {world}, format in auth/worker.js). Asked once an hour per world */
+/* Rival guilds: the top 5 guilds of your world and your own, by the average gear score of the members scanned here (POST /rivals {world}, format in auth/worker.js). Asked once an hour per world */
 const RIVALS = {w:null, t:0, d:null};
 async function rivalsLoad(){
   const w = cozyWorld(); if (!window.__dcPost || RIVALS.w === w && Date.now() - RIVALS.t < 36e5) return;
   Object.assign(RIVALS, {w, t:Date.now(), d:null}); let d = null; try { d = await __dcPost("/rivals", {world:w}); } catch(e){}
   if (RIVALS.w === w){ RIVALS.d = d && d.ok ? d : {fail:1}; renderSoon(); }
 }
-function rivalRows(L, name, max = 5){   // own = your guild, rows = up to max guilds with yours in the middle
-  const R = L.map((g, i) => ({...g, place:i + 1, you:!!name && g.name.toLowerCase() === name.toLowerCase()})), i = R.findIndex(g => g.you), a = Math.max(0, Math.min(i - (max >> 1), R.length - max));
-  return {own:R[i] || null, rows:R.slice(a, a + max)};
+function rivalRows(L, more, name){   // the top 5, filled up with guilds without a score, plus your own guild when it isn't among them; own = your guild if it has a place
+  const R = [...L.map((g, i) => ({...g, place:i + 1})), ...more].map(g => ({...g, you:!!name && g.name.toLowerCase() === name.toLowerCase()})), i = R.findIndex(g => g.you);
+  return {own:i >= 0 && i < L.length ? R[i] : null, rows:R.filter((g, k) => k < 5 || k === i)};
 }
 function rivalTile(out){
   rivalsLoad(); const d = RIVALS.d, D = GUILD.d, my = D && (D.guild || D.cr); if (!d) return out("—", "Comparing the guilds…");
   if (d.fail) return out("—", "The guild scores didn't load. Try again later.");
-  const {own, rows} = rivalRows(d.guilds, my && my.name), all = d.guilds.length, s = all === 1 ? "" : "s";
+  const {own, rows} = rivalRows(d.guilds, d.more || [], my && my.name), all = d.guilds.length, s = all === 1 ? "" : "s";
   return out(own ? `#${own.place} <span class="vunit">of ${all} guild${s}</span>` : all ? `${all} <span class="vunit">guild${s} with a score</span>` : "No scores yet",
     own ? `Average gear score · ${own.n} of ${fmt(own.of)} members scanned` : !my ? "The guilds on 86Hub by average gear score." : D.guild ? `Nobody in ${esc(my.name)} has a gear score here yet.` : `${esc(my.name)} isn't on 86Hub, so it has no place here.`,
-    rows.length ? `<div class="xrows">${rows.map(g => `<div${g.you ? ' class="gyou"' : ""}><span class="gl">${g.place}. ${guildPic(g)} <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)}</a> <small>${g.n} scanned</small></span><b title="Average gear score">${fmt(g.avg)}</b></div>`).join("")}</div>` : "");
+    rows.length ? `<div class="xrows">${rows.map(g => `<div${g.you ? ' class="gyou"' : ""}><span class="gl">${g.place ? g.place + "." : "–"} ${guildPic(g)} <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)}</a> <small>${g.n ? `${g.n} scanned` : ""}</small></span>${g.place ? `<b title="Average gear score">${fmt(g.avg)}</b>` : "<small>No score yet</small>"}</div>`).join("")}</div>` : "");
 }
 function guildTile(t, at, plain){
   guildLoad(); const [ico, col, lbl] = GUILD_LBL[t.k], out = (v, s, x) => plain(t, at, ico, col, lbl, v, s, x), d = GUILD.d, g = d && d.guild, hub = `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">86Hub</a>`;
