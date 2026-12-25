@@ -195,20 +195,30 @@ function histIcons(s, changed){
   if (!gk.length) return '';
   return `<div class="hicons">${gk.map(([k, lab]) => `<span class="hgi ${changed.includes(k) ? 'new' : ''}" data-tip="${esc(histGearTip(lab, s.gear[k]))}">${histGearIcon(k, s.gear[k])}</span>`).join("")}</div>`;
 }
-function histPanels(s, ref, prev){
-  const J = JOBS[s.job], st = s.st || {}, main = ({warrior:"str", bowman:"dex", thief:"luk", magician:"int"})[J && J.cls] || null;
+/* the stat tiles and the equipment cards of a save, also used by the character page (charpage.js) */
+const histMain = s => ({warrior:"str", bowman:"dex", thief:"luk", magician:"int"})[(JOBS[s.job] || {}).cls] || null;
+function histStats(s, ref){
+  const st = s.st || {}, main = histMain(s);
   const dv = k => { if (!ref || ref.st[k] == null || st[k] == null) return ''; const d = st[k] - ref.st[k]; return d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${fmt(d)}</small>` : ''; };
   const tile = (l, v, k, cls) => `<div class="kst ${cls || ''}"><span>${l}</span><b>${v}</b>${k ? dv(k) : ''}</div>`;
-  const stats = `<div class="hpanel"><h5>📊 Stats</h5><div class="kgrid hk">
+  return `<div class="kgrid hk">
       ${tile("Attack range", st.atkMax ? `${fmt(st.atkMin || 0)}<i>~</i>${fmt(st.atkMax)}` : "—", "atkMax", "wide rng")}
       ${tile("Accuracy", st.acc ?? "—", "acc")}${tile("Magic", st.magic ?? "—", "magic")}
       ${["str","dex","int","luk"].map(k => tile(k.toUpperCase(), st[k] ?? "—", k, k === main ? "main" : "")).join("")}
-      ${tile("Crit rate", st.critRate != null ? st.critRate + "%" : "—")}${tile("Crit dmg", st.critDmg != null ? st.critDmg + "%" : "—")}</div></div>`;
+      ${tile("Crit rate", st.critRate != null ? st.critRate + "%" : "—")}${tile("Crit dmg", st.critDmg != null ? st.critDmg + "%" : "—")}</div>`;
+}
+function histEquip(s, prev){
+  const main = histMain(s);
   const items = SLOTS.filter(([k]) => s.gear && s.gear[k]), empty = SLOTS.filter(([k]) => !(s.gear && s.gear[k]) && !((k === 'top' || k === 'bottom') && s.gear && s.gear.overall) && !(k === 'overall' && s.gear && (s.gear.top || s.gear.bottom))).map(x => x[1]);   // an overall covers top + bottom
   const card = ([k, lab]) => { const g = s.gear[k], ch = prev && (!prev.gear[k] || prev.gear[k].name !== g.name);
     const chips = GSTATS.filter(([q]) => g.st && g.st[q]).map(([q, l]) => `<span class="gchip ${q === main ? 'mn' : ''}">${l} ${g.st[q] > 0 ? '+' : ''}${g.st[q]}</span>`).join("");
     return `<div class="heq ${ch ? 'new' : ''}"><div class="heqi">${histGearIcon(k, g)}</div><div class="heqt"><div class="heqn"><span class="heqs">${esc(lab)}</span>${ch ? '<span class="hnew">new</span>' : ''}${g.slots ? `<span class="heqsl" title="Upgrade slots left">${g.slots} slot${g.slots === 1 ? '' : 's'}</span>` : ''}</div><b>${esc(g.name || "—")}</b><div class="heqc">${chips || '<span class="dim">no attack stats</span>'}</div></div></div>`; };
-  const equip = `<div class="hpanel"><h5>🎒 Equipment <small>${items.length} item${items.length === 1 ? '' : 's'}</small></h5>${items.length ? `<div class="heqg">${items.map(card).join("")}</div>` : '<div class="note">No gear in this snapshot.</div>'}${empty.length && items.length ? `<div class="heqe">Empty: ${empty.join(" · ")}</div>` : ''}</div>`;
+  return `${items.length ? `<div class="heqg">${items.map(card).join("")}</div>` : '<div class="note">No gear in this snapshot.</div>'}${empty.length && items.length ? `<div class="heqe">Empty: ${empty.join(" · ")}</div>` : ''}`;
+}
+function histPanels(s, ref, prev){
+  const J = JOBS[s.job], n = SLOTS.filter(([k]) => s.gear && s.gear[k]).length;
+  const stats = `<div class="hpanel"><h5>📊 Stats</h5>${histStats(s, ref)}</div>`;
+  const equip = `<div class="hpanel"><h5>🎒 Equipment <small>${n} item${n === 1 ? '' : 's'}</small></h5>${histEquip(s, prev)}</div>`;
   const p = s.pic && HIST.pics[s.pic], sk = s.skill ? (SKILLS.find(x => x.k === s.skill) || {}).name : null;
   const info = `<div class="hpanel"><h5>🪪 Character</h5><div class="hci"><div class="hpict">${p ? `<img src="${p}" alt="">` : '<span aria-hidden="true">🧍</span>'}</div><div class="hcit"><b>${esc(s.name || "Unnamed")}</b><span>Lv ${s.lv} · ${esc(J ? J.label : s.job || "—")}</span>${s.build ? `<span>${esc(buildName(s.build))}</span>` : ''}</div></div>
       <div class="hcil">${sk ? `<div><span>Skill</span><b>${esc(sk)}${s.skillLv ? ` · Lv ${s.skillLv}` : ''}</b></div>` : ''}${s.fame != null ? `<div><span>Fame</span><b>${s.fame}</b></div>` : ''}<div><span>Saved</span><b>${new Date(s.t).toLocaleString("en-GB", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</b></div>${s.why ? `<div><span>How</span><b>${esc(s.why)}</b></div>` : ''}</div></div>`;

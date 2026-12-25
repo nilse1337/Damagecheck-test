@@ -116,7 +116,8 @@
   /* ---- suggestions: sent along to the admin page; once accepted, one thank-you here. This browser keeps the ids it got back, a logged-in account works on every device ---- */
   const SUGG_KEY = "dc_sugg_v1", sugg = async (path, body) => (await fetch(AUTH_API + path, {method: "POST", headers: Object.assign({"Content-Type": "application/json"}, auth ? {"Authorization": "Bearer " + auth.token} : {}), body: JSON.stringify(body)})).json();
   const suggIds = L => { try { localStorage.setItem(SUGG_KEY, JSON.stringify(L.slice(-20))); } catch(e){} };
-  window.__dcPost = sugg; window.__dcIn = () => !!auth;   // for medals.js
+  window.__dcPost = sugg; window.__dcIn = () => !!auth;   // for medals.js and charpage.js
+  window.__dcGet = async path => (await fetch(AUTH_API + path, {headers: auth ? {"Authorization": "Bearer " + auth.token} : {}})).json();
   window.__dcSuggest = async o => { try { const r = await sugg("/suggest", o); if (r.ok){ suggIds([...rd(SUGG_KEY, []), r.id]); medalAdd("idea", r.id); } } catch(e){} };
   // about 3 seconds of falling paper, over everything but not in the way of a click; not for people who asked for less motion
   function confetti(){
@@ -259,7 +260,7 @@ body > header > .dcwrap{margin-left:8px}
       wrap.innerHTML = `<button type="button" class="dcbtn dcout" data-dc="menu" title="Log in with Discord (optional): your character on every device">${DC}</button>`;
       menu.innerHTML = `<b>Save your character to your account</b>
         <p class="note" style="margin-top:6px">Optional. Log in with Discord and your character and character history are saved, so you can open them on your phone and your computer without scanning again.</p>
-        <p class="note">We only get your Discord name and picture (no e-mail, no password). Not logged in? Everything keeps working and stays in this browser only.</p>
+        <p class="note">We only get your Discord name and picture (no e-mail, no password). Not logged in? Everything keeps working, and your history stays in this browser only.</p>
         <div class="dcrow" style="margin-top:10px"><button type="button" class="btn dclogin" data-dc="go">${DC} Continue with Discord</button></div>`;
       return show();
     }
@@ -268,7 +269,7 @@ body > header > .dcwrap{margin-left:8px}
     menu.innerHTML = `
         <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span></div>
         <p class="dcst${state === "err" ? " err" : ""}">${st}</p>
-        <div class="dcrow">${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites</button><button type="button" class="btn" data-dc="out">Log out</button></div>
+        <div class="dcrow"><button type="button" class="btn primary" data-dc="profile">My Profile</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites</button><button type="button" class="btn" data-dc="out">Log out</button></div>
         <p class="note">Your character and character history are saved to your account and loaded on every device you log in on.</p>
         <button type="button" class="dcdel${delSure ? " sure" : ""}" data-dc="del">${delSure ? "Sure? Click again to delete everything saved online" : "Delete my saved data"}</button>`;
     show();
@@ -281,15 +282,16 @@ body > header > .dcwrap{margin-left:8px}
     const a = b.dataset.dc;
     if (a === "menu"){ menuOpen = !menuOpen; delSure = false; draw(); return; }
     if (a === "go"){ login(); return; }
+    if (a === "profile"){ menuOpen = false; draw(); location.hash = "#profile"; return; }
     if (a === "medals"){ menuOpen = false; draw(); medalOpen(); return; }
     if (a === "sync"){ await push(true); if (state === "ok") pull(); return; }
     if (a === "load" && newer){ menuOpen = false; apply(newer.data, newer.updated); return; }
-    if (a === "out"){ if (pushT) await push(true); try { await api("/logout", "POST"); } catch(e){} auth = null; meta = {gone: meta.gone || []}; save1(); keep(); menuOpen = false; state = ""; draw(); return; }
+    if (a === "out"){ if (pushT) await push(true); try { await api("/logout", "POST"); } catch(e){} auth = null; meta = {gone: meta.gone || []}; save1(); keep(); menuOpen = false; state = ""; draw(); renderCharPage(); return; }
     if (a === "del"){
       if (!delSure){ delSure = true; draw(); return; }
       try { const r = await api("/account", "DELETE"); if (!r.ok) throw 0; } catch(e){ state = "err"; draw(); return; }
       auth = null; meta = {}; save1(); keep(); menuOpen = false; delSure = false; state = "";
-      draw(); if (typeof toast === "function") toast("Your saved data is deleted. Everything on this device stays."); return;
+      draw(); renderCharPage(); if (typeof toast === "function") toast("Your saved data is deleted. Everything on this device stays."); return;
     }
   };
   wrap.addEventListener("click", onClick); menu.addEventListener("click", onClick);
@@ -298,7 +300,7 @@ body > header > .dcwrap{margin-left:8px}
   if (wc && !auth){ const p = document.createElement("p"); p.className = "dcwel"; p.innerHTML = `Saved your character on another device? <button type="button" class="btn dclogin" data-dcgo="1">${DC} Log in with Discord</button>`; wc.appendChild(p); }
   document.addEventListener("click", ev => { if (ev.target.closest("[data-dcgo]")) login(); });
   document.addEventListener("click", ev => { if (menuOpen && !wrap.contains(ev.target) && !menu.contains(ev.target)){ menuOpen = false; delSure = false; draw(); } });
-  draw();
+  draw(); renderCharPage();   // opened on a character page: the login is known now
 
   if (auth){
     if (meta.adopt){ delete meta.adopt; keep(); lastPull = Date.now(); state = "ok"; draw(); setTimeout(seen, 1500); }   // just loaded: only what the site adds on start-up (e.g. an automatic snapshot) is saved back
