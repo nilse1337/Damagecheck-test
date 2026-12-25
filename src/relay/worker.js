@@ -1,6 +1,7 @@
 // Damage Check scan-debug relay (Cloudflare Worker).
 // The test site and damagecheck.it POST {data, photos:[base64 JPEG/PNG]} here after every scan. The Worker saves only the picture(s), as one commit in a
-// private GitHub repo: reports/<YYYY-MM-DD>_<HH-MM-SS>_<character name>/photo-1.png + scan.txt (what was read; Dutch time; item feedback gets _<slot> at the end).
+// private GitHub repo: reports/<YYYY-MM-DD>_<HH-MM-SS>_<character name>/photo-1.png + scan.txt (what was read; Dutch time; item feedback gets _<slot> at the end,
+// the tooltips of scanned equipment, in one picture, _equip).
 // No scheduled task is started. Keys live only in the Worker's secrets, never in the page or a repo:
 //   GH_TOKEN    fine-grained GitHub token: only the debug repo, "Contents: read and write"
 //   REPO        e.g. nilse1337/damagecheck-debug           (plain variable)
@@ -39,6 +40,7 @@ export default {
     // cells (the read cut-outs) that an older page still sends are ignored
     // the EQUIP window's item pictures (an older page sends them by themselves) are no longer kept: only scans
     if (data.source === "equip-learn") return out({ok: true, id: null, task: "off"});
+    const equip = data.source === "equip-scan";
     const site = LIVE.test(origin) ? "live" : "test";
     if (site === "live" && data.source === "item-feedback") return out({ok: false, error: "not allowed"}, 403);
     if (data.source !== "item-feedback" && await isOff(env, "scans")) return out({ok: true, id: null, task: "off"});
@@ -52,13 +54,13 @@ export default {
       hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false}).format(new Date(when));   // "2026-12-18 17:44:05"
     // debug photo series from the test site (several reports in a row): "_debug1", "_debug2" so they never share a folder
     const dbgTag = data.debugMode && site === "test" ? "_debug" + (parseInt(String(data.part || "1"), 10) || 1) : "";
-    const id = `${nl.replace(" ", "_").replace(/:/g, "-")}_${name}${item ? "_" + slot : ""}${dbgTag}`, dir = `reports/${id}`;
+    const id = `${nl.replace(" ", "_").replace(/:/g, "-")}_${name}${item ? "_" + slot : equip ? "_equip" : ""}${dbgTag}`, dir = `reports/${id}`;
     if (!photos.length) return out({ok: false, error: "no photo"}, 400);
     const files = photos.map((p, i) => ({path: `${dir}/photo-${i + 1}.${p.startsWith("iVBOR") ? "png" : "jpg"}`, content: p, encoding: "base64"}));
     files.push({path: `${dir}/scan.txt`, content: scanText(data, item, nl, site), encoding: "utf-8"});
     // a debug-camera series: the checked values as training labels for the stat model (numbers and the name only)
     if (dbgTag) files.push({path: `${dir}/labels.json`, content: JSON.stringify(debugLabels(data)), encoding: "utf-8"});
-    try { await commit(env, files, `${item ? "Item " + slot : "Scan"} ${name} ${nl.slice(0, 16)} (${site})`); }
+    try { await commit(env, files, `${item ? "Item " + slot : equip ? "Equipment" : "Scan"} ${name} ${nl.slice(0, 16)} (${site})`); }
     catch (e) { return out({ok: false, error: "github: " + String(e.message || e).slice(0, 120)}, 502); }
     // a small picture of the stat window (≤ 640 px JPEG) for the admin page, kept in the login database next to the report row
     const thumb = typeof body.thumb === "string" && body.thumb.length < 2e5 && body.thumb.startsWith("/9j/") && /^[A-Za-z0-9+/]+=*$/.test(body.thumb) ? body.thumb : null;
@@ -98,6 +100,10 @@ function scanText(data, item, when, site){
     const it = data.item || {};
     L.push(`Item slot:   ${txt(it.slot, 12)}`, `Item:        ${txt(it.chose, 60)}${Number.isFinite(+it.plus) && it.plus !== "" && it.plus != null ? ` (+${txt(it.plus, 3)})` : ""}`,
       `Stats:       ${txt(it.stats, 300)}`, ...(txt(it.reason) ? [`Reason:      ${txt(it.reason, 60)}`] : []), ...(txt(it.note) ? [`Note:        ${txt(it.note, 300)}`] : []));
+    return L.join("\n") + "\n";
+  }
+  if (data.source === "equip-scan"){
+    L.push(`Character:   ${txt(f.name, 20) || "?"}`, "", ...(Array.isArray(data.items) ? data.items : []).slice(0, 12).map(i => i || {}).map(i => `${txt(i.slot, 12).padEnd(13)}${txt(i.name, 60) || "?"}${+i.plus ? ` (+${txt(i.plus, 3)})` : ""}   ${txt(i.stats, 300)}`));
     return L.join("\n") + "\n";
   }
   L.push(`Character:   ${txt(f.name, 20) || "?"}${p0.name && txt(p0.name, 20) !== txt(f.name, 20) ? `   (read: ${txt(p0.name, 20)})` : ""}`,
@@ -141,9 +147,9 @@ async function listReport(env, id, data, item, slot, when, thumb){
     cols = true;
   }
   const char = String(f.name || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20) || null;
-  const vals = item ? null : JSON.stringify(Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== "name" && /^[A-Za-z]{1,20}$/.test(k) && String(v).length < 40).slice(0, 40)));
+  const equip = data.source === "equip-scan", vals = item || equip ? null : JSON.stringify(Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== "name" && /^[A-Za-z]{1,20}$/.test(k) && String(v).length < 40).slice(0, 40)));
   await env.DB.prepare("INSERT OR REPLACE INTO reports (id, user, name, kind, slot, item, reason, note, t, char, vals, auto, pic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, d ? String(d.id) : null,
-    String(d ? d.name || "" : f.name || "").slice(0, 40), item ? "item" : "stats", item ? slot : null, item ? String(it.chose || "").slice(0, 80) : null,
+    String(d ? d.name || "" : f.name || "").slice(0, 40), item ? "item" : equip ? "equip" : "stats", item ? slot : null, item ? String(it.chose || "").slice(0, 80) : null,
     item ? String(it.reason || "").slice(0, 200) : null, item ? String(it.note || "").slice(0, 1000) : null, Date.parse(when),
     char, vals, data.auto ? 1 : 0, thumb ? "data:image/jpeg;base64," + thumb : null).run();
 }

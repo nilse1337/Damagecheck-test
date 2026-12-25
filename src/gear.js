@@ -946,7 +946,7 @@ function renderLive(){
 }
 /* update only the stats or only the gear, with the same import window */
 function openUpdate(what){
-  IMPW.only = what; IMPW.lvl = false; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false; IMPW.man = IMPW.cr = null; LIVE.tipDone = [];
+  IMPW.only = what; IMPW.from = Date.now(); IMPW.lvl = false; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false; IMPW.man = IMPW.cr = null; LIVE.tipDone = [];
   if (what === "gear"){ IMPW.live = true; IMPW.step = "gear"; if (LIVE.stream){ impNextGear(); } }
   else { IMPW.step = "stat"; IMPW.noob = null; IMPW.gearStash = null; if (LIVE.stream){ liveStart("stat"); } else IMPW.live = false; }
   $("impModal").classList.add("open"); try { renderLive(); } catch(e){}

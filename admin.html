@@ -613,12 +613,13 @@ async function rankInfo(name){
   // HP, MP, fame, defence and so on are only in the scan's text file
   let also = []; try { const x = await api("/admin/reportphotos?id=" + encodeURIComponent(r.id)); also = ((x.text || "").split("Also read:")[1] || "").trim().split("\n").map(l => l.match(/^(.+?) {2,}(.+)$/)).filter(Boolean); } catch (e) { if (e.message === "logged out") throw e; }
   const kv = [["Gear score", o.score == null ? null : o.score.toLocaleString("en-US")], ["Job", o.job], ...VLAB.map(([k, l]) => [l, o.v[k]]), ...also.map(m => [m[1], m[2]])].filter(x => x[1] != null && x[1] !== "");
-  const gear = Object.entries(a && a.gear || {}).filter(([, g]) => g && g.name);
+  const items = x => Object.entries(x || {}).filter(([, g]) => g && g.name), seen = items(j.gear && j.gear.items), gear = seen.length ? seen : items(a && a.gear), eq = j.equip;
   return `<div class="grid">
     <div>${r.haspic ? `<img class="sp" data-pic="${esc(r.id)}" alt="Stat window">` : `<p class="muted">No picture</p>`}<button class="btn" data-photos="${esc(r.id)}" style="margin-top:8px">📷 Photos</button></div>
     <div><h3>Last scan</h3><div class="kv"><span>When</span><span>${esc(when(r.t))}</span>${kv.map(([l, v]) => `<span>${esc(l)}</span><span>${esc(v)}</span>`).join("")}</div></div>
     <div><h3>Account</h3>${a ? `<a href="#user=${esc(a.id)}">${esc(a.name)}</a> <span class="muted small">has this character saved</span>` : who ? `<a href="#user=${esc(who.user)}">${esc(who.name || who.user)}</a> <span class="tag warn" title="The Discord id the browser sent with the scan, not checked by the server">unverified</span>` : `<span class="muted">Scanned without logging in</span>`}
-      <h3 style="margin-top:14px">Equipment</h3>${gear.length ? gearTable(gear) : `<p class="muted" style="margin:0">Not known${a ? "" : ": only saved for players who log in"}.</p>`}</div>
+      <h3 style="margin-top:14px">Equipment</h3>${gear.length ? `<p class="muted small" style="margin:0 0 6px">${seen.length ? "Scanned " + esc(when(j.gear.t)) : "From the account"}</p>` + gearTable(gear) : `<p class="muted" style="margin:0">No equipment scanned yet.</p>`}
+      ${eq ? `${eq.haspic ? `<img class="sp" data-pic="${esc(eq.id)}" alt="Scanned items" style="margin-top:10px">` : ""}<button class="btn" data-photos="${esc(eq.id)}" style="margin-top:8px">📷 Items (${esc(when(eq.t))})</button>` : ""}</div>
     ${j.scans.length < 2 ? "" : `<div><h3>Scans (${j.scans.length})</h3><table>${j.scans.map(x => `<tr><td>${esc(when(x.t))}</td><td class="sv" style="white-space:normal;max-width:460px">${scanVals(x)}</td><td><button class="btn" data-photos="${esc(x.id)}">📷</button></td></tr>`).join("")}</table></div>`}</div>`;
 }
 

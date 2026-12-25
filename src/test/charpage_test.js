@@ -43,6 +43,13 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
   const P = await make(true), one = async n => (await P.call("/chars?world=windia&name=" + n)).char; await P.call("/scan", null, ch("Loose")); await P.call("/scan", "b", ch("Mine"));
   let pl = await one("loose"); assert.equal(pl.claimed, false); assert.equal(pl.open, true); assert(!pl.gear); assert((await one("mine")).gear.weapon);
   await P.call("/unclaim", "b", {world: "windia", name: "Mine"}); assert(!(await one("mine")).gear);
+  // equipment scanned without a login: kept for the admin page, on no public page, also not when someone claims the character with only a stat window
+  const rank = async n => (await P.call("/admin/ranking?char=" + n, "a")).gear, bare = o => ({gear: undefined, ...o});
+  await P.call("/scan", null, ch("Anon", bare())); assert.equal(await rank("anon"), null); await P.call("/scan", null, ch("Anon")); assert.equal(await rank("anon"), null);   // a page from before: could be another character's
+  await P.call("/scan", null, ch("Anon", {equip: true})); assert.equal((await rank("Anon")).items.weapon.name, "Maple Wagner"); let an = await one("anon"); assert(!("gear" in an || "gearAt" in an || "gearLoose" in an));
+  await P.call("/scan", null, ch("Anon", bare({level: 47}))); assert.equal((await rank("Anon")).items.weapon.plus, 2); assert.equal((await one("anon")).level, 47);   // a new stat window leaves the equipment
+  await P.call("/scan", "b", ch("Anon", bare())); an = await one("anon"); assert(an.claimed && !an.gear); assert((await rank("Anon")).items.weapon);
+  await P.call("/scan", "b", ch("Anon", {equip: true})); assert((await one("anon")).gear.weapon); await P.call("/scan", "b", ch("Anon", bare())); assert((await one("anon")).gear.weapon);
   // old scans get a page: values from the scan, never over a newer row, nothing of who sent it
   const v = {job: "cleric", level: "33", int: "150", accuracy: "80", attackMax: "", critDamage: "120", expPct: "12"};
   for (const [id, char] of [["o1", "OldOne"], ["o2", "Loose"], ["o3", "a b"]]) await P.db.prepare("INSERT INTO reports (id, user, name, kind, t, char, vals) VALUES (?, '22222', 'Discordname', 'stats', 5, ?, ?)").bind(id, char, JSON.stringify(v)).run();
