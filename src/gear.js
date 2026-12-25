@@ -906,12 +906,12 @@ function liveTick(){
     let b;
     if (W > 2400){   // big (4K) screens: look for the tooltip on a half-size copy, it's 4× less work
       const hf = document.createElement("canvas"); hf.width = W >> 1; hf.height = H >> 1; const hx = hf.getContext("2d", {willReadFrequently:true}); hx.imageSmoothingEnabled = false; hx.drawImage(f, 0, 0, hf.width, hf.height);
-      const b0 = findTooltip(hf); b = b0 && {x:b0.x*2, y:b0.y*2, w:b0.w*2, h:b0.h*2}; }
+      const b0 = findTooltip(hf); b = b0 && {x:b0.x*2, y:b0.y*2, w:b0.w*2, h:b0.h*2, n:b0.n}; }
     else b = findTooltip(f);
     // every 1.5 s: is the EQUIPMENT INVENTORY open? name what's worn — only while no tooltip is up (it covers the cells next to it)
     if (!b && Date.now() - (LIVE.invT || 0) > 1500 && !LIVE.invBusy){
       LIVE.invT = Date.now(); LIVE.invBusy = true; scanEquipWin(f).catch(e => console.error(e)).then(() => { LIVE.invBusy = false; }); }
-    if (!b){ LIVE.busy = false; return; }
+    if (!b){ LIVE.busy = false; if (LIVE.miss){ LIVE.miss = false; LIVE.last = ""; } return; }   // mouse went off an item that failed: hovering it again reads it again
     const pad = W > 2400 ? 3 : 2, x0 = Math.max(0, b.x - pad), y0 = Math.max(0, b.y - pad), w = Math.min(W - x0, b.w + pad*2), h = Math.min(H - y0, b.h + pad*2);
     const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d", {willReadFrequently:true}).drawImage(f, x0, y0, w, h, 0, 0, w, h);
     // same tooltip as last time? skip
@@ -923,10 +923,12 @@ function liveTick(){
     // an item read once is not read again (Niels: no refreshing after the first read) — only a swapped item, whose tooltip looks different, is read again
     const tp = tipPrint(tc), done = (LIVE.tipDone || []).find(x => S.gear[x.slot] === x.g && !x.g.unsure && tipSame(tp, x.p));
     if (done){ LIVE.busy = false; const sl = SLOTS.find(s => s[0] === done.slot), m = `✓ ${sl ? sl[1] : done.slot} already read — click it on the left to change it`;
+      pipSay("ok", esc(m.split(" — ")[0]));
       if (LIVE.msg !== m){ LIVE.msg = m; if (IMPW.live && IMPW.step === "gear") renderLive(); } return; }
+    if (b.n) pipSay("", "Reading this item…");   // b.n: surely an item tooltip, not just a dark piece of the map
     readTipCanvas(tc, null, r => {
       LIVE.busy = false;
-      if (!r.ok) return;
+      if (!r.ok){ LIVE.miss = true; if (b.n) pipSay("bad", r.job ? `✕ Not added: this item is not for a ${esc(CLASS_LABEL[S.char.cls])}` : "✕ Not scanned. Move your mouse off the item and hover it again"); return; }
       if (r.slot) (LIVE.tipShot = LIVE.tipShot || {})[r.slot] = tc;   // the tooltip it read, for 🐞 on the test site
       if (r.slot && S.gear[r.slot]) LIVE.tipDone = (LIVE.tipDone || []).filter(x => x.slot !== r.slot).concat([{slot:r.slot, g:S.gear[r.slot], p:tp}]);
       if (r.slot && S.gear[r.slot]){   // several reads of the same item: keep the stats read most often
@@ -958,7 +960,7 @@ function liveTick(){
         if (g && pk && pk.sub === g.sub){   // you already told us which item this is: keep it
           const it = ITEMS.find(x => x.name === pk.name); if (it && fitPenalty(it, g) < 0.25){ g.name = pk.name; g.alts = [pk.name]; GSTATS.forEach(([q]) => { const b = it.st[q] || 0; if (b > 0 && (g.st[q] || 0) < b) g.st[q] = b; }); save(); } }
         else if (g && g.alts && g.alts.length > 1 && IMPW.live && IMPW.step === "gear"){ LIVE.mode = "choose"; IMPW.choose = r.slot; }   // not sure: stop and let you pick
-        setMsg(); scanToast(r); S.gearEdit = IMPW.edit || null; if (IMPW.live && IMPW.step === "gear"){ save(); renderLive(); } else { renderAll(); renderLive(); } }); else scanToast(r);
+        setMsg(); scanToast(r); if (LIVE.mode === "choose") pipSay("ask", "Which item is this? Pick it on Damagecheck, then scanning goes on"); S.gearEdit = IMPW.edit || null; if (IMPW.live && IMPW.step === "gear"){ save(); renderLive(); } else { renderAll(); renderLive(); } }); else scanToast(r);
       LIVE.n++; if (IMPW.live && IMPW.step === "gear") IMPW.slots[r.stars ? "stars" : r.slot] = 1;
       function setMsg(){ if (r.stars) LIVE.msg = `✓ ${ammoName()} — ${curStar()[0]} (W.ATK +${curStar()[1]})`;
         else { const g = S.gear[r.slot]; if (g) LIVE.msg = `✓ ${SLOTS.find(s => s[0] === r.slot)[1]}${g.name ? ' — ' + g.name : ''}: ${statLine(g.st) || 'no attack stats'}`; } }
@@ -970,10 +972,13 @@ function liveTick(){
 async function liveStart(mode){
   LIVE.mode = mode || "gear"; LIVE.statOk = 0; LIVE.sreads = [];
   if (mode === "stat"){ IMPW.live = true; IMPW.step = "stat"; IMPW.slots = {}; IMPW.gearKept = false; LIVE.tipDone = []; }
-  if (LIVE.stream){ renderLive(); return; }
+  if (LIVE.stream){ if (LIVE.mode === "gear") pipOpen(); renderLive(); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ alert("Your browser can't share a screen here. Use Chrome or Edge on a computer."); return; }
+  let pip;
   try {
-    const st = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:10, width:{ideal:7680}, height:{ideal:4320}, resizeMode:"none", displaySurface:"window", cursor:"never"}, audio:false, preferCurrentTab:false, selfBrowserSurface:"exclude", surfaceSwitching:"include", monitorTypeSurfaces:"exclude"});   // opens the picker on the Window tab; the browser doesn't let a site pick MapleStory.exe itself
+    const ask = navigator.mediaDevices.getDisplayMedia({video:{frameRate:10, width:{ideal:7680}, height:{ideal:4320}, resizeMode:"none", displaySurface:"window", cursor:"never"}, audio:false, preferCurrentTab:false, selfBrowserSurface:"exclude", surfaceSwitching:"include", monitorTypeSurfaces:"exclude"});   // opens the picker on the Window tab; the browser doesn't let a site pick MapleStory.exe itself
+    if (LIVE.mode === "gear") pip = pipOpen();   // in the same click, after the picker: the other way round the picker opens inside the pop-up
+    const st = await ask;
     // the game window at its own full size (2560×1600, 4K…): no scaling down by the browser, the reader needs every pixel
     try { const tr = st.getVideoTracks()[0], s0 = tr.getSettings(); await tr.applyConstraints({frameRate:10, width:{ideal:7680}, height:{ideal:4320}, resizeMode:"none"}); LIVE.capSize = [s0.width, s0.height, tr.getSettings().width, tr.getSettings().height]; } catch(e){}
     LIVE.stream = st; LIVE.video = document.createElement("video"); LIVE.video.muted = true; LIVE.video.playsInline = true; LIVE.video.srcObject = st; await LIVE.video.play();
@@ -981,21 +986,43 @@ async function liveStart(mode){
     st.getVideoTracks()[0].addEventListener("ended", liveStop);
     setTimeout(() => { try { TipOCR.read(new ImageData(4, 4)); } catch(e){} }, 30);   // build the letter shapes now, not on the first item
     LIVE.timer = setInterval(liveTick, 300);
-  } catch(e){ LIVE.stream = null; }
+  } catch(e){ LIVE.stream = null; if (pip) pip.then(pipClose); }
   renderLive();
 }
+/* the scan notice on top of the game: a small always-on-top window (Document Picture-in-Picture: Chrome, Edge). Only opens in a click; elsewhere the notice in the corner of the page is all there is */
+let PIP = null;
+const PIP_HINT = "Hover an item in MapleStory";
+async function pipOpen(){
+  if (PIP || !window.documentPictureInPicture || matchMedia("(max-width:900px)").matches) return;
+  try {
+    const w = PIP = await documentPictureInPicture.requestWindow({width:360, height:90});
+    w.document.title = "Damagecheck scan";
+    w.document.head.insertAdjacentHTML("beforeend", `<style>body{margin:0;height:100vh;overflow:hidden;background:#141a24;font:600 14px/1.35 system-ui,sans-serif}
+      #m{box-sizing:border-box;height:100%;display:flex;align-items:center;gap:10px;padding:8px 14px;border:2px solid #3b4658;color:#e6ebf3}
+      #m.ok{background:#12351f;border-color:#2fbf71;color:#c9f7dc}#m.bad{background:#3d1519;border-color:#e5484d;color:#ffd9db}#m.ask{background:#3a2a0b;border-color:#f5a524;color:#ffe3ad}
+      img{width:34px;height:34px;flex:none;border-radius:6px;background:#eef2f7;image-rendering:pixelated}.stok{font-size:18px}.stcnt{margin-left:auto;padding:1px 7px;border-radius:999px;background:#2fbf71;color:#08210f;font-size:11px}</style>`);
+    w.document.body.innerHTML = '<div id="m" role="status"></div>';
+    w.addEventListener("pagehide", () => { if (PIP === w){ PIP = null; renderLive(); } });
+    pipSay("", PIP_HINT); renderLive();
+  } catch(e){ PIP = null; }
+}
+function pipClose(){ if (PIP) PIP.close(); }
+function pipSay(cls, html){ const m = PIP && PIP.document && PIP.document.getElementById("m"); if (m){ m.className = cls; m.innerHTML = html; } }
+const pipBtn = () => window.documentPictureInPicture && !PIP && LIVE.stream ? '<button type="button" class="btn small" data-pipopen="1">Show scan pop-up over the game</button>' : "";
 function liveStop(){
+  pipClose();
   clearInterval(LIVE.timer); LIVE.timer = null;
   if (LIVE.stream) LIVE.stream.getTracks().forEach(t => t.stop());
   LIVE.stream = null; LIVE.video = null; renderLive();
 }
 function renderLive(){
+  if (LIVE.mode !== "gear" && LIVE.mode !== "choose") pipClose();
   const el = $("liveBox");
   if (el){
     const on = !!LIVE.stream && LIVE.mode === "gear";
     el.classList.toggle("on", on);
     el.innerHTML = on
-      ? `<span class="scico"><span class="livedot"></span></span><span class="sctxt"><b>Scanning your Maple screen${LIVE.n ? ` · ${LIVE.n} read` : ''}</b><small>Hover your items in MapleStory one by one${usesStars() ? ` (also your ${ammoName().toLowerCase()})` : ''} — each tooltip is read automatically</small>${LIVE.msg ? `<span class="livemsg">${esc(LIVE.msg)}</span>` : ''}</span><button class="btn small" id="liveStop">Stop</button>`
+      ? `<span class="scico"><span class="livedot"></span></span><span class="sctxt"><b>Scanning your Maple screen${LIVE.n ? ` · ${LIVE.n} read` : ''}</b><small>Hover your items in MapleStory one by one${usesStars() ? ` (also your ${ammoName().toLowerCase()})` : ''} — each tooltip is read automatically</small>${LIVE.msg ? `<span class="livemsg">${esc(LIVE.msg)}</span>` : ''}</span>${pipBtn()}<button class="btn small" id="liveStop">Stop</button>`
       : LIVE.stream
       ? `<span class="scico">🖥</span><span class="sctxt"><b>Your Maple screen is shared</b><small>Start scanning your equipment with it</small></span><button class="btn small go" data-livegear="1">Scan equipment</button>`
       : `<span class="scico">🖥</span><span class="sctxt"><b>Live scan from MapleStory</b><small>Share the <b>MapleStory</b> window (Window tab), then just hover your items — no screenshots needed</small></span><button class="btn small go" id="liveStart">Share Maple screen</button>`;
@@ -1032,7 +1059,7 @@ function impNextGear(){
   // stays out of the window and the totals). Skipping the step puts the old gear back.
   // Back to this step later ("Change" on Equipment, after Continue): the items read in this import stay, to fix or add to
   if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; S.gearOff = {}; IMPW.slots = {}; LIVE.tipDone = []; if (IMPW.cr) crGearFill(); }
-  IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; renderAll(); renderLive();
+  IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; if (LIVE.stream) pipOpen(); renderAll(); renderLive();
   if (IMPW.gearReview){ const r = IMPW.gearReview; IMPW.gearReview = null; gearCam({found:r.found, review:true}); } }
 /* phones: no screen sharing. The ways to import, best one first (Niels, 23 Dec). "Live scan" only shows where phoneScanOn() (test site). "Take a photo" is gone; its button had data-mphelp="${kind}" */
 const IMPBACK = `<button type="button" class="btn impback" data-close="impModal">◂ Back</button>`;   // first step: back to where you came from (the welcome window, or the page)
@@ -2533,7 +2560,7 @@ function renderImp(){
         // items recognised in the game's EQUIPMENT window light up here with their own pictures; before that: example starter gear
         const sg = {}; seen.forEach(([k, v]) => { const it = ITEMS.find(i => i.name === v.name); sg[k] = {name:v.name, sub:it ? it.sub : 0, st:{}, pic:v.pic}; });
         return got.length ? equipWindow(null, sg) : seen.length ? equipWindow(sg) : equipWindow(IMPW.noob || (IMPW.noob = noobGear())); })()}${!got.length && !seen.length && !shotFull ? `<div class="impov"><div><b>${seen.length ? "✓ Equipment window found — now hover your items" : "👉 Open your EQUIPMENT inventory in MapleStory"}</b><div class="note">Press <kbd>E</kbd> in game, then hover your mouse over your items one by one${usesStars() ? ` (and your ${ammoName().toLowerCase()})` : ''}.<br>Each one is read and shows up here.</div></div></div>` : ''}</div>`}
-      <div>${choosePanel || head}${TESS.state === 'loading' ? '<div class="note" style="margin:6px 2px">⏳ Loading the precise scanner (about 4 MB, only the first time)…</div>' : ''}<div class="impitems">${items}${seenRows}</div>${got.length ? (() => {   // everything your equipment adds up to
+      <div>${pipBtn().replace("<button", '<button style="margin-bottom:8px"')}${choosePanel || head}${TESS.state === 'loading' ? '<div class="note" style="margin:6px 2px">⏳ Loading the precise scanner (about 4 MB, only the first time)…</div>' : ''}<div class="impitems">${items}${seenRows}</div>${got.length ? (() => {   // everything your equipment adds up to
         const gs = Object.values(S.gear).filter(Boolean), tot = {}, ex = {};
         gs.forEach(g => { Object.entries(g.st || {}).forEach(([k, v]) => tot[k] = (tot[k] || 0) + v); Object.entries(g.ex || {}).forEach(([k, v]) => ex[k] = (ex[k] || 0) + v); });
         if (usesStars() && got.includes("stars")) tot.watk = (tot.watk || 0) + curStar()[1];
@@ -2571,7 +2598,7 @@ document.addEventListener("click", ev => {
     if (g && it){ g.name = n; GSTATS.forEach(([q]) => { const b = it.st[q] || 0; if (b > 0 && (g.st[q] || 0) < b) g.st[q] = b; }); g.alts = [n]; }
     else if (g && !n){ g.name = ""; g.alts = []; }
     if (g){ (LIVE.picked = LIVE.picked || {})[k] = {name: n, sub: g.sub, st: JSON.parse(JSON.stringify(g.st || {}))}; }
-    if (LIVE.mode === "choose"){ LIVE.mode = "gear"; LIVE.last = ""; IMPW.choose = null; }   // go on scanning
+    if (LIVE.mode === "choose"){ LIVE.mode = "gear"; LIVE.last = ""; IMPW.choose = null; pipSay("", PIP_HINT); }   // go on scanning
     save(); renderAll(); renderLive(); return; }
   const ec = ev.target.closest("#impGear .impeq.pick [data-gsel]");   // click an item in the equipment window = ✎ Edit on that item
   if (ec){ ev.stopImmediatePropagation(); let k = ec.dataset.gsel; if (ec.classList.contains("blocked")) k = "overall"; if (!S.gear[k]) return;
@@ -2607,8 +2634,9 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("#liveStart")) liveStart("gear");
   else if (ev.target.closest("[data-livestat]")) liveStart("stat");
   else if (ev.target.closest("[data-livegear]")){   // keep the same share, switch to reading equipment tooltips
-    LIVE.mode = "gear"; LIVE.last = ""; location.hash = "#gear"; renderAll(); renderLive();
+    LIVE.mode = "gear"; LIVE.last = ""; pipOpen(); location.hash = "#gear"; renderAll(); renderLive();
   }
+  else if (ev.target.closest("[data-pipopen]")) pipOpen();
   else if (ev.target.closest("#liveStop")) liveStop();
 });
 /* ---------- name the item from its picture: compare the tooltip icon with maplestory.io icons of the same type ---------- */
@@ -2743,6 +2771,7 @@ function scanToast(r){
   else { t = document.createElement("div"); t.className = "scantoast"; t.dataset.k = key; t.dataset.n = 1; box.appendChild(t); }
   const n = +t.dataset.n;
   t.innerHTML = `${ico}<span>${esc(txt)}</span>${n > 1 ? `<b class="stcnt" title="Confirmed ${n} times">${n}×</b>` : ''}`;
+  pipSay("ok", t.innerHTML);
   clearTimeout(t._f); clearTimeout(t._r);
   t._f = setTimeout(() => t.classList.add("fade"), 1300);
   t._r = setTimeout(() => t.remove(), 2000);
