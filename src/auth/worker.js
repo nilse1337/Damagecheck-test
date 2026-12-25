@@ -408,8 +408,8 @@ async function charLevels(env, world, list, own){   // puts levels on the rows o
   return list;
 }
 /* ---------- characters from before there were pages (Niels, 25 Dec: all of them, by themselves) ----------
-   From the scans in reports, and from the accounts: a character saved there belongs to that account at once. Typed-in characters stay out: the account never sent a scan and nobody
-   scanned that name. ClassicRank says which world; a name it doesn't know was misread, except the character an account uses now. Runs along with visits, at most every 2 minutes;
+   From the scans in reports, and from the accounts: a character saved there belongs to that account at once. Typed in (the account never sent a scan and
+   nobody scanned that name): others see only name, level and job (hide has "auto"), until the owner shows more or scans it. ClassicRank says which world; a name it doesn't know was misread, except the character an account uses now. Runs along with visits, at most every 2 minutes;
    with user = only that account's, for My Profile. Two accounts with the same character: the first logged-in scan, else the first save. Released: not again */
 const REAL = "r.kind = 'stats' AND r.char IS NOT NULL AND r.id NOT LIKE '%\\_debug%' ESCAPE '\\'", FILL_N = 60, MISS_KEEP = 3 * 864e5;
 const FAM = {Warrior: /warrior|fighter|page|spearman|crusader|knight/, Magician: /mag|wizard|cleric|priest/, Bowman: /bow|hunter|ranger|sniper/, Thief: /thief|assassin|bandit|hermit/};
@@ -428,7 +428,7 @@ async function fillChars(env, user){
   if (!env.CLASSICRANK_KEY || (await offKeys(env)).includes("scans")) return;
   const miss = new Set((await db.prepare("SELECT name FROM charmiss WHERE t > ?").bind(now - MISS_KEEP).all()).results.map(r => r.name)), L = new Map();
   const add = (c, v) => { try { v = JSON.parse(v); } catch (e) { return; } if (v && charName(v.name) && !miss.has(c.name) && !L.has(c.name) && /^[a-z]{4,14}$/.test(v.job) && +v.lv >= 1 && +v.lv <= 200) L.set(c.name, {...c, v, lv: Math.round(v.lv)}); };
-  (await db.prepare(inAccounts).all()).results.filter(c => c.scanned).sort((a, b) => (a.scan ?? Infinity) - (b.scan ?? Infinity) || a.first - b.first || 0).forEach(c => add(c, c.v));
+  (await db.prepare(inAccounts).all()).results.sort((a, b) => (a.scan ?? Infinity) - (b.scan ?? Infinity) || a.first - b.first || 0).forEach(c => add(c, c.v));
   if (user) L.forEach((c, k) => { if (c.user !== user) L.delete(k); });
   else (await db.prepare(`SELECT LOWER(r.char) AS name, MAX(r.t) AS t, json_object('name', r.char, 'lv', json_extract(r.vals, '$.level'), 'job', json_extract(r.vals, '$.job'), 'expPct', json_extract(r.vals, '$.expPct'), 'form', json(r.vals)) AS v
     FROM reports r WHERE ${REAL} AND json_valid(r.vals) AND LOWER(r.char) NOT IN (SELECT name FROM chars) GROUP BY LOWER(r.char)`).all()).results.forEach(c => add(c, c.v));
@@ -439,16 +439,16 @@ async function fillChars(env, user){
     for (const d of t ? JSON.parse(t).data : []){ const c = L.get(String(d.name).toLowerCase()); if (!c) continue; known.add(c.name);
       const off = Math.abs(d.level - c.lv); if (d.level < c.lv - 3 || c.v.job !== "beginner" && FAM[d.family] && !FAM[d.family].test(c.v.job) || c.at && c.at.off <= off) continue; c.at = {world, off}; } }   // 3 levels: ClassicRank can be a little behind
   const rows = [], none = [];
-  for (const c of go){ const v = c.v, f = v.form, world = c.at ? c.at.world : c.user && c.cur && !known.has(c.name) ? (WORLDS.includes(c.world) ? c.world : WORLDS[0]) : null; if (!world){ none.push(c.name); continue; }
+  for (const c of go){ const v = c.v, f = v.form, world = c.at ? c.at.world : c.user && c.scanned && c.cur && !known.has(c.name) ? (WORLDS.includes(c.world) ? c.world : WORLDS[0]) : null; if (!world){ none.push(c.name); continue; }
     const gear = c.user ? charGear(v.gear) : {}, t = Math.min(+c.t || now, now);
     const st = f ? Object.fromEntries([["str", "str"], ["dex", "dex"], ["int", "int"], ["luk", "luk"], ["acc", "accuracy"], ["atkMin", "attackMin"], ["atkMax", "attackMax"], ["magic", "magic"], ["critRate", "critRate"], ["critDmg", "critDamage"]].map(([k, q]) => [k, cNum(f[q])])) : v.st;
-    rows.push({world, name: c.name, shown: v.name, level: c.lv, job: v.job, t, user: c.user, data: JSON.stringify({...charData({...v, st, exp: f ? f.expPct : v.exp && v.exp.pct, build: v.build === "DEX daggers" ? "LUK bandit" : v.build}), ...(Object.keys(gear).length ? {gear, gearAt: t} : {})})}); }   // DEX daggers: its name in older saves
+    rows.push({world, name: c.name, shown: v.name, level: c.lv, job: v.job, t, user: c.user, hide: !c.user ? null : c.scanned ? ",gear," : `,auto,${Object.keys(CHAR_PARTS)},`, data: JSON.stringify({...charData({...v, st, exp: f ? f.expPct : v.exp && v.exp.pct, build: v.build === "DEX daggers" ? "LUK bandit" : v.build}), ...(Object.keys(gear).length ? {gear, gearAt: t} : {})})}); }   // DEX daggers: its name in older saves
   const J = JSON.stringify(rows), of = k => `json_extract(j.value, '$.${k}')`, free = `NOT EXISTS (SELECT 1 FROM charfree f WHERE f.name = ${of("name")} AND f.user = ${of("user")})`,   // released meanwhile
     same = `${of("world")} = chars.world AND ${of("name")} = chars.name AND ${of("user")} IS NOT NULL AND ${free}`;
   await db.batch([
     // a page nobody claimed yet: the account's newer save replaces it, a newer scan keeps its values. The equipment comes from a private history, so others only see it once its owner shows it
     db.prepare(`DELETE FROM chars WHERE user IS NULL AND EXISTS (SELECT 1 FROM json_each(?) j WHERE ${same} AND ${of("t")} >= chars.t)`).bind(J),
-    db.prepare(`INSERT OR IGNORE INTO chars (world, name, shown, level, job, t, user, claimed, data, hide) SELECT ${["world", "name", "shown", "level", "job", "t", "user"].map(of)}, CASE WHEN ${of("user")} IS NULL THEN NULL ELSE ?2 END, ${of("data")}, CASE WHEN ${of("user")} IS NULL THEN NULL ELSE ',gear,' END FROM json_each(?1) j WHERE ${free}`).bind(J, now),
+    db.prepare(`INSERT OR IGNORE INTO chars (world, name, shown, level, job, t, user, claimed, data, hide) SELECT ${["world", "name", "shown", "level", "job", "t", "user"].map(of)}, CASE WHEN ${of("user")} IS NULL THEN NULL ELSE ?2 END, ${of("data")}, ${of("hide")} FROM json_each(?1) j WHERE ${free}`).bind(J, now),
     db.prepare(`UPDATE chars SET user = (SELECT ${of("user")} FROM json_each(?1) j WHERE ${same}), claimed = ?2, hide = COALESCE(hide, ',gear,') WHERE user IS NULL AND EXISTS (SELECT 1 FROM json_each(?1) j WHERE ${same})`).bind(J, now),
     // the first time at each level, from all scans and the account's saves; a level above the last scan was a misread
     db.prepare(`INSERT OR IGNORE INTO charlevels (world, name, level, t) SELECT c.world, c.name, x.lv, MIN(x.t) FROM chars c JOIN (
@@ -500,7 +500,8 @@ async function saveScan(req, env, user, out, ctx){
   const [, r] = await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
     env.DB.prepare(`INSERT INTO chars (world, name, shown, level, job, score, t, user, claimed, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT(world, name) DO UPDATE SET
       shown = ?3, level = ?4, job = ?5, score = ?6, t = ?7, user = COALESCE(chars.user, ?8), claimed = COALESCE(chars.claimed, ?9), data = CASE WHEN ?11 OR json_extract(chars.data, '$.gear') IS NULL THEN ?10
-        ELSE json_patch(?10, json_object('gear', json_extract(chars.data, '$.gear'), 'gearAt', json_extract(chars.data, '$.gearAt'), 'gearLoose', json_extract(chars.data, '$.gearLoose'))) END WHERE chars.user IS NULL OR chars.user = ?8`)
+        ELSE json_patch(?10, json_object('gear', json_extract(chars.data, '$.gear'), 'gearAt', json_extract(chars.data, '$.gearAt'), 'gearLoose', json_extract(chars.data, '$.gearLoose'))) END,
+      hide = CASE WHEN INSTR(chars.hide, ',auto,') THEN NULL ELSE chars.hide END WHERE chars.user IS NULL OR chars.user = ?8`)
       .bind(b.world, key, b.name, Math.round(b.level), b.job, cNum(b.score) === undefined ? null : Math.round(b.score), now, me, me ? now : null, data, hasGear ? 1 : 0)]);
   if (r.meta.changes) await env.DB.prepare("INSERT OR IGNORE INTO charlevels (world, name, level, t) VALUES (?, ?, ?, ?)").bind(b.world, key, Math.round(b.level), now).run();
   if (HUB_POWER && me && r.meta.changes && !(await offKeys(env)).includes("hubpower")){
@@ -634,10 +635,10 @@ async function admin(req, url, env, me, out){
     const equip = await db.prepare(REP + " WHERE kind = 'equip' AND LOWER(char) = LOWER(?) ORDER BY t DESC LIMIT 1").bind(char).first();
     return out({ok: true, scans, gear: g && {t: g.t, items: JSON.parse(g.gear)}, equip, account: a && {id: a.id, name: a.name, gear: JSON.parse(a.gear || "{}")}});
   }
-  // pages without a gear score yet (admin.html works it out), and how many characters in accounts stay without a page
+  // pages without a gear score yet (admin.html works it out), and how the filling went
   if (p === "noscore" && req.method === "GET"){
     const L = (await db.prepare("SELECT world, name, t, job, level, data FROM chars WHERE score IS NULL LIMIT 500").all()).results.map(({data, ...c}) => { const d = JSON.parse(data); return {...c, st: d.st, gear: d.gear}; });
-    const n = await db.prepare(`SELECT (SELECT COUNT(*) FROM chars) AS pages, (SELECT COUNT(DISTINCT name) FROM (${inAccounts}) WHERE NOT scanned AND name NOT IN (SELECT name FROM chars) AND name GLOB '[a-z0-9][a-z0-9][a-z0-9]*' AND name NOT GLOB '*[^a-z0-9]*') AS typed, (SELECT COUNT(*) FROM charmiss WHERE name != '' AND name NOT IN (SELECT name FROM chars)) AS unknown`).first();
+    const n = await db.prepare("SELECT (SELECT COUNT(*) FROM chars) AS pages, (SELECT COUNT(*) FROM chars WHERE INSTR(hide, ',auto,')) AS typed, (SELECT COUNT(*) FROM charmiss WHERE name != '' AND name NOT IN (SELECT name FROM chars)) AS unknown").first();
     return out({ok: true, chars: L, ...n});
   }
   if (p === "reportpic" && req.method === "GET"){

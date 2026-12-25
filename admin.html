@@ -556,7 +556,7 @@ async function showRanking(){
   main.querySelectorAll("[data-p]").forEach(s => s.onchange = () => setPrio(+s.dataset.p, s.value ? rNew(s.value) : {k: "", d: -1}));
   main.querySelectorAll("[data-pd]").forEach(b => b.onclick = () => setPrio(+b.dataset.pd, {...PRIO[b.dataset.pd], d: -PRIO[b.dataset.pd].d}));
   drawRank();
-  PAGES.then(j => { if (j && $("#rfill")) $("#rfill").textContent = `${j.pages} character pages. Without a page: ${j.unknown} names ClassicRank doesn't know with this level and job (misread), ${j.typed} characters in accounts that were only typed in.`; });
+  PAGES.then(j => { if (j && $("#rfill")) $("#rfill").textContent = `${j.pages} character pages, ${j.typed} of them only typed in and never scanned (others see just name, level and job). Without a page: ${j.unknown} names ClassicRank doesn't know with this level and job, so probably misread.`; });
   const todo = RANK.filter(r => !(r.id in SCORES)); if (!todo.length) return;
   $("#rstate").textContent = "· working out gear scores…";
   try { (await siteScores(todo.map(r => r.v))).forEach((n, i) => SCORES[todo[i].id] = todo[i].score = n); if (view === "ranking" && $("#rank")){ $("#rstate").textContent = ""; drawRank(); } }
