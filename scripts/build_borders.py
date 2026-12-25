@@ -26,6 +26,9 @@ def part(name):
         g = Image.new("L", im.size); ImageDraw.Draw(g).rounded_rectangle((0, -30, 141, 57), 16, 255); im.putalpha(ImageChops.multiply(im.getchannel("A"), g)); return im
     if name == "arch":   # the map has the left half
         im = pic("dungeon/blueCave/set2/1"); w = 171; im = im.crop((0, 0, w, im.height)); full = Image.new("RGBA", (2 * w, im.height)); put(full, im, 0, 0); put(full, im.transpose(Image.FLIP_LEFT_RIGHT), w, 0); return full
+    if name == "ninja-castle":   # its upper floors; the rest is behind the roof you sit on
+        im = pic("map/800040100").crop((1130, 0, 2410, 545)); m = Image.new("L", im.size)
+        ImageDraw.Draw(m).polygon([(0, 0), (1275, 0), (1275, 322), (1234, 325), (1234, 435), (1279, 435), (1279, 490), (1250, 492), (1250, 545), (87, 545), (87, 345), (25, 330)], 255); im.putalpha(ImageChops.multiply(im.getchannel("A"), m)); return im
     if name == "bean-head": return pic("mob/8820001/stand/0", True).crop((9, 0, 72, 48))
 JAW = (-1, 29)   # how much lower the open jaw hangs
 
@@ -35,6 +38,7 @@ def pic(path, whole=False):   # "acc1/dryRock/nature/11" = a thing from a map, "
     if a == "item": url, api = f"item/{b[0]}/iconRaw", "https://maplestory.io/api/GMS/83/"
     elif a == "pet": api, url = API, f"Item/Pet/{b[0]}.img/stand0/0"
     elif a == "mcw": url, api = f"mob/{b[0]}/icon", "https://maplestory.io/api/MCW/3.1/"   # Classic World's own monsters
+    elif a == "map": url, api = f"map/{b[0]}/render", "https://maplestory.io/api/GMS/233/"   # a whole map
     elif a == "new": url, api = f"Map/{b[0]}/{b[1]}.img/{'/'.join(b[2:])}", "https://maplestory.io/api/wz/img/GMS/233/"   # later maps (Zipangu's Sakura Castle)
     else: api, url = API, f"Map/Tile/{b[0]}.img/{'/'.join(b[1:])}" if a == "tile" else f"Mob/{b[0]}.img/{'/'.join(b[1:])}" if a == "mob" else f"Map/Obj/{a}.img/{'/'.join(b)}/0"
     f = os.path.join(CACHE, url.replace("/", "_") + ".png")
@@ -58,7 +62,6 @@ def tile(t, part, k):   # the kinds of a tile (some have only one), at their own
     return L
 
 # tile = ground, or [top, sides, bottom]; k = its size; out = how far it sticks out: top, sides, bottom
-# fence = (picture, wide per piece, higher than the ground): a fence all along the upper side, on the ground, one piece between two posts
 # a thing: (picture, middle, size, turned round?, lower by). top: middle from the middle of the block; up / low = the upper and lower left corner, middle from the
 # block's edge (minus = outside; up stays within UP), at most 38 and 50 high, standing on the upper and lower side. The right side is the same, mirrored
 BORDERS = {
@@ -83,9 +86,8 @@ BORDERS = {
   "sea": dict(tile="sandySeaFloor", k=.8, out=(16, 16, 17),
     top=[("acc5/aquaRoad/acc/40", -72, .6), ("acc5/aquaRoad/acc/47", 72, .6), ("acc5/aquarium/market/13", 0, .34), ("acc5/aquaRoad2/acc/14", 48, .42), ("acc5/aquaRoad2/acc/12", -48, .4), ("acc5/aquaRoad/acc/24", -26, .34), ("acc5/aquaRoad/acc/28", 100, .35), ("acc5/aquaRoad/acc/25", -102, .3)],
     up=[("acc5/aquaRoad/acc/44", -4, .45)], low=[("acc5/aquaRoad2/acc/11", -30, .52), ("acc5/aquaRoad2/acc/20", -20, .4)]),
-  "sakura": dict(tile="mushCatle", k=1, out=(10, 14, 12), deep=2, behind=14, wide=360, fence=("globalJP/flowerViewing/artificiality/13", 60),
-    top=[("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -44, 0.29), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 44, 0.29, 1), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -128, 0.2), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 128, 0.2, 1), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -84, 0.255), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 84, 0.255, 1), ("new/Back/TD_sakuraCastle/back/15", 0, .33), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -156, 0.17), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", 156, 0.17, 1), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -112, 0.235), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", 112, 0.235, 1)],
-    up=[], low=[("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -6, .1)]),
+  "sakura": dict(castle=1, out=(22, 16, 18), deep=0, wide=380,   # the new Ninja Castle: you sit on its roof, behind the red fence of the Mushroom Shrine
+    top=[("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -112, 0.25), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 112, 0.25, 1), ("part/ninja-castle", 0, .235), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -140, 0.17), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 140, 0.17, 1), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -116, 0.24), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", 116, 0.24, 1)], up=[], low=[]),
   "clock": dict(tile=["yellowToyCastle", "greenToyCastle", "yellowToyCastle"], k=.8, out=(14, 16, 12),
     top=[("acc4/toyCastle/pet/11", -56, .75), ("acc4/toyCastle/pet/15", 56, .75), ("acc4/toyCastle/nature/14", -80, .75), ("acc4/toyCastle/nature/10", 80, .75, 1), ("acc4/toyCastle/pet/0", -98, .55), ("acc4/toyCastle/pet/2", 100, .7), ("tower/TimeControlroom/object/0", 0, .22)],
     up=[("acc4/toyCastle/pet/2", -8, .7)], low=[("acc4/toyCastle/pet/15", -30, .6), ("acc4/toyCastle/pet/1", -20, .5)]),
@@ -191,16 +193,11 @@ def ground(b):
             m = L[0]; y = S + i * h; a, z = max(y, y0), min(y + h, y1)
             if a < z: m = m.crop((m.width - min(m.width, s + I) if far else 0, a - y, m.width if far else min(m.width, s + I), z - y)); put(im, m, x - m.width if far else x, a)
     down(L, O - s, O - 4, H - O + 4, False); down(R, W - O + s, O - 4, H - O + 4, True)
-    e = O - s + 5; along(B, e, W - e, H - O + d, True); a = 34 if "fence" in b else e; along(A, a, W - a, O - t, False)
+    e = O - s + 5; along(B, e, W - e, H - O + d, True); along(A, e, W - e, O - t, False)
     for part, y in ("edD", None), ("edU", O - t):   # the end pieces of the ground on the corners
         c = tile(T[0 if part == "edU" else 2], part, k)
         if not c: continue
         c = c[0]; c = c.crop((0, 0, 32, c.height)) if b.get("behind") and y else c; y = H - O - I if y is None else y; x = O - s - 4; put(im, c, x, y); put(im, c.transpose(Image.FLIP_LEFT_RIGHT), W - x - c.width, y)
-    if "fence" in b:   # a post in the middle of every join, so both ends of the fence are a whole post
-        f, w = b["fence"]; f = pic(f); post = 16; f = size(f, w / (f.width - post)); r = round(post * w / (pic(b["fence"][0]).width - post) / 2)
-        for i in range(-2, 3): put(im, f, W // 2 + i * w - w // 2 - r, O - t - f.height + 3)
-        c = im.crop((0, 0, 48, O - t + 3)); im.paste((0, 0, 0, 0), (0, 0, 48, O - t + 3)); put(im, c.crop((0, 0, 40, c.height)), 8, 0)   # the last piece is 8 shorter (rails only): a page has some 20 pixels beside the block
-        c = im.crop((0, 0, S, O - t + 3)); im.paste((0, 0, 0, 0), (W - S, 0, W, O - t + 3)); put(im, c.transpose(Image.FLIP_LEFT_RIGHT), W - S, 0)
     side = Image.new("RGBA", (S, H))
     for x in b["low"]: thing(side, x, O, H - O + d, (-28, 8), S - O + d)   # not into the part that repeats
     put(im, side, 0, 0); put(im, side.transpose(Image.FLIP_LEFT_RIGHT), W - S, 0)
@@ -218,8 +215,23 @@ def columns(b):   # pillars instead of ground: whole pieces at half their size, 
         for y in (O - 20, H - O): put(im, p(9 + i % 4), O - 20 + 30 * i, y)
     put(im, side, 0, 0); put(im, side.transpose(Image.FLIP_LEFT_RIGHT), W - S, 0); return im
 
+def castle(b):   # a tiled roof with a fence on it, golden fish on its ends, and the castle's stones around the rest
+    S, O = 90, 50; t, s, d = b["out"]; W = 2 * S + 180; h = 38; H = 2 * S + h; im = Image.new("RGBA", (W, H)); N = "new/Obj/TD_sakuraCastle/castle/topCastle/"
+    roof = pic(N + "11/0"); y = roof.height; roof = [roof.crop((0, 0, 180, 35)), roof.crop((0, 65, 180, y))]; A = Image.new("RGBA", (180, y - 30)); A.paste(roof[0], (0, 0)); A.paste(roof[1], (0, 35)); A = size(A, 1 / 3)   # two rows of tiles less
+    wall = size(pic("map/800040100").crop((710, 1069, 890, 1147)), .5).resize((90, h), Image.LANCZOS)   # four rows of stones
+    for y in range(O - 8, H - O + d, h): put(im, wall.crop((0, 0, s + 1, min(h, H - O + d - y))), O - s, y)
+    low = wall.crop((0, h - d - 1, 90, h)); two = Image.new("RGBA", (180, d + 1)); put(two, low, 0, 0); put(two, low.transpose(Image.FLIP_LEFT_RIGHT), 90, 0)
+    for x in (S - 180, S, S + 180): c = two.crop((max(0, O - s - x), 0, min(180, W - O + s - x), d + 1)); put(im, c, max(x, O - s), H - O - 1)
+    im.paste(im.crop((0, 0, S, H)).transpose(Image.FLIP_LEFT_RIGHT), (W - S, 0))
+    for i in range(-1, 4): x = S + i * 60; a, z = max(x, 34), min(x + 60, W - 34); put(im, A.crop((a - x, 0, z - x, t + 1)), a, O - t)
+    f = pic("globalJP/flowerViewing/artificiality/13"); f = size(f, 45 / (f.width - 16)); e = (f.width - 45) // 2
+    for i in range(5): put(im, f, 67 + i * 45 - e, O - t - f.height + 3)
+    end = pic(N + "10/0"); side = Image.new("RGBA", (S, H)); fish = size(end.crop((108, 0, 168, 62)), .5); put(side, fish, 34, O - t - fish.height + 3); put(side, size(end.crop((0, 98, 36, 147)), .4), 27, O - 18)
+    put(im, side, 0, 0); put(im, side.transpose(Image.FLIP_LEFT_RIGHT), W - S, 0)
+    m = Image.new("L", im.size); ImageDraw.Draw(m).rounded_rectangle((O + 1, O + 1, W - O - 2, H - O - 2), 13, 255); im.paste((0, 0, 0, 0), (0, 0), m); return im
+
 def build(name, b):
-    t, s, d = b["out"]; im = (columns if "columns" in b else ground)(b)
+    t, s, d = b["out"]; im = (columns if "columns" in b else castle if "castle" in b else ground)(b)
     save(im, name)
     deep = b.get("deep", 8); up = t - deep
     mid = b.get("wide", 300) // 2; top = Image.new("RGBA", (2 * mid, 134))

@@ -137,7 +137,7 @@ function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.no
 function frameDraw(){
   const v = frameOf(MED.frame) && frameHas(MED.frame) ? MED.frame : "", bar = $("charbar"); if ((bar.dataset.frame || "") === v) return;
   bar.dataset.frame = v; const old = bar.querySelector(":scope > .cbframe"); if (old) old.remove();
-  if (v) bar.insertAdjacentHTML("beforeend", frameHtml(v)); bar.classList.toggle("framed", !!v); frameFit();
+  if (v) bar.insertAdjacentHTML("beforeend", frameHtml(v)); bar.classList.toggle("framed", !!v); bar.previousElementSibling.classList.toggle("onsky", v === "sakura"); frameFit();
 }
 // the heading stands on the border as close as the other headings stand on their block; the things on the border go beside its text, never on it
 function frameFit(){
@@ -151,7 +151,8 @@ function frameFit(){
   const top = box(hd).top; gap += fits ? (frameOf(bar.dataset.frame).hi || 10) * fp : B.top - q.top + 4;   // the ground
   for (let i = 0; i < 2; i++) bar.style.marginTop = px(bar, "marginTop") + gap - box(bar).top + box(hd).bottom + "px";   // twice: margins can fall together
   if (low) bar.style.marginBottom = Math.max(px(bar, "marginBottom"), box(low).bottom - box(bar).bottom + 8) + "px";
-  if (fits) hd.style.setProperty("margin-top", px(hd, "marginTop") + Math.max(0, top - box(c).top) + "px", "important");
+  if (fits) hd.style.setProperty("margin-top", px(hd, "marginTop") + Math.max(0, top - box(c).top) + (hd.matches(".onsky") ? 36 : 0) + "px", "important");
+  bar.style.setProperty("--sky", box(bar).top - Math.min(box(hd).top, box(c).top) + 36 + "px");
 }
 { const o = new ResizeObserver(frameFit), bar = $("charbar"); for (const e of [bar, ...bar.previousElementSibling.children]) o.observe(e); }   // also when the block first shows, or the heading gets another font
 let frameAsk = null;   // unlocking takes two clicks: a choice can't be taken back
