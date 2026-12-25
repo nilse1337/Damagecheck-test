@@ -120,8 +120,8 @@ function parseTipText(text){
     if (!reqSeen){
       // "(+4)"; on a phone the thin "+" is often lost: "Emerald arrn(4)" — a bare "(4)" closing the name line counts too
       let pm = line.match(/\(\s*[+#*t]\s*(\d{1,2})\s*\)?/) || line.match(/[A-Za-z]{2}\s*\(\s*(\d{1,2})\s*\)\s*$/);
-      // both brackets lost and the 1 read as a letter: "BluelcarusCape+i" (+1)
-      if (!pm){ const q = line.match(/[A-Za-z]{3}\s*\+\s*(\d{1,2}|[il|!])\s*$/); if (q) pm = [q[0], /^\d/.test(q[1]) ? q[1] : "1"]; } const nm = normTxt(line.replace(/\(.*$/, ""));
+      // a bracket lost ("Blue Justice Cape +4)"), or both and the 1 read as a letter: "BluelcarusCape+i" (+1)
+      if (!pm){ const q = line.match(/[A-Za-z]{3}\s*\+\s*(\d{1,2}|[il|!])\s*\)?\s*$/); if (q) pm = [q[0], /^\d/.test(q[1]) ? q[1] : "1"]; } const nm = normTxt(line.replace(/\(.*$/, ""));
       if (pm && +pm[1] <= 15 && nm.length >= 3 && linePlus === undefined) linePlus = +pm[1];
       if (nm.length >= 3) for (const [n, name] of ITEM_NORM){ if (n.length - nm.length > 4 || nm.length - n.length > 5) continue; const s = nameSimil(nm, n); if (s >= 0.8 && (!best || s > best.s)) best = {s, name, plus: pm ? +pm[1] : undefined}; }
       continue;
