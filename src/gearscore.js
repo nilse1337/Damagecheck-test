@@ -32,7 +32,7 @@ function gearScore(raw){   // raw: without GS_JOB
 function gearScoreHead(after){
   let e = $("cbScore"); if (!e){ e = document.createElement("div"); e.id = "cbScore"; e.className = "gscore"; e.tabIndex = 0; after.insertAdjacentElement("afterend", e); }
   e.hidden = !(S.charImported || S.charTemplate); if (e.hidden) return;
-  const g = gearScore(), lv = GS_MOBS.map(n => RAW.find(r => r[1] === n)[2]), f = GS_JOB[S.char.job] || 1;
-  const tip = `<b>Gear score: ${fmt(g.n)}</b><br>How strong your character is, in one number you can compare with every other job. Higher is stronger.<br><br><b>What it is made of</b><br>⚔️ <b>Damage per second</b> on one monster with your best attack (${esc(g.sk.name)}): your level, stats, gear, crits and weapon speed.${g.scanned ? "" : " Scan your weapon to count its real speed."}<br>🎯 <b>Hit chance</b>: your accuracy against each monster.<br>🐾 <b>Average over ${GS_MOBS.length} kinds of monsters</b> from Lv ${lv[0]} to ${lv[lv.length - 1]}, none with an elemental weakness or resistance: ${GS_MOBS.join(", ")}.<br>⚖️ <b>Job factor</b> ×${f}, so the same quality of gear scores about the same on every job.<br><br>That times 10. Potions and buffs don't count. It goes up with every level and with better gear.`;
+  const g = gearScore();
+  const tip = `<b>Gear score: ${fmt(g.n)}</b><br>How strong you are in one number, comparable between all jobs.<br><br>⚔️ <b>Damage per second</b> with your best attack (${esc(g.sk.name)})<br>🎯 <b>Hit chance</b> on monsters of low to high level, without elements<br>⚖️ <b>Job factor</b> ×${GS_JOB[S.char.job] || 1}<br><br>Potions and buffs don't count.${g.scanned ? "" : " Scan your weapon to count its real speed."}`;
   if (e.dataset.tip !== tip){ e.dataset.tip = tip; e.innerHTML = `<b>Gear score</b><span>${fmt(g.n)}</span>`; }
 }
