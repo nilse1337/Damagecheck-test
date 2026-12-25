@@ -26,7 +26,7 @@ function dropItems(){
   return DIX.by;
 }
 const dropMobs = x => x.by.map(([id, up, down]) => ({e:BYID.get("m" + id), up, down})).filter(q => q.e && (S.showSpecial || !isSpecialMob(q.e)));
-const itemPic = x => `<span class="dlpic">${x.ico ? `<img src="https://cdn.meowdb.com/icons/${esc(x.ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.remove()">` : ""}</span>`;
+const itemPic = x => `<span class="dlpic">${x.ico ? `<img src="icons/${esc(x.ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.remove()">` : ""}</span>`;
 /* the level an equip needs, as "Lv 30"; other items have none */
 const itemLv = id => { const x = dropItems().get(+id); return x && x.it && x.it.lv ? `Lv ${x.it.lv}` : ""; };
 const itemKind = x => x.it ? SUBTYPES[x.it.sub] : DROP_CATS[x.cat];

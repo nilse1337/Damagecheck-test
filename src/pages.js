@@ -128,7 +128,7 @@ function itemPage(x){
   const maps = [...M].sort((a, b) => b[1][0] - a[1][0]).slice(0, 12), names = x.mobs.map(m => m.name);
   return page("../../", `item/${x.slug}/`, `${x.name}: ${x.it || x.sc ? "stats and " : ""}which monsters drop it | MapleStory Classic World`, `${x.name} (${kind}) drops from ${some(names)} in MapleStory Classic World.${K.length ? ` ${K.filter(q => !/^(Type|Level needed)$/.test(q[0])).slice(0, 4).map(q => q.join(": ")).join(", ")}.` : ""}`, "og.png", `<div class="who"><div><h1>${esc(x.name)}</h1>
 <p>${esc(x.name)} (${kind}) drops from ${esc(some(names))} in MapleStory Classic World.</p>
-<a class="go" href="../../">Check your own hit chance and damage</a></div>${x.ico ? `<img src="https://cdn.meowdb.com/icons/${esc(x.ico)}.png" width="96" referrerpolicy="no-referrer" alt="${esc(x.name)}" onerror="this.remove()">` : ""}</div>
+<a class="go" href="../../">Check your own hit chance and damage</a></div>${x.ico ? `<img src="../../icons/${esc(x.ico)}.png" width="96" referrerpolicy="no-referrer" alt="${esc(x.name)}" onerror="this.remove()">` : ""}</div>
 ${facts(K)}
 <h2>Monsters that drop ${esc(x.name)}</h2>
 ${mobTable(x.mobs.map(m => [m]))}
