@@ -80,6 +80,7 @@ const RAW = [
 ["m63", "Sporewood", 59, 32, "Forgotten Hollow", 2, "FHp", 4834, 20, 10, 201],
 ["m50", "Red Drake", 60, 35, "Victoria Island", 0, "fI", 5184, 15, 15, 211],
 ["m700003", "Rotten Mushmom", 60, 39, "Forgotten Hollow", 3, "FHp", 86400, 20, 10, 844],
+["m700009", "King Clang", 50, 35, "Victoria Island", 1, "L", 53640, 20, 10, 532],
 ["m800035", "Darkwood (FHPQ)", 50, 25, "Forgotten Hollow", 5, "Fl", 50570, 20, 20, 5320],
 ["m51", "Wild Kargo", 62, 36, "Victoria Island", 0, "", 5057, 30, 0, 231],
 ["m68", "Officer Skeleton", 63, 37, "Victoria Island", 2, "H", 5976, 15, 15, 242],

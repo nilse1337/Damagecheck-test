@@ -23,6 +23,7 @@ API = "https://meowdb.com/msclassic/api/drops?monsterId={}"
 # used with permission; NiaDB's rules (https://meowdb.com/reuse): our own name in the User-Agent, one request every 10 seconds, stop on 403/429
 UA = "damagecheck.it/1.0 (+https://damagecheck.it)"
 PAUSE = 10            # seconds between requests
+SAME = {27: 26, 28: 26}   # the game has three Fairies with the same stats but different drops; the site shows them as one
 TYPES = {"Equip": "E", "Use": "U", "Setup": "S", "Etc": "O"}
 
 
@@ -33,7 +34,7 @@ def monster_ids():
         ids |= {int(k) for k in json.load(open(OUT, encoding="utf-8"))["m"]}
     except (OSError, ValueError, KeyError):
         pass
-    return sorted(ids)
+    return sorted(ids | {k for k, v in SAME.items() if v in ids})
 
 
 def get(url):
@@ -55,7 +56,7 @@ def get(url):
 
 def confirmed(payload):
     rows, seen = [], set()
-    for d in payload.get("drops") or []:
+    for d in sorted(payload.get("drops") or [], key=lambda d: -(d.get("score") or 0)):
         up, down = d.get("upvotes") or 0, d.get("downvotes") or 0
         score = d.get("score")
         score = up - down if score is None else score
@@ -71,7 +72,7 @@ def confirmed(payload):
 
 def main():
     ids = monster_ids()
-    out, failed = {}, 0
+    out, failed, drops = {}, 0, {}
     for n, mid in enumerate(ids, 1):
         if n > 1:
             time.sleep(PAUSE)
@@ -80,9 +81,11 @@ def main():
             failed += 1
             print(f"{n}/{len(ids)} monster {mid}: no answer")
             continue
-        rows = confirmed(data or {})
+        both = drops.setdefault(SAME.get(mid, mid), [])
+        both += (data or {}).get("drops") or []
+        rows = confirmed({"drops": both})
         if rows:
-            out[str(mid)] = rows
+            out[str(SAME.get(mid, mid))] = rows
         print(f"{n}/{len(ids)} monster {mid}: {len(rows)} confirmed drops")
     try:
         prev = json.load(open(OUT, encoding="utf-8"))["m"]
