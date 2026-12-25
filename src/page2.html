@@ -4447,8 +4447,7 @@ function renderSummary(){
         const conds = cond.map(([l, x]) => `<span class="tcond ${l}">${esc(x)}</span>`).join('');
         const chip = (cls, sign, x) => `<span class="pchip ${cls}">${sign} ${esc(x)}</span>`;   // self-explanatory: no tooltip, normal mouse
         const pc = t.con.map(x => chip("bad", "−", x)).join('');   // only the warnings; the green "+" chips are gone
-        const mates = t.mates.length ? `<span class="pchip mate" ${T(`<b>Good party partners</b><ul>${t.mates.map(([c, w]) => `<li><b>${esc(c)}</b>${w ? ' — ' + esc(w) : ''}</li>`).join('')}</ul>`)}>🤝 ${t.mates.map(([c]) => esc(c.replace(/ \(.*\)$/, ''))).join(', ')}</span>` : '';
-        return `<span class="ttplan"><span class="tpl">${chips}${conds}</span>${pc || mates ? `<span class="tpl">${pc}${mates}</span>` : ''}</span>`; })()}</span>
+        return `<span class="ttplan"><span class="tpl">${chips}${conds}</span>${pc ? `<span class="tpl">${pc}</span>` : ''}</span>`; })()}</span>
       ${(() => { const mz = e._mz, mph = e._mph, est = mz.est ? '~' : '';
         const mTitle = `<b>Mesos / kill: ${est}${fmt(Math.round(mz.avg))}</b> (${mz.est ? 'no player reports on MeowDB yet: estimated from level' : `MeowDB reports ${mz.min}–${mz.max}`})`;
         const mm = mobMap(e), mr = mapMesoRate(mm);   // tracked mesos per hour on the map, else our own estimate (~)

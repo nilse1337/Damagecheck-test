@@ -20,8 +20,8 @@ function mobMap(e){
   if (bk[0] >= 0) best = {...best, best:1};
   MM.c.set(e.id, best); return best;
 }
-/* the ideal way to train on a monster for YOUR class: map, solo/party size, spawns per person,
-   how well it suits your job/skill, and which classes make good party partners */
+/* the ideal way to train on a monster for YOUR class: map, solo/party size, spawns per person
+   and how well it suits your job/skill */
 function trainPlan(e){
   const m = mobMap(e); if (!m) return null;
   const boss = e.isBoss || m.n <= 1;
@@ -39,18 +39,6 @@ function trainPlan(e){
   if (myDef >= 25) con.push(`high ${magic ? "M" : "P"}.DEF`); else if (otherDef >= 25 && myDef < 10) pro.push(`low ${magic ? "M" : "P"}.DEF`);
   if (!boss && m.n >= 20 && mobSkill) pro.push("many spawns for your mobbing skill");
   const fit = con.length && !pro.length ? "poor" : pro.length > con.length ? "good" : "ok";
-  // good party partners (other classes)
-  const mine = c => (c === "F/P mage" && /Fire\/Poison/.test(j.label)) || (c === "I/L mage" && /Ice\/Lightning/.test(j.label)) || (c === "Cleric / Priest" && healer)
-    || (c === "mages" && j.cls === "magician") || (c === "physical classes" && j.cls !== "magician");
-  const mates = [];   // [class, why]
-  if (e.fire === 1) mates.push(["F/P mage", "weak to fire"]);
-  if (e.ice === 1) mates.push(["I/L mage", "weak to ice"]);
-  if (e.isUndead) mates.push(["Cleric / Priest", "undead"]); else if (e.el && e.el.holy === 1) mates.push(["Cleric / Priest", "weak to holy"]);
-  if ((e.mdef || 0) >= (e.pdef || 0) + 15) mates.push(["physical classes", `M.DEF ${e.mdef} vs P.DEF ${e.pdef || 0}`]);
-  if ((e.pdef || 0) >= (e.mdef || 0) + 15) mates.push(["mages", `P.DEF ${e.pdef} vs M.DEF ${e.mdef || 0}`]);
-  else if (e.avoid >= 25) mates.push(["mages", `avoid ${e.avoid}: spells don't miss`]);
-  if (!boss && m.n >= 20) mates.push(["mobbers (Ranger/Sniper, Crusader)", `${m.n} spawns to hit at once`]);
-  const seen = new Set(), mateList = mates.filter(([c]) => !mine(c) && !seen.has(c) && seen.add(c)).slice(0, 3);
   // conditions to train here
   const cond = [];   // [level ok|warn|bad, text]
   const isWar = j.cls === "warrior", isBandit = /BANDIT/.test(j.sub || "");
@@ -61,7 +49,7 @@ function trainPlan(e){
   if (e.isUndead && healer) cond.push(["ok", "💀 Undead — your Heal damages it"]);
   if (el && e[el] === -1) cond.push(["warn", `resists ${el} — use a non-${el} skill`]);
   if (!cond.length) cond.push(["ok", "✓ No special conditions"]);
-  return {m, party, per, boss, fit, pro, con, cond, me:j.label.replace(/ \(3rd\)| \(1st job\)/, ""), mates:mateList};
+  return {m, party, per, boss, fit, pro, con, cond, me:j.label.replace(/ \(3rd\)| \(1st job\)/, "")};
 }
 
 /* mesos per kill (MeowDB player reports: [min, max, drop %]) */
