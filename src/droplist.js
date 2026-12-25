@@ -113,29 +113,30 @@ $("fPanel").addEventListener("input", ev => { const x = ev.target.closest("[data
 $("fPanel").addEventListener("click", ev => { const b = ev.target.closest("[data-mlv]"); if (!b) return; [MLS.f.lo, MLS.f.hi] = b.classList.contains("on") ? ["", ""] : mapLv(b); renderList(); });
 
 /* ---- the item window ---- */
-const kstCard = (l, v, s, c) => `<div class="kst" style="--kc:${c}"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
 const mobRow = (e, right, dot) => `<button type="button" class="mprow" data-jump="${esc(e.id)}"><span class="mppic">${mobPic(e)}</span><span class="mpname">${dot ? `<i class="mdot" style="--sc:${dot}"></i>` : ""}${esc(e.name)}</span><span class="mplv">Lv ${e.level}</span><span class="mphit ${e.raw >= 1 ? "ok" : e.hit > 0.5 ? "near" : "bad"}">${Math.round(e.hit * 100)}% hit</span><span class="mpko">${right}</span></button>`;
 const winHead = (pic, url, name, tags, note) => `<div class="ihead2"><div class="ipic">${pic}</div><div class="iwho"><h2><a class="mlink" href="${url}" target="_blank" rel="noopener" title="Open ${esc(name)} on MeowDB">${esc(name)}<span class="mext">↗</span></a></h2><div class="itags">${tags}</div>${note ? `<div class="note">${note}</div>` : ""}</div></div>`;
 function itemHtml(id){
   const x = dropItems().get(+id); if (!x) return "";
-  const {it, sc} = x, K = [], star = STAR_LIST.find(s => s[0] === x.name), fx = USE_FX[x.name], pet = /^Pet Equip (\w+) Scroll: (\w+)/.exec(x.name);
+  const {it, sc} = x, B = [], K = [], star = STAR_LIST.find(s => s[0] === x.name), fx = USE_FX[x.name], pet = /^Pet Equip (\w+) Scroll: (\w+)/.exec(x.name);
   if (it){
-    const req = REQ_KEYS.map((k, i) => it.req[i] ? `${it.req[i]} ${REQ_LBL[i]}` : "").filter(Boolean), jobs = Object.entries(JOB_BIT).filter(([, b]) => b && it.job & b).map(([k]) => k[0].toUpperCase() + k.slice(1));
-    K.push(kstCard("Item level", it.lv || "Any", it.lv > S.level ? `${it.lv - S.level} above you` : "", "#3b82f6"), kstCard("Job", jobs.join(", ") || "All", "", "#a78bfa"));
-    if (req.length) K.push(kstCard("Needs", req.join(", "), "", "#94a3b8"));
-    STAT_LBL.forEach(([k, l]) => { if (it.st[k]) K.push(kstCard(l, `${it.st[k] > 0 && SUB_TO_SLOT(it.sub) !== "weapon" ? "+" : ""}${it.st[k]}`, "", "#10b981")); });
-    if (it.spd) K.push(kstCard("Attack speed", it.spd <= 3 ? "Faster" : it.spd <= 5 ? "Fast" : it.spd === 6 ? "Normal" : it.spd <= 8 ? "Slow" : "Slower", `speed ${it.spd}`, "#06b6d4"));
-    if (it.slots) K.push(kstCard("Upgrade slots", it.slots, "", "#f59e0b"));
-  } else if (sc) K.push(kstCard("Effect", stText(sc.st), `on ${esc(sc.target)}`, "#10b981"), kstCard("Success", sc.rate + "%", sc.destroy ? "can destroy the item" : "", "#f59e0b"));
-  else if (pet) K.push(kstCard("Effect", `+${{Lesser:1, Intermediate:2, Greater:3}[pet[2]]} ${pet[1]}`, "on Pet Equip", "#10b981"), kstCard("Success", {Lesser:100, Intermediate:60, Greater:10}[pet[2]] + "%", "", "#f59e0b"));
-  else if (star) K.push(kstCard("Attack", `${star[1]} W.ATK`, "", "#10b981"));
-  else if (fx) K.push(kstCard("Effect", fx, "", "#10b981"));
+    const req = REQ_LBL.map((l, i) => ["Needs " + l, it.req[i]]).filter(q => q[1]), jobs = Object.entries(JOB_BIT).filter(([, b]) => b && it.job & b).map(([k]) => k[0].toUpperCase() + k.slice(1));
+    const wpn = SUB_TO_SLOT(it.sub) === "weapon", mag = it.st.matk > (it.st.watk || 0) ? "matk" : "watk", hi = it.lv > S.level;
+    const st = STAT_LBL.filter(([k]) => it.st[k]).map(([k, l]) => [l, `${it.st[k] > 0 && !wpn ? "+" : ""}${it.st[k]}`, "", it.st[k] < 0 ? "bad" : "ok", k]);
+    if (wpn) st.sort((a, b) => (b[4] === mag) - (a[4] === mag));
+    if (it.spd) st.splice(1, 0, ["Attack speed", it.spd <= 3 ? "Faster" : it.spd <= 5 ? "Fast" : it.spd === 6 ? "Normal" : it.spd <= 8 ? "Slow" : "Slower", `speed ${it.spd}`, it.spd <= 6 ? "ok" : it.spd <= 8 ? "near" : "bad"]);
+    if (it.slots) st.push(["Upgrade slots", it.slots, "", "ok"]);
+    B.push(...st.splice(0, 2));   // a weapon: its attack and speed; other items: their first two stats
+    K.push(["Item level", hi ? `<span class="bad" title="${it.lv - S.level} above you">${it.lv}</span>` : it.lv || "Any"], ...st.map(q => q.slice(0, 2)), ...req, ["Job", jobs.join(", ") || "All", jobs.length > 1]);
+  } else if (sc) B.push(["Effect", stText(sc.st), `on ${esc(sc.target)}`, "ok"], ["Success", sc.rate + "%", sc.destroy ? "can destroy the item" : "", sc.rate >= 60 ? "ok" : sc.rate >= 30 ? "near" : "bad"]);
+  else if (pet) B.push(["Effect", `+${{Lesser:1, Intermediate:2, Greater:3}[pet[2]]} ${pet[1]}`, "on Pet Equip", "ok"], ["Success", {Lesser:100, Intermediate:60, Greater:10}[pet[2]] + "%", "", pet[2] === "Greater" ? "bad" : "ok"]);
+  else if (star) B.push(["W.ATK", star[1], "", "ok"]);
+  else if (fx) B.push(["Effect", ...fx.split(/, (?=\d+ min$)/).concat("").slice(0, 2), "ok"]);
   // the maps: every map one of these monsters spawns on, most of them first
   const mobs = dropMobs(x), M = new Map();
   for (const {e} of mobs) for (const [map, n] of MOB_MAPS[e.id.slice(1)] || []){ if (!MAP_NAMES[map]) continue; const q = M.get(map) || {n:0, who:[]}; q.n += n; q.who.push(`${n} ${e.name}`); M.set(map, q); }
   const maps = [...M].sort((a, b) => b[1].n - a[1].n), more = maps.length - 6;
   return winHead(itemPic(x), `https://meowdb.com/msclassic/item-db/${x.id}`, x.name, `<span class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</span> ${priceChip(priceOf(x.name))}`)
-    + (K.length ? `<div class="kgrid">${K.join("")}</div>` : `<div class="note" style="margin:0 0 12px">${x.cat < 2 ? "Its stats are not known here yet." : "This item has no stats."}</div>`)
+    + (B.length ? statBlock(B, K) : `<div class="note" style="margin:0 0 12px">${x.cat < 2 ? "Its stats are not known here yet." : "This item has no stats."}</div>`)
     + `<h3 class="ptitle">👾 Dropped by <small>${mobs.length} monster${mobs.length === 1 ? "" : "s"}, best confirmed first</small></h3><div class="dlmobs">${mobs.map(({e, up, down}) => mobRow(e, `<span title="Votes on MeowDB: ${up} up, ${down} down">👍 ${Math.round(up)}</span>`)).join("")}</div>`
     + (maps.length ? `<h3 class="ptitle">📍 Where they are <small>${maps.length} map${maps.length === 1 ? "" : "s"}</small></h3><div class="imaps ${MAPS_OPEN ? "all" : ""}">${maps.map(([map, q], i) => `<a class="imap${i > 5 ? " imx" : ""}" href="https://meowdb.com/msclassic/maps/${map}"><span class="imnm">${mapMark(map)}${esc(MAP_NAMES[map][0])}<small>${esc(q.who.join(", "))}</small></span><span class="imapn">👾 <b>${q.n}</b></span></a>`).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? "Show fewer" : `+${more} more map${more > 1 ? "s" : ""}`}</button>` : ""}</div>` : "");
 }
