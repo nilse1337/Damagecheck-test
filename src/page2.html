@@ -759,6 +759,12 @@ html.touring #toast,html[data-win~="impModal"] .wcard{display:none!important}
 html body.day .cb-grp .gh svg{fill:color-mix(in srgb,var(--gc) 60%,#1a1430)}
 html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,var(--gc) 16%,transparent)!important;color:var(--text)!important}
 @media (max-width:1180px){.cb-groups{grid-template-columns:minmax(0,1fr)}}
+/* folded boxes stand next to the EXP bar, level with the bottom of the character (cbPlace puts them there when there is room); an open one goes below, full width */
+.cb-right{display:contents}.cb-bars{display:none}
+.cb-up .cb-right{flex:1 1 0;min-width:0;align-self:stretch;display:flex;flex-wrap:wrap;align-content:space-between;gap:6px 14px}
+.cb-up .cb-bars{display:flex;flex:1 0 100%;gap:12px;align-items:flex-end}.cb-bars .cb-grp{flex:1 1 auto}.cb-bars .cb-grp .gh{padding-top:6px;padding-bottom:6px}
+.cb-groups.one{grid-template-columns:minmax(0,1fr)}.cb-groups[hidden]{display:none}.cb-top.all{margin-bottom:0}.all + .remind-slot.wide:not(:empty){margin-top:12px}
+.cb-up .cb-actions{flex:1 1 0;min-width:0;flex-wrap:nowrap}.cb-up #saveSlotBox{min-width:0}.cb-up .savechar{max-width:100%;overflow:hidden;text-overflow:ellipsis}.cb-actions .btn{white-space:nowrap}   /* the Save button is there for 2 seconds: it never pushes the bars away */
 @media (min-width:901px){.cb-who #accNote{display:none}}   /* the card shows it; on phones the cards are folded away */
 @media (max-width:760px){.cb-top{flex-wrap:wrap}.cb-actions{width:100%;justify-content:flex-start}.cg-char .gg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cg-char .gf-main{grid-column:1/-1}.cg-atk .gg{grid-template-columns:minmax(0,1fr) 124px}.cb-grp dd small{display:block;margin:0}.cb-grp .gr>div{padding:0 10px}.cb-grp .gr>div:first-child{padding-left:14px}}
 
@@ -2899,7 +2905,7 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 .cgn{min-width:0}.cgn > b{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.cgn > span{font-size:13px;color:var(--muted)}.cgr{display:inline-block;margin-right:4px;padding:1px 9px;border-radius:7px;background:rgba(224,176,64,.22);color:var(--text)}
 .cgm{margin:3px 0 0;font-size:12.5px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:1150px) and (min-width:761px){.cb-guild{flex:none;max-width:225px}.cgm{display:none}.cb-guild:not([hidden]) ~ .cb-who{flex:1 1 180px}}
-@media (max-width:1150px){.cb-top:has(> .cb-guild:not([hidden])){flex-wrap:wrap}.cb-guild:not([hidden]) ~ .cb-actions{width:100%}}
+@media (max-width:1150px){.cb-top:has(> .cb-guild:not([hidden])){flex-wrap:wrap}.cb-guild:not([hidden]) ~ .cb-right .cb-actions{width:100%}}
 @media (max-width:760px){.cb-guild{flex:1 1 180px;border:0;padding:0}.cb-guild:not([hidden]) ~ .cb-who{flex:1 1 calc(100% - 130px)}}
 .gsteps{margin:10px 0 4px;padding-left:22px;font-size:14px;line-height:1.7}.gsteps .done{opacity:.6;text-decoration:line-through}.t-own .gopts a.btn{display:inline-flex;align-items:center;color:#fff;text-decoration:none}
 .gcells{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}.gcells.g3{grid-template-columns:repeat(3,minmax(0,1fr))}@container tile (max-width:310px){.gcells.g3 > div{padding:5px 7px}.gtm,.dskn{display:none}html body #summary .tile.tile.t-hit:not(.t-own) .th .lbl{flex:none;white-space:nowrap}}.gcells > div{min-width:0;padding:5px 10px;border-radius:9px;background:rgba(0,0,0,.24)}.gcells > div > small{display:block;font-size:11.5px;opacity:.8}.gcells b{display:block;font-size:14px;overflow-wrap:anywhere}.gcells i{font-style:normal;font-size:12px}.gcells i.up{color:var(--tgreen,#8df0a8)}.gcells i.down{color:var(--tred,#ffb3b3)}.t-own .gdesc{margin:8px 0 0;font-size:13px}body.day .gcells > div{background:rgba(255,255,255,.38)}
@@ -3073,15 +3079,18 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
       <div class="cb-guild" id="cbGuild" role="group" aria-label="Your guild" hidden></div>
       <div class="cb-ava" id="cbAva"></div>
       <div class="cb-who"><input id="inName" class="cb-name" placeholder="Your character name" maxlength="16" autocomplete="off" spellcheck="false" title="Your character's name in MapleStory — click to change"><span class="cb-sub" id="cbSub"></span><span class="note" id="accNote"></span></div>
+      <div class="cb-right">
       <div class="cb-medals" id="cbMedals" role="group" aria-label="Your medals"></div>
       <div class="cb-actions">
         <span id="saveSlotBox"></span>
         <span class="cbinv" id="cbInv"></span>
         <button class="btn small morebtn" id="btnMore">⚙ More stats &amp; buffs ▾</button>
       </div>
+      <div class="cb-bars" id="cbBars"></div>
+      </div>
     </div>
     <div id="remindCalc" class="remind-slot wide"></div>
-    <div class="cb-groups">
+    <div class="cb-groups" id="cbGroups">
       <div class="cb-grp cg-char shut">
         <button type="button" class="gh" data-cbfold="char" aria-expanded="false" aria-controls="cb-char"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4.5"/><path d="M3.5 21c.6-5 4-7.5 8.5-7.5s7.9 2.5 8.5 7.5z"/></svg>Character<span class="cbsum" id="charSum"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
         <div class="gb" id="cb-char">
@@ -3740,7 +3749,7 @@ function renderChar(){
     // a folded box says the most important things in its title bar
     $("charSum").textContent = `Lv ${S.level} · ${jobOf().label.replace(/ \((1st job|[23]\w\w)\)/, "")} · ${totalAcc()} ACC`;
     $("skillSum").textContent = `${sk.name} Lv ${S.skillLv} · ${fmt(RR.min)} – ${fmt(RR.max)}`;
-    document.querySelectorAll("[data-cbfold]").forEach(b => { const shut = cbShut(b.dataset.cbfold); b.parentElement.classList.toggle("shut", shut); b.setAttribute("aria-expanded", !shut); }); }
+    document.querySelectorAll("[data-cbfold]").forEach(b => { const shut = cbShut(b.dataset.cbfold); b.parentElement.classList.toggle("shut", shut); b.setAttribute("aria-expanded", !shut); }); cbPlace(); }
   const extra = totalAcc() - S.baseAcc;
   const sw = S.statWin, tag = (cur, ref, src, key) => {
     if (!sw) return "";
@@ -3770,6 +3779,21 @@ function renderChar(){
   $("btnMore").textContent = S.moreOpen ? "⚙ Hide stats & buffs ▴" : "⚙ More stats & buffs ▾";
 }
 
+/* folded Character and Attack: up in the row of the character when the medals, the buttons and both bars fit there, else below it */
+const CB_BARS = 560, CB_GAP = 14;
+function cbPlace(){
+  const top = document.querySelector(".cb-top"), W = top.clientWidth; if (!W) return;
+  const w = (e, basis) => e && e.offsetWidth ? basis || e.offsetWidth : -CB_GAP, line = (e, gap) => [...e.children].reduce((n, c) => n + (c.offsetWidth && c.id !== "saveSlotBox" ? c.offsetWidth + gap : 0), 0);
+  const left = w($("cbGuild"), 270) + w($("cbAva")) + w(top.querySelector(".cb-who"), 300) + 3 * CB_GAP;
+  const up = innerWidth > 900 && W - left >= Math.max(CB_BARS, line($("cbMedals"), 4) + 2 + line(top.querySelector(".cb-actions"), 8));
+  top.classList.toggle("cb-up", up);
+  const on = document.activeElement, want = {cbBars:[], cbGroups:[]};
+  for (const c of [".cg-char", ".cg-atk"]){ const b = document.querySelector("#charbar " + c); want[up && b.classList.contains("shut") ? "cbBars" : "cbGroups"].push(b); }
+  for (const id in want) if (want[id].some((b, i) => $(id).children[i] !== b)) $(id).append(...want[id]);
+  const n = want.cbGroups.length; $("cbGroups").classList.toggle("one", n === 1); $("cbGroups").hidden = !n; top.classList.toggle("all", !n);
+  if (on !== document.activeElement) on.focus({preventScroll:true});   // moving a box takes the focus away
+}
+try { const o = new ResizeObserver(cbPlace); o.observe($("charbar")); o.observe($("cbGuild")); } catch(e){}
 /* ---------- render: summary ---------- */
 /* phones and tablets (no arrows, the tiles stand in one or two columns): an opened list sits right under the row of the tile that opened it and
    the tiles below move down. Desktop: under all tiles */
@@ -5872,6 +5896,7 @@ function impNewCharGear(){
   const newCls = (JOBS[$("impCls") ? $("impCls").value : ""] || {}).cls;
   const other = (S.charTemplate && !S.charImported) || (newName && oldName && norm(newName) !== norm(oldName)) || (newCls && S.char && S.char.cls && newCls !== S.char.cls && S.char.cls !== "beginner");
   if (!other) return;
+  expSet(null);
   S.builds = {}; S.buildPick = {}; delete S.buildTpl;   // its build is detected again
   S.gear = {}; S.statRef = null; S.gearAt = 0; S.gearLv = 0;
   // this character was saved before? then start from its last known equipment
@@ -6040,7 +6065,7 @@ function renderCharHead(){
   if (sub) sub.textContent = `Lv ${S.level} · ${j.label}${S.charTemplate && !S.charImported ? " · example character" : ""}`;
   // the EXP bar: yellow blocks of 10%, the % next to it
   if (sub){ let eb = $("cbExp"); if (!eb){ eb = document.createElement("div"); eb.id = "cbExp"; eb.className = "expbar"; sub.insertAdjacentElement("afterend", eb); }
-    const pc = Number.isFinite(S.expPct) ? Math.max(0, Math.min(99.99, S.expPct)) : null;
+    const pc = Number.isFinite(S.expPct) && expFits() ? Math.max(0, Math.min(99.99, S.expPct)) : null;
     eb.hidden = pc === null;
     if (pc !== null){ const t = `EXP ${pc % 1 ? pc.toFixed(2) : pc}%${Number.isFinite(S.exp) ? ` · ${S.exp.toLocaleString("en-US")}` : ""}`;
       if (eb.dataset.v !== t){ eb.dataset.v = t; eb.innerHTML = `<b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i></span><span>[${pc % 1 ? pc.toFixed(2) : pc}%]</span>${Number.isFinite(S.exp) ? `<small>${S.exp.toLocaleString("en-US")}</small>` : ""}`; eb.title = "Experience to the next level"; } } }

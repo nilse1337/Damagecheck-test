@@ -2783,7 +2783,7 @@ function randomTemplate(){
   c.atkMax = Math.round(W * (1 + (P * wm.W + Q) / 100)); c.atkMin = Math.round(W * (0.8 + (P * m * wm.W + Q) / 100));
   c.magic = Math.floor(c.int / 2) + (gs.matk || 0);
   S.baseAcc = accFromStatWindow(cls, lv, c);
-  S.builds = Object.assign({}, S.builds, {[grp]: bk}); S.buildTpl = grp; if (S.buildPick) delete S.buildPick[grp]; S.statWin = null; S.charTemplate = Date.now(); S.gearSel = null; S.charName = "Random template"; S.charPic = null; S.charLook = null;
+  S.builds = Object.assign({}, S.builds, {[grp]: bk}); S.buildTpl = grp; if (S.buildPick) delete S.buildPick[grp]; S.statWin = null; S.charTemplate = Date.now(); S.gearSel = null; S.charName = "Random template"; expSet(null); S.charPic = null; S.charLook = null;
   Object.keys(IMGS).forEach(k => delete IMGS[k]); saveImgs();
   renderAll();
   setTimeout(() => { try { histSnapshot("Random character"); renderSaveSlot(); renderHistory(); } catch(e){} }, 0);   // every random character gets a row in the history
