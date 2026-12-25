@@ -2225,7 +2225,7 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .scread .scrcol{display:flex;flex-direction:column;gap:3px;flex:1}.scread .scrcol.pink{flex:7.6}.scread .scrcol.kh{flex:4;margin-top:4%}
 .scread .scrrow{display:flex;align-items:center;gap:4px;flex:1;min-height:0}.scread .scrrow[data-f="job"]{flex:1.6}
 .scread .scrlab{flex:0 0 40%;align-self:stretch;display:flex;align-items:center;padding:0 4px;border-radius:3px;color:#fff;white-space:nowrap;overflow:hidden;font-size:.85em}
-.scread .pink .scrlab{background:#d94c8a}.scread .kh .scrlab{background:#b5bf3e}.scread .blue .scrlab{background:#5a88b6;flex-basis:48%}
+.scread .pink .scrlab{background:#c93a78}.scread .kh .scrlab{background:#76801f}.scread .blue .scrlab{background:#45729f;flex-basis:48%}
 .scread .scrval{flex:1;align-self:stretch;display:flex;align-items:center;padding:0 4px;background:rgba(255,255,255,.6);border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .scread .scrrow.ok .scrval{background:#dcfce7;color:#14532d;animation:scrin .3s ease-out}
 .scrspin{display:inline-block;width:.9em;height:.9em;border:2px solid #94a3b8;border-top-color:transparent;border-radius:50%;animation:scrsp .8s linear infinite}
@@ -2252,7 +2252,7 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcadd,.gcresume{position:fixed;inset:0;z-index:2147483500;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 .gcaddc,.gcresc{width:min(380px,100%);background:#141927;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
 .gcaddc b,.gcresc b{display:block;font-size:17px}.gcaddc small,.gcresc small{display:block;opacity:.8;font-size:12.5px;margin:4px 0 12px;line-height:1.4}
-.gcaddc label{display:flex;flex-direction:column;font-size:12px;opacity:.95;margin-bottom:10px}.gcaddc select,.gcaddc input{margin-top:4px;padding:10px;border-radius:10px;background:#0d111c;color:#fff;border:1px solid rgba(255,255,255,.25);font:inherit;font-size:16px}
+.gcaddc label{display:flex;flex-direction:column;font-size:12px;opacity:.95;margin-bottom:10px}.gcaddc select,.gcaddc input,.gcaddc textarea{margin-top:4px;padding:10px;border-radius:10px;background:#0d111c;color:#fff;border:1px solid rgba(255,255,255,.25);font:inherit;font-size:16px}
 .gcaddc .gcaddhas{margin:-4px 0 10px;color:#fcd34d}.gcaddc .gcaddhas:empty{display:none}.gcaddb{display:flex;gap:10px;justify-content:flex-end;margin-top:4px}.gcaddb .btn{min-height:44px;flex:1}
 .gcth .gcpic{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block}
 /* buffs on while the stat window was scanned */
@@ -2974,7 +2974,7 @@ body.lt .sechead b{color:var(--text)!important}body.lt .sechead.listsw button:no
 /* light styles, tiles: the darker boxes in a tile become lighter ones, white text goes dark; the red damage card stays a dark card */
 body.lt #summary :is(.xrows > div,.gcells > div,.qrw,.gtip,.lvc,.gsel,.gstep,.gsum button,.gnav){background:rgba(255,255,255,.5)}
 body.lt #summary .tile .tskip{color:var(--text);opacity:1;text-shadow:none}body.lt #summary .tile.tile .tsplit > .tst{color:var(--text)!important;text-shadow:none!important;opacity:1}body.lt #summary .tile .tsplit > span:is(:hover,.tst):not(.sure){background:rgba(255,255,255,.4)}body.lt #summary .tsplit .tsx:not(.sure){color:var(--tred)}
-body.lt #summary .t-own .xrows i.up{color:var(--tgreen)}:is(body.lt,body.light) .xbar{background:rgba(0,0,0,.6)}:is(body.lt,body.light) .xbar i{background:linear-gradient(180deg,#5d9a12,#3d7a0c)}
+body.lt #summary .t-own .xrows i.up{color:var(--tgreen)}:is(body.lt,body.light) .xbar{background:rgba(0,0,0,.6)}:is(body.lt,body.light) .xbar i{background:linear-gradient(180deg,#4d8210,#376f0a)}
 body.lt .dcard{background:#6d1226}
 body.st10.lt .btn.primary,body.st10.lt header .btn.newscan{background:linear-gradient(180deg,#6f8500,#566900)!important}
 body.lt.day #summary .tile.tile :is(.th .lbl,.tvname){color:color-mix(in srgb,var(--tc,var(--accent)) 22%,var(--ink))!important}body.lt.day #summary .tile.tile .s,body.lt #summary .t-own :is(.s,.s a,.lvup){color:var(--text)}
@@ -2990,7 +2990,17 @@ body.lt .tabs.sw button.on{color:var(--text)!important;text-shadow:none}
 body.light:not(.lt) .skddlist button.on{color:#14100a}
 body.st9.light{--okbg:#25566f;--popbg:#2b4a7e;--accent:#ffb3b6;--acfill:#ff6f75;--good:#9cf0bb;--bad:#ffc4c4;--tblue:#cfe6ff;--tviolet:#e6dcff;--tamber:#ffd98a;--tgreen:#a9f5c4;--tred:#ffcaca}
 body.st9.light :is(.wkchip,.elchip b,.kcard h4){color:color-mix(in srgb,var(--ec,var(--kc,#fff)) 35%,#fff)!important}body.st9.light .kst span{color:color-mix(in srgb,var(--kc) 35%,#fff)}body.st9.light #summary .t-own .s{color:#fff}body.st9.light #summary .tile .tskip{opacity:1}
-@media (hover:none){body.lt #summary .tctl{opacity:.8}}
+body.st7.light{--bad:#ff9673;--dim:#b8b088}body.st8.light{--bad:#ff9494;--dim:#cda8b1}body.st9.light{--accent2:#ffe08a;--warn:#ffe08a;--dim:#d3dff5}
+body.light:not(.lt) .sechead.listsw button:not(.on){opacity:.8}body.light:not(.lt) :is(.toolnote,.sechead .sh-sub){color:var(--text);text-shadow:var(--tglow)}
+body.light:not(.lt) .tabs.sw::before{background:linear-gradient(135deg,#0a7a56,#0b6f85)}body.light:not(.lt) .tabs.sw.dmg::before{background:linear-gradient(135deg,#b9480c,#c22a2a)}
+body.light:not(.lt) :is(.imxr small,.xrows small,.vunit,.seg button.on small,.mptxt small,.btn.primary small){opacity:1;color:inherit}body.light:not(.lt) #summary .tile .tskip{opacity:1}
+body.light:not(.lt) #summary .t-own :is(.s,.s a){color:#fff}body.light:not(.lt) .elpill.fire{color:#ff9a70}
+body.st9.light .btn.primary,body.st9.light .seg button.on{background:linear-gradient(180deg,#d1343b,#b3222a)!important}
+body.st9.light #tbody :is(.lvpill,.c-exp,.ec-neutral){color:#fff!important}body.st9.light :is(.dlkind,.qchip:not(.on)){color:color-mix(in srgb,var(--qc,#fff) 25%,#fff)}body.st9.light .imptotal>span{color:#fff}
+:is(body.lt,body.light) :is(.gcam,.gcadd) select{background:#0d111c!important;color:#fff!important}:is(body.lt,body.light) .mpcrop.check .btn.bad{background:#991b1b!important;color:#fff!important}
+body.st8.light :is(.sechead b,.sechead .sh-sub,.toolnote,.toolnote .linkbtn){color:#fff;text-shadow:0 0 2px #1a0a1e,0 0 3px #1a0a1e,0 1px 5px #1a0a1e,0 0 12px #1a0a1e}
+body:is(.st7,.st8).light #tbody .wkchip.ec-fire{color:#ff9a9a}body.st9.light .hsv>.gh :is(.hin,.up,.down),body.st9.light .elpill.fire,body.st9.light .gchip.mag{color:#fff}
+@media (hover:none){:is(body.lt,body.light) #summary .tctl{opacity:.8}}
 /* the camera screens stay dark in every style: dark colours for what is on them */
 body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--line:#252d3e;--line2:#323c52;--text:#e8ebf2;--muted:#a9b1c2;--dim:#8d96a9;--good:#10b981;--warn:#eab308;--bad:#f87171;--accent:#f59e0b;--accent2:#fbbf24;--tblue:initial;--tviolet:initial;--tamber:initial;--tgreen:initial;--tred:initial;--tpale:initial;--popbg:initial;--okbg:initial;--acfill:initial;color:var(--text)}
 </style>
