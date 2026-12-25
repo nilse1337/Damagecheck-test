@@ -26,6 +26,7 @@ API = "https://maplestory.io/api/MCW/3.1/"
 UA = "damagecheck.it/1.0 (+https://damagecheck.it)"
 CACHE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(tempfile.gettempdir(), "mcw-maps")
 MAX_W, MAX_H = 1600, 2400
+SAME = {27: 26, 28: 26, 700010: 700009}   # the same monster under a second id: Fairy, King Clang
 S = 4   # the search runs at 1/4 size
 
 
@@ -97,7 +98,7 @@ def build(mid):
     full.save(out, "WEBP", quality=65, alpha_quality=50, method=6)
     mobs = {}
     for q in d.get("mobs") or []:
-        mobs.setdefault(str(q["id"]), []).append((round((q["x"] + m["centerX"]) / W * 100, 1), round((q["y"] + m["centerY"]) / H * 100, 1)))
+        mobs.setdefault(str(SAME.get(q["id"], q["id"])), []).append((round((q["x"] + m["centerX"]) / W * 100, 1), round((q["y"] + m["centerY"]) / H * 100, 1)))
     who = []
     for name, q in npcs(mid).items():
         pic = Image.open(get(f"npc/{q['id']}/icon", f"npc{q['id']}.png")).convert("RGBA")
