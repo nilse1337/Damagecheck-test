@@ -22,7 +22,7 @@ const CODE = {s:"str", d:"dex", i:"int", l:"luk", w:"watk", m:"matk", a:"acc", c
 const parseCode = s => { const o = {}; (s.match(/[a-z]-?\d+/g) || []).forEach(t => { const k = CODE[t[0]]; if (k) o[k] = +t.slice(1); }); return o; };
 const ITEMS = ITEMS_RAW.map(([name, sub, lv, job, slots, spd, code, req]) => ({name, sub, lv, job, slots, spd, st:parseCode(code), req:(req || "0,0,0,0").split(",").map(Number)}));
 const REQ_KEYS = ["str","dex","int","luk"], REQ_LBL = ["STR","DEX","INT","LUK"];
-const SCROLLS = SCROLLS_RAW.filter(r => r[6]).map(([target, stat, grade, rate, destroy, code]) => ({target, stat, grade, rate, destroy:!!destroy, st:parseCode(code)}));
+const SCROLLS_ALL = SCROLLS_RAW.map(([target, stat, grade, rate, destroy, code]) => ({target, stat, grade, rate, destroy:!!destroy, st:parseCode(code)})), SCROLLS = SCROLLS_ALL.filter((s, i) => SCROLLS_RAW[i][6]);
 const JOB_BIT = {warrior:1, magician:2, bowman:4, thief:8, beginner:0};
 const defaultWeapon = () => jobOf().weapons[0];
 /* weapon action multiplier W, primary / secondary stats (MeowDB MSCW formula) */
