@@ -1,10 +1,12 @@
 // Admin ranking: the Worker's list and details against a throwaway database, then admin.html on it with the gear scores from the built index.html.
 // Needs miniflare@3 and the readable build that build.py leaves behind (/tmp/index.full.html); run: NODE_PATH=<folder with it> node src/test/ranking_test.js [screenshot folder]
-const {Miniflare} = require("miniflare"), {chromium} = require("playwright"), assert = require("assert"), fs = require("fs"), path = require("path"), crypto = require("crypto");
+const {Miniflare, Response} = require("miniflare"), {chromium} = require("playwright"), assert = require("assert"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "text/html", js: "text/javascript", json: "application/json", webp: "image/webp", png: "image/png", woff2: "font/woff2"};
 const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
 (async () => {
-  const mf = new Miniflare({modules: true, script: fs.readFileSync(path.join(ROOT, "src/auth/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111"}});
+  const mf = new Miniflare({modules: true, script: fs.readFileSync(path.join(ROOT, "src/auth/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", CLASSICRANK_KEY: "k"},
+    outboundService: r => { const q = new URL(r.url).searchParams, L = q.get("world") === "zenith" ? [{name: "Beta", level: 46, family: "Magician"}] : [{name: "Alpha", level: 45, family: "Thief"}, {name: "Beta", level: 90, family: "Warrior"}, {name: "Gamma", level: 12, family: "Magician"}];
+      return Response.json({data: L.filter(d => q.get("names").split(",").includes(d.name.toLowerCase()))}); }});
   const db = await mf.getD1Database("DB"), T = "a".repeat(30), O = "b".repeat(30), now = Date.now();
   for (const q of fs.readFileSync(path.join(ROOT, "src/auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await db.prepare(q).run();
   for (const [id, name, t, S] of [["11111", "Owner", T], ["22222", "Player", O, {charName: "alpha", gear: {weapon: {name: "Maple Wagner", plus: 2, st: {watk: 60}}}}]]){
@@ -48,6 +50,9 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
     const x = await call("/admin/ranking?char=ALPHA"); assert.equal(x.gear.items.cape.name, "Old Raggedy Cape"); assert.equal(x.equip.id, row.id); assert.equal(x.scans.length, 2); assert.equal((await call("/admin/ranking")).chars.length, 4);
     await relay.dispose();
   }
+  // Beta gets a page along with a visit: another job on Windia, so Zenith. Gamma can't have lost levels, so none
+  await call("/online"); const pages = async () => (await db.prepare("SELECT world, name, user FROM chars ORDER BY name").all()).results; for (let i = 0; i < 40 && (await pages()).length < 2; i++) await new Promise(r => setTimeout(r, 200));
+  assert.deepEqual(await pages(), [{world: "windia", name: "alpha", user: null}, {world: "zenith", name: "beta", user: null}]);
   for (const [n, o] of [["pc", {viewport: {width: 1600, height: 900}}], ["telefoon", {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]]){
     const c = await b.newContext({...o, deviceScaleFactor: 2}), hosts = [];
     await c.route("**/*", async r => { const u = new URL(r.request().url()), cors = {"access-control-allow-origin": "https://damagecheck.it", "access-control-allow-headers": "authorization,content-type"};
@@ -55,12 +60,11 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
       if (u.hostname.startsWith("damagecheck-auth")){ if (r.request().method() === "OPTIONS") return r.fulfill({status: 204, headers: cors});
         if (u.pathname === "/admin/reportphotos") return r.fulfill({headers: cors, json: {ok: true, photos: [], text: "x\n\nAlso read:\nHP           1294 / 1294\nWeapon Def   147\n"}});
         const a = await mf.dispatchFetch("https://a" + u.pathname + u.search, {method: r.request().method(), body: r.request().postData() || undefined, headers: {Origin: "https://damagecheck.it", Authorization: r.request().headers().authorization || ""}}); return r.fulfill({status: a.status, headers: cors, json: await a.json()}); }
-      if (u.hostname === "classicrank.com" && u.searchParams.get("names")) return r.fulfill({headers: cors, json: {data: u.searchParams.get("world") === "zenith" ? [{name: "Beta", level: 46, family: "Magician"}] : [{name: "Alpha", level: 45, family: "Thief"}, {name: "Beta", level: 90, family: "Warrior"}, {name: "Gamma", level: 12, family: "Magician"}]}});
       hosts.push(u.hostname); return r.abort(); });
     const p = await c.newPage(); p.on("pageerror", e => { throw e; });
     await p.goto("https://damagecheck.it/admin.html"); await p.evaluate(t => { localStorage.setItem("dc_admin_v1", t); localStorage.setItem("msacc-fire-ice-v4", "mine"); }, T);
     await p.goto("https://damagecheck.it/admin.html#ranking"); await p.reload();
-    await p.waitForFunction(() => document.querySelector("#rank") && document.querySelector("#rstate").textContent === "", null, {timeout: 25000});
+    await p.waitForFunction(() => document.querySelector("#rank") && document.querySelector("#rstate").textContent === "" && /character pages/.test(document.querySelector("#rfill").textContent), null, {timeout: 25000});
     const names = () => p.locator("#rank .fold").allInnerTexts(), scores = await p.locator("#rank tr.click td:nth-child(4)").allInnerTexts();
     console.log(n, await names(), scores);
     assert.equal(scores[3], "–"); const S = scores.slice(0, 3).map(x => +x.replace(/,/g, "")); assert(S.every(x => x > 0) && S[0] > S[1] && S[1] > S[2]); assert.equal((await names())[3], "Delta<b>");
@@ -83,9 +87,10 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
     await p.click('[data-rk="magic"]'); await p.waitForSelector(".more .grid"); assert.equal(await p.locator(".more").count(), 1);   // stays open in another order
     if (OUT) await p.screenshot({path: `${OUT}/${n}.png`});
     await p.click('tr[data-char="ALPHA"]'); assert.equal(await p.locator(".more").count(), 0);
-    // pages for older scans (Alpha already has one): Beta is another job on Windia, so Zenith; Gamma can't have lost levels
-    if (n === "pc"){ await p.click("#rfill button"); await p.waitForFunction(() => /made/.test(document.querySelector("#rfill").textContent), null, {timeout: 15000}); assert(/1 character pages made. 1 not found/.test(await p.locator("#rfill").innerText()));
-      assert.deepEqual((await db.prepare("SELECT world, name, user FROM chars ORDER BY name").all()).results, [{world: "windia", name: "alpha", user: null}, {world: "zenith", name: "beta", user: null}]); }
+    // pages without a gear score get one by themselves
+    for (let i = 0; i < 40 && !(await db.prepare("SELECT score FROM chars WHERE name = 'beta'").first()).score; i++) await p.waitForTimeout(500);
+    assert((await db.prepare("SELECT score FROM chars WHERE name = 'beta'").first()).score > 1000); assert(/2 character pages/.test(await p.locator("#rfill").innerText()));
+    await db.prepare("UPDATE chars SET score = NULL WHERE name = 'beta'").run();
     await c.close();
   }
   await b.close(); await mf.dispose(); console.log("ok");

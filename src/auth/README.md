@@ -58,7 +58,8 @@ get anything back; the Worker checks this on every call, so the page itself (whi
 - **Ranking**: every scanned character once (its last stat window scan, table `reports`; without the photo series for training), ordered by up to three priorities. A row folds open to the picture, all values, the account, the equipment and its earlier scans.
   Equipment: the items of the last equipment scan (`chars`, `data.gear`, sent by `/scan` after the equipment step, also without a login; `gearLoose` = scanned without a login, never on the public page) and one picture of their tooltips (`equipSend()` in `charpage.js` → relay, `reports` kind `equip`, folder `…_equip`). Without a scan: the equipment saved on the account.
   The gear scores aren't stored: the page opens the site unseen as a Debug view and asks `__scanScores` (`gearscore.js`). Test: `test/ranking_test.js`.
-  "Make character pages for N older scans" there fills the table `chars` from those scans (world from ClassicRank; a name it doesn't know gets no page).
+  Characters scanned before there were pages get theirs by themselves (`fillChars` in `worker.js`, along with visits): from `reports` and from the accounts, those claimed at once. World from ClassicRank; a name it doesn't know gets no page.
+  Opening the admin page works out the gear scores those pages still miss (`/admin/noscore`, `/score`); the Ranking tab shows how many characters stay without a page and why.
 - **Scanner reports**: needs the debug relay Worker (`damagecheck-debug`) to have a D1 binding `DB` → `damagecheck-users`. Each report is then
   listed with the Discord user the browser sent (unverified) and a link to its photos in the debug repo.
 - **Style**: the site style each account uses (last device wins). The site sends it along as `?style=` with `/data` and `/me`; the Worker keeps it in `users.style`. New style = also add its name to `STYLES` in `admin.html`.
