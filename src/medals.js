@@ -14,7 +14,7 @@ const MEDALS = [
   {k:"invite", n:"Party leader", d:n => `Get ${n} new ${n > 1 ? "players" : "player"} to log in through your invite link`, at:[1, 3, 5, 10], val:() => MED.inv || 0, c:"#db2777", i:"..xx..|..xx..|xxxxxx|xxxxxx|..xx..|..xx.."},
   {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions" : "suggestion"} (accepted = 2)`, at:[1, 3, 5, 10], val:() => ["idea", "ok"].reduce((n, k) => n + (MED.ev[k] || []).length, 0), c:"#ca8a04", i:".xxxx.|xxxxxx|xxxxxx|.xxxx.|......|.xxxx."},
   {k:"login", n:"Linked up", d:() => "Log in with Discord", at:[1], val:() => window.__dcIn && __dcIn() ? 1 : 0, c:"#5865f2", i:".x..x.|xxxxxx|x.xx.x|xxxxxx|xx..xx|......"},
-  {k:"tabs", n:"Explorer", d:() => "Use all 4 tabs: Monsters, Gear, History and Tools", at:[4], ev:1, c:"#0891b2", i:"xx..xx|xx..xx|......|......|xx..xx|xx..xx"},
+  {k:"tabs", n:"Explorer", d:() => "Use all 4 tabs: Home, Gear, Characters and Tools", at:[4], ev:1, c:"#0891b2", i:"xx..xx|xx..xx|......|......|xx..xx|xx..xx"},
   {k:"level", n:"High level", d:n => `Reach level ${n}, read by a scan of your stat window`, at:[30, 50, 70, 90], val:() => Math.max(0, ...(MED.ev.level || []).map(Number)), c:"#dc2626", i:"x.xx.x|x.xx.x|xxxxxx|xxxxxx|......|xxxxxx",
     x:"A level you type or change yourself doesn't count."},
   {k:"fame", n:"Famous", d:n => `Reach ${n} fame with a saved character`, at:[5, 15, 50, 100], val:() => Math.max(0, ...ownSnaps().map(s => +s.fame || 0)), c:"#e11d48", i:".x..x.|xxxxxx|xxxxxx|.xxxx.|..xx..|......"},

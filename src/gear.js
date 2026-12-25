@@ -2427,7 +2427,7 @@ function renderImp(){
   if (st === "cinfocheck"){
     const ci = IMPW.cinfo || {}, J = ci.job && JOBS[ci.job], same = ci.job && ci.job === S.char.job, lvOk = !ci.level || ci.level === S.level;
     const row = (lab, val, ok, note) => `<div class="cirow"><span class="lbl">${lab}</span><b>${val}</b>${ok === true ? '<span class="ok">✓ matches</span>' : ok === false ? `<span class="warn">⚠ ${note}</span>` : ''}</div>`;
-    set("impLive", `<div class="impcheck"><span style="font-size:24px">🧍</span><div><b>Character info read — please check</b><div class="note">Your picture is used on the History page and next to your name.</div></div></div>
+    set("impLive", `<div class="impcheck"><span style="font-size:24px">🧍</span><div><b>Character info read — please check</b><div class="note">Your picture is used on the Characters page and next to your name.</div></div></div>
       <div class="cicheck"><div class="cipic">${ci.pic ? `<img src="${ci.pic}" alt="">` : '<span class="note">no picture</span>'}</div><div class="cirows">
         ${ci.name ? row("Name", esc(ci.name)) : ""}
         ${row("Level", ci.level != null ? ci.level : "—", ci.level != null ? lvOk : undefined, `stat window said Lv ${S.level} — Lv ${ci.level} will be used`)}
