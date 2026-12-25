@@ -8,17 +8,17 @@
     mark = the emblem: [frame, its colour, symbol, its colour] in Classic World's numbers (none = null),
     guilds: names of all guilds your Discord account is in (for the Cherry blossom border),
     open: [{id, name, url, mark, n, lv: level you need, jobs: classes it takes (none = all), desc}] = guilds of your world that take members}.
-   No guild there: ClassicRank's public API, which gives cr: {name, mark} | null = no guild | undefined = no answer. Both asked once an hour per character */
+   No guild there: ClassicRank through our Worker too (GET /char; its guild field needs the key), which gives cr: {name, mark} | null = no guild | undefined = no answer. Both asked once an hour per character */
 const GUILD = {k:null, t:0, d:null, st:"idle", mine:[]}, guildKey = () => crKey() && crKey() + (window.__dcIn && __dcIn() ? "+" : ""), HUB_GUILDS = "https://86hub.app/#/guilds";
 async function guildCR(k, cls){
   const now = Date.now(); let K = {}; try { K = JSON.parse(localStorage.getItem("dc_crguild_v1") || "{}") || {}; } catch(e){}
   if (K[k] && now - K[k].t < 36e5) return K[k].g;
   const [w, n] = k.split("/"); let g;
   try {
-    const r = await fetch(`${CR_API}${encodeURIComponent(n)}?world=${w}&fields=name,family,guild`, {referrerPolicy:"no-referrer"}); if (!r.ok && r.status !== 404) return;
-    const d = r.ok ? (await r.json()).data : null, f = d && String(d.family || "").toLowerCase(), x = d && d.guild;
+    const r = await fetch(`${CR_HIST.replace("/levels", "/char")}?world=${w}&name=${encodeURIComponent(n)}`); if (!r.ok) return;
+    const d = (await r.json()).char, f = d && String(d.family || "").toLowerCase(), x = d && d.guild;
     // another class: the name was misread and this is someone else
-    g = !x || !x.name || ["warrior", "magician", "bowman", "thief"].includes(f) && cls !== "beginner" && f !== cls ? null : {name:String(x.name), mark:(/\/(\d+)-(\d+)-(\d+)-(\d+)@/.exec(x.emblem) || []).slice(1).map(Number)};
+    g = !x || !x.name || ["warrior", "magician", "bowman", "thief"].includes(f) && cls !== "beginner" && f !== cls ? null : x;
   } catch(e){ return; }
   K[k] = {t:now, g}; try { localStorage.setItem("dc_crguild_v1", JSON.stringify(Object.fromEntries(Object.entries(K).filter(([, v]) => now - v.t < 36e5)))); } catch(e){}
   return g;
