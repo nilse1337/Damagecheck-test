@@ -207,7 +207,7 @@ const StatOCR = (function(){
     return NAME_N;
   }
   function bits(m){ let n = 0; while (m){ m &= m - 1; n++; } return n; }
-  function nameNative(px, W, cx0, cx1, yA, yB, isBlack){
+  function nameNative(px, W, cx0, cx1, yA, yB, isBlack, most = Infinity, line = null){   // most = give up on spellings further off than this (as d) · line = the row the letters stand on, when known
     const w0 = cx1 - cx0 + 1, h0 = yB - yA + 1; if (w0 < 6 || h0 < 6) return null;
     const B = new Uint8Array(w0 * h0); let inkN = 0;
     for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) if (isBlack(cx0 + x, yA + y)){ B[y * w0 + x] = 1; inkN++; }
@@ -227,7 +227,7 @@ const StatOCR = (function(){
     let a = 0; while (a < nw && !colOn(a)) a++; if (a >= nw) return null;
     let b = a, gap = 0; for (let x = a; x < nw; x++){ if (colOn(x)){ b = x; gap = 0; } else if (++gap >= 5) break; }
     const segs = []; for (let x = a; x <= b;){ if (!colOn(x)){ x++; continue; } const x0 = x; let y1 = -1; for (; x <= b && colOn(x); x++) for (let y = 0; y < nh; y++) if (N[y * nw + x] && y > y1) y1 = y; segs.push(y1); }
-    const cnt = {}; segs.forEach(y => cnt[y] = (cnt[y] || 0) + 1); const base = +Object.entries(cnt).sort((p, q) => q[1] - p[1] || p[0] - q[0])[0][0], top = base - 8;
+    const cnt = {}; segs.forEach(y => cnt[y] = (cnt[y] || 0) + 1); const base = line === null ? +Object.entries(cnt).sort((p, q) => q[1] - p[1] || p[0] - q[0])[0][0] : line - yA, top = base - 8;
     // observed columns as bit masks (bit = row - top + 3; rows top-3 … top+12)
     const O = []; let outside = 0;
     for (let x = a; x <= b; x++){ let m = 0; for (let y = 0; y < nh; y++) if (N[y * nw + x]){ const r = y - top + 3; if (r >= 0 && r < 16) m |= 1 << r; else outside++; } O.push(m); }
@@ -235,6 +235,7 @@ const StatOCR = (function(){
     const L = O.length, T = nameNativeT();
     // beam search over spellings: a letter starts 1 dot left of where the last one ended (overlap) up to 4 dots after it (digits sit wider apart)
     // (a spelling only keeps its last column open: a next letter can overlap that one, everything left of it is scored)
+    const lim = most === Infinity ? 1e9 : O.reduce((s2, m) => s2 + bits(m), 0) * most + 2.4;   // 16 letters × 0.15
     let beam = [{str:"", end:-1, last:0, cost:0}], done = null;
     const GAPP = [1, 0.4, 0, 0, 0.4, 0.8];   // gap -1 … 4
     for (let step = 0; step < 16 && beam.length; step++){
@@ -247,8 +248,8 @@ const StatOCR = (function(){
             if (st > h.end && bits(t.cols[0] ^ O[st]) > 5) continue;   // its first column is clearly not there
             // columns from the open one (h.end) up to this letter's last column, which stays open
             let c = h.cost + pen;
-            for (let x = Math.max(0, h.end); x < e1 && c < (done ? done.cost : 1e9); x++){ const m = (x === h.end ? h.last : 0) | (x >= st ? t.cols[x - st] : 0); c += bits(m ^ O[x]); }
-            if (done && c >= done.cost) continue;
+            for (let x = Math.max(0, h.end); x < e1 && c < (done ? done.cost : lim); x++){ const m = (x === h.end ? h.last : 0) | (x >= st ? t.cols[x - st] : 0); c += bits(m ^ O[x]); }
+            if (c >= (done ? done.cost : lim)) continue;
             const last = (e1 === h.end ? h.last : 0) | t.cols[t.w - 1];
             if (e1 >= L - 1){ let f = c; if (e1 < L) f += bits(last ^ O[e1]); for (let x = e1 + 1; x < L; x++) f += bits(O[x]); if (!done || f < done.cost) done = {str:h.str + t.ch, cost:f}; }
             else next.push({str:h.str + t.ch, end:e1, last, cost:c}); } } }
@@ -355,5 +356,66 @@ const StatOCR = (function(){
     return {values:v, name, nameD, nameL, nameN, cells, job:jobInfo, box, raw:Object.fromEntries(Object.entries(raw).map(([k,r]) => [k, r.text])), found, _glyphs:raw};
   }
 
-  return { read, setTemplates: t => { TEMPLATES = t; }, GW, GH };
+  /* the friend list: the window MAPLE SOCIAL with the tab Buddy open, anywhere in the picture (a screenshot or the shared screen). Measured on Niels's screenshot (25 Dec): the window is
+     found by the dark red line under its tabs, 306 pixels wide in the game's own size; every other place counts from the left end of that line. Only the white rows between the columns are read,
+     dark (online) and light grey (offline) alike. null = no such window · {tab:false} = another tab is open ·
+     {rows:[{name, job (as written, for a fuzzy match), lv}], total: friends in the list or null, more: the scroll bar isn't at the end yet} */
+  const BUDDY = {w:306, name:[8, 119], job:[121, 221], lv:[223, 282], margin:[9, 23], top:7, end:271, last:0, tab:[12, -8], track:[296, 26, 249], total:[222, 16, 280, 36]};
+  // the game's own pixels, blown up by a whole number: the line starts at once, with nothing half red before it
+  const SHARP = (d, W, m) => { const o = (m.y * W + m.x) * 4, p = o - 4, q = o - W * 4; return m.k === Math.round(m.k) && m.n === m.k * BUDDY.w && !(d[p] > d[p + 1] + 30) && !(d[q + 40 * m.k] > 150 && d[q + 40 * m.k + 1] < 90); };
+  function buddies(id){
+    const W = id.width, H = id.height, d = id.data; let win = null;
+    for (let y = 0; y < H && (!win || y < win.y + 8); y++) for (let x = 0, s = -1; x <= W; x++){ const o = (y * W + x) * 4, red = x < W && d[o] > 140 && d[o + 1] < 45 && d[o + 2] < 45;
+      if (red){ if (s < 0) s = x; } else if (s >= 0){ if (x - s > 290 && x - s < 1300 && (!win || x - s > win.n * 1.02)) win = {x:s, y, n:x - s}; s = -1; } }
+    if (!win) return null; win.k = win.n / BUDDY.w; if (Math.abs(win.k - Math.round(win.k)) < .012) win.k = Math.round(win.k);
+    const at = (u, v) => { const k = win.k, x = win.x + u * k, y = win.y + v * k, s = [0, 0, 0]; let n = 0;   // one pixel of the game: the average of what covers it, or what is in its middle when the picture isn't blown up by a whole number
+      if (k !== Math.round(k)){ const a = Math.floor(x + k / 2), b = Math.floor(y + k / 2), o = (b * W + a) * 4; return a < 0 || b < 0 || a >= W || b >= H ? s : [d[o], d[o + 1], d[o + 2]]; }
+      for (let b = Math.floor(y + .01); b < y + k - .01; b++) for (let a = Math.floor(x + .01); a < x + k - .01; a++){ if (a < 0 || b < 0 || a >= W || b >= H) continue; const o = (b * W + a) * 4; s[0] += d[o]; s[1] += d[o + 1]; s[2] += d[o + 2]; n++; }
+      return n ? s.map(v => v / n) : [0, 0, 0]; };
+    const [r, g, b] = at(...BUDDY.tab); if (!(r > 200 && g < 175 && b < 200 && r - g > 60)) return {tab:false};
+    if (SHARP(d, W, win)) return buddyRead(at);
+    // scaled or compressed: the ends of the line are blurred, so the sizes around it are tried, each at the place where the ink is strongest, and the one that reads most counts
+    const w0 = win, near = Math.round(win.k), K = [...new Set([0, 1, 2, 3, 4, 5, 6, -1, -2].map(i => { const q = (w0.n + i) / BUDDY.w; return Math.abs(q - near) < .02 ? near : q; }))]; let best = null;
+    if (BUDDY.last) K.sort((a, b) => Math.abs(a - BUDDY.last) - Math.abs(b - BUDDY.last));   // the size that worked on the shared screen a moment ago
+    const read = (k, dx, dy) => { win = {k, x:w0.x + dx, y:w0.y + dy}; const r = buddyRead(at); if (!best || r.rows.length > best.rows.length){ best = r; BUDDY.last = k; } return r.rows.length > 8; };
+    out:for (const k of K){
+      if (k === near){ for (const dx of [0, -1, -2, 1, -3]) for (const dy of [0, -1, 1, -2]) if (read(k, dx, dy)) break out; continue; }   // same size, only compressed: every place has as much ink
+      let top = -1, same = [];
+      for (let dx = -3; dx < 2; dx += .5) for (let dy = -2; dy < 2; dy += .5){ win = {x:w0.x + dx, y:w0.y + dy, k}; let e = 0; for (let v = 82; v < BUDDY.end; v += 3) for (let u = 24; u < 90; u++){ const l = 255 - at(u, v)[1]; e += l * l; }
+        if (e > top * 1.0001) same = []; if (e >= top * .9999){ top = Math.max(top, e); same.push([dx, dy]); } }
+      const mid = q => same.reduce((t, m) => t + m[q], 0) / same.length; if (read(k, mid(0), mid(1))) break; }
+    if (best.rows.length < 3) best.rows = [];   // one or two names out of a blurred list are more likely misread than right
+    return best;
+  }
+  function buddyRead(at){
+    const w = BUDDY.w, h = BUDDY.end + 4, L = new Float32Array(w * h); for (let v = 0; v < h; v++) for (let u = 0; u < w; u++){ const c = at(u, v); L[v * w + u] = .3 * c[0] + .59 * c[1] + .11 * c[2]; }
+    const white = v => { for (let u = BUDDY.margin[0]; u < BUDDY.margin[1]; u++) if (L[v * w + u] < 238) return false; return true; };
+    // digits in an area: letters are split by empty columns; whatever isn't a digit gives "/"
+    const digits = (u0, u1, v0, v1, ink) => { let out = "", s = -1; const col = u => { for (let v = v0; v <= v1; v++) if (ink(u, v)) return true; return false; };
+      for (let u = u0; u <= u1 + 1; u++){ if (u <= u1 && col(u)){ if (s < 0) s = u; continue; } if (s < 0) continue;
+        let best = ["/", 1e9], t = v1, e = v0; for (let v = v0; v <= v1; v++) for (let x = s; x < u; x++) if (ink(x, v)){ if (v < t) t = v; if (v > e) e = v; }
+        if (e - t === 8) for (const c of "0123456789"){ const R = NAME_FONT[c][1].split("|"), rw = Math.max(...R.map(q => q.length)); let i0 = 9, i1 = 0; R.forEach(q => [...q].forEach((z, i) => { if (z === "#"){ i0 = Math.min(i0, i); i1 = Math.max(i1, i); } })); if (i1 - i0 !== u - 1 - s) continue;
+          let m = 0; for (let j = 0; j < 9; j++) for (let i = i0; i <= i1; i++) if ((R[j][i] === "#") !== !!ink(s + i - i0, t + j)) m++; if (m < best[1]) best = [c, m]; }
+        out += best[1] <= 8 ? best[0] : "/"; s = -1; }
+      return out; };
+    const rows = [], seg = []; for (let v = BUDDY.top, s = -1; v <= BUDDY.end; v++){ const on = v < BUDDY.end && white(v); if (on && s < 0) s = v; if (!on && s >= 0){ if (v - s > 12) seg.push([s, v - 1]); s = -1; } }
+    for (const [a, e] of seg){
+      const low = v => { let m = 255; for (let u = BUDDY.name[0] + 15; u < BUDDY.name[1]; u++) m = Math.min(m, L[v * w + u]); return m; };
+      for (let v = a; v <= e; v++){ if (low(v) > 225) continue; const v0 = v; let v1 = v, min = 255; for (; v <= e && (low(v) <= 225 || v < e && low(v + 1) <= 225); v++){ if (low(v) <= 225) v1 = v; min = Math.min(min, low(v)); }
+        if (v1 - v0 < 6 || v1 - v0 > 14 || v0 < a + 2 || v1 > e - 3) continue;   // against the edge: a row that is only partly in view comes when you scroll
+        let cut; const ink = (x, y) => L[y * w + x] < cut, y0 = Math.max(a, v0 - 3), y1 = Math.min(e, v1 + 3);
+        const words = ([u0, u1], most) => { const out = []; let s = -1, last = -9; for (let u = u0; u <= u1 + 6; u++){ let on = false; if (u <= u1) for (let y = y0; y <= y1; y++) if (ink(u, y)){ on = true; break; }
+            if (on){ if (s < 0) s = u; last = u; } else if (s >= 0 && (u - last > 4 || u > u1)){ out.push(nameNative(null, w, s, last, y0, y1, ink, most, line)); s = -1; } } return out.filter(n => n && n.d <= most); };
+        // a sharp picture is right the first time; in a scaled or compressed one the letters are blurred: take the ink level that gives the clearest name
+        let line = 0; cut = (255 + min) / 2; for (let y = y0; y <= y1; y++) for (let u = BUDDY.lv[0]; u < BUDDY.lv[1]; u++) if (ink(u, y)) line = y;   // the level's digits all stand on the line
+        let best = null; const votes = {}; for (const f of [.5, .4, .6, .3, .7, .45, .55]){ cut = 255 - (255 - min) * f; const n = words(BUDDY.name, .08); if (n.length !== 1) continue;
+          const c = votes[n[0].text] = (votes[n[0].text] || 0) + 1; if ((n[0].d <= .02 || c > 1) && (!best || n[0].d < best.d)) best = {d:n[0].d, text:n[0].text, cut}; if (best && best.d <= .06) break; }   // not a perfect fit: two levels have to give the same name
+        if (!best) continue; cut = best.cut; const lv = +digits(...BUDDY.lv, y0, y1, ink), name = best.text.replace(/I/g, "l").replace(/^l/, "I");
+        if (/^[A-Za-z0-9]{3,12}$/.test(name) && lv >= 1 && lv <= 200) rows.push({name, job:words(BUDDY.job, .45).map(n => n.text).join(" "), lv}); } }
+    const T = BUDDY.total, m = digits(T[0], T[2], T[1], T[3], (u, v) => L[v * w + u] > 205).match(/(\d+)\/+\d+/), light = v => L[v * w + BUDDY.track[0]] > 215;
+    let thumb = false; for (let v = BUDDY.track[1]; v < BUDDY.track[2]; v++) if (!light(v)) thumb = true;
+    return {rows, total:m ? +m[1] : null, more:thumb && light(BUDDY.track[2] - 2)};
+  }
+
+  return { read, buddies, setTemplates: t => { TEMPLATES = t; }, GW, GH };
 })();
