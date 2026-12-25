@@ -106,20 +106,23 @@ function guildHead(){
   box.hidden = !h; if (box.dataset.v !== h){ box.dataset.v = h; box.innerHTML = h; }
 }
 /* Preview (Niels, 25 Dec): a made-up emblem on the shield for 15 seconds. Shield, emblem and the red letters are one picture, so the letters can't be taken off on their own,
-   and any change to this part of the page from outside takes the whole picture away */
-async function guildPreview(btn){
-  const box = $("cbGuild"), rnd = (a, n) => a + Math.floor(Math.random() * n), [from, n] = [[2000, 21], [3000, 7], [4000, 22], [5000, 36]][rnd(0, 4)], mark = [rnd(1000, 30), rnd(1, 16), rnd(from, n), rnd(1, 16)], a = guildArt({mark}); btn.disabled = true;
+   and any change to this part of the page from outside takes the whole picture away. Every click gives another symbol and starts the 15 seconds again */
+const GPREV = {n:0, sym:0, off:null};
+async function guildPreview(){
+  const box = $("cbGuild"), my = ++GPREV.n, rnd = (a, n) => a + Math.floor(Math.random() * n); let sym; do { const [from, n] = [[2000, 21], [3000, 7], [4000, 22], [5000, 36]][rnd(0, 4)]; sym = rnd(from, n); } while (sym === GPREV.sym);
+  GPREV.sym = sym; const mark = [rnd(1000, 30), rnd(1, 16), sym, rnd(1, 16)], a = guildArt({mark});
   const sh = new Image(), [F, Y] = await Promise.all([guildSheet("frames"), guildSheet("symbols"), a.ok]); sh.src = guildShield(a.tint).slice(5, -2); try { await sh.decode(); await document.fonts.load("900 60px Nunito"); } catch(e){}
-  const at = box.querySelector(".gnone"); if (!F || !Y || !btn.isConnected || !at){ btn.disabled = false; return; }
+  const at = box.querySelector("canvas,.gnone"); if (!F || !Y || !at || my !== GPREV.n) return;   // a newer click goes first
   const c = Object.assign(document.createElement("canvas"), {width:304, height:328, className:"gban"}), g = c.getContext("2d"); c.setAttribute("role", "img"); c.setAttribute("aria-label", "Preview of a guild emblem");
   g.drawImage(sh, 0, 0, 304, 328); g.imageSmoothingEnabled = false; g.fillStyle = GUILD_FULL.includes(mark[0]) ? "#191919" : "rgba(255,255,255,.5)"; g.fillRect(84, 63, 136, 136);
   a.L.slice().reverse().forEach(([n, x, y]) => g.drawImage(n === "frames" ? F : Y, x, y, 17, 17, 84, 63, 136, 136));
   g.translate(152, 135); g.rotate(-.5); Object.assign(g, {font:"900 58px Nunito, sans-serif", textAlign:"center", textBaseline:"middle", lineJoin:"round", lineWidth:9, strokeStyle:"#fff", fillStyle:"#e01020"}); g.strokeText("PREVIEW", 0, 0); g.fillText("PREVIEW", 0, 0);
-  at.replaceWith(c);
-  const o = new MutationObserver(() => end()), t = setTimeout(() => end(), 15e3), end = () => { o.disconnect(); clearTimeout(t); box.dataset.v = ""; guildHead(); };
+  if (GPREV.off) GPREV.off(); at.replaceWith(c);
+  const o = new MutationObserver(() => end()), t = setTimeout(() => end(), 15e3), end = () => { GPREV.off(); GPREV.off = null; box.dataset.v = ""; guildHead(); };
+  GPREV.off = () => { o.disconnect(); clearTimeout(t); };
   o.observe(box, {childList:true, subtree:true, attributes:true, characterData:true});
 }
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-guildprev]"); if (b) guildPreview(b); });
+document.addEventListener("click", ev => { if (ev.target.closest("[data-guildprev]")) guildPreview(); });
 setTimeout(guildHead);   // auth.js, which knows if you are logged in, starts after the first render
 function guildTile(t, at, plain){
   guildLoad(); const [ico, col, lbl] = GUILD_LBL[t.k], out = (v, s, x) => plain(t, at, ico, col, lbl, v, s, x), d = GUILD.d, g = d && d.guild, hub = `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">86Hub</a>`;
