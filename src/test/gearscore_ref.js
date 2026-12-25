@@ -29,6 +29,12 @@ const html = fs.readFileSync(process.argv[2] || "/tmp/index.full.html", "utf8").
     S = keep; return out; }));
   const same = await p.evaluate(f => window.__ev(`(${f})()`), String(() => { randomTemplate(); const a = gearScore().n, k = JSON.stringify(S), pt = S.pots; S.pots = POTIONS.map(q => q[0]); S.dmgBuffs.meditation = true; const b = gearScore().n; S.pots = pt; delete S.dmgBuffs.meditation; return [a, b, JSON.stringify(S) === k]; }));
   assert(same[0] > 0 && same[0] === same[1] && same[2], "potions and buffs don't count, your own data stays as it was");
+  // Powerhouse medal: a clean scan counts; a corrected number, a typed character or a doubtful scan doesn't
+  const medal = await p.evaluate(f => window.__ev(`(${f})()`), String(() => { const scan = {level:60, str:4, dex:4, int:314, intBase:272, luk:43, lukBase:40, strBase:4, dexBase:4, attackMin:48, attackMax:63, magic:266, accuracy:132, critRate:7, critDamage:122};
+    const go = (read, edit, vals = scan) => { MED = {ev:{}, got:{}, row:null, rowT:0}; S = {...JSON.parse(JSON.stringify(DEFAULTS)), gear:{}, pots:[]}; statShow({values:{...vals}}, document.createElement("canvas")); IMPW.scanLv = read; $("impCls").value = "cleric"; IMP_BUFFS = null;
+      for (const k in edit) document.querySelector(`[data-imp="${k}"]`).value = edit[k]; applyImpFields(); return [medalRank("score"), +(MED.ev.score || [0])[0] === gearScore().n]; };
+    return [go(60, {}), go(60, {magic:290}), go(0, {}), go(60, {}, {...scan, int:900})]; }));
+  assert.deepEqual(medal, [[3, true], [0, false], [0, false], [0, false]]);
   await b.close();
   const jobs = Object.keys(T).filter(k => T[k][30] && T[k][60]), L = [35, 40, 45, 50, 55, 60, 65, 70, 75, 80], gm = a => Math.exp(a.reduce((s, x) => s + Math.log(x), 0) / a.length);
   const avg = Object.fromEntries(L.map(l => [l, gm(jobs.map(j => T[j][l][0]))]));
