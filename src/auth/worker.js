@@ -422,17 +422,18 @@ const inAccounts = `SELECT a.user, a.name, a.v, MAX(a.t) AS t, a.first, a.cur, a
     json_extract(data, '$.S.charImported'), 1, json_extract(data, '$.S.cozyWorld') FROM users WHERE json_extract(data, '$.S.charImported') > 0 AND json_type(data, '$.S.char') = 'object')) a
   WHERE a.name IS NOT NULL AND a.name NOT IN (SELECT name FROM chars WHERE user IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM charfree f WHERE f.name = a.name AND f.user = a.user) GROUP BY a.user, a.name`;
 let fillAt = 0;
-async function fillChars(env, user){
+async function fillChars(env, user, hand){   // hand = the button on the Ranking tab: one group now ("count": only how many there are), answers {left, made, none: [[name, known on ClassicRank]]}, or {busy} / {off}
   const now = Date.now(), db = env.DB;
-  if (!user){ if (now - fillAt < 12e4) return; fillAt = now; if (!(await db.prepare("UPDATE charmiss SET t = ?1 WHERE name = '' AND t < ?1 - 120000").bind(now).run()).meta.changes) return; }
-  if (!env.CLASSICRANK_KEY || (await offKeys(env)).includes("scans")) return;
+  if (!user && !hand){ if (now - fillAt < 12e4) return; fillAt = now; if (!(await db.prepare("UPDATE charmiss SET t = ?1 WHERE name = '' AND t < ?1 - 120000").bind(now).run()).meta.changes) return; }
+  if (!env.CLASSICRANK_KEY || (await offKeys(env)).includes("scans")) return {off: true};
   const miss = new Set((await db.prepare("SELECT name FROM charmiss WHERE t > ?").bind(now - MISS_KEEP).all()).results.map(r => r.name)), L = new Map();
   const add = (c, v) => { try { v = JSON.parse(v); } catch (e) { return; } if (v && charName(v.name) && !miss.has(c.name) && !L.has(c.name) && /^[a-z]{4,14}$/.test(v.job) && +v.lv >= 1 && +v.lv <= 200) L.set(c.name, {...c, v, lv: Math.round(v.lv)}); };
   (await db.prepare(inAccounts).all()).results.sort((a, b) => (a.scan ?? Infinity) - (b.scan ?? Infinity) || a.first - b.first || 0).forEach(c => add(c, c.v));
   if (user) L.forEach((c, k) => { if (c.user !== user) L.delete(k); });
   else (await db.prepare(`SELECT LOWER(r.char) AS name, MAX(r.t) AS t, json_object('name', r.char, 'lv', json_extract(r.vals, '$.level'), 'job', json_extract(r.vals, '$.job'), 'expPct', json_extract(r.vals, '$.expPct'), 'form', json(r.vals)) AS v
     FROM reports r WHERE ${REAL} AND json_valid(r.vals) AND LOWER(r.char) NOT IN (SELECT name FROM chars) GROUP BY LOWER(r.char)`).all()).results.forEach(c => add(c, c.v));
-  const go = [...L.values()].slice(0, FILL_N), known = new Set(); if (!go.length || !await crRoom(env, 2 * Math.ceil(go.length / 20))) return;
+  const go = [...L.values()].slice(0, hand ? 20 : FILL_N), left = L.size - go.length, known = new Set(); if (!go.length || hand === "count") return {left: L.size, made: 0, none: []};
+  if (!await crRoom(env, 2 * Math.ceil(go.length / 20))) return {busy: true, left: L.size};
   for (const world of WORLDS) for (let i = 0; i < go.length; i += 20){
     if (i || world !== WORLDS[0]) await nap(1000);
     const t = await crGet(env, `/characters?names=${go.slice(i, i + 20).map(c => c.name).join(",")}&world=${world}&fields=name,level,family`);
@@ -456,6 +457,7 @@ async function fillChars(env, user){
         UNION ALL SELECT LOWER(json_extract(s.value, '$.name')), u.id, CAST(json_extract(s.value, '$.lv') AS INTEGER), json_extract(s.value, '$.t') FROM users u, json_each(u.data, '$.H.snaps') s) x ON x.name = c.name AND (x.user IS NULL OR x.user = c.user)
       WHERE EXISTS (SELECT 1 FROM json_each(?) j WHERE ${of("world")} = c.world AND ${of("name")} = c.name) AND x.lv BETWEEN 1 AND c.level AND x.t > 0 GROUP BY c.world, c.name, x.lv`).bind(J),
     db.prepare("INSERT OR REPLACE INTO charmiss (name, t) SELECT value, ?2 FROM json_each(?1)").bind(JSON.stringify(none), now)]);
+  return {left, made: rows.length, none: none.map(n => [n, known.has(n)])};
 }
 async function putScores(req, env, user, out){
   const b = await readSmall(req) || {}, L = (Array.isArray(b.chars) ? b.chars : []).slice(0, 500).filter(c => c && cNum(c.score) > 0).map(c => ({world: String(c.world), name: String(c.name).toLowerCase(), t: +c.t, score: Math.round(c.score), v: cNum(c.scoreV, 999) || 1}));
@@ -738,6 +740,10 @@ async function admin(req, url, env, me, out){
       const r = await (topic ? db.prepare("UPDATE suggestions SET topic = ? WHERE id = ?").bind(b.topic, String(b.request || "")) : db.prepare("UPDATE suggestions SET status = ?, decided = ? WHERE id = ?").bind(b.status, b.status === "new" ? null : now, String(b.request || ""))).run();
       if (!r.meta.changes) return out({ok: false, error: "no such suggestion"}, 404);
       await log(a, b.request, topic ? "topic: " + b.topic : b.status); return out({ok: true, decided: b.status === "new" ? null : now});
+    }
+    if (a === "fill"){   // the button on the Ranking tab: called again and again until left = 0. first: only counts, and will also ask again for the names ClassicRank didn't know
+      if (b.first){ await db.prepare("DELETE FROM charmiss WHERE name != ''").run(); await log(a, "", "older characters taken over by hand"); }
+      return out({ok: true, ...await fillChars(env, null, b.first ? "count" : true)});
     }
     if (a === "border"){   // redraw this border, please
       if (!/^[a-z]{2,20}$/.test(b.border)) return out({ok: false, error: "no such border"}, 400);
