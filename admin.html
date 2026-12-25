@@ -62,6 +62,7 @@ main{padding:16px 24px 30px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .muted{color:var(--muted)}.small{font-size:13px}
 input[type=search],input[type=text]{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:8px 12px;font:inherit;font-size:14px;min-width:260px;outline:none}
+::placeholder{color:var(--muted);opacity:1}
 input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(88,101,242,.25)}
 table{border-collapse:collapse}
 th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -327,7 +328,7 @@ function drawEd(){
       ${Object.keys(E).filter(k => !scal(E[k]) && !["char", "gear"].includes(k) && !UI_ONLY.includes(k)).length ? `<p class="muted small">Other saved parts (${esc(Object.keys(E).filter(k => !scal(E[k]) && !["char", "gear"].includes(k) && !UI_ONLY.includes(k)).join(", "))}) can be edited under Raw JSON.</p>` : ""}`;
   }
   box.innerHTML = `<div class="card ed"><div class="row" style="margin-bottom:8px"><h3 style="margin:0">Edit character</h3>
-    <nav><button data-ed="form" class="${EMODE === "form" ? "on" : ""}">Fields</button><button data-ed="json" class="${EMODE === "json" ? "on" : ""}">Raw JSON</button></nav></div>
+    <nav class="scanview"><button data-ed="form" class="${EMODE === "form" ? "on" : ""}">Fields</button><button data-ed="json" class="${EMODE === "json" ? "on" : ""}">Raw JSON</button></nav></div>
     ${body}
     <div class="row" style="margin-top:12px"><button class="btn acc" data-ed="save">Save to account</button><button class="btn" data-ed="cancel">Cancel</button>
     <span class="muted small">Changed fields are orange. Devices logged in to this account take it over when they next sync.</span></div></div>`;
