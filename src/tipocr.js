@@ -3,7 +3,7 @@ const TipOCR = (function(){
   const LABELS = {
     "Type":"type","STR":"str","DEX":"dex","INT":"int","LUK":"luk","HP":"hp","MP":"mp",
     "Weapon Attack":"watk","Magic Attack":"matk","Weapon Def.":"wdef","Magic Def.":"mdef",
-    "Accuracy":"acc","Avoidability":"avoid","Speed":"speed","Jump":"jump",
+    "Accuracy":"acc","Avoidability":"avoid","Evasion":"avoid","MaxHP":"hp","MaxMP":"mp","Speed":"speed","Jump":"jump",
     "Critical Rate":"critRate","Critical Damage":"critDamage","Attack Speed":"atkSpeed",
     "Remaining Enhancements":"slots","Number of upgrades available":"slots"
   };
