@@ -815,8 +815,9 @@ th{padding:8px 8px!important}
 .msmain,.msrows{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;margin:0}
 .msmain{padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid var(--line)}.msmain>div{min-width:0}
 .msmain span,.msrows dt{font-size:12.5px;color:var(--muted)}.msmain small{display:block}
-.msmain b{display:block;font-size:26px;line-height:1.2;font-weight:800}.msmain small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.msmain b{display:block;font-size:26px;line-height:1.2;font-weight:800}.msmain b.sm{font-size:17px;line-height:1.35}.msmain small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .msmain .ok b{color:var(--good)}.msmain .near b{color:var(--warn)}.msmain .bad b{color:var(--bad)}
+.msmain>:only-child,.msrows .wide{grid-column:1/-1}.msmain:last-child{padding:0;margin:0;border:0}
 .mstat :is(span,dt){display:flex;align-items:center;gap:7px}.mstat svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
 .msrows>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}.msrows dd{margin:0;font-size:14px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kst.ok b{color:var(--good)}.kst.near b{color:var(--warn)}.kst.bad b{color:var(--bad)}
@@ -881,14 +882,14 @@ body.mdrawer .mshade{opacity:1;pointer-events:auto}
 body.mdrawer #pageCalc .rcol.on{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform .34s cubic-bezier(.16,1,.3,1),opacity .12s,visibility 0s}
 #pageCalc .rcol > .panel{max-height:calc(100vh - 90px);overflow:auto;margin:0;border-radius:16px;border-color:var(--line2);box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03)}
 #pageCalc .rcol .insp{position:static;padding:16px}
-#pageCalc .rcol{grid-template-rows:auto 1fr}#pageCalc .rcol > .insp{grid-column:1;grid-row:1}#pageCalc .rcol > .drside{grid-column:1;grid-row:2;align-self:start;padding:14px 16px}#pageCalc .rcol > .rside{grid-column:2;grid-row:1 / span 2}
+#pageCalc .rcol{grid-template-rows:auto auto 1fr}#pageCalc .rcol > .insp{grid-column:1;grid-row:1}#pageCalc .rcol > .drside{grid-column:1;grid-row:3;align-self:start;padding:14px 16px}#pageCalc .rcol > #dmgBox{grid-row:2}#pageCalc .rcol > .rside{grid-column:2;grid-row:1 / span 3}
 /* PC: panels keep their normal size; the window as a whole scrolls (align-self:stretch keeps it as tall as the screen, otherwise it grows with its content and can't scroll) */
 @media (min-width:901px){#pageCalc .rcol{align-self:stretch;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable}
   #pageCalc .rcol > .panel,#pageCalc .rcol .rside{max-height:none!important;overflow:visible!important}}
 #pageCalc .rcol .rside{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 90px);overflow:auto;scrollbar-width:none;border-radius:16px}#pageCalc .rcol .rside::-webkit-scrollbar{display:none}
 #pageCalc .rcol .rside > .panel{margin:0;border-radius:16px;border-color:var(--line2);box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03);flex:none}
 #pageCalc .rcol .dside{padding:16px}
-.dslot{min-height:420px}
+.dslot:empty{min-height:420px}
 .dsec{margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(120% 140% at 100% 0%,rgba(16,185,129,.07),transparent 60%),var(--panel2);box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .dsec h3{margin-top:0}.dsec .dmgcurve{background:rgba(0,0,0,.18);border-color:color-mix(in srgb,var(--line) 70%,transparent)}.dsec .legend{margin-top:8px}.dsec .mile{margin-bottom:0}
 .dslot table.mini{width:100%;table-layout:fixed;margin-top:12px!important;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel2)}.dslot table.mini td:first-child{white-space:normal;overflow-wrap:anywhere}.dslot table.mini td:last-child{width:38%;text-align:right;white-space:nowrap}
@@ -2700,7 +2701,6 @@ body.mdrawer .dbgstyle{display:none!important}
 @keyframes winOpen{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0)}}
 #pageCalc .dwin{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
 .dwin .ipic{cursor:default;display:grid;place-items:center;font-size:24px;min-width:48px;min-height:48px}.dwin .iwho h2{overflow-wrap:anywhere}.dwin .itags{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.dwin .kgrid{grid-template-columns:repeat(auto-fit,minmax(105px,1fr));margin-bottom:14px}.dwin .kst b{font-size:15px;white-space:normal;overflow-wrap:anywhere}
 .dlmobs{display:grid;gap:5px;margin:0 0 14px}.dwin .mprow{grid-template-columns:56px auto auto minmax(0,1fr);gap:1px 10px}.dwin .mppic{grid-row:1/3}.dwin .mpname{grid-column:2/-1}.dwin .mplv,.dwin .mphit{text-align:left}
 .dwin .imnm small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 .mdot{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;background:var(--sc);box-shadow:0 0 0 1.5px #0b0f17}
@@ -3254,7 +3254,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
         </table>
       </div>
     </div>
-    <div class="mshade" id="mobShade" data-mclose="1"></div><button type="button" class="btn small iclose mdclose" data-mclose="1" aria-label="Close">✕</button><div id="mobWins"><svg id="winLines" aria-hidden="true"></svg><button type="button" class="btn small mdback" id="winBack" title="Back" aria-label="Back" hidden>←</button><div class="rcol" id="mobDrawer"><aside class="panel insp" id="insp"></aside><section class="panel drside" id="dropPanel" hidden></section><div class="rside"><section class="panel kside" id="killPanel"></section><section class="panel dside" id="dmgPanel" hidden></section></div></div><div class="rcol dwin" id="itemDrawer"><aside class="panel insp"></aside></div><div class="rcol dwin" id="mapDrawer"><aside class="panel insp"></aside></div></div>
+    <div class="mshade" id="mobShade" data-mclose="1"></div><button type="button" class="btn small iclose mdclose" data-mclose="1" aria-label="Close">✕</button><div id="mobWins"><svg id="winLines" aria-hidden="true"></svg><button type="button" class="btn small mdback" id="winBack" title="Back" aria-label="Back" hidden>←</button><div class="rcol" id="mobDrawer"><aside class="panel insp" id="insp"></aside><section class="panel drside" id="dmgBox" hidden></section><section class="panel drside" id="dropPanel" hidden></section><div class="rside"><section class="panel kside" id="killPanel"></section><section class="panel dside" id="dmgPanel" hidden></section></div></div><div class="rcol dwin" id="itemDrawer"><aside class="panel insp"></aside></div><div class="rcol dwin" id="mapDrawer"><aside class="panel insp"></aside></div></div>
   </section>
 </main>
 
@@ -4848,7 +4848,7 @@ function editBox(e){
     </div></div>`;
 }
 
-// the line icons in the monster window's stat block
+// the line icons in the stat block of the monster and item windows
 const MSI = {
   "Hit chance":'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
   "Hits to kill":'<path d="M8 20v-3.2A8 8 0 1 1 16 16.8V20zM12 17v3"/><circle cx="9" cy="11.5" r="1.3" fill="currentColor"/><circle cx="15" cy="11.5" r="1.3" fill="currentColor"/>',
@@ -4859,8 +4859,25 @@ const MSI = {
   "M.DEF":'<path d="M12 3l8 3v6c0 5-3.6 7.9-8 9-4.4-1.1-8-4-8-9V6z"/><path d="M12 7.5l1.2 3.3 3.3 1.2-3.3 1.2L12 16.5l-1.2-3.3L7.5 12l3.3-1.2z" fill="currentColor" stroke="none"/>',
   EXP:'<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
   "EXP per hit":'<path d="M20 4l-1 5-9 9-4-4 9-9zM5 12l7 7M8 16l-4 4"/>',
-  Mesos:'<circle cx="12" cy="12" r="9"/><path d="M8 16V8.5l4 4.5 4-4.5V16"/>'};
-const msLab = l => `<svg viewBox="0 0 24 24" aria-hidden="true">${MSI[l]}</svg>${l}`;
+  Mesos:'<circle cx="12" cy="12" r="9"/><path d="M8 16V8.5l4 4.5 4-4.5V16"/>',
+  STR:'<path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11"/>',
+  DEX:'<path d="M6 3c9 2 13 6 15 15M6 3l15 15M3 21L14 10M3 21v-4M3 21h4"/>',
+  INT:'<path d="M12 6.5C10 5 7 4.5 3 4.5V18c4 0 7 .5 9 2 2-1.5 5-2 9-2V4.5c-4 0-7 .5-9 2zM12 6.5V20"/>',
+  LUK:'<path d="M12 11c-6 0-6-7-2.5-7C11 4 12 5 12 6.5 12 5 13 4 14.5 4 18 4 18 11 12 11zM12 11c-6 0-6 7-2.5 7 1.5 0 2.5-1 2.5-2.5 0 1.5 1 2.5 2.5 2.5C18 18 18 11 12 11zM12 15.5V21"/>',
+  "M.ATK":'<path d="M4 20L14 10M17 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM6 4v4M4 6h4M19 15v4M17 17h4"/>',
+  "Crit %":'<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+  MP:'<path d="M12 3s7 7 7 11.5a7 7 0 0 1-14 0C5 10 12 3 12 3z"/>',
+  Speed:'<path d="M5 6l6 6-6 6M12 6l6 6-6 6"/>',
+  Jump:'<path d="M12 17V4M6 10l6-6 6 6M5 21h14"/>',
+  "Attack speed":'<circle cx="12" cy="13" r="8"/><path d="M12 13V8.5M9.5 2h5"/>',
+  "Upgrade slots":'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8.5v7M8.5 12h7"/>',
+  Job:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/>',
+  Effect:'<path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>',
+  Success:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'};
+MSI["Item level"] = MSI.Level; MSI["W.ATK"] = MSI["EXP per hit"]; MSI.ACC = MSI["Hit chance"]; MSI["Crit dmg"] = MSI["Crit %"]; MSI["W.DEF"] = MSI["P.DEF"];
+const msLab = l => `<svg viewBox="0 0 24 24" aria-hidden="true">${MSI[l.replace("Needs ", "")]}</svg>${l}`;
+/* the stat block of the monster and item windows: big = [label, value, small text, ok / near / bad], one or two; rows = [label, value, over both columns] */
+const statBlock = (big, rows) => `<div class="mstat"><div class="msmain">${big.map(([l, v, sub, cls]) => `<div class="${cls}"><span>${msLab(l)}</span><b${String(v).length > 12 ? ' class="sm"' : ""}>${v}</b>${sub ? `<small>${sub}</small>` : ""}</div>`).join("")}</div>${rows.length ? `<dl class="msrows">${rows.map(([l, v, wide]) => `<div${wide ? ' class="wide"' : ""}><dt>${msLab(l)}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}</div>`;
 function renderInspector(){
   const e = BYID.get(S.selectedId) || EVAL[0];
   if (!e){ $("insp").innerHTML = `<div class="empty">Select a monster</div>`; return; }
@@ -4876,7 +4893,6 @@ function renderInspector(){
   const elChips = EL.filter(([k]) => ev(k)).map(([k, ic, nm]) => { const x = ev(k), kind = x === 1 ? "weak" : x === -2 ? "immune" : "resist";
     return `<span class="elchip ${kind} ec-${k}" title="${nm}: ${kind === 'weak' ? 'takes extra damage' : kind === 'immune' ? 'takes no damage' : 'takes less damage'}">${ic} ${nm}${kind === "weak" ? " weakness" : ""} <b>${kind === "weak" ? "×1.25" : kind === "immune" ? "×0" : "×0.75"}</b></span>`; }).join("")
     + (e.isUndead ? `<span class="elchip undead ec-undead" title="A Cleric's Heal damages it">💀 Undead <b>Heal</b></span>` : "");
-  const msBig = (lab, val, sub, cls) => `<div class="${cls}"><span>${msLab(lab)}</span><b>${val}</b><small>${sub}</small></div>`;
   const iwks = ["fire","ice","lightning","holy","poison"].filter(k => k === "fire" ? e.fire === 1 : k === "ice" ? e.ice === 1 : !!(e.el && e.el[k] === 1));
   $("insp").classList.toggle("wkpanel", iwks.length > 0);
   $("insp").style.setProperty("--ec", iwks.length ? WKC[iwks[0]] : "");
@@ -4886,29 +4902,26 @@ function renderInspector(){
       <div class="iwho"><h2>${(() => { const n = String(e.id).replace(/^m/, ""); return /^\d+$/.test(n) && !e.isCustom ? `<a class="mlink" href="https://meowdb.com/msclassic/monsters/${n}" target="_blank" rel="noopener" title="Open ${esc(e.name)} on MeowDB">${esc(e.name)}<span class="mext">↗</span></a>` : esc(e.name); })()} ${elIcons(e)}</h2><div class="itags">${typeTags(e)}</div><div class="note">${esc(e.region)}</div></div>
       <div class="iact"><button class="btn small" data-pin="${esc(e.id)}" title="Pin to the top of the list">${S.pinned[e.id]?'★':'☆'}</button><button class="btn small iclose" data-mclose="1" title="Close (Esc)">✕</button></div>
     </div>
-    <div class="mstat">
-      <div class="msmain">
-        ${msBig("Hit chance", pct(e.hit).replace(".0%", "%"), e.raw >= 1 ? `+${e.spare} ACC spare` : `need +${e.missing} ACC`, hc)}
-        ${msBig("Hits to kill", ko === null ? "—" : ko, `${esc(RR.sk.name)} Lv ${RR.at.lv}${d.em !== 1 ? ` · ×${d.em}` : ''}`, ko === null ? "bad" : ko <= 3 ? "ok" : ko <= 6 ? "near" : "bad")}
-      </div>
-      <dl class="msrows">${[["Level", e.level], ["EXP", e.exp ? fmt(e.exp) : "—"], ["HP", fmt(e.hp)], ["EXP per hit", ko && e.exp ? fmtEph(e.exp / ko) : "—"],
-        ["Avoid", e.avoid], ["Mesos", mz && mz.avg ? `${mz.est ? '~' : ''}${fmt(Math.round(mz.avg))}` : "—"], ["P.DEF", e.pdef], ["M.DEF", e.mdef]].map(([l, v]) => `<div><dt>${msLab(l)}</dt><dd>${v}</dd></div>`).join("")}</dl>
-    </div>
+    ${statBlock([["Hit chance", pct(e.hit).replace(".0%", "%"), e.raw >= 1 ? `+${e.spare} ACC spare` : `need +${e.missing} ACC`, hc],
+        ["Hits to kill", ko === null ? "—" : ko, `${esc(RR.sk.name)} Lv ${RR.at.lv}${d.em !== 1 ? ` · ×${d.em}` : ''}`, ko === null ? "bad" : ko <= 3 ? "ok" : ko <= 6 ? "near" : "bad"]],
+      [["Level", e.level], ["EXP", e.exp ? fmt(e.exp) : "—"], ["HP", fmt(e.hp)], ["EXP per hit", ko && e.exp ? fmtEph(e.exp / ko) : "—"],
+        ["Avoid", e.avoid], ["Mesos", mz && mz.avg ? `${mz.est ? '~' : ''}${fmt(Math.round(mz.avg))}` : "—"], ["P.DEF", e.pdef], ["M.DEF", e.mdef]])}
     ${elChips ? `<div class="elchips">${elChips}</div>` : '<div class="note" style="margin:2px 0 10px">No weaknesses or resistances.</div>'}
     ${maps.length ? (() => { const scol = e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e", mobNo = String(e.id).replace(/^m/, "");
       const chip = (q, i) => { const {id, n, nm, x} = q, best = id === bmId, lv = x && x.far ? ` <small>Lv ${x.lv}</small>` : "";
         return `<a class="imap${best ? " imbest" : ""}${i > 2 ? " imx" : ""}" href="https://meowdb.com/msclassic/maps/${id}" target="_blank" rel="noopener" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.` : ""}${x ? `<br><br>${expRateTip(q.m, x)}` : ""}<br>Click to see the whole map.`)}"><span class="imnm"><i class="impin">${mapMark(id)}</i>${esc(nm[0])}</span><span class="imapn">👾 <b>${n}</b></span>${bmId ? `<span class="imxr">${x ? `<b>${fmt(q.avg)}</b>${best ? `/hr <em>AVG EXP</em>` : " EXP/hr"}${lv}` : "—"}</span>` : ""}</a>`; };
       const more = maps.length - 3, cut = maps.findIndex(q => q.g === 2);
       return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((q, i) => (i === cut ? `<div class="imsep${i > 2 ? " imx" : ""}">Few spawns, or EXP tracked at another level</div>` : "") + chip(q, i)).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}</div>`; })() : ''}
-    ${WIDE.matches ? `<h3 class="ptitle">⚔ Damage</h3><div id="dmgSlot" class="dslot"></div>` : `<div class="tabs sw ${S.tab==='dmg'?'dmg':''}" title="Switch between accuracy and damage"><button data-tab="acc" class="${S.tab==='acc'?'on':''}">🎯 Accuracy</button><span class="swhint">⇄</span><button data-tab="dmg" class="${S.tab==='dmg'?'on':''}">⚔ Damage</button></div>
+    ${WIDE.matches ? "" : `<div class="tabs sw ${S.tab==='dmg'?'dmg':''}" title="Switch between accuracy and damage"><button data-tab="acc" class="${S.tab==='acc'?'on':''}">🎯 Accuracy</button><span class="swhint">⇄</span><button data-tab="dmg" class="${S.tab==='dmg'?'on':''}">⚔ Damage</button></div>
     ${S.tab === "dmg" ? dmgTab(e) : accTab(e)}`}
     ${editBox(e)}`;
   { const dp = $("dmgPanel"); if (dp){ if (WIDE.matches){ dp.hidden = false; dp.innerHTML = `<h3 class="ptitle">🎯 Accuracy <small>${esc(e.name)}</small></h3>${accTab(e)}`; } else { dp.hidden = true; dp.innerHTML = ""; } } }
+  $("dmgBox").hidden = !WIDE.matches; $("dmgBox").innerHTML = WIDE.matches ? `<h3 class="ptitle">⚔ Damage <small>${esc(e.name)}</small></h3><div id="dmgSlot" class="dslot"></div>` : "";
   { const dr = $("dropPanel"); if (dr){ const h = dropsHtml(e); dr.hidden = !h; dr.innerHTML = h; } }
   bindInspector(e);
   // the damage block (kill odds, chart) is the heavy part: draw it right after the drawer is on screen
   if (WIDE.matches){ const tok = (window.__dmgTok = (window.__dmgTok || 0) + 1);
-    requestAnimationFrame(() => setTimeout(() => { if (tok !== window.__dmgTok) return; const sl = $("dmgSlot"); if (sl) sl.innerHTML = dmgTab(e); fitWkbg(); }, 0)); }
+    requestAnimationFrame(() => setTimeout(() => { if (tok !== window.__dmgTok) return; const sl = $("dmgSlot"); if (sl) sl.innerHTML = dmgTab(e); }, 0)); }
   fitWkbg();
 }
 
