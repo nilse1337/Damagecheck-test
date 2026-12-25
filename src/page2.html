@@ -4002,7 +4002,7 @@ document.addEventListener("change", ev => { if (!ev.target.matches("[data-lvfile
 /* ---------- your own tiles ----------
    All tiles stand in one row, in the order you drag them to: the standard ones (by name) and your own, 7 at most. Both can be changed and removed: S.tileOff = the standard ones you took away (picking the same thing with the + brings it back). The arrows move the row one tile.
    S.tiles = ["dmg", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.dmgT = {cr, el, mob}: the switches and the monster on the Damage per hit tile · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
-const TILE_MAX = 8, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)"), DECK3 = matchMedia("(max-width:1249px)"), deckN = () => DECK3.matches ? 3 : 4;   // smaller screens have no row to move: every tile is simply shown, the + comes last
+const TILE_MAX = 10, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)"), DECK3 = matchMedia("(max-width:1249px)"), deckN = () => DECK3.matches ? 3 : 4;   // smaller screens have no row to move: every tile is simply shown, the + comes last
 const tileOff = () => Array.isArray(S.tileOff) ? S.tileOff.filter(k => TILE_STD.includes(k)) : [];
 /* until 22 Dec the first standard tile was Hit rate: a row nobody touched gets Damage per hit in its place, in a row you arranged it stays, as one of your own */
 function tilesOld(){
