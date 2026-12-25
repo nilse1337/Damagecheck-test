@@ -3122,6 +3122,38 @@ body:is(.st7,.st8).light #tbody .wkchip.ec-fire{color:#ff9a9a}body.st9.light .hs
 @media (hover:none){:is(body.lt,body.light) #summary .tctl{opacity:.8}}
 /* the camera screens stay dark in every style: dark colours for what is on them */
 body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--line:#252d3e;--line2:#323c52;--text:#e8ebf2;--muted:#a9b1c2;--dim:#8d96a9;--good:#10b981;--warn:#eab308;--bad:#f87171;--accent:#f59e0b;--accent2:#fbbf24;--tblue:initial;--tviolet:initial;--tamber:initial;--tgreen:initial;--tred:initial;--tpale:initial;--popbg:initial;--okbg:initial;--acfill:initial;color:var(--text)}
+/* ? on the windows that take a screenshot + the explanation (shothelp.js). The little game windows in it keep the game's own colours in every style */
+.shotq{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;margin:0;padding:0;border:2px solid var(--accent);border-radius:50%;background:var(--panel2);color:var(--text);font:900 15px/1 system-ui,sans-serif;cursor:pointer}.shotq:hover{background:var(--acfill,var(--accent));color:#111}
+.mhead > .shotq{margin-left:auto}.mhead > .shotq + .btn{margin-left:8px!important}
+.lvup .shotq{float:right;width:22px;height:22px;margin-top:-4px;font-size:12px}.starhint .shotq.shotq{display:inline-grid;width:20px;height:20px;margin-left:4px;padding:0;border:2px solid var(--accent);border-radius:50%;font-size:11px;vertical-align:middle}
+.gearbox.split.gpage{position:relative}.gearbox.split.gpage > .shotq{position:absolute;top:6px;right:6px;display:grid;padding:0;background:var(--panel2)}.gearbox.split.gpage > .shotq:hover{background:var(--acfill,var(--accent))}
+@media (max-width:900px){.shotq.shotq.shotq,.gearbox.split.gpage > .shotq.shotq{display:none}.mhead > .shotq + .btn{margin-left:auto!important}}
+#shotModal{background:rgba(0,0,0,.8)}.shx p b{white-space:nowrap}
+html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
+.shtabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.shsteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.shsteps > li{display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:12px;background:var(--panel2);overflow:hidden}
+.shx{display:flex;gap:10px;padding:12px}.shx .wn{flex:none}.shx b{font-size:15px}.shx p{margin:3px 0 0;font-size:13.5px;line-height:1.5;color:var(--text)}.shx p b{font-size:inherit}
+#shotModal kbd{display:inline-block;padding:0 6px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;font:700 12px/1.5 system-ui;background:var(--panel);color:var(--text)}
+#shotModal .shab{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#fbbf24;color:#1b1203;font:900 11px/1 system-ui}
+.shtips{margin-top:14px;font-size:13.5px;line-height:1.5}.shtips ul{margin:4px 0 0;padding-left:18px;display:grid;gap:4px}
+.shs{position:relative;display:grid;place-content:center;justify-items:center;gap:16px;height:206px;overflow:hidden;background:#1c2b1c url("forest.webp?v=2") center/cover;font:700 8px/1.2 Arial,sans-serif;color:#222}
+.shg{position:relative;display:flex;align-items:flex-end}
+.shw{width:134px;padding:3px;border:1px solid #4a6080;border-radius:5px;background:#eef1f4;box-shadow:0 2px 8px rgba(0,0,0,.4)}.shw p{display:flex;gap:3px;margin:0 0 2px;font-size:8px;line-height:11px;color:#222}.shw p i{flex:none;width:46px;padding:0 3px;border-radius:2px;color:#fff;font-style:normal;font-size:7px;background:#c94d7a}.shw .g i{background:#94ab35}.shw .b i{width:56px;background:#5a86c5}.shw p span{flex:1;padding:0 3px;background:#e0ddd3;font-weight:400}
+.sht{display:flex;justify-content:space-between;margin-bottom:3px;padding:2px 4px;border-radius:3px;background:#fff;font-size:8px}.sht i{padding:0 2px;border-radius:2px;background:#3aa5dc;color:#fff;font-style:normal;font-size:7px}
+.shf{display:flex;justify-content:space-between;align-items:center;min-height:14px;margin:3px -3px -3px;padding:1px 5px;border-radius:0 0 4px 4px;background:#9aa9bb;color:#fff;font-size:7.5px}.shf b{padding:1px 4px;border-radius:3px;background:#a5bd1c;box-shadow:0 0 0 2px #fbbf24}
+.shr{width:138px;margin-left:-1px}
+.shgear{align-items:flex-start;margin-left:-20px}.sheq{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding-bottom:34px}.sheq u,.shtip u{display:grid;place-items:center;height:29px;border-radius:2px;background:#cbd5df;text-decoration:none}.sheq img,.shtip img{max-width:26px;max-height:26px;image-rendering:pixelated}
+.shtip{position:relative;width:146px;margin:32px 0 0 -112px;padding:7px 8px;border:1px solid #8f9bd0;border-radius:3px;background:rgba(28,34,88,.93);color:#fff;font-weight:400;line-height:1.45}.shtip > b{display:block;margin-bottom:4px;color:#ffb21f;font-size:9.5px;text-align:center}.shtip > div:not(.shsel){display:flex;gap:7px}.shtip u{width:38px;height:38px;background:#d9dcec}.shtip u img{max-width:34px;max-height:34px}.shtip s{display:block;color:#9298bd;text-decoration:none}.shtip hr{margin:5px 0;border:0;border-top:1px solid #fff}
+.shcur{position:absolute;left:16px;top:44px;color:#fff;font-size:17px;line-height:1;transform:rotate(-135deg);text-shadow:0 0 2px #000,0 0 2px #000}
+.shci{display:flex;gap:5px;padding:4px 0}.shci u{display:grid;place-items:center;width:52px;border-radius:3px;background:#bfe0f0;font-size:28px;text-decoration:none}.shci > div{flex:1}.shg:not(.shstat,.shgear) .shw{width:176px}.shtab{display:inline-block;padding:2px 8px;border-radius:3px 3px 0 0;background:#ff85a1;color:#fff}.shbl{padding:3px;border-top:2px solid #c40000;background:#fff}.shbl p span{background:none}
+.shsel{position:absolute;inset:-7px;z-index:2;border:2px dashed #fff;box-shadow:0 0 0 600px rgba(0,0,0,.5);animation:shdrag 4.5s ease-in-out infinite}.shsel .shab{position:absolute;left:-10px;top:-10px}.shsel .shab + .shab{left:auto;top:auto;right:-10px;bottom:-10px}
+@keyframes shdrag{0%,12%{right:calc(100% - 7px);bottom:calc(100% - 7px)}50%,100%{right:-7px;bottom:-7px}}
+#shotModal .shk{display:flex;align-items:center;gap:8px}.shk em{color:#fff;font:900 18px/1 system-ui;text-shadow:0 1px 3px #000}#shotModal .shk kbd{padding:9px 14px;border:1px solid #aab3c0;border-bottom-width:4px;border-radius:8px;background:#fff;color:#1b2230;font:800 16px/1.2 system-ui;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.shbar{display:flex;gap:4px;padding:4px;border-radius:8px;background:#23262d}.shbar i{display:grid;place-items:center;width:28px;height:24px;border-radius:5px;color:#fff;font:400 14px/1 system-ui}.shbar .on{background:#3b82f6;box-shadow:0 0 0 2px #fbbf24}
+.shok{padding:5px 14px;border-radius:99px;background:#15803d;color:#fff;font:800 14px/1.4 system-ui}
+@media (prefers-reduced-motion:reduce){.shsel{animation:none}}html.lite .shsel{animation:none}
+@media (max-width:700px){.shsteps{grid-template-columns:1fr}}
 </style>
 <button type="button" class="skiplink" id="skipLink">Skip to content</button>
 <header>
@@ -3299,6 +3331,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
       <div class="gearbox split gpage" id="gpPaste">
         <div class="gpleft" tabindex="0" data-gsel3="1"><span class="qico">🛡</span><b>Paste an item tooltip</b><small>Click here, then <kbd>Ctrl</kbd>+<kbd>V</kbd> — screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></small></div>
         <label class="gpright" for="gearFile"><span class="qico">📁</span><b>Select files</b><small>Pick one or more screenshots</small></label>
+        <button type="button" class="shotq" data-shot="gear" title="How to take a screenshot" aria-label="How to take a screenshot">?</button>
       </div>
       <div class="gtool2">
         <button class="btn small" id="btnManualGear" hidden>✏️ Manual input equipment</button>
@@ -3388,7 +3421,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
   <div id="tpList"></div>
 </div></div>
 <div class="modal" id="friendModal" role="dialog" aria-modal="true" aria-labelledby="frTitle"><div class="panel">
-  <div class="mhead"><h3 id="frTitle">👥 Your friends</h3><button class="btn small" data-close="friendModal" style="margin-left:auto" aria-label="Close">✕</button></div>
+  <div class="mhead"><h3 id="frTitle">👥 Your friends</h3><button type="button" class="shotq" data-shot="buddy" title="How to take a screenshot" aria-label="How to take a screenshot">?</button><button class="btn small" data-close="friendModal" style="margin-left:auto" aria-label="Close">✕</button></div>
   <div id="frScan"></div><div id="frMsg" role="status"></div><div id="frAll"></div>
 </div></div>
 <div id="saveToast" class="savetoast" role="status"></div>
@@ -3546,7 +3579,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
 </div>
 <div class="modal" id="impModal">
   <div class="panel wide">
-    <div class="mhead"><h3 id="impTitle">📷 Import your character stats</h3><button class="btn small" data-close="impModal" style="margin-left:auto">✕</button></div>
+    <div class="mhead"><h3 id="impTitle">📷 Import your character stats</h3><button type="button" class="shotq" data-shot="imp" title="How to take a screenshot" aria-label="How to take a screenshot">?</button><button class="btn small" data-close="impModal" style="margin-left:auto">✕</button></div>
     <div class="impsteps" id="impSteps"></div>
     <div class="impsum" id="impSumStat"></div>
     <p class="note" id="impIntro" style="margin:0 0 12px">Screenshot your in-game <b>CHARACTER STAT</b> window with the DETAIL panel open, then drop it here, choose a file, or paste with Ctrl+V. It's read in your browser. Your character then gets a public page with its stats.<span class="hubnote"> Logged in with Discord? Then its gear score also goes to 86Hub.</span></p>
@@ -3570,6 +3603,10 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
     <div id="impDone"></div>
   </div>
 </div>
+<div class="modal" id="shotModal" role="dialog" aria-modal="true" aria-labelledby="shotTitle"><div class="panel">
+  <div class="mhead"><h3 id="shotTitle">✂ How to take a screenshot</h3><button class="btn small" data-close="shotModal" style="margin-left:auto" aria-label="Close">✕</button></div>
+  <div id="shotBody"></div>
+</div></div>
 
 <script async src="scan.js?v=__BUILDVER__"></script><!-- the picture readers (StatOCR, TipOCR, GLYPH): only scanning needs them -->
 <script>
@@ -3999,7 +4036,7 @@ let LV_SEL = false;   // where Ctrl+V goes: "tile" = that box, "char" = the char
 function lvScanBox(){
   const share = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !matchMedia("(max-width:900px)").matches;
   const file = l => `<label title="A screenshot of your stat window"><span class="qico">${share ? "📁" : "🖼"}</span>${l}<input type="file" accept="image/*" hidden data-lvfile="1"></label>`;
-  return `<small class="lvup">Update your EXP</small>` + (share ? `<div class="gearbox split lvscan"><button type="button" data-lvshare="1" title="Reads your stat window from your screen"><span class="qico">🖥</span>Share screen</button><button type="button" class="${LV_SEL === "tile" ? "sel" : ""}" data-lvsel="1" title="Click here, then paste a screenshot of your stat window"><span class="qico">📋</span>${LV_SEL === "tile" ? "Paste it now" : `<span><kbd>Ctrl</kbd>+<kbd>V</kbd></span>`}</button>${file("Open file")}</div>`
+  return `<small class="lvup">Update your EXP<button type="button" class="shotq" data-shot="stat" title="How to take a screenshot" aria-label="How to take a screenshot">?</button></small>` + (share ? `<div class="gearbox split lvscan"><button type="button" data-lvshare="1" title="Reads your stat window from your screen"><span class="qico">🖥</span>Share screen</button><button type="button" class="${LV_SEL === "tile" ? "sel" : ""}" data-lvsel="1" title="Click here, then paste a screenshot of your stat window"><span class="qico">📋</span>${LV_SEL === "tile" ? "Paste it now" : `<span><kbd>Ctrl</kbd>+<kbd>V</kbd></span>`}</button>${file("Open file")}</div>`
     : `<div class="gearbox split lvscan one">${file("Add a screenshot")}</div>`);
 }
 const lvSel = on => { if (LV_SEL !== on){ LV_SEL = on; $("charbar").classList.toggle("pasting", on === "char"); renderSummary(); } };
@@ -5157,7 +5194,7 @@ document.addEventListener("click", ev => {
   if (sr && S.statWin){ ev.preventDefault(); if (sr.dataset.statwin === "level") S.level = S.statWin.level; else S.baseAcc = S.statWin.acc; renderAll(); return; }
   const mc = ev.target.closest("[data-mclose],[data-mnav]");
   if (mc){ if (mc.dataset.mclose) setDrawer(false); else mobStep(+mc.dataset.mnav); return; }
-  if (ev.target.closest(".lvscan")) return;   // the buttons on the Time to level up tile: not a click on its monster
+  if (ev.target.closest(".lvscan,.shotq")) return;   // the buttons on the Time to level up tile: not a click on its monster
   const t = ev.target.closest("[data-step],[data-class],[data-buff],[data-dbuff],[data-pin],[data-jump],[data-quick],[data-tab],[data-close],#tbody tr[data-id],th[data-sort]");
   if (!t) return;
   if (t.dataset.close){ $(t.dataset.close).classList.remove("open"); return; }
@@ -5482,7 +5519,7 @@ document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e =
     if (e.target.closest && e.target.closest(".gcresume,.gcam,.mpcrop,.gcadd,.dbgstyle,#toast,.ftip,.modal:not(#" + m.id + ")")) return null; return m; };
   document.addEventListener("pointerdown", e => { downOut = !!outside(e); }, true);
   document.addEventListener("click", e => { const m = outside(e); if (m && downOut){ m.classList.remove("open"); downOut = false; } }, true); }
-document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (document.querySelector(".modal.open")) document.querySelectorAll(".modal.open").forEach(m => { if (!m.matches(XONLY)) m.classList.remove("open"); }); else winShow(WINS.slice(0, -1)); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape"){ if ($("shotModal").classList.contains("open")) $("shotModal").classList.remove("open"); else if (document.querySelector(".modal.open")) document.querySelectorAll(".modal.open").forEach(m => { if (!m.matches(XONLY)) m.classList.remove("open"); }); else winShow(WINS.slice(0, -1)); } });
 /* "Save current character" / "Save new character" appears in Your character whenever something changed */
 let SAVE_DISMISS = null;
 document.addEventListener("click", ev => { if (!ev.target.closest("[data-savedismiss]")) return; SAVE_DISMISS = $("saveToast").dataset.sig || null; $("saveToast").classList.remove("on"); });
