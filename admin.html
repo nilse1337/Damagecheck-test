@@ -80,6 +80,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:rgba(88,101,242,.10)}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
 .av{width:28px;height:28px;border-radius:50%;vertical-align:middle;margin-right:10px;box-shadow:0 0 0 2px var(--line)}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:9px;background:var(--line);margin-left:6px;white-space:nowrap;vertical-align:middle}
+.tri{color:#f87171;font-size:14px;margin-left:6px;cursor:help}.wrong{border-left:3px solid #f87171;padding:6px 10px;margin:0 0 10px;background:#2a1220}.fixf{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:8px 0}.fixf label{display:grid;gap:3px;font-size:12px}.fixf input[type=text],.fixf select{width:100%;min-width:0;height:36px;padding:6px 10px;font:inherit;box-sizing:border-box;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px}.fix{margin-bottom:14px}.wrong,.fix{white-space:normal;box-sizing:border-box;max-width:calc(100vw - 56px)}.fix summary{cursor:pointer}
 .tag.red{background:#4c1219;color:#fecaca}.tag.ok{background:#14532d;color:#bbf7d0}.tag.warn{background:#5a2a07;color:#fde68a}.tag.gold{background:#4a3a0a;color:var(--gold)}
 .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;min-width:130px}
@@ -236,8 +237,8 @@ function table(){
     .sort((a, b) => { const x = a[sort.k], y = b[sort.k]; return (x == null) - (y == null) || (typeof x === "string" ? String(x).localeCompare(y) : (x || 0) - (y || 0)) * sort.d; });
   $("#cnt").innerHTML = `<b>${list.length === USERS.length ? "" : list.length + " of "}${USERS.length} accounts</b>`;
   $("#tbl").innerHTML = !USERS.length ? `<p class="muted">No accounts yet.</p>` : `<table><tr>${COLS.map(([k, l]) => `<th data-sort="${k}">${l}${sort.k === k ? (sort.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>
-    ${list.map(u => `<tr class="click" data-user="${esc(u.id)}"><td><b>${esc(u.lead)}</b>${roleTag(u.role)}${u.banned != null ? '<span class="tag red">banned</span>' : ""}${u.id === ME.id ? '<span class="tag">you</span>' : ""}${u.cname ? "" : `<div class="muted small">no character${u.lv ? " name" : ""}</div>`}</td>
-      <td class="num">${esc(u.lv || "")}</td><td>${esc(u.job || "")}</td><td>${esc(u.style || "")}</td><td><div class="disc"><img class="av" src="${esc(avOk(u.avatar))}" alt=""><div>${esc(u.name)}<div class="muted small">${esc(u.id)}</div></div></div></td>
+    ${list.map(u => `<tr class="click" data-user="${esc(u.id)}"><td><b>${esc(u.lead)}</b>${warnTri(u.fault && (u.typed ? "Typed in, never scanned. " : "") + u.fault)}${roleTag(u.role)}${u.banned != null ? '<span class="tag red">banned</span>' : ""}${u.id === ME.id ? '<span class="tag">you</span>' : ""}${u.cname ? "" : `<div class="muted small">no character${u.lv ? " name" : ""}</div>`}</td>
+      <td class="num"${u.typed ? ' title="Never scanned: from ClassicRank or typed in"' : ""}>${esc(u.lv || "")}${u.typed ? '<span class="muted">*</span>' : ""}</td><td>${esc(u.job || "")}</td><td>${esc(u.style || "")}</td><td><div class="disc"><img class="av" src="${esc(avOk(u.avatar))}" alt=""><div>${esc(u.name)}<div class="muted small">${esc(u.id)}</div></div></div></td>
       <td title="${esc(when(u.recent))}">${u.scan >= u.created ? "Scan" : "Joined"}<div class="muted small">${ago(u.recent)}</div></td><td class="num">${u.snaps || ""}</td><td class="num">${kb(u.size)}</td>
       <td title="${esc(when(u.updated))}">${u.updated ? ago(u.updated) : '<span class="muted">never</span>'}</td><td title="${esc(when(u.lastLogin))}">${ago(u.lastLogin)}</td>
       <td class="num">${u.sessions || ""}</td><td class="num">${u.reports || ""}</td><td>${esc(when(u.created).slice(0, 11))}</td></tr>`).join("")}</table>`;
@@ -416,7 +417,7 @@ let REPO = "nilse1337/damagecheck-debug";
 const VLAB = [["level", "Lv"], ["expPct", "EXP %"], ["str", "STR"], ["dex", "DEX"], ["int", "INT"], ["luk", "LUK"], ["attackMin", "Att min"], ["attackMax", "Att max"], ["magic", "Magic"], ["accuracy", "Acc"], ["critRate", "Crit %"], ["critDamage", "Crit dmg %"]];
 function scanVals(r){ let v = {}; try { v = JSON.parse(r.vals || "{}") || {}; } catch (e) {}
   const lab = Object.fromEntries(VLAB), keys = [...VLAB.map(x => x[0]).filter(k => k in v), ...Object.keys(v).filter(k => !(k in lab) && k !== "job")];
-  return (v.job ? `<b>${esc(v.job)}</b> · ` : "") + keys.filter(k => String(v[k]).trim() !== "").map(k => `<span class="muted">${esc(lab[k] || k)}</span> ${esc(v[k])}`).join(" · "); }
+  return (r.fault ? warnTri(r.fault) + " " : "") + (r.fixed ? '<span class="tag ok">corrected</span> ' : "") + (v.job ? `<b>${esc(v.job)}</b> · ` : "") + keys.filter(k => String(v[k]).trim() !== "").map(k => `<span class="muted">${esc(lab[k] || k)}</span> ${esc(v[k])}`).join(" · "); }
 function scanCard(reports, curName, snaps){
   const rows = reports.filter(r => r.kind === "stats"); if (!rows.length) return "";
   const by = {}; rows.forEach(r => (by[r.char || ""] = by[r.char || ""] || []).push(r));
@@ -545,6 +546,8 @@ async function scanThumbs(){
 }
 
 /* ---- ranking: every scanned character with its last stat window scan. Three priorities: equal on the first → the second decides, then the third ---- */
+// a red triangle: these values can't be right, so they count nowhere (rankings, character pages, 86Hub)
+const warnTri = f => f ? `<span class="tri" role="img" aria-label="Something is wrong: ${esc(f)}" title="${esc(f)}">▲</span>` : "";
 const RCOLS = [["char", "Character"], ["job", "Job"], ["score", "Gear score"], ["level", "Level"], ["expPct", "EXP %"], ["attackMax", "Attack"], ["magic", "Magic"], ["accuracy", "Accuracy"], ["str", "STR"], ["dex", "DEX"], ["int", "INT"], ["luk", "LUK"], ["critRate", "Crit %"], ["critDamage", "Crit dmg %"], ["scans", "Scans"], ["t", "Last scan"]];
 const SCORES = {}, rText = k => k === "char" || k === "job", rNew = k => ({k, d: rText(k) ? 1 : -1});
 let RANK = [], RDET = {}, ROPEN = new Set(), PRIO = [rNew("score"), rNew("level"), rNew("expPct")];
@@ -552,14 +555,14 @@ try { const p = JSON.parse(localStorage.getItem("dc_rank_prio")); if (p.length =
 async function showRanking(){
   const j = await api("/admin/ranking"); if (view !== "ranking") return; cur = null; RDET = {}; ROPEN = new Set();
   RANK = j.chars.map(r => { let v = {}; try { v = JSON.parse(r.vals) || {}; } catch (e) {}
-    const o = {...r, v, job: v.job || null, score: SCORES[r.id] ?? null}; RCOLS.slice(3, 14).forEach(([k]) => o[k] = v[k] == null || v[k] === "" || !isFinite(v[k]) ? null : +v[k]); return o; });
+    const o = {...r, v, job: v.job || null, score: SCORES[r.id] ?? null}; if (r.fault) o.score = null; RCOLS.slice(3, 14).forEach(([k]) => o[k] = v[k] == null || v[k] === "" || !isFinite(v[k]) ? null : +v[k]); return o; });
   main.innerHTML = `<div class="row prio">${PRIO.map((x, i) => `<label><span class="muted small">Priority ${i + 1}</span><select data-p="${i}">${i ? '<option value="">–</option>' : ""}${RCOLS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select><button class="btn" data-pd="${i}"></button></label>`).join("")}</div>
-    <p class="count"><b>${RANK.length} characters</b> · values of the last scan · equal on priority 1: priority 2 decides, then 3 · click a row for everything about it <span id="rstate"></span></p><div id="rfill"></div><div class="tb rank" id="rank"></div>`;
+    <p class="count"><b>${RANK.length} characters</b> · values of the last scan · ${(n => n ? `<span class="tri" style="margin:0">▲</span> ${n} with something wrong, at the bottom and without a place` : "nothing wrong with any of them")(RANK.filter(r => r.fault).length)} · equal on priority 1: priority 2 decides, then 3 · click a row for everything about it <span id="rstate"></span></p><div id="rfill"></div><div class="tb rank" id="rank"></div>`;
   main.querySelectorAll("[data-p]").forEach(s => s.onchange = () => setPrio(+s.dataset.p, s.value ? rNew(s.value) : {k: "", d: -1}));
   main.querySelectorAll("[data-pd]").forEach(b => b.onclick = () => setPrio(+b.dataset.pd, {...PRIO[b.dataset.pd], d: -PRIO[b.dataset.pd].d}));
   drawRank();
   drawFill(); PAGES.then(drawFill);
-  const todo = RANK.filter(r => !(r.id in SCORES)); if (!todo.length) return;
+  const todo = RANK.filter(r => !r.fault && !(r.id in SCORES)); if (!todo.length) return;
   $("#rstate").textContent = "· working out gear scores…";
   try { (await siteScores(todo.map(r => r.v))).forEach((n, i) => SCORES[todo[i].id] = todo[i].score = n); if (view === "ranking" && $("#rank")){ $("#rstate").textContent = ""; drawRank(); } }
   catch (e) { if ($("#rstate")) $("#rstate").textContent = "· gear scores couldn't be worked out"; }
@@ -612,12 +615,12 @@ function setPrio(i, x){   // a criterion counts once: the place that had it gets
 }
 function drawRank(){
   const by = [...PRIO.filter(p => p.k), rNew("level"), rNew("expPct"), rNew("t")];
-  RANK.sort((a, b) => { for (const {k, d} of by){ const x = a[k], y = b[k], c = (x == null) - (y == null) || (x == null ? 0 : (rText(k) ? x.localeCompare(y, "en", {sensitivity: "base"}) : x - y) * d); if (c) return c; } return 0; });
+  RANK.sort((a, b) => { if (!a.fault !== !b.fault) return a.fault ? 1 : -1; for (const {k, d} of by){ const x = a[k], y = b[k], c = (x == null) - (y == null) || (x == null ? 0 : (rText(k) ? x.localeCompare(y, "en", {sensitivity: "base"}) : x - y) * d); if (c) return c; } return 0; });
   main.querySelectorAll("[data-p]").forEach((s, i) => s.value = PRIO[i].k);
   main.querySelectorAll("[data-pd]").forEach((b, i) => { const {k, d} = PRIO[i]; b.hidden = !k; b.textContent = rText(k) ? (d > 0 ? "A → Z" : "Z → A") : d < 0 ? "▼ High first" : "▲ Low first"; if (k === "t") b.textContent = d < 0 ? "▼ Newest first" : "▲ Oldest first"; });
   const cell = (r, k) => k === "t" ? `<td title="${esc(when(r.t))}">${ago(r.t)}</td>` : k === "job" ? `<td>${esc(r.job || "–")}</td>` : `<td class="num">${r[k] == null ? '<span class="muted">–</span>' : k === "score" ? `<b>${r[k].toLocaleString("en-US")}</b>` : r[k]}</td>`;
   $("#rank").innerHTML = !RANK.length ? `<p class="muted">No scans yet.</p>` : `<table><tr><th>#</th>${RCOLS.map(([k, l]) => { const i = PRIO.findIndex(p => p.k === k); return `<th${rText(k) || k === "t" ? "" : ' class="num"'}><button data-rk="${k}" title="Make this priority 1">${l}${i < 0 ? "" : (PRIO[i].d > 0 ? " ▲" : " ▼") + `<sup>${i + 1}</sup>`}</button></th>`; }).join("")}</tr>
-    ${RANK.map((r, i) => `<tr class="click" data-char="${esc(r.char)}"><td class="num">${i + 1}</td><td><button class="fold" aria-expanded="false"><span class="pic">${rankPic(r)}</span>${esc(r.char)}</button></td>${RCOLS.slice(1).map(([k]) => cell(r, k)).join("")}</tr>`).join("")}</table>`;
+    ${RANK.map((r, i) => `<tr class="click" data-char="${esc(r.char)}"><td class="num">${r.fault ? "–" : i + 1}</td><td><button class="fold" aria-expanded="false"><span class="pic">${rankPic(r)}</span>${esc(r.char)}</button>${warnTri(r.fault)}</td>${RCOLS.slice(1).map(([k]) => cell(r, k)).join("")}</tr>`).join("")}</table>`;
   $("#rank").querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { const k = b.dataset.rk; setPrio(0, PRIO[0].k === k ? {k, d: -PRIO[0].d} : rNew(k)); });
   $("#rank").querySelectorAll("[data-char]").forEach(tr => { tr.onclick = () => foldRank(tr); if (ROPEN.has(tr.dataset.char)) foldRank(tr); });
 }
@@ -626,7 +629,7 @@ async function foldRank(tr){
   b.setAttribute("aria-expanded", open); if (!open){ ROPEN.delete(name); tr.nextElementSibling.remove(); return; }
   ROPEN.add(name); tr.insertAdjacentHTML("afterend", `<tr class="more"><td colspan="${RCOLS.length + 1}"><p class="muted">Loading…</p></td></tr>`);
   const box = tr.nextElementSibling.firstElementChild;
-  try { box.innerHTML = await (RDET[name] = RDET[name] || rankInfo(name)); if (box.isConnected){ drawPic(tr, box); loadPics(); } }
+  try { box.innerHTML = await (RDET[name] = RDET[name] || rankInfo(name)); if (box.isConnected){ drawPic(tr, box); bindFix(name, box); loadPics(); } }
   catch (e) { delete RDET[name]; box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 /* the character's picture comes straight from ClassicRank, nothing is stored: works without an account too. No world = ClassicRank didn't know the name */
@@ -641,6 +644,21 @@ function drawPic(tr, box, msg = ""){
       RPIC[r.char] = URL.createObjectURL(await q.blob()); tr.querySelector(".pic").innerHTML = rankPic(r); res = "✓ Newest picture of ClassicRank"; break; } catch (x) { res = "Couldn't reach ClassicRank."; }
     drawPic(tr, box, res); };
 }
+/* correct the last scan by hand: the scan itself stays, your values count from then on, until the next scan */
+function fixForm(r){ let v = {}, read = {}; try { v = JSON.parse(r.vals) || {}; read = JSON.parse(r.read || "{}") || {}; } catch (e) {}
+  return `${r.fault ? `<div class="wrong"><b>${warnTri(r.fault)} Doesn't count</b><div class="small">${esc(r.fault)}.</div></div>` : ""}<details class="fix"${r.fault ? " open" : ""}><summary>✎ Correct these values${r.fixed ? ' <span class="tag ok">corrected</span>' : ""}</summary>
+    <form class="fixf" data-fix="${esc(r.id)}"><label>Job<select name="job">${["", ...FJOBS].map(k => `<option${k === (v.job || "") ? " selected" : ""}>${esc(k)}</option>`).join("")}</select></label>${VLAB.map(([k, l]) => `<label>${esc(l)}<input name="${k}" type="text" inputmode="decimal" value="${esc(v[k] ?? "")}"${r.fixed && String(read[k] ?? "") !== String(v[k] ?? "") ? ` title="Was ${esc(read[k] ?? "empty")}"` : ""}></label>`).join("")}</form>
+    <div class="row"><button class="btn acc" data-fixsave>Save</button>${r.fixed ? `<button class="btn" data-fixundo>Back to the scan</button>` : ""}<span class="muted small" role="status">Your values count as right, also on the character page.</span></div></details>`; }
+const FJOBS = ["beginner", "warrior", "fighter", "page", "spearman", "crusader", "whiteknight", "dragonknight", "magician", "fpwizard", "ilwizard", "cleric", "fpmage", "ilmage", "priest", "bowman", "hunter", "crossbowman", "ranger", "sniper", "thief", "assassin", "bandit", "hermit", "chiefbandit"];
+function bindFix(name, box){
+  const f = box.querySelector("[data-fix]"), st = box.querySelector(".fix [role=status]"); if (!f) return;
+  const send = async vals => { box.querySelectorAll(".fix button").forEach(b => b.disabled = true); st.textContent = "Saving…";
+    try { await api("/admin/action", "POST", {action: "fixscan", report: f.dataset.fix, vals}); delete SCORES[f.dataset.fix]; await showRanking(); PAGES = pageScores(); PAGES.catch(() => {}); toast(vals ? "✓ Corrected" : "✓ Back to the scan"); }   // the page gets its new gear score too
+    catch (e) { box.querySelectorAll(".fix button").forEach(b => b.disabled = false); st.textContent = "Not saved: " + e.message; } };
+  f.onsubmit = e => { e.preventDefault(); box.querySelector("[data-fixsave]").click(); };
+  box.querySelector("[data-fixsave]").onclick = () => send(Object.fromEntries(new FormData(f)));
+  const u = box.querySelector("[data-fixundo]"); if (u) u.onclick = () => send(null);
+}
 async function rankInfo(name){
   const j = await api("/admin/ranking?char=" + encodeURIComponent(name)), r = j.scans[0], who = j.scans.find(x => x.user), a = j.account, o = RANK.find(x => x.char === name);
   // HP, MP, fame, defence and so on are only in the scan's text file
@@ -649,7 +667,7 @@ async function rankInfo(name){
   const items = x => Object.entries(x || {}).filter(([, g]) => g && g.name), seen = items(j.gear && j.gear.items), gear = seen.length ? seen : items(a && a.gear), eq = j.equip;
   return `<div class="grid">
     <div><div class="rpic"></div>${r.haspic ? `<img class="sp" data-pic="${esc(r.id)}" alt="Stat window">` : `<p class="muted">No picture</p>`}<button class="btn" data-photos="${esc(r.id)}" style="margin-top:8px">📷 Photos</button></div>
-    <div><h3>Last scan</h3><div class="kv"><span>When</span><span>${esc(when(r.t))}</span>${kv.map(([l, v]) => `<span>${esc(l)}</span><span>${esc(v)}</span>`).join("")}</div></div>
+    <div><h3>Last scan</h3>${fixForm(r)}<div class="kv"><span>When</span><span>${esc(when(r.t))}</span>${kv.map(([l, v]) => `<span>${esc(l)}</span><span>${esc(v)}</span>`).join("")}</div></div>
     <div><h3>Account</h3>${a ? `<a href="#user=${esc(a.id)}">${esc(a.name)}</a> <span class="muted small">has this character saved</span>` : who ? `<a href="#user=${esc(who.user)}">${esc(who.name || who.user)}</a> <span class="tag warn" title="The Discord id the browser sent with the scan, not checked by the server">unverified</span>` : `<span class="muted">Scanned without logging in</span>`}
       <h3 style="margin-top:14px">Equipment</h3>${gear.length ? `<p class="muted small" style="margin:0 0 6px">${seen.length ? "Scanned " + esc(when(j.gear.t)) : "From the account"}</p>` + gearTable(gear) : `<p class="muted" style="margin:0">No equipment scanned yet.</p>`}
       ${eq ? `${eq.haspic ? `<img class="sp" data-pic="${esc(eq.id)}" alt="Scanned items" style="margin-top:10px">` : ""}<button class="btn" data-photos="${esc(eq.id)}" style="margin-top:8px">📷 Items (${esc(when(eq.t))})</button>` : ""}</div>

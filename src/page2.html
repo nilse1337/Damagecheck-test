@@ -4436,8 +4436,8 @@ function renderSummary(){
   const lvlUp = () => { const pc = S.expOf === S.level ? S.expPct : null; if (!(pc >= 1) || !(S.exp > 0) || S.level >= 200) return null;   // from the EXP on your scan: number and % give what the whole level takes
     const need = S.exp * (100 - pc) / pc, m = xRank({k:"train", g:"exphr"}).L[0], mp = m && mobMap(m), xr = mp && mapExpRate(mp); return {pc, need, m, mp, xr, min:xr && xr.exp ? need / xr.exp * 60 : null}; };
   const dur = m => m < 1 ? "under 1 min" : m < 60 ? `${Math.round(m)} min` : m < 6000 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60) % 60).padStart(2, "0")} min` : `${fmt(m / 60)} h`;
-  const progress = () => { if (!hasChar()) return null; const k = curKey(), now = {lv:S.level, max:S.char.atkMax, acc:S.baseAcc}, L = HIST.snaps.filter(x => skey(x) === k && x.st).sort((a, b) => b.t - a.t);
-    const old = L.find(x => x.lv !== now.lv || x.st.atkMax !== now.max || x.st.acc !== now.acc); return old ? {old, rows:[["Level", old.lv, now.lv], ["Highest attack", old.st.atkMax, now.max], ["ACC", old.st.acc, now.acc]].filter(r => r[1] != null && r[2] != null)} : null; };
+  const progress = () => { if (!hasChar()) return null; const k = curKey(), now = {lv:scanLv(), max:S.char.atkMax, acc:S.baseAcc}, L = HIST.snaps.filter(x => skey(x) === k && x.st).sort((a, b) => b.t - a.t);
+    const old = L.find(x => x.lv !== now.lv || x.st.atkMax !== now.max || x.st.acc !== now.acc); return old ? {old, rows:[["Level", lvOf(old) || now.lv, now.lv], ["Highest attack", old.st.atkMax, now.max], ["ACC", old.st.acc, now.acc]].filter(r => r[1] != null && r[2] != null)} : null; };
   const bosses = () => all.filter(e => e.isBoss && e.hit > 0.005 && !e.isPQ && !isSpecialMob(e)).sort((a, b) => b.level - a.level || b.hit - a.hit);
   const vis = L => L.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name)));
   /* Damage per hit: before the monster's defense, or on the monster you selected (its defense, level and element counted) */
@@ -5737,7 +5737,7 @@ function waNote(o){ try { if (DBG_RELAY) fetch(DBG_RELAY + "note", {method:"POST
 function scanDebugData(D){
   const form = {};
   document.querySelectorAll("#impGrid [data-imp]").forEach(el => form[el.dataset.imp] = el.value);
-  const nm = $("impName"), jb = $("impCls");
+  const nm = $("impName"), jb = $("impCls"); form.scanLevel = String(lvScanned(parseInt(form.level, 10)) || "");
   const data = {when:new Date().toISOString(), source:D.source, session:D.session || scanSession(), discord:typeof dbgUser === "function" ? dbgUser() : undefined, ua:navigator.userAgent, screen:[screen.width, screen.height, devicePixelRatio],
     form:Object.assign({name:nm ? nm.value : "", job:jb ? jb.value : ""}, form), sure:D.sure, nameReads:D.nameReads, votes:D.votes, pixelReader:D.pixelReader, bar:D.bar, video:D.video, capSize:D.capSize, soft:D.soft, crop:D.crop,
     photos:D.photos.map((p, i) => ({file:`scan-photo-${i + 1}.jpg`, size:[p.pic.width, p.pic.height], values:p.values, name:p.name, job:p.job, txt:p.txt, careful:p.careful || undefined,
@@ -5960,6 +5960,10 @@ function levelFromStats(v){
   const lv = Math.round((b.reduce((s,x) => s + x, 0) - 25) / 5) + 1;
   return lv >= 1 && lv <= 200 ? lv : null;
 }
+/* the level that counts for others (character page, rankings, partners; Niels, 25 Dec): what the last stat window scan read, never a level you typed. lv = the level in the import form.
+   Changed by you while the scan's base stats don't fit what it read either: then it was a misread, and the base stats of the scan give the level. null = not read */
+function lvScanned(lv){ const read = IMPW.scanLv > 0 ? IMPW.scanLv : null, d = IMPW.scanLv ? levelFromStats(impLast) : null; return read && (lv === read || !d || Math.abs(d - read) <= 2) ? read : d; }
+const scanLv = () => S.statWin ? S.statWin.scan || S.statWin.level : S.level;   // your own level on tiles that compare you with others: a level you try out doesn't count
 /* accuracy from the class formula + accuracy on your gear */
 function accFromStatWindow(cls, lv, c){
   const prim = cls === "magician" ? c.int : c.dex;
@@ -6023,7 +6027,7 @@ function syncStatsToGear(){
   if (before.atkMax !== c.atkMax) ch.push(`Attack ${before.atkMin}~${before.atkMax} → ${c.atkMin}~${c.atkMax}`);
   if (ch.length){ save(); try { if (!$("impModal").classList.contains("open")) toast(`${first ? "Stats checked against your items" : "Your gear changed"}: ${ch.join(" · ")}`); } catch(e){} }   // not over the import window
 }
-function applyStat(res){ const v = res.values, job = detectJob(res.job, v).job; const ok = v.level > 0 && medalScoreOk(v, job, v); medalLevel(v, job, v.level || -1); applyStatValues(v, job); if (ok) medalScore(); }
+function applyStat(res){ const v = res.values, job = detectJob(res.job, v).job; const ok = v.level > 0 && medalScoreOk(v, job, v); medalLevel(v, job, v.level || -1); applyStatValues(v, job); S.statWin.scan = v.level || levelFromStats(v); if (ok) medalScore(); }
 /* a scan of a different character must not keep the previous character's equipment */
 function impNewCharGear(){
   const nm = $("impName"), newName = nm ? nm.value.trim() : "", oldName = (S.charName || "").trim();
@@ -6185,9 +6189,9 @@ function applyImpFields(){
   document.querySelectorAll("[data-imp]").forEach(el => { const n = parseInt(el.value, 10); if (Number.isFinite(n)) v[el.dataset.imp] = n; });
   ["str","dex","int","luk"].forEach(k => { if (v[k] !== impLast[k]) delete v[k+"Base"]; });
   if (impLast.exp !== undefined && v.expPct === impLast.expPct) v.exp = impLast.exp;   // the raw EXP number goes along when the % wasn't changed
-  medalLevel(v, $("impCls").value, IMPW.scanLv); const scoreOk = IMPW.scanLv > 0 && v.level === IMPW.scanLv && medalScoreOk(v, $("impCls").value, impLast);
+  const lvs = lvScanned(v.level); medalLevel(v, $("impCls").value, IMPW.scanLv); const scoreOk = IMPW.scanLv > 0 && v.level === IMPW.scanLv && medalScoreOk(v, $("impCls").value, impLast);
   impBuffTake(v, $("impCls").value);
-  applyStatValues(v, $("impCls").value); if (scoreOk) medalScore();
+  applyStatValues(v, $("impCls").value); S.statWin.scan = lvs; if (scoreOk) medalScore();
   const nm = $("impName"); if (nm){ const n = nm.value.trim(); if (n !== (S.charName || "")){ S.charName = n; S.charLook = null; } }
   if (IMPW.man){ S.statRef.fillTo = Date.now() + 30 * 60e3; if (IMPW.cr && IMPW.cr.name === S.charName) S.fame = IMPW.cr.fame; }
 }

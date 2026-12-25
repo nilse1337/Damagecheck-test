@@ -16,7 +16,7 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
   await call("/me");   // makes the later columns
   const v = (job, level, o) => ({job, level: String(level), expPct: "10", accuracy: "90", str: "4", dex: "25", int: "4", luk: "4", attackMin: "40", attackMax: "90", magic: "5", critRate: "5", critDamage: "120", ...o});
   const rows = [["s1", "Alpha", v("bandit", 40, {luk: "150", dex: "60"}), 50], ["s2", "ALPHA", v("bandit", 45, {luk: "180", dex: "70", attackMin: "300", attackMax: "700"}), 10, "22222"], ["s3", "Beta", v("cleric", 45, {int: "200", magic: "180", attackMax: ""}), 20],
-    ["s4", "Gamma", v("cleric", 60, {int: "300", magic: "260", expPct: ""}), 90], ["s5", "Delta<b>", v("", 60, {expPct: "3"}), 5], ["x_debug1", "Omega", v("page", 99, {}), 1]];
+    ["s4", "Gamma", v("cleric", 60, {int: "300", magic: "260", accuracy: "120", expPct: ""}), 90], ["s5", "Delta<b>", v("", 60, {expPct: "3"}), 5], ["x_debug1", "Omega", v("page", 99, {}), 1]];
   for (const [id, char, vals, min, user] of rows) await db.prepare("INSERT INTO reports (id, user, name, kind, t, char, vals, auto, pic) VALUES (?, ?, 'n', 'stats', ?, ?, ?, 1, ?)").bind(id, user || null, now - min * 60e3, char, JSON.stringify(vals), PIC).run();
   await db.prepare("INSERT INTO reports (id, kind, t, char) VALUES ('i1', 'item', ?, 'Item')").bind(now).run();
 
@@ -79,8 +79,8 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
     await p.selectOption('[data-p="1"]', "job"); assert.deepEqual([await p.inputValue('[data-p="0"]'), await p.inputValue('[data-p="1"]')], ["level", "job"]);
     await p.selectOption('[data-p="1"]', ""); await p.selectOption('[data-p="1"]', "level"); assert.deepEqual([await p.inputValue('[data-p="0"]'), await p.inputValue('[data-p="1"]')], ["level", ""]);
     // a column heading: priority 1, again: the other way round. Equal level: EXP %, unknown last
-    await p.click('[data-rk="magic"]'); await p.click('[data-rk="level"]'); assert.deepEqual(await names(), ["Delta<b>", "Gamma", "ALPHA", "Beta"]);
-    await p.click('[data-rk="level"]'); assert.equal((await names())[3].slice(0, 5), "Gamma".slice(0, 5));
+    await p.click('[data-rk="magic"]'); await p.click('[data-rk="level"]'); assert.deepEqual(await names(), ["Gamma", "ALPHA", "Beta", "Delta<b>"]);   // Delta: something is wrong with it, so always at the bottom
+    await p.click('[data-rk="level"]'); assert.deepEqual((await names()).slice(2), ["Gamma", "Delta<b>"]);
     await p.reload(); await p.waitForSelector("#rank table"); assert.equal(await p.inputValue('[data-p="0"]'), "level");   // remembered
     await p.waitForFunction(() => document.querySelector("#rstate").textContent === "", null, {timeout: 25000}); await p.click('[data-rk="score"]');
     await p.click('tr[data-char="ALPHA"] .fold'); await p.waitForSelector(".more .grid"); await p.waitForTimeout(400);
@@ -92,6 +92,13 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
     await p.click('[data-rk="magic"]'); await p.waitForSelector(".more .grid"); assert.equal(await p.locator(".more").count(), 1);   // stays open in another order
     if (OUT) await p.screenshot({path: `${OUT}/${n}.png`});
     await p.click('tr[data-char="ALPHA"]'); assert.equal(await p.locator(".more").count(), 0);
+    // something wrong: a red triangle with the reason, no place in the ranking, and the values can be corrected here
+    if (n === "pc"){ assert.equal(await p.locator('tr[data-char="Delta<b>"] td').first().innerText(), "–"); assert(await p.locator('tr[data-char="Delta<b>"] .tri').getAttribute("title"));
+      await p.click('tr[data-char="Delta<b>"] .fold'); await p.waitForSelector(".fixf"); assert(/Doesn't count/.test(await p.locator(".more").innerText())); if (OUT){ await p.locator(".more").scrollIntoViewIfNeeded(); await p.screenshot({path: `${OUT}/${n}-driehoekje.png`}); }
+      await p.selectOption('.fixf [name="job"]', "cleric"); for (const [k, v] of [["int", "300"], ["accuracy", "120"], ["magic", "250"]]) await p.fill(`.fixf [name="${k}"]`, v); await p.click("[data-fixsave]");
+      await p.waitForFunction(() => !document.querySelector("#rank .tri") && document.querySelector("#rstate").textContent === "", null, {timeout: 25000}); assert.equal((await names()).length, 4);
+      await p.click('tr[data-char="Delta<b>"] .fold'); await p.waitForSelector(".fix summary"); await p.click(".fix summary"); await p.click("[data-fixundo]"); await p.waitForSelector("#rank .tri"); await p.waitForFunction(() => document.querySelector("#rstate").textContent === "", null, {timeout: 25000});
+    } else if (OUT){ await p.click('tr[data-char="Delta<b>"] .fold'); await p.waitForSelector(".fixf"); await p.locator(".fixf").scrollIntoViewIfNeeded(); await p.screenshot({path: `${OUT}/${n}-driehoekje.png`}); await p.click('tr[data-char="Delta<b>"] .fold'); }
     // pages without a gear score get one by themselves
     for (let i = 0; i < 40 && !(await db.prepare("SELECT score FROM chars WHERE name = 'beta'").first()).score; i++) await p.waitForTimeout(500);
     assert((await db.prepare("SELECT score FROM chars WHERE name = 'beta'").first()).score > 1000); assert(/2 character pages/.test(await p.locator("#rfill").innerText()));

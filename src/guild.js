@@ -159,7 +159,7 @@ function guildTile(t, at, plain){
   if (d.st !== "ok"){ const inn = d.st === "link";   // what is left to do before this tile works
     return out("Set up this tile", inn ? "We can't find your Discord account in a guild on 86Hub. New there? It can take 20 minutes." : "Log in to see your own guild here.", `<ol class="gsteps"><li class="${inn ? "done" : ""}">Log in here with Discord</li><li>Register on ${hub} with the same Discord account</li><li>Add your character there and join your guild; keep your name visible on their leaderboards</li></ol>
       <div class="gopts dctl gctl">${inn ? `<a class="btn primary small" href="https://86hub.app/" target="_blank" rel="noopener">Open 86Hub</a><button type="button" class="btn small" data-guildagain>Check again</button>` : `<button type="button" class="btn primary small" data-dcgo>Log in with Discord</button>`}</div>`); }
-  const myLv = S.level;
+  const myLv = scanLv();
   const R = guildRank(g.mem, g.me, myLv);
   if (t.k === "mates") return out(esc(g.name), `Closest to your level ${myLv} · Source: ${hub}`, R.near.length ? `<div class="xrows">${R.near.map(m => row(`${esc(m[0])} <small>${esc(m[2])}</small>`, `Lv ${m[1]}`)).join("")}</div>` : "");
   const cell = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
