@@ -83,8 +83,8 @@ BORDERS = {
   "sea": dict(tile="sandySeaFloor", k=.8, out=(16, 16, 17),
     top=[("acc5/aquaRoad/acc/40", -72, .6), ("acc5/aquaRoad/acc/47", 72, .6), ("acc5/aquarium/market/13", 0, .34), ("acc5/aquaRoad2/acc/14", 48, .42), ("acc5/aquaRoad2/acc/12", -48, .4), ("acc5/aquaRoad/acc/24", -26, .34), ("acc5/aquaRoad/acc/28", 100, .35), ("acc5/aquaRoad/acc/25", -102, .3)],
     up=[("acc5/aquaRoad/acc/44", -4, .45)], low=[("acc5/aquaRoad2/acc/11", -30, .52), ("acc5/aquaRoad2/acc/20", -20, .4)]),
-  "sakura": dict(tile="mushCatle", k=1, out=(10, 14, 12), deep=2, behind=14, fence=("globalJP/flowerViewing/artificiality/13", 60),
-    top=[("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -82, .255), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 82, .255, 1), ("new/Back/TD_sakuraCastle/back/15", 0, .33), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -116, .235), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", 116, .235, 1)],
+  "sakura": dict(tile="mushCatle", k=1, out=(10, 14, 12), deep=2, behind=14, wide=360, fence=("globalJP/flowerViewing/artificiality/13", 60),
+    top=[("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -44, 0.29), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 44, 0.29, 1), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -128, 0.2), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 128, 0.2, 1), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -84, 0.255), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 84, 0.255, 1), ("new/Back/TD_sakuraCastle/back/15", 0, .33), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -156, 0.17), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", 156, 0.17, 1), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -112, 0.235), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", 112, 0.235, 1)],
     up=[], low=[("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -6, .1)]),
   "clock": dict(tile=["yellowToyCastle", "greenToyCastle", "yellowToyCastle"], k=.8, out=(14, 16, 12),
     top=[("acc4/toyCastle/pet/11", -56, .75), ("acc4/toyCastle/pet/15", 56, .75), ("acc4/toyCastle/nature/14", -80, .75), ("acc4/toyCastle/nature/10", 80, .75, 1), ("acc4/toyCastle/pet/0", -98, .55), ("acc4/toyCastle/pet/2", 100, .7), ("tower/TimeControlroom/object/0", 0, .22)],
@@ -222,9 +222,9 @@ def build(name, b):
     t, s, d = b["out"]; im = (columns if "columns" in b else ground)(b)
     save(im, name)
     deep = b.get("deep", 8); up = t - deep
-    top = Image.new("RGBA", (300, 134))
-    for x in b["top"]: thing(top, x, 150, 134)
-    x0, y0, x1, _ = top.getbbox(); half = max(150 - x0, x1 - 150); top = top.crop((150 - half, y0, 150 + half, 134)); save(top, name + "-top"); at = [*top.size, b.get("lift", up)]
+    mid = b.get("wide", 300) // 2; top = Image.new("RGBA", (2 * mid, 134))
+    for x in b["top"]: thing(top, x, mid, 134)
+    x0, y0, x1, _ = top.getbbox(); half = max(mid - x0, x1 - mid); top = top.crop((mid - half, y0, mid + half, 134)); save(top, name + "-top"); at = [*top.size, b.get("lift", up)]
     if "base" in b:
         low = Image.new("RGBA", (300, 134))
         for x in b["base"]: thing(low, x, 150, 134)
