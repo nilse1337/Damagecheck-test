@@ -14,6 +14,7 @@ for (const w of [1000, 1300, 1351, 1905, 2560]) for (const L of [W("mob"), W("mo
 // the real file: every item has a name and a monster
 const real = dropIndex(JSON.parse(rd("../drops.json")).m);
 assert(real.size > 500); for (const x of real.values()) assert(x.name && x.by.length, x.id);
+assert(Math.max(...real.keys()) < 1e6);   // equips without a drop use their 7-digit picture id in the same list
 console.log("ok", real.size);
 { // every map with NPCs has a name, a size and the pictures
   const {MAP_NPCS, NPC_MAPS, MAP_LINKS, MOB_SPAWNS} = new Function("document", rd("spawns.js") + ";return {MAP_NPCS, NPC_MAPS, MAP_LINKS, MOB_SPAWNS}")({addEventListener(){}}), at = p => fs.existsSync(__dirname + "/../../maps/" + p);

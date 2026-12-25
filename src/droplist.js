@@ -22,7 +22,11 @@ function dropItems(){
   loadDrops(); if (!DROPS.d || DIX.d === DROPS.d) return DIX.by;
   const key = n => n.toLowerCase().replace(/’/g, "'"), it = new Map(ITEMS.map(i => [key(i.name), i])), sc = new Map(SCROLLS.map(s => [key(`${SC_T[s.target] || s.target} ${SC_S[s.stat] || s.stat} Scroll: ${s.grade}`), s]));
   DIX.d = DROPS.d; DIX.by = dropIndex(DROPS.d.m);
-  for (const x of DIX.by.values()){ x.it = it.get(key(x.name)); x.sc = sc.get(key(x.name)); }
+  const ico = new Map(ITEMS.map(i => [itemIconId(i.name), i]));
+  for (const x of DIX.by.values()){ x.it = it.get(key(x.name)) || ico.get(x.ico); x.sc = sc.get(key(x.name)); }
+  // the equips no monster is known to drop (shop, crafting, quest): under their picture id, 7 digits, which no drop has
+  const has = new Set([...DIX.by.values()].map(x => x.it));
+  for (const [id, i] of ico) if (id && !has.has(i)) DIX.by.set(+id, {id:+id, ico:id, name:i.name, cat:dropCat([0, id, i.name, "E"]), by:[], it:i});
   return DIX.by;
 }
 const dropMobs = x => x.by.map(([id, up, down]) => ({e:BYID.get("m" + id), up, down})).filter(q => q.e && (S.showSpecial || !isSpecialMob(q.e)));
@@ -64,21 +68,21 @@ const listEmpty = t => { $("tbody").innerHTML = `<tr><td class="empty" style="gr
 const SCR_ST = [["hp", / HP /], ["mp", / MP /], ["wdef", / DEF |Weapon Def/], ["mdef", /Magic Def/], ["avoid", /Evasion/], ["speed", /Speed/], ["jump", /Jump/], ["critDamage", /Crit\. Damage/]];
 const dropGives = (x, k) => x.it ? x.it.st[k] > 0 : x.sc ? x.sc.st[k] > 0 : x.cat === 2 && SCR_ST.some(([s, re]) => s === k && re.test(x.name));
 const dropFits = ({x, mobs, lv, p}, f) => (!f.lo || lv >= f.lo) && (!f.hi || lv && lv <= f.hi) && (!f.hit || mobs.some(q => q.e.raw >= 1)) && (!f.job || x.it && jobFits(x.it, f.job === "me" ? S.char.cls : f.job))
-  && (!f.boss || (f.boss === "yes" ? mobs.every(q => q.e.isBoss) : mobs.some(q => !q.e.isBoss))) && (!f.sub || x.it && "e" + x.it.sub === f.sub) && (!f.st || dropGives(x, f.st)) && (!f.rate || x.cat === 2 && x.name.endsWith(": " + f.rate)) && (!f.price || p && p[0] >= f.price);
+  && (!f.boss || (f.boss === "yes" ? mobs.length && mobs.every(q => q.e.isBoss) : mobs.some(q => !q.e.isBoss))) && (!f.sub || x.it && "e" + x.it.sub === f.sub) && (!f.st || dropGives(x, f.st)) && (!f.rate || x.cat === 2 && x.name.endsWith(": " + f.rate)) && (!f.price || p && p[0] >= f.price);
 $("fSub").insertAdjacentHTML("beforeend", SUBTYPES.map((n, i) => `<option value="e${i}">${n}</option>`).join(""));
 $("fSt").insertAdjacentHTML("beforeend", STAT_LBL.map(([k, l]) => `<option value="${k}">${l}</option>`).join(""));
 function renderDropList(){
-  const all = [...dropItems().values()].map(x => ({x, mobs:dropMobs(x), lv:x.it ? x.it.lv : 0, p:priceOf(x.name)})).filter(r => r.mobs.length), q = DLS.q.trim().toLowerCase();
+  const every = [...dropItems().values()].map(x => ({x, mobs:dropMobs(x), lv:x.it ? x.it.lv : 0, p:priceOf(x.name)})), q = DLS.q.trim().toLowerCase(), all = every.filter(r => r.mobs.length || (q || DLS.f.sub) && !r.x.by.length);   // an equip that nothing drops only shows up when you search or pick its type
   const slim = matchMedia("(max-width:759px)").matches, cols = [["name", "Drop"], ["lv", slim ? "Lv" : "Item level"], ["mobs", slim ? "Mobs" : "Dropped by"], ["price", "Price"]];
   listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), cols, slim ? "minmax(110px,1fr) 44px 60px 64px" : "minmax(200px,1.2fr) 108px minmax(180px,1fr) 120px");
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, price:r => r.p ? r.p[0] : 0}[DLS.sort], nm = (a, b) => a.x.name.localeCompare(b.x.name);
   const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || r.x.name.toLowerCase().includes(q)) && dropFits(r, DLS.f)).sort((a, b) => DLS.sort === "lv" && !a.lv !== !b.lv ? !a.lv - !b.lv : val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
-  $("countNote").innerHTML = DROPS.d ? `${rows.length} of ${all.length} drops${linkNote()}` : "";
+  $("countNote").innerHTML = DROPS.d ? `${rows.length} of ${all.length} ${q || DLS.f.sub ? "items" : "drops"}${linkNote()}` : "";
   if (!rows.length) return listEmpty(DROPS.d ? "No drops match this search and these filters." : DROPS.st === "none" ? "The drops could not be loaded. Try again later." : "Loading drops…");
   const rowHtml = ({x, mobs, lv, p}) => `<tr data-item="${x.id}" tabindex="0">
       <td class="mcell c-name"><div class="mc">${itemPic(x)}<div class="mtxt"><div class="mline"><span class="mname">${esc(x.name)}</span></div><small class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</small></div></div></td>
       <td class="num c-lv">${lv ? `<span class="lvpill ${lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${lv}</span>` : '<span class="dim">—</span>'}</td>
-      <td class="c-mobs">${slim ? mobs.length : `${esc(mobs[0].e.name)}${mobs.length > 1 ? ` <span class="dim">+${mobs.length - 1} more</span>` : ""}`}</td>
+      <td class="c-mobs">${slim ? mobs.length : !mobs.length ? '<span class="dim">No known monster</span>' : `${esc(mobs[0].e.name)}${mobs.length > 1 ? ` <span class="dim">+${mobs.length - 1} more</span>` : ""}`}</td>
       <td class="num c-price">${p ? `<span class="mz">~${fmtMz(p[0])}</span>` : '<span class="dim">—</span>'}</td></tr>`;
   listDraw(rows, rowHtml, LIST_FIRST, "drops");
 }
@@ -149,7 +153,7 @@ function itemHtml(id){
   const maps = [...M].sort((a, b) => b[1].n - a[1].n), more = maps.length - 6;
   return winHead(itemPic(x), x.name, `<span class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</span> ${priceChip(priceOf(x.name))}`)
     + (B.length ? statBlock(B, K) : `<div class="note" style="margin:0 0 12px">${x.cat < 2 ? "Its stats are not known here yet." : "This item has no stats."}</div>`)
-    + `<h3 class="ptitle">👾 Dropped by <small>${mobs.length} monster${mobs.length === 1 ? "" : "s"}, best confirmed first</small></h3><div class="dlmobs">${mobs.map(({e, up, down}) => { const k = dropKills(e.id.slice(1), x.name); return mobRow(e, `${k ? `<span title="About one in ${fmt(k)} kills, from Maple Classic Tracker">1 in ${fmt(k)} kills</span> · ` : ""}<span title="Votes on MeowDB: ${up} up, ${down} down">👍 ${Math.round(up)}</span>`); }).join("")}</div>`
+    + (!x.by.length ? `<div class="note" style="margin:0 0 12px">No monster is known to drop this. It can come from a shop, crafting or a quest, or its drop hasn't been found yet.</div>` : `<h3 class="ptitle">👾 Dropped by <small>${mobs.length} monster${mobs.length === 1 ? "" : "s"}, best confirmed first</small></h3><div class="dlmobs">${mobs.map(({e, up, down}) => { const k = dropKills(e.id.slice(1), x.name); return mobRow(e, `${k ? `<span title="About one in ${fmt(k)} kills, from Maple Classic Tracker">1 in ${fmt(k)} kills</span> · ` : ""}<span title="Votes on MeowDB: ${up} up, ${down} down">👍 ${Math.round(up)}</span>`); }).join("")}</div>`)
     + (maps.length ? `<h3 class="ptitle">📍 Where they are <small>${maps.length} map${maps.length === 1 ? "" : "s"}</small></h3><div class="imaps ${MAPS_OPEN ? "all" : ""}">${maps.map(([map, q], i) => `<a class="imap${i > 5 ? " imx" : ""}" href="${mapHref(map)}"><span class="imnm">${mapMark(map)}${esc(MAP_NAMES[map][0])}<small>${esc(q.who.join(", "))}</small></span><span class="imapn">👾 <b>${q.n}</b></span></a>`).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? "Show fewer" : `+${more} more map${more > 1 ? "s" : ""}`}</button>` : ""}</div>` : "");
 }
 
