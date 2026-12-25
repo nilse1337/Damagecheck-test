@@ -17,4 +17,8 @@ r=await go({...V,level:4},{level:45}); assert.deepEqual([r.scan.level,r.form.sca
 r=await go({...V,level:4},{level:60}); assert.equal(r.scan.level,45);
 r=await go({...V,level:undefined,luk:undefined,lukBase:undefined},{level:60,luk:200}); assert.deepEqual([r.scan.level,r.scan.score,r.form.scanLevel],[null,null,""]);
 await go(V,{}); await p.evaluate(()=>__ev("S.level=99;renderAll();histSnapshot('x',true);save()")); const g=await p.evaluate(()=>__ev("({sc:scanLv(),snap:HIST.snaps.at(-1).lv+'/'+HIST.snaps.at(-1).scan,pts:lvPoints().map(x=>x.lv),chars:medalChars()})")); console.log(JSON.stringify(g)); assert.equal(g.sc,45); assert.equal(g.snap,"99/45"); assert(!g.pts.includes(99));
+// a scanned name starts with a capital, a typed one stays as it is; a look-alike first letter is still found
+const nm=man=>p.evaluate(man=>__ev(`(()=>{IMPW.man=${man};IMPW.cr=null;IMPW.manName="xEris";const cv=document.createElement("canvas");cv.width=cv.height=20;statShow({values:{level:45},name:"xEris"},cv,1,{job:"bandit",conf:1});IMPW.man=null;return $("impName").value})()`),man);
+assert.equal(await nm(null),"XEris"); assert.equal(await nm('"fill"'),"xEris");
+assert.equal(await p.evaluate(()=>__ev(`(async()=>{const old=crAvatar;crAvatar=async n=>n==="Iron"?"pic":null;S.charName="Lron";await crApply();crAvatar=old;return S.charName})()`)),"Iron");
 await b.close(); console.log("client ok");})().catch(e=>{console.error(e);process.exit(1)});

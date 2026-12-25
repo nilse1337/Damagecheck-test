@@ -8,6 +8,8 @@ function histSave(){ setTimeout(medalCheck, 0); try { localStorage.setItem(HIST_
   HIST.snaps = HIST.snaps.slice(-60); const used = new Set(HIST.snaps.map(s => s.pic)); for (const k in HIST.pics) if (!used.has(k)) delete HIST.pics[k];
   try { localStorage.setItem(HIST_KEY, JSON.stringify(HIST)); } catch(e2){} } }
 const picKey = d => { let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d.charCodeAt(i)) | 0; return "p" + (h >>> 0).toString(36) + d.length.toString(36); };
+/* a scanned name always starts with a capital (Niels, 25 Dec), also when the game shows a small letter; finding a character never looks at capitals (charKey) */
+const nameCap = n => n ? n[0].toUpperCase() + n.slice(1) : n;
 const charKey = n => (n || "").trim().toLowerCase() || "?";
 const hasChar = () => !!(S.charImported || S.charTemplate);   // a scanned character or a random template
 /* one slot per character: name + job line (a character keeps its name and its job line; 1st job joins the line it grew into) */
