@@ -18,7 +18,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  const until=async re=>{ for(let i=0;i<300;i++){ const s=await say(); if(re.test(String(s))) return s; await p.waitForTimeout(100); } assert.fail(re+' never came: '+await say()); };
  await p.evaluate(()=>{ const b=document.createElement('button'); b.dataset.update='gear'; document.body.append(b); b.click(); b.remove(); });
  await p.evaluate(()=>window.deny=1); await p.click('[data-liveupdgear]'); await p.waitForTimeout(800); assert.equal(await say(),null,'picker closed: no pop-up left');
- await p.evaluate(()=>window.deny=0); await p.click('[data-liveupdgear]'); await until(/^\|Hover an item/);
+ await p.evaluate(()=>window.deny=0); await p.click('[data-liveupdgear]'); await until(/^\|Hover an item/); await p.getByText("Can't see the scan pop-up").waitFor({timeout:5000});
  await p.evaluate(()=>junk()); console.log(await until(/^bad\|/));
  await p.evaluate(()=>{ window.reads=0; const m=documentPictureInPicture.window.document.getElementById('m'); new MutationObserver(()=>{ if(/Reading/.test(m.textContent)) reads++; }).observe(m,{childList:true}); map(); }); await p.waitForTimeout(1500); await p.evaluate(()=>junk()); await p.waitForFunction(()=>reads>0,null,{timeout:30000}); await until(/^bad\|/);   // hovering it again tries again
  const shot=async n=>{ if(OUT){ const q=c.pages().find(x=>x!==p); if(q) await q.screenshot({path:`${OUT}/${n}.png`}); await p.screenshot({path:`${OUT}/${n}-page.png`}); } };
