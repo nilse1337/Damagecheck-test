@@ -35,6 +35,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `medals.js` | medals: achievements with up to four ranks (`MEDALS`), the five places next to the character, the medals window with the invite link, the pop-ups; merged over devices and invites counted by `/medals` in `auth/worker.js`; test: `test/medals_test.js` |
 | `auth.js`, `auth/` | optional Log in with Discord + online saving of character and history (Worker, D1 schema, setup in `auth/README.md`) |
 | `../admin.html` | admin page (accounts, what is linked to them, scanner reports, flagged notes, blocking). Readable, not built; lives in the repo root. Only Discord ids in the Worker's `ADMIN_IDS` get data |
+| `../admin.html` → `page2.html` (top) | Debug view: "View site as new user" opens the site as a new visitor in a new tab. That tab uses `sessionStorage` in place of `localStorage` (`window.__newUser`), so nothing of your own is read or changed; logging in and visitor counting are off there. Test: `test/newuser_test.js` |
 | `items.json`, `extra_items.txt` | items (extra format: `name\|sub\|lv\|job\|slots\|spd\|code\|req`, separated by `;`) |
 | `build.py`, `minify.js` | build |
 | `../scripts/fetch_drops.py`, `../.github/workflows/drops.yml` | confirmed monster drops from MeowDB (`/msclassic/api/drops?monsterId=`, kept when voted up) into `drops.json`, once a day here and 4× a day on the live site by a GitHub Action, one request per 10 seconds (NiaDB's rules); the monster panel shows them |
