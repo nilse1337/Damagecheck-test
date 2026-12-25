@@ -3,6 +3,33 @@
 <head>
 <meta charset="utf-8">
 <script>
+/* Debug view, opened from the admin page: the site as a new visitor sees it. The page reads and writes this tab's own storage instead of the
+   browser's, so your own character, settings and login are neither shown nor changed. ?newuser=1 only works right after the button on
+   admin.html (dc_newuser), or again in a tab that is already a Debug view (Start over) */
+(function(){ try {
+  var K = "dc_newuser", real = localStorage, ss = sessionStorage;
+  if (/[?&]newuser=1/.test(location.search)){
+    var ok = ss.getItem(K) || Date.now() - real.getItem(K) < 60000; real.removeItem(K);
+    if (ok){ ss.clear(); ss.setItem(K, "1"); }
+    history.replaceState(null, "", location.pathname);
+  }
+  if (!ss.getItem(K)) return;
+  Object.defineProperty(window, "localStorage", {value: ss});
+  window.__newUser = true;
+  addEventListener("DOMContentLoaded", function(){
+    var d = document.createElement("div"); d.id = "newUserBar"; d.setAttribute("role", "status");
+    d.innerHTML = '<b>Debug view</b><span>New visitor</span><button type="button" data-nu="again">Start over</button><button type="button" data-nu="exit">Exit</button>';
+    document.documentElement.appendChild(d);   // outside <body>: an open window locks everything in there
+  });
+  addEventListener("click", function(e){
+    var b = e.target.closest && e.target.closest("[data-nu]");
+    if (b){ window.__resetting = true; if (b.dataset.nu === "exit"){ ss.clear(); location.reload(); } else location.href = location.pathname + "?newuser=1"; }
+  }, true);
+} catch(e){} })();
+</script>
+<style>#newUserBar{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:10px;border:2px dashed #0b1020;background:#f59e0b;color:#0b1020;font:600 13px/1.3 system-ui,sans-serif;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.45)}
+#newUserBar button{border:0;border-radius:6px;padding:5px 9px;background:#0b1020;color:#fff;font:inherit;cursor:pointer}#newUserBar button:focus-visible{outline:2px solid #fff}</style>
+<script>
 /* light version: browsers without hardware acceleration (no GPU) get a page without the heavy animated backgrounds and effects.
    ?lite=1 / ?lite=0 forces it on / off (remembered), ?lite=auto goes back to detecting */
 (function(){ try {
@@ -1840,7 +1867,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <script>
   var WIDE = window.matchMedia("(min-width: 901px)");
   /* visitor counts (GoatCounter: no cookies, no personal data); only on the real site, never in previews */
-  if (/(^|\.)damagecheck\.it$/.test(location.hostname)){
+  if (!window.__newUser && /(^|\.)damagecheck\.it$/.test(location.hostname)){
     window.goatcounter = {path: p => p + (location.hash && location.hash !== "#calc" ? location.hash : "")};
     const gc = document.createElement("script"); gc.async = true; gc.src = "https://gc.zgo.at/count.js"; gc.dataset.goatcounter = "https://damagecheck.goatcounter.com/count"; document.head.appendChild(gc);
     addEventListener("hashchange", () => { try { window.goatcounter.count && window.goatcounter.count({path: location.pathname + location.hash}); } catch(e){} });

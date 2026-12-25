@@ -169,7 +169,8 @@ async function api(path, method = "GET", body){
   return j;
 }
 async function logout(){ try { await api("/logout", "POST"); } catch (e) {} tok = null; try { localStorage.removeItem(KEY); } catch (e) {} start(); }
-$("#me").addEventListener("click", e => { if (e.target.closest("[data-out]")) logout(); });
+$("#me").addEventListener("click", e => { if (e.target.closest("[data-out]")) logout();
+  if (e.target.closest("[data-newuser]")){ localStorage.setItem("dc_newuser", Date.now()); open("./?newuser=1", "_blank", "noopener"); } });   // the site only takes ?newuser=1 right after this
 
 let ME = null, USERS = [], BANS = [], REQN = 0, view = "users", sort = {k: "recent", d: -1}, q = "", cur = null;
 async function start(){
@@ -179,6 +180,7 @@ async function start(){
     const me = await api("/me"); ME = me.user;
     $("#me").innerHTML = `${avOk(ME.avatar) ? `<img src="${esc(ME.avatar)}" alt="">` : ""}<span>${esc(ME.name)}</span><button class="btn" data-out>Log out</button>`;
     if (!me.admin){ main.innerHTML = `<div class="center"><div><p class="err">This Discord account has no admin access.</p><p class="muted small">Your Discord id: ${esc(ME.id)}<br>Admin ids are set in the Worker setting ADMIN_IDS.</p></div></div>`; return; }
+    $("#me").insertAdjacentHTML("beforeend", `<button class="btn" data-newuser title="Opens the site in a new tab as a new visitor sees it. Your own character and settings stay as they are.">View site as new user</button>`);
     $("#nav").hidden = $("#find").hidden = false; route();
   } catch (e) { if (e.message !== "logged out") main.innerHTML = `<div class="center"><div><p class="err">Couldn't reach the login server: ${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div></div>`; }
 }
