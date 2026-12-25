@@ -53,6 +53,7 @@ export default {
         if (/^([1-9]|10)$/.test(st)) try { await env.DB.prepare("UPDATE users SET style = ?1 WHERE id = ?2 AND style IS NOT ?1").bind(st, user.id).run(); } catch (e) {} }
       if (url.pathname === "/medals" && req.method === "POST") return await medals(req, env, user, out);
       if (url.pathname === "/unclaim" && req.method === "POST") return await unclaim(req, env, user, out);
+      if (url.pathname === "/hide" && req.method === "POST") return await hideParts(req, env, user, out);
       if (url.pathname.startsWith("/admin/")){
         // only the Discord ids in ADMIN_IDS (a Worker setting): checked here on every call, the page itself proves nothing
         if (!await isAdmin(env, user.id)) return out({ok: false, error: "not allowed"}, 403);
@@ -321,7 +322,7 @@ const topicList = () => TOPICS.map(([k, name]) => ({k, name}));
 const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
 const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
 // an account is deleted: its medals, invites and claimed characters go, its suggestions stay without a name
-const forget = (env, id) => ["UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?"].map(q => env.DB.prepare(q).bind(id));
+const forget = (env, id) => ["UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?"].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
   const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(); if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
@@ -374,8 +375,12 @@ async function medals(req, env, user, out){
    POST /scan {world, name, level, job, score, st, gear, …}   after a stat window scan. Logged in = it is yours from then on, and only your scans change it
    GET /chars?world=&names=a,b,c   {chars: [{world, name, level, job, score, t, claimed}]}, only the ones that are there · &levels=1: each with levels: [[ms it was first scanned at that level, level], …]
    GET /chars?world=&q=ab          {chars: at most 20 whose name has "ab" in it, names that start with it first, then names that look like it (typing mistakes)}
-   GET /chars?world=&name=a        {char: the same + st, fame, …, levels, gear (only when claimed), mine, can (release it), open (everyone may see it)} or null · ?mine=1: all of yours
+   GET /chars?world=&name=a        {char: the same + st, fame, …, levels, gear (only when claimed), mine, can (release it), open (everyone may see it)} or null · ?mine=1: all of yours, and old = names you scanned before there were pages and may still claim (oldScans)
+   POST /scan with old: 1          the same for one of the names in old, from the site's own history
+   POST /hide {world, name, hide: [parts]}   what others don't get to see (CHAR_PARTS), only the claimer. The claimer still gets everything, with hide = the list
    POST /unclaim {world, name}     let go of a character: the claimer or an admin */
+const CHAR_PARTS = {score: ["score"], stats: ["st"], gear: ["gear"], exp: ["exp"], build: ["build", "skill", "skillLv"], fame: ["fame"], levels: ["levels"]};   // part of the page → fields. Kept in chars.hide as ",score,gear,"
+const charHides = (r, k) => (r.hide || "").includes("," + k + ",");
 const CHARS_PUBLIC = true;   // Niels, 25 Dec: every scan may be public, old ones too. False = visitors only get characters claimed by an owner (ADMIN_IDS) and their own; admins get everything
 const WORLDS = ["windia", "zenith"], CHAR_MAX = 200, CHAR_OWN = 30, SCANS_HOUR = 40;
 const owners = env => String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), charName = n => /^[A-Za-z0-9]{3,12}$/.test(n);
@@ -384,7 +389,7 @@ async function charCols(env, user, cols, where, ...binds){
   const all = CHARS_PUBLIC || !!user && await isAdmin(env, user.id), see = JSON.stringify([...owners(env), ...(user ? [user.id] : [])]);
   return (await env.DB.prepare(`SELECT ${cols} FROM chars WHERE (?1 OR user IN (SELECT value FROM json_each(?2))) AND ${where}`).bind(all ? 1 : 0, see, ...binds).all()).results;
 }
-const charRow = r => ({world: r.world, name: r.shown, level: r.level, job: r.job, score: r.score, t: r.t, claimed: !!r.user});
+const charRow = r => ({world: r.world, name: r.shown, level: r.level, job: r.job, score: charHides(r, "score") ? null : r.score, t: r.t, claimed: !!r.user});
 async function charRows(env, user, world, names){   // names null = every character of that world
   return (await charFind(env, user, "world = ?3 AND (?4 IS NULL OR name IN (SELECT value FROM json_each(?4)))", world, names && JSON.stringify(names.map(n => String(n).toLowerCase())))).map(charRow); }
 // typing mistakes between what is typed so far and the start of a name: a letter wrong, missing, extra or swapped with the next. l, 1 and I look alike, and so do O and 0
@@ -392,15 +397,26 @@ function typoDist(t, name){
   const f = s => s.replace(/[l1]/g, "i").replace(/0/g, "o"), a = f(t), b = f(name); let p2, p = Array.from({length: b.length + 1}, (_, j) => j);
   for (let i = 1; i <= a.length; i++){ const c = [i]; for (let j = 1; j <= b.length; j++){ c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1); } p2 = p; p = c; }
   return Math.min(...p); }
-async function charLevels(env, world, list){   // puts levels on the rows of charRows or full
+async function charLevels(env, world, list, own){   // puts levels on the rows of charRows or full; hidden levels only when it is your own
   const by = {}; list.forEach(c => { c.levels = by[c.name.toLowerCase()] = []; });
-  (await env.DB.prepare("SELECT name, level, t FROM charlevels WHERE world = ?1 AND name IN (SELECT value FROM json_each(?2)) ORDER BY t, level").bind(world, JSON.stringify(Object.keys(by))).all()).results.forEach(r => by[r.name].push([r.t, r.level]));
+  (await env.DB.prepare("SELECT name, level, t FROM charlevels WHERE world = ?1 AND name IN (SELECT value FROM json_each(?2)) AND (?3 OR name NOT IN (SELECT name FROM chars WHERE world = ?1 AND INSTR(hide, ',levels,'))) ORDER BY t, level").bind(world, JSON.stringify(Object.keys(by)), own ? 1 : 0).all()).results.forEach(r => by[r.name].push([r.t, r.level]));
   return list;
+}
+/* scanned while logged in, before there were pages: those characters are yours too, without a new scan (Niels, 25 Dec). The Discord id with a scan came from the browser, so it only
+   counts for a character that is also saved in your account (saved with your login). Two accounts: the one whose logged-in scan came first. Released or already claimed: not again */
+const SAVED = "SELECT LOWER(json_extract(u.data, '$.S.charName')) FROM users u WHERE u.id = USER UNION SELECT LOWER(json_extract(s.value, '$.name')) FROM users u, json_each(u.data, '$.H.snaps') s WHERE u.id = USER";
+async function oldScans(env, user){   // [{name: lower case, t: your last scan}]
+  const real = "r.kind = 'stats' AND r.char IS NOT NULL AND r.id NOT LIKE '%\\_debug%' ESCAPE '\\'";
+  return (await env.DB.prepare(`WITH mine AS (SELECT LOWER(r.char) AS name, MIN(r.t) AS first, MAX(r.t) AS t FROM reports r WHERE r.user = ?1 AND ${real} GROUP BY LOWER(r.char))
+    SELECT name, t FROM mine WHERE name IN (${SAVED.replaceAll("USER", "?1")}) AND name NOT IN (SELECT name FROM chars WHERE user IS NOT NULL) AND name NOT IN (SELECT name FROM charfree WHERE user = ?1)
+      AND NOT EXISTS (SELECT 1 FROM reports r WHERE LOWER(r.char) = mine.name AND r.user != ?1 AND r.t < mine.first AND ${real} AND mine.name IN (${SAVED.replaceAll("USER", "r.user")}))
+    ORDER BY t DESC LIMIT ${CHAR_OWN}`).bind(user.id).all()).results.filter(r => charName(r.name));
 }
 async function chars(url, env, user, out){
   const q = k => url.searchParams.get(k), world = q("world"), adm = !!user && await isAdmin(env, user.id);
-  const full = r => ({...JSON.parse(r.data), ...charRow(r), mine: !!user && r.user === user.id, can: !!r.user && (adm || !!user && r.user === user.id), open: CHARS_PUBLIC || owners(env).includes(r.user)});
-  if (q("mine")) return user ? out({ok: true, chars: (await charFind(env, user, "user = ?3 ORDER BY t DESC", user.id)).map(full)}) : out({ok: false, error: "not logged in"}, 401);
+  const full = r => { const mine = !!user && r.user === user.id, hide = Object.keys(CHAR_PARTS).filter(k => charHides(r, k)), c = {...JSON.parse(r.data), ...charRow(r), hide, mine, can: !!r.user && (adm || mine), open: CHARS_PUBLIC || owners(env).includes(r.user)};
+    if (mine) c.score = r.score; else hide.forEach(k => CHAR_PARTS[k].forEach(f => delete c[f])); return c; };
+  if (q("mine")) return user ? out({ok: true, chars: (await charFind(env, user, "user = ?3 ORDER BY t DESC", user.id)).map(full), old: (await oldScans(env, user)).map(r => r.name)}) : out({ok: false, error: "not logged in"}, 401);
   if (!WORLDS.includes(world)) return out({ok: false, error: "bad world"}, 400);
   if (q("names") !== null){ const L = await charRows(env, user, world, q("names").split(",").filter(charName).slice(0, CHAR_MAX)); return out({ok: true, chars: q("levels") ? await charLevels(env, world, L) : L}); }
   if (q("q") !== null){ if (!/^[A-Za-z0-9]{1,12}$/.test(q("q"))) return out({ok: false, error: "bad name"}, 400); const t = q("q").toLowerCase();
@@ -409,10 +425,10 @@ async function chars(url, env, user, out){
       if (near.length) L.push(...(await charFind(env, user, "world = ?3 AND name IN (SELECT value FROM json_each(?4))", world, JSON.stringify(near))).sort((a, b) => near.indexOf(a.name) - near.indexOf(b.name))); }
     return out({ok: true, chars: L.map(charRow)}); }
   if (!charName(q("name"))) return out({ok: false, error: "bad name"}, 400);
-  const r = (await charFind(env, user, "world = ?3 AND name = ?4", world, q("name").toLowerCase()))[0]; return out({ok: true, char: r ? (await charLevels(env, world, [full(r)]))[0] : null});
+  const r = (await charFind(env, user, "world = ?3 AND name = ?4", world, q("name").toLowerCase()))[0]; return out({ok: true, char: r ? (await charLevels(env, world, [full(r)], !!user && r.user === user.id))[0] : null});
 }
 async function saveScan(req, env, user, out){
-  const b = await readSmall(req), now = Date.now(), n = (v, max = 1e6) => v !== null && v !== "" && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : undefined;
+  const b = await readSmall(req), now = Date.now(); let t = now; const n = (v, max = 1e6) => v !== null && v !== "" && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : undefined;
   const nums = (o, max) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, v]) => /^[A-Za-z]{2,12}$/.test(k) && typeof v === "number" && Math.abs(v) <= max).slice(0, 20));
   if (!b || !WORLDS.includes(b.world) || !charName(b.name) || !/^[a-z]{4,14}$/.test(b.job) || !(n(b.level, 200) >= 1)) return out({ok: false, error: "bad character"}, 400);
   if ((await offKeys(env)).includes("scans")) return out({ok: true, saved: false});
@@ -420,20 +436,34 @@ async function saveScan(req, env, user, out){
   await env.DB.prepare("DELETE FROM suggrate WHERE t < ?").bind(now - 36e5).run();   // the same hour list as the suggestions, under its own hash
   const c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM suggrate WHERE ip = ?1) AS n, (SELECT COUNT(*) FROM chars WHERE user = ?2 AND NOT (world = ?3 AND name = ?4)) AS own").bind(ip, me, b.world, key).first();
   if (c.n >= SCANS_HOUR || c.own >= CHAR_OWN) return out({ok: false, error: "too many"}, 429);
+  if (b.old){   // an old scan of yours: its own time, and never over the values of a newer scan. The equipment comes from your private history, so others only see it once you show it
+    const o = user && (await oldScans(env, user)).find(r => r.name === key); if (!o) return out({ok: true, saved: false}); t = o.t;
+    const u = await env.DB.prepare("UPDATE chars SET user = ?1, claimed = ?2, hide = COALESCE(hide, ',gear,') WHERE world = ?3 AND name = ?4 AND user IS NULL AND t > ?5").bind(me, now, b.world, key, t).run();
+    if (u.meta.changes) return out({ok: true, saved: true, claimed: true});
+  }
   const gear = Object.fromEntries(Object.entries(b.gear && typeof b.gear === "object" ? b.gear : {}).filter(([k, g]) => /^[a-z]{3,8}$/.test(k) && g && typeof g === "object").slice(0, 12)
     .map(([k, g]) => [k, {name: plain(g.name, 60), sub: n(g.sub, 99), plus: n(g.plus, 20), slots: n(g.slots, 20), st: nums(g.st, 9999)}]));
   const data = JSON.stringify({st: nums(b.st, 1e6), gear: me ? gear : undefined, fame: Number.isFinite(b.fame) ? b.fame : undefined, exp: n(b.exp, 100), build: plain(b.build, 40) || undefined, skill: /^[a-z0-9-]{2,30}$/.test(b.skill) ? b.skill : undefined, skillLv: n(b.skillLv, 30)});
   const [, r] = await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
-    env.DB.prepare(`INSERT INTO chars (world, name, shown, level, job, score, t, user, claimed, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT(world, name) DO UPDATE SET
-      shown = ?3, level = ?4, job = ?5, score = ?6, t = ?7, user = COALESCE(chars.user, ?8), claimed = COALESCE(chars.claimed, ?9), data = ?10 WHERE chars.user IS NULL OR chars.user = ?8`)
-      .bind(b.world, key, b.name, Math.round(b.level), b.job, n(b.score) === undefined ? null : Math.round(b.score), now, me, me ? now : null, data)]);
-  if (r.meta.changes) await env.DB.prepare("INSERT OR IGNORE INTO charlevels (world, name, level, t) VALUES (?, ?, ?, ?)").bind(b.world, key, Math.round(b.level), now).run();
+    env.DB.prepare(`INSERT INTO chars (world, name, shown, level, job, score, t, user, claimed, data, hide) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) ON CONFLICT(world, name) DO UPDATE SET
+      shown = ?3, level = ?4, job = ?5, score = ?6, t = ?7, user = COALESCE(chars.user, ?8), claimed = COALESCE(chars.claimed, ?9), data = ?10, hide = COALESCE(chars.hide, ?11) WHERE chars.user IS NULL OR chars.user = ?8`)
+      .bind(b.world, key, b.name, Math.round(b.level), b.job, n(b.score) === undefined ? null : Math.round(b.score), t, me, me ? now : null, data, b.old ? ",gear," : null)]);
+  if (r.meta.changes) await env.DB.prepare("INSERT OR IGNORE INTO charlevels (world, name, level, t) VALUES (?, ?, ?, ?)").bind(b.world, key, Math.round(b.level), t).run();
+  if (r.meta.changes && b.old) await env.DB.prepare(`INSERT OR IGNORE INTO charlevels (world, name, level, t) SELECT ?1, ?2, CAST(json_extract(vals, '$.level') AS INTEGER) AS lv, MIN(t) FROM reports
+    WHERE kind = 'stats' AND user = ?3 AND LOWER(char) = ?2 AND id NOT LIKE '%\\_debug%' ESCAPE '\\' GROUP BY lv HAVING lv BETWEEN 1 AND ?4`).bind(b.world, key, me, Math.round(b.level)).run();
   return out({ok: true, saved: r.meta.changes > 0, claimed: r.meta.changes > 0 && !!me});   // saved false: someone else claimed it
 }
 async function unclaim(req, env, user, out){
-  const b = await readSmall(req) || {}, r = await env.DB.prepare("UPDATE chars SET user = NULL, claimed = NULL, data = json_remove(data, '$.gear') WHERE world = ?1 AND name = ?2 AND user IS NOT NULL AND (?3 OR user = ?4)")
-    .bind(String(b.world), String(b.name).toLowerCase(), await isAdmin(env, user.id) ? 1 : 0, user.id).run();
+  const b = await readSmall(req) || {};
+  const adm = await isAdmin(env, user.id) ? 1 : 0, bind = [String(b.world), String(b.name).toLowerCase(), adm, user.id];
+  const [, r] = await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO charfree (world, name, user) SELECT world, name, user FROM chars WHERE world = ?1 AND name = ?2 AND user IS NOT NULL AND (?3 OR user = ?4)").bind(...bind),
+    env.DB.prepare("UPDATE chars SET user = NULL, claimed = NULL, data = json_remove(data, '$.gear') WHERE world = ?1 AND name = ?2 AND user IS NOT NULL AND (?3 OR user = ?4)").bind(...bind)]);
   return r.meta.changes ? out({ok: true}) : out({ok: false, error: "not yours"}, 403);
+}
+async function hideParts(req, env, user, out){
+  const b = await readSmall(req) || {}, L = Object.keys(CHAR_PARTS).filter(k => Array.isArray(b.hide) && b.hide.includes(k));
+  const r = await env.DB.prepare("UPDATE chars SET hide = ? WHERE world = ? AND name = ? AND user = ?").bind("," + L.join(",") + ",", String(b.world), String(b.name).toLowerCase(), user.id).run();
+  return r.meta.changes ? out({ok: true, hide: L}) : out({ok: false, error: "not yours"}, 403);
 }
 
 async function ensure(env){
@@ -461,11 +491,13 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggrate (ip TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS chars (world TEXT, name TEXT, shown TEXT, level INTEGER, job TEXT, score INTEGER, t INTEGER, user TEXT, claimed INTEGER, data TEXT, PRIMARY KEY (world, name))"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS chars_user ON chars(user)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS charfree (world TEXT, name TEXT, user TEXT, PRIMARY KEY (world, name, user))"),   // released: an old scan doesn't claim it again
     env.DB.prepare("CREATE TABLE IF NOT EXISTS charlevels (world TEXT, name TEXT, level INTEGER, t INTEGER, PRIMARY KEY (world, name, level))"),   // the first scan at each level
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
   for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
+  try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
   ready = true;
 }
 
