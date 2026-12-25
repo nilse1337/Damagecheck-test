@@ -627,7 +627,7 @@ async function admin(req, url, env, me, out){
   if (p === "ranking" && req.method === "GET"){
     const real = " FROM reports WHERE kind = 'stats' AND char IS NOT NULL AND id NOT LIKE '%\\_debug%' ESCAPE '\\'", char = url.searchParams.get("char");   // not the photo series for training
     // SQLite: next to a single MAX() the other columns come from that same row
-    if (!char) return out({ok: true, chars: (await db.prepare("SELECT id, char, vals, MAX(t) AS t, COUNT(*) AS scans" + real + " GROUP BY LOWER(char)").all()).results});
+    if (!char) return out({ok: true, chars: (await db.prepare("SELECT id, char, vals, MAX(t) AS t, COUNT(*) AS scans, (SELECT c.world FROM chars c WHERE c.world IN ('windia', 'zenith') AND c.name = LOWER(reports.char) ORDER BY c.t DESC LIMIT 1) AS world" + real + " GROUP BY LOWER(char)").all()).results});
     const scans = (await db.prepare(REP.replace(/ FROM reports$/, "") + real + " AND LOWER(char) = LOWER(?) ORDER BY t DESC LIMIT 100").bind(char).all()).results, by = scans.find(r => r.user);
     const a = await db.prepare("SELECT id, name, json_extract(data, '$.S.gear') AS gear FROM users WHERE LOWER(json_extract(data, '$.S.charName')) = LOWER(?1) ORDER BY id = ?2 DESC, updated DESC LIMIT 1").bind(char, by ? by.user : "").first();
     // the equipment of the last scan with equipment, and the picture of its tooltips (sent through the relay, kind "equip")
