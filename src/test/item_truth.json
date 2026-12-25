@@ -392,6 +392,7 @@
    },
    "slots": 7,
    "note": "the text stops after Weapon Def: Magic Def is the list value, filled in (unsure)"
-  }
- ]
+  },
+{"from": "pc dark moon shoes", "read": "Dark Moon Shoes (+5)\nREQ LEV : 40\nREQ INT : 70\nREQ LUK : 30\nBEGINNER WARRIOR MAGICIAN BOWMAN THIEF\nType: Shoes\nINT: +1\nLUK: +3\nWeapon Def.: +11\nMagic Def.: +12\n2GEvagsion: +4\nSpeed: +5 (0 +5)\nRemaining Enhancements: 0", "name": "Dark Moon Shoes", "plus": 5, "slots": 0, "st": {"int": 1, "luk": 3, "wdef": 11, "mdef": 12, "avoid": 4, "speed": 5}}
+]
 }

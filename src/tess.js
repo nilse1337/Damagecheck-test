@@ -77,7 +77,7 @@ const nameSimil = (l, n) => { let s = simil(l, n); if (n.length >= 6 && l.length
 /* "+86 (73 +13)" read as "+8613+13)": a stat on an item is never that big (HP/MP aside), so keep the leading digits that fit */
 const tipCap = (k, v) => { if (k === "hp" || k === "mp" || !Number.isFinite(v) || Math.abs(v) < 400) return v; let s = String(Math.abs(v)); while (s.length > 1 && +s > 300) s = s.slice(0, -1); return Math.sign(v) * +s; };
 const TIP_LABELS = [["str","str"],["dex","dex"],["int","int"],["luk","luk"],["hp","hp"],["mp","mp"],["weaponattack","watk"],["magicattack","matk"],["weapondef","wdef"],["magicdef","mdef"],
-  ["accuracy","acc"],["avoidability","avoid"],["speed","speed"],["jump","jump"],["criticalrate","critRate"],["criticaldamage","critDamage"],["remainingenhancements","slots"],["numberofupgradesavailable","slots"],["type","type"],["attackspeed","atkSpeed"]];
+  ["accuracy","acc"],["avoidability","avoid"],["evasion","avoid"],["maxhp","hp"],["maxmp","mp"],["speed","speed"],["jump","jump"],["criticalrate","critRate"],["criticaldamage","critDamage"],["remainingenhancements","slots"],["numberofupgradesavailable","slots"],["type","type"],["attackspeed","atkSpeed"]];
 let ITEM_NORM = null;
 /* read an item tooltip: {name, plus, values:{type, str, …, slots}} */
 /* "Weapon Def.: +25 (24 +1)" or "+17 (18 -1)": the first number is the stat; the bracket is the item's own number and
@@ -345,7 +345,7 @@ function photoTipMask(src){
 }
 /* the stat lines of a tooltip in a photo: there's junk around every line ("oe } «Weapon Dat: #20"), so the label is
    looked for anywhere in the line (fuzzy), then the first number after it is the value */
-const PHOTO_LABELS = [["weapondef","wdef"],["magicdef","mdef"],["weaponattack","watk"],["magicattack","matk"],["accuracy","acc"],["avoidability","avoid"],
+const PHOTO_LABELS = [["weapondef","wdef"],["magicdef","mdef"],["weaponattack","watk"],["magicattack","matk"],["accuracy","acc"],["avoidability","avoid"],["evasion","avoid"],["maxhp","hp"],["maxmp","mp"],
   ["criticalrate","critRate"],["criticaldamage","critDamage"],["damage","critDamage"],["remainingenhancements","slots"],["enhancements","slots"],["numberofupgradesavailable","slots"],
   ["speed","speed"],["jump","jump"]];
 const PHOTO_SHORT = {STR:"str", DEX:"dex", INT:"int", LUK:"luk", HP:"hp", MP:"mp"};
