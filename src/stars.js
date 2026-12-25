@@ -22,7 +22,7 @@ function starCell(){
   if (!usesStars()) return "";
   const s = curStar();
   return `<div class="eqcell has starcell ${S.gearSel === 'stars' ? 'sel' : ''}" style="grid-column:5;grid-row:5" data-starpick="1" title="${ammoName()}: ${esc(s[0])} (W.ATK +${s[1]}) — click to choose">
-      <img class="eqico" src="https://cdn.meowdb.com/icons/${s[2]}.png" referrerpolicy="no-referrer" alt=""><span class="eqslots">+${s[1]}</span>${S[ammoKey()] ? '' : '<span class="staras">AMMO()</span>'}<span class="stardrop">▾</span></div>`;
+      <img class="eqico" src="icons/${s[2]}.png" referrerpolicy="no-referrer" alt=""><span class="eqslots">+${s[1]}</span>${S[ammoKey()] ? '' : '<span class="staras">AMMO()</span>'}<span class="stardrop">▾</span></div>`;
 }
 /* dropdown with pictures, attached to the page so the inventory window doesn't cut it off */
 function closeStarPop(){ const p = document.getElementById("starPop"); if (p) p.remove(); }
@@ -30,7 +30,7 @@ function openStarPop(cell){
   closeStarPop();
   const r = cell.getBoundingClientRect(), cur = curStar();
   const pop = document.createElement("div"); pop.id = "starPop"; pop.className = "starpop2";
-  pop.innerHTML = `<div class="starhint">Which ${ammoKind() === "stars" ? "throwing stars" : "arrows"} do you use?</div>` + AMMO().map(x => `<button data-star="${esc(x[0])}" class="${x[0] === cur[0] && S[ammoKey()] ? 'on' : ''}"><img src="https://cdn.meowdb.com/icons/${x[2]}.png" referrerpolicy="no-referrer" alt=""><span>${esc(x[0].replace(" Throwing Stars","").replace(/ for (Cross)?[Bb]ows/,"").trim() || x[0].replace(" Throwing Knives"," Knives"))}</span><b>+${x[1]}</b></button>`).join("")
+  pop.innerHTML = `<div class="starhint">Which ${ammoKind() === "stars" ? "throwing stars" : "arrows"} do you use?</div>` + AMMO().map(x => `<button data-star="${esc(x[0])}" class="${x[0] === cur[0] && S[ammoKey()] ? 'on' : ''}"><img src="icons/${x[2]}.png" referrerpolicy="no-referrer" alt=""><span>${esc(x[0].replace(" Throwing Stars","").replace(/ for (Cross)?[Bb]ows/,"").trim() || x[0].replace(" Throwing Knives"," Knives"))}</span><b>+${x[1]}</b></button>`).join("")
     + `<div class="starhint" style="margin-top:4px">or paste a screenshot of their tooltip (Ctrl+V)<button type="button" class="shotq" data-shot="gear" title="How to take a screenshot" aria-label="How to take a screenshot">?</button></div>`;
   document.body.appendChild(pop);
   const w = pop.offsetWidth, h = pop.offsetHeight;

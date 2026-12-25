@@ -1951,7 +1951,7 @@ function gearCam(resume){
       if (keep !== undefined || now - (f.t0 || now) > 8000){ delete found[slot]; const el = strip.querySelector(`.gcth[data-slot="${slot}"]`); if (el) gone(el); } }); };
   const gone = el => { el.classList.add("gone"); el.style.width = el.offsetWidth + "px"; requestAnimationFrame(() => { el.style.width = "0px"; }); setTimeout(() => el.remove(), 260); setTimeout(count, 0); };
   const slotName = k => (SLOTS.find(x => x[0] === k) || [k, k])[1];
-  const icon = g => { const id = g.name && itemIconId(g.name); return id ? `https://cdn.meowdb.com/icons/${id}.png` : ""; };
+  const icon = g => { const id = g.name && itemIconId(g.name); return id ? `icons/${id}.png` : ""; };
   const count = () => { const n = Object.keys(found).length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " item" : " items"); };
   // back after the phone slept: the items scanned before, with their pictures
   if (resume && resume.found) setTimeout(() => { Object.entries(resume.found).forEach(([slot, f]) => { found[slot] = f;
@@ -2539,7 +2539,7 @@ function renderImp(){
         <button class="btn ghost small impedit" data-impedit="${k}" title="Change the name or stats">✎ Edit</button>${typeof phoneScanOn === "function" && phoneScanOn() && LIVE.tipShot && LIVE.tipShot[k] ? `<button class="btn ghost small impedit" data-pcfb="${k}" title="Read wrong? Send this tooltip to the scanner (test site)">🐞</button>` : ""}
         ${IMPW.pcfbDone && IMPW.pcfbDone[k] ? `<div class="pcfb note">${esc(IMPW.pcfbDone[k])}</div>` : IMPW.pcfb === k ? `<div class="pcfb"><input class="txt" maxlength="200" placeholder="What's wrong? (optional)" data-pcfbnote><button type="button" class="btn small go" data-pcfbsend="${k}">Send</button><span class="note" data-pcfbmsg></span></div>` : ""}
         ${g.unsure && g.unsureKeys && g.unsureKeys.length ? `<div class="impunsure">🤔 I couldn't read ${esc(g.unsureKeys.map(q => (GSTATS.concat(EXSTATS).find(x => x[0] === q) || [q, q])[1]).join(', '))} on this ${esc(SLOTS.find(x => x[0] === k)[1].toLowerCase())}, so I filled in the item's standard value. Could you check it? Tap <b>✎ Edit</b> to fix it, or scan it again.</div>` : ''}
-        ${alts.length && (!g.name || g.alts.length > 1) && !(LIVE.mode === "choose" && IMPW.choose === k) ? `<div class="impalts"><span class="near">Not sure which item this is — pick it:</span> ${(g.name ? [g.name] : []).concat(alts).map(n => `<button class="altpick ${n === g.name ? 'on' : ''}" data-impname="${k}|${esc(n)}">${itemIconId(n) ? `<img src="https://cdn.meowdb.com/icons/${itemIconId(n)}.png" referrerpolicy="no-referrer" alt="" onerror="this.style.display='none'">` : ''}${esc(n)}</button>`).join('')}</div>` : ''}
+        ${alts.length && (!g.name || g.alts.length > 1) && !(LIVE.mode === "choose" && IMPW.choose === k) ? `<div class="impalts"><span class="near">Not sure which item this is — pick it:</span> ${(g.name ? [g.name] : []).concat(alts).map(n => `<button class="altpick ${n === g.name ? 'on' : ''}" data-impname="${k}|${esc(n)}">${itemIconId(n) ? `<img src="icons/${itemIconId(n)}.png" referrerpolicy="no-referrer" alt="" onerror="this.style.display='none'">` : ''}${esc(n)}</button>`).join('')}</div>` : ''}
         ${IMPW.edit === k ? `<div class="impform">${slotCard(k, SLOTS.find(x => x[0] === k)[1], SLOTS.find(x => x[0] === k)[2])}</div>` : ''}</div>`; };
     const items = got.map(k => k === "stars" ? `<div><b>${ammoName()}</b> · ${esc(curStar()[0])} <span class="s">W.ATK +${curStar()[1]}</span></div>`
       : itemRow(k)).join("");
@@ -2550,7 +2550,7 @@ function renderImp(){
     const choosePanel = ch ? (() => { const g = S.gear[ch], lbl = SLOTS.find(x => x[0] === ch)[1];
       return `<div class="impchoose"><b>Which ${esc(lbl.toLowerCase())} is this?</b><div class="note">The picture and stats fit more than one item. Pick the right one — scanning continues after that.</div>
         <div class="chopts">${g.alts.map(n => { const it = ITEMS.find(x => x.name === n) || {st:{}, lv:0, slots:0}, id = itemIconId(n);
-          return `<button class="chopt" data-impname="${ch}|${esc(n)}">${id ? `<img src="https://cdn.meowdb.com/icons/${id}.png" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">` : ''}<span><b>${esc(n)}</b><small>Lv ${it.lv} · ${esc(statLine(it.st))} · ${it.slots} slots</small></span></button>`; }).join("")}
+          return `<button class="chopt" data-impname="${ch}|${esc(n)}">${id ? `<img src="icons/${id}.png" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">` : ''}<span><b>${esc(n)}</b><small>Lv ${it.lv} · ${esc(statLine(it.st))} · ${it.slots} slots</small></span></button>`; }).join("")}
         <button class="chopt none" data-impname="${ch}|">None of these — keep it without a name</button></div></div>`; })() : '';
     const head = !got.length && !seen.length && shotFull ? ''   // nothing read yet: the scan block above already says what to do next
       : !got.length
@@ -2565,12 +2565,12 @@ function renderImp(){
         gs.forEach(g => { Object.entries(g.st || {}).forEach(([k, v]) => tot[k] = (tot[k] || 0) + v); Object.entries(g.ex || {}).forEach(([k, v]) => ex[k] = (ex[k] || 0) + v); });
         if (usesStars() && got.includes("stars")) tot.watk = (tot.watk || 0) + curStar()[1];
         const parts = GSTATS.filter(([k]) => tot[k]).map(([k, l]) => `<b>${l} ${tot[k] > 0 ? '+' : ''}${Math.round(tot[k]*10)/10}</b>`).concat(EXSTATS.filter(([k]) => ex[k]).map(([k, l]) => `${l} +${ex[k]}`));
-        return parts.length ? `<div class="imptotal"><span>Total from your equipment</span><div>${parts.join(' · ')}</div></div>` : ''; })() : ''}${usesStars() ? `<div class="impammo"><div class="note"><b>Your ${ammoName().toLowerCase()}</b> — hover them in game, or pick them here:</div><div class="ammorow">${AMMO().map(x => `<button data-star="${esc(x[0])}" class="${x[0] === curStar()[0] && S[ammoKey()] ? 'on' : ''}" title="${esc(x[0])} · W.ATK +${x[1]}"><img src="https://cdn.meowdb.com/icons/${x[2]}.png" referrerpolicy="no-referrer" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'"><b>+${x[1]}</b></button>`).join("")}</div></div>` : ''}
+        return parts.length ? `<div class="imptotal"><span>Total from your equipment</span><div>${parts.join(' · ')}</div></div>` : ''; })() : ''}${usesStars() ? `<div class="impammo"><div class="note"><b>Your ${ammoName().toLowerCase()}</b> — hover them in game, or pick them here:</div><div class="ammorow">${AMMO().map(x => `<button data-star="${esc(x[0])}" class="${x[0] === curStar()[0] && S[ammoKey()] ? 'on' : ''}" title="${esc(x[0])} · W.ATK +${x[1]}"><img src="icons/${x[2]}.png" referrerpolicy="no-referrer" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'"><b>+${x[1]}</b></button>`).join("")}</div></div>` : ''}
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">${IMPW.only === "gear" ? `<button class="btn" data-close="impModal">Cancel</button>${got.length ? '<button class="btn primary" data-impgo="done">Looks good ▸</button>' : ''}` : `<button class="btn" data-impgo="build" data-impskip="1">Skip equipment</button>${got.length ? '<button class="btn primary" data-impgo="build">Looks good — next: build ▸</button>' : ''}`}</div></div></div>`);
   } else set("impGear", "");
   // step 3: the build, from your base stats (stat window minus the gear you just scanned)
   const gk = buildGroup(), G = gk ? BUILDS[gk] : null, auto = gk ? detectBuild() : null, bcur = gk ? ((S.builds && S.builds[gk]) || auto) : null;
-  const bico = k => ((BUILD_SHOW[gk] || {})[k] || []).map(n => { const id = itemIconId(n); return id ? `<img src="https://cdn.meowdb.com/icons/${id}.png" referrerpolicy="no-referrer" alt="" title="${esc(n)}" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''; }).join("");
+  const bico = k => ((BUILD_SHOW[gk] || {})[k] || []).map(n => { const id = itemIconId(n); return id ? `<img src="icons/${id}.png" referrerpolicy="no-referrer" alt="" title="${esc(n)}" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''; }).join("");
   if (st === "build" && G){ const b = baseStats();
     set("impBuild", `<div class="impcheck"><span style="font-size:24px">🧭</span><div><b>Build detected — please check</b><div class="note">From your base stats (STR ${b.str} · DEX ${b.dex} · INT ${b.int} · LUK ${b.luk}, without gear). Pick another one if it's wrong.</div></div></div>
       <div class="bopts">${G.list.map(x => `<button class="bopt ${bcur === x.k ? 'on' : ''}" data-impbuild="${gk}:${x.k}"><span class="bt">${bcur === x.k ? '✓ ' : ''}${esc(x.l)}${x.k === auto ? ' <small>detected</small>' : ''}</span><span class="bico">${bico(x.k)}</span><span class="note">${esc(x.d)}</span></button>`).join("")}</div>
@@ -2706,7 +2706,7 @@ function loadGmsFeat(id){
   const pr = new Promise(res => { const im = new Image(); im.crossOrigin = "anonymous";
     const to = setTimeout(() => { im.src = ""; ICON_FEAT.delete(id); res(null); }, 1200);   // slow picture server: don't make the scan wait, try again next time
     im.onload = () => { clearTimeout(to); try { res(iconFeat(im, true)); } catch(e){ res(null); } }; im.onerror = () => { clearTimeout(to); res(null); };
-    im.src = `https://maplestory.io/api/GMS/83/item/${id}/icon`; });
+    im.src = `icons/${id}.png`; });
   return pr;
 }
 async function nameFromIcon(slot){

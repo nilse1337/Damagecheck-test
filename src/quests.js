@@ -18,7 +18,7 @@ const myQuests = () => { loadQuests(); return QUESTS.d ? nextQuests(QUESTS.d, S.
 function questTile(t, at, plain){
   const L = myQuests(), n = L.length, i = (GTIP[t.id] || 0) % (n || 1), out = (v, s, x) => plain(t, at, "❗", "#b7791f", "Next quests", v, s, x);
   if (!n) return out("—", QUESTS.st === "none" ? "The quest list didn't load." : QUESTS.d ? "No new quests above your level." : "Loading quests…");
-  const img = (src, c) => `<img class="${c}" src="${esc(src)}" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.remove()">`, chip = (h, x, tip) => `<span class="qrw"${tip ? ` data-tip="${esc(tip)}"` : ""}>${h}${x}</span>`, ico = g => img(`https://cdn.meowdb.com/icons/${g[0]}.png`, "qit"), cnt = g => g[2] > 1 ? `${fmt(g[2])}× ` : "";
+  const img = (src, c) => `<img class="${c}" src="${esc(src)}" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.remove()">`, chip = (h, x, tip) => `<span class="qrw"${tip ? ` data-tip="${esc(tip)}"` : ""}>${h}${x}</span>`, ico = g => img(`icons/${g[0]}.png`, "qit"), cnt = g => g[2] > 1 ? `${fmt(g[2])}× ` : "";
   const cls = jobOf().cls, mine = w => !w || !CLASSES[w.toLowerCase()] || w.toLowerCase() === cls;
   const some = (G, l) => (G || []).filter(g => mine(g[0])).map(g => chip(g[1].slice(0, 5).map(ico).join(""), `${g[1].length > 5 ? `+${g[1].length - 5} · ` : ""}${l}`, `<b>${l}</b><br>${g[1].map(x => cnt(x) + esc(x[1])).join("<br>")}`));
   const one = (q, k) => { const [npc, pic, place] = q.npc, R = [q.exp && chip("<b>EXP</b>", fmt(q.exp)), q.mesos && chip('<i class="kxi meso" aria-hidden="true"></i>', `${fmt(q.mesos)} mesos`), q.fame && chip("<b>Fame</b>", `+${q.fame}`),
