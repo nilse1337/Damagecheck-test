@@ -15,9 +15,12 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  if(OUT) await p.screenshot({path:OUT+'/rust.png'});
  for(const q of ['#cbAva','#inName','#cbSub']){await p.click(q,{position:{x:4,y:4}});assert(await sel(),q);await p.click('.sechead[data-c=char] b');assert(!await sel(),'click elsewhere '+q);}
  await p.click('[data-cbfold=char]');assert(!await sel(),'a bar only opens');
- // Stats stands left of the open box, is not the paste spot, can be changed, and goes back to More stats & buffs
+ // Stats stands left of the open box, is not the paste spot and can be changed
  await p.fill('.cb-top .mstats [data-char=str]','123');assert(!await sel(),'typing a stat');await p.click('[data-cbfold=char]');
- assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).char.str,K),123);assert.equal(await p.locator('#more .mstats').count(),1);
+ assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).char.str,K),123);
+ // More stats & buffs shows Stats only where there is no room beside the character
+ await p.click('#btnMore');assert(!await p.isVisible('.mstats'),'no Stats in More on a wide screen');assert(await p.isVisible('.mpots'));
+ await p.setViewportSize({width:950,height:900});await p.waitForSelector('#more .mstats [data-update=stat]',{state:'visible'});await p.setViewportSize({width:1500,height:900});await p.waitForSelector('.mstats',{state:'hidden'});await p.click('#btnMore');
  await p.click('#cbAva',{position:{x:4,y:4}});if(OUT) await p.screenshot({path:OUT+'/gekozen.png'});
  const a=await st();await paste();await p.waitForSelector('#impModal.open');assert(!await sel());await p.waitForSelector('#impResult',{state:'visible',timeout:60000});await p.waitForTimeout(3000);
  if(OUT) await p.screenshot({path:OUT+'/gelezen.png'});

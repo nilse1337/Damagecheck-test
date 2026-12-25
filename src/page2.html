@@ -776,7 +776,8 @@ html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,va
 .cb-st .mstats h4{height:32px;margin:0;padding:0 5px 0 14px;flex-wrap:nowrap!important;white-space:nowrap;border-radius:11px 11px 0 0;background:color-mix(in srgb,var(--gc) 20%,transparent);font-size:15px;font-weight:800}
 .cb-st .mstats h4 .note{font-weight:500}@container (max-width:520px){.cb-st .mstats h4 .note{display:none}}.cb-st .mstats .updbtn{flex:none;min-height:0;height:24px;padding:0 9px;font-size:12.5px}
 .cb-st .statgrid{flex:1;align-content:space-evenly;gap:8px 12px;padding:8px 14px 10px}.cb-st .statgrid .lbl{margin:0 0 3px;font-size:12.5px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}.cb-st .statgrid .txt{height:34px}
-.more-grid:not(:has(.mstats)){grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
+/* with room beside the character Stats only shows there, not a second place in More stats & buffs */
+.cb-up~.more .mstats{display:none}.cb-up~.more .more-grid{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
 @media (min-width:901px){.cb-who #accNote{display:none}}   /* the card shows it; on phones the cards are folded away */
 @media (max-width:760px){.cb-top{flex-wrap:wrap}.cb-actions{width:100%;justify-content:flex-start}.cb-grp dd small{display:block;margin:0}.cb-grp .gr>div{padding:0 10px}.cb-grp .gr>div:first-child{padding-left:14px}}
 
@@ -3444,7 +3445,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
     <ul class="hkeys">
       <li>Nothing to install, no account needed. A scanned character gets its own public page.</li>
       <li>The site only reads pictures of your game window. It never touches the game.</li>
-      <li>Leveled up or new gear? Press <b>📷 Update stat window</b> in the <b>Stats</b> box: open <b>Character</b> or <b>More stats &amp; buffs</b>.</li>
+      <li>Leveled up or new gear? Press <b>📷 Update stat window</b> in the <b>Stats</b> box: open <b>Character</b> (on a small screen: <b>More stats &amp; buffs</b>, on a phone: <b>Edit character &amp; buffs</b>).</li>
       <li>Keyboard: <kbd>?</kbd> opens this help, <kbd>Esc</kbd> closes a window.</li>
     </ul>
   </div>
