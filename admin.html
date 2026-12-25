@@ -30,6 +30,11 @@ header{position:relative;min-height:15px;padding:14px 24px;border-bottom:1px sol
 #lights .b.css{width:10px;height:15px;border-radius:50% 50% 45% 45%;margin-top:4px}
 @keyframes tw{0%,100%{filter:brightness(1.15) drop-shadow(0 0 6px var(--c))}50%{filter:brightness(.55) drop-shadow(0 0 0 transparent)}}
 @media (prefers-reduced-motion:reduce){#lights .b{animation:none;filter:drop-shadow(0 0 4px var(--c))}}
+.prio select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:14px}.prio{margin-bottom:12px;gap:10px 18px}.prio label{display:flex;align-items:center;gap:6px}
+.rank th,.rank td{padding:7px}.rank th.num{text-align:right}.rank tr.click td:nth-child(2){position:sticky;left:0;background:var(--panel)}.rank tr.click:hover td:nth-child(2){background:#18203f}.rank .fold{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;cursor:pointer}.rank .fold::before{content:"▸";color:var(--muted);display:inline-block;width:16px}.rank .fold[aria-expanded=true]::before{content:"▾"}
+.rank .fold:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.rank th button{all:unset;cursor:pointer}.rank th button:hover{color:var(--txt)}.rank th button:focus-visible{outline:2px solid var(--acc)}.rank th sup{color:#a9b8ff}
+.rank .more>td{background:var(--bg)}.rank .more .grid{position:sticky;left:10px;width:max-content;max-width:min(100%,calc(100vw - 270px))}.rank .more td{padding:4px 10px}.rank .more>td{padding:14px 10px}.rank img.sp{max-width:min(320px,70vw);border-radius:6px;cursor:zoom-in;display:block}
+@media (max-width:900px){.rank .more .grid{max-width:calc(100vw - 50px)}}
 #nav{display:flex;flex-direction:column;gap:2px}#nav[hidden]{display:none}
 #nav button{display:flex;align-items:center;justify-content:space-between;background:none;border:0;color:var(--txt);padding:7px 10px;border-radius:6px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;text-align:left;white-space:nowrap}
 #nav button:hover{background:var(--panel)}
@@ -187,7 +192,7 @@ async function start(){
 }
 
 /* ---- navigation: #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
-const TABS = [["users", "Accounts"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
+const TABS = [["users", "Accounts"], ["ranking", "Ranking"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
 function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${l}${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : k === "requests" && REQN ? `<span class="n">${REQN}</span>` : ""}</button>`).join("");
   const n = $("#nav"), b = n.querySelector(".on"); if (b) n.scrollLeft = b.offsetLeft - n.offsetLeft - 60; }   // phone: the menu is one row that scrolls
 $("#nav").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) location.hash = b.dataset.v; });
@@ -197,7 +202,7 @@ function route(){
   view = m ? "user" : TABS.some(t => t[0] === h) ? h : "users"; nav();
   $("#title").textContent = TABS.find(t => t[0] === (m ? "users" : view))[1];
   main.innerHTML = `<p class="muted">Loading…</p>`;
-  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, scans: showScans, flagged: showFlagged, requests: showRequests, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
+  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, ranking: showRanking, scans: showScans, flagged: showFlagged, requests: showRequests, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
   f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
 $("#q").oninput = () => { q = $("#q").value; if ($("#tbl")) table(); };
@@ -237,6 +242,7 @@ function table(){
   $("#tbl").querySelectorAll("[data-sort]").forEach(th => th.onclick = () => { const k = th.dataset.sort; sort = {k, d: sort.k === k ? -sort.d : (k === "name" || k === "lead" || k === "job" || k === "style" ? 1 : -1)}; table(); });
 }
 
+const gearTable = gear => `<table>${gear.map(([k, g]) => `<tr><td class="muted">${esc(k)}</td><td>${esc(g.name)}${g.plus ? " (+" + esc(g.plus) + ")" : ""}</td><td class="muted small">${esc(Object.entries(g.st || {}).filter(([, v]) => v).map(([a, v]) => a + " " + v).join(", "))}</td></tr>`).join("")}</table>`;
 /* ---- one account: everything linked to it ---- */
 async function showUser(id){
   const j = await api("/admin/user?id=" + id); cur = j;
@@ -279,7 +285,7 @@ async function showUser(id){
       <div class="kv"><span>Name</span><span>${esc(S.charName || "–")}</span><span>Level</span><span>${esc(S.level || "–")}</span><span>Job</span><span>${esc(c.job || "–")}</span><span>Fame</span><span>${esc(S.fame ?? "–")}</span>
       <span>STR / DEX / INT / LUK</span><span>${[c.str, c.dex, c.int, c.luk].map(x => esc(x ?? "–")).join(" / ")}</span><span>Attack</span><span>${esc(c.atkMin ?? "–")} – ${esc(c.atkMax ?? "–")}</span><span>Magic</span><span>${esc(c.magic ?? "–")}</span><span>Accuracy</span><span>${esc(S.baseAcc ?? "–")}</span>
       ${S.skill ? `<span>Skill</span><span>${esc(S.skill)}${S.skillLv ? " Lv " + esc(S.skillLv) : ""}</span>` : ""}</div></div>
-    ${gear.length ? `<div class="card"><h3>Equipment</h3><table>${gear.map(([k, g]) => `<tr><td class="muted">${esc(k)}</td><td>${esc(g.name)}${g.plus ? " (+" + esc(g.plus) + ")" : ""}</td><td class="muted small">${esc(Object.entries(g.st || {}).filter(([, v]) => v).map(([a, v]) => a + " " + v).join(", "))}</td></tr>`).join("")}</table></div>` : ""}
+    ${gear.length ? `<div class="card"><h3>Equipment</h3>${gearTable(gear)}</div>` : ""}
   </div>
   <div id="edit"></div>
   <div class="card wide"><h3>Character history (${snaps.length})</h3>${snaps.length ? `<table><tr><th></th><th>When</th><th>Name</th><th>Lv</th><th>Job</th><th>Build</th><th>Why</th><th></th></tr>
@@ -534,6 +540,69 @@ async function scanThumbs(){
       const r = await api("/admin/reportphoto?id=" + encodeURIComponent(id) + "&f=" + encodeURIComponent(l.photos[0].name)); const src = imgOk(r.pic);
       if (src){ const im = document.createElement("img"); im.className = "sp"; im.src = src; im.alt = ""; b.replaceWith(im); } else b.textContent = "no photo"; } catch (e) { b.textContent = "–"; } };
   for (let i = 0; i < boxes.length && view.isConnected; i += 4) await Promise.all(boxes.slice(i, i + 4).map(one));
+}
+
+/* ---- ranking: every scanned character with its last stat window scan. Three priorities: equal on the first → the second decides, then the third ---- */
+const RCOLS = [["char", "Character"], ["job", "Job"], ["score", "Gear score"], ["level", "Level"], ["expPct", "EXP %"], ["attackMax", "Attack"], ["magic", "Magic"], ["accuracy", "Accuracy"], ["str", "STR"], ["dex", "DEX"], ["int", "INT"], ["luk", "LUK"], ["critRate", "Crit %"], ["critDamage", "Crit dmg %"], ["scans", "Scans"], ["t", "Last scan"]];
+const SCORES = {}, rText = k => k === "char" || k === "job", rNew = k => ({k, d: rText(k) ? 1 : -1});
+let RANK = [], RDET = {}, ROPEN = new Set(), PRIO = [rNew("score"), rNew("level"), rNew("expPct")];
+try { const p = JSON.parse(localStorage.getItem("dc_rank_prio")); if (p.length === 3 && p.every(x => !x.k || RCOLS.some(c => c[0] === x.k))) PRIO = p; } catch (e) {}
+async function showRanking(){
+  const j = await api("/admin/ranking"); if (view !== "ranking") return; cur = null; RDET = {}; ROPEN = new Set();
+  RANK = j.chars.map(r => { let v = {}; try { v = JSON.parse(r.vals) || {}; } catch (e) {}
+    const o = {...r, v, job: v.job || null, score: SCORES[r.id] ?? null}; RCOLS.slice(3, 14).forEach(([k]) => o[k] = v[k] == null || v[k] === "" || !isFinite(v[k]) ? null : +v[k]); return o; });
+  main.innerHTML = `<div class="row prio">${PRIO.map((x, i) => `<label><span class="muted small">Priority ${i + 1}</span><select data-p="${i}">${i ? '<option value="">–</option>' : ""}${RCOLS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select><button class="btn" data-pd="${i}"></button></label>`).join("")}</div>
+    <p class="count"><b>${RANK.length} characters</b> · values of the last scan · equal on priority 1: priority 2 decides, then 3 · click a row for everything about it <span id="rstate"></span></p><div class="tb rank" id="rank"></div>`;
+  main.querySelectorAll("[data-p]").forEach(s => s.onchange = () => setPrio(+s.dataset.p, s.value ? rNew(s.value) : {k: "", d: -1}));
+  main.querySelectorAll("[data-pd]").forEach(b => b.onclick = () => setPrio(+b.dataset.pd, {...PRIO[b.dataset.pd], d: -PRIO[b.dataset.pd].d}));
+  drawRank();
+  const todo = RANK.filter(r => !(r.id in SCORES)); if (!todo.length) return;
+  $("#rstate").textContent = "· working out gear scores…";
+  try { (await siteScores(todo.map(r => r.v))).forEach((n, i) => SCORES[todo[i].id] = todo[i].score = n); if (view === "ranking" && $("#rank")){ $("#rstate").textContent = ""; drawRank(); } }
+  catch (e) { if ($("#rstate")) $("#rstate").textContent = "· gear scores couldn't be worked out"; }
+}
+// the gear score formula is in the site itself: open it unseen as a Debug view (its own empty storage, no visitor count) and ask it
+async function siteScores(list){
+  const f = document.createElement("iframe"); f.hidden = true; localStorage.setItem("dc_newuser", Date.now()); f.src = "./?newuser=1"; document.body.appendChild(f);
+  try { for (let i = 0; i < 100; i++){ await new Promise(r => setTimeout(r, 200)); const go = f.contentWindow.__scanScores; if (go) return Array.from(go(list)); } throw new Error("no answer"); }
+  finally { f.remove(); sessionStorage.clear(); }   // or this tab would stay a Debug view
+}
+function setPrio(i, x){   // a criterion counts once: the place that had it gets what stood here
+  const at = PRIO.findIndex(p => x.k && p.k === x.k); if (at >= 0 && at !== i) PRIO[at] = PRIO[i];
+  PRIO[i] = x; if (!PRIO[0].k) [PRIO[0], PRIO[i]] = [x, PRIO[0]];   // the first is never empty
+  try { localStorage.setItem("dc_rank_prio", JSON.stringify(PRIO)); } catch (e) {} drawRank();
+}
+function drawRank(){
+  const by = [...PRIO.filter(p => p.k), rNew("level"), rNew("expPct"), rNew("t")];
+  RANK.sort((a, b) => { for (const {k, d} of by){ const x = a[k], y = b[k], c = (x == null) - (y == null) || (x == null ? 0 : (rText(k) ? x.localeCompare(y, "en", {sensitivity: "base"}) : x - y) * d); if (c) return c; } return 0; });
+  main.querySelectorAll("[data-p]").forEach((s, i) => s.value = PRIO[i].k);
+  main.querySelectorAll("[data-pd]").forEach((b, i) => { const {k, d} = PRIO[i]; b.hidden = !k; b.textContent = rText(k) ? (d > 0 ? "A → Z" : "Z → A") : d < 0 ? "▼ High first" : "▲ Low first"; if (k === "t") b.textContent = d < 0 ? "▼ Newest first" : "▲ Oldest first"; });
+  const cell = (r, k) => k === "t" ? `<td title="${esc(when(r.t))}">${ago(r.t)}</td>` : k === "job" ? `<td>${esc(r.job || "–")}</td>` : `<td class="num">${r[k] == null ? '<span class="muted">–</span>' : k === "score" ? `<b>${r[k].toLocaleString("en-US")}</b>` : r[k]}</td>`;
+  $("#rank").innerHTML = !RANK.length ? `<p class="muted">No scans yet.</p>` : `<table><tr><th>#</th>${RCOLS.map(([k, l]) => { const i = PRIO.findIndex(p => p.k === k); return `<th${rText(k) || k === "t" ? "" : ' class="num"'}><button data-rk="${k}" title="Make this priority 1">${l}${i < 0 ? "" : (PRIO[i].d > 0 ? " ▲" : " ▼") + `<sup>${i + 1}</sup>`}</button></th>`; }).join("")}</tr>
+    ${RANK.map((r, i) => `<tr class="click" data-char="${esc(r.char)}"><td class="num">${i + 1}</td><td><button class="fold" aria-expanded="false">${esc(r.char)}</button></td>${RCOLS.slice(1).map(([k]) => cell(r, k)).join("")}</tr>`).join("")}</table>`;
+  $("#rank").querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { const k = b.dataset.rk; setPrio(0, PRIO[0].k === k ? {k, d: -PRIO[0].d} : rNew(k)); });
+  $("#rank").querySelectorAll("[data-char]").forEach(tr => { tr.onclick = () => foldRank(tr); if (ROPEN.has(tr.dataset.char)) foldRank(tr); });
+}
+async function foldRank(tr){
+  const name = tr.dataset.char, b = tr.querySelector(".fold"), open = b.getAttribute("aria-expanded") !== "true";
+  b.setAttribute("aria-expanded", open); if (!open){ ROPEN.delete(name); tr.nextElementSibling.remove(); return; }
+  ROPEN.add(name); tr.insertAdjacentHTML("afterend", `<tr class="more"><td colspan="${RCOLS.length + 1}"><p class="muted">Loading…</p></td></tr>`);
+  const box = tr.nextElementSibling.firstElementChild;
+  try { box.innerHTML = await (RDET[name] = RDET[name] || rankInfo(name)); if (box.isConnected) loadPics(); }
+  catch (e) { delete RDET[name]; box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+async function rankInfo(name){
+  const j = await api("/admin/ranking?char=" + encodeURIComponent(name)), r = j.scans[0], who = j.scans.find(x => x.user), a = j.account, o = RANK.find(x => x.char === name);
+  // HP, MP, fame, defence and so on are only in the scan's text file
+  let also = []; try { const x = await api("/admin/reportphotos?id=" + encodeURIComponent(r.id)); also = ((x.text || "").split("Also read:")[1] || "").trim().split("\n").map(l => l.match(/^(.+?) {2,}(.+)$/)).filter(Boolean); } catch (e) { if (e.message === "logged out") throw e; }
+  const kv = [["Gear score", o.score == null ? null : o.score.toLocaleString("en-US")], ["Job", o.job], ...VLAB.map(([k, l]) => [l, o.v[k]]), ...also.map(m => [m[1], m[2]])].filter(x => x[1] != null && x[1] !== "");
+  const gear = Object.entries(a && a.gear || {}).filter(([, g]) => g && g.name);
+  return `<div class="grid">
+    <div>${r.haspic ? `<img class="sp" data-pic="${esc(r.id)}" alt="Stat window">` : `<p class="muted">No picture</p>`}<button class="btn" data-photos="${esc(r.id)}" style="margin-top:8px">📷 Photos</button></div>
+    <div><h3>Last scan</h3><div class="kv"><span>When</span><span>${esc(when(r.t))}</span>${kv.map(([l, v]) => `<span>${esc(l)}</span><span>${esc(v)}</span>`).join("")}</div></div>
+    <div><h3>Account</h3>${a ? `<a href="#user=${esc(a.id)}">${esc(a.name)}</a> <span class="muted small">has this character saved</span>` : who ? `<a href="#user=${esc(who.user)}">${esc(who.name || who.user)}</a> <span class="tag warn" title="The Discord id the browser sent with the scan, not checked by the server">unverified</span>` : `<span class="muted">Scanned without logging in</span>`}
+      <h3 style="margin-top:14px">Equipment</h3>${gear.length ? gearTable(gear) : `<p class="muted" style="margin:0">Not known${a ? "" : ": only saved for players who log in"}.</p>`}</div>
+    ${j.scans.length < 2 ? "" : `<div><h3>Scans (${j.scans.length})</h3><table>${j.scans.map(x => `<tr><td>${esc(when(x.t))}</td><td class="sv" style="white-space:normal;max-width:460px">${scanVals(x)}</td><td><button class="btn" data-photos="${esc(x.id)}">📷</button></td></tr>`).join("")}</table></div>`}</div>`;
 }
 
 /* ---- flagged notes: reports/flagged.txt in the debug repo (written by the scanner task) ---- */

@@ -28,6 +28,14 @@ function gearScore(raw){   // raw: without GS_JOB
     return {n:Math.round(best.dps * 10 * (raw ? 1 : GS_JOB[S.char.job] || 1)), sk:best.sk, scanned:!!(S.gear && S.gear.weapon)};
   } finally { S = keep; }
 }
+/* the scores of stat window scans (values as the relay saves them), for the ranking on admin.html, which opens this page unseen to ask for them */
+window.__scanScores = list => { const keep = S;
+  try { return list.map(v => { const n = k => +v[k] || 0; if (!JOBS[v.job] || !n("level")) return null;
+    S = JSON.parse(JSON.stringify(DEFAULTS)); setJob(v.job); S.level = n("level");
+    [["str","str"],["dex","dex"],["int","int"],["luk","luk"],["attackMin","atkMin"],["attackMax","atkMax"],["magic","magic"]].forEach(([a, b]) => S.char[b] = n(a));
+    if (n("critRate")) S.char.critRate = n("critRate"); if (n("critDamage")) S.char.critDmg = n("critDamage");
+    S.baseAcc = n("accuracy") || accFromStatWindow(S.char.cls, S.level, S.char); return gearScore().n; }); }
+  finally { S = keep; } };
 /* the line under the EXP bar, drawn with the character's name (renderCharHead) */
 function gearScoreHead(after){
   let e = $("cbScore"); if (!e){ e = document.createElement("div"); e.id = "cbScore"; e.className = "gscore"; e.tabIndex = 0; after.insertAdjacentElement("afterend", e); }
