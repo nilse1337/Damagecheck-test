@@ -66,7 +66,7 @@ function guildArt(x){
   const a = {L:[], tint:GUILD_TINT}; if (M.length !== 4 || !M.every(v => v > 0)) return a; GART[k] = a;
   const row = [[2000, 21], [3000, 7], [4000, 22], [5000, 36], [9000, 27]]; let y = 0, at = -1; for (const [from, n] of row){ if (M[2] >= from && M[2] < from + n) at = y + M[2] - from; y += n; }
   if (at >= 0 && M[2] !== 9022) a.L.push(["symbols", (M[3] - 1) * 17, at * 17]); if (M[0] >= 1000 && M[0] < 1030) a.L.push(["frames", (M[1] - 1) * 17, (M[0] - 1000) * 17]);   // 9022 and 1030 = none
-  Promise.all(a.L.map(([n]) => guildSheet(n))).then(I => {
+  a.ok = Promise.all(a.L.map(([n]) => guildSheet(n))).then(I => {
     if (!I.some(Boolean)) a.L = []; else try {
       const g = Object.assign(document.createElement("canvas"), {width:17, height:17}).getContext("2d");
       for (let n = I.length; n--;) if (I[n]) g.drawImage(I[n], a.L[n][1], a.L[n][2], 17, 17, 0, 0, 17, 17);
@@ -102,9 +102,24 @@ function guildHead(){
   const d = GUILD.k && GUILD.k === guildKey() ? GUILD.d : null, g = d && (d.guild || d.cr), sure = d && d.st !== "fail" && d.cr === null;
   const h = GUILD.st === "loading" ? `${guildNone()}<div class="cgn"><span>Looking for your guild…</span></div>`
     : g ? `${guildBan(g)}<div class="cgn"><b>${esc(g.name)}</b>${g.rank ? `<span><b class="cgr">${esc(g.rank)}</b> ${fmt(g.n)}&nbsp;members</span>` : ""}${g.desc ? `<p class="cgm" title="Guild message: ${esc(g.desc)}">${esc(g.desc)}</p>` : ""}</div>`
-    : sure ? `<a class="cgfind" href="${HUB_GUILDS}" target="_blank" rel="noopener">${guildNone(1)}<div class="cgn"><b>No guild yet</b><span>Find a guild to join on <u>86Hub</u></span></div></a>` : "";
+    : sure ? `<a class="cgfind" href="${HUB_GUILDS}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${guildNone(1)}</a><div class="cgn"><b>No guild yet</b><span class="cgt">Find or register your guild at <a href="${HUB_GUILDS}" target="_blank" rel="noopener">86Hub</a>.</span><button type="button" class="btn small" data-guildprev>Preview</button></div>` : "";
   box.hidden = !h; if (box.dataset.v !== h){ box.dataset.v = h; box.innerHTML = h; }
 }
+/* Preview (Niels, 25 Dec): a made-up emblem on the shield for 15 seconds. Shield, emblem and the red letters are one picture, so the letters can't be taken off on their own,
+   and any change to this part of the page from outside takes the whole picture away */
+async function guildPreview(btn){
+  const box = $("cbGuild"), rnd = (a, n) => a + Math.floor(Math.random() * n), [from, n] = [[2000, 21], [3000, 7], [4000, 22], [5000, 36]][rnd(0, 4)], mark = [rnd(1000, 30), rnd(1, 16), rnd(from, n), rnd(1, 16)], a = guildArt({mark}); btn.disabled = true;
+  const sh = new Image(), [F, Y] = await Promise.all([guildSheet("frames"), guildSheet("symbols"), a.ok]); sh.src = guildShield(a.tint).slice(5, -2); try { await sh.decode(); await document.fonts.load("900 60px Nunito"); } catch(e){}
+  const at = box.querySelector(".gnone"); if (!F || !Y || !btn.isConnected || !at){ btn.disabled = false; return; }
+  const c = Object.assign(document.createElement("canvas"), {width:304, height:328, className:"gban"}), g = c.getContext("2d"); c.setAttribute("role", "img"); c.setAttribute("aria-label", "Preview of a guild emblem");
+  g.drawImage(sh, 0, 0, 304, 328); g.imageSmoothingEnabled = false; g.fillStyle = GUILD_FULL.includes(mark[0]) ? "#191919" : "rgba(255,255,255,.5)"; g.fillRect(84, 63, 136, 136);
+  a.L.slice().reverse().forEach(([n, x, y]) => g.drawImage(n === "frames" ? F : Y, x, y, 17, 17, 84, 63, 136, 136));
+  g.translate(152, 135); g.rotate(-.5); Object.assign(g, {font:"900 58px Nunito, sans-serif", textAlign:"center", textBaseline:"middle", lineJoin:"round", lineWidth:9, strokeStyle:"#fff", fillStyle:"#e01020"}); g.strokeText("PREVIEW", 0, 0); g.fillText("PREVIEW", 0, 0);
+  at.replaceWith(c);
+  const o = new MutationObserver(() => end()), t = setTimeout(() => end(), 15e3), end = () => { o.disconnect(); clearTimeout(t); box.dataset.v = ""; guildHead(); };
+  o.observe(box, {childList:true, subtree:true, attributes:true, characterData:true});
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-guildprev]"); if (b) guildPreview(b); });
 setTimeout(guildHead);   // auth.js, which knows if you are logged in, starts after the first render
 function guildTile(t, at, plain){
   guildLoad(); const [ico, col, lbl] = GUILD_LBL[t.k], out = (v, s, x) => plain(t, at, ico, col, lbl, v, s, x), d = GUILD.d, g = d && d.guild, hub = `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">86Hub</a>`;
