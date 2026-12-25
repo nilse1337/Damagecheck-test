@@ -808,6 +808,14 @@ th{padding:8px 8px!important}
 .kst span{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .kst b{display:block;font:800 17px/1.2 var(--mono,ui-monospace,monospace);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kst b i{color:var(--muted);font-style:normal;margin:0 2px}
 .kst small{display:block;font-size:10.5px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere}
+/* monster window: one quiet block, only the two answers are big and coloured */
+.mstat{border:1px solid var(--line);border-radius:var(--r,12px);background:var(--panel2);padding:12px 14px;margin:0 0 10px}
+.msmain,.msrows{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;margin:0}
+.msmain{padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid var(--line)}.msmain>div{min-width:0}
+.msmain span,.msrows dt{font-size:12.5px;color:var(--muted)}.msmain span,.msmain small{display:block}
+.msmain b{display:block;font-size:26px;line-height:1.2;font-weight:800}.msmain small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.msmain .ok b{color:var(--good)}.msmain .near b{color:var(--warn)}.msmain .bad b{color:var(--bad)}
+.msrows>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0}.msrows dd{margin:0;font-size:14px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kst.ok b{color:var(--good)}.kst.near b{color:var(--warn)}.kst.bad b{color:var(--bad)}
 .elchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .elchip{font-size:12px;padding:4px 9px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2)}.elchip b{margin-left:3px}
@@ -4796,8 +4804,7 @@ function renderInspector(){
   const elChips = EL.filter(([k]) => ev(k)).map(([k, ic, nm]) => { const x = ev(k), kind = x === 1 ? "weak" : x === -2 ? "immune" : "resist";
     return `<span class="elchip ${kind} ec-${k}" title="${nm}: ${kind === 'weak' ? 'takes extra damage' : kind === 'immune' ? 'takes no damage' : 'takes less damage'}">${ic} ${nm}${kind === "weak" ? " weakness" : ""} <b>${kind === "weak" ? "×1.25" : kind === "immune" ? "×0" : "×0.75"}</b></span>`; }).join("")
     + (e.isUndead ? `<span class="elchip undead ec-undead" title="A Cleric's Heal damages it">💀 Undead <b>Heal</b></span>` : "");
-  const KC = {ok:"#10b981", near:"#eab308", bad:"#ef4444"};
-  const kst = (lab, val, sub, cls, col) => `<div class="kst ${cls || ''}" style="--kc:${col || KC[cls] || '#64748b'}"><span>${lab}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const msBig = (lab, val, sub, cls) => `<div class="${cls}"><span>${lab}</span><b>${val}</b><small>${sub}</small></div>`;
   const iwks = ["fire","ice","lightning","holy","poison"].filter(k => k === "fire" ? e.fire === 1 : k === "ice" ? e.ice === 1 : !!(e.el && e.el[k] === 1));
   $("insp").classList.toggle("wkpanel", iwks.length > 0);
   $("insp").style.setProperty("--ec", iwks.length ? WKC[iwks[0]] : "");
@@ -4807,15 +4814,13 @@ function renderInspector(){
       <div class="iwho"><h2>${(() => { const n = String(e.id).replace(/^m/, ""); return /^\d+$/.test(n) && !e.isCustom ? `<a class="mlink" href="https://meowdb.com/msclassic/monsters/${n}" target="_blank" rel="noopener" title="Open ${esc(e.name)} on MeowDB">${esc(e.name)}<span class="mext">↗</span></a>` : esc(e.name); })()} ${elIcons(e)}</h2><div class="itags">${typeTags(e)}</div><div class="note">${esc(e.region)}</div></div>
       <div class="iact"><button class="btn small" data-pin="${esc(e.id)}" title="Pin to the top of the list">${S.pinned[e.id]?'★':'☆'}</button><button class="btn small iclose" data-mclose="1" title="Close (Esc)">✕</button></div>
     </div>
-    <div class="kgrid">
-      ${kst("Hit chance", pct(e.hit), e.raw >= 1 ? `+${e.spare} ACC spare` : `need +${e.missing} ACC`, hc)}
-      ${kst("Hits to kill", ko === null ? "—" : ko, `${esc(RR.sk.name)} Lv ${RR.at.lv}${d.em !== 1 ? ` · ×${d.em}` : ''}`, ko === null ? "bad" : ko <= 3 ? "ok" : ko <= 6 ? "near" : "bad")}
-      ${kst("EXP", e.exp ? fmt(e.exp) : "—", ko && e.exp ? `${fmtEph(e.exp / ko)} per hit` : "", "", "#a78bfa")}
-      ${kst("Mesos", mz && mz.avg ? `${mz.est ? '~' : ''}${fmt(Math.round(mz.avg))}` : "—", "average drop", "", "#f59e0b")}
-      ${kst("Level", e.level, e.level > S.level ? `${e.level - S.level} above you` : e.level < S.level ? `${S.level - e.level} below you` : "your level", "", "#3b82f6")}
-      ${kst("HP", fmt(e.hp), d.perCast ? `${fmt(Math.round(d.perCast))} per ${RR.at.hits > 1 ? 'cast' : 'hit'}` : "", "", "#f43f5e")}
-      ${kst("Avoid", e.avoid, `100% at ${e.acc100} ACC`, "", "#06b6d4")}
-      ${kst("Defense", `${e.pdef}<i>/</i>${e.mdef}`, "P.DEF / M.DEF", "", "#94a3b8")}
+    <div class="mstat">
+      <div class="msmain">
+        ${msBig("Hit chance", pct(e.hit).replace(".0%", "%"), e.raw >= 1 ? `+${e.spare} ACC spare` : `need +${e.missing} ACC`, hc)}
+        ${msBig("Hits to kill", ko === null ? "—" : ko, `${esc(RR.sk.name)} Lv ${RR.at.lv}${d.em !== 1 ? ` · ×${d.em}` : ''}`, ko === null ? "bad" : ko <= 3 ? "ok" : ko <= 6 ? "near" : "bad")}
+      </div>
+      <dl class="msrows">${[["Level", e.level], ["EXP", e.exp ? fmt(e.exp) : "—"], ["HP", fmt(e.hp)], ["EXP per hit", ko && e.exp ? fmtEph(e.exp / ko) : "—"],
+        ["Avoid", e.avoid], ["Mesos", mz && mz.avg ? `${mz.est ? '~' : ''}${fmt(Math.round(mz.avg))}` : "—"], ["P.DEF", e.pdef], ["M.DEF", e.mdef]].map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join("")}</dl>
     </div>
     ${elChips ? `<div class="elchips">${elChips}</div>` : '<div class="note" style="margin:2px 0 10px">No weaknesses or resistances.</div>'}
     ${maps.length ? (() => { const scol = e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e", mobNo = String(e.id).replace(/^m/, "");
