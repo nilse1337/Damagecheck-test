@@ -42,7 +42,7 @@ function listTop(L, chips, cols, widths, n = 0){
   $("qChips").innerHTML = chips.map(([n, col], c) => `<button type="button" class="qchip ${L.cat === c ? "on" : ""}" data-dcat="${c}" style="--qc:${col}" aria-pressed="${L.cat === c}"><i></i>${n}</button>`).join("");
   qFold();
   $("mobTable").style.setProperty("--mcols", widths);
-  $("thead").innerHTML = cols.map(([k, l]) => `<th data-dsort="${k}" class="c-${k} ${L.sort === k ? "sorted" : ""}">${l} ${L.sort === k ? `<span class="arr">${L.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("");
+  $("thead").innerHTML = cols.map(([k, l]) => `<th data-dsort="${k}" class="c-${k} ${L.sort === k ? "sorted" : ""}">${l} ${L.sort === k ? `<span class="arr${L.dir > 0 ? "" : " dn"}"></span>` : ""}</th>`).join("");
 }
 /* the towns above the map list: three, or as many as fit in a bit less than half of the search bar; the picked one always shows */
 function qFold(){
@@ -57,7 +57,7 @@ const listEmpty = t => { $("tbody").innerHTML = `<tr><td class="empty" style="gr
 function renderDropList(){
   const all = [...dropItems().values()].map(x => ({x, mobs:dropMobs(x), lv:x.it ? x.it.lv : 0, p:priceOf(x.name)})).filter(r => r.mobs.length), q = DLS.q.trim().toLowerCase();
   const slim = matchMedia("(max-width:759px)").matches, cols = [["name", "Drop"], ["lv", slim ? "Lv" : "Item level"], ["mobs", slim ? "Mobs" : "Dropped by"], ["price", "Price"]];
-  listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), cols, slim ? "minmax(110px,1fr) 44px 52px 64px" : "minmax(200px,1.2fr) 90px minmax(180px,1fr) 120px");
+  listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), cols, slim ? "minmax(110px,1fr) 44px 60px 64px" : "minmax(200px,1.2fr) 108px minmax(180px,1fr) 120px");
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, price:r => r.p ? r.p[0] : 0}[DLS.sort], nm = (a, b) => a.x.name.localeCompare(b.x.name);
   const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || r.x.name.toLowerCase().includes(q))).sort((a, b) => DLS.sort === "lv" && !a.lv !== !b.lv ? !a.lv - !b.lv : val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
   $("countNote").innerHTML = DROPS.d ? `${rows.length} of ${all.length} drops` : "";
@@ -93,7 +93,7 @@ function renderMapList(){
   document.querySelectorAll("#fPanel [data-mlv]").forEach(x => x.classList.toggle("on", mapLv(x).join() === [f.lo || "", f.hi || ""].join()));
   { const o = document.querySelector('#fPanel [data-mf="el"] [value="mine"]'); o.hidden = o.disabled = !RR.sk.el; if (!RR.sk.el && f.el === "mine") f.el = ""; }
   const nf = (f.lo || f.hi ? 1 : 0) + ["hit", "ko", "el", "sp", "boss", "xp"].filter(k => f[k]).length;
-  listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 56px" : "minmax(200px,1.2fr) minmax(112px,120px) minmax(140px,1fr) minmax(64px,90px) minmax(84px,130px)", nf);
+  listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 68px" : "minmax(200px,1.2fr) 142px minmax(140px,1fr) minmax(64px,90px) minmax(84px,130px)", nf);
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => r.map.toLowerCase() === q ? -1 : MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // the map with exactly this name first; no monsters, or EXP tracked at another level: behind the rest
   // a map without monsters only shows up when you search for it or its NPCs
   const rows = (q ? every : all).filter(r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !nf) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
