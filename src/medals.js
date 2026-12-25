@@ -113,7 +113,7 @@ const medalRow = () => { const L = (MED.row || medalWon()).slice(0, 5).map(k => 
 const frameOff = k => (window.__siteOff || []).includes("border-" + k);
 const FRAME_SECRET = ["cherry", "xmas", "tiger"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k)),
   framePlays = n => [S, ...HIST.snaps].some(x => (x.charName || x.name || "").toLowerCase() === n),
-  frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && !!GUILD.d && !!GUILD.d.guild && GUILD.d.guild.name === "EightySix",
+  frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && GUILD.mine.includes("EightySix"),
   frameHas = k => !frameOff(k) && (!!MED.admin || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : (MED.ev.border || []).includes(k)));
 const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !FRAME_SECRET.includes(f.k) && !frameOff(f.k) && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
 function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.now(); medalSave(); medalDraw(); }

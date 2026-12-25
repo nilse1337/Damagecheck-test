@@ -27,6 +27,11 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   r = await ask("22222", {world: "windia", name: "Other"}); assert.equal(r.guild.me, "Alt"); assert.equal(r.guild.paid, null); assert.equal(r.guild.joined, null);   // the highest one; 86Hub leaves this member out of the payments
   r = await ask("33333", {world: "windia", name: "Me"}); assert.equal(r.guild.me, "Pal"); assert.equal(r.guild.paid, null);   // someone else's name doesn't give their payment
   assert.equal((await ask("44444", {world: "windia", name: "Me"})).st, "link");
+  // v 2: only the character on the page
+  const v2 = (id, name, world = "windia") => ask(id, {v: 2, world, name}); r = await v2("22222", "Me"); assert.deepEqual([r.st, r.guild.name, r.guild.paid, r.guild.mark, r.guilds], ["ok", "Aa", false, [1012, 7, 4010, 7], ["Aa", "Bb"]]);
+  r = await v2("22222", "Other"); assert.deepEqual([r.st, r.guild, r.guilds], ["none", null, ["Aa", "Bb"]]); assert.equal((await v2("22222", "Me", "zenith")).st, "none");
+  r = await v2("33333", "Me"); assert.deepEqual([r.st, r.guild.name, r.guild.paid, r.guild.fee, r.guilds], ["ok", "Aa", "off", undefined, ["Aa"]]); assert(!/33333|22222|discord/i.test(JSON.stringify(r)));   // not theirs: no payment
+  assert.deepEqual([(await v2("44444", "Nobody")).st, (await v2(null, "Me")).st, (await v2(null, "Me")).guild], ["link", "login", null]);
   assert.equal((await ask("22222", {world: "mars"})).ok, false);
   await old(); down = true; r = await ask("22222", {world: "windia", name: "Me"}); assert.equal(r.guild.name, "Aa");       // 86Hub is down: the last answer
   await db.prepare("DELETE FROM hub86 WHERE k LIKE '%/2/members%'").run(); assert.equal((await ask("44444", {world: "windia", name: "Me"})).ok, false);   // a list is missing: no guess
