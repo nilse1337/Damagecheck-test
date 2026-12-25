@@ -2,7 +2,7 @@
 # Promote the current build (/home/claude/acc-sim/index.html, the one that's on the test site) to damagecheck.it
 set -e
 cd /home/claude/mob-filer && git pull -q --rebase origin main
-cp /home/claude/acc-sim/index.html /home/claude/acc-sim/scan.js . && cp -r /home/claude/damagecheck-test/fonts . && cp /home/claude/live_extra/robots.txt /home/claude/live_extra/sitemap.xml . && git add index.html scan.js fonts robots.txt sitemap.xml maker.png ocr forest.webp kerning.webp kclouds.webp
+cp /home/claude/acc-sim/index.html /home/claude/acc-sim/scan.js . && cp -r /home/claude/damagecheck-test/fonts . && rm -rf monsters && cp -r /home/claude/acc-sim/monsters /home/claude/acc-sim/sitemap.xml . && mkdir -p mobs && cp -r /home/claude/damagecheck-test/mobs/pic mobs/ && cp /home/claude/live_extra/robots.txt . && git add monsters mobs/pic index.html scan.js fonts robots.txt sitemap.xml maker.png ocr forest.webp kerning.webp kclouds.webp
 git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -q -m "${1:-Promote test build to live}
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
