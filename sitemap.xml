@@ -895,17 +895,10 @@
   <url><loc>https://damagecheck.it/item/painting-of-zombie-mushmom/</loc></url>
   <url><loc>https://damagecheck.it/item/stumpy-figure/</loc></url>
   <url><loc>https://damagecheck.it/map/</loc></url>
-  <url><loc>https://damagecheck.it/map/mushroom-town-west-entrance/</loc></url>
-  <url><loc>https://damagecheck.it/map/mushroom-town-maple-road-1/</loc></url>
-  <url><loc>https://damagecheck.it/map/mushroom-town-maple-road-2/</loc></url>
-  <url><loc>https://damagecheck.it/map/mushroom-town-townstreet/</loc></url>
-  <url><loc>https://damagecheck.it/map/east-entrance-to-mushroom-town/</loc></url>
   <url><loc>https://damagecheck.it/map/snail-hunting-ground-i/</loc></url>
   <url><loc>https://damagecheck.it/map/snail-hunting-ground-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/snail-hunting-ground-iii/</loc></url>
   <url><loc>https://damagecheck.it/map/a-split-road/</loc></url>
-  <url><loc>https://damagecheck.it/map/southperry/</loc></url>
-  <url><loc>https://damagecheck.it/map/southperry-armor-store/</loc></url>
   <url><loc>https://damagecheck.it/map/the-field-west-of-amherst/</loc></url>
   <url><loc>https://damagecheck.it/map/in-a-small-forest/</loc></url>
   <url><loc>https://damagecheck.it/map/dangerous-forest/</loc></url>
@@ -913,17 +906,9 @@
   <url><loc>https://damagecheck.it/map/snail-garden/</loc></url>
   <url><loc>https://damagecheck.it/map/hunting-ground-middle-of-the-forest-i/</loc></url>
   <url><loc>https://damagecheck.it/map/hunting-ground-middle-of-the-forest-ii/</loc></url>
-  <url><loc>https://damagecheck.it/map/amherst/</loc></url>
-  <url><loc>https://damagecheck.it/map/amherst-weapon-store/</loc></url>
-  <url><loc>https://damagecheck.it/map/amherst-department-store/</loc></url>
   <url><loc>https://damagecheck.it/map/snail-field-of-flowers/</loc></url>
   <url><loc>https://damagecheck.it/map/the-field-east-of-amherst/</loc></url>
   <url><loc>https://damagecheck.it/map/tomato-field/</loc></url>
-  <url><loc>https://damagecheck.it/map/lith-harbor/</loc></url>
-  <url><loc>https://damagecheck.it/map/lith-harbor-armor-shop/</loc></url>
-  <url><loc>https://damagecheck.it/map/lith-harbor-department-store/</loc></url>
-  <url><loc>https://damagecheck.it/map/lith-harbor-weapon-shop/</loc></url>
-  <url><loc>https://damagecheck.it/map/guild-headquarters-harbor-registry-office/</loc></url>
   <url><loc>https://damagecheck.it/map/right-around-lith-harbor/</loc></url>
   <url><loc>https://damagecheck.it/map/thicket-around-the-beach-i/</loc></url>
   <url><loc>https://damagecheck.it/map/thicket-around-the-beach-ii/</loc></url>
@@ -931,33 +916,20 @@
   <url><loc>https://damagecheck.it/map/3-way-road-split/</loc></url>
   <url><loc>https://damagecheck.it/map/the-pig-beach/</loc></url>
   <url><loc>https://damagecheck.it/map/beach-hunting-ground/</loc></url>
-  <url><loc>https://damagecheck.it/map/henesys/</loc></url>
-  <url><loc>https://damagecheck.it/map/henesys-townstreet/</loc></url>
   <url><loc>https://damagecheck.it/map/an-empty-house/</loc></url>
   <url><loc>https://damagecheck.it/map/pig-park/</loc></url>
   <url><loc>https://damagecheck.it/map/pig-park-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/someone-else-s-house/</loc></url>
-  <url><loc>https://damagecheck.it/map/henesys-town-hall/</loc></url>
   <url><loc>https://damagecheck.it/map/henesys-hunting-ground-i/</loc></url>
   <url><loc>https://damagecheck.it/map/henesys-hunting-ground-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/henesys-hunting-ground-iii/</loc></url>
   <url><loc>https://damagecheck.it/map/a-hill-west-of-henesys/</loc></url>
   <url><loc>https://damagecheck.it/map/mushroom-garden-hidden-street/</loc></url>
   <url><loc>https://damagecheck.it/map/forest-west-of-henesys/</loc></url>
-  <url><loc>https://damagecheck.it/map/henesys-market/</loc></url>
-  <url><loc>https://damagecheck.it/map/henesys-weapon-store/</loc></url>
-  <url><loc>https://damagecheck.it/map/henesys-department-store/</loc></url>
-  <url><loc>https://damagecheck.it/map/henesys-plastic-surgery/</loc></url>
-  <url><loc>https://damagecheck.it/map/henesys-hair-salon/</loc></url>
-  <url><loc>https://damagecheck.it/map/henesys-skin-care/</loc></url>
-  <url><loc>https://damagecheck.it/map/henesys-park/</loc></url>
-  <url><loc>https://damagecheck.it/map/bowman-instructional-school/</loc></url>
-  <url><loc>https://damagecheck.it/map/pet-walking-road/</loc></url>
   <url><loc>https://damagecheck.it/map/the-hill-east-of-henesys/</loc></url>
   <url><loc>https://damagecheck.it/map/the-rain-forest-east-of-henesys/</loc></url>
   <url><loc>https://damagecheck.it/map/the-forest-east-of-henesys/</loc></url>
   <url><loc>https://damagecheck.it/map/the-blue-mushroom-forest/</loc></url>
-  <url><loc>https://damagecheck.it/map/utah-s-pig-farm/</loc></url>
   <url><loc>https://damagecheck.it/map/the-road-to-the-dungeon/</loc></url>
   <url><loc>https://damagecheck.it/map/henesys-dungeon-entrance/</loc></url>
   <url><loc>https://damagecheck.it/map/the-breathing-rock/</loc></url>
@@ -966,12 +938,6 @@
   <url><loc>https://damagecheck.it/map/golem-s-temple-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/golem-s-temple-iii/</loc></url>
   <url><loc>https://damagecheck.it/map/golem-s-temple-iv/</loc></url>
-  <url><loc>https://damagecheck.it/map/ellinia/</loc></url>
-  <url><loc>https://damagecheck.it/map/ellinia-weapon-store/</loc></url>
-  <url><loc>https://damagecheck.it/map/ellinia-department-store/</loc></url>
-  <url><loc>https://damagecheck.it/map/magic-library/</loc></url>
-  <url><loc>https://damagecheck.it/map/marr-s-forest/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-circulation-desk/</loc></url>
   <url><loc>https://damagecheck.it/map/the-field-south-of-ellinia/</loc></url>
   <url><loc>https://damagecheck.it/map/the-forest-of-wisdom/</loc></url>
   <url><loc>https://damagecheck.it/map/monkey-forest-i/</loc></url>
@@ -986,17 +952,11 @@
   <url><loc>https://damagecheck.it/map/dungeon-southern-forest-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/dungeon-southern-forest-iii/</loc></url>
   <url><loc>https://damagecheck.it/map/dungeon-southern-forest-iv/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-forest-of-patience-step-1/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-forest-of-patience-step-2/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-forest-of-patience-step-3/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-forest-of-patience-step-4/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-forest-of-patience-step-5/</loc></url>
   <url><loc>https://damagecheck.it/map/the-field-up-north-of-ellinia/</loc></url>
   <url><loc>https://damagecheck.it/map/the-tree-that-grew-i/</loc></url>
   <url><loc>https://damagecheck.it/map/the-tree-that-grew-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/the-tree-that-grew-iii/</loc></url>
   <url><loc>https://damagecheck.it/map/the-forest-north-of-ellinia/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-tree-tunnel-at-the-forest-up-north/</loc></url>
   <url><loc>https://damagecheck.it/map/tree-dungeon-forest-up-north-i/</loc></url>
   <url><loc>https://damagecheck.it/map/tree-dungeon-forest-up-north-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/tree-dungeon-forest-up-north-iii/</loc></url>
@@ -1006,16 +966,6 @@
   <url><loc>https://damagecheck.it/map/tree-dungeon-forest-up-north-vii/</loc></url>
   <url><loc>https://damagecheck.it/map/tree-dungeon-forest-up-north-viii/</loc></url>
   <url><loc>https://damagecheck.it/map/tree-dungeon-forest-up-north-ix/</loc></url>
-  <url><loc>https://damagecheck.it/map/ellinia-station/</loc></url>
-  <url><loc>https://damagecheck.it/map/before-takeoff-to-orbis/</loc></url>
-  <url><loc>https://damagecheck.it/map/kerning-city/</loc></url>
-  <url><loc>https://damagecheck.it/map/kerning-city-self-defence-item-store/</loc></url>
-  <url><loc>https://damagecheck.it/map/kerning-city-pharmacy/</loc></url>
-  <url><loc>https://damagecheck.it/map/thieves-hideout/</loc></url>
-  <url><loc>https://damagecheck.it/map/niora-hospital/</loc></url>
-  <url><loc>https://damagecheck.it/map/kerning-city-hair-salon/</loc></url>
-  <url><loc>https://damagecheck.it/map/kerning-city-repair-shop/</loc></url>
-  <url><loc>https://damagecheck.it/map/kerning-city-civic-center/</loc></url>
   <url><loc>https://damagecheck.it/map/kerning-city-construction-site/</loc></url>
   <url><loc>https://damagecheck.it/map/caution-falling-down/</loc></url>
   <url><loc>https://damagecheck.it/map/l-forest-i/</loc></url>
@@ -1024,7 +974,6 @@
   <url><loc>https://damagecheck.it/map/kerning-city-middle-forest-i/</loc></url>
   <url><loc>https://damagecheck.it/map/kerning-city-middle-forest-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/kerning-city-middle-forest-iii/</loc></url>
-  <url><loc>https://damagecheck.it/map/subway-ticketing-booth/</loc></url>
   <url><loc>https://damagecheck.it/map/line-1-area-1/</loc></url>
   <url><loc>https://damagecheck.it/map/transfer-area/</loc></url>
   <url><loc>https://damagecheck.it/map/line-1-area-2/</loc></url>
@@ -1044,17 +993,12 @@
   <url><loc>https://damagecheck.it/map/monkey-swamp-i/</loc></url>
   <url><loc>https://damagecheck.it/map/monkey-swamp-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/monkey-swamp-iii/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-hermit-s-cabin/</loc></url>
   <url><loc>https://damagecheck.it/map/b1-subway-depot/</loc></url>
   <url><loc>https://damagecheck.it/map/b2-subway-depot/</loc></url>
   <url><loc>https://damagecheck.it/map/b3-subway-depot/</loc></url>
   <url><loc>https://damagecheck.it/map/the-murky-swamp-i/</loc></url>
   <url><loc>https://damagecheck.it/map/the-murky-swamp-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/cabin-of-the-forsaken/</loc></url>
-  <url><loc>https://damagecheck.it/map/perion/</loc></url>
-  <url><loc>https://damagecheck.it/map/perion-weapon-store/</loc></url>
-  <url><loc>https://damagecheck.it/map/perion-department-store/</loc></url>
-  <url><loc>https://damagecheck.it/map/warriors-sanctuary/</loc></url>
   <url><loc>https://damagecheck.it/map/west-street-corner-of-perion/</loc></url>
   <url><loc>https://damagecheck.it/map/west-rocky-mountain-i/</loc></url>
   <url><loc>https://damagecheck.it/map/west-rocky-mountain-ii/</loc></url>
@@ -1091,7 +1035,6 @@
   <url><loc>https://damagecheck.it/map/excavation-site-i/</loc></url>
   <url><loc>https://damagecheck.it/map/excavation-site-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/excavation-site-iii/</loc></url>
-  <url><loc>https://damagecheck.it/map/excavation-site-camp/</loc></url>
   <url><loc>https://damagecheck.it/map/remains-tomb-i/</loc></url>
   <url><loc>https://damagecheck.it/map/remains-tomb-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/remains-tomb-iii/</loc></url>
@@ -1100,23 +1043,12 @@
   <url><loc>https://damagecheck.it/map/camp-1/</loc></url>
   <url><loc>https://damagecheck.it/map/camp-2/</loc></url>
   <url><loc>https://damagecheck.it/map/camp-3/</loc></url>
-  <url><loc>https://damagecheck.it/map/sleepywood/</loc></url>
-  <url><loc>https://damagecheck.it/map/sleepywood-hotel/</loc></url>
-  <url><loc>https://damagecheck.it/map/regular-sauna/</loc></url>
-  <url><loc>https://damagecheck.it/map/vip-sauna/</loc></url>
   <url><loc>https://damagecheck.it/map/swampy-land-in-a-deep-forest/</loc></url>
   <url><loc>https://damagecheck.it/map/hunting-ground-in-the-deep-forest-i/</loc></url>
   <url><loc>https://damagecheck.it/map/hunting-ground-in-the-deep-forest-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/deep-forest/</loc></url>
   <url><loc>https://damagecheck.it/map/damp-tree-forest/</loc></url>
   <url><loc>https://damagecheck.it/map/damp-forest/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-deep-forest-of-patience-step-1/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-deep-forest-of-patience-step-2/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-deep-forest-of-patience-step-3/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-deep-forest-of-patience-step-4/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-deep-forest-of-patience-step-5/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-deep-forest-of-patience-step-6/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-deep-forest-of-patience-step-7/</loc></url>
   <url><loc>https://damagecheck.it/map/sleepy-dungeon-i/</loc></url>
   <url><loc>https://damagecheck.it/map/sleepy-dungeon-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/sleepy-dungeon-iii/</loc></url>
@@ -1147,10 +1079,6 @@
   <url><loc>https://damagecheck.it/map/sanctuary-entrance-iii/</loc></url>
   <url><loc>https://damagecheck.it/map/sanctuary-entrance-iv/</loc></url>
   <url><loc>https://damagecheck.it/map/the-cursed-sanctuary/</loc></url>
-  <url><loc>https://damagecheck.it/map/forgotten-hollow/</loc></url>
-  <url><loc>https://damagecheck.it/map/cave-fairy-sanctuary/</loc></url>
-  <url><loc>https://damagecheck.it/map/cave-fairy-store/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-faded-threshold/</loc></url>
   <url><loc>https://damagecheck.it/map/primeval-forest-i/</loc></url>
   <url><loc>https://damagecheck.it/map/primeval-forest-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/hanging-gardens-of-rot/</loc></url>
@@ -1168,17 +1096,14 @@
   <url><loc>https://damagecheck.it/map/perilous-descent-iii/</loc></url>
   <url><loc>https://damagecheck.it/map/decayed-tunnel-i/</loc></url>
   <url><loc>https://damagecheck.it/map/someone-else-s-grave/</loc></url>
-  <url><loc>https://damagecheck.it/map/rotten-house/</loc></url>
   <url><loc>https://damagecheck.it/map/decayed-tunnel-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/decayed-tunnel-iii/</loc></url>
   <url><loc>https://damagecheck.it/map/rotting-shaft-i/</loc></url>
   <url><loc>https://damagecheck.it/map/rotting-shaft-ii/</loc></url>
   <url><loc>https://damagecheck.it/map/lingering-regret/</loc></url>
-  <url><loc>https://damagecheck.it/map/bygone-days/</loc></url>
   <url><loc>https://damagecheck.it/map/precipice-of-darkness/</loc></url>
   <url><loc>https://damagecheck.it/map/dilapidated-tomb/</loc></url>
   <url><loc>https://damagecheck.it/map/another-sanctuary/</loc></url>
-  <url><loc>https://damagecheck.it/map/florina-beach/</loc></url>
   <url><loc>https://damagecheck.it/map/a-look-out-shed-around-the-beach/</loc></url>
   <url><loc>https://damagecheck.it/map/lorang-lorang/</loc></url>
   <url><loc>https://damagecheck.it/map/lorang-lorang-lorang/</loc></url>
@@ -1186,30 +1111,6 @@
   <url><loc>https://damagecheck.it/map/clang-and-lorang/</loc></url>
   <url><loc>https://damagecheck.it/map/hot-sand/</loc></url>
   <url><loc>https://damagecheck.it/map/the-king-s-sandbar/</loc></url>
-  <url><loc>https://damagecheck.it/map/1st-accompaniment-1st-stage/</loc></url>
-  <url><loc>https://damagecheck.it/map/1st-accompaniment-2nd-stage/</loc></url>
-  <url><loc>https://damagecheck.it/map/1st-accompaniment-3rd-stage/</loc></url>
-  <url><loc>https://damagecheck.it/map/1st-accompaniment-4th-stage/</loc></url>
   <url><loc>https://damagecheck.it/map/1st-accompaniment-last-stage/</loc></url>
   <url><loc>https://damagecheck.it/map/1st-accompaniment-bonus/</loc></url>
-  <url><loc>https://damagecheck.it/map/ant-tunnel-for-bowman/</loc></url>
-  <url><loc>https://damagecheck.it/map/magician-s-tree-dungeon/</loc></url>
-  <url><loc>https://damagecheck.it/map/thief-s-construction-site/</loc></url>
-  <url><loc>https://damagecheck.it/map/warrior-s-rocky-mountain/</loc></url>
-  <url><loc>https://damagecheck.it/map/free-market-entrance/</loc></url>
-  <url><loc>https://damagecheck.it/map/primrose-hill/</loc></url>
-  <url><loc>https://damagecheck.it/map/shortcut-hidden-street-1/</loc></url>
-  <url><loc>https://damagecheck.it/map/pig-town/</loc></url>
-  <url><loc>https://damagecheck.it/map/back-to-town/</loc></url>
-  <url><loc>https://damagecheck.it/map/shortcut-hidden-street-2/</loc></url>
-  <url><loc>https://damagecheck.it/map/down-and-down/</loc></url>
-  <url><loc>https://damagecheck.it/map/crossroads-of-corruption/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-tricolor-halls/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-dimlit-path/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-abandoned-house/</loc></url>
-  <url><loc>https://damagecheck.it/map/zelya-s-home/</loc></url>
-  <url><loc>https://damagecheck.it/map/road-s-end/</loc></url>
-  <url><loc>https://damagecheck.it/map/the-hidden-hollow/</loc></url>
-  <url><loc>https://damagecheck.it/map/yellow-mushroom-house/</loc></url>
-  <url><loc>https://damagecheck.it/map/backalley-semi-basement/</loc></url>
 </urlset>

@@ -1911,9 +1911,9 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   var WIDE = window.matchMedia("(min-width: 901px)");
   /* visitor counts (GoatCounter: no cookies, no personal data); only on the real site, never in previews */
   if (!window.__newUser && /(^|\.)damagecheck\.it$/.test(location.hostname)){
-    window.goatcounter = {path: p => p + (location.hash && location.hash !== "#calc" ? location.hash.split("/")[0] : "")};   // #char/<world>/<name> counts as #char: no character names
+    window.goatcounter = {path: p => p + (/^#(calc|monsters|maps|drops)?(\W|$)/.test(location.hash) ? "" : location.hash.split("/")[0])};   // #char/<world>/<name> counts as #char: no character names
     const gc = document.createElement("script"); gc.async = true; gc.src = "https://gc.zgo.at/count.js"; gc.dataset.goatcounter = "https://damagecheck.goatcounter.com/count"; document.head.appendChild(gc);
-    addEventListener("hashchange", () => { try { window.goatcounter.count && window.goatcounter.count({path: location.pathname + location.hash.split("/")[0]}); } catch(e){} });
+    addEventListener("hashchange", () => { try { window.goatcounter.count && window.goatcounter.count({path: location.pathname + location.hash.split(/[/?]/)[0]}); } catch(e){} });
   }
 </script>
 </head>
@@ -4002,7 +4002,7 @@ document.addEventListener("change", ev => { if (!ev.target.matches("[data-lvfile
 /* ---------- your own tiles ----------
    All tiles stand in one row, in the order you drag them to: the standard ones (by name) and your own, 7 at most. Both can be changed and removed: S.tileOff = the standard ones you took away (picking the same thing with the + brings it back). The arrows move the row one tile.
    S.tiles = ["dmg", "acc", {id, k, …}, "train", "weak"] (synced with your Discord login, like the rest of S) · S.dmgT = {cr, el, mob}: the switches and the monster on the Damage per hit tile · S.tileAt = the first tile on screen, -1 = the + on the left (per device) */
-const TILE_MAX = 8, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)"), DECK3 = matchMedia("(max-width:1249px)"), deckN = () => DECK3.matches ? 3 : 4;   // smaller screens have no row to move: every tile is simply shown, the + comes last
+const TILE_MAX = 10, TILE_STD = ["acc", "train", "weak", "dmg"], DECK_MQ = matchMedia("(min-width:1001px)"), DECK3 = matchMedia("(max-width:1249px)"), deckN = () => DECK3.matches ? 3 : 4;   // smaller screens have no row to move: every tile is simply shown, the + comes last
 const tileOff = () => Array.isArray(S.tileOff) ? S.tileOff.filter(k => TILE_STD.includes(k)) : [];
 /* until 22 Dec the first standard tile was Hit rate: a row nobody touched gets Damage per hit in its place, in a row you arranged it stays, as one of your own */
 function tilesOld(){
@@ -4592,7 +4592,7 @@ function renderSummary(){
 
 /* ---------- render: list ---------- */
 function renderList(){
-  const L = listState(), tab = L ? S.listTab : "mobs", sw = document.querySelector(".listsw");
+  const L = listState(), tab = L ? S.listTab : "mobs", sw = document.querySelector(".listsw"); shareSync();
   document.querySelector("#layoutMain > .list").classList.toggle("drops", tab === "drops"); document.querySelector("#layoutMain > .list").classList.toggle("maps", tab === "maps"); sw.querySelectorAll("button").forEach(b => { const on = b.dataset.listtab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
   $("inSearch").placeholder = {mobs:"Search monster…", maps:"Search map, monster or NPC…", drops:"Search drop…"}[tab]; document.querySelector(".msearch").classList.toggle("has", !!(L ? L.q : S.search));
   if (L) return L === DLS ? renderDropList() : renderMapList();
@@ -5556,7 +5556,7 @@ document.addEventListener("paste", e => {
   });
 });
 // switching page closes the open history panels (stats / equipment / info) and the open "See top 5" list
-window.addEventListener("hashchange", () => { S.histPanels = {}; S.topList = null; S.histOpen = null; try { save(); } catch(e){} renderAll(); });
+window.addEventListener("hashchange", () => { S.histPanels = {}; S.topList = null; S.histOpen = null; try { save(); } catch(e){} shareGo(); });
 $("btnManualGear").onclick = () => {   // open the fill-in form on the selected (or first empty) slot
   const order = ["weapon","hat","overall","top","bottom","gloves","shoes","cape","shield","earrings"];
   const sl = S.gearSel && order.includes(S.gearSel) && !S.gear[S.gearSel] ? S.gearSel : (order.find(k => !S.gear[k] && !((k === "top" || k === "bottom") && S.gear.overall) && !(k === "overall" && (S.gear.top || S.gear.bottom))) || S.gearSel || "weapon");
@@ -6376,7 +6376,7 @@ function toast(html){ const t = $("toast"); t.innerHTML = html; t.classList.add(
   let t = 0; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(draw, lw ? 150 : 0); }).observe(box); draw();
 })();
 
-renderAll();
+shareGo(); SHARE_WAIT = false; shareSync();
 })();
 </script>
 
