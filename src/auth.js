@@ -24,6 +24,10 @@
   // came in through a player's invite link: kept until you log in; it only counts for a new account (medals.js sends it, the Worker checks)
   { const q = new URLSearchParams(location.search), c = q.get("invite");
     if (c !== null){ q.delete("invite"); history.replaceState(null, "", location.pathname + (String(q) ? "?" + q : "") + location.hash); if (/^[\w-]{11}$/.test(c) && !auth) try { localStorage.setItem("dc_invite_v1", c); } catch(e){} } }
+  // "Scan gear" on 86Hub: kept while you log in with Discord (charpage.js opens the import)
+  { const q = new URLSearchParams(location.search);
+    if (q.get("from") === "86hub"){ const n = q.get("name") || "", w = (q.get("world") || "").toLowerCase(); ["from", "name", "world"].forEach(k => q.delete(k)); history.replaceState(null, "", location.pathname + (String(q) ? "?" + q : "") + location.hash);
+      try { sessionStorage.setItem("dc_86hub_v1", JSON.stringify({name: /^[A-Za-z0-9]{3,12}$/.test(n) ? n : "", world: /^(windia|zenith)$/.test(w) ? w : ""})); } catch(e){} } }
   function save1(){ try { if (auth) localStorage.setItem(TOK_KEY, JSON.stringify(auth)); else localStorage.removeItem(TOK_KEY); } catch(e){} }
 
   const api = async (path, method = "GET", body) => {
