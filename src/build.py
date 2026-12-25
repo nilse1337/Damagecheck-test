@@ -6,7 +6,7 @@ for it in _items: it.append(_req.get(it[0],""))
 # quest-only items whose quest is not in MeowDB's quest database (not in MSCW yet: Ossyria quests, events)
 _NOT_IN_GAME={n.lower().replace("’","'") for n in ["Blue Magic Cape","Red Magic Cape","White Magic Cape","Black Magic Cape","Blue Gaia Cape","Red Gaia Cape","White Gaia Cape","Black Gaia Cape","Beginner's Long Sword","Beginner's Triangular Zamadar","Beginner's Wooden Wand","Beginner's War Bow","Beginner's Garnier","Mark of the Beta","Pumpkin Basket",
   # only dropped by monsters outside Maple/Victoria Island (Ossyria, not in MSCW yet)
-  "White Seraphis","Oaker Scorpio","Green Ice Queen Skirt","Holy Spear","Light Scorpio","Dark Lineros","Blue Hinkel","Green Ice Queen"]}
+  "Blue Napoleon","White Seraphis","Oaker Scorpio","Green Ice Queen Skirt","Holy Spear","Light Scorpio","Dark Lineros","Blue Hinkel","Green Ice Queen"]}
 _items=[it for it in _items if it[0].lower().replace("’","'") not in _NOT_IN_GAME]
 _have=set(it[0] for it in _items)
 for r in open('extra_items.txt').read().strip().split(';'):
