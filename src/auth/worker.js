@@ -327,7 +327,10 @@ async function medals(req, env, user, out){
   if (typeof b.by === "string" && /^[\w-]{11}$/.test(b.by)) await env.DB.prepare("INSERT OR IGNORE INTO invited (who, by, t) SELECT ?1, m.user, ?2 FROM medals m WHERE m.code = ?3 AND m.user != ?4 AND EXISTS (SELECT 1 FROM users WHERE id = ?4 AND created > ?5)")
     .bind(await sha("invited" + user.id), now, b.by, user.id, now - 36e5).run();
   const r = await env.DB.prepare("SELECT code, (SELECT COUNT(*) FROM invited WHERE by = ?1) AS n FROM medals WHERE user = ?1").bind(user.id).first();
-  return out({ok: true, medals: m, code: r.code, invited: r.n, admin: await isAdmin(env, user.id)});   // admin: every border on the site is unlocked
+  // Christmas gift: registered or scanned from 24 to 26 December, wherever you live (so a bit wider in UTC). Until spring it's about last Christmas
+  const y = new Date(now - 90 * 864e5).getUTCFullYear(), xm = [user.id, Date.UTC(y, 11, 23, 10), Date.UTC(y, 11, 27, 12)];
+  const xmas = !!await env.DB.prepare("SELECT 1 FROM users WHERE id = ?1 AND created BETWEEN ?2 AND ?3 UNION SELECT 1 FROM reports WHERE user = ?1 AND kind = 'stats' AND t BETWEEN ?2 AND ?3").bind(...xm).first();
+  return out({ok: true, medals: m, code: r.code, invited: r.n, xmas, admin: await isAdmin(env, user.id)});   // admin: every border on the site is unlocked
 }
 
 async function ensure(env){

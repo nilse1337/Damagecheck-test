@@ -32,5 +32,10 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.equal((await mf.dispatchFetch("https://a/medals", {method: "POST", headers: O, body: "{}"})).status, 401);
   await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {...O, Authorization: "Bearer " + tok("11111")}});
   assert.equal((await db.prepare("SELECT (SELECT COUNT(*) FROM medals WHERE user = '11111') + (SELECT COUNT(*) FROM invited) AS n").first()).n, 0);
+  // the Christmas gift: an account made at Christmas, or an old one with a stat scan then; not a scan of something else or on another day
+  const X = Date.UTC(new Date(Date.now() - 90 * 864e5).getUTCFullYear(), 11, 25), rep = (id, user, kind, t) => db.prepare("INSERT INTO reports (id, user, kind, t) VALUES (?, ?, ?, ?)").bind(id, user, kind, t).run();
+  await add("55555", X); await add("66666", X - 5 * 864e5); await add("77777", 1); await add("88888", 1);
+  await rep("a", "77777", "stats", X); await rep("b", "88888", "item", X); await rep("c", "88888", "stats", X + 5 * 864e5);
+  assert.deepEqual(await Promise.all(["55555", "66666", "77777", "88888"].map(async id => (await call(id, {})).xmas)), [true, false, true, false]);
   console.log("medals ok"); await mf.dispose();
 })().catch(e => { console.error(e); process.exit(1); });

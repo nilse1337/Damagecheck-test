@@ -729,7 +729,9 @@ html.touring #toast,html[data-win~="impModal"] .wcard{display:none!important}
 .medpop{position:fixed;left:14px;z-index:49;display:flex;align-items:center;gap:14px;max-width:min(360px,calc(100vw - 28px));padding:12px 20px 12px 14px;border:2px solid var(--md3);border-radius:16px;background:linear-gradient(120deg,#17305c,#0f5a63);color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.45);opacity:0;transform:translateX(-40px) scale(.92);transition:opacity .25s,transform .35s cubic-bezier(.2,1.500,.4,1)}
 .medpop.on{opacity:1;transform:none}.medpop b{display:block;font-size:17px}.medpop small{display:block;font-size:13px;line-height:1.35;margin-top:2px}.medpop .mdl{width:54px;height:69px}.medpop.on .mdl{animation:medswing .55s ease-in-out .2s 4 alternate;transform-origin:50% 0}
 @keyframes medswing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}@media (prefers-reduced-motion:reduce){.medpop,.mslot{transition:none}.medpop.on .mdl{animation:none}}
-@media (max-width:900px){.medpop{left:50%;gap:7px;padding:4px 12px 4px 8px;border-width:1px;border-radius:99px;white-space:nowrap;transform:translate(-50%,-14px)}.medpop.on{transform:translate(-50%,0)}.medpop b{font-size:12.5px}.medpop .mdl{width:18px;height:23px}}
+@media (max-width:900px){.medpop{left:50%;gap:7px;padding:4px 12px 4px 8px;border-width:1px;border-radius:99px;white-space:nowrap;transform:translate(-50%,-14px)}.medpop.on{transform:translate(-50%,0)}.medpop b{font-size:12.5px}.medpop .mdl{width:18px;height:23px}.medpop.gift{width:calc(100vw - 28px);gap:12px;padding:10px 14px;border-radius:16px;white-space:normal}.medpop.gift b{font-size:15px}}
+.medpop img{width:84px;height:auto;flex:none}[data-glow]{border-radius:4px;outline:2px solid var(--md3);outline-offset:7px;box-shadow:0 0 26px 9px color-mix(in srgb,var(--md3) 45%,transparent);animation:medglow 1.1s ease-in-out infinite alternate}
+@keyframes medglow{from{outline-color:color-mix(in srgb,var(--md3) 45%,transparent);box-shadow:0 0 14px 4px color-mix(in srgb,var(--md3) 12%,transparent)}}@media (prefers-reduced-motion:reduce){[data-glow]{animation:none}}
 .charbar .remind-slot.wide{margin:0 0 12px}
 /* Character and Attack: one card each. Coloured title bar, the fields you can change, and below the line what follows from them */
 .cb-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -5724,7 +5726,7 @@ function impMageFields(){ const j = JOBS[($("impCls") || {}).value], mage = j &&
   document.querySelectorAll('[data-imp="attackMin"],[data-imp="attackMax"]').forEach(el => { el.disabled = !!mage; el.classList.toggle("off", !!mage); if (mage) el.classList.remove("miss"); el.placeholder = mage ? "not used for mages" : ""; }); }
 document.addEventListener("change", e => { if (e.target.id === "impCls") impMageFields(); });
 function statShow(res, pic, sc, djIn){
-    IMPW.scanLv = res.values.level;   // as read from the picture, for the High level medal
+    IMPW.scanLv = res.values.level || -1;   // as read from the picture, for the High level medal and the Christmas gift
     const c = $("impCanvas"); c.width = pic.width; c.height = pic.height; c.getContext("2d").drawImage(pic, 0, 0);
     if (IMPW.man === "fill" && !IMPW.cr) res.name = IMPW.manName;   // the name you typed beats the one on the picture
     if (IMPW.man && IMPW.cr){ const c = IMPW.cr; res.name = c.name; if (!res.job && !djIn && c.job) djIn = {job:c.job, conf:1}; if (res.values.level === undefined) res.values.level = c.level; }   // found on ClassicRank
@@ -5861,7 +5863,7 @@ function syncStatsToGear(){
   if (before.atkMax !== c.atkMax) ch.push(`Attack ${before.atkMin}~${before.atkMax} → ${c.atkMin}~${c.atkMax}`);
   if (ch.length){ save(); try { if (!$("impModal").classList.contains("open")) toast(`${first ? "Stats checked against your items" : "Your gear changed"}: ${ch.join(" · ")}`); } catch(e){} }   // not over the import window
 }
-function applyStat(res){ const v = res.values, job = detectJob(res.job, v).job; medalLevel(v, job, v.level); applyStatValues(v, job); }
+function applyStat(res){ const v = res.values, job = detectJob(res.job, v).job; medalLevel(v, job, v.level || -1); applyStatValues(v, job); }
 /* a scan of a different character must not keep the previous character's equipment */
 function impNewCharGear(){
   const nm = $("impName"), newName = nm ? nm.value.trim() : "", oldName = (S.charName || "").trim();

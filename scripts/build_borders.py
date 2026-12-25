@@ -96,7 +96,7 @@ BORDERS = {
   "lith": dict(tile="whiteMarble", k=1, out=(15, 14, 14),
     top=[("acc2/vicportTown/nature/3", -92, .32), ("acc2/vicportTown/nature/4", 96, .32), ("houseVPT/house4/basic/0", -52, .2), ("houseVPT/house5/basic/0", 56, .2), ("houseVPT/house6/basic/0", 0, .25), ("acc2/vicportTown/artificiality/5", -112, .3), ("acc2/vicportTown/artificiality/2", 112, .5), ("acc2/vicportTown/nature/13", -40, .4), ("acc2/vicportTown/nature/13", 44, .4, 1)],
     up=[("acc2/vicportTown/artificiality/2", -6, .7)], low=[("acc2/vicportTown/artificiality/5", -26, .36)]),
-  "xmas": dict(tile="christmas", k=.8, out=(18, 14, 14),
+  "xmas": dict(tile="christmas", k=.8, out=(18, 14, 14), behind=1,   # Niels: nothing over the block
     top=[("acc3/christmas/natuer/10", -58, .42), ("acc3/christmas/natuer/8", 58, .42), ("Christmas/HappyVillage/house5/0", 0, .25), ("acc3/christmas/acc/0", -92, .36, 1), ("acc3/christmas/acc/10", 104, .3), ("Christmas/Field/ani/4", -56, .8), ("Christmas/Field/ani/6", 62, .8)],
     up=[("acc3/christmas/acc/0", -8, .22)], low=[("acc3/christmas/acc/0", -26, .22)]),
   # the tigers of Korean Folk Town in their own Tiger Forest
@@ -190,10 +190,11 @@ def ground(b):
     for part, y in ("edD", None), ("edU", O - t):   # the end pieces of the ground on the corners
         c = tile(T[0 if part == "edU" else 2], part, k)
         if not c: continue
-        c = c[0]; y = H - O - I if y is None else y; x = O - s - 4; put(im, c, x, y); put(im, c.transpose(Image.FLIP_LEFT_RIGHT), W - x - c.width, y)
+        c = c[0]; c = c.crop((0, 0, 32, c.height)) if b.get("behind") and y else c; y = H - O - I if y is None else y; x = O - s - 4; put(im, c, x, y); put(im, c.transpose(Image.FLIP_LEFT_RIGHT), W - x - c.width, y)
     side = Image.new("RGBA", (S, H))
     for x in b["low"]: thing(side, x, O, H - O + d, (-28, 8), S - O + d)   # not into the part that repeats
     put(im, side, 0, 0); put(im, side.transpose(Image.FLIP_LEFT_RIGHT), W - S, 0)
+    if b.get("behind"): im.paste((0, 0, 0, 0), (O + I, O + I, W - O - I, H - O - I))
     return im
 
 def columns(b):   # pillars instead of ground: whole pieces at half their size, a head and a foot on every corner
