@@ -5280,6 +5280,7 @@ document.addEventListener("keydown", ev => {
   if (ev.key === "?" && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !document.documentElement.classList.contains("modalopen")){ ev.preventDefault(); helpOpen(); }
   else if (ev.key === "Escape" && $("welcome").classList.contains("on") && !document.querySelector(".modal.open")) $("welcomeClose").click(); });
 // skip link: straight to the content of the page you are on (for keyboard and screen reader users)
+$("navCalc").onclick = e => { if ($("navCalc").classList.contains("on")){ e.preventDefault(); window.scrollTo({top:0, behavior:"smooth"}); } };   // already on Home: back to the top
 $("skipLink").onclick = () => { const m = document.querySelector("main.page.on") || document.querySelector("main.page"); if (!m) return; m.setAttribute("tabindex", "-1"); m.focus({preventScroll: true}); window.scrollTo(0, 0); };
 // the open page is announced as the current one
 { const cur = () => ["navCalc","navGear","navHist","navTools"].forEach(id => { const a = $(id); if (a) a.toggleAttribute("aria-current", a.classList.contains("on")); if (a && a.hasAttribute("aria-current")) a.setAttribute("aria-current", "page"); });
