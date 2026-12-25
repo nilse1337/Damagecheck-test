@@ -2831,6 +2831,11 @@ html body #summary .tile.tile .th{margin-bottom:4px;height:34px}html body #summa
 html body #summary .tile.tile.tile[data-el]{--tc:var(--elc)!important}html body #summary .tile.tile.tile[data-el]:not(.open){border-top-color:var(--tc)!important}
 html body:not(.day) #summary .tile.tile.tile[data-el] .tvname{color:#fff!important;-webkit-text-fill-color:#fff;background:none!important;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 html body #summary .tile.tile.tile[data-el],html body #summary.ttsrc .tile.tile.open{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) var(--tiletop),transparent),color-mix(in srgb,var(--tc) 42%,transparent) 45%,transparent 96%),linear-gradient(0deg,var(--tileup),color-mix(in srgb,var(--tileup) 55%,transparent) 55%,transparent),var(--ttbg,var(--panel))!important;background-clip:padding-box!important}
+/* a tile that gets another colour (tileFlow in setTiles): the old and the new colour lie over each other, a fade as high as the tile moves down between them */
+html body #summary .tile.tile.tile.recol[data-el]{isolation:isolate;border-top-color:var(--tcb)!important;background:linear-gradient(0deg,var(--tileup),color-mix(in srgb,var(--tileup) 55%,transparent) 55%,transparent),var(--ttbg,var(--panel))!important;background-clip:padding-box!important}
+@property --tcb{syntax:"<color>";inherits:false;initial-value:transparent}
+.tcol{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,color-mix(in srgb,var(--c) var(--tiletop),transparent),color-mix(in srgb,var(--c) 42%,transparent) 45%,transparent 96%);--m:#000 0 33.3%,#0000 66.7%;-webkit-mask:linear-gradient(var(--m)) 0 100%/100% 300%;mask:linear-gradient(var(--m)) 0 100%/100% 300%}.tcol.was{--m:#0000 0 33.3%,#000 66.7%}
+.ttsvg stop{transition:stop-color .9s ease-in-out}
 html body #topTrain.ttlinked{border:3px solid transparent!important;border-radius:14px!important;background-image:none!important;box-shadow:0 12px 30px rgba(0,0,0,.3)!important}
 .glance{position:relative}
 .ttsvg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:4}
@@ -3872,6 +3877,17 @@ try { const ro = new ResizeObserver(() => requestAnimationFrame(ttLink)); ro.obs
 document.addEventListener("animationend", ev => { if (ev.target.id === "topTrain") ttLink(); });
 addEventListener("resize", () => requestAnimationFrame(ttLink));
 const TTCLOSE = `<div class="ttclosew"><button type="button" class="ttclose" data-ttclose="1" aria-label="Close the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tc1" d="M6 15l6-6 6 6"/><path class="tc2" d="M6 20l6-6 6 6"/></svg><span>Close</span></button></div>`;
+/* the tile's old colour runs over into the new one, from the top down */
+const flowBoxes = t => [".dcard", ".dmob", ".ti"].map(q => t.querySelector(q));   // parts of a tile that take its colour too
+function tileFlow(n, was, box){
+  const now = getComputedStyle(n).getPropertyValue("--tc").trim();
+  if (!now || now === was || !n.dataset.el || document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const T = {duration:900, easing:"ease-in-out"};
+  flowBoxes(n).forEach((e, i) => { if (e && box[i]) e.animate({backgroundColor:[box[i], getComputedStyle(e).backgroundColor]}, T); });
+  n.classList.add("recol"); n.animate({"--tcb":[was, now]}, {...T, fill:"forwards"});
+  const L = [["was", was], ["", now]].map(([c, v]) => { const i = document.createElement("i"); i.className = "tcol " + c; i.style.setProperty("--c", v); n.append(i); return i; });
+  Promise.all(L.map(i => i.animate({maskPosition:["0 100%", "0 0"], webkitMaskPosition:["0 100%", "0 0"]}, {...T, fill:"forwards"}).finished)).catch(() => {}).then(() => { L.forEach(i => i.remove()); n.classList.remove("recol"); });
+}
 /* put the At a glance tiles in place, but only swap the ones whose HTML changed: a Skip on one tile leaves the others (and their animations) alone */
 function setTiles(sm, html){
   if (DRAG) return;   // a tile is being dragged: letting go draws everything again
@@ -3881,7 +3897,8 @@ function setTiles(sm, html){
   nw.forEach(n => { n._src = n.outerHTML; pics.forEach(q => { const b = n.querySelector(q); if (b) b._pic = b.outerHTML; }); });
   if (old.length === nw.length && old.every(o => o._src)) nw.forEach((n, i) => { if (old[i]._src === n._src) return;
     pics.forEach(q => { const a = old[i].querySelector(q), b = n.querySelector(q); if (a && b && a._pic === b._pic) b.replaceWith(a); });   // the same monster or attack: keep its loaded picture, a new one blinks
-    old[i].replaceWith(n); });
+    const was = old[i].dataset.tid === n.dataset.tid && getComputedStyle(old[i]).getPropertyValue("--tc").trim(), box = was ? flowBoxes(old[i]).map(e => e && getComputedStyle(e).backgroundColor) : [];
+    old[i].replaceWith(n); if (was) tileFlow(n, was, box); });
   else { const L = nw.map(n => { const i = old.findIndex(o => o._src && o._src === n._src); return i < 0 ? n : old.splice(i, 1)[0]; }); old.forEach(o => o.remove()); sm.prepend(...L); }
 }
 /* ---------- the scan box on the "Time to level up" tile: only your stat window ----------
