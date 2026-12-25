@@ -20,32 +20,12 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("#impApply,#impNext") && window.__scanDebug && impReady()) setTimeout(() => { S.scanOf = S.charName ? cpId({world:cozyWorld(), name:S.charName}) : null; save(); charSend(); }, 0);   // after the values are applied
   else if (ev.target.closest("#impFinish")){ const gear = IMPW.only !== "stat"; setTimeout(() => { charSend(gear); if (gear) equipSend(); }, 0); }
 }, true);
-/* ---- characters you scanned while logged in before there were pages: claimed by themselves (the Worker says which names, oldScans), with the values of their newest save here.
-   ClassicRank says which world. A name it doesn't know was misread, except the character you are using now ---- */
-const CP_OLD = "dc_oldclaim_v1", cpMeId = () => (window.mfDiscord || {}).id;
-let cpOldRun = null;
-const claimOld = names => cpOldRun = cpOldRun || (async () => {   // how many became yours
-  const L = names.map(n => ({n, s:[...HIST.snaps].reverse().find(s => charKey(s.name) === n && JOBS[s.job] && s.lv)})).filter(x => x.s), at = {}; let done = 0;
-  for (const world of L.length ? ["windia", "zenith"] : []) for (let i = 0; i < L.length; i += 20){
-    if (i || world === "zenith") await new Promise(r => setTimeout(r, 1100));   // 20 names a request, about one a second (their rules without a key)
-    const r = await fetch(`${CR_API.slice(0, -1)}?names=${L.slice(i, i + 20).map(x => x.n).join(",")}&world=${world}&fields=name,level,family`, {referrerPolicy:"no-referrer"}); if (!r.ok) throw new Error("classicrank " + r.status);
-    for (const d of (await r.json()).data){ const x = L.find(y => y.n === charKey(d.name)), f = String(d.family || "").toLowerCase(); if (!x || f && f !== "beginner" && x.s.job !== "beginner" && f !== JOBS[x.s.job].cls) continue;
-      const off = Math.abs(d.level - x.s.lv); if (!at[x.n] || off < at[x.n].off) at[x.n] = {world, off}; } }
-  for (const {n, s} of L){
-    const cur = S.charImported && charKey(S.charName) === n, world = at[n] ? at[n].world : cur ? cozyWorld() : null; if (!world) continue;
-    const st = s.st || {}, score = cur ? gearScore().n : (window.__scanScores([{job:s.job, level:s.lv, str:st.str, dex:st.dex, int:st.int, luk:st.luk, attackMin:st.atkMin, attackMax:st.atkMax, magic:st.magic, critRate:st.critRate, critDamage:st.critDmg, accuracy:st.acc, gear:s.gear || {}}]) || [])[0];
-    const r = await window.__dcPost("/scan", {...charBody(s, {world, name:s.name}, score), old:1}); if (!r.ok) throw new Error(r.error);
-    if (r.claimed){ done++; if (cur && world === cozyWorld()){ S.scanOf = world + "/" + n; save(); } } }
-  return done;
-})().finally(() => { cpOldRun = null; });
-// once per account on this browser, without opening My Profile
-{ let tries = 0; const iv = setInterval(async () => {
-    if (++tries > 30 || window.__newUser || !window.__dcSync) return clearInterval(iv);
-    const id = cpMeId(); if (!id || document.hidden || cpKey()) return;
-    const ok = window.__dcSync.settled(); if (!ok && tries < 4) return;   // first the saves of your other devices
-    clearInterval(iv); if (localStorage.getItem(CP_OLD) === id) return;
-    try { const j = await window.__dcGet("/chars?mine=1"); if (!j.ok) return; const n = await claimOld(j.old); if (ok) localStorage.setItem(CP_OLD, id);
-      if (n) toast(`✓ ${n === 1 ? "Your character has its own page" : n + " of your characters have their own page"} now: see My Profile`); } catch(e){} }, 5000); }
+/* characters from before there were pages come from the Worker without a gear score (fillChars): the formula is here, so My Profile fills it in */
+async function cpScores(mine){
+  const L = mine.filter(c => c.score == null); if (!L.length) return;
+  const n = window.__scanScores(L.map(({st = {}, ...c}) => ({...st, job:c.job, level:c.level, attackMin:st.atkMin, attackMax:st.atkMax, critDamage:st.critDmg, accuracy:st.acc, gear:c.gear}))); L.forEach((c, i) => c.score = n[i]);
+  try { await window.__dcPost("/score", {chars:L.map(c => ({world:c.world, name:c.name, t:c.t, score:c.score, scoreV:GS_V}))}); } catch(e){}
+}
 /* ---- what others may see: the claimer picks per part, the Worker leaves the rest out ---- */
 const CP_PARTS = [["score", "Gear score"], ["stats", "Stats"], ["gear", "Equipment"], ["exp", "EXP"], ["build", "Build and attack"], ["fame", "Fame"], ["levels", "Level over time"]];
 /* the tooltips of the items scanned in this import, as one picture through the relay to the admin page (Ranking), like the stat window */
@@ -81,9 +61,9 @@ const CP = {key:null, st:"", c:null, mine:[], lv:""};
 async function cpLoad(k, key){
   const now = () => CP.key === key;
   try {
-    let mine = window.__dcIn() ? await window.__dcGet("/chars?mine=1") : null; if (!now()) return;
-    if (mine && mine.ok && mine.old.length && k.me && !window.__newUser){ let n = 0; try { n = await claimOld(mine.old); } catch(e){} if (n) mine = await window.__dcGet("/chars?mine=1"); if (!now()) return; }
+    const mine = window.__dcIn() ? await window.__dcGet("/chars?mine=1") : null; if (!now()) return;
     CP.mine = mine && mine.ok ? mine.chars : [];
+    if (!window.__newUser){ cpScores(CP.mine); const c = {world:cozyWorld(), name:S.charName || ""}; if (S.charImported && !S.scanOf && CP.mine.some(m => cpId(m) === cpId(c))){ S.scanOf = cpId(c); save(); } }   // yours: equipment you scan from now on goes to its page
     if (k.me){ if (mine && !mine.ok) throw 0; CP.c = CP.mine.find(c => charKey(c.name) === charKey(S.charName)) || CP.mine[0] || null; }
     else { CP.c = CP.mine.find(c => cpId(c) === cpId(k)) || null; if (!CP.c){ const r = await window.__dcGet(`/chars?world=${k.world}&name=${k.name}`); if (!now()) return; if (!r.ok) throw 0; CP.c = r.char; } }
     CP.st = "ok";
