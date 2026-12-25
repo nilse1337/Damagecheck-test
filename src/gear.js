@@ -606,7 +606,7 @@ function readTipCanvas0(c, forceSlot, res, live, tv){
             S[ammoKey()] = (hit.find(s => s[0] === S[ammoKey()]) || hit[0])[0]; IMGS[ammoKey()] = {src:snapshot(c), t:Date.now()}; saveImgs(); res({ok:true, stars:true}); }); return; }
         }
         if (!g){ res({ok:false}); return; }
-        const slot = placeGear(g, null); if (!slot){ res({ok:false, job:true}); return; } IMGS[slot] = {src:snapshot(c), icon:iconCrop(cc, r.icon), t:Date.now()}; if (slot === "overall"){ delete IMGS.top; delete IMGS.bottom; } if (slot === "top" || slot === "bottom") delete IMGS.overall; saveImgs(); res({ok:true, slot, g}); return;
+        const slot = placeGear(g, null); if (!slot){ res({ok:false, job:true}); return; } IMGS[slot] = {src:snapshot(c), icon:iconCrop(cc, r.icon), t:Date.now()}; if (slot === "overall"){ delete IMGS.top; delete IMGS.bottom; } if (slot === "top" || slot === "bottom") delete IMGS.overall; saveImgs(); res({ok:true, slot, g, sure:!!tv && !g.unsure && tipSure(c, tv.values)}); return;
       }
       // stars slot selected: a throwing-star tooltip → match the stars by their W.ATK
       const starSel = (forceSlot || S.gearSel) === "stars";
@@ -860,16 +860,36 @@ function stDiff(a, b){ a = a || {}; b = b || {}; let n = 0; for (const k of new 
 /* the tooltip's own pixels (grey), to see whether the same tooltip shows again */
 function tipPrint(c){ const w = c.width, h = c.height, d = c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, w, h).data, g = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) g[i] = (d[i*4] * 3 + d[i*4+1] * 6 + d[i*4+2]) / 10; return {w, h, g}; }
-// same tooltip = same size and (allowing a 2 px shift of the box) hardly a text pixel differs; another item or other scrolls changes letters
+// same tooltip = same size and (allowing a 2 px shift of the box) no text pixel differs; another item or other scrolls changes letters
 function tipSame(a, b){
   if (Math.abs(a.w - b.w) > 3 || Math.abs(a.h - b.h) > 3) return false;
-  const w = Math.min(a.w, b.w) - 3, h = Math.min(a.h, b.h) - 3, LIM = 3;
+  const w = Math.min(a.w, b.w) - 3, h = Math.min(a.h, b.h) - 3, LIM = 0;   // not one text pixel: a 3 and an 8 are only a few apart
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++){ let n = 0;
     for (let y = 3; y < h && n <= LIM; y++){ const ra = y * a.w, rb = (y + dy) * b.w + dx;
       for (let x = 3; x < w; x++){ const p = a.g[ra + x], q = b.g[rb + x]; if ((p > 140 || q > 140) && Math.abs(p - q) > 70) n++; } }
     if (n <= LIM) return true; }
   return false;
 }
+/* is this read certain? The pixel reader works in another way than Tesseract (v): at one of these sizes it must give the same number for every line, and never a stat Tesseract didn't see */
+function tipSure(c, v){
+  if (v.type === undefined || v.slots === undefined) return false;
+  const left = new Set(Object.keys(v));
+  for (const k of [1, 1.25, 1.5, 2]){ const u = document.createElement("canvas"); u.width = Math.round(c.width * k); u.height = Math.round(c.height * k);
+    const x = u.getContext("2d", {willReadFrequently:true}); x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0, u.width, u.height);
+    let w; try { w = TipOCR.read(x.getImageData(0, 0, u.width, u.height)).values; } catch(e){ continue; }
+    if (Object.keys(w).some(q => q !== "plus" && !(q in v))) return false;
+    for (const q in w) if (w[q] === v[q]) left.delete(q);
+    if (!left.size) return true; }
+  return false;
+}
+/* the same item with exactly the same stats */
+function sameItem(a, b){ const eq = (x = {}, y = {}) => [...new Set([...Object.keys(x), ...Object.keys(y)])].every(k => (+x[k] || 0) === (+y[k] || 0));
+  return a.sub === b.sub && (a.slots || 0) === (b.slots || 0) && eq(a.st, b.st) && eq(a.ex, b.ex) && !(a.name && b.name && a.name !== b.name); }
+/* how often this item was read since the screen is shared */
+function tipCount(slot, g){ const c = (LIVE.cnt = LIVE.cnt || {})[slot]; LIVE.cnt[slot] = {g, n:c && sameItem(c.g, g) ? c.n + 1 : 1}; }
+function sayAlready(slot){ const g = S.gear[slot], t = `Item already scanned: ${g.name || SLOTS.find(x => x[0] === slot)[1]} · ${[statLine(g.st), statLineEx(g)].filter(Boolean).join(" · ") || "no stats"}`; pipSay("ok", `${pipIcon(slot)}<span>${esc(t)}</span>${pipCount(slot)}`); return "✓ " + t; }
+const tipForget = () => { LIVE.tipDone = (LIVE.tipDone || []).filter(x => x.sure); };
+const statLineEx = g => EXSTATS.filter(([k]) => g.ex && g.ex[k]).map(([k, l]) => `${l} +${g.ex[k]}`).join(" · ");
 function forgetSlot(slot){ for (const m of ["hist", "lock", "picked"]) if (LIVE[m]) delete LIVE[m][slot]; }
 function liveTick(){
   if (!LIVE.video || LIVE.busy || LIVE.video.readyState < 2) return;
@@ -911,7 +931,9 @@ function liveTick(){
     // every 1.5 s: is the EQUIPMENT INVENTORY open? name what's worn — only while no tooltip is up (it covers the cells next to it)
     if (!b && Date.now() - (LIVE.invT || 0) > 1500 && !LIVE.invBusy){
       LIVE.invT = Date.now(); LIVE.invBusy = true; scanEquipWin(f).catch(e => console.error(e)).then(() => { LIVE.invBusy = false; }); }
-    if (!b){ LIVE.busy = false; if (LIVE.miss){ LIVE.miss = false; LIVE.last = ""; } return; }   // mouse went off an item that failed: hovering it again reads it again
+    if (!b){ LIVE.busy = false; LIVE.cur = null; if (LIVE.miss){ LIVE.miss = false; LIVE.last = ""; tipForget(); } return; }   // mouse went off an item that failed or wasn't certain: hovering it again reads it again
+    const at = [b.x, b.y, b.w, b.h];
+    if (LIVE.cur && LIVE.at.every((q, i) => Math.abs(q - at[i]) <= 3)){ LIVE.busy = false; return; }   // it has the stats and the tooltip hasn't moved: done, whatever moves behind it
     const pad = W > 2400 ? 3 : 2, x0 = Math.max(0, b.x - pad), y0 = Math.max(0, b.y - pad), w = Math.min(W - x0, b.w + pad*2), h = Math.min(H - y0, b.h + pad*2);
     const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d", {willReadFrequently:true}).drawImage(f, x0, y0, w, h, 0, 0, w, h);
     // same tooltip as last time? skip
@@ -921,17 +943,28 @@ function liveTick(){
     LIVE.last = sig;
     const tc = trimTip(c);
     // an item read once is not read again (Niels: no refreshing after the first read) — only a swapped item, whose tooltip looks different, is read again
-    const tp = tipPrint(tc), done = (LIVE.tipDone || []).find(x => S.gear[x.slot] === x.g && !x.g.unsure && tipSame(tp, x.p));
-    if (done){ LIVE.busy = false; const sl = SLOTS.find(s => s[0] === done.slot), m = `✓ ${sl ? sl[1] : done.slot} already read — click it on the left to change it`;
-      pipSay("ok", esc(m.split(" — ")[0]));
+    const tp = tipPrint(tc), done = (LIVE.tipDone || []).find(x => S.gear[x.slot] === x.g && tipSame(tp, x.p));
+    if (done){ LIVE.busy = false; if (LIVE.cur === done.slot){ LIVE.at = at; return; }   // still the same item under the mouse: its stats stay in view
+      LIVE.cur = done.slot; LIVE.at = at; tipForget(); const m = sayAlready(done.slot);
       if (LIVE.msg !== m){ LIVE.msg = m; if (IMPW.live && IMPW.step === "gear") renderLive(); } return; }
-    if (b.n) pipSay("", "Reading this item…");   // b.n: surely an item tooltip, not just a dark piece of the map
+    const had = Object.assign({}, S.gear), star0 = S[ammoKey()];
     readTipCanvas(tc, null, r => {
       LIVE.busy = false;
-      if (!r.ok){ LIVE.miss = true; if (b.n) pipSay("bad", r.job ? `✕ Not added: this item is not for a ${esc(CLASS_LABEL[S.char.cls])}` : "✕ Not scanned. Move your mouse off the item and hover it again"); return; }
+      if (!r.ok){ LIVE.miss = true; LIVE.cur = null; if (b.n){ clearTimeout(LIVE.badT);   // b.n: surely an item tooltip, not just a dark piece of the map. A moment later: a tooltip still opening is read again right away, that must not flash red
+        LIVE.badT = setTimeout(() => pipSay("bad", r.job ? `✕ Not added: this item is not for a ${esc(CLASS_LABEL[S.char.cls])}` : "✕ Not scanned. Move your mouse off the item and hover it again"), 1000); } return; }
       if (r.slot) (LIVE.tipShot = LIVE.tipShot || {})[r.slot] = tc;   // the tooltip it read, for 🐞 on the test site
-      if (r.slot && S.gear[r.slot]) LIVE.tipDone = (LIVE.tipDone || []).filter(x => x.slot !== r.slot).concat([{slot:r.slot, g:S.gear[r.slot], p:tp}]);
-      if (r.slot && S.gear[r.slot]){   // several reads of the same item: keep the stats read most often
+      LIVE.at = at;
+      if (r.stars){ const st = LIVE.cur === "stars"; LIVE.cur = "stars"; clearTimeout(LIVE.badT); tipForget(); LIVE.tipDone.push({slot:"stars", p:tp}); LIVE.miss = true;
+        if (st && star0 === S[ammoKey()]) return; tipCount("stars", {name:curStar()[0]}); }
+      const old = r.slot && had[r.slot], same = !!old && sameItem(old, r.g), still = LIVE.cur === r.slot;
+      const worse = still && !r.sure && LIVE.tipDone.some(x => x.sure && x.g === old) && old.sub === r.g.sub && old.name === r.g.name && !stDiff(old.st, r.g.st);   // the same item, read less well than before: something moved over it
+      if (worse){ S.gear[r.slot] = old; return; }
+      const again = same && !old.unsure && (still || r.sure && !(IMPW.live && IMPW.cr && !IMPW.slots[r.slot]));   // gear filled in from ClassicRank was never scanned
+      if (r.slot) LIVE.cur = r.slot; clearTimeout(LIVE.badT);
+      if (again) S.gear[r.slot] = old;   // you have it with exactly these stats: keep it as it is
+      if (r.slot && S.gear[r.slot]){ tipForget(); LIVE.tipDone = LIVE.tipDone.filter(x => x.slot !== r.slot).concat([{slot:r.slot, g:S.gear[r.slot], p:tp, sure:r.sure}]); if (!r.sure) LIVE.miss = true; }   // certain: never read again; otherwise only when you hover it again
+      if (again){ if (still) return; tipCount(r.slot, old); LIVE.n++; if (IMPW.live && IMPW.step === "gear") IMPW.slots[r.slot] = 1; LIVE.msg = sayAlready(r.slot); save(); if (!(IMPW.live && IMPW.step === "gear")) renderAll(); renderLive(); return; }
+      if (r.slot && !r.sure){   // several reads of the same item: keep the stats read most often
         const g = S.gear[r.slot], k = r.slot + "|" + g.sub, now = Date.now();   // not the name: a changing guess must not reset the count
         const h = (LIVE.hist = LIVE.hist || {})[r.slot];
         // clearly different stats = a different item (you changed gear), not a misread: start counting again
@@ -960,6 +993,7 @@ function liveTick(){
         if (g && pk && pk.sub === g.sub){   // you already told us which item this is: keep it
           const it = ITEMS.find(x => x.name === pk.name); if (it && fitPenalty(it, g) < 0.25){ g.name = pk.name; g.alts = [pk.name]; GSTATS.forEach(([q]) => { const b = it.st[q] || 0; if (b > 0 && (g.st[q] || 0) < b) g.st[q] = b; }); save(); } }
         else if (g && g.alts && g.alts.length > 1 && IMPW.live && IMPW.step === "gear"){ LIVE.mode = "choose"; IMPW.choose = r.slot; }   // not sure: stop and let you pick
+        if (S.gear[r.slot]) tipCount(r.slot, S.gear[r.slot]);
         setMsg(); scanToast(r); if (LIVE.mode === "choose") pipSay("ask", "Which item is this? Pick it on Damagecheck, then scanning goes on"); S.gearEdit = IMPW.edit || null; if (IMPW.live && IMPW.step === "gear"){ save(); renderLive(); } else { renderAll(); renderLive(); } }); else scanToast(r);
       LIVE.n++; if (IMPW.live && IMPW.step === "gear") IMPW.slots[r.stars ? "stars" : r.slot] = 1;
       function setMsg(){ if (r.stars) LIVE.msg = `✓ ${ammoName()} — ${curStar()[0]} (W.ATK +${curStar()[1]})`;
@@ -982,7 +1016,7 @@ async function liveStart(mode){
     // the game window at its own full size (2560×1600, 4K…): no scaling down by the browser, the reader needs every pixel
     try { const tr = st.getVideoTracks()[0], s0 = tr.getSettings(); await tr.applyConstraints({frameRate:10, width:{ideal:7680}, height:{ideal:4320}, resizeMode:"none"}); LIVE.capSize = [s0.width, s0.height, tr.getSettings().width, tr.getSettings().height]; } catch(e){}
     LIVE.stream = st; LIVE.video = document.createElement("video"); LIVE.video.muted = true; LIVE.video.playsInline = true; LIVE.video.srcObject = st; await LIVE.video.play();
-    LIVE.last = ""; LIVE.n = 0; LIVE.msg = "";
+    LIVE.last = ""; LIVE.n = 0; LIVE.msg = ""; LIVE.cnt = {}; LIVE.cur = null;
     st.getVideoTracks()[0].addEventListener("ended", liveStop);
     setTimeout(() => { try { TipOCR.read(new ImageData(4, 4)); } catch(e){} }, 30);   // build the letter shapes now, not on the first item
     LIVE.timer = setInterval(liveTick, 300);
@@ -995,19 +1029,21 @@ const PIP_HINT = "Hover an item in MapleStory";
 async function pipOpen(){
   if (PIP || !window.documentPictureInPicture || matchMedia("(max-width:900px)").matches) return;
   try {
-    const w = PIP = await documentPictureInPicture.requestWindow({width:360, height:90});
+    const w = PIP = await documentPictureInPicture.requestWindow({width:420, height:100, preferInitialWindowPlacement:true});
     w.document.title = "Damagecheck scan";
-    w.document.head.insertAdjacentHTML("beforeend", `<style>body{margin:0;height:100vh;overflow:hidden;background:#141a24;font:600 14px/1.35 system-ui,sans-serif}
-      #m{box-sizing:border-box;height:100%;display:flex;align-items:center;gap:10px;padding:8px 14px;border:2px solid #3b4658;color:#e6ebf3}
+    w.document.head.insertAdjacentHTML("beforeend", `<style>body{margin:0;height:100vh;overflow:hidden;background:#141a24;font:600 13.5px/1.35 system-ui,sans-serif}
+      #m{box-sizing:border-box;height:100%;display:flex;align-items:center;gap:10px;padding:8px 14px;border:2px solid #3b4658;color:#e6ebf3;transition:background .4s,border-color .4s}
       #m.ok{background:#12351f;border-color:#2fbf71;color:#c9f7dc}#m.bad{background:#3d1519;border-color:#e5484d;color:#ffd9db}#m.ask{background:#3a2a0b;border-color:#f5a524;color:#ffe3ad}
-      img{width:34px;height:34px;flex:none;border-radius:6px;background:#eef2f7;image-rendering:pixelated}.stok{font-size:18px}.stcnt{margin-left:auto;padding:1px 7px;border-radius:999px;background:#2fbf71;color:#08210f;font-size:11px}</style>`);
+      img{width:34px;height:34px;flex:none;border-radius:6px;background:#eef2f7;image-rendering:pixelated}.stok{font-size:18px}.stcnt{margin-left:auto;padding:1px 7px;border-radius:999px;background:#2fbf71;color:#08210f;font-size:11px;white-space:nowrap}</style>`);
     w.document.body.innerHTML = '<div id="m" role="status"></div>';
     w.addEventListener("pagehide", () => { if (PIP === w){ PIP = null; renderLive(); } });
     pipSay("", PIP_HINT); renderLive();
   } catch(e){ PIP = null; }
 }
 function pipClose(){ if (PIP) PIP.close(); }
-function pipSay(cls, html){ const m = PIP && PIP.document && PIP.document.getElementById("m"); if (m){ m.className = cls; m.innerHTML = html; } }
+function pipSay(cls, html){ clearTimeout(LIVE.badT); const m = PIP && PIP.document && PIP.document.getElementById("m"); if (m && m.dataset.v !== cls + html){ m.dataset.v = cls + html; m.className = cls; m.innerHTML = html; } }   // the same again: left alone, so it never flashes
+const pipIcon = slot => IMGS[slot] && IMGS[slot].icon ? `<img src="${IMGS[slot].icon}" alt="">` : '<span class="stok">✓</span>';
+const pipCount = slot => { const c = LIVE.cnt && LIVE.cnt[slot]; return c ? `<b class="stcnt">Scanned ${c.n}×</b>` : ""; };
 const pipBtn = () => window.documentPictureInPicture && !PIP && LIVE.stream ? '<button type="button" class="btn small" data-pipopen="1">Show scan pop-up over the game</button>' : "";
 function liveStop(){
   pipClose();
@@ -2758,7 +2794,7 @@ function scanToast(r){
   let txt;
   if (r.stars) txt = `${ammoName()} scanned — ${curStar()[0]} (W.ATK +${curStar()[1]})`;
   else if (r.slot){ const g = S.gear[r.slot]; if (!g) return;   // also without a cut-out picture: you always see that it was scanned
-    const exl = EXSTATS.filter(([k]) => g.ex && g.ex[k]).map(([k, l]) => `${l} +${g.ex[k]}`).join(' · ');
+    const exl = statLineEx(g);
     txt = `${SLOTS.find(s => s[0] === r.slot)[1]} scanned${g.name ? ' — ' + g.name : ''} · ${[statLine(g.st), exl].filter(Boolean).join(' · ') || 'no stats'}${g.slots ? ' · ' + g.slots + ' slots' : ''}`; }
   else return;
   let box = document.getElementById("scanToasts");
@@ -2771,7 +2807,7 @@ function scanToast(r){
   else { t = document.createElement("div"); t.className = "scantoast"; t.dataset.k = key; t.dataset.n = 1; box.appendChild(t); }
   const n = +t.dataset.n;
   t.innerHTML = `${ico}<span>${esc(txt)}</span>${n > 1 ? `<b class="stcnt" title="Confirmed ${n} times">${n}×</b>` : ''}`;
-  pipSay("ok", t.innerHTML);
+  pipSay("ok", `${ico}<span>${esc(txt)}</span>${pipCount(key)}`);
   clearTimeout(t._f); clearTimeout(t._r);
   t._f = setTimeout(() => t.classList.add("fade"), 1300);
   t._r = setTimeout(() => t.remove(), 2000);
