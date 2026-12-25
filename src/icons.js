@@ -10,11 +10,9 @@ const GMS_DELTA = {}; "1302009:5,1302001:6,1302002:3,1302003:-2,1302004:-2,13020
 const NO_GMS = new Set("Mithril Axe|Iron Burgonet Helm|Gold Burgonet Helm|Orihalcon Burgonet Helm|Green Icarus Cape|Yellow Icarus Cape|Blue Icarus Cape|White Tube Top|Red Striped Top|Brown Training Shirt|Red Striped T-Shirt|Brown Training Pants|Red Pao Bottoms|Blue Pao Bottoms|Black Pao Bottoms|Bennis Chain Pants|Silver Wind Shoes|Yellow Wind Shoes|Black Wind Shoes|Red Magic Shoes|Blue Magic Shoes|White Magic Shoes|Black Magic Shoes|Black Blue-Lined Shoes|Henesys Earrings|Kerning City Earrings|Steel Pow|Beginner’s Long Sword|Beginner’s Triangular Zamadar|Beginner’s Wooden Wand|Beginner’s War Bow|Beginner’s Garnier|Faded Maple Leaf Earrings|Blade of Harmony|Indigo Mop|Magical Destruction Bow".split("|").map(n => n.toLowerCase().replace(/[’']/g, "'")));
 /* names that differ between MSCW and GMS v83 (checked by eye on maplestory.io) */
 const MANUAL_GMS = {"blue icarus cape":"1102054", "blue pao bottoms":"1060031", "red pao bottoms":"1060032", "black pao bottoms":"1060033", "brown training shirt":"1040017", "brown training pants":"1060013"};
-let MSCW_I = null;   // item name → MeowDB item page id (MapleStory Classic World)
-function meowLink(name){   // a small link to the item's page on Maple Classic Tracker (or MeowDB)
-  const id = MSCW_I && name && MSCW_I[name.toLowerCase()];
-  if (!id) return ""; const [url, site] = itemUrl(name, id);
-  return `<a class="meowlink" href="${url}" target="_blank" rel="noopener" title="Open ${name.replace(/"/g, "&quot;")} on ${site}" onclick="event.stopPropagation()">${site} ↗</a>`;
+function meowLink(name){   // a small link to the item's page on Maple Classic Tracker
+  const url = itemUrl(name);
+  return url && `<a class="meowlink" href="${url}" target="_blank" rel="noopener" title="Open ${name.replace(/"/g, "&quot;")} on Maple Classic Tracker" onclick="event.stopPropagation()">Maple Classic Tracker ↗</a>`;
 }
 let MSCW_K = null;   // item name → MSCW picture id (MeowDB); MSCW sometimes uses other names than GMS for the same picture
 function itemIconId(name){ if (!name) return null; const k = String(name).toLowerCase().replace(/[’']/g, "'").trim(); if (MSCW_K && MSCW_K[k]) return MSCW_K[k]; if (MANUAL_GMS[k]) return MANUAL_GMS[k]; if (NO_GMS.has(k)) return null; const id = ICON_ID[k]; return id ? String(GMS_DELTA[id] || id) : null; }
