@@ -26,6 +26,7 @@ const {Miniflare, Response} = require("miniflare"), assert = require("assert"), 
     for (const st of [429, 401, 403, 500]){ await scan("Bbb", st); assert.equal(await left(), "bbb"); }                // later
     assert.deepEqual((await scan("Ccc", 200, {world: "zenith"})).map(x => x.name + x.world + x.powerVersion).sort(), ["BbbWindia1", "CccZenith1"]); assert.equal(await left(), "");
     await scan("Ddd", 429); await call("/unclaim", true, {world: "windia", name: "Ddd"}); assert.deepEqual((await scan("Eee", 200)).map(x => x.name), ["Eee"]); assert.equal(await left(), "");   // released meanwhile
+    await scan("Hid", 429); await call("/hide", true, {world: "windia", name: "Hid", hide: ["score"]}); assert.deepEqual((await scan("Hid", 200)).length, 0); assert.equal(await left(), "");   // the player hides the gear score
     await db.prepare("INSERT INTO offswitches (k, t) VALUES ('hubpower', 1)").run(); assert.equal((await scan("Fff", 200)).length, 0); assert.equal((await call("/online")).hub, false);
     await mf.dispose();
   }

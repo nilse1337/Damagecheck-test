@@ -70,6 +70,33 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
   // account deleted: its characters go too
   await call("/scan", "c", ch("Gone")); await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {Origin: "https://damagecheck.it", Authorization: "Bearer " + "c".repeat(30)}}); assert.equal(await get("gone", "a"), null); assert.equal(await db.prepare("SELECT 1 FROM charlevels WHERE name = 'gone'").first(), null);
   await call("/scan", "b", ch("Second", {job: "cleric", level: 31, gear: {}, score: 800})); await call("/scan", null, ch("Loose"));
+  // scanned while logged in, before there were pages: yours, when the character is also saved in your account
+  const O = await make(true), rep = (id, user, char, t, level = 40) => O.db.prepare("INSERT INTO reports (id, user, kind, t, char, vals) VALUES (?, ?, 'stats', ?, ?, ?)").bind(id, user, t, char, JSON.stringify({job: "bandit", level: "" + level})).run();
+  const own = (id, cur, ...snaps) => O.db.prepare("UPDATE users SET data = ? WHERE id = ?").bind(JSON.stringify({S: {charName: cur}, H: {snaps: snaps.map(name => ({name}))}}), id).run(), old = async who => (await O.call("/chars?mine=1", who)).old;
+  await O.call("/chars?mine=1", "b"); assert.deepEqual(await old("b"), []);   // makes the columns; an account without data
+  await own("22222", "First", "Alt", "Both", "Typed"); await own("33333", "Both", "Fake2"); const T0 = Date.now() - 9e6;
+  await rep("r1", "22222", "FIRST", T0, 38); await rep("r2", "22222", "First", T0 + 9); await rep("r3", "22222", "Alt", T0); await rep("r4", "22222", "Both", T0 + 5); await rep("r5", "33333", "Both", T0 + 3); await rep("r6", "33333", "Alt", T0 - 5); await rep("r7", "22222", "Notsaved", T0); await rep("x_debug1", "22222", "Typed", T0);
+  assert.deepEqual((await old("b")).sort(), ["alt", "first"]); assert.deepEqual(await old("c"), ["both"]);   // Alt: the other account's id is on an earlier scan, but it isn't saved there · Both: first scan wins
+  assert.equal((await O.call("/scan", "c", ch("First", {old: 1}))).saved, false); assert.equal((await O.call("/scan", null, ch("First", {old: 1}))).saved, false);
+  assert.equal((await O.call("/scan", "b", ch("First", {old: 1, level: 40}))).claimed, true); const seen = async (n, who) => (await O.call("/chars?world=windia&name=" + n, who)).char;
+  let f = await seen("first", "b"); assert.equal(f.t, T0 + 9); assert.deepEqual(f.levels, [[T0, 38], [T0 + 9, 40]]); assert(f.gear.weapon); assert.deepEqual(f.hide, ["gear"]); assert(!(await seen("first")).gear);   // from your private history: hidden until you show it
+  // a newer scan without login keeps its values and becomes yours
+  await O.call("/scan", null, ch("Alt", {level: 44})); assert.equal((await O.call("/scan", "b", ch("Alt", {old: 1, level: 40}))).claimed, true); f = await seen("alt", "b"); assert.equal(f.level, 44); assert.equal(f.mine, true);
+  // released: an old scan doesn't take it back, a new one does
+  await O.call("/unclaim", "b", {world: "windia", name: "Alt"}); assert.deepEqual(await old("b"), []); assert.equal((await O.call("/scan", "b", ch("Alt", {old: 1}))).saved, false); assert.equal((await O.call("/scan", "b", ch("Alt"))).claimed, true);
+  // hiding: only the claimer, and the Worker leaves it out everywhere
+  assert.equal((await O.call("/hide", "a", {world: "windia", name: "First", hide: ["score"]})).ok, false); assert.equal((await O.call("/hide", null, {world: "windia", name: "First", hide: []})).ok, false);
+  const all = ["score", "stats", "gear", "exp", "build", "fame", "levels"]; assert.deepEqual((await O.call("/hide", "b", {world: "windia", name: "First", hide: [...all, "x"]})).hide, all);
+  for (const who of [null, "a", "c"]){ f = await seen("first", who); for (const k of ["st", "gear", "exp", "build", "skill", "skillLv", "fame"]) assert(!(k in f), k); assert(!f.score); assert.deepEqual(f.levels || [], []); }
+  f = (await O.call("/chars?world=windia&names=first&levels=1", "a")).chars[0]; assert.equal(f.score, null); assert.deepEqual(f.levels, []); assert.equal((await O.call("/chars?world=windia&q=first")).chars[0].score, null);
+  f = await seen("first", "b"); assert.equal(f.score, 1234); assert(f.st && f.gear && f.levels.length === 2); await O.call("/scan", "b", ch("First")); assert.equal((await seen("first")).score ?? null, null);   // a new scan keeps your choice
+  await O.call("/hide", "b", {world: "windia", name: "First", hide: []}); assert.equal((await seen("first")).score, 1234); await O.mf.dispose();
+  // for the browser part: an account with two old characters
+  await db.prepare("INSERT INTO users (id, name, updated, created) VALUES ('44444', 'x', 0, 1)").run(); await db.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, '44444', ?)").bind(crypto.createHash("sha256").update("d".repeat(30)).digest("base64url"), Date.now() + 1e9).run();
+  const snap = (id, name, job, lv) => ({id, t: Date.now() - 1e6, name, lv, job, st: {str: 4, dex: 60, int: 4, luk: 150, acc: 90, atkMin: 200, atkMax: 500, magic: 5, critRate: 5, critDmg: 120}, gear: {weapon: {name: "Maple Wagner", sub: 16, st: {watk: 60}, slots: 1}}, skill: "savage-blow", skillLv: 10});
+  const HD = {snaps: [snap("s1", "Oldthief", "bandit", 40), snap("s2", "Oldzen", "bandit", 41), snap("s3", "Misread", "bandit", 41)], pics: {}};
+  const reset = async () => { await db.prepare("DELETE FROM chars WHERE user = '44444'").run(); await db.prepare("DELETE FROM suggrate").run(); await db.prepare("UPDATE users SET data = ?, updated = 5 WHERE id = '44444'").bind(JSON.stringify({v: 1, S: {charName: "Other"}, H: HD, gone: [], t: 1})).run(); };
+  await reset(); for (const s of HD.snaps) await db.prepare("INSERT INTO reports (id, user, kind, t, char, vals) VALUES (?, '44444', 'stats', ?, ?, ?)").bind("old" + s.id, s.t, s.name, JSON.stringify({job: s.job, level: "" + s.lv})).run();
   console.log("worker ok");
 
   const b = await chromium.launch();
@@ -81,10 +108,11 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
         if (u.hostname.startsWith("damagecheck-auth")){ if (q.method() === "OPTIONS") return r.fulfill({status: 204, headers: cors}); sent.push(u.pathname);
           if (u.pathname === "/levels") return r.fulfill({headers: cors, json: {ok: true, levels: [30, 35, 40, 44].map((l, i) => [Date.now() - (9 - i * 2) * 864e5, l])}});
           const a = await mf.dispatchFetch("https://a" + u.pathname + u.search, {method: q.method(), headers: {Origin: "https://damagecheck.it", Authorization: q.headers().authorization || ""}, body: q.postData() || undefined}); return r.fulfill({status: a.status, headers: cors, json: await a.json()}); }
+        if (u.hostname === "classicrank.com" && u.searchParams.get("names")) return r.fulfill({headers: {"access-control-allow-origin": "*"}, json: {data: u.searchParams.get("world") === "zenith" ? [{name: "Oldzen", level: 42, family: "Thief"}] : [{name: "Oldthief", level: 41, family: "Thief"}, {name: "Oldzen", level: 41, family: "Warrior"}]}});
         if (u.hostname === "classicrank.com" && u.pathname.includes("avatar")) return r.fulfill({body: fs.readFileSync(path.join(ROOT, "maker.png")), contentType: "image/png", headers: {"access-control-allow-origin": "*"}});
         return r.abort(); });
       const p = await c.newPage(); p.on("pageerror", e => { console.log(n, "ERR", e.message); process.exitCode = 1; });
-      await p.addInitScript(l => { for (const k in l) if (!localStorage.getItem(k)) localStorage.setItem(k, l[k]); }, {...(who ? {dc_auth_v1: JSON.stringify({token: who.repeat(30), user: {id: "22222", name: "Player", avatar: ""}})} : {}), ...ls});
+      await p.addInitScript(l => { for (const k in l) if (!localStorage.getItem(k)) localStorage.setItem(k, l[k]); }, {...(who ? {dc_auth_v1: JSON.stringify({token: who.repeat(30), user: {id: who === "d" ? "44444" : "22222", name: "Player", avatar: ""}})} : {}), ...ls});
       await p.goto("https://damagecheck.it/" + hash); await p.waitForTimeout(2500); return {c, p, sent};
     };
     const shot = async (p, k) => { assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), k + " too wide"); if (OUT) await p.screenshot({path: `${OUT}/${n}-${k}.png`, fullPage: true}); };
@@ -99,7 +127,15 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
     assert.equal(new URL(p.url()).hash, "#profile"); assert.equal(await p.locator("#charBody a.hchr").count(), 3); await shot(p, "profiel");
     await p.locator("a.hchr", {hasText: "Mine"}).click(); await p.waitForTimeout(700); assert.equal(await p.locator("#charBody h2").innerText(), "Mine"); await c.close();
     // an admin looks at a character nobody claimed
-    ({c, p} = await open("a", "#char/windia/Loose")); assert(await p.locator(".cpfree").isVisible()); assert(await p.locator("#charBody [data-newscan]").isVisible()); await shot(p, "niet-geclaimd"); await c.close();
+    ({c, p} = await open("a", "#char/windia/Loose")); assert(await p.locator(".cpfree").isVisible()); assert.equal(await p.locator("#charBody :is([data-newscan],[data-dcgo])").count(), 0); await shot(p, "niet-geclaimd"); await c.close();   // no claim offer on someone else's page
+    // old scans: claimed on opening My Profile, both characters, the misread name not. Then hide a part
+    await reset(); ({c, p} = await open("d", "#profile", {"msacc-history-v1": JSON.stringify(HD)})); await p.waitForSelector("#charBody a.hchr", {timeout: 20000});
+    assert.deepEqual((await p.locator("#charBody a.hchr h3").allInnerTexts()).sort(), ["Oldthief", "Oldzen"]); assert.deepEqual((await db.prepare("SELECT world, name, score > 0 AS s FROM chars WHERE user = '44444' ORDER BY name").all()).results, [{world: "windia", name: "oldthief", s: 1}, {world: "zenith", name: "oldzen", s: 1}]);
+    assert.equal(await p.locator('[data-cphide="gear"]').getAttribute("aria-pressed"), "false"); await p.locator('[data-cphide="score"]').click(); await p.waitForSelector('[data-cphide="score"][aria-pressed="false"]'); assert(/Gear score/.test(await p.locator(".cpfacts").innerText()));
+    const nm = await p.locator("#charBody h2").innerText(); assert.equal((await db.prepare("SELECT hide FROM chars WHERE shown = ?").bind(nm).first()).hide, ",score,gear,"); await shot(p, "zelf-kiezen"); await c.close();
+    // the same without opening My Profile
+    await reset(); ({c, p} = await open("d", "", {"msacc-history-v1": JSON.stringify(HD)})); for (let i = 0; i < 60 && (await db.prepare("SELECT COUNT(*) AS n FROM chars WHERE user = '44444'").first()).n < 2; i++) await p.waitForTimeout(500);
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM chars WHERE user = '44444'").first()).n, 2); await c.close();
     console.log(n, "ok");
   }
   await b.close(); await mf.dispose();
