@@ -32,6 +32,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `friends.js` | the Your friends tile: sort, add someone from Damagecheck (`/chars?q=`), and the window that reads the in-game buddy list from the shared screen or at most 4 screenshots (`buddies` in `ocr.js`) and shows levels over time; saved in `S.friends`; test: `test/friends_test.js` |
 | `../fonts/` | Nunito, Fredoka and Press Start 2P (latin, OFL), used by `page2.html` and `style2.js`; goes along to the live site |
 | `tess.js`, `tipocr.js`, `ocr.js`, `charinfo.js` | desktop scanner (Tesseract) and the stat, tooltip and CHARACTER INFO readers. On a shared screen `tipByLine` (`gear.js`) finds the item tooltip by its white line and orange dots; test: `test/tooltip_test.js` |
+| `gear.js` `pipOpen`, `pipSay` | the scan notice on top of the game while scanning gear on a PC: a small always-on-top window (Document Picture-in-Picture; opens only in a click, where a browser lacks it the notice in the corner stays the only one); test: `test/scanpop_test.js` |
 | `paddle.js`, `mobile.js` | phone scanner (PaddleOCR via ONNX Runtime Web) |
 | `sync.js`, `qr.js` | phone ↔ computer link |
 | `frames.js` | borders around the character block: own pixel art drawn from shapes, and ten made of the game's own pictures (`borders/`, scripts/build_borders.py) (`FRAMES`), one to choose per 7 achievements in the medals window |
