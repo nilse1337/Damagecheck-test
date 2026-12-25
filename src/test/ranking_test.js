@@ -30,7 +30,8 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
       if (u.hostname === "damagecheck.it"){ const f = path.join(ROOT, u.pathname === "/" ? "index.html" : u.pathname); return fs.existsSync(f) ? r.fulfill({body: fs.readFileSync(f), contentType: mime[f.split(".").pop()] || "application/octet-stream"}) : r.fulfill({status: 404, body: ""}); }
       if (u.hostname.startsWith("damagecheck-auth")){ if (r.request().method() === "OPTIONS") return r.fulfill({status: 204, headers: cors});
         if (u.pathname === "/admin/reportphotos") return r.fulfill({headers: cors, json: {ok: true, photos: [], text: "x\n\nAlso read:\nHP           1294 / 1294\nWeapon Def   147\n"}});
-        const a = await mf.dispatchFetch("https://a" + u.pathname + u.search, {headers: {Origin: "https://damagecheck.it", Authorization: r.request().headers().authorization || ""}}); return r.fulfill({status: a.status, headers: cors, json: await a.json()}); }
+        const a = await mf.dispatchFetch("https://a" + u.pathname + u.search, {method: r.request().method(), body: r.request().postData() || undefined, headers: {Origin: "https://damagecheck.it", Authorization: r.request().headers().authorization || ""}}); return r.fulfill({status: a.status, headers: cors, json: await a.json()}); }
+      if (u.hostname === "classicrank.com" && u.searchParams.get("names")) return r.fulfill({headers: cors, json: {data: u.searchParams.get("world") === "zenith" ? [{name: "Beta", level: 46, family: "Magician"}] : [{name: "Alpha", level: 45, family: "Thief"}, {name: "Beta", level: 90, family: "Warrior"}, {name: "Gamma", level: 12, family: "Magician"}]}});
       hosts.push(u.hostname); return r.abort(); });
     const p = await c.newPage(); p.on("pageerror", e => { throw e; });
     await p.goto("https://damagecheck.it/admin.html"); await p.evaluate(t => { localStorage.setItem("dc_admin_v1", t); localStorage.setItem("msacc-fire-ice-v4", "mine"); }, T);
@@ -58,6 +59,9 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
     await p.click('[data-rk="magic"]'); await p.waitForSelector(".more .grid"); assert.equal(await p.locator(".more").count(), 1);   // stays open in another order
     if (OUT) await p.screenshot({path: `${OUT}/${n}.png`});
     await p.click('tr[data-char="ALPHA"]'); assert.equal(await p.locator(".more").count(), 0);
+    // pages for older scans: Beta is another job on Windia, so Zenith; Gamma can't have lost levels
+    if (n === "pc"){ await p.click("#rfill button"); await p.waitForFunction(() => /made/.test(document.querySelector("#rfill").textContent), null, {timeout: 15000}); assert(/2 character pages made. 1 not found/.test(await p.locator("#rfill").innerText()));
+      assert.deepEqual((await db.prepare("SELECT world, name, user FROM chars ORDER BY name").all()).results, [{world: "windia", name: "alpha", user: null}, {world: "zenith", name: "beta", user: null}]); }
     await c.close();
   }
   await b.close(); await mf.dispose(); console.log("ok");

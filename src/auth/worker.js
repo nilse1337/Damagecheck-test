@@ -45,10 +45,13 @@ export default {
       if (url.pathname === "/suggest" && req.method === "POST") return await suggest(req, env, user, origin, out);   // these three also work without a login
       if (url.pathname === "/thanks" && req.method === "POST") return await thanks(req, env, user, out);
       if (url.pathname === "/guild" && req.method === "POST") return await guild(req, env, user, out);
+      if (url.pathname === "/chars" && req.method === "GET") return await chars(url, env, user, out);
+      if (url.pathname === "/scan" && req.method === "POST") return await saveScan(req, env, user, out);
       if (!user) return out({ok: false, error: "not logged in"}, 401);
       { const st = url.searchParams.get("style");   // the site style this account uses (last device wins), for the admin page; written only when it changed
         if (/^([1-9]|10)$/.test(st)) try { await env.DB.prepare("UPDATE users SET style = ?1 WHERE id = ?2 AND style IS NOT ?1").bind(st, user.id).run(); } catch (e) {} }
       if (url.pathname === "/medals" && req.method === "POST") return await medals(req, env, user, out);
+      if (url.pathname === "/unclaim" && req.method === "POST") return await unclaim(req, env, user, out);
       if (url.pathname.startsWith("/admin/")){
         // only the Discord ids in ADMIN_IDS (a Worker setting): checked here on every call, the page itself proves nothing
         if (!await isAdmin(env, user.id)) return out({ok: false, error: "not allowed"}, 403);
@@ -287,8 +290,8 @@ const TOPICS = [["scanner", "Scanner & import", /\b(scan\w*|ocr|screenshots?|imp
 const topicList = () => TOPICS.map(([k, name]) => ({k, name}));
 const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
 const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
-// an account is deleted: its medals and invites go, its suggestions stay without a name
-const forget = (env, id) => ["UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM invited WHERE by = ?"].map(q => env.DB.prepare(q).bind(id));
+// an account is deleted: its medals, invites and claimed characters go, its suggestions stay without a name
+const forget = (env, id) => ["UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM chars WHERE user = ?"].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
   const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(); if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
@@ -336,6 +339,55 @@ async function medals(req, env, user, out){
   return out({ok: true, medals: m, code: r.code, invited: r.n, xmas, admin: await isAdmin(env, user.id)});   // admin: every border on the site is unlocked
 }
 
+/* ---------- scanned characters: one row per world + name (table chars), for the character pages (charpage.js on the site) and the tiles that compare characters ----------
+   Read them ONLY through charRows(): it leaves out what may not be public. The claimer's Discord id (column user) never goes to a page.
+   POST /scan {world, name, level, job, score, st, gear, …}   after a stat window scan. Logged in = it is yours from then on, and only your scans change it
+   GET /chars?world=&names=a,b,c   {chars: [{world, name, level, job, score, t, claimed}]}, only the ones that are there
+   GET /chars?world=&name=a        {char: the same + st, fame, …, gear (only when claimed), mine, can (release it), open (everyone may see it)} or null · ?mine=1: all of yours
+   POST /unclaim {world, name}     let go of a character: the claimer or an admin */
+const CHARS_PUBLIC = true;   // Niels, 25 Dec: every scan may be public, old ones too. False = visitors only get characters claimed by an owner (ADMIN_IDS) and their own; admins get everything
+const WORLDS = ["windia", "zenith"], CHAR_MAX = 200, CHAR_OWN = 30, SCANS_HOUR = 40;
+const owners = env => String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), charName = n => /^[A-Za-z0-9]{3,12}$/.test(n);
+async function charFind(env, user, where, ...binds){
+  const all = CHARS_PUBLIC || !!user && await isAdmin(env, user.id), see = JSON.stringify([...owners(env), ...(user ? [user.id] : [])]);
+  return (await env.DB.prepare(`SELECT * FROM chars WHERE (?1 OR user IN (SELECT value FROM json_each(?2))) AND ${where}`).bind(all ? 1 : 0, see, ...binds).all()).results;
+}
+const charRow = r => ({world: r.world, name: r.shown, level: r.level, job: r.job, score: r.score, t: r.t, claimed: !!r.user});
+async function charRows(env, user, world, names){   // names null = every character of that world
+  return (await charFind(env, user, "world = ?3 AND (?4 IS NULL OR name IN (SELECT value FROM json_each(?4)))", world, names && JSON.stringify(names.map(n => String(n).toLowerCase())))).map(charRow); }
+async function chars(url, env, user, out){
+  const q = k => url.searchParams.get(k), world = q("world"), adm = !!user && await isAdmin(env, user.id);
+  const full = r => ({...JSON.parse(r.data), ...charRow(r), mine: !!user && r.user === user.id, can: !!r.user && (adm || !!user && r.user === user.id), open: CHARS_PUBLIC || owners(env).includes(r.user)});
+  if (q("mine")) return user ? out({ok: true, chars: (await charFind(env, user, "user = ?3 ORDER BY t DESC", user.id)).map(full)}) : out({ok: false, error: "not logged in"}, 401);
+  if (!WORLDS.includes(world)) return out({ok: false, error: "bad world"}, 400);
+  if (q("names") !== null) return out({ok: true, chars: await charRows(env, user, world, q("names").split(",").filter(charName).slice(0, CHAR_MAX))});
+  if (!charName(q("name"))) return out({ok: false, error: "bad name"}, 400);
+  const r = (await charFind(env, user, "world = ?3 AND name = ?4", world, q("name").toLowerCase()))[0]; return out({ok: true, char: r ? full(r) : null});
+}
+async function saveScan(req, env, user, out){
+  const b = await readSmall(req), now = Date.now(), n = (v, max = 1e6) => v !== null && v !== "" && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : undefined;
+  const nums = (o, max) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, v]) => /^[A-Za-z]{2,12}$/.test(k) && typeof v === "number" && Math.abs(v) <= max).slice(0, 20));
+  if (!b || !WORLDS.includes(b.world) || !charName(b.name) || !/^[a-z]{4,14}$/.test(b.job) || !(n(b.level, 200) >= 1)) return out({ok: false, error: "bad character"}, 400);
+  if ((await offKeys(env)).includes("scans")) return out({ok: true, saved: false});
+  const ip = await sha("scan" + (req.headers.get("CF-Connecting-IP") || "?")), key = b.name.toLowerCase(), me = user ? user.id : null;
+  await env.DB.prepare("DELETE FROM suggrate WHERE t < ?").bind(now - 36e5).run();   // the same hour list as the suggestions, under its own hash
+  const c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM suggrate WHERE ip = ?1) AS n, (SELECT COUNT(*) FROM chars WHERE user = ?2 AND NOT (world = ?3 AND name = ?4)) AS own").bind(ip, me, b.world, key).first();
+  if (c.n >= SCANS_HOUR || c.own >= CHAR_OWN) return out({ok: false, error: "too many"}, 429);
+  const gear = Object.fromEntries(Object.entries(b.gear && typeof b.gear === "object" ? b.gear : {}).filter(([k, g]) => /^[a-z]{3,8}$/.test(k) && g && typeof g === "object").slice(0, 12)
+    .map(([k, g]) => [k, {name: plain(g.name, 60), sub: n(g.sub, 99), plus: n(g.plus, 20), slots: n(g.slots, 20), st: nums(g.st, 9999)}]));
+  const data = JSON.stringify({st: nums(b.st, 1e6), gear: me ? gear : undefined, fame: Number.isFinite(b.fame) ? b.fame : undefined, exp: n(b.exp, 100), build: plain(b.build, 40) || undefined, skill: /^[a-z0-9-]{2,30}$/.test(b.skill) ? b.skill : undefined, skillLv: n(b.skillLv, 30)});
+  const [, r] = await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
+    env.DB.prepare(`INSERT INTO chars (world, name, shown, level, job, score, t, user, claimed, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT(world, name) DO UPDATE SET
+      shown = ?3, level = ?4, job = ?5, score = ?6, t = ?7, user = COALESCE(chars.user, ?8), claimed = COALESCE(chars.claimed, ?9), data = ?10 WHERE chars.user IS NULL OR chars.user = ?8`)
+      .bind(b.world, key, b.name, Math.round(b.level), b.job, n(b.score) === undefined ? null : Math.round(b.score), now, me, me ? now : null, data)]);
+  return out({ok: true, saved: r.meta.changes > 0, claimed: r.meta.changes > 0 && !!me});   // saved false: someone else claimed it
+}
+async function unclaim(req, env, user, out){
+  const b = await readSmall(req) || {}, r = await env.DB.prepare("UPDATE chars SET user = NULL, claimed = NULL, data = json_remove(data, '$.gear') WHERE world = ?1 AND name = ?2 AND user IS NOT NULL AND (?3 OR user = ?4)")
+    .bind(String(b.world), String(b.name).toLowerCase(), await isAdmin(env, user.id) ? 1 : 0, user.id).run();
+  return r.meta.changes ? out({ok: true}) : out({ok: false, error: "not yours"}, 403);
+}
+
 async function ensure(env){
   if (ready) return;
   await env.DB.batch([
@@ -358,6 +410,8 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS invited_by ON invited(by)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggrate (ip TEXT, t INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS chars (world TEXT, name TEXT, shown TEXT, level INTEGER, job TEXT, score INTEGER, t INTEGER, user TEXT, claimed INTEGER, data TEXT, PRIMARY KEY (world, name))"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS chars_user ON chars(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
   for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
@@ -412,7 +466,7 @@ async function admin(req, url, env, me, out){
   if (p === "ranking" && req.method === "GET"){
     const real = " FROM reports WHERE kind = 'stats' AND char IS NOT NULL AND id NOT LIKE '%\\_debug%' ESCAPE '\\'", char = url.searchParams.get("char");   // not the photo series for training
     // SQLite: next to a single MAX() the other columns come from that same row
-    if (!char) return out({ok: true, chars: (await db.prepare("SELECT id, char, vals, MAX(t) AS t, COUNT(*) AS scans" + real + " GROUP BY LOWER(char)").all()).results});
+    if (!char) return out({ok: true, chars: (await db.prepare("SELECT id, char, vals, MAX(t) AS t, COUNT(*) AS scans, LOWER(char) IN (SELECT name FROM chars) AS page" + real + " GROUP BY LOWER(char)").all()).results});
     const scans = (await db.prepare(REP.replace(/ FROM reports$/, "") + real + " AND LOWER(char) = LOWER(?) ORDER BY t DESC LIMIT 100").bind(char).all()).results, by = scans.find(r => r.user);
     const a = await db.prepare("SELECT id, name, json_extract(data, '$.S.gear') AS gear FROM users WHERE LOWER(json_extract(data, '$.S.charName')) = LOWER(?1) ORDER BY id = ?2 DESC, updated DESC LIMIT 1").bind(char, by ? by.user : "").first();
     return out({ok: true, scans, account: a && {id: a.id, name: a.name, gear: JSON.parse(a.gear || "{}")}});
@@ -514,6 +568,15 @@ async function admin(req, url, env, me, out){
       const r = await (topic ? db.prepare("UPDATE suggestions SET topic = ? WHERE id = ?").bind(b.topic, String(b.request || "")) : db.prepare("UPDATE suggestions SET status = ?, decided = ? WHERE id = ?").bind(b.status, b.status === "new" ? null : now, String(b.request || ""))).run();
       if (!r.meta.changes) return out({ok: false, error: "no such suggestion"}, 404);
       await log(a, b.request, topic ? "topic: " + b.topic : b.status); return out({ok: true, decided: b.status === "new" ? null : now});
+    }
+    if (a === "charfill"){   // pages for characters scanned before there were pages (Ranking tab): the page works out world and gear score, the values come from the scan itself. Never over a newer row, never claimed
+      const L = (Array.isArray(b.chars) ? b.chars : []).filter(c => c && WORLDS.includes(c.world)).slice(0, 100), num = v => v === "" || v == null || !isFinite(v) ? undefined : +v;
+      const rows = (await db.prepare("SELECT id, char, vals, t FROM reports WHERE kind = 'stats' AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(L.map(c => String(c.id)))).all()).results, put = [];
+      for (const r of rows){ let v; try { v = JSON.parse(r.vals); } catch (e) {} const c = L.find(x => x.id === r.id); if (!v || !charName(r.char) || !/^[a-z]{4,14}$/.test(v.job) || !(+v.level >= 1 && +v.level <= 200)) continue;
+        const st = Object.fromEntries([["str", "str"], ["dex", "dex"], ["int", "int"], ["luk", "luk"], ["acc", "accuracy"], ["atkMin", "attackMin"], ["atkMax", "attackMax"], ["magic", "magic"], ["critRate", "critRate"], ["critDmg", "critDamage"]].map(([k, q]) => [k, num(v[q])]));
+        put.push(db.prepare("INSERT OR IGNORE INTO chars (world, name, shown, level, job, score, t, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(c.world, r.char.toLowerCase(), r.char, +v.level, v.job, Number.isFinite(c.score) ? Math.round(c.score) : null, r.t, JSON.stringify({st, exp: num(v.expPct)}))); }
+      const n = put.length ? (await db.batch(put)).reduce((s, r) => s + r.meta.changes, 0) : 0;
+      await log(a, "", n + " character pages made"); return out({ok: true, n});
     }
     if (a === "border"){   // redraw this border, please
       if (!/^[a-z]{2,20}$/.test(b.border)) return out({ok: false, error: "no such border"}, 400);

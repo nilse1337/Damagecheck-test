@@ -1,0 +1,77 @@
+/* ================= CHARACTER PAGES (#char/<world>/<name>) AND MY PROFILE (#profile) =================
+   After a stat window scan the character goes to the auth Worker (/scan: name, world, level, job, stats, equipment, gear score). Logged in with Discord = the
+   scan claims it. The Worker decides who may see what (CHARS_PUBLIC in auth/worker.js). Pictures come from ClassicRank. */
+const cpKey = () => { const m = location.hash.match(/^#char\/(windia|zenith)\/([A-Za-z0-9]{3,12})$/); return location.hash === "#profile" ? {me:true} : m ? {world:m[1], name:m[2]} : null; };
+const cpLink = c => `#char/${c.world}/${c.name}`, cpId = c => c.world + "/" + c.name.toLowerCase();
+/* ---- sending: S.scanOf = the character whose stat window was scanned here, so typed-in characters are never sent ---- */
+async function charSend(){
+  if (!window.__dcPost || window.__newUser || !S.charImported || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "")) return;
+  const c = {world:cozyWorld(), name:S.charName}; if (S.scanOf !== cpId(c)) return;
+  const s = snapNow("");
+  try {
+    const r = await window.__dcPost("/scan", {...c, level:s.lv, job:s.job, score:gearScore().n, st:s.st, fame:s.fame, exp:s.exp && s.exp.pct, build:s.build && buildName(s.build), skill:s.skill, skillLv:s.skillLv,
+      gear:Object.fromEntries(Object.entries(s.gear).map(([k, g]) => [k, {name:g.name, sub:g.sub, plus:g.plus, slots:g.slots, st:g.st}]))});
+    if (r.ok && !r.saved && window.__dcIn()) toast(`${esc(c.name)} is already claimed by another Discord account, so its page wasn't changed.`);
+    if (cpKey()){ CP.key = null; renderCharPage(); }
+  } catch(e){}
+}
+document.addEventListener("click", ev => {
+  if (ev.target.closest("#impApply,#impNext") && window.__scanDebug && impReady()) setTimeout(() => { S.scanOf = S.charName ? cpId({world:cozyWorld(), name:S.charName}) : null; save(); charSend(); }, 0);   // after the values are applied
+  else if (ev.target.closest("#impFinish")) setTimeout(charSend, 0);   // with the equipment
+}, true);
+/* ---- the page ---- */
+const CP = {key:null, st:"", c:null, mine:[], lv:""};
+async function cpLoad(k, key){
+  const now = () => CP.key === key;
+  try {
+    const mine = window.__dcIn() ? await window.__dcGet("/chars?mine=1") : null; if (!now()) return;
+    CP.mine = mine && mine.ok ? mine.chars : [];
+    if (k.me){ if (mine && !mine.ok) throw 0; CP.c = CP.mine.find(c => charKey(c.name) === charKey(S.charName)) || CP.mine[0] || null; }
+    else { CP.c = CP.mine.find(c => cpId(c) === cpId(k)) || null; if (!CP.c){ const r = await window.__dcGet(`/chars?world=${k.world}&name=${k.name}`); if (!now()) return; if (!r.ok) throw 0; CP.c = r.char; } }
+    CP.st = "ok";
+  } catch(e){ if (now()) CP.st = "err"; }
+  if (!now()) return; renderCharPage();
+  const c = CP.c; if (!c) return;
+  try { const j = await (await fetch(`${CR_HIST}?world=${c.world}&name=${c.name}`)).json(); if (!now() || !j.ok) return;
+    CP.lv = lvChart([...j.levels.map(x => ({t:+x[0], lv:+x[1]})).filter(p => p.lv <= c.level), {t:c.t, lv:c.level}]); renderCharPage(); } catch(e){}
+}
+const cpPic = c => `<div class="hpict"><img src="https://classicrank.com/api/avatar/${c.world}/${encodeURIComponent(c.name)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith('🧍')"></div>`;
+const cpHead = (t, sub, c) => `<div class="sechead" data-c="${c || "char"}"><b>${t}</b><span class="sh-sub">${sub || ""}</span></div>`;
+const cpEmpty = (ico, t, x, btn) => `<section class="panel hempty"><div style="font-size:34px">${ico}</div><b>${t}</b><div class="note">${x}</div>${btn || ""}</section>`;
+const cpGo = () => window.__dcIn() ? `<button type="button" class="btn primary" data-newscan="1">Scan my stat window</button>` : `<button type="button" class="btn primary" data-dcgo="1">Log in with Discord</button>`;
+function renderCharPage(){
+  const k = cpKey(), box = $("charBody"); if (!k || !box || !window.__dcGet) return;
+  const key = (window.__dcIn() ? "in:" : "out:") + (k.me ? "me" : cpId(k));
+  if (CP.key !== key){ Object.assign(CP, {key, st:"load", c:null, mine:[], lv:""}); if (!(k.me && !window.__dcIn())) cpLoad(k, key); else CP.st = "ok"; }
+  const c = CP.c, claim = window.__dcIn() ? "Scan its stat window and it becomes yours." : "Log in with Discord, then scan its stat window and it becomes yours.";
+  let h;
+  if (CP.st === "load") h = cpEmpty("⏳", "Loading…", "");
+  else if (CP.st === "err") h = cpEmpty("📡", "Couldn't reach the server", "Try again in a moment.", `<button type="button" class="btn" data-cpagain="1">Try again</button>`);
+  else if (!c && k.me) h = cpHead("My profile") + cpEmpty("🪪", window.__dcIn() ? "No characters claimed yet" : "Your character gets its own page",
+    window.__dcIn() ? "Scan the stat window of your character while you are logged in. That claims it, and its page shows up here." : "Log in with Discord and scan the stat window of your character. That claims it, and its page shows up here.", cpGo());
+  else if (!c) h = cpHead(esc(k.name)) + cpEmpty("🔍", `There is no page for ${esc(k.name)} here`, `Is this your character? ${claim}`, cpGo());
+  else {
+    const J = JOBS[c.job] || {label:c.job}, gear = c.gear || {}, items = Object.keys(gear).length, s = {st:c.st, gear, job:c.job}, sk = c.skill && SKILLS.find(x => x.k === c.skill), pc = c.exp;
+    const facts = [["Gear score", c.score != null ? fmt(c.score) : null], ["Build", c.build], ["Main attack", sk ? sk.name + (c.skillLv ? ` · Lv ${c.skillLv}` : "") : null], ["Fame", c.fame], ["Last scan", crDay(c.t, true)]].filter(x => x[1] != null && x[1] !== "");
+    h = (c.mine && CP.mine.length > 1 ? cpHead("My characters", "pick one to see its page") + `<div class="hchars">${CP.mine.map(m => `<a class="panel hchr ${cpId(m) === cpId(c) ? "on" : ""}" href="${cpLink(m)}">${cpPic(m)}<div><h3>${esc(m.name)}</h3><p><b>Lv ${m.level}</b> · ${esc((JOBS[m.job] || {}).label || m.job)}</p></div></a>`).join("")}</div>` : "")
+      + cpHead(c.mine ? "My profile" : "Character")
+      + `<section class="panel cphead">${cpPic(c)}<div class="cpwho"><h2>${esc(c.name)}</h2><p><b>Lv ${c.level}</b> · ${esc(J.label)} · <img src="${WORLD_ICON[c.world]}" alt=""> ${c.world === "zenith" ? "Zenith" : "Windia"}</p>
+          ${pc != null ? `<div class="expbar"><b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i></span><span>[${pc}%]</span></div>` : ""}
+          <span class="${c.claimed ? "hin" : "cpfree"}">${c.mine ? "✓ Yours" : c.claimed ? "✓ Claimed" : "Not claimed yet"}</span></div>
+        <dl class="cpfacts">${facts.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl>
+        ${c.claimed ? "" : `<div class="cpact"><p><b>Is this your character?</b> ${claim}</p>${cpGo()}</div>`}
+        ${c.mine || c.can ? `<div class="cpact"><p>${c.open ? "Everyone with the link can see this page." : "This page isn't public yet."}</p>${c.open ? `<button type="button" class="btn" data-cpcopy="${cpLink(c)}">Copy link</button>` : ""}${c.can ? `<button type="button" class="btn" data-cprelease="${cpId(c)}" title="For a character that isn't yours, for example after a misread name">Release</button>` : ""}</div>` : ""}</section>`
+      + cpHead("Stats", "from the stat window") + `<section class="panel cpsec">${histStats(s)}</section>`
+      + (!c.claimed ? "" : cpHead("Equipment", `${items} item${items === 1 ? "" : "s"}`) + `<section class="panel cpsec">${items ? histEquip(s) : `<div class="note">No equipment scanned yet.</div>`}</section>`)
+      + (CP.lv ? cpHead("Level over time", "", "glance") + `<section class="panel cpsec">${CP.lv}</section>` : "");
+  }
+  if (box.dataset.h !== h){ box.dataset.h = h; box.innerHTML = h; }
+}
+document.addEventListener("click", async ev => {
+  if (ev.target.closest("[data-cpagain]")){ CP.key = null; renderCharPage(); return; }
+  const cp = ev.target.closest("[data-cpcopy]"); if (cp){ try { await navigator.clipboard.writeText(location.origin + location.pathname + cp.dataset.cpcopy); toast("✓ Link copied"); } catch(e){ location.hash = cp.dataset.cpcopy; toast("Copy the link from the address bar"); } return; }
+  const rl = ev.target.closest("[data-cprelease]"); if (!rl) return;
+  if (!rl.classList.contains("sure")){ rl.classList.add("sure"); rl.textContent = "Release it?"; setTimeout(() => { if (rl.isConnected){ rl.classList.remove("sure"); rl.textContent = "Release"; } }, 3500); return; }   // two clicks, like the ✕ on Characters
+  const [world, name] = rl.dataset.cprelease.split("/");
+  try { const r = await window.__dcPost("/unclaim", {world, name}); if (!r.ok) throw 0; if (S.scanOf === world + "/" + name){ S.scanOf = null; save(); } toast("✓ Released: another account can claim it now"); CP.key = null; renderCharPage(); } catch(e){ toast("Couldn't release it. Try again in a moment."); }
+});

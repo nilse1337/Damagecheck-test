@@ -1301,6 +1301,15 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .hpanels{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:10px;padding:2px 14px 14px 104px}
 .hpanels .hpanel{width:auto;min-width:0}
 @media (max-width:1000px){.hpanels{grid-template-columns:1fr;padding-left:14px}}
+/* ---- character page (charpage.js): everything below each other ---- */
+.cphead{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-top:10px;padding:16px}.cphead .hpict{width:96px;height:112px}
+.cpwho h2{margin:0;font-size:26px;line-height:1.2;overflow-wrap:anywhere}.cpwho p{margin:2px 0 6px;color:var(--muted)}.cpwho p b{color:var(--text)}.cpwho p img{width:16px;height:16px;vertical-align:-3px}
+.cpwho .expbar{margin-bottom:8px}.cpfree{font-size:12.5px;font-weight:800;color:var(--muted)}
+.cpfacts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:0 0 0 auto}.cpfacts dt{font-size:12px;font-weight:600;color:var(--muted)}.cpfacts dd{margin:2px 0 0;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.cpact{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:12px;border-top:1px solid var(--line)}.cpact p{margin:0 auto 0 0;font-size:13.5px;color:var(--muted)}.cpact p b{color:var(--text)}
+.cpsec{margin-top:10px;padding:14px}.cpsec .lvc{max-width:620px}.cpsec .kgrid.kgrid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.cpsec .heqg{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+#pageChar .hempty .btn{margin-top:12px}#pageChar a.hchr{color:inherit;text-decoration:none}
+@media (max-width:900px){.cphead{gap:12px}.cphead .hpict{width:72px;height:84px}.cpwho{flex:1;min-width:0}.cpfacts{margin:0;flex:1 0 100%}}
 /* ---- Character history: a card per character, then its saves as boxes like Character and Attack (.cb-grp) ---- */
 .hchars{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:10px}
 .panel.hchr{position:relative;display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 14px;align-items:center;padding:14px;cursor:pointer;transition:filter .15s}.hchr:hover{filter:brightness(1.1)}
@@ -1890,9 +1899,9 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
   var WIDE = window.matchMedia("(min-width: 901px)");
   /* visitor counts (GoatCounter: no cookies, no personal data); only on the real site, never in previews */
   if (!window.__newUser && /(^|\.)damagecheck\.it$/.test(location.hostname)){
-    window.goatcounter = {path: p => p + (location.hash && location.hash !== "#calc" ? location.hash : "")};
+    window.goatcounter = {path: p => p + (location.hash && location.hash !== "#calc" ? location.hash.split("/")[0] : "")};   // #char/<world>/<name> counts as #char: no character names
     const gc = document.createElement("script"); gc.async = true; gc.src = "https://gc.zgo.at/count.js"; gc.dataset.goatcounter = "https://damagecheck.goatcounter.com/count"; document.head.appendChild(gc);
-    addEventListener("hashchange", () => { try { window.goatcounter.count && window.goatcounter.count({path: location.pathname + location.hash}); } catch(e){} });
+    addEventListener("hashchange", () => { try { window.goatcounter.count && window.goatcounter.count({path: location.pathname + location.hash.split("/")[0]}); } catch(e){} });
   }
 </script>
 </head>
@@ -3253,6 +3262,9 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
 <main class="page" id="pageHist">
   <div id="histBody"></div>
 </main>
+<main class="page" id="pageChar">
+  <div id="charBody"></div>
+</main>
 <main class="page" id="pageTools">
   <div class="sechead" data-c="glance"><b>Tools</b><span class="sh-sub">other free fan-made tools for MapleStory Classic World that work well next to Damage Check</span></div>
   <div class="toolgrid" id="toolList"></div>
@@ -3305,13 +3317,13 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
   <p class="note" style="margin:0 0 10px">MS Classic Damage Check works out your accuracy, damage and best upgrades against every monster in MapleStory Classic World — from your own stat window and gear.</p>
   <p class="note" style="margin:0 0 10px">damagecheck.it is a free fan-made tool for <b>MapleStory Classic World (MSCW)</b>. Import your CHARACTER STAT window from a screenshot (or type your stats) and see, for every monster, your <b>hit chance</b>, the <b>accuracy you need</b> for 100%, how many <b>hits to kill</b> it takes with your skill, and how much <b>EXP per hit</b> you get. Find the best place to train for your level, see which monsters are weak to your element, and get the <b>gear and scroll upgrades</b> that add the most damage for your budget — with Windia and Zenith market prices. Works for every class: Warrior, Magician (F/P, I/L, Cleric), Bowman and Thief.</p>
   <div class="maker"><button type="button" class="makerpic" id="makerPic" aria-label="Tijgertje123"><img data-src="https://classicrank.com/api/avatar/windia/Tijgertje123" alt="" data-fallback="maker.png" onerror="if(this.dataset.fallback&&this.src!==this.dataset.fallback)this.src=this.dataset.fallback" alt="Tijgertje123"></button><div><small>Made by</small><b>Tijgertje123</b><span>Windia · MapleStory Classic World</span></div></div>
-  <ul class="sf-list"><li><b>Monster, map, item, drop and quest data</b> — <a href="https://meowdb.com" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-underline-offset:2px">NiaDB</a> (MeowDB)</li><li><b>Usual Free Market prices</b> — Cozy Markets</li><li><b>Character pictures and levels</b> — <a href="https://classicrank.com" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-underline-offset:2px">ClassicRank</a></li><li><b>EXP and mesos per hour</b> — <a href="https://mapleclassictracker.app" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-underline-offset:2px">Maple Classic Tracker</a></li><li>Everything runs in your browser. Your character and history stay on your own device.</li></ul>
+  <ul class="sf-list"><li><b>Monster, map, item, drop and quest data</b> — <a href="https://meowdb.com" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-underline-offset:2px">NiaDB</a> (MeowDB)</li><li><b>Usual Free Market prices</b> — Cozy Markets</li><li><b>Character pictures and levels</b> — <a href="https://classicrank.com" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-underline-offset:2px">ClassicRank</a></li><li><b>EXP and mesos per hour</b> — <a href="https://mapleclassictracker.app" target="_blank" rel="noopener" style="color:inherit;font-weight:700;text-underline-offset:2px">Maple Classic Tracker</a></li><li>Everything is worked out in your browser. A scanned character gets a public page with its name, level, stats and gear score.</li></ul>
 </div></div>
 <div class="modal" id="sfLegal"><div class="panel" style="max-width:480px">
   <div class="mhead"><h3>Disclaimer</h3><button class="btn small" data-close="sfLegal" style="margin-left:auto">✕</button></div>
   <p class="note" style="margin:0 0 10px">This is a free, fan-made tool. It is not affiliated with or endorsed by Nexon. MapleStory and all related names and images belong to Nexon.</p>
   <p class="note" style="margin:0 0 10px">All numbers are estimates based on known formulas and community data. The game can differ, so use them as a guide.</p>
-  <p class="note" style="margin:0">Privacy: we count visits with GoatCounter — no cookies, no personal data, no tracking across sites. Your character data stays in your own browser.</p>
+  <p class="note" style="margin:0">Privacy: we count visits with GoatCounter — no cookies, no personal data, no tracking across sites. A character whose stat window you scan gets a public page: name, world, level, job, stats and gear score, plus its equipment once you claim it with Discord. Your Discord name is never on it.</p>
 </div></div>
 <div class="modal" id="mobPick"><div class="panel" style="max-width:520px;width:100%">
   <div class="mhead"><h3>🎯 Select a monster</h3><button class="btn small" data-close="mobPick" style="margin-left:auto">✕</button></div>
@@ -3395,7 +3407,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
     </ul>
     <div class="hsh">Good to know</div>
     <ul class="hkeys">
-      <li>Everything stays in this browser. Nothing to install, no account needed.</li>
+      <li>Nothing to install, no account needed. A scanned character gets its own public page.</li>
       <li>The site only reads pictures of your game window. It never touches the game.</li>
       <li>Leveled up or new gear? Press <b>📷 Update stat window</b> under <b>More stats &amp; buffs</b>.</li>
       <li>Keyboard: <kbd>?</kbd> opens this help, <kbd>Esc</kbd> closes a window.</li>
@@ -3472,7 +3484,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
     <div class="mhead"><h3 id="impTitle">📷 Import your character stats</h3><button class="btn small" data-close="impModal" style="margin-left:auto">✕</button></div>
     <div class="impsteps" id="impSteps"></div>
     <div class="impsum" id="impSumStat"></div>
-    <p class="note" id="impIntro" style="margin:0 0 12px">Screenshot your in-game <b>CHARACTER STAT</b> window with the DETAIL panel open, then drop it here, choose a file, or paste with Ctrl+V. It's read in your browser — nothing is uploaded.</p>
+    <p class="note" id="impIntro" style="margin:0 0 12px">Screenshot your in-game <b>CHARACTER STAT</b> window with the DETAIL panel open, then drop it here, choose a file, or paste with Ctrl+V. It's read in your browser. Your character then gets a public page with its stats.</p>
     <div class="implive" id="impLive"></div>
     <label class="drop" id="drop">Drop screenshot here · click to choose · or Ctrl+V (tip: Ctrl+V anywhere on the site works too)<input type="file" id="impFile" accept="image/*" hidden></label>
     <div class="imp" id="impResult" style="display:none">
@@ -4982,12 +4994,13 @@ function renderTools(){
   </article>`).join("");
 }
 function renderPage(){
-  if (location.hash === "#gear" || location.hash === "#history" || location.hash === "#tools") setDrawer(false);
-  const page = location.hash === "#gear" ? "gear" : location.hash === "#history" ? "hist" : location.hash === "#tools" ? "tools" : "calc";
-  $("pageCalc").classList.toggle("on", page === "calc"); $("pageGear").classList.toggle("on", page === "gear"); $("pageHist").classList.toggle("on", page === "hist"); $("pageTools").classList.toggle("on", page === "tools");
+  if (location.hash === "#gear" || location.hash === "#history" || location.hash === "#tools" || cpKey()) setDrawer(false);
+  const page = cpKey() ? "char" : location.hash === "#gear" ? "gear" : location.hash === "#history" ? "hist" : location.hash === "#tools" ? "tools" : "calc";
+  $("pageCalc").classList.toggle("on", page === "calc"); $("pageGear").classList.toggle("on", page === "gear"); $("pageHist").classList.toggle("on", page === "hist"); $("pageTools").classList.toggle("on", page === "tools"); $("pageChar").classList.toggle("on", page === "char");
   $("navCalc").classList.toggle("on", page === "calc"); $("navGear").classList.toggle("on", page === "gear"); $("navHist").classList.toggle("on", page === "hist"); $("navTools").classList.toggle("on", page === "tools");
-  setTimeout(() => medalAdd("tabs", page), 0);
+  if (page !== "char") setTimeout(() => medalAdd("tabs", page), 0);   // the 4 tabs of the menu
   if (page === "hist") try { renderHistory(); } catch(e){ console.error(e); }
+  if (page === "char") try { renderCharPage(); } catch(e){ console.error(e); }
   if (page === "tools") try { renderTools(); } catch(e){ console.error(e); }
   return page;
 }
@@ -5002,7 +5015,7 @@ function renderAll(){
   const page = renderPage();
   renderHeaderGear();
   $("btnImport").dataset.tip = '<b style="color:#ff6b6b">Reset data</b><br>Clears your character, gear and choices so you can start over. Your saved character history stays.';   // the two header buttons always stay the same
-  $("welcome").classList.toggle("on", !S.charImported && !S.charTemplate && !WELCOME_PEEK && !(typeof tourAt !== "undefined" && tourAt >= 0));
+  $("welcome").classList.toggle("on", page !== "char" && !S.charImported && !S.charTemplate && !WELCOME_PEEK && !(typeof tourAt !== "undefined" && tourAt >= 0));
   { const nod = !S.charImported && !S.charTemplate; document.body.classList.toggle("nodata", nod);   // nothing scanned yet: one glowing "Get started!" instead of scan + reset
     const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : 'Add <span class="nsw">new </span>character'; if (l.innerHTML !== t) l.innerHTML = t; } }
   if ($("tourOn")) $("tourOn").checked = S.tour === "on";
