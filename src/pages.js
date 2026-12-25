@@ -170,10 +170,11 @@ ${group([...MAPS].sort((a, b) => a.area.localeCompare(b.area) || a.title.localeC
 
 const PAGES = {monster:[listPage, MOBS, mobPage], item:[itemList, ITEMS, itemPage], map:[mapList, MAPS, mapPage]};
 if (OUT){
+  // the sitemap leaves out maps without monsters (Niels: not every map)
   const put = (d, s) => { fs.mkdirSync(d, {recursive:true}); fs.writeFileSync(path.join(d, "index.html"), s); }, urls = [""];
-  for (const [k, [list, L, one]] of Object.entries(PAGES)){ const dir = path.join(OUT, k); fs.rmSync(dir, {recursive:true, force:true}); put(dir, list()); L.forEach((x, i) => put(path.join(dir, x.slug), one(x, i))); urls.push(k + "/", ...L.map(x => `${k}/${x.slug}/`)); }
+  for (const [k, [list, L, one]] of Object.entries(PAGES)){ const dir = path.join(OUT, k); fs.rmSync(dir, {recursive:true, force:true}); put(dir, list()); L.forEach((x, i) => put(path.join(dir, x.slug), one(x, i))); urls.push(k + "/", ...L.filter(x => k !== "map" || x.mobs.length).map(x => `${k}/${x.slug}/`)); }
   fs.writeFileSync(path.join(OUT, "pages.css"), CSS);
   fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${SITE}${u}</loc></url>`).join("\n")}\n</urlset>\n`);
-  console.log("pages", urls.length - 1);
+  console.log("in the sitemap", urls.length);
 }
 module.exports = {PAGES};
