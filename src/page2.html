@@ -1617,6 +1617,8 @@ html.modalopen{overflow:hidden!important;overscroll-behavior:none}   /* not on b
 html.modalopen .dbgstyle,html.modalopen .totop,html.modalopen #kofiTab,html.modalopen .savetoast{display:none!important}
 @media (max-width:900px){html[data-win~="welcome"] > body > .sitefoot{z-index:46!important}#welcome{padding-bottom:calc(var(--footH,60px) + 12px)!important}}
 .modal{overscroll-behavior:contain}
+html:not(.hubpower) .hubnote,#impHub:empty{display:none}   /* .hubnote: shown while gear scores go to 86Hub (HUB_POWER in auth/worker.js) */
+#hubModal .panel{width:min(420px,100%)}#hubModal .dcrow{display:flex;gap:8px;flex-wrap:wrap}
 #impLive.gearopts{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:14px;padding:14px!important;align-items:stretch}
 #impLive.gearopts .gearbox{min-height:130px;justify-content:center;padding:16px 14px;cursor:pointer}
 #impLive.gearopts .gearbox:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--panel))}
@@ -3343,7 +3345,7 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
   <div class="mhead"><h3>Disclaimer</h3><button class="btn small" data-close="sfLegal" style="margin-left:auto">✕</button></div>
   <p class="note" style="margin:0 0 10px">This is a free, fan-made tool. It is not affiliated with or endorsed by Nexon. MapleStory and all related names and images belong to Nexon.</p>
   <p class="note" style="margin:0 0 10px">All numbers are estimates based on known formulas and community data. The game can differ, so use them as a guide.</p>
-  <p class="note" style="margin:0">Privacy: we count visits with GoatCounter — no cookies, no personal data, no tracking across sites. A character whose stat window you scan gets a public page: name, world, level, job, stats and gear score, plus its equipment once you claim it with Discord. On My Profile you choose which parts others see. Your Discord name is never on it. The stat window and items you scan are also saved as pictures, only for the people who run this site.</p>
+  <p class="note" style="margin:0">Privacy: we count visits with GoatCounter — no cookies, no personal data, no tracking across sites. A character whose stat window you scan gets a public page: name, world, level, job, stats and gear score, plus its equipment once you claim it with Discord. On My Profile you choose which parts others see. Your Discord name is never on it. The stat window and items you scan are also saved as pictures, only for the people who run this site.<span class="hubnote"> When you scan while logged in with Discord, we send your gear score to 86Hub (86hub.app), with your Discord id and your character's name, world, level and job.</span></p>
 </div></div>
 <div class="modal" id="mobPick"><div class="panel" style="max-width:520px;width:100%">
   <div class="mhead"><h3>🎯 Select a monster</h3><button class="btn small" data-close="mobPick" style="margin-left:auto">✕</button></div>
@@ -3503,12 +3505,21 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
     </div>
   </div>
 </div>
+<div class="modal" id="hubModal" role="dialog" aria-modal="true" aria-labelledby="hubTitle">
+  <div class="panel">
+    <div class="mhead"><h3 id="hubTitle">Log in with Discord first</h3><button class="btn small" data-close="hubModal" aria-label="Close" style="margin-left:auto">✕</button></div>
+    <p style="margin:0 0 10px">86Hub asks for the gear score of <b id="hubWho"></b>. Log in with the Discord account you use on 86Hub, then scan your character.</p>
+    <p class="note hubnote" style="margin:0 0 10px">After every scan your gear score goes to 86Hub, with your Discord id and your character's name, world, level and job.</p>
+    <div class="dcrow"><button type="button" class="btn primary" data-dcgo="1">Log in with Discord</button><button type="button" class="btn" data-close="hubModal">Cancel</button></div>
+  </div>
+</div>
 <div class="modal" id="impModal">
   <div class="panel wide">
     <div class="mhead"><h3 id="impTitle">📷 Import your character stats</h3><button class="btn small" data-close="impModal" style="margin-left:auto">✕</button></div>
     <div class="impsteps" id="impSteps"></div>
     <div class="impsum" id="impSumStat"></div>
-    <p class="note" id="impIntro" style="margin:0 0 12px">Screenshot your in-game <b>CHARACTER STAT</b> window with the DETAIL panel open, then drop it here, choose a file, or paste with Ctrl+V. It's read in your browser. Your character then gets a public page with its stats.</p>
+    <p class="note" id="impIntro" style="margin:0 0 12px">Screenshot your in-game <b>CHARACTER STAT</b> window with the DETAIL panel open, then drop it here, choose a file, or paste with Ctrl+V. It's read in your browser. Your character then gets a public page with its stats.<span class="hubnote"> Logged in with Discord? Then its gear score also goes to 86Hub.</span></p>
+    <p class="note" id="impHub" style="margin:0 0 12px"></p>
     <div class="implive" id="impLive"></div>
     <label class="drop" id="drop">Drop screenshot here · click to choose · or Ctrl+V (tip: Ctrl+V anywhere on the site works too)<input type="file" id="impFile" accept="image/*" hidden></label>
     <div class="imp" id="impResult" style="display:none">
@@ -5234,7 +5245,7 @@ $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME =
   // the scan then becomes a new saved character, or only updates this one when it is the same character (see impFinish)
   try { IMPW.fromName = hasChar() ? charKey(S.charName) : null; if (histDirty() && !(S.histNoAuto && skey(snapNow("")) === S.histNoAuto)){ histSnapshot("Saved before adding a new character"); toast(`💾 ${S.charName || "Your character"} saved to your saved characters`); } } catch(e){}
   $("resetNew").onclick(); };
-$("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.from = Date.now(); IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.man = IMPW.cr = null; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
+$("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.from = Date.now(); IMPW.hub = ""; $("impHub").textContent = ""; IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.man = IMPW.cr = null; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
 
@@ -5856,7 +5867,7 @@ function statShow(res, pic, sc, djIn){
     impLast = v;
     const dj = djIn || detectJob(res.job, v);
     $("impStatus").innerHTML = n ? `<span class="ok">Read ${n} of ${IMP_FIELDS.length} values.</span>${sc && sc < 0.93 ? ' <span class="near">Your stat window looks smaller than normal size, so some numbers may be off — please check.</span>' : ''}` : `<span class="bad">Couldn't find the stat window.</span> Use an uncropped screenshot with the CHARACTER STAT window and DETAIL panel fully visible.`;
-    $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}${window.__statPics && window.__statPics.length ? ' <button type="button" class="btn small nmre" data-nmre title="Read the name from the photo again">↻ Read again</button>' : ''}</label><input class="txt" id="impName" value="${esc(res.name || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${!n || !(res.job || djIn) ? '<option value="" selected>— pick your job —</option>' + jobOptions("") : jobOptions(dj.job)}</select></div>` +
+    $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}${window.__statPics && window.__statPics.length ? ' <button type="button" class="btn small nmre" data-nmre title="Read the name from the photo again">↻ Read again</button>' : ''}</label><input class="txt" id="impName" value="${esc(res.name || IMPW.hub || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${!n || !(res.job || djIn) ? '<option value="" selected>— pick your job —</option>' + jobOptions("") : jobOptions(dj.job)}</select></div>` +
       IMP_FIELDS.map(([k,l]) => { const ph = k === "level" && v.level === undefined ? (levelFromStats(v) ? "≈" + levelFromStats(v) + " (from stats)" : "") : k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) === null ? "auto from stats" : "";
         if (k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) !== null) return `<div><label>${l} <span class="note">(from your stats)</span></label><input class="txt mono" data-imp="accuracy" value="${accFromStatsV(v, dj.job)}" inputmode="numeric"></div>`;
         return `<div><label>${l}</label><input class="txt mono ${v[k]===undefined && !ph?'miss':''}" data-imp="${k}" value="${v[k] ?? ''}" placeholder="${ph}" inputmode="numeric"></div>`; }).join("");
@@ -6289,7 +6300,7 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
   let last = 0;
   const get = () => { last = Date.now();
     fetch(API, {cache: "no-store"}).then(r => r.json()).then(d => {
-      if (!d || !d.ok) return; window.__siteOff = d.off || [];   // switched off on the admin page
+      if (!d || !d.ok) return; window.__siteOff = d.off || []; document.documentElement.classList.toggle("hubpower", !!d.hub);   // switched off on the admin page
       if (d.n > 0){ onl.querySelector("em").textContent = fmt(d.n); onl.title = fmt(d.n) + (d.n === 1 ? " person" : " people") + " logged in on damagecheck.it"; onl.hidden = false; el.hidden = false; }
       if (typeof d.scans === "number") setScans(d.scans);
     }).catch(() => {}); };

@@ -23,7 +23,7 @@ const SESSION_DAYS = 30, MAX_DATA = 1.5e6, STATE_MIN = 10;
 const okOrigin = o => ORIGINS.some(r => r.test(o || ""));
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get("Origin") || "";
     const cors = {"Access-Control-Allow-Origin": okOrigin(origin) ? origin : "https://damagecheck.it", "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Max-Age": "86400", "Vary": "Origin"};
@@ -47,7 +47,7 @@ export default {
       if (url.pathname === "/guild" && req.method === "POST") return await guild(req, env, user, out);
       if (url.pathname === "/rivals" && req.method === "POST") return await rivals(req, env, out);
       if (url.pathname === "/chars" && req.method === "GET") return await chars(url, env, user, out);
-      if (url.pathname === "/scan" && req.method === "POST") return await saveScan(req, env, user, out);
+      if (url.pathname === "/scan" && req.method === "POST") return await saveScan(req, env, user, out, ctx);
       if (!user) return out({ok: false, error: "not logged in"}, 401);
       { const st = url.searchParams.get("style");   // the site style this account uses (last device wins), for the admin page; written only when it changed
         if (/^([1-9]|10)$/.test(st)) try { await env.DB.prepare("UPDATE users SET style = ?1 WHERE id = ?2 AND style IS NOT ?1").bind(st, user.id).run(); } catch (e) {} }
@@ -143,6 +143,7 @@ let ready = false;
 
 /* ---------- switches: everything that runs by itself, on/off on the admin page (Actions tab). Only what is off is stored (table offswitches), so a new
    entry starts on. The GitHub Actions and the site read the off list from /online, the relay Worker reads the table; if that fails, things stay on. ---------- */
+const HUB_POWER = false;   // gear scores to 86Hub (hubPower below). true only once 86Hub has the call, our key has its permission and Niels says go
 const SWITCHES = [
   {k: "live-drops", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops."},
   {k: "live-exprates", group: "Live site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
@@ -155,6 +156,7 @@ const SWITCHES = [
   {k: "crdaily", group: "Outside GitHub · both sites", name: "Daily ClassicRank refresh", when: "daily per visitor", what: "Refreshes a visitor's characters from ClassicRank when they open the site."},
   {k: "scans", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
   {k: "whatsapp", group: "Outside GitHub · both sites", name: "WhatsApp messages", when: "with every comment", what: "Sends feedback and contact form comments to WhatsApp."},
+  ...(HUB_POWER ? [{k: "hubpower", group: "Outside GitHub · both sites", name: "Gear scores to 86Hub", when: "after a scan by a logged-in player", what: "Sends the gear score of a claimed character to 86Hub, and tells players so."}] : []),
 ];
 const offKeys = async env => (await env.DB.prepare("SELECT k FROM offswitches").all()).results.map(r => r.k);
 // "N online" under the site's logo = the number of active logins (unexpired sessions), the same number as "active logins" on the admin page,
@@ -164,7 +166,7 @@ async function online(origin, env, out){
   const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires > ?").bind(Date.now()).first();
   // scans: every stat window scan saved so far (the relay lists each one in reports, kind "stats"), shown next to it as a rolling counter
   let scans = null; try { const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE kind = 'stats'").first(); scans = c ? c.n : 0; } catch (e) {}   // no reports table yet
-  return out({ok: true, n: r ? r.n : 0, scans, off: await offKeys(env)});
+  const off = await offKeys(env); return out({ok: true, n: r ? r.n : 0, scans, off, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
 }
 
 /* ---------- /levels?world=windia&name=…: every level of a character with the date it got it, from ClassicRank (Premium Partner key) ----------
@@ -379,7 +381,7 @@ async function medals(req, env, user, out){
    POST /scan with old: 1          the same for one of the names in old, from the site's own history
    POST /hide {world, name, hide: [parts]}   what others don't get to see (CHAR_PARTS), only the claimer. The claimer still gets everything, with hide = the list
    POST /unclaim {world, name}     let go of a character: the claimer or an admin */
-const CHAR_PARTS = {score: ["score"], stats: ["st"], gear: ["gear"], exp: ["exp"], build: ["build", "skill", "skillLv"], fame: ["fame"], levels: ["levels"]};   // part of the page → fields. Kept in chars.hide as ",score,gear,"
+const CHAR_PARTS = {score: ["score", "scoreV"], stats: ["st"], gear: ["gear"], exp: ["exp"], build: ["build", "skill", "skillLv"], fame: ["fame"], levels: ["levels"]};   // part of the page → fields. Kept in chars.hide as ",score,gear,"
 const charHides = (r, k) => (r.hide || "").includes("," + k + ",");
 const CHARS_PUBLIC = true;   // Niels, 25 Dec: every scan may be public, old ones too. False = visitors only get characters claimed by an owner (ADMIN_IDS) and their own; admins get everything
 const WORLDS = ["windia", "zenith"], CHAR_MAX = 200, CHAR_OWN = 30, SCANS_HOUR = 40;
@@ -428,7 +430,7 @@ async function chars(url, env, user, out){
   if (!charName(q("name"))) return out({ok: false, error: "bad name"}, 400);
   const r = (await charFind(env, user, "world = ?3 AND name = ?4", world, q("name").toLowerCase()))[0]; return out({ok: true, char: r ? (await charLevels(env, world, [full(r)], !!user && r.user === user.id))[0] : null});
 }
-async function saveScan(req, env, user, out){
+async function saveScan(req, env, user, out, ctx){
   const b = await readSmall(req), now = Date.now(); let t = now; const n = (v, max = 1e6) => v !== null && v !== "" && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : undefined;
   const nums = (o, max) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, v]) => /^[A-Za-z]{2,12}$/.test(k) && typeof v === "number" && Math.abs(v) <= max).slice(0, 20));
   if (!b || !WORLDS.includes(b.world) || !charName(b.name) || !/^[a-z]{4,14}$/.test(b.job) || !(n(b.level, 200) >= 1)) return out({ok: false, error: "bad character"}, 400);
@@ -445,7 +447,7 @@ async function saveScan(req, env, user, out){
   const gear = Object.fromEntries(Object.entries(b.gear && typeof b.gear === "object" ? b.gear : {}).filter(([k, g]) => /^[a-z]{3,8}$/.test(k) && g && typeof g === "object").slice(0, 12)
     .map(([k, g]) => [k, {name: plain(g.name, 60), sub: n(g.sub, 99), plus: n(g.plus, 20), slots: n(g.slots, 20), st: nums(g.st, 9999)}]));
   const hasGear = Object.keys(gear).length > 0 && (!!me || b.equip === true);   // equip: sent after the equipment step (a page from before 25 Dec could still hold the character before this one). A scan without equipment (only the stat window) leaves the equipment that is there
-  const data = JSON.stringify({st: nums(b.st, 1e6), ...(hasGear ? {gear, gearAt: t, gearLoose: me ? undefined : 1} : {}), fame: Number.isFinite(b.fame) ? b.fame : undefined, exp: n(b.exp, 100), build: plain(b.build, 40) || undefined, skill: /^[a-z0-9-]{2,30}$/.test(b.skill) ? b.skill : undefined, skillLv: n(b.skillLv, 30)});
+  const data = JSON.stringify({st: nums(b.st, 1e6), ...(hasGear ? {gear, gearAt: t, gearLoose: me ? undefined : 1} : {}), fame: Number.isFinite(b.fame) ? b.fame : undefined, exp: n(b.exp, 100), build: plain(b.build, 40) || undefined, skill: /^[a-z0-9-]{2,30}$/.test(b.skill) ? b.skill : undefined, skillLv: n(b.skillLv, 30), scoreV: n(b.scoreV, 999)});
   const [, r] = await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
     env.DB.prepare(`INSERT INTO chars (world, name, shown, level, job, score, t, user, claimed, data, hide) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) ON CONFLICT(world, name) DO UPDATE SET
       shown = ?3, level = ?4, job = ?5, score = ?6, t = ?7, user = COALESCE(chars.user, ?8), claimed = COALESCE(chars.claimed, ?9), hide = COALESCE(chars.hide, ?11), data = CASE WHEN ?12 OR json_extract(chars.data, '$.gear') IS NULL THEN ?10
@@ -454,7 +456,30 @@ async function saveScan(req, env, user, out){
   if (r.meta.changes) await env.DB.prepare("INSERT OR IGNORE INTO charlevels (world, name, level, t) VALUES (?, ?, ?, ?)").bind(b.world, key, Math.round(b.level), t).run();
   if (r.meta.changes && b.old) await env.DB.prepare(`INSERT OR IGNORE INTO charlevels (world, name, level, t) SELECT ?1, ?2, CAST(json_extract(vals, '$.level') AS INTEGER) AS lv, MIN(t) FROM reports
     WHERE kind = 'stats' AND user = ?3 AND LOWER(char) = ?2 AND id NOT LIKE '%\\_debug%' ESCAPE '\\' GROUP BY lv HAVING lv BETWEEN 1 AND ?4`).bind(b.world, key, me, Math.round(b.level)).run();
+  if (HUB_POWER && me && !b.old && r.meta.changes && !(await offKeys(env)).includes("hubpower")){
+    await env.DB.prepare("INSERT INTO hubpower (world, name, t) VALUES (?1, ?2, ?3) ON CONFLICT(world, name) DO UPDATE SET t = ?3").bind(b.world, key, now).run(); ctx.waitUntil(hubPower(env)); }
   return out({ok: true, saved: r.meta.changes > 0, claimed: r.meta.changes > 0 && !!me});   // saved false: someone else claimed it
+}
+/* ---------- gear scores to 86Hub: POST /characters/power, as in their proposal of 25 Dec 2026 (check it against their OpenAPI file before HUB_POWER goes on) ----------
+   Only claimed characters: the Discord id is the one that claimed it with a login here. What must be sent waits in table hubpower and is read from chars at that
+   moment, so a released character or a hidden gear score is not sent.
+   shortcut: what 86Hub couldn't take (busy, down, key) goes along with the next scan of anyone; give the Worker a cron trigger if that takes too long */
+const HUB_JOBS = {beginner: "Beginner", warrior: "Swordsman", fighter: "Fighter", page: "Page", spearman: "Spearman", crusader: "Crusader", whiteknight: "White Knight", dragonknight: "Dragon Knight",
+  magician: "Magician", fpwizard: "F/P Wizard", ilwizard: "I/L Wizard", cleric: "Cleric", fpmage: "F/P Mage", ilmage: "I/L Mage", priest: "Priest", bowman: "Archer", hunter: "Hunter", crossbowman: "Crossbowman",
+  ranger: "Ranger", sniper: "Sniper", thief: "Rogue", assassin: "Assassin", bandit: "Bandit", hermit: "Hermit", chiefbandit: "Chief Bandit"};
+async function hubPower(env){
+  await env.DB.prepare("DELETE FROM hubpower WHERE t < ?").bind(Date.now() - 7 * 864e5).run();
+  const {results} = await env.DB.prepare("SELECT q.t AS qt, q.world, q.name, c.shown, c.level, c.job, c.score, c.t, c.user, c.hide, json_extract(c.data, '$.scoreV') AS v FROM hubpower q LEFT JOIN chars c ON c.world = q.world AND c.name = q.name ORDER BY q.t DESC LIMIT 10").all();
+  for (const c of results){
+    if (c.user && c.score !== null && !charHides(c, "score") && HUB_JOBS[c.job]){
+      const body = {discordId: String(c.user), name: c.shown, world: c.world[0].toUpperCase() + c.world.slice(1), level: c.level, job: HUB_JOBS[c.job], power: c.score, powerVersion: c.v || 1, scannedAt: new Date(c.t).toISOString()};
+      let st = 0; try { st = (await fetch(HUB + "/characters/power", {method: "POST", headers: {"X-API-Key": env.HUB86_KEY, "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "damagecheck.it/1.0"}, body: JSON.stringify(body)})).status; } catch (e) {}
+      if (st !== 200 && st !== 404) console.log("86hub power", st);
+      if (st === 401 || st === 403 || st === 429) return;   // key, permission or too many: the rest would get the same answer
+      if (st !== 200 && st !== 400 && st !== 404) continue;   // down: later. 404 = not a character of this Discord account there, 400 = wrong for good: both never again
+    }
+    await env.DB.prepare("DELETE FROM hubpower WHERE world = ? AND name = ? AND t = ?").bind(c.world, c.name, c.qt).run();   // t: a newer scan stays
+  }
 }
 async function unclaim(req, env, user, out){
   const b = await readSmall(req) || {};
@@ -495,6 +520,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS chars (world TEXT, name TEXT, shown TEXT, level INTEGER, job TEXT, score INTEGER, t INTEGER, user TEXT, claimed INTEGER, data TEXT, PRIMARY KEY (world, name))"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS chars_user ON chars(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS charfree (world TEXT, name TEXT, user TEXT, PRIMARY KEY (world, name, user))"),   // released: an old scan doesn't claim it again
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS hubpower (world TEXT, name TEXT, t INTEGER, PRIMARY KEY (world, name))"),   // gear scores that still have to go to 86Hub
     env.DB.prepare("CREATE TABLE IF NOT EXISTS charlevels (world TEXT, name TEXT, level INTEGER, t INTEGER, PRIMARY KEY (world, name, level))"),   // the first scan at each level
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture

@@ -4,7 +4,7 @@
 const cpKey = () => { const m = location.hash.match(/^#char\/(windia|zenith)\/([A-Za-z0-9]{3,12})$/); return location.hash === "#profile" ? {me:true} : m ? {world:m[1], name:m[2]} : null; };
 const cpLink = c => `#char/${c.world}/${c.name}`, cpId = c => c.world + "/" + c.name.toLowerCase();
 /* ---- sending: S.scanOf = the character whose stat window was scanned here, so typed-in characters are never sent ---- */
-const charBody = (s, c, score) => ({...c, level:s.lv, job:s.job, score, st:s.st, fame:s.fame, exp:s.exp && s.exp.pct, build:s.build && buildName(s.build), skill:s.skill, skillLv:s.skillLv,
+const charBody = (s, c, score) => ({...c, level:s.lv, job:s.job, score, scoreV:GS_V, st:s.st, fame:s.fame, exp:s.exp && s.exp.pct, build:s.build && buildName(s.build), skill:s.skill, skillLv:s.skillLv,
   gear:Object.fromEntries(Object.entries(s.gear || {}).map(([k, g]) => [k, {name:g.name, sub:g.sub, plus:g.plus, slots:g.slots, st:g.st}]))});   // s = a save of the history
 async function charSend(withGear){
   if (!window.__dcPost || window.__newUser || !S.charImported || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "")) return;
@@ -65,6 +65,17 @@ async function equipSend(){
     await fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:[jpg(c, .92)], thumb:jpg(s, .8)})});
   } catch(e){ EQ_SENT = 0; }
 }
+/* ---- "Scan gear" on 86Hub: ?from=86hub&name=xEris&world=Windia, read in auth.js. Discord login first, then the import with that world and name filled in.
+   The name in the link only fills the box: whose character it is comes from the login ---- */
+{ const K = "dc_86hub_v1", get = () => { try { return JSON.parse(sessionStorage.getItem(K)); } catch(e){ return null; } }, drop = () => sessionStorage.removeItem(K), end = Date.now() + 8000;
+  const go = () => { const h = get(); if (!h || window.__newUser) return;
+    if (window.__dcIn && !window.__dcIn()){ $("hubWho").textContent = h.name || "your character"; $("hubModal").classList.add("open"); return; }
+    if (window.__dcSync && !window.__dcSync.settled() && Date.now() < end) return void setTimeout(go, 200);   // your saved characters first: loading those starts the page again
+    drop(); if (h.world){ S.cozyWorld = h.world; save(); renderAll(); }
+    FROM_WELCOME = !hasChar(); $("btnNewScan").click(); IMPW.hub = h.name;
+    $("impHub").innerHTML = `<b>86Hub</b> asks for the gear score of ${h.name ? `<b>${esc(h.name)}</b>` : "your character"}${h.world ? ` (${h.world === "zenith" ? "Zenith" : "Windia"})` : ""}. Scan your stat window, then your equipment.`; };
+  addEventListener("load", () => setTimeout(go, 0));
+  $("hubModal").addEventListener("click", ev => { if (ev.target.closest("[data-close]")) drop(); }); }
 /* ---- the page ---- */
 const CP = {key:null, st:"", c:null, mine:[], lv:""};
 async function cpLoad(k, key){
