@@ -38,7 +38,7 @@ const MEDALS = [
 const CR_TOP = [10000, 5000, 1000, 100];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
-// call: a border notice flew to the Medals button, which glows until you open the window ("pick" or b-<key>) · picked: how many border choices you were told about
+// call: a border notice flew to the Medals button, which glows (and Home has a 1) until you chose a border ("pick") or saw the one you got (b-<key>) · picked: how many border choices you were told about
 // row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code, admin: from the login Worker
 let MED = {ev:{}, got:{}, row:null, rowT:0};
 try { MED = Object.assign(MED, JSON.parse(localStorage.getItem(MEDAL_KEY) || "{}")); } catch(e){}
@@ -186,7 +186,8 @@ function medalPlace(k, at){ const L = medalRow().map(x => x === k ? null : x); L
 function medalMove(from, to){ const L = medalRow(); if (to < 0 || to > 4 || from === to) return; const [x] = L.splice(from, 1); L.splice(to, 0, x); medalSetRow(L); }
 function medalOff(at){ const L = medalRow(); if (!L[at]) return; L[at] = null; medalSetRow(L); toast("Medal taken off. Click the open ribbon to pick another one."); }
 function medalDraw(){
-  frameDraw();
+  frameDraw(); if (MED.call === "pick" && !framePicks()) MED.call = null;
+  $("navCalc").classList.toggle("call", !!MED.call);
   const box = $("cbMedals"); if (!box) return;
   const h = medalRow().map((k, i) => { const m = medalOf(k), r = medalRank(k), t = m ? `${medalName(m, r)} medal: ${m.n}. Drag to move, right-click to take it off` : "Open ribbon: click to pick a medal";
       return `<button type="button" class="mslot" data-mslot="${i}" draggable="${!!m}" title="${t}" aria-label="${t}">${m ? medalPic(k) : medalSvg(4)}</button>`; }).join("")
@@ -212,7 +213,7 @@ let medalAt = null;   // the place you clicked: a medal you pick goes there
 // what's new glows, and the window opens there (k = the one from the notice you clicked)
 function medalOpen(at, k){
   frameAsk = null; medalAt = Number.isInteger(at) ? at : null;
-  if (medalAt === null){ k = k || MED.call; if (k) medalNew.add(k); MED.call = null; MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); }
+  if (medalAt === null){ k = k || MED.call; if (k) medalNew.add(k); if (MED.call !== "pick") MED.call = null; MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); }
   medalGlow = medalNew; medalNew = new Set(); for (const t in frameAt) delete frameAt[t];
   $("medalModal").classList.add("open"); medalWindow();
   if (k === "pick"){ $("frameTitle").scrollIntoView({block:"start"}); return; }
@@ -261,9 +262,9 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-medals]"
   const a = ev.target.closest('a[href^="https://86hub.app"],a[href^="https://mapleclassictracker.app"]'); if (a) medalAdd(a.href.includes("86hub") ? "hub" : "mct"); });
 
 /* ---- a new rank or border: a card at the top left under the bar (computer), a small pill (phone). One at a time, never over a window; three or more at once become one.
-   A border notice flies to the Medals button afterwards, so you see where to find it ---- */
+   A border notice flies to the Medals button afterwards (from another page: to Home), so you see where to find it ---- */
 function medalFly(d, done){
-  const b = document.querySelector("#cbMedals .mall").getBoundingClientRect(), a = d.getBoundingClientRect(), t = getComputedStyle(d).transform;
+  const box = e => e.getBoundingClientRect(), m = box(document.querySelector("#cbMedals .mall")), b = m.height ? m : box($("navCalc")), a = box(d), t = getComputedStyle(d).transform;
   if (!b.height || document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return done();
   const x = b.left + b.width / 2 - a.left - a.width / 2, y = Math.max(0, Math.min(innerHeight, b.top + b.height / 2)) - a.top - a.height / 2,   // scrolled away: to that edge of the screen
     at = (x, y, s) => `translate(${x}px,${y}px) ${t === "none" ? "" : t} scale(${s})`;
