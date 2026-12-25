@@ -3616,8 +3616,8 @@ function renderBlacklist(){
   const L = S.blacklist || [];
   el.innerHTML = L.length ? L.map(id => { const m = BYID.get(id); return `<button class="blchip" data-unbl="${esc(id)}" title="Show again">↺ ${esc(m ? m.name : id)}</button>`; }).join("") + (L.length > 1 ? `<button class="blchip" data-unbl-all="1">Show all again</button>` : '') : '<span class="note">None hidden.</span>';
 }
-document.addEventListener("click", ev => { const t = ev.target.closest("[data-tgoal]"); if (t){ ev.stopPropagation(); if (tileDup({k:"train", g:t.dataset.tgoal, hk:S.hitsKill}, "train")) return; S.trainGoal = t.dataset.tgoal; renderAll(); } }, true);
-document.addEventListener("click", ev => { const h = ev.target.closest("[data-hk]"); if (h){ ev.stopPropagation(); if (tileDup({k:"train", g:S.trainGoal, hk:+h.dataset.hk}, "train")) return; S.hitsKill = +h.dataset.hk; renderAll(); } }, true);
+document.addEventListener("click", ev => { const t = ev.target.closest("[data-tgoal]"); if (t){ ev.stopPropagation(); if (tileJump({k:"train", g:t.dataset.tgoal, hk:S.hitsKill}, "train")) return; S.trainGoal = t.dataset.tgoal; renderAll(); } }, true);
+document.addEventListener("click", ev => { const h = ev.target.closest("[data-hk]"); if (h){ ev.stopPropagation(); if (tileJump({k:"train", g:S.trainGoal, hk:+h.dataset.hk}, "train")) return; S.hitsKill = +h.dataset.hk; renderAll(); } }, true);
 document.addEventListener("click", ev => { const k = ev.target.closest("[data-kmode]"); if (k){ ev.stopPropagation(); S.koMode = k.dataset.kmode; renderAll(); } }, true);
 const elemVal = v => v === "1" ? true : v === "0" ? false : v;   // "fire" / "ice" / "lightning" = a White Knight's charge
 document.addEventListener("click", ev => { const k = ev.target.closest("[data-crit],[data-wkcrit],[data-elem],[data-wkelem]"); if (!k) return; ev.stopPropagation(); if (k.getAttribute("aria-disabled")) return;   // + Crit and + Elemental
@@ -4041,6 +4041,16 @@ function deckGo(d){
   save(); clearTimeout(deckT); deckT = setTimeout(() => { sm.classList.remove("sliding"); ttLink(); }, 460);
   const end = performance.now() + 450, step = () => { ttLink(); if (performance.now() < end) requestAnimationFrame(step); }; if (S.topList) requestAnimationFrame(step);   // an open list stays joined to its tile
 }
+/* a filter picked in tile `but` that another tile already shows: that tile opens instead (moved into view if needed), this one keeps its own filters */
+function tileJump(x, but){
+  const y = tilesOn().find(y => tileId(y) !== but && tileSig(y) === tileSig(x)); if (!y) return false;
+  const sm = $("summary"), top = () => sm.querySelector(".tile.open").getBoundingClientRect().top, was = sm.querySelector(".tile.open") && top();
+  if (TTA) TTA(); S.topList = typeof y === "string" ? y : "x" + y.id; S.topCollapsed = S.topList !== "train"; renderTops();
+  const L = [...sm.querySelectorAll(".tile")], i = L.findIndex(e => e.classList.contains("open")), a = L.findIndex(e => !e.classList.contains("off")); if (i < 0) return true;
+  if (L[i].classList.contains("off")) deckGo(i < a ? i - a : i - a - deckN() + 1);
+  if (LIST_IN.matches && was != null) scrollBy({top:top() - was, behavior:"instant"});   // phones: it takes the other tile's place on the screen
+  return true;
+}
 /* the window behind the + (or behind Change on a tile) */
 let TPICK = null, TILE_NOW = () => "";   // TPICK = {side} for a new tile, {id} to change one · TILE_NOW(tile) = what that tile would show now
 function tilePickOpen(o){
@@ -4085,7 +4095,7 @@ document.addEventListener("click", ev => {
   if ((b = q("[data-mppick]")) && TPICK && TPICK.dmg){ ev.stopPropagation(); TPICK = null; $("mobPick").classList.remove("open"); S.dmgT = {...(S.dmgT || {}), mob:b.dataset.mppick}; renderAll(); return; }
   if ((b = q("[data-mppick]")) && TPICK && TPICK.mob){ ev.stopPropagation(); $("mobPick").classList.remove("open"); tileSet({k:"mob", mob:b.dataset.mppick}); return; }
   if ((b = q("[data-xtgoal],[data-xhk],[data-xkmode],[data-xcrit],[data-xelem]")) && S.topList){ ev.stopPropagation(); const t = tileLive(tileById(S.topList.slice(1))); if (!t) return;   // the filters of your own tile's list
-    if (b.dataset.xtgoal || b.dataset.xhk != null){ const n = {...t}; if (b.dataset.xtgoal) n.g = b.dataset.xtgoal; else n.hk = +b.dataset.xhk; if (t.k === "train" && tileDup(n, t.id)) return; }
+    if (b.dataset.xtgoal || b.dataset.xhk != null){ const n = {...t}; if (b.dataset.xtgoal) n.g = b.dataset.xtgoal; else n.hk = +b.dataset.xhk; if (t.k === "train" && tileJump(n, t.id)) return; }
     if (b.dataset.xtgoal) t.g = b.dataset.xtgoal; if (b.dataset.xhk != null) t.hk = +b.dataset.xhk; if (b.dataset.xkmode) t.ko = b.dataset.xkmode; if (b.dataset.xcrit != null && !b.getAttribute("aria-disabled")) t.cr = b.dataset.xcrit === "1"; if (b.dataset.xelem != null && !b.getAttribute("aria-disabled")) t.el = elemVal(b.dataset.xelem); renderAll(); }
 }, true);
 /* Change / Remove on a tile are faint until you touch them. Touch: the first tap only wakes them up, the next one clicks; a tap elsewhere or 5 seconds of nothing makes them faint again */
