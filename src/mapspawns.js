@@ -284,7 +284,7 @@ function loadDrops(){
   (async () => { for (const u of DROP_URLS){ try { const r = await fetch(u, {cache:"no-cache"}); if (!r.ok) continue; const d = await r.json(); if (!d || !d.m) continue; DROPS.d = d; DROPS.st = "ok"; renderSoon(); return; } catch(x){} } DROPS.st = "none"; })();
 }
 /* what Maple Classic Tracker knows of each item, fetched by a GitHub Action into mctdrops.json: {m: {"<monster id>": {"<item>": [1 confirmed / 0 likely, kills per drop or 0]}}}.
-   Items link to their page there; the few it doesn't have go to MeowDB. Its API has no item stats, pictures or ids, those stay as they are */
+   Items link to their page there; the few it doesn't have get no link to another site (Niels). Its API has no item stats, pictures or ids, those stay as they are */
 const MCT = {m:{}, pages:new Set(), st:"idle"};
 const mctKey = n => n.toLowerCase().replace(/’/g, "'"), mctSlug = n => mctKey(n).split(": ")[0].replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");   // one page for all tiers of a scroll
 function mctIndex(m){
@@ -296,11 +296,13 @@ function loadMct(){
   if (MCT.st !== "idle") return; MCT.st = "loading";
   fetch("mctdrops.json", {cache:"no-cache"}).then(r => r.json()).then(d => { Object.assign(MCT, mctIndex(d.m), {st:"ok"}); renderSoon(); }).catch(() => { MCT.st = "none"; });
 }
-/* an item's page: [address, name of the site]; id = its number on MeowDB */
-function itemUrl(name, id){
-  loadMct(); const s = mctSlug(name);
-  return MCT.pages.has(s) ? [`https://mapleclassictracker.app/drops/item/${s}`, "Maple Classic Tracker"] : [`https://meowdb.com/msclassic/item-db/${+id}`, "MeowDB"];
+/* an item's page on Maple Classic Tracker, "" when it has none */
+function itemUrl(name){
+  loadMct(); const s = mctSlug(name || "");
+  return MCT.pages.has(s) ? `https://mapleclassictracker.app/drops/item/${s}` : "";
 }
+/* the address of a drop that opens our own item window: its page there, else that window itself (ctrl or middle click) */
+const itemHref = (name, id) => itemUrl(name) || `#drops/item-${+id}`;
 /* about how many kills one drop takes, 0 = not known */
 const dropKills = (mob, name) => { loadMct(); return ((MCT.m[mob] || {})[mctKey(name)] || [])[1] || 0; };
 var DROPS_OPEN = false;
@@ -332,7 +334,7 @@ function dropsHtml(e){
   const chip = (r, i) => { const [iid, ico, name, t, up, down] = r, kills = dropKills(id, name);
     const p = (typeof priceOf === "function" && PRICES.d) ? priceOf(name) : null;
     const tip = `<b>${esc(name)}</b><br>${DROP_T[t] || "Item"}${itemLv(iid) ? ` · ${itemLv(iid)}` : ""} · 👍 ${up} · 👎 ${down} on MeowDB${kills ? `<br>About 1 in ${fmt(kills)} kills (Maple Classic Tracker)` : ""}${p ? `<br>Usual price ~${p[0].toLocaleString()} mesos` : ''}<br>Click for its stats and where it drops.`;
-    return `<a class="idrop d${t}${i >= DROP_SHOW ? ' imx' : ''}" data-item="${+iid}" href="${itemUrl(name, iid)[0]}" target="_blank" rel="noopener" data-tip="${esc(tip)}">${ico ? `<img src="https://cdn.meowdb.com/icons/${esc(ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="">` : ''}<span>${esc(name)}</span>${itemLv(iid) ? `<small>${itemLv(iid)}</small>` : ""}</a>`; };
+    return `<a class="idrop d${t}${i >= DROP_SHOW ? ' imx' : ''}" data-item="${+iid}" href="${itemHref(name, iid)}" target="_blank" rel="noopener" data-tip="${esc(tip)}">${ico ? `<img src="https://cdn.meowdb.com/icons/${esc(ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="">` : ''}<span>${esc(name)}</span>${itemLv(iid) ? `<small>${itemLv(iid)}</small>` : ""}</a>`; };
   const cats = DROP_CATS.map((n, c) => [n, L.filter(r => dropCat(r) === c)]).filter(q => q[1].length);
   const more = cats.reduce((n, q) => n + Math.max(0, q[1].length - DROP_SHOW), 0);   // folded: the first few of every category
   return `<div class="idrops ${DROPS_OPEN ? 'all' : ''}">${head}${cats.map(([n, R]) => `<div class="idcat"><h5>${n}</h5><div class="idlist">${R.map(chip).join("")}</div></div>`).join("")}${more > 0 ? `<button type="button" class="imore" data-dropsmore="1">${DROPS_OPEN ? 'Show fewer' : `+${more} more drop${more > 1 ? 's' : ''}`}</button>` : ''}</div>`;

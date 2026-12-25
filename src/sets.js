@@ -497,9 +497,8 @@ function renderWorldSel(){
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cozyw]"); if (!b) return; S.cozyWorld = b.dataset.cozyw; renderAll(); });
 /* the name links to the item's page (like the monster panel), no separate button */
 function meowName(name, label){
-  const id = MSCW_I && name && MSCW_I[name.toLowerCase()];
-  if (!id) return label; const [url, site] = itemUrl(name, id);
-  return `<a class="unlink" href="${url}" target="_blank" rel="noopener" title="Open ${esc(name)} on ${site}">${label}<span class="mext">↗</span></a>`;
+  const url = itemUrl(name);
+  return url ? `<a class="unlink" href="${url}" target="_blank" rel="noopener" title="Open ${esc(name)} on Maple Classic Tracker">${label}<span class="mext">↗</span></a>` : label;
 }
 /* one money chip per row: the total cost, the breakdown in its tooltip */
 function costChip(x, extra){

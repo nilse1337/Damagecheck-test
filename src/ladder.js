@@ -7,7 +7,7 @@
 const LADDER_BASE_DEX = 4;
 const ladderMain = () => (BUILDS[buildGroup()] || {}).main || "luk";   // where the DEX AP goes: LUK (Assassin) or STR (Warrior)
 const LM_L = () => ladderMain().toUpperCase();   // what an AP Reset Scroll puts DEX back to
-const AP_RESET = {name:"AP Reset Scroll", nx:7000, url:"https://meowdb.com/msclassic/item-db/1533"};
+const AP_RESET = {name:"AP Reset Scroll", nx:7000};
 function apChip(){   // usual Free Market price (Cozy Markets) when known, otherwise its Cash Shop price
   const p = priceOf(AP_RESET.name);
   if (p) return `<a class="pzchip" href="https://cozy.markets/items/${p[3]}${cozyWorld() !== "windia" ? "?world=" + cozyWorld() : ""}" target="_blank" rel="noopener" data-tip="${esc(`Usually sells for ~${p[0].toLocaleString()} mesos on ${worldName()}`)}">💰 ~${fmtMz(p[0])}</a>`;

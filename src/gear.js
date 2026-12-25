@@ -2613,7 +2613,7 @@ function featDist(a, b){
 /* MSCW draws many items differently from GMS: their pictures (from MeowDB) as features, loaded once from mscw_icons.json */
 let MSCW_ICONS = null;
 function mscwIcons(){
-  if (!MSCW_ICONS) MSCW_ICONS = fetch("mscw_icons.json").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(t => { if (t && t.k) MSCW_K = t.k; if (t && t.i){ MSCW_I = t.i; renderSoon(); } return t || {}; });
+  if (!MSCW_ICONS) MSCW_ICONS = fetch("mscw_icons.json").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(t => { if (t && t.k){ MSCW_K = t.k; renderSoon(); } return t || {}; });
   return MSCW_ICONS;
 }
 // item names / pictures from MeowDB: fetched when the browser is idle (right away on the Gear page), then one re-render
