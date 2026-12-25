@@ -45,7 +45,7 @@ const FRAMES = [
   {k:"cherry", n:"Cherry blossom", rail:["shine", {s:"#ec6a9c", S:"#ffc8dc", D:"#b4386c"}], c:{m:"#ec6a9c", p:"#ff9cc0", P:"#ffc6da", Q:"#e05a90", H:"#fff0f6", E:"#c02c68", y:"#ffd23a", w:"#ffe8f0", S:"#f8b8d0", t:"#a8603c", T:"#d8946a", M:"#6e3420"},
     corner:[["t", "12,-3 13,0 4,2 2,4 1,13 -3,12 -3,4 0,-1 4,-3"], ["T", "11,-2 3,-1 -1,4 -1.6,11 -2.4,11 -2,3 1,-1.6 4,-2.4"], ...frPuff(17, -5, .8), ...frPuff(-6, 17, .8), ...frLeaf(8, -5, 7, 30, "pPQH"), ...frLeaf(-5, 9, 7, -120, "pPQH"), ...frBud(11, -6, 3.2, "pPQ"), ...frBud(-6, 11, 3.2, "pPQ"), ...frBlossom(-3.6, -3.6, 9.6, -45)],
     crest:[...frLeaf(39, -11, 7, 60, "pPQH"), ...frLeaf(46, -18, 6, 100, "pPQH"), ...frLeaf(28, -20, 6, 20, "pPQH"), ...frPuff(33, -2, .9), ...frPuff(23, -4, 1.3), ...FR_SOLO(frBlossom(0, -15, 19))]},
-  {k:"xmas", n:"Christmas", img:[288, 120, 10]},   // unlocked by opening the site in December
+  {k:"xmas", n:"Christmas", img:[288, 120, 10]},   // a gift for whoever registers or scans at Christmas
   {k:"tiger", n:"Tiger", img:[282, 132, 10]},
   {k:"zakum", n:"Zakum", front:1, img:[222, 131, -1, 134, 36, 1]},
   {k:"hollow", n:"Forgotten Hollow", img:[240, 96, 10]},
