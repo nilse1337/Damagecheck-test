@@ -23,10 +23,7 @@ console.log("ok", real.size);
   for (const id in MAP_NPCS){ assert((names[id] || NPC_MAPS[id]) && MOB_SPAWNS[id] && at(`small/${id}.webp`), id); for (const q of MAP_NPCS[id]) assert(q[1] && at(`npc/${q[0]}.webp`), q[1]); }
   console.log("npcs ok", Object.keys(MAP_NPCS).length);
 }
-{ // items link to Maple Classic Tracker when it has them (all tiers of a scroll on one page), and its kills per drop go by item name
-  const {mctIndex, mctSlug, mctKey} = new Function(ms.match(/const mctKey = .*/)[0] + "\n" + ms.match(/function mctIndex[\s\S]*?\n}/)[0] + "; return {mctIndex, mctSlug, mctKey}")();
-  assert.equal(mctSlug("Cape Magic Def. Scroll: Lesser"), "cape-magic-def-scroll"); assert.equal(mctSlug("Dragon’s Toe-nail"), "dragons-toe-nail");
-  const x = mctIndex(JSON.parse(rd("../mctdrops.json")).m), n = [...real.values()].filter(q => x.pages.has(mctSlug(q.name))).length;
-  assert(n > real.size * .8, n); assert(x.m[38][mctKey("White Potion")][1] > 0);
-  console.log("tracker pages ok", n, "of", real.size);
+{ // the kills per drop from Maple Classic Tracker go by item name
+  const {mctIndex, mctKey} = new Function(ms.match(/const mctKey = .*/)[0] + ms.match(/const mctIndex = .*/)[0] + "; return {mctIndex, mctKey}")();
+  assert(mctIndex(JSON.parse(rd("../mctdrops.json")).m)[38][mctKey("White Potion")][1] > 0);
 }

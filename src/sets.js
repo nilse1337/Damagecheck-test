@@ -220,7 +220,7 @@ function setColumn(R){
     rows.push(`<div class="brow ${p.keep ? 'keep' : ''}" data-tip="${esc(tipTxt)}">
       <div class="bico">${ico}</div>
       <div class="bmain">
-        <div class="btop"><span class="bslot">${label}</span><b class="bname">${esc(p.name)}</b>${meowLink(p.name)}${p.keep ? '<span class="tag t-cus">KEEP</span>' : ''}</div>
+        <div class="btop"><span class="bslot">${label}</span><b class="bname">${esc(p.name)}</b>${p.keep ? '<span class="tag t-cus">KEEP</span>' : ''}</div>
         <div class="bchips">${chips}${lost.join("")}</div>
         <div class="bmeta">${meta}${p.it && w && !w.ok ? ` · ${reqLine(p.it, w)}` : ''}</div>
       </div>
@@ -495,11 +495,6 @@ function renderWorldSel(){
       return `<button class="wswap on" data-cozyw="${nx}" style="--wc:${c}" aria-label="World: ${nm}. Tap to switch to ${nn}">${WORLD_ICON[cur] ? `<img src="${WORLD_ICON[cur]}" alt="">` : '<i></i>'}${nm}<span class="wsw">⇄</span></button>`; })();
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cozyw]"); if (!b) return; S.cozyWorld = b.dataset.cozyw; renderAll(); });
-/* the name links to the item's page (like the monster panel), no separate button */
-function meowName(name, label){
-  const url = itemUrl(name);
-  return url ? `<a class="unlink" href="${url}" target="_blank" rel="noopener" title="Open ${esc(name)} on Maple Classic Tracker">${label}<span class="mext">↗</span></a>` : label;
-}
 /* one money chip per row: the total cost, the breakdown in its tooltip */
 function costChip(x, extra){
   if (!PRICES.d) return PRICES.st === "loading" || PRICES.st === "idle" ? `<span class="pzchip pzload" title="Loading prices…">💰 <i class="pzdots"><b></b><b></b><b></b></i></span>` : "";
@@ -566,7 +561,7 @@ function usefulColumn0(R, L, goal, onSet){
   return html + (rowErr.length ? `<div class="note" style="margin-top:6px">⚠ ${rowErr.length} upgrade${rowErr.length > 1 ? 's' : ''} couldn't be shown (${esc(rowErr.slice(0, 2).join(" · "))}). Please send feedback.</div>` : "")
     || `<div class="empty">Nothing left to add for this goal.</div>`;
   function urowHtml(x, i){
-    const title = x.kind === "scroll" ? `Scroll your ${meowName(x.name, esc(x.name))}` : x.rebuy ? `Buy a new ${meowName(x.name, esc(x.name))}` : meowName(x.name, esc(x.name));
+    const title = x.kind === "scroll" ? `Scroll your ${esc(x.name)}` : x.rebuy ? `Buy a new ${esc(x.name)}` : esc(x.name);
     const why = x.rebuy ? ` data-tip="${esc(`<b>Why buy a new one?</b><br>Yours is +${x.used - x.failed} with ${x.failed} failed scroll${x.failed > 1 ? 's' : ''} (${x.used} slots used) — a fresh one with every scroll working beats it.`)}"` : '';
     const facts = x.kind === "stars" ? `${ammoName()} · W.ATK +${x.d.watk} vs ${esc(curStar()[0])}`
       : x.kind === "scroll" ? `${scShort(x.sc)} → <b>${deltaLine(x.d)}</b> if all work`
@@ -604,7 +599,7 @@ function altRow(a, goal, R, max){
   const ch = GSTATS.filter(([k]) => Math.abs(((a.to || {})[k] || 0) - ((a.from || {})[k] || 0)) >= 0.05)
     .map(([k, l]) => { const f = (a.from || {})[k] || 0, t = (a.to || {})[k] || 0; return `<span class="${t > f ? 'ok' : 'bad'}">${l} ${fmt(f)} → ${fmt(t)}</span>`; }).join(" · ");
   const it = a.g * (a.share === undefined ? 1 : a.share), scp = a.g - it;
-  return `<div class="ualt"><div class="sname">${iconImg(a.id, "")}<b>${meowName(a.name, esc(a.name))}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
+  return `<div class="ualt"><div class="sname">${iconImg(a.id, "")}<b>${esc(a.name)}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
     <div class="ufacts">${ch || 'same stats'}${a.sc ? ' · with ' + scShort(a.sc) + ' ' + scrollEach(a.sc.sc) : ''}</div>
     <div class="ufacts">${[a.sc ? splitLine(Object.assign({kind:"item"}, a)) : '', reqLine(a.it, w), a.hit != null && R.base.hitP != null && a.hit - R.base.hitP > 0.004 ? `🎯 hit rate ${(R.base.hitP*100).toFixed(1)}% → ${(a.hit*100).toFixed(1)}%` : ''].filter(Boolean).join(' · ')}</div>
     <div class="ubar">${it > 0 ? `<i class="ui" style="width:${it/max*100}%"></i>` : ''}${scp > 0 ? `<i class="us" style="width:${Math.max(2, scp/max*100)}%"></i>` : ''}</div></div>`;
