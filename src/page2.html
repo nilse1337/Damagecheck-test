@@ -3129,8 +3129,9 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
 .shotq{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;margin:0;padding:0;border:2px solid var(--accent);border-radius:50%;background:var(--panel2);color:var(--text);font:900 15px/1 system-ui,sans-serif;cursor:pointer}.shotq:hover{background:var(--acfill,var(--accent));color:#111}
 .mhead > .shotq{margin-left:auto}.mhead > .shotq + .btn{margin-left:8px!important}
 .lvup .shotq{float:right;width:22px;height:22px;margin-top:-4px;font-size:12px}.starhint .shotq.shotq{display:inline-grid;width:20px;height:20px;margin-left:4px;padding:0;border:2px solid var(--accent);border-radius:50%;font-size:11px;vertical-align:middle}
-.gearbox.split.gpage{position:relative}.gearbox.split.gpage > .shotq{position:absolute;top:6px;right:6px;display:grid;padding:0;background:var(--panel2)}.gearbox.split.gpage > .shotq:hover{background:var(--acfill,var(--accent))}
-@media (max-width:900px){.shotq.shotq.shotq,.gearbox.split.gpage > .shotq.shotq{display:none}.mhead > .shotq + .btn{margin-left:auto!important}}
+.gearbox.split.gpage{position:relative}.gearbox.split.gpage > .shotq{position:absolute;grid-column:1/2;top:6px;right:6px;display:grid;padding:0;background:var(--panel2)}.gearbox.split.gpage > .shotq:hover{background:var(--acfill,var(--accent))}
+@media (max-width:900px) and (hover:none){.gearbox.split.gpage > .shotq.shotq{display:none}}
+@media (max-width:900px){.shotq:not(.gpage > *){display:none!important}.mhead > .shotq + .btn{margin-left:auto!important}}
 #shotModal{background:rgba(0,0,0,.8)}.shx p b{white-space:nowrap}
 html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
 .shtabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
