@@ -35,7 +35,7 @@ window.__scanScores = list => { const keep = S;
     S = JSON.parse(JSON.stringify(DEFAULTS)); setJob(v.job); S.level = n("level");
     [["str","str"],["dex","dex"],["int","int"],["luk","luk"],["attackMin","atkMin"],["attackMax","atkMax"],["magic","magic"]].forEach(([a, b]) => S.char[b] = n(a));
     if (n("critRate")) S.char.critRate = n("critRate"); if (n("critDamage")) S.char.critDmg = n("critDamage");
-    if (v.gear) S.gear = v.gear;
+    if (v.gear){ S.gear = {...v.gear}; cleanGear(S.gear, S.char.cls, S.level); }
     S.baseAcc = n("accuracy") || accFromStatWindow(S.char.cls, S.level, S.char); return gearScore().n; }); }
   finally { S = keep; } };
 /* the line under the EXP bar, drawn with the character's name (renderCharHead) */

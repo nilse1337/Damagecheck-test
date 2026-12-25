@@ -22,8 +22,11 @@ function maxLevelAfter(lv, ms){
 }
 /* can snapshot b be the same character later on than a? same name, level never goes down, job only moves forward in its line */
 function sameCharLater(a, b){
-  if (charKey(a.name) !== charKey(b.name) || (b.lv || 0) < (a.lv || 0)) return false;
-  if (!b.cr && (b.lv || 0) > maxLevelAfter(a.lv || 1, Math.max(0, (b.t || 0) - (a.t || 0)))) return false;   // can't level that fast (b.cr = ClassicRank said so, crRefresh checked it)
+  if (charKey(a.name) !== charKey(b.name)) return false;
+  // a name exists once per world: same name (capitals don't count) = same character, whatever the levels say (Niels, 25 Dec). No world known (saves before 25 Dec): taken as the same one
+  const one = /^[a-z0-9]{3,12}$/.test(charKey(a.name)) && !(a.world && b.world && a.world !== b.world);
+  if (!one && (b.lv || 0) < (a.lv || 0)) return false;
+  if (!one && !b.cr && (b.lv || 0) > maxLevelAfter(a.lv || 1, Math.max(0, (b.t || 0) - (a.t || 0)))) return false;   // can't level that fast (b.cr = ClassicRank said so, crRefresh checked it)
   const ja = JOBS[a.job], jb = JOBS[b.job]; if (!ja || !jb) return a.job === b.job;
   if (ja.cls === "beginner") return true;                                  // beginner → any job
   if (ja.cls !== jb.cls) return false;
@@ -51,7 +54,7 @@ function skey(s){
   const fit = chains.filter(c => sameCharLater(c.last, s)).sort((x, y) => y.last.t - x.last.t)[0];
   return fit ? fit.key : "new:" + rawKey(s);
 }
-const curKey = () => skey({name:S.charName, job:S.char.job, lv:S.level});
+const curKey = () => skey({name:S.charName, world:S.cozyWorld, job:S.char.job, lv:S.level});
 /* EXP belongs to one character at one level: it goes along in the snapshots and is gone when it isn't known */
 const expFits = () => !S.expOf || S.expOf === S.level;
 function expSet(e){ delete S.expPct; delete S.exp; delete S.expOf; if (e && e.lv === S.level){ S.expPct = e.pct; if (Number.isFinite(e.n)){ S.exp = e.n; S.expOf = e.lv; } } }
@@ -60,7 +63,7 @@ function snapNow(why){
   const c = S.char, gear = {};
   for (const [k, g] of Object.entries(S.gear || {})) if (g) gear[k] = JSON.parse(JSON.stringify(g));
   let pic = ""; if (S.charPic){ pic = picKey(S.charPic); HIST.pics[pic] = S.charPic; }
-  const snap = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:Date.now(), why:why || "", name:S.charName || "", pic, lv:S.level, job:c.job, fame:S.fame,
+  const snap = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:Date.now(), why:why || "", name:S.charName || "", world:S.cozyWorld, pic, lv:S.level, job:c.job, fame:S.fame,
     st:{str:c.str, dex:c.dex, int:c.int, luk:c.luk, acc:S.baseAcc, atkMin:c.atkMin, atkMax:c.atkMax, magic:c.magic, critRate:c.critRate, critDmg:c.critDmg}, gear, builds:S.builds ? JSON.parse(JSON.stringify(S.builds)) : null, buildPick:S.buildPick ? {...S.buildPick} : null, build:curBuildLabel(), skill:S.skill, skillLv:S.skillLv};
   if (Number.isFinite(S.expPct) && expFits()) snap.exp = {pct:S.expPct, n:S.exp, lv:S.level};
   return snap;
@@ -102,7 +105,8 @@ function histUse(id){
   ["str","dex","int","luk","atkMin","atkMax","magic","critRate","critDmg"].forEach(k => { if (st[k] !== undefined) c[k] = st[k]; });
   S.level = sn.lv; expSet(sn.exp); S.baseAcc = st.acc; if (sn.fame != null) S.fame = sn.fame;
   S.statWin = {level:sn.lv, levelSrc:"stat", acc:st.acc, accSrc:"stat", cls:c.cls, job:c.job};
-  S.gear = {};
+  forgetGearScan();   // the pictures are of what you wore on the last scan
+  S.gear = {}; S.gearOff = JSON.parse(JSON.stringify(sn.gearOff || {}));
   for (const [k, g] of Object.entries(sn.gear || {})){ const it = g.sub === undefined && g.name ? ITEMS.find(i => i.name === g.name) : null; S.gear[k] = Object.assign({}, g, it ? {sub:it.sub} : {}); }
   S.builds = sn.builds ? JSON.parse(JSON.stringify(sn.builds)) : {}; S.buildPick = {...(sn.buildPick || {})}; delete S.buildTpl;
   delete S.skLvs; if (sn.skill) S.skill = sn.skill; if (sn.skillLv) S.skillLv = sn.skillLv;
