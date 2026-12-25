@@ -96,6 +96,22 @@ const gSoon = () => gMemo("next", () => { const lv = S.level, G = BUILDS[buildGr
     try { S.level = lv + 10; const R = computeSets({mob});
       return SLOTS.map(([slot, label]) => { const p = R.pick[slot]; if (!p || !p.it || p.it.lv <= lv || R.load[slot] == null) return null; return {label, name:p.name, lv:p.it.lv, g:gOne(R, slot, {st:p.st, sub:p.sub})}; }).filter(x => x && x.g > 0.001).sort((a, b) => b.g - a.g);
     } finally { WEAR_PLUS = null; S.level = lv; } }); });
+/* the list under that tile: per slot every item of the next ten levels that does more than all gear below it, lowest level first */
+const gSoonAll = () => gMemo("nextall", () => { const lv = S.level, G = BUILDS[buildGroup()] || null, cls = S.char.cls, W = S.gear.weapon, two = !!W && TWO_HANDED.includes(W.sub);
+  return gWith(gScroll(0), () => { const mob = gTarget(), model = gearModel(), R = {mob, model, base:valueWith({}, model, mob)}; WEAR_PLUS = G ? {[G.main]:40} : null;
+    try { S.level = lv + 10; const out = [];
+      for (const [slot, label] of SLOTS){ if (slot === "shield" && two) continue; const cur = S.gear[slot], subs = slot === "weapon" ? jobOf().weapons : SLOT_SUBS[slot]; let top = 0.001;
+        ITEMS.filter(it => subs.includes(it.sub) && usable(it, cls) && !(slot === "weapon" && S.gear.shield && TWO_HANDED.includes(it.sub)) && wearCheck(it, cur).ok).map(it => ({it, slot, label, g:gOne(R, slot, {st:it.st, sub:it.sub})}))
+          .sort((a, b) => a.it.lv - b.it.lv || b.g - a.g).forEach(x => { if (x.g <= top + 1e-6) return; top = x.g; if (x.it.lv > lv) out.push(x); }); }
+      return out.sort((a, b) => a.it.lv - b.it.lv || b.g - a.g);
+    } finally { WEAR_PLUS = null; S.level = lv; } }); });
+function gSoonList(key){ return gReal(() => { const L = gSoonAll(), ids = new Map([...dropItems().values()].filter(x => x.it).map(x => [x.it, x.id])), lvs = [...new Set(L.map(x => x.it.lv))];
+  const row = x => { const id = ids.get(x.it), p = priceOf(x.it.name), tag = id ? "a" : "div";   // an item that monsters drop opens its own window
+    return `<${tag} class="gsrow"${id ? ` data-item="${id}" href="#drops/item-${id}"` : ""}><span class="dlpic">${iconImg(itemIconId(x.it.name))}</span><span class="gsn"><b>${esc(x.it.name)}</b><small>${esc(x.label)} · ${esc(statLine(x.it.st))}</small></span><span class="gsv"><b>${gPc(x.g)}</b>${p ? `<small>~${fmtMz(p[0])}</small>` : ""}</span></${tag}>`; };
+  return `<div class="tthead"><button class="ttfold" data-ttfold="${key}" title="Hide the list">▴</button><b data-ttfold="${key}" style="cursor:pointer">🎁 New gear up to level ${Math.min(200, S.level + 10)}</b></div>
+    <div class="gsoon"><p>Extra damage per hit compared with what you wear now, without scrolls. It counts on the stats you gain by leveling. Gear that adds less than gear of a lower level is left out.</p>
+    ${lvs.map(l => `<section><h4>Level ${l}<small>${l - S.level === 1 ? "next level" : `in ${l - S.level} levels`}</small></h4><div>${L.filter(x => x.it.lv === l).map(row).join("")}</div></section>`).join("")}
+    <a class="btn" href="#gear">Go to Gear &amp; Upgrades</a></div>`; }); }
 /* average hit, crits counted, not rounded: small steps stay visible */
 function gAvg(d, model){ const r = rangeWith(d, model), c = S.char, cr = Math.max(0, Math.min(100, c.critRate + potSum("critRate") + (d.critRate || 0))) / 100, cd = Math.max(0, (c.critDmg + potSum("critDamage") + (d.critDamage || 0)) / 100 - 1); return (r.min + r.max) / 2 * (1 + cr * cd); }
 const gStats = () => gMemo("stat", () => { const model = gearModel(), b = gAvg({}, model), magic = RR.sk.type === "magic", up = k => k.toUpperCase(), ks = magic ? ["int"] : [model.wm.P, ...model.wm.Q], main = ks[0], atk = magic ? "matk" : "watk", A = magic ? "M.ATK" : "W.ATK";
@@ -170,9 +186,10 @@ function gearTile(t, at, plain){ return gReal(() => { const [ico, col, lbl] = GT
   if (t.k === "slots"){ const g = gGrade(t) || 60, n = gOpen(), L = n ? gUpgrades(g).filter(x => x.kind === "scroll") : [];
     return out(`${n} <span class="vunit">open slot${n === 1 ? "" : "s"}</span>`, !n ? "Everything you wear is fully scrolled." : L.length ? "What adds the most damage, if all scrolls work:" : "No scroll of this kind adds damage on them.",
       `${L.length ? rows(L.slice(0, 4).map(x => gRow((SLOTS.find(s => s[0] === x.slot) || [])[1], `<i class="up">${gPc(x.g)}</i>${x.cost ? ` <small>~${fmtMz(x.cost)}</small>` : ""}`, "", gScr(x)))) : ""}${n ? opts(gSel(t, "sg", "Scrolls", G_SC.slice(1), g)) : ""}`, go); }
-  const L = gSoon(), x = L[0];
+  const L = gSoon(), x = L[0], n = gSoonAll().length, key = "x" + t.id;
   return out(x ? `<span class="gname">${esc(x.name)}</span>` : "—", x ? `${x.label} from <b>Lv ${x.lv}</b>: <b class="gup">${gPc(x.g)}</b> damage per hit, without scrolls.` : `No new gear up to Lv ${S.level + 10} does more damage than what you can already wear.`,
-    L.length > 1 ? rows(L.slice(1, 5).sort((a, b) => a.lv - b.lv).map(y => gRow(`Lv ${y.lv}: ${esc(y.name)}`, `<i class="up">${gPc(y.g)}</i>`, y.label))) : "", go); }); }
+    (L.length > 1 ? rows(L.slice(1, 4).sort((a, b) => a.lv - b.lv).map(y => gRow(`Lv ${y.lv}: ${esc(y.name)}`, `<i class="up">${gPc(y.g)}</i>`, y.label))) : "")
+      + (n ? opts(`<button type="button" class="gall" data-ttfold="${key}">${S.topList === key ? "Hide the list" : `Show all ${n}`}</button>`) : ""), n ? `${at} data-tilefold` : go); }); }
 /* the line "Now: …" in the window behind the + */
 function gearNow(t){ return gReal(() => t.k === "job" ? `${gTips().length} tips` : t.k === "stat" ? (s => s.rate ? `1 ${s.A} ≈ ${s.rate.toFixed(1)} ${s.main}` : "")(gStats()) : !gHasGear() ? "" :
   t.k === "perf" ? `${Math.round(gPerfect(60).pc * 100)}%` : t.k === "upg" ? (x => x ? `${x.name} ${gPc(x.g)}` : "")(gUpgrades(60)[0]) : t.k === "slots" ? `${gOpen()} open` : (x => x ? `${x.name} (Lv ${x.lv})` : "")(gSoon()[0])); }
