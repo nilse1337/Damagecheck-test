@@ -90,7 +90,7 @@ function guildShield(c){
   const rim = guildRim(c), inn = "M6-2v52c.5 12 11 20 22 25.500l13 6 13-6c12-5.500 22-14.500 22-26.500V-2z";
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 82 89'><defs>${Object.entries(id).map(([i, S]) => `<linearGradient id='${i}' gradientUnits='userSpaceOnUse' x1='0' x2='0' y1='-1' y2='88'>${S.map(([y, k, o]) => `<stop offset='${y}%' stop-color='rgb(${mix(k)})' stop-opacity='${o}'/>`).join("")}</linearGradient>`).join("")}</defs><path fill='url(#r)' fill-rule='evenodd' d='${rim}z${inn}'/><path fill='none' stroke='url(#o)' stroke-width='.8' d='${rim}'/><path fill='url(#b)' d='${inn}'/><path fill='url(#l)' d='M5.500 0h1v56h-1zM75.500 0h1v56h-1z'/></svg>`).replace(/'/g, "%27")}")`;
 }
-/* frames with a background of their own; the others are see-through for a quarter or more, and get white at 60% behind them instead of dark grey, never past the edge of the emblem (Niels, 25 Dec) */
+/* frames with a background of their own; the others are see-through for a quarter or more, and get white at 50% behind them instead of dark grey, never past the edge of the emblem (Niels, 25 Dec) */
 const GUILD_FULL = [1000, 1003, 1010, 1011, 1014, 1016, 1019, 1020, 1021, 1022, 1024, 1025, 1026, 1027, 1028];
 const guildBan = g => `<span class="gban${GUILD_FULL.includes(+(g.mark || [])[0]) ? "" : " gopen"}" style='background-image:${guildShield(guildArt(g).tint)}'><i>${guildPic(g) || "🛡️"}</i></span>`;   // hangs from the top edge (Niels, 23 Dec)
 const guildPaid = g => g.paid === true ? `<i class="up">✓ Paid</i>` : g.paid === "exempt" ? "Exempt" : g.paid === false ? "Not yet" : `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">Check on 86Hub</a>`;
