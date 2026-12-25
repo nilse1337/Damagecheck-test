@@ -2712,7 +2712,7 @@ body.mdrawer .dbgstyle{display:none!important}
 @keyframes winOpen{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0)}}
 #pageCalc .dwin{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
 /* PC: every window runs from the top to the bottom of the screen, also when there is little in it */
-@media (min-width:901px){#pageCalc .rcol{top:12px;bottom:12px}#pageCalc .dwin{grid-template-rows:minmax(100%,auto);align-items:stretch}
+@media (min-width:901px){#pageCalc .rcol{top:12px;bottom:12px}#pageCalc .dwin{grid-template-rows:minmax(min-content,1fr);align-items:stretch}
   #pageCalc .rcol > .drside:last-of-type,#pageCalc .rcol > .rside{align-self:stretch}#pageCalc .rcol .rside > .panel:last-child{flex:1 0 auto}}
 .dwin .ipic{cursor:default;display:grid;place-items:center;font-size:24px;min-width:48px;min-height:48px}.dwin .iwho h2{overflow-wrap:anywhere}.dwin .itags{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dlmobs{display:grid;gap:5px;margin:0 0 14px}.dwin .mprow{grid-template-columns:56px auto auto minmax(0,1fr);gap:1px 10px}.dwin .mppic{grid-row:1/3}.dwin .mpname{grid-column:2/-1}.dwin .mplv,.dwin .mphit{text-align:left}
