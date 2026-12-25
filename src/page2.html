@@ -3030,6 +3030,16 @@ html body #summary .tile.tile.drag{z-index:20!important;opacity:.94!important;tr
 html.tiledrag,html.tiledrag *{cursor:grabbing!important}#summary.dragging .tile:not(.drag) *{pointer-events:none}#summary.dragging .tsplit > .tsv,#summary.dragging .tctl{opacity:0!important}
 /* the window with the choices */
 #tilePick .panel{width:auto;max-width:min(860px,100%)}#tpList h4{margin:14px 0 7px;font-size:13px}#tpList > .note{margin:0}
+/* your friends */
+#summary .frbox{gap:7px}.frtop{display:flex;align-items:center;justify-content:space-between;gap:8px}.frn{font-weight:700}.frn b{font:inherit;font-size:26px;font-weight:900;line-height:1.1}
+.fradd{display:grid;grid-template-rows:0fr;margin-top:-7px;opacity:0;transition:grid-template-rows .18s ease-out,margin .18s ease-out,opacity .18s}.fradd > div{min-height:0;overflow:hidden}.adding .fradd{grid-template-rows:1fr;margin-top:0;opacity:1}@media (prefers-reduced-motion:reduce){.fradd{transition:none}}
+.frctl{display:flex;gap:6px}.frctl > *{flex:1 1 0;min-width:0}:is(.adding,.none) .frctl{display:none}#summary .frbox .txt{width:100%;height:34px;font-size:13px}.frbox .gsel{padding-left:4px}
+#summary .xrows.frows{flex:1 1 104px;height:104px;min-height:104px;max-height:260px;margin:0;padding:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;grid-auto-rows:max-content}.adding .frows,.none .frows{align-content:start}.frows p{margin:4px 0;font-size:13.5px;line-height:1.4}
+.xrows [data-frshow]{cursor:pointer}.frows button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:34px;padding:3px 10px;border:0;border-radius:9px;background:rgba(0,0,0,.24);color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}.frows button:hover{background:rgba(0,0,0,.4)}.frows button:disabled{cursor:default;opacity:.75}body.lt .frows button{background:rgba(255,255,255,.5)}
+#friendModal{grid-template-columns:minmax(0,1fr)}#friendModal h4{margin:14px 0 4px}#friendModal .note{margin:6px 0 0}#frMsg{margin:10px 0 0;font-size:14px;font-weight:700}#frMsg:empty{display:none}#frMsg .xbar{margin:0 0 8px}
+.gearbox.split.frscan{border-color:var(--line2)}#friendModal .frscan > * + *{border-color:var(--line2)!important}.gearbox.split.frscan > .frpaste{padding:7px 4px;border-radius:0;font-size:12.5px;font-weight:700;cursor:default}.frscan .off{opacity:.45;cursor:default}
+#friendModal .xrows > .frone{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding:4px 4px 4px 10px;background:color-mix(in srgb,var(--text) 8%,transparent)}.frone > .g2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;line-height:1.35}.frone > :is(.lvc,.note){grid-column:1/-1}#friendModal .xrows a{color:inherit}#friendModal .lvc{margin:4px 6px 4px 0}
+.frx{width:34px;height:34px;align-self:center;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer}.frx:hover{background:color-mix(in srgb,var(--text) 14%,transparent)}
 .tpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,250px));gap:8px}@media (max-width:820px){.tpgrid{grid-template-columns:1fr 1fr}}@media (max-width:560px){.tpgrid{grid-template-columns:1fr}}
 .tpcard{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
 .tpcard:disabled{opacity:.5;cursor:default}.tpcard:not(:disabled):hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel2))}.tpi{font-size:22px;line-height:1.2}.tpcard b{display:block;font-size:13.5px}.tpcard small{display:block;font-size:12px;line-height:1.35;color:var(--muted);margin-top:2px}.tpcard em{display:block;font-style:normal;font-size:12px;font-weight:700;margin-top:4px;color:var(--accent2)}
@@ -3342,6 +3352,10 @@ body.lt :is(.gcam,.mpcrop,.gcadd,.gcresume){--panel:#131824;--panel2:#1a2030;--l
 <div class="modal" id="tilePick" role="dialog" aria-modal="true" aria-labelledby="tpTitle"><div class="panel">
   <div class="mhead"><h3 id="tpTitle">Add your own tile</h3><button class="btn small" data-close="tilePick" style="margin-left:auto" aria-label="Close">✕</button></div>
   <div id="tpList"></div>
+</div></div>
+<div class="modal" id="friendModal" role="dialog" aria-modal="true" aria-labelledby="frTitle"><div class="panel">
+  <div class="mhead"><h3 id="frTitle">👥 Your friends</h3><button class="btn small" data-close="friendModal" style="margin-left:auto" aria-label="Close">✕</button></div>
+  <div id="frScan"></div><div id="frMsg" role="status"></div><div id="frAll"></div>
 </div></div>
 <div id="saveToast" class="savetoast" role="status"></div>
 <div id="toast"></div>
@@ -4024,6 +4038,8 @@ const TILE_KINDS = [
     ["mates", "🤝", "Guild mates near you", "The guild members closest to your level, to train with.", {k:"mates"}],
     ["gjoin", "🚩", "Guilds you can join", "Guilds in your world that take players of your level.", {k:"gjoin"}],
     ["rivals", "⚔️", "Rival guilds", "Your guild's place by gear score, with the guilds just above and below it.", {k:"rivals"}]]],
+  ["Your friends", [
+    ["friends", "👥", "Your friends", "Everyone on your in-game buddy list, with their job, level and progress.", {k:"friends"}]]],
   ["Your character", [
     ["dmg", "💥", "Damage per hit", "Your lowest, average and highest hit, also on one monster.", {k:"dmg"}],
     ["prog", "📊", "Your progress", "Your level over time in a graph, and what changed since an earlier save.", {k:"prog"}],
@@ -4435,6 +4451,7 @@ function renderSummary(){
     if (GTILE[t.k]) return gearTile(t, at, plain);
     if (t.k === "quest" && QUESTS_ON) return questTile(t, at, plain);
     if (GUILD_LBL[t.k]) return guildTile(t, at, plain);
+    if (t.k === "friends") return friendTile(t, at, plain);
     if (t.k === "lvl"){ const u = lvlUp(), done = u ? Math.min(100, u.pc) : 0;
       return plain(t, at + (u && u.m ? ` data-jump="${u.m.id}"` : ''), "⏳", "#10b981", "Time to level up", u ? (u.min != null ? `~${dur(u.min)}` : `${fmt(u.need)} EXP`) : S.level >= 200 ? "Max level" : S.expOf === S.level ? "Just started" : "No EXP yet", u ? `<b>${fmt(u.need)}</b> EXP to level ${S.level + 1}${u.xr ? `, at <b>${fmt(u.xr.exp)}</b> EXP / hr on ${esc(u.mp.map)}` : ""}.` : S.level >= 200 ? "" : S.expOf === S.level ? "This level only just began. Scan again once your EXP is at 1% or more." : "Scan your stat window again to see this: it needs your EXP and EXP %.", S.level >= 200 ? '' : lvScanBox() + (u ? `<div class="xbar" role="img" aria-label="${done}% of this level done"><i style="width:${done}%"></i><span>${done}%</span></div>` : '')); }
     if (t.k === "prog"){ const p = progress(), G = hasChar() ? lvProgress() : {}, d = G.svg ? G.gain : p ? p.rows[0][2] - p.rows[0][1] : 0, rows = p ? p.rows.slice(G.svg ? 1 : 0) : [], since = p ? `Since ${crDay(p.old.t)}` : "";
@@ -4442,7 +4459,7 @@ function renderSummary(){
         (G.svg || "") + (rows.length ? `<div class="xrows">${rows.map(([l, a, b]) => `<div${G.svg ? ` data-tip="${since}"` : ''}><span>${l}</span><b>${fmt(a)} → ${fmt(b)}${b !== a ? ` <i class="${b > a ? 'up' : 'down'}">${b > a ? '+' : '−'}${fmt(Math.abs(b - a))}</i>` : ''}</b></div>`).join("")}</div>` : '')); }
     return plain(t, at, "❔", "#8c9bb8", "Empty tile", "—", "Use Change to pick what to show."); };
   TILE_NOW = t => { const nm = m => m ? m.name : ""; if (t.k === "train") return nm(xRank(t).L[0]); if (t.k === "weak") return sk.el ? nm(xRank(t).L[0]) : nm(all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit)[0]); if (t.k === "acc") return nm(target); if (t.k === "boss") return nm(vis(bosses())[0]);
-    if (t.k === "lvl"){ const u = lvlUp(); return u && u.min != null ? "~" + dur(u.min) : ""; } if (GTILE[t.k]) return gearNow(t); if (GUILD_LBL[t.k]) return guildNow(t); if (t.k === "quest" && QUESTS_ON){ const L = myQuests(); return L.length ? `${L.length} at Lv ${L[0].lv}` : ""; } if (t.k === "dmg") return `${fmt(dmgOf.low)}–${fmt(dmgOf.high)}`; if (t.k === "hit") return `${hit100.length} / ${all.length}`; return ""; };
+    if (t.k === "lvl"){ const u = lvlUp(); return u && u.min != null ? "~" + dur(u.min) : ""; } if (GTILE[t.k]) return gearNow(t); if (GUILD_LBL[t.k]) return guildNow(t); if (t.k === "friends") return friendNow(); if (t.k === "quest" && QUESTS_ON){ const L = myQuests(); return L.length ? `${L.length} at Lv ${L[0].lv}` : ""; } if (t.k === "dmg") return `${fmt(dmgOf.low)}–${fmt(dmgOf.high)}`; if (t.k === "hit") return `${hit100.length} / ${all.length}`; return ""; };
   rndPick();
   const TT = tilesOn(), freeT = TILE_MAX - TT.length, addTile = (side, x) => freeT ? `<button type="button" class="panel tile tadd${x ? " txtra" : ""}" data-tileadd="${side}"><span class="tplus" aria-hidden="true">+</span><b>Add your own tile</b><small>Room for ${freeT} more</small></button>` : '';
   const safe = t => { try { return xTile(t); } catch(e){ console.error(e); return plain(t, ` data-xt="${t.id}"`, "❔", "#8c9bb8", "This tile didn't load", "—", "Use Change to pick something else."); } };
@@ -5485,6 +5502,7 @@ drop.addEventListener("drop", e => { const f = [...e.dataTransfer.files].find(f 
 document.addEventListener("paste", e => {
   const items = [...((e.clipboardData || {}).items || [])].filter(i => i.type && i.type.startsWith("image/"));
   if (!items.length) return; e.preventDefault();
+  if ($("friendModal").classList.contains("open")){ frFiles(items.map(i => i.getAsFile())); return; }   // a screenshot of the friend list
   if (tourAt >= 0 || document.querySelector(".modal.open:not(#impModal)")) return;   // another window is on top: nothing opens behind it
   if (typeof qActive === "function" && qActive()){ qPaste(null, items.map(i => i.getAsFile())); return; }   // the screenshot boxes of a new scan
   if (LV_SEL && !$("impModal").classList.contains("open") && document.querySelector("#summary .lvscan")){ lvScanFile(items[0].getAsFile()); return; }   // the scan box on the Time to level up tile

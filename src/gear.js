@@ -819,6 +819,7 @@ function liveTick(){
   LIVE.busy = true;
   try {
     const f = document.createElement("canvas"); f.width = W; f.height = H; f.getContext("2d", {willReadFrequently:true}).drawImage(v, 0, 0);
+    if (LIVE.mode === "friends"){ LIVE.busy = false; friendTick(f); return; }   // the friend list (friends.js)
     if (LIVE.mode === "cinfo"){   // looking for the CHARACTER INFO window
       const ci = findCharInfo(f);
       if (!ci){ LIVE.busy = false; return; }
