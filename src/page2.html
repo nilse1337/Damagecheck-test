@@ -2689,7 +2689,7 @@ body.mdrawer .dbgstyle{display:none!important}
 @media (max-width:600px){.listsw button{margin-right:14px}.listsw button:last-of-type{margin-right:0}body .sechead.listsw b{font-size:18px}body.st9 .sechead.listsw b::after{content:none}body.st5 .sechead.listsw b::after{width:80px}body.st10 .sechead.listsw b{font-size:16px}}
 .list.drops .fwrap,.list.maps .fpanel>:not(.fmap),.list:not(.maps) .fmap{display:none}.fwide{grid-column:1/-1}
 .mlvr{display:flex;gap:12px;font-size:13px;font-weight:600}.mlvr label{display:flex;align-items:center;gap:8px}.mlvr input{width:84px}
-.fpanel.fpanel{background-color:var(--bg)!important}@media (max-width:760px){.qbar .fpanel{top:120px;right:8px;max-height:calc(100vh - 190px)}}   /* phones: the panel opened below the screen */
+.fpanel.fpanel{background-color:var(--bg)!important}@media (max-width:760px){.qbar .fpanel{top:120px;right:8px;max-height:calc(100vh - 190px);max-height:calc(100dvh - 128px - var(--footH,62px));overscroll-behavior:contain}}   /* phones: the panel opened below the screen; dvh: the browser's own bar pushes the footer up */
 /* the towns in the search bar: a few of them, the rest slides open while the mouse is on them (touch: a tap on "+6"); see qFold() */
 .qchip{overflow:hidden;box-sizing:border-box;max-width:180px}.list.maps .qchip{transition:max-width .3s ease,margin .3s ease,padding .3s ease,opacity .2s,background .15s,border-color .15s,color .15s,box-shadow .15s}
 .qchips:not(.open) .qx{max-width:0;margin-right:-5px;padding:0;border-width:0;opacity:0;visibility:hidden}.qchips.open .qmore{display:none}.qmore{--qc:#94a3b8;padding:0 9px}
@@ -5391,6 +5391,9 @@ $("skipLink").onclick = () => { const m = document.querySelector("main.page.on")
   later(); setTimeout(later, 600); setTimeout(later, 2500); }
 $("welcomeGo").onclick = () => { FROM_WELCOME = true; $("btnNewScan").click(); };
 $("resetYes").onclick = () => { try { if (histDirty()) histSnapshot("Saved before a reset"); } catch(e){} resetEverything(); };   // the history is never touched here: only "Reset all characters" clears it
+{ const f = $("fPanel"), l = f.closest(".list"), ro = new ResizeObserver(() => {   // the list stays as long as the open filter window, also with one row left: else the window ran through the footer
+  const h = f.offsetHeight; l.style.minHeight = h && innerWidth > 760 ? (f.getBoundingClientRect().bottom - l.getBoundingClientRect().top) * h / f.getBoundingClientRect().height + 16 + "px" : ""; });
+  ro.observe(f); ro.observe(f.closest(".qbar")); }
 $("btnFilters").onclick = ev => { ev.stopPropagation(); $("fPanel").classList.toggle("open"); };
 document.addEventListener("click", ev => { if ($("fPanel").classList.contains("open") && !ev.composedPath().some(n => n.classList && n.classList.contains("fwrap"))) $("fPanel").classList.remove("open"); });
 document.addEventListener("click", ev => { const c = ev.target.closest("[data-mcol]"); if (!c) return; const k = c.dataset.mcol; let on = Array.isArray(S.mobCols) ? [...S.mobCols] : [...MCOL_DEF]; on = on.includes(k) ? on.filter(x => x !== k) : [...on, k]; S.mobCols = on; renderAll(); });
