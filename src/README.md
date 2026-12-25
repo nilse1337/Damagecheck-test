@@ -11,10 +11,11 @@ mkdir -p /home/claude/work /home/claude/acc-sim
 cp -r /home/claude/damagecheck-test/src/. /home/claude/work/
 cp -r /home/claude/damagecheck-test/ocr /home/claude/work/ocr      # Tesseract worker, mscw model, phone scanner
 cp /home/claude/damagecheck-test/src/deploy/*.sh /home/claude/ && chmod +x /home/claude/*.sh
-cd /home/claude/work && npm i esbuild && python3 build.py          # writes /home/claude/acc-sim/index.html
+npm i --prefix /opt/npm-tools esbuild
+cd /home/claude/work && python3 build.py          # writes /home/claude/acc-sim/index.html
 ```
 
-`build.py` and `minify.js` use absolute paths under `/home/claude` (see above). `minify.js` looks for esbuild in `/opt/npm-tools/node_modules`; change that path if esbuild is installed somewhere else.
+`build.py` and `minify.js` use absolute paths under `/home/claude` (see above). `minify.js` looks for esbuild in `/opt/npm-tools/node_modules`.
 
 ## Files
 
@@ -55,7 +56,7 @@ cd /home/claude/work && npm i esbuild && python3 build.py          # writes /hom
 | `../scripts/fetch_mctdrops.py` | same Action and key: what each monster drops according to Maple Classic Tracker into `mctdrops.json`. Gives the kills per drop (`dropKills` in `mapspawns.js`). Their API has no item stats or pictures |
 | `../scripts/build_mob_sprites.py`, `../mobs/` | monster animations: idle + death of every monster from maplestory.io (GMS; its 12 own monsters from MCW, Classic World itself) in one sheet `mobs/sprites.webp` + `mobs/sprites.json` (`mobs/missing.txt` = monsters it couldn't find). Run it again after adding monsters; `mobSpr*` in `mapspawns.js` plays them |
 | `../scripts/build_maps.py`, `../maps/` | large map pictures for the map window (`maps/<id>.webp`), small ones for the map list (`maps/small/`; `maps/mark/` = the game's own map icons, from `api/MCW/3.1/map/<id>/icon`) the NPCs of every map, towns and shops too (`MAP_NPCS`, `NPC_MAPS` in `spawns.js`, pictures in `maps/npc/`), the portals between maps (`MAP_LINKS`), and missing spawn spots in `spawns.js`, from maplestory.io's Classic World data (region MCW). Run it again after adding maps |
-| `deploy/` | `deploy_test.sh` (test site) and `deploy_main.sh` (live site) |
+| `deploy/` | `deploy_test.sh` (test site) and `golive.sh` (live site): the branch `live` holds the sources damagecheck.it runs, one commit per test PR; `golive.sh` without anything lists the PRs that are not live, `golive.sh 302 319` puts those on it, builds and copies the result to Mob-Filer |
 | `train/` | scripts for training the `mscw` Tesseract model (without the training data) |
 | `train/namefont/` | the PC stat window's name font (Arial 12 px, no smoothing) for the name reader in `ocr.js`; test: `test/eval_names.js` |
 | `paddle-prep/` | script for preparing the PaddleOCR model |
