@@ -8,8 +8,10 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
     "/guilds/1/members": page([m("Me", 40, "22222"), {...m("Pal", 50, "33333"), rank: null, job: null}]), "/guilds/2/members": page([m("Alt", 60, "22222")]),   // guild 3 keeps its list off: 404
     "/guilds/1/history": {events: [{at: "2026-12-01T00:00:00Z", text: "old"}, {at: "2026-12-20T00:00:00Z", text: "new"}]}, "/guilds/1/stats": {months: [{month, joined: 4, left: 1}]},
     "/guilds/1/contributions": {enabled: true, monthlyFee: 500000, nextReset: "2027-01-01", members: [{name: "Me", paid: false, exempt: false}]}, "/guilds/2/contributions": {enabled: true, members: []}};
-  const mf = new Miniflare({modules: true, script: fs.readFileSync(path.join(__dirname, "../auth/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", HUB86_KEY: "k"},
-    outboundService: async r => { const u = new URL(r.url), p = u.pathname.replace("/api/public/v1", ""); calls.push(p); assert.equal(r.headers.get("X-API-Key"), "k"); const {Response} = require("miniflare"); return down ? new Response("", {status: 503}) : hub[p] ? Response.json(hub[p]) : new Response("{}", {status: 404}); }});
+  const mf = new Miniflare({modules: true, script: fs.readFileSync(path.join(__dirname, "../auth/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", HUB86_KEY: "k", CLASSICRANK_KEY: "c"},
+    outboundService: async r => { const u = new URL(r.url); if (u.hostname === "classicrank.com"){ assert.equal(r.headers.get("Authorization"), "Bearer c"); const {Response} = require("miniflare"), n = u.pathname.split("/").pop();
+        return n === "Gone" ? new Response("", {status: 404}) : new Response(JSON.stringify({data: {name: n, family: "Thief", guild: n === "Solo" ? null : {name: "Cr", id: 1, emblem: "https://classicrank.com/x/1.2.1/1001-1-2011-3@2x.png"}}})); }
+      const p = u.pathname.replace("/api/public/v1", ""); calls.push(p); assert.equal(r.headers.get("X-API-Key"), "k"); const {Response} = require("miniflare"); return down ? new Response("", {status: 503}) : hub[p] ? Response.json(hub[p]) : new Response("{}", {status: 404}); }});
   const db = await mf.getD1Database("DB");
   for (const q of fs.readFileSync(path.join(__dirname, "../auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await db.prepare(q).run();
   for (const id of ["22222", "33333", "44444"]){ await db.prepare("INSERT INTO users (id, name, updated, created) VALUES (?, 'T', 0, 1)").bind(id).run();
@@ -27,9 +29,17 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   r = await ask("22222", {world: "windia", name: "Other"}); assert.equal(r.guild.me, "Alt"); assert.equal(r.guild.paid, null); assert.equal(r.guild.joined, null);   // the highest one; 86Hub leaves this member out of the payments
   r = await ask("33333", {world: "windia", name: "Me"}); assert.equal(r.guild.me, "Pal"); assert.equal(r.guild.paid, null);   // someone else's name doesn't give their payment
   assert.equal((await ask("44444", {world: "windia", name: "Me"})).st, "link");
+  // v 2: only the character on the page
+  const v2 = (id, name, world = "windia") => ask(id, {v: 2, world, name}); r = await v2("22222", "Me"); assert.deepEqual([r.st, r.guild.name, r.guild.paid, r.guild.mark, r.guilds], ["ok", "Aa", false, [1012, 7, 4010, 7], ["Aa", "Bb"]]);
+  r = await v2("22222", "Other"); assert.deepEqual([r.st, r.guild, r.guilds], ["none", null, ["Aa", "Bb"]]); assert.equal((await v2("22222", "Me", "zenith")).st, "none");
+  r = await v2("33333", "Me"); assert.deepEqual([r.st, r.guild.name, r.guild.paid, r.guild.fee, r.guilds], ["ok", "Aa", "off", undefined, ["Aa"]]); assert(!/33333|22222|discord/i.test(JSON.stringify(r)));   // not theirs: no payment
+  assert.deepEqual([(await v2("44444", "Nobody")).st, (await v2(null, "Me")).st, (await v2(null, "Me")).guild], ["link", "login", null]);
   assert.equal((await ask("22222", {world: "mars"})).ok, false);
   await old(); down = true; r = await ask("22222", {world: "windia", name: "Me"}); assert.equal(r.guild.name, "Aa");       // 86Hub is down: the last answer
   await db.prepare("DELETE FROM hub86 WHERE k LIKE '%/2/members%'").run(); assert.equal((await ask("44444", {world: "windia", name: "Me"})).ok, false);   // a list is missing: no guess
   await db.prepare("DELETE FROM hub86").run(); assert.equal((await ask("22222", {world: "windia", name: "Me"})).ok, false);
+  // ClassicRank's guild, for a character that isn't on 86Hub
+  const cr = async n => (await (await mf.dispatchFetch(`https://a/char?world=windia&name=${n}`, {headers: {Origin: "https://damagecheck.it"}})).json()).char;
+  assert.deepEqual((await cr("Kale")).guild, {name: "Cr", mark: [1001, 1, 2011, 3]}); assert.equal((await cr("Solo")).guild, null); assert.equal(await cr("Gone"), null);
   await mf.dispose(); console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

@@ -213,15 +213,15 @@ async function levels(origin, url, env, out){
   await keepIt(R.length ? R[0].id : null, L); return out({ok: true, levels: L});
 }
 
-/* /char?world=windia&name=…: a character as ClassicRank has it now, with the names of its items (only given with the key) */
+/* /char?world=windia&name=…: a character as ClassicRank has it now, with the names of its items and its guild (both only given with the key) */
 async function charNow(origin, url, env, out){
   if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
   const world = url.searchParams.get("world"), name = url.searchParams.get("name") || "";
   if (!["windia", "zenith"].includes(world) || !/^[A-Za-z0-9]{3,12}$/.test(name)) return out({ok: false, error: "bad name"}, 400);
   if (!env.CLASSICRANK_KEY) return out({ok: false, error: "not set up"}, 503);
   if (!await crRoom(env, 1)) return out({ok: false, error: "busy"}, 429);
-  const c = await crGet(env, `/characters/${name}?world=${world}&fields=all`), d = c && JSON.parse(c).data;
-  return out({ok: true, char: d ? {name: d.name, level: d.level, job: d.job, fame: d.fame, gear: Object.fromEntries(Object.entries(d.gear || {}).filter(([, g]) => g && g.name).map(([k, g]) => [k, g.name]))} : null});
+  const c = await crGet(env, `/characters/${name}?world=${world}&fields=all`), d = c && JSON.parse(c).data, G = d && d.guild;
+  return out({ok: true, char: d ? {name: d.name, level: d.level, job: d.job, family: d.family, fame: d.fame, guild: G && G.name ? {name: G.name, mark: (/\/(\d+)-(\d+)-(\d+)-(\d+)@/.exec(G.emblem) || []).slice(1).map(Number)} : null, gear: Object.fromEntries(Object.entries(d.gear || {}).filter(([, g]) => g && g.name).map(([k, g]) => [k, g.name]))} : null});
 }
 
 /* ---------- /guild {world, name}: your guild on 86Hub and the guilds that take members (what the page gets: top of src/guild.js) ----------
@@ -250,24 +250,27 @@ async function guild(req, env, user, out){
   // the emblem as [sign, background] pictures; maplestory.io can also put them together, but that takes it minutes the first time
   const wz = (dir, id, c) => id ? [`https://maplestory.io/api/wz/img/GMS/83/UI/GuildMark.img/${dir}/${String(+id).padStart(8, "0")}/${+c}`] : [];
   const pic = p => { const e = p && p.emblem; return e ? [...wz("Mark/" + {2: "Animal", 3: "Plant", 4: "Pattern", 5: "Letter", 9: "Etc"}[Math.floor(e.mark / 1000)], e.mark, e.markColor), ...wz("BackGround", e.background, e.backgroundColor)] : []; };
-  let st = "login", mine = null;
+  const ids = p => { const e = p && p.emblem; return e ? [e.background, e.backgroundColor, e.mark, e.markColor] : null; };   // Classic World's own numbers (86Hub changed to those on 24 Dec); emblem above is for pages from before 25 Dec
+  let st = "login", mine = null, guilds = [];
   if (user){
     const M = await hubGet(env, G.map(mem), left);
-    // the character on your page first, then your highest one in this world, then in the other
-    const me = G.flatMap(g => ((M[mem(g)] || {}).items || []).filter(m => m.discordId && String(m.discordId) === String(user.id)).map(m => ({g, m, s: (low(g.world) === world ? 2000 : 0) + (low(m.name) === name ? 1000 : 0) + (m.level || 0)}))).sort((x, y) => y.s - x.s)[0];
+    // v 2: only the guild of the character on your page, also when 86Hub doesn't know it's yours (then without the payment). Pages from before 25 Dec: that character first, then your
+    // highest one in this world, then in the other
+    const all = G.flatMap(g => ((M[mem(g)] || {}).items || []).map(m => ({g, m, own: !!m.discordId && String(m.discordId) === String(user.id)}))), here2 = all.filter(x => low(x.g.world) === world && low(x.m.name) === name);
+    const me = b.v === 2 ? here2.find(x => x.own) || here2[0] : all.filter(x => x.own).map(({g, m}) => ({g, m, own: true, s: (low(g.world) === world ? 2000 : 0) + (low(m.name) === name ? 1000 : 0) + (m.level || 0)})).sort((x, y) => y.s - x.s)[0];
     if (!me && G.some(g => M[mem(g)] === undefined)) return out({ok: false, error: "86Hub didn't answer"}, 502);   // a list is missing: "not registered" would be a guess
-    st = me ? "ok" : "link";
+    const own = all.filter(x => x.own); guilds = [...new Set(own.map(x => x.g.name))]; st = me ? "ok" : b.v === 2 && own.length ? "none" : "link";
     if (me){
-      const {g, m} = me, sub = x => `/guilds/${g.id}/${x}`, F = await hubGet(env, [prof(g), sub("history"), sub("stats"), sub("contributions?size=200")], left);
+      const {g, m} = me, sub = x => `/guilds/${g.id}/${x}`, F = await hubGet(env, [prof(g), sub("history"), sub("stats"), ...(me.own ? [sub("contributions?size=200")] : [])], left);
       const p = F[prof(g)] || {}, pr = p.profile || {}, mo = ((F[sub("stats")] || {}).months || []).find(x => String(x.month).slice(0, 7) === new Date().toISOString().slice(0, 7)), stats = F[sub("stats")], c = F[sub("contributions?size=200")], pay = c && (c.members || []).find(x => x.name === m.name);
-      mine = {id: g.id, name: g.name, world: g.world, url: g.url, emblem: pic(p), master: g.master, n: g.memberCount, me: m.name, lv0: m.level, rank: m.rank || "Member", joined: stats ? mo ? mo.joined : 0 : null, left: stats ? mo ? mo.left : 0 : null, lv: pr.minLevel, desc: pr.description,
+      mine = {id: g.id, name: g.name, world: g.world, url: g.url, emblem: pic(p), mark: ids(p), master: g.master, n: g.memberCount, me: m.name, lv0: m.level, rank: m.rank || "Member", joined: stats ? mo ? mo.joined : 0 : null, left: stats ? mo ? mo.left : 0 : null, lv: pr.minLevel, desc: pr.description,
         news: ((F[sub("history")] || {}).events || []).map(e => [e.at, e.text]).sort((x, y) => x[0] < y[0] ? 1 : -1).map(e => e[1])[0] || null, paid: !c || !c.enabled ? "off" : !pay ? null : pay.exempt ? "exempt" : !!pay.paid, ...(c && c.enabled ? {fee: c.monthlyFee, reset: c.nextReset} : {}), mem: M[mem(g)].items.map(x => [x.name, x.level, x.job || "Unknown job", x.rank || "Member"])};
     }
   }
   const P = await hubGet(env, here.map(prof), left);
   const open = here.filter(g => !(mine && mine.id === g.id)).map(g => ({g, p: P[prof(g)]})).filter(x => x.p && x.p.profile && x.p.profile.recruitment === "OPEN")
-    .map(({g, p}) => ({id: g.id, name: g.name, url: g.url, emblem: pic(p), n: g.memberCount, lv: p.profile.minLevel, jobs: p.profile.jobs || [], desc: p.profile.description}));
-  return out({ok: true, st, guild: mine, open});
+    .map(({g, p}) => ({id: g.id, name: g.name, url: g.url, emblem: pic(p), mark: ids(p), n: g.memberCount, lv: p.profile.minLevel, jobs: p.profile.jobs || [], desc: p.profile.description}));
+  return out({ok: true, st, guild: mine, guilds, open});
 }
 
 /* ---------- suggestions from the site's form: judged on the admin page (Requests tab), and once accepted the sender gets one thank-you on the site.

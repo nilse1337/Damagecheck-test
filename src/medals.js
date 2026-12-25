@@ -122,7 +122,7 @@ const medalRow = () => { const L = (MED.row || medalWon()).slice(0, 5).map(k => 
 const frameOff = k => (window.__siteOff || []).includes("border-" + k);
 const FRAME_SECRET = ["cherry", "xmas", "tiger"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k)),
   framePlays = n => [S, ...HIST.snaps].some(x => (x.charName || x.name || "").toLowerCase() === n),
-  frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && !!GUILD.d && !!GUILD.d.guild && GUILD.d.guild.name === "EightySix",
+  frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && GUILD.mine.includes("EightySix"),
   frameHas = k => !frameOff(k) && (!!MED.admin || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : (MED.ev.border || []).includes(k)));
 // a secret border you just got and weren't told about yet
 const frameWon = () => FRAME_SECRET.find(k => !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" ? MED.ev.xmas : !MED.admin && frameHas(k)));
