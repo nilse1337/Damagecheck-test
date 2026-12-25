@@ -38,6 +38,7 @@ const MEDALS = [
 const CR_TOP = [10000, 5000, 1000, 100];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
+// call: a border notice flew to the Medals button, which glows until you open the window ("pick" or b-<key>) · picked: how many border choices you were told about
 // row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code, admin: from the login Worker
 let MED = {ev:{}, got:{}, row:null, rowT:0};
 try { MED = Object.assign(MED, JSON.parse(localStorage.getItem(MEDAL_KEY) || "{}")); } catch(e){}
@@ -189,7 +190,7 @@ function medalDraw(){
   const box = $("cbMedals"); if (!box) return;
   const h = medalRow().map((k, i) => { const m = medalOf(k), r = medalRank(k), t = m ? `${medalName(m, r)} medal: ${m.n}. Drag to move, right-click to take it off` : "Open ribbon: click to pick a medal";
       return `<button type="button" class="mslot" data-mslot="${i}" draggable="${!!m}" title="${t}" aria-label="${t}">${m ? medalPic(k) : medalSvg(4)}</button>`; }).join("")
-    + `<button type="button" class="btn small mall" data-medals>Medals ${medalWon().length}/${MEDALS.length}${framePicks() ? " 🎁" : ""}</button>`;
+    + `<button type="button" class="btn small mall${MED.call ? " call" : ""}" data-medals>Medals ${medalWon().length}/${MEDALS.length}${framePicks() ? " 🎁" : ""}</button>`;
   if (box.dataset.v !== h){ const f = document.activeElement && document.activeElement.dataset.mslot; box.dataset.v = h; box.innerHTML = h; if (f) box.children[f].focus(); }
   if ($("medalModal").classList.contains("open")) medalWindow();
 }
@@ -210,8 +211,11 @@ function medalDraw(){
 let medalAt = null;   // the place you clicked: a medal you pick goes there
 // what's new glows, and the window opens there (k = the one from the notice you clicked)
 function medalOpen(at, k){
-  frameAsk = null; medalAt = Number.isInteger(at) ? at : null; medalGlow = medalNew; medalNew = new Set(); for (const t in frameAt) delete frameAt[t];
+  frameAsk = null; medalAt = Number.isInteger(at) ? at : null;
+  if (medalAt === null){ k = k || MED.call; if (k) medalNew.add(k); MED.call = null; MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); }
+  medalGlow = medalNew; medalNew = new Set(); for (const t in frameAt) delete frameAt[t];
   $("medalModal").classList.add("open"); medalWindow();
+  if (k === "pick"){ $("frameTitle").scrollIntoView({block:"start"}); return; }
   const g = medalAt === null && $("medalBody").querySelector(k ? `[data-glow="${k}"]` : "[data-glow]"); if (g) g.scrollIntoView({block:"center"});
 }
 const medalLink = () => MED.code ? location.origin + location.pathname + "?invite=" + MED.code : "";   // your own; the Worker makes the code
@@ -256,18 +260,28 @@ $("medalModal").addEventListener("click", async ev => {
 document.addEventListener("click", ev => { if (ev.target.closest("[data-medals]")) medalOpen();
   const a = ev.target.closest('a[href^="https://86hub.app"],a[href^="https://mapleclassictracker.app"]'); if (a) medalAdd(a.href.includes("86hub") ? "hub" : "mct"); });
 
-/* ---- a new rank or secret border: a card at the top left under the bar (computer), a small pill (phone). One at a time, never over a window; three or more at once become one ---- */
+/* ---- a new rank or border: a card at the top left under the bar (computer), a small pill (phone). One at a time, never over a window; three or more at once become one.
+   A border notice flies to the Medals button afterwards, so you see where to find it ---- */
+function medalFly(d, done){
+  const b = document.querySelector("#cbMedals .mall").getBoundingClientRect(), a = d.getBoundingClientRect(), t = getComputedStyle(d).transform;
+  if (!b.height || document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return done();
+  const x = b.left + b.width / 2 - a.left - a.width / 2, y = Math.max(0, Math.min(innerHeight, b.top + b.height / 2)) - a.top - a.height / 2,   // scrolled away: to that edge of the screen
+    at = (x, y, s) => `translate(${x}px,${y}px) ${t === "none" ? "" : t} scale(${s})`;
+  d.animate([{transform:at(0, 0, 1)}, {transform:at(x * .45, y * .45 + 50, .6), opacity:1, offset:.5}, {transform:at(x, y, .12), opacity:.5}], {duration:1000, easing:"ease-in-out", fill:"forwards"}).onfinish = done;
+}
 let medalUp = null;
 function medalPop(){
   const phone = matchMedia("(max-width:900px)").matches;
-  const won = frameWon(); if (!medalQ.length && !won || medalUp || document.hidden || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov" + (phone ? ",.updtoast" : ""))) return;
-  const L = won ? ["b-" + won] : medalQ.length > 2 ? medalQ.splice(0) : [medalQ.shift()], k = L[L.length - 1], r = medalRank(k), m = medalOf(k), many = L.length > 1;
+  const won = frameWon(), pick = !won && !medalQ.length && framePicks() && Math.floor(medalTotal() / FRAME_PER) > (MED.picked || 0) ? framePicks() : 0; if (!medalQ.length && !won && !pick || medalUp || document.hidden || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov" + (phone ? ",.updtoast" : ""))) return;
+  const L = won ? ["b-" + won] : pick ? ["pick"] : medalQ.length > 2 ? medalQ.splice(0) : [medalQ.shift()], k = L[L.length - 1], r = medalRank(k), m = medalOf(k), many = L.length > 1;
   if (won){ medalNew.add(k); medalAdd("told", won); }
-  const d = medalUp = document.createElement("button"); d.type = "button"; d.className = "medpop" + (won ? " gift" : ""); d.setAttribute("role", "status");
-  d.innerHTML = won ? `${frameOf(won).img ? `<img src="borders/${won}-top.webp" alt="">` : ""}<span><b>${won === "xmas" ? "A heartfelt Merry Christmas from Damagecheck.IT" : "New border!"}</b><small>${won === "xmas" ? "Our gift: the" : "You unlocked the"} ${frameOf(won).n} border. Click to see it.</small></span>` : `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}${framePicks() ? ". You can choose a new border!" : ""}</small>`}</span>`;
+  const d = medalUp = document.createElement("button"); d.type = "button"; d.className = "medpop" + (won || pick ? " gift" : ""); d.setAttribute("role", "status");
+  d.innerHTML = won ? `${frameOf(won).img ? `<img src="borders/${won}-top.webp" alt="">` : ""}<span><b>${won === "xmas" ? "A heartfelt Merry Christmas from Damagecheck.IT" : "New border!"}</b><small>${won === "xmas" ? "Our gift: the" : "You unlocked the"} ${frameOf(won).n} border. Click to see it.</small></span>` : pick ? `${medalSvg(2, FRAME_NEXT, 1)}<span><b>New border!</b><small>You can choose ${pick > 1 ? pick + " borders" : "a border"} for your character. Click to choose.</small></span>` : `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}</small>`}</span>`;
   const hd = document.querySelector("body > header"); d.style.top = Math.max(0, hd ? hd.getBoundingClientRect().bottom : 0) + (phone ? 6 : 14) + "px";
   document.body.appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
-  const off = () => { d.classList.remove("on"); setTimeout(() => { d.remove(); medalUp = null; }, 350); }, t = setTimeout(off, won ? 15000 : phone ? 3500 : 7000);
+  const off = () => { d.classList.remove("on"); setTimeout(() => { d.remove(); medalUp = null; }, 350); },
+    land = () => { if (d.isConnected && d.classList.contains("on")){ d.remove(); medalUp = null; MED.call = k; if (pick) MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); } },
+    t = setTimeout(won || pick ? () => medalFly(d, land) : off, phone && !won && !pick ? 3500 : 7000);
   d.onclick = () => { clearTimeout(t); off(); medalOpen(null, k); };
 }
 // after auth.js has started (it comes last in the build)
