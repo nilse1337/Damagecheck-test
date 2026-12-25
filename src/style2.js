@@ -23,7 +23,7 @@
   // style 7: the forest picture as a scrolling, seamless tile; Sleepywood pieces (rendered by maplestory.io) dress it up
   const MSIO = "https://maplestory.io/api/GMS/83/map/";
   const PAT = MSIO + "105040310/render/plain", TOWN = MSIO + "105040300/render/plain";
-  const PIECES = {vineA:[912,1072,232,184], vineB:[912,1672,232,196], plain:[912,2272,228,120], stone:[1004,772,48,48]};
+  const PIECES = {vineA:[912,1072,232,184], vineB:[912,1672,232,196], plain:[912,2272,228,120], stone:[1003,772,48,48]};
   let fro = null, fraf = 0;
   function piece(k, x, y, flip){ const [px,py,w,h] = PIECES[k]; return `<i class="p" style="left:${x};top:${y}px;width:${w}px;height:${h}px;background-position:-${px}px -${py}px${flip ? ";transform:scaleX(-1)" : ""}"></i>`; }
   // page height in page px without collapsing the background first (that collapse + rebuild made the whole site flash on every list load)
@@ -31,7 +31,8 @@
     return Math.ceil(Math.max(b.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0), innerHeight / zm)); }
   // put the pieces in, but keep the ones already there: when the page only grows, just the new pieces are added
   function setPieces(box, html){ const old = box._html || ""; if (html === old) return;
-    if (old.startsWith(html)) return;   // page got shorter: the extra pieces sit below the (clipped) end, leave them
+    if (old.startsWith(html)){   // page got shorter: take away only the extra pieces, or they stick out from behind the town at the bottom
+      const t = document.createElement("template"); t.innerHTML = html; while (box.children.length > t.content.children.length) box.lastElementChild.remove(); box._html = html; return; }
     if (old && html.startsWith(old)) box.insertAdjacentHTML("beforeend", html.slice(old.length)); else box.innerHTML = html; box._html = html; }
   function forestLayout(el){
     const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
@@ -58,8 +59,10 @@
   // style 8: Kerning City at dusk — Niels's skyline picture at the very bottom, its sky running up the page; the Kerning street (maplestory.io) in front
   let kro = null, kraf = 0;
   const SITE = MSIO + "103010000/render/plain";   // Kerning City Construction Site: floating brick islands
-  const KPIECES = {hoof:[3472,0,1068,580], mart:[2888,396,796,792]};
-  function kpiece(k, sc, side, x, y){ const [px,py,w,h] = KPIECES[k]; return `<i class="p" style="${side}:${x}px;top:${y}px;width:${w}px;height:${h}px;background-position:-${px}px -${py}px;transform:scale(${sc});transform-origin:${side} top"></i>`; }
+  // the two islands overlap in the picture: the outline (px in the piece) leaves out what belongs to a neighbour
+  const KPIECES = {hoof:[3472,0,1068,580,"0 0,100% 0,100% 100%,28px 100%,28px 562px,0 562px"],
+    mart:[2880,392,806,820,"0 0,585px 0,585px 150px,620px 184px,620px 190px,100% 190px,100% 700px,600px 700px,600px 100%,0 100%"]};
+  function kpiece(k, sc, side, x, y){ const [px,py,w,h,cut] = KPIECES[k]; return `<i class="p" style="${side}:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:scale(${sc});transform-origin:${side} top"><b style="background-position:-${px}px -${py}px;clip-path:polygon(${cut})"></b></i>`; }
   // clouds cut from Niels's sunset sheet (kclouds.webp): [x, y, w, h]
   const KCLOUDS = [[12,12,791,273],[41,352,367,82],[27,463,326,86],[30,595,575,198],[27,830,417,272],[470,977,241,116],[324,1133,498,262],[21,1153,291,160],[20,1435,682,550]];
   let kL = 0;
@@ -100,22 +103,19 @@
   }
   // style 9: Christmas — snow, northern lights, snowy islands from "The Hill of Christmas" and "Extra Frosty Snow Zone", the snow zone at the bottom (all maplestory.io)
   const XSNOW = MSIO + "209080000/render/plain", XHILL = MSIO + "209000001/render/plain";
-  const XISL = [560, 2400, 2340, 2480];   // cut points that fall in gaps between the trees and houses of the render, so nothing is sliced in half
   let xro = null, xraf = 0;
-  function xisland(n, sc, side, x, y){   // the snow zone's natural left end with n px on it, then its natural right end
-    const w = n + 427;
-    return `<i class="isl" style="${side}:${x}px;top:${y}px;width:${w}px;height:502px;transform:scale(${sc});transform-origin:${side} top"><b style="width:${n}px;background-position:0 -220px"></b><b style="width:427px;background-position:-2580px -220px"></b></i>`;
-  }
+  // the whole snow zone picture; it reaches so far off the page that only one natural end shows
+  const xisland = (sc, side, x, y) => `<i class="isl" style="${side}:${x}px;top:${y}px;width:3007px;height:522px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   const xhill = (sc, side, x, y) => `<i class="isl hill" style="${side}:${x}px;top:${y}px;width:1251px;height:712px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   const xcloud = (sc, side, x, y) => `<i class="xcloud" style="${side}:${x}px;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   function xmasLayout(el){
     const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
-    const narrow = innerWidth < 900, sc = narrow ? .5 : .85, town = narrow ? 420 : 722; let html = "", r = 11, fi = 0;
+    const narrow = innerWidth < 900, sc = narrow ? .5 : .85, town = narrow ? 420 : 722; let html = "", r = 11;
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let k = 0, y = 460; y < H - town - 620; k++, y += 950 + ((rnd() * 320) | 0)){
       const side = k % 2 ? "right" : "left", vis = narrow ? 170 : 300 + ((rnd() * 120) | 0);   // how far it reaches into view; the rest runs on behind the page
       if (k % 3 === 1) html += xhill(sc, side, -Math.round(1251 * sc - vis - 60), y - 120);
-      else { const n = XISL[fi++ % XISL.length]; html += xisland(n, sc, side, -Math.round((n + 427) * sc - vis), y); }
+      else html += xisland(sc, side, -Math.round(3007 * sc - vis), y);
       // now and then a small snow cloud drifts nearby
       if (rnd() < .7) html += xcloud(narrow ? .6 : 1, side, (narrow ? 20 : 30 + ((rnd() * 140) | 0)), y - 150 - ((rnd() * 120) | 0));
     }
