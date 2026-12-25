@@ -137,7 +137,7 @@ function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.no
 function frameDraw(){
   const v = frameOf(MED.frame) && frameHas(MED.frame) ? MED.frame : "", bar = $("charbar"); if ((bar.dataset.frame || "") === v) return;
   bar.dataset.frame = v; const old = bar.querySelector(":scope > .cbframe"); if (old) old.remove();
-  if (v) bar.insertAdjacentHTML("beforeend", frameHtml(v)); bar.classList.toggle("framed", !!v); bar.previousElementSibling.classList.toggle("onsky", v === "sakura"); frameFit();
+  if (v) bar.insertAdjacentHTML("beforeend", frameHtml(v)); bar.classList.toggle("framed", !!v); bar.previousElementSibling.dataset.sky = v; bar.previousElementSibling.classList.toggle("onsky", !!(frameOf(v) || {}).sky); frameFit();
 }
 // the heading stands on the border as close as the other headings stand on their block; the things on the border go beside its text, never on it
 function frameFit(){
@@ -146,12 +146,13 @@ function frameFit(){
   c.style.left = c.style.transform = ""; if (low) low.style.left = ""; if (!box(c).height) return;   // no character yet, or another page
   let gap; const fp = parseFloat(getComputedStyle(c.parentNode).getPropertyValue("--fp")), px = (e, k) => parseFloat(getComputedStyle(e)[k]) || 0, B = box(bar), q = box(c), end = B.right - 20 * fp - q.width, right = () => Math.max(...[...hd.children].map(e => text(e).right)) + 12; gap = B.top - box(hd).bottom;
   if (right() > Math.max(end, q.left)) { hd.style.paddingRight = box(hd).right - end + 12 + "px"; if (fp > 1 && getComputedStyle(hd).textAlign === "center") hd.style.paddingLeft = hd.style.paddingRight; }   // too narrow: the text wraps, and stays in the middle when the style has it there
-  const to = Math.max(q.left, right()), k = Math.min(1, 1 - (to - Math.max(end, q.left)) / q.width), fits = k > .7; if (fits) for (const e of [c, low]) if (e) e.style.left = `calc(50% + ${to - q.left}px)`;
+  const mid = frameOf(bar.dataset.frame).mid, room = q.left - box(hd).left; if (mid) hd.style.paddingLeft = "", hd.style.paddingRight = room > 330 ? box(hd).right - q.left + 12 + "px" : "";   // always in the middle: the text goes beside it, or above it
+  const to = mid ? q.left : Math.max(q.left, right()), k = Math.min(1, 1 - (to - Math.max(end, q.left)) / q.width), fits = mid ? room > 330 : k > .7; if (fits) for (const e of [c, low]) if (e) e.style.left = `calc(50% + ${to - q.left}px)`;
   if (fits && k < 1){ c.style.transformOrigin = "0 100%"; c.style.transform = `scale(${k})`; }   // phone: a bit smaller, in proportion
   const top = box(hd).top; gap += fits ? (frameOf(bar.dataset.frame).hi || 10) * fp : B.top - q.top + 4;   // the ground
   for (let i = 0; i < 2; i++) bar.style.marginTop = px(bar, "marginTop") + gap - box(bar).top + box(hd).bottom + "px";   // twice: margins can fall together
   if (low) bar.style.marginBottom = Math.max(px(bar, "marginBottom"), box(low).bottom - box(bar).bottom + 8) + "px";
-  if (fits) hd.style.setProperty("margin-top", px(hd, "marginTop") + Math.max(0, top - box(c).top) + (hd.matches(".onsky") ? 36 : 0) + "px", "important");
+  if (fits || hd.matches(".onsky")) hd.style.setProperty("margin-top", px(hd, "marginTop") + Math.max(0, top - box(c).top) + (hd.matches(".onsky") ? 36 : 0) + "px", "important");
   bar.style.setProperty("--sky", box(bar).top - Math.min(box(hd).top, box(c).top) + 36 + "px");
 }
 { const o = new ResizeObserver(frameFit), bar = $("charbar"); for (const e of [bar, ...bar.previousElementSibling.children]) o.observe(e); }   // also when the block first shows, or the heading gets another font
@@ -173,7 +174,7 @@ function frameCards(){
       const L = MED.admin ? all : all.filter(k => !frameOff(k)), fresh = L.findIndex(k => medalGlow.has("b-" + k)); if (!L.length) return "";
       if (!(t in frameAt)) frameAt[t] = fresh >= 0 ? fresh : L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
       const at = Math.min(frameAt[t], L.length - 1), k = L[at], off = frameOff(k), left = off || FRAME_SECRET.includes(k) ? 0 : picks, f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
-      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"${glow("b-" + k)}><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox">${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : ["cherry", "tiger", "sakura"].includes(k) ? "Locked: only for a few" : k === "xmas" ? "Locked: register or scan at Christmas" : "Locked"}</small></button>
+      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"${glow("b-" + k)}><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox"${f.mid ? ' style="margin-top:122px"' : ""}>${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : ["cherry", "tiger", "sakura"].includes(k) ? "Locked: only for a few" : k === "xmas" ? "Locked: register or scan at Christmas" : "Locked"}</small></button>
         ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin ? `<button type="button" class="btn small fredo" data-fredo="${k}"${/[…✓]/.test(frameRedo[k]) ? " disabled" : ""}>${{"…":"Sending…", "✓":"✓ New version asked", "!":"Not sent. Try again"}[frameRedo[k]] || "↻ Ask for a new version"}</button> <button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}</div>`;
 }
 function frameClick(k){
