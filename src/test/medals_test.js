@@ -37,5 +37,9 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   await add("55555", X); await add("66666", X - 5 * 864e5); await add("77777", 1); await add("88888", 1);
   await rep("a", "77777", "stats", X); await rep("b", "88888", "item", X); await rep("c", "88888", "stats", X + 5 * 864e5);
   assert.deepEqual(await Promise.all(["55555", "66666", "77777", "88888"].map(async id => (await call(id, {})).xmas)), [true, false, true, false]);
+  // Sakura Castle: only the account with a stat scan of Mitrandir on Windia; typed in, another account or the other world doesn't count
+  const ch = (world, user, by) => db.prepare("INSERT OR REPLACE INTO chars (world, name, shown, level, job, t, user, lvby, data) VALUES (?, 'mitrandir', 'Mitrandir', 46, 'ilwizard', 1, ?, ?, '{}')").bind(world, user, by).run(), sakura = async id => (await call(id, {mitrandir: true})).mitrandir;
+  await ch("windia", "55555", "cr"); await ch("zenith", "66666", "scan"); assert.deepEqual([await sakura("55555"), await sakura("66666")], [false, false]);
+  await ch("windia", "55555", "scan"); assert.deepEqual([await sakura("55555"), await sakura("77777")], [true, false]);
   console.log("medals ok"); await mf.dispose();
 })().catch(e => { console.error(e); process.exit(1); });

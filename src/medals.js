@@ -91,7 +91,7 @@ async function medalSync(){
     if (by) localStorage.removeItem("dc_invite_v1");
     if (r.xmas) setTimeout(xmasGift, 0);
     // changed something meanwhile (a border put on)? Then yours stays, and that save syncs again
-    MED = {...MED, ...(JSON.stringify(MED) === sent ? r.medals : {}), code:r.code, inv:r.invited, admin:!!r.admin}; if (JSON.stringify(MED) === sent) return;
+    MED = {...MED, ...(JSON.stringify(MED) === sent ? r.medals : {}), code:r.code, inv:r.invited, admin:!!r.admin, mitrandir:!!r.mitrandir}; if (JSON.stringify(MED) === sent) return;
     try { localStorage.setItem(MEDAL_KEY, JSON.stringify(MED)); } catch(e){} medalCheck(); medalDraw(); } catch(e){}
 }
 
@@ -122,14 +122,14 @@ const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k 
 const medalWon = () => MEDALS.filter(m => medalRank(m.k)).map(m => m.k).sort((a, b) => Math.max(...MED.got[b]) - Math.max(...MED.got[a]));
 const medalRow = () => { const L = (MED.row || medalWon()).slice(0, 5).map(k => medalRank(k) ? k : null); while (L.length < 5) L.push(null); return L; };
 // the border around the character block: MED.frame, saved and synced like the row. Every 7 achievements (each rank of each medal is one) you choose
-// one to unlock; the choices are kept in MED.ev.border. Admins have them all. The secret ones can't be chosen. Christmas: register or scan at Christmas (kept in MED.ev.border too). Tiger: for whoever plays Tijgertje123. Cherry blossom: for whoever plays AngelsResist (now or in
+// one to unlock; the choices are kept in MED.ev.border. Admins have them all. The secret ones can't be chosen. Christmas: register or scan at Christmas (kept in MED.ev.border too). Tiger: for whoever plays Tijgertje123. Sakura Castle: for the account that scanned Mitrandir (the Worker says so). Cherry blossom: for whoever plays AngelsResist (now or in
 // the character history) or is in the guild EightySix on 86Hub (GUILD: found with the Discord login, guild.js)
 // An admin can switch a border off (kept with the switches, read from /online): nobody can see or wear it then, and whoever had chosen it may choose another.
 const frameOff = k => (window.__siteOff || []).includes("border-" + k);
-const FRAME_SECRET = ["cherry", "xmas", "tiger"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k)),
+const FRAME_SECRET = ["cherry", "xmas", "tiger", "sakura"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k)),
   framePlays = n => [S, ...HIST.snaps].some(x => (x.charName || x.name || "").toLowerCase() === n),
   frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && GUILD.mine.includes("EightySix"),
-  frameHas = k => !frameOff(k) && (!!MED.admin || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : (MED.ev.border || []).includes(k)));
+  frameHas = k => !frameOff(k) && (!!MED.admin || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : k === "sakura" ? !!MED.mitrandir : (MED.ev.border || []).includes(k)));
 // a secret border you just got and weren't told about yet
 const frameWon = () => FRAME_SECRET.find(k => !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" ? MED.ev.xmas : !MED.admin && frameHas(k)));
 const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !FRAME_SECRET.includes(f.k) && !frameOff(f.k) && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
@@ -173,7 +173,7 @@ function frameCards(){
       const L = MED.admin ? all : all.filter(k => !frameOff(k)), fresh = L.findIndex(k => medalGlow.has("b-" + k)); if (!L.length) return "";
       if (!(t in frameAt)) frameAt[t] = fresh >= 0 ? fresh : L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
       const at = Math.min(frameAt[t], L.length - 1), k = L[at], off = frameOff(k), left = off || FRAME_SECRET.includes(k) ? 0 : picks, f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
-      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"${glow("b-" + k)}><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox">${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : k === "cherry" || k === "tiger" ? "Locked: only for a few" : k === "xmas" ? "Locked: register or scan at Christmas" : "Locked"}</small></button>
+      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"${glow("b-" + k)}><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox">${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : ["cherry", "tiger", "sakura"].includes(k) ? "Locked: only for a few" : k === "xmas" ? "Locked: register or scan at Christmas" : "Locked"}</small></button>
         ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin ? `<button type="button" class="btn small fredo" data-fredo="${k}"${/[…✓]/.test(frameRedo[k]) ? " disabled" : ""}>${{"…":"Sending…", "✓":"✓ New version asked", "!":"Not sent. Try again"}[frameRedo[k]] || "↻ Ask for a new version"}</button> <button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}</div>`;
 }
 function frameClick(k){
