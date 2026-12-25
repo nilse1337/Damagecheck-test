@@ -169,7 +169,7 @@ function mapHtml(id){
 /* ---- the windows: monster, item and map open next to each other, each new one to the left of the one it was opened from.
    WINS is the trail that led here; as many of its last steps as fit on the screen are shown (phones: one). Back goes one step back. ---- */
 let WINS = [];
-const WIN_EL = {mob:"mobDrawer", item:"itemDrawer", map:"mapDrawer"}, WIN_W = {mob:[780, 920], item:[400, 440], map:[400, 880]}, WIN_GAP = 12;
+const WIN_EL = {mob:"mobDrawer", item:"itemDrawer", map:"mapDrawer"}, WIN_W = {mob:[780, 920], item:[400, 440], map:[400, 1104]}, WIN_GAP = 12;
 /* which windows fit in `free` px, right to left: [index in L, width]; two of the same kind can't be open side by side */
 function winFit(L, free, phone){
   const vis = []; let left = free;

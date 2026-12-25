@@ -884,8 +884,11 @@ th{padding:8px 8px!important}
 /* drawer */
 .mshade{position:fixed;inset:0;z-index:65;background:rgba(4,7,12,.5);opacity:0;pointer-events:none;transition:opacity .2s}
 /* blur the page behind the monster detail once (a static filter), instead of a live backdrop blur that is recomputed every frame */
-body.mdrawer > header,body.mdrawer .dbgstyle,body.mdrawer #pageCalc > :not(#layoutMain),body.mdrawer #layoutMain > .list{filter:blur(3px)}
+body.mdrawer > header,body.mdrawer .dbgstyle,body.mdrawer #pageCalc > :not(#layoutMain),body.mdrawer #layoutMain > .list{filter:blur(var(--wblur,3px))}
 body.mdrawer .mshade{opacity:1;pointer-events:auto}
+/* PC: the shade blurs everything at once, the style's background too; that background stands still meanwhile, so it isn't blurred again every frame */
+@media (min-width:901px){html:not(.lite) body.mdrawer{--wblur:0px}html:not(.lite) body.mdrawer .mshade{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  body.mdrawer > :is(#st8bg,#st9bg,#st9snow) *{animation-play-state:paused!important}}
 #pageCalc .rcol{position:fixed;top:74px;right:16px;bottom:16px;width:min(920px,calc(100vw - 32px));z-index:70;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:12px;align-items:start;max-height:none;transform:translateX(calc(100% + 32px));opacity:0;visibility:hidden;will-change:transform,opacity;transition:transform .28s cubic-bezier(.4,0,1,1),opacity .2s linear .08s,visibility 0s linear .28s;pointer-events:none}
 body.mdrawer #pageCalc .rcol.on{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition:transform .34s cubic-bezier(.16,1,.3,1),opacity .12s,visibility 0s}
 #pageCalc .rcol > .panel{max-height:calc(100vh - 90px);overflow:auto;margin:0;border-radius:16px;border-color:var(--line2);box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03)}
