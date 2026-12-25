@@ -114,7 +114,7 @@ $("fPanel").addEventListener("click", ev => { const b = ev.target.closest("[data
 
 /* ---- the item window ---- */
 const mobRow = (e, right, dot) => `<button type="button" class="mprow" data-jump="${esc(e.id)}"><span class="mppic">${mobPic(e)}</span><span class="mpname">${dot ? `<i class="mdot" style="--sc:${dot}"></i>` : ""}${esc(e.name)}</span><span class="mplv">Lv ${e.level}</span><span class="mphit ${e.raw >= 1 ? "ok" : e.hit > 0.5 ? "near" : "bad"}">${Math.round(e.hit * 100)}% hit</span><span class="mpko">${right}</span></button>`;
-const winHead = (pic, url, name, tags, note) => `<div class="ihead2"><div class="ipic">${pic}</div><div class="iwho"><h2>${url ? `<a class="mlink" href="${url}" target="_blank" rel="noopener" title="Open ${esc(name)} on Maple Classic Tracker">${esc(name)}<span class="mext">↗</span></a>` : esc(name)}</h2><div class="itags">${tags}</div>${note ? `<div class="note">${note}</div>` : ""}</div></div>`;
+const winHead = (pic, name, tags, note) => `<div class="ihead2"><div class="ipic">${pic}</div><div class="iwho"><h2>${esc(name)}</h2><div class="itags">${tags}</div>${note ? `<div class="note">${note}</div>` : ""}</div></div>`;
 function itemHtml(id){
   const x = dropItems().get(+id); if (!x) return "";
   const {it, sc} = x, B = [], K = [], star = STAR_LIST.find(s => s[0] === x.name), fx = USE_FX[x.name], pet = /^Pet Equip (\w+) Scroll: (\w+)/.exec(x.name);
@@ -135,7 +135,7 @@ function itemHtml(id){
   const mobs = dropMobs(x), M = new Map();
   for (const {e} of mobs) for (const [map, n] of MOB_MAPS[e.id.slice(1)] || []){ if (!MAP_NAMES[map]) continue; const q = M.get(map) || {n:0, who:[]}; q.n += n; q.who.push(`${n} ${e.name}`); M.set(map, q); }
   const maps = [...M].sort((a, b) => b[1].n - a[1].n), more = maps.length - 6;
-  return winHead(itemPic(x), itemUrl(x.name), x.name, `<span class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</span> ${priceChip(priceOf(x.name))}`)
+  return winHead(itemPic(x), x.name, `<span class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</span> ${priceChip(priceOf(x.name))}`)
     + (B.length ? statBlock(B, K) : `<div class="note" style="margin:0 0 12px">${x.cat < 2 ? "Its stats are not known here yet." : "This item has no stats."}</div>`)
     + `<h3 class="ptitle">👾 Dropped by <small>${mobs.length} monster${mobs.length === 1 ? "" : "s"}, best confirmed first</small></h3><div class="dlmobs">${mobs.map(({e, up, down}) => { const k = dropKills(e.id.slice(1), x.name); return mobRow(e, `${k ? `<span title="About one in ${fmt(k)} kills, from Maple Classic Tracker">1 in ${fmt(k)} kills</span> · ` : ""}<span title="Votes on MeowDB: ${up} up, ${down} down">👍 ${Math.round(up)}</span>`); }).join("")}</div>`
     + (maps.length ? `<h3 class="ptitle">📍 Where they are <small>${maps.length} map${maps.length === 1 ? "" : "s"}</small></h3><div class="imaps ${MAPS_OPEN ? "all" : ""}">${maps.map(([map, q], i) => `<a class="imap${i > 5 ? " imx" : ""}" href="${mapHref(map)}"><span class="imnm">${mapMark(map)}${esc(MAP_NAMES[map][0])}<small>${esc(q.who.join(", "))}</small></span><span class="imapn">👾 <b>${q.n}</b></span></a>`).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? "Show fewer" : `+${more} more map${more > 1 ? "s" : ""}`}</button>` : ""}</div>` : "");
@@ -158,7 +158,7 @@ function mapHtml(id){
   const mobs = mapMobs(id);
   mobs.forEach((q, i) => { q.c = d && d.mobs[q.mob] ? MAP_DOTS[i % MAP_DOTS.length] : ""; });
   const dots = mobs.filter(q => q.c), xr = mapExpRate(m), mr = mapMesoRate(m), tot = mobs.reduce((t, q) => t + q.n, 0);
-  return winHead(mapMark(id), "", map, `<span class="note">${esc(street)}</span>`)
+  return winHead(mapMark(id), map, `<span class="note">${esc(street)}</span>`)
     + `<div class="mapnet"${d ? ` style="--ar:${d.w / d.h}"` : ""}><div>${near.length ? `<h3 class="ptitle">🧭 Connected maps <small>${near.length}</small></h3>` : ""}${Object.entries({t:"↑", l:"←", r:"→", b:"↓"}).map(([k, dir]) => { const h = near.map((q, i) => q[0] === k ? nearCard(q, i, dir) : "").join(""); return h && `<div class="nears n${k}">${h}</div>`; }).join("")}<div class="smapwrap"><div class="smap${on ? "" : " off"}"${d ? ` style="--ar:${d.w / d.h}"` : ""}><img src="maps/${id}.webp" alt="Map of ${esc(map)}" referrerpolicy="no-referrer" onerror="if(this.parentNode.classList.contains('mini'))this.closest('.smapwrap').remove();else{this.parentNode.classList.add('mini');this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}">${dots.map(q => d.mobs[q.mob].map(([x, y]) => `<i style="left:${x}%;top:${y}%;--sc:${q.c}"></i>`).join("")).join("")}${npcs.map(([n, name, x, y, w]) => `<img class="npc${mq && name.toLowerCase().includes(mq) ? " hit" : ""}" src="maps/npc/${n}.webp" style="left:${x}%;top:${y}%;width:${w}%" alt="" title="${esc(name)}">`).join("")}${near.map(([, to, x, y], i) => x == null ? "" : `<a class="prt" href="${mapHref(to)}" title="To ${esc(mapName(to)[0])}" style="left:${Math.min(98, Math.max(2, x))}%;top:${Math.min(98, Math.max(4, y))}%">${i + 1}</a>`).join("")}</div>${dots.length ? `<button type="button" class="spawntog${on ? " on" : ""}" data-spawntog><span class="sw"></span>Show spawns</button>` : ""}</div></div></div>`
     + (mobs.length ? `<h3 class="ptitle">👾 Monsters here <small>${tot} spawn${tot === 1 ? "" : "s"}</small></h3><div class="dlmobs">${mobs.map(q => mobRow(q.e, `👾 ${q.n}`, q.c)).join("")}</div>${dots.some(q => d.mobs[q.mob].length < q.n) ? `<div class="note" style="margin:-6px 0 14px">Some spawn spots on this map are not known yet.</div>` : ""}` : "")
     + (npcs.length ? `<h3 class="ptitle">🧑 NPCs here</h3><div class="npcs">${npcs.map(([n, name]) => `<span><img src="maps/npc/${n}.webp" alt="">${esc(name)}</span>`).join("")}</div>` : "")
@@ -220,7 +220,7 @@ function winLink(){
   document.querySelectorAll("#mobWins .winsrc").forEach(e => e.classList.remove("winsrc"));
   WINS.forEach((w, i) => {
     const el = $(WIN_EL[w.k]); if (!i || !el.classList.contains("linked") || WINS.slice(i + 1).some(q => q.k === w.k)) return;
-    const from = $(WIN_EL[WINS[i - 1].k]), src = [...from.querySelectorAll(w.k === "mob" ? "[data-jump]" : "a[href]:not(.mlink)")].find(e => w.k === "mob" ? e.dataset.jump === w.id : w.k === "item" ? e.dataset.item === w.id : e.href.endsWith("#maps/map-" + w.id));
+    const from = $(WIN_EL[WINS[i - 1].k]), src = [...from.querySelectorAll(w.k === "mob" ? "[data-jump]" : "a[href]")].find(e => w.k === "mob" ? e.dataset.jump === w.id : w.k === "item" ? e.dataset.item === w.id : e.href.endsWith("#maps/map-" + w.id));
     const b = el.getBoundingClientRect(), z = b.width / el.offsetWidth || 1, X = v => (v - c.left) / z, Y = v => (v - c.top) / z;
     const L = X(b.left) + 1, R = X(b.right) - 1, T = Y(b.top) + 1, B = Y(b.bottom) - 1, r = 15, box = (l, t, rt, bt, q) => `M${n(l + q)} ${n(t)}H${n(rt - q)}a${q} ${q} 0 0 1 ${q} ${q}V${n(bt - q)}a${q} ${q} 0 0 1 ${-q} ${q}H${n(l + q)}a${q} ${q} 0 0 1 ${-q} ${-q}V${n(t + q)}a${q} ${q} 0 0 1 ${q} ${-q}Z`;
     let d = box(L, T, R, B, r), fill = "";
@@ -249,9 +249,9 @@ document.addEventListener("click", ev => {   // capture: before the row or tile 
   if (b = q("[data-dsort]")){ const L = listState(), k = b.dataset.dsort; L.dir = L.sort === k ? -L.dir : k === "name" || k === "lv" ? 1 : -1; L.sort = k; renderList(); return; }
   if (b = q("#tbody tr[data-item]")){ winOpen("item", b.dataset.item); return; }
   if (b = q("#tbody tr[data-map]")){ winOpen("map", b.dataset.map); return; }
-  // map links, and links to an item (data-item), open our own window; the name in the item window goes to Maple Classic Tracker (as does ctrl or middle click)
+  // map links, and links to an item (data-item), open our own window (ctrl or middle click: in a new tab)
   b = q("#pageCalc a[data-item],#pageCalc a[href^='#maps/map-']");
-  if (!b || b.matches(".mlink,.meowlink,.unlink") || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+  if (!b || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
   const id = b.dataset.item || b.href.split("-").pop(), k = b.dataset.item ? "item" : "map";
   if (k === "map" ? !mapName(id) : !dropItems().has(+id)) return;
   ev.preventDefault(); ev.stopPropagation(); winOpen(k, id, b);
