@@ -407,29 +407,30 @@ const inAccounts = `SELECT a.user, a.name, a.v, MAX(a.t) AS t, a.first, a.cur, a
 /* ---------- does a scan count? (Niels, 25 Dec) ----------
    Everything that others see or get (character pages, rankings, 86Hub) uses the level and stats of the last stat window scan, never a level someone typed (column lvby: 'scan', 'admin' =
    corrected on the admin page, 'cr' = never scanned, the level is ClassicRank's). A scan that can't be right (column fault: why) counts nowhere until a new scan or a correction.
-   GEAR_TOP: the most that equipment can add at level 10, 20 … 100: [STR + DEX + INT + LUK, W.ATK, M.ATK, accuracy], every 10% scroll on every slot passed (test/scan_limits.py) */
-const GEAR_TOP = {beginner: [[1,72,113,59],[16,82,127,59],[72,93,127,78],[73,100,127,79],[75,109,127,81],[75,109,127,81],[76,109,127,82],[76,109,127,82],[76,109,127,82],[76,109,127,82]],
-  warrior: [[3,78,113,60],[53,85,127,62],[77,98,127,82],[79,108,127,86],[82,118,127,88],[82,125,127,90],[83,125,127,91],[83,125,127,91],[83,125,127,91],[83,125,127,91]],
-  magician: [[4,72,113,59],[54,82,127,59],[77,93,141,78],[81,100,155,79],[86,109,169,81],[88,109,169,81],[89,109,169,82],[89,109,169,82],[89,109,169,82],[89,109,169,82]],
-  bowman: [[3,78,113,59],[25,85,127,59],[76,95,127,78],[78,103,127,79],[87,115,127,81],[89,123,127,81],[94,131,127,82],[94,131,127,82],[94,131,127,82],[94,131,127,82]],
-  thief: [[3,78,113,59],[25,82,127,59],[75,93,127,78],[79,101,127,79],[82,111,127,81],[84,111,127,81],[85,111,127,82],[85,111,127,82],[85,111,127,82],[85,111,127,82]]};
+   GEAR_TOP: the most that equipment can add at level 10, 20 … 100: [STR + DEX + INT + LUK, W.ATK, M.ATK, accuracy], the best scroll (Chaos) passed on every slot (test/scan_limits.py).
+   Very good equipment must never count as wrong (Niels, 25 Dec): the limits are a quarter + 15 above that best set, buffs come on top, and in doubt a scan counts */
+const GEAR_TOP = {beginner: [[1,84,137,78],[21,94,151,78],[92,105,151,102],[93,112,151,103],[95,121,151,105],[95,121,151,105],[96,121,151,106],[96,121,151,106],[96,121,151,106],[96,121,151,106]],
+  warrior: [[3,90,137,79],[68,97,151,81],[97,110,151,106],[99,120,151,110],[102,130,151,112],[102,137,151,114],[103,137,151,115],[103,137,151,115],[103,137,151,115],[103,137,151,115]],
+  magician: [[4,84,137,78],[69,94,151,78],[97,105,165,102],[101,112,179,103],[106,121,193,105],[108,121,193,105],[109,121,193,106],[109,121,193,106],[109,121,193,106],[109,121,193,106]],
+  bowman: [[3,90,137,78],[30,97,151,78],[96,107,151,102],[98,115,151,103],[107,127,151,105],[109,135,151,105],[114,143,151,106],[114,143,151,106],[114,143,151,106],[114,143,151,106]],
+  thief: [[3,90,137,78],[30,94,151,78],[95,105,151,102],[99,113,151,103],[102,123,151,105],[104,123,151,105],[105,123,151,106],[105,123,151,106],[105,123,151,106],[105,123,151,106]]};
 const FAM = {Warrior: /warrior|fighter|page|spearman|crusader|knight/, Magician: /mag|wizard|cleric|priest/, Bowman: /bow|hunter|ranger|sniper/, Thief: /thief|assassin|bandit|hermit/};
 function scanFault(job, level, st){   // null = fine, else what is wrong, as text
   const lv = +level, v = k => cNum(st && st[k]), cls = (Object.keys(FAM).find(k => FAM[k].test(job)) || "beginner").toLowerCase(), mage = cls === "magician", F = [];
   if (!(lv >= 1 && lv <= 200)) return "The level wasn't read";
   const miss = [["str", "STR"], ["dex", "DEX"], ["int", "INT"], ["luk", "LUK"], ["acc", "accuracy"], ...(mage ? [["magic", "magic"]] : [["atkMin", "lowest attack"], ["atkMax", "highest attack"]])].filter(([k]) => v(k) === undefined).map(x => x[1]);
   if (miss.length) return "Not read: " + miss.join(", ");
-  const top = GEAR_TOP[cls][Math.min(10, Math.ceil(lv / 10)) - 1].map(x => Math.round(x * 1.15) + 5), [S, D, I, L] = ["str", "dex", "int", "luk"].map(v);   // 15% + 5: items drop a little better than their normal stats
+  const top = GEAR_TOP[cls][Math.min(10, Math.ceil(lv / 10)) - 1].map(x => Math.round(x * 1.25) + 15), [S, D, I, L] = ["str", "dex", "int", "luk"].map(v);   // the room is for items that dropped better than normal and items we don't know yet
   const ap = 25 + 5 * (lv - 1), sum = S + D + I + L, gear = sum - ap;
   if (gear > top[0]) F.push(`STR + DEX + INT + LUK is ${sum}: too high for level ${lv} (${ap} from ability points, at most ${top[0]} from equipment)`);
-  if (gear < -25) F.push(`STR + DEX + INT + LUK is ${sum}: too low for level ${lv}, which gives ${ap} ability points`);
+  if (gear < -100 && sum < ap * 2 / 3) F.push(`STR + DEX + INT + LUK is ${sum}: too low for level ${lv}, which gives ${ap} ability points`);   // points not spent yet or put in HP are fine
   // what buffs can add to a stat window: potions 50 (attack), 7 (accuracy), Rage or Meditation 30, Bless and the job's own accuracy buff 40, stars 25
-  const A = {warrior: [D, 2.5, 10], bowman: [D, 4.8, 20], thief: [D, 4, 15], magician: [I, 5.1, 20], beginner: [D, 2.5, 5]}[cls], acc = v("acc") - Math.floor((1.2 * A[0] + 2 * lv + 0.6 * L) / A[1] + A[2]);
-  if (acc > top[3] + 47 || acc < -10) F.push(`Accuracy ${v("acc")} is too ${acc < 0 ? "low" : "high"} for these stats`);
+  const A = {warrior: [D, 2.5, 10], bowman: [D, 4.8, 20], thief: [D, 4, 15], magician: [I, 5.1, 20], beginner: [D, 2.5, 5]}[cls], own = Math.floor((1.2 * A[0] + 2 * lv + 0.6 * L) / A[1] + A[2]), acc = v("acc") - own;
+  if (acc > top[3] + 47 || acc < -own / 2) F.push(`Accuracy ${v("acc")} is too ${acc < 0 ? "low" : "high"} for these stats`);
   if (mage){ const m = v("magic") - Math.floor(I / 2); if (m > top[2] + 80 || m < -2) F.push(`Magic ${v("magic")} is too ${m < 0 ? "low" : "high"} for ${I} INT`); }
   else { const [P, Q, w] = cls === "bowman" ? [D, S, 2.7] : cls === "thief" ? [L, S + D, 2.5] : [S, D, 3.5], W = v("atkMax") / (1 + (P * w + Q) / 100);   // W: the weapon attack behind it, with the strongest weapon type of the class
     if (v("atkMin") > v("atkMax")) F.push(`Lowest attack ${v("atkMin")} is above the highest, ${v("atkMax")}`);
-    else if (W > top[1] + 105 || lv >= 10 && W < 5) F.push(`Attack ${v("atkMin")} to ${v("atkMax")} is too ${W < 5 ? "low" : "high"} for these stats${W < 5 ? " (no weapon, or misread)" : ""}`); }
+    else if (W > top[1] + 105) F.push(`Attack ${v("atkMin")} to ${v("atkMax")} is too high for these stats`); }   // too low is fine: no weapon on
   if (v("critRate") > 100 || v("critDmg") > 300) F.push("Critical rate or damage is too high");
   return F.join(". ") || null;
 }

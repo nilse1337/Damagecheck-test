@@ -7,9 +7,15 @@ const {Miniflare, Response} = require("miniflare"), assert = require("assert"), 
   // real scans: the strongest ones seen until 25 Dec 2026 are fine
   for (const [job, lv, ...v] of [["fpwizard", 87, 4, 4, 455, 53, 173, 44, 59, 346], ["fpwizard", 32, 5, 5, 187, 25, 87, 24, 33, 187], ["cleric", 58, 4, 4, 321, 40, 140, 43, 57, 289], ["hunter", 66, 54, 339, 4, 4, 143, 621, 791, 2], ["assassin", 91, 4, 50, 4, 464, 163, 848, 1071, 2],
     ["spearman", 62, 307, 50, 4, 4, 107, 426, 1077, 2], ["bandit", 31, 11, 25, 4, 129, 73, 71, 208, 2], ["thief", 14, 4, 5, 4, 77, 37, 31, 93, 2], ["beginner", 35, 167, 39, 7, 7, 63, 89, 297, 3], ["fighter", 47, 233, 41, 4, 4, 116, 502, 617, 2]]) assert.equal(check(job, lv, st(...v)), null, job + lv);
+  // no weapon on, ability points not spent or put in HP, and the best equipment there is with a perfect (Chaos) scroll on every slot plus buffs: all fine
+  assert.equal(check("assassin", 63, st(4, 41, 4, 316, 125, 6, 7, 2)), null); assert.equal(check("beginner", 18, st(4, 9, 4, 8, 25, 5, 9, 2)), null); assert.equal(check("warrior", 80, st(380, 50, 4, 4, 107, 426, 1077, 2)), null);
+  const GT = new Function(src.match(/const GEAR_TOP = [\s\S]*?\};/)[0] + "return GEAR_TOP;")();
+  for (const [cls, main, mult] of [["warrior", "str", 3.5], ["bowman", "dex", 2.7], ["thief", "luk", 2.5], ["magician", "int", 0]]) for (let lv = 10; lv <= 100; lv += 10){
+    const [s4, w, m, a] = GT[cls][lv / 10 - 1], q = {str: 4, dex: 4, int: 4, luk: 4}; q[main] = 25 + 5 * (lv - 1) - 12 + s4; const atk = Math.floor((w + 105) * (1 + (q[main] * mult + (cls === "magician" ? 0 : 8)) / 100));
+    assert.equal(check(cls, lv, {...q, acc: Math.floor((1.2 * (cls === "magician" ? q.int : q.dex) + 2 * lv + 0.6 * q.luk) / {warrior: 2.5, bowman: 4.8, thief: 4, magician: 5.1}[cls]) + 10 + a + 40, atkMin: mult ? atk >> 1 : 5, atkMax: mult ? atk : 9, magic: mult ? 2 : (q.int >> 1) + m + 80, critRate: 60, critDmg: 200}), null, cls + lv + " with perfect equipment"); }
   // and what was wrong: level 73 read as 23, 61 as 161, attack misread, a stat with a digit too many, nothing read
   const wrong = (re, job, lv, ...v) => assert.match(String(check(job, lv, st(...v))), re);
-  wrong(/too high for level 23/, "warrior", 23, 342, 68, 4, 4, 125, 434, 1092, 2); wrong(/too low for level 161/, "bandit", 161, 41, 31, 5, 278, 75, 310, 592, 22); wrong(/above the highest/, "assassin", 66, 5, 56, 5, 333, 141, 6, 2, 2); wrong(/too low for these stats/, "assassin", 63, 4, 41, 4, 316, 125, 6, 7, 2);
+  wrong(/too high for level 23/, "warrior", 23, 342, 68, 4, 4, 125, 434, 1092, 2); wrong(/too low for level 161/, "bandit", 161, 41, 31, 5, 278, 75, 310, 592, 22); wrong(/above the highest/, "assassin", 66, 5, 56, 5, 333, 141, 6, 2, 2);
   wrong(/too high/, "cleric", 58, 4, 4, 3210, 40, 140, 43, 57, 289); wrong(/Magic/, "cleric", 58, 4, 4, 321, 40, 140, 43, 57, 989); wrong(/Attack/, "hunter", 66, 54, 339, 4, 4, 143, 621, 7910, 2); wrong(/Accuracy/, "hunter", 66, 54, 339, 4, 4, 443, 621, 791, 2);
   wrong(/Not read: INT/, "hunter", 66, 54, 339, undefined, 4, 143, 621, 791, 2); assert.match(check("hunter", null, {}), /level/);
 
