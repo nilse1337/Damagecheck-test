@@ -1,5 +1,5 @@
 // Admin ranking: the Worker's list and details against a throwaway database, then admin.html on it with the gear scores from the built index.html.
-// Needs miniflare@3; run: NODE_PATH=<folder with it> node src/test/ranking_test.js [screenshot folder]
+// Needs miniflare@3 and the readable build that build.py leaves behind (/tmp/index.full.html); run: NODE_PATH=<folder with it> node src/test/ranking_test.js [screenshot folder]
 const {Miniflare} = require("miniflare"), {chromium} = require("playwright"), assert = require("assert"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "text/html", js: "text/javascript", json: "application/json", webp: "image/webp", png: "image/png", woff2: "font/woff2"};
 const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
@@ -23,7 +23,31 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
   const one = await call("/admin/ranking?char=Alpha"); assert.deepEqual(one.scans.map(r => r.id), ["s2", "s1"]); assert.equal(one.account.id, "22222"); assert.equal(one.account.gear.weapon.name, "Maple Wagner");
   assert.equal((await call("/admin/ranking?char=Beta")).account, null); assert.equal((await call("/admin/ranking", O)).error, "not allowed");
 
+  // the equipment picture through the relay: a folder ..._equip in the debug repo and a row of kind "equip", which is no stat window scan
+  const git = [], relay = new Miniflare({modules: true, script: fs.readFileSync(path.join(ROOT, "src/relay/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {GH_TOKEN: "x", REPO: "o/r"},
+    outboundService: async r => { git.push(await r.text()); return new Response(JSON.stringify({sha: "s", object: {sha: "s"}, tree: {sha: "s"}}), {headers: {"Content-Type": "application/json"}}); }});
+  const post = body => relay.dispatchFetch("https://r/", {method: "POST", headers: {Origin: "https://damagecheck.it"}, body}).then(r => r.json());
   const b = await chromium.launch();
+  { // the site: finishing an import sends the items (Worker) and their tooltips (relay)
+    const c = await b.newContext(), sent = [], html = fs.readFileSync("/tmp/index.full.html", "utf8").replace("\nfunction gearScore(", "\nwindow.__ev = c => eval(c);$&");
+    await c.route("**/*", async r => { const q = r.request(), u = new URL(q.url()), headers = {"access-control-allow-origin": "https://damagecheck.it", "access-control-allow-headers": "authorization,content-type"};
+      if (u.href === "https://damagecheck.it/") return r.fulfill({body: html, contentType: "text/html"}); if (!u.hostname.endsWith("workers.dev")) return r.abort(); if (q.method() !== "POST") return r.fulfill({status: 204, headers});
+      sent.push([u.hostname.split(".")[0] + u.pathname, q.postData()]); return r.fulfill({headers, json: {ok: true, saved: true}}); });
+    const p = await c.newPage(); p.on("pageerror", e => { throw e; }); await p.goto("https://damagecheck.it/"); await p.waitForFunction("window.__ev");
+    await p.evaluate(() => __ev(`$("welcome") && $("welcome").classList.remove("on"); const pic = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").fillRect(0, 0, w, h); return c.toDataURL("image/png"); };
+      $("resetNew").onclick(); setJob("bandit"); S.level = 45; S.charName = "Alpha"; S.charImported = Date.now(); S.scanOf = cpId({world:cozyWorld(), name:"Alpha"});
+      S.gear = {weapon:{name:"Maple Wagner", sub:21, plus:2, slots:1, st:{watk:60}}, cape:{name:"Old Raggedy Cape", sub:6, st:{dex:1}}, hat:{name:"Metal Gear", sub:1, st:{str:1}}};
+      IMGS.weapon = {src:pic(300, 400), t:Date.now()}; IMGS.cape = {src:pic(260, 200), t:Date.now()}; IMGS.hat = {src:pic(99, 99), t:5}; IMPW.step = "done"; renderLive();`));   // the hat's picture is from an older import
+    await p.evaluate(() => document.querySelector("#impFinish").click()); await p.waitForTimeout(1500); await c.close();
+    const scan = JSON.parse(sent.find(x => x[0].endsWith("/scan"))[1]), eq = sent.filter(x => x[0].startsWith("damagecheck-debug")); assert(scan.equip && scan.gear.weapon.st.watk === 60); assert.equal(eq.length, 1);
+    const E = JSON.parse(eq[0][1]); assert.deepEqual(E.data.items.map(i => [i.slot, i.name, i.stats]), [["weapon", "Maple Wagner", "watk 60"], ["cape", "Old Raggedy Cape", "dex 1"]]); assert(E.photos[0].startsWith("/9j/") && E.thumb.startsWith("/9j/"));
+    const a = await post(eq[0][1]); assert(/_Alpha_equip$/.test(a.id), JSON.stringify(a)); assert(git.some(x => x.includes("cape         Old Raggedy Cape   dex 1"))); await new Promise(r => setTimeout(r, 500));
+    const row = await (await relay.getD1Database("DB")).prepare("SELECT * FROM reports").first(); assert.deepEqual([row.kind, row.char, row.vals], ["equip", "Alpha", null]);
+    await db.prepare("INSERT INTO reports (id, kind, t, char, auto, pic) VALUES (?, 'equip', ?, 'Alpha', 1, ?)").bind(row.id, now, row.pic).run();
+    await mf.dispatchFetch("https://a/scan", {method: "POST", headers: {Origin: "https://damagecheck.it"}, body: JSON.stringify(scan)});
+    const x = await call("/admin/ranking?char=ALPHA"); assert.equal(x.gear.items.cape.name, "Old Raggedy Cape"); assert.equal(x.equip.id, row.id); assert.equal(x.scans.length, 2); assert.equal((await call("/admin/ranking")).chars.length, 4);
+    await relay.dispose();
+  }
   for (const [n, o] of [["pc", {viewport: {width: 1600, height: 900}}], ["telefoon", {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]]){
     const c = await b.newContext({...o, deviceScaleFactor: 2}), hosts = [];
     await c.route("**/*", async r => { const u = new URL(r.request().url()), cors = {"access-control-allow-origin": "https://damagecheck.it", "access-control-allow-headers": "authorization,content-type"};
@@ -55,12 +79,12 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
     await p.reload(); await p.waitForSelector("#rank table"); assert.equal(await p.inputValue('[data-p="0"]'), "level");   // remembered
     await p.waitForFunction(() => document.querySelector("#rstate").textContent === "", null, {timeout: 25000}); await p.click('[data-rk="score"]');
     await p.click('tr[data-char="ALPHA"] .fold'); await p.waitForSelector(".more .grid"); await p.waitForTimeout(400);
-    const t = await p.locator(".more").innerText(); for (const x of ["Maple Wagner", "Player", "1294 / 1294", "Weapon Def", "Scans (2)"]) assert(t.includes(x), x);
+    const t = await p.locator(".more").innerText(); for (const x of ["Maple Wagner", "Old Raggedy Cape", "Scanned", "Items (", "Player", "1294 / 1294", "Weapon Def", "Scans (2)"]) assert(t.includes(x), x);
     await p.click('[data-rk="magic"]'); await p.waitForSelector(".more .grid"); assert.equal(await p.locator(".more").count(), 1);   // stays open in another order
     if (OUT) await p.screenshot({path: `${OUT}/${n}.png`});
     await p.click('tr[data-char="ALPHA"]'); assert.equal(await p.locator(".more").count(), 0);
-    // pages for older scans: Beta is another job on Windia, so Zenith; Gamma can't have lost levels
-    if (n === "pc"){ await p.click("#rfill button"); await p.waitForFunction(() => /made/.test(document.querySelector("#rfill").textContent), null, {timeout: 15000}); assert(/2 character pages made. 1 not found/.test(await p.locator("#rfill").innerText()));
+    // pages for older scans (Alpha already has one): Beta is another job on Windia, so Zenith; Gamma can't have lost levels
+    if (n === "pc"){ await p.click("#rfill button"); await p.waitForFunction(() => /made/.test(document.querySelector("#rfill").textContent), null, {timeout: 15000}); assert(/1 character pages made. 1 not found/.test(await p.locator("#rfill").innerText()));
       assert.deepEqual((await db.prepare("SELECT world, name, user FROM chars ORDER BY name").all()).results, [{world: "windia", name: "alpha", user: null}, {world: "zenith", name: "beta", user: null}]); }
     await c.close();
   }

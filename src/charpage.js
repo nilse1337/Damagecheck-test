@@ -1,24 +1,24 @@
 /* ================= CHARACTER PAGES (#char/<world>/<name>) AND MY PROFILE (#profile) =================
-   After a stat window scan the character goes to the auth Worker (/scan: name, world, level, job, stats, equipment, gear score). Logged in with Discord = the
+   After a stat window scan, and again after the equipment, the character goes to the auth Worker (/scan: name, world, level, job, stats, equipment, gear score). Logged in with Discord = the
    scan claims it. The Worker decides who may see what (CHARS_PUBLIC in auth/worker.js). Pictures come from ClassicRank. */
 const cpKey = () => { const m = location.hash.match(/^#char\/(windia|zenith)\/([A-Za-z0-9]{3,12})$/); return location.hash === "#profile" ? {me:true} : m ? {world:m[1], name:m[2]} : null; };
 const cpLink = c => `#char/${c.world}/${c.name}`, cpId = c => c.world + "/" + c.name.toLowerCase();
 /* ---- sending: S.scanOf = the character whose stat window was scanned here, so typed-in characters are never sent ---- */
 const charBody = (s, c, score) => ({...c, level:s.lv, job:s.job, score, st:s.st, fame:s.fame, exp:s.exp && s.exp.pct, build:s.build && buildName(s.build), skill:s.skill, skillLv:s.skillLv,
   gear:Object.fromEntries(Object.entries(s.gear || {}).map(([k, g]) => [k, {name:g.name, sub:g.sub, plus:g.plus, slots:g.slots, st:g.st}]))});   // s = a save of the history
-async function charSend(){
+async function charSend(withGear){
   if (!window.__dcPost || window.__newUser || !S.charImported || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "")) return;
   const c = {world:cozyWorld(), name:S.charName}; if (S.scanOf !== cpId(c)) return;
   const s = snapNow("");
   try {
-    const r = await window.__dcPost("/scan", charBody(s, c, gearScore().n));
+    const b = charBody(s, c, gearScore().n), r = await window.__dcPost("/scan", {...b, equip:withGear, gear:withGear ? b.gear : undefined});
     if (r.ok && !r.saved && window.__dcIn()) toast(`${esc(c.name)} is already claimed by another Discord account, so its page wasn't changed.`);
     if (cpKey()){ CP.key = null; renderCharPage(); }
   } catch(e){}
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("#impApply,#impNext") && window.__scanDebug && impReady()) setTimeout(() => { S.scanOf = S.charName ? cpId({world:cozyWorld(), name:S.charName}) : null; save(); charSend(); }, 0);   // after the values are applied
-  else if (ev.target.closest("#impFinish")) setTimeout(charSend, 0);   // with the equipment
+  else if (ev.target.closest("#impFinish")){ const gear = IMPW.only !== "stat"; setTimeout(() => { charSend(gear); if (gear) equipSend(); }, 0); }
 }, true);
 /* ---- characters you scanned while logged in before there were pages: claimed by themselves (the Worker says which names, oldScans), with the values of their newest save here.
    ClassicRank says which world. A name it doesn't know was misread, except the character you are using now ---- */
@@ -48,6 +48,23 @@ const claimOld = names => cpOldRun = cpOldRun || (async () => {   // how many be
       if (n) toast(`✓ ${n === 1 ? "Your character has its own page" : n + " of your characters have their own page"} now: see My Profile`); } catch(e){} }, 5000); }
 /* ---- what others may see: the claimer picks per part, the Worker leaves the rest out ---- */
 const CP_PARTS = [["score", "Gear score"], ["stats", "Stats"], ["gear", "Equipment"], ["exp", "EXP"], ["build", "Build and attack"], ["fame", "Fame"], ["levels", "Level over time"]];
+/* the tooltips of the items scanned in this import, as one picture through the relay to the admin page (Ranking), like the stat window */
+let EQ_SENT = 0;
+async function equipSend(){
+  if (window.__newUser || !scanUploadOn() || S.scanOf !== cpId({world:cozyWorld(), name:S.charName || ""})) return;
+  const L = SLOTS.map(s => s[0]).filter(k => S.gear[k] && IMGS[k] && IMGS[k].src && IMGS[k].t >= (IMPW.from || S.charImported)).map(k => ({slot:k, ...S.gear[k], ...IMGS[k]})), t = Math.max(...L.map(x => x.t));
+  if (!L.length || t <= EQ_SENT) return; EQ_SENT = t;
+  const data = {source:"equip-scan", discord:dbgUser(), auto:true, form:{name:S.charName}, items:L.map(x => ({slot:x.slot, name:x.name, plus:x.plus, stats:Object.entries({...x.st, ...x.ex}).filter(e => e[1]).map(e => e.join(" ")).join(", ")}))};
+  try {
+    const P = await Promise.all(L.map(x => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = x.src; })));
+    const n = Math.min(4, P.length), w = Math.max(...P.map(i => i.width)), rows = []; for (let i = 0; i < P.length; i += n) rows.push(P.slice(i, i + n));
+    const c = document.createElement("canvas"), x = c.getContext("2d"), hs = rows.map(r => Math.max(...r.map(i => i.height))); c.width = n * (w + 8) - 8; c.height = hs.reduce((a, h) => a + h + 8, -8);
+    rows.forEach((r, j) => r.forEach((im, i) => x.drawImage(im, i * (w + 8), hs.slice(0, j).reduce((a, h) => a + h + 8, 0))));
+    const s = document.createElement("canvas"), k = Math.min(1, 640 / Math.max(c.width, c.height)); s.width = c.width * k; s.height = c.height * k; s.getContext("2d").drawImage(c, 0, 0, s.width, s.height);
+    const jpg = (v, q) => v.toDataURL("image/jpeg", q).split(",")[1];
+    await fetch(DBG_RELAY, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({data, photos:[jpg(c, .92)], thumb:jpg(s, .8)})});
+  } catch(e){ EQ_SENT = 0; }
+}
 /* ---- the page ---- */
 const CP = {key:null, st:"", c:null, mine:[], lv:""};
 async function cpLoad(k, key){
