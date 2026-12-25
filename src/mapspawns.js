@@ -91,7 +91,7 @@ const MOB_GMS = {"Fairy":"95:3000001","Aqumander":"MCW/3.1:57","Axe Stump":11301
 const MOB_UP = 26, MOB_BIG = 214;
 function mobTileFit(el, w, h){
   const cw = el.clientWidth, ch = el.clientHeight, box = Math.min(cw, ch + MOB_UP), size = Math.sqrt(w * h);
-  const want = Math.min(4, box * Math.min(1, (size / MOB_BIG) ** .15) / size, cw / w), n = el.closest(".tile").querySelector(".tvname");
+  const want = Math.min(4, box * Math.min(1, (size / MOB_BIG) ** .08) / size, cw / w), n = el.closest(".tile").querySelector(".tvname");
   let up = 0;
   if (n && h * want > ch){ const g = document.createRange(); g.selectNodeContents(n); const b = el.getBoundingClientRect(); up = g.getBoundingClientRect().right + 8 < b.left + (cw - w * want) / 2 ? MOB_UP : 0; }
   return Math.min(want, (ch + up) / h);
