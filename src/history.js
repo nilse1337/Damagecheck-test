@@ -52,6 +52,9 @@ function skey(s){
   return fit ? fit.key : "new:" + rawKey(s);
 }
 const curKey = () => skey({name:S.charName, job:S.char.job, lv:S.level});
+/* EXP belongs to one character at one level: it goes along in the snapshots and is gone when it isn't known */
+const expFits = () => !S.expOf || S.expOf === S.level;
+function expSet(e){ delete S.expPct; delete S.exp; delete S.expOf; if (e && e.lv === S.level){ S.expPct = e.pct; if (Number.isFinite(e.n)){ S.exp = e.n; S.expOf = e.lv; } } }
 /* the current character as a snapshot (not saved) — also used to see if anything changed since the loaded one */
 function snapNow(why){
   const c = S.char, gear = {};
@@ -59,6 +62,7 @@ function snapNow(why){
   let pic = ""; if (S.charPic){ pic = picKey(S.charPic); HIST.pics[pic] = S.charPic; }
   const snap = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:Date.now(), why:why || "", name:S.charName || "", pic, lv:S.level, job:c.job, fame:S.fame,
     st:{str:c.str, dex:c.dex, int:c.int, luk:c.luk, acc:S.baseAcc, atkMin:c.atkMin, atkMax:c.atkMax, magic:c.magic, critRate:c.critRate, critDmg:c.critDmg}, gear, builds:S.builds ? JSON.parse(JSON.stringify(S.builds)) : null, buildPick:S.buildPick ? {...S.buildPick} : null, build:curBuildLabel(), skill:S.skill, skillLv:S.skillLv};
+  if (Number.isFinite(S.expPct) && expFits()) snap.exp = {pct:S.expPct, n:S.exp, lv:S.level};
   return snap;
 }
 const buildName = b => b === "DEX daggers" ? "LUK bandit" : b;   // older saves used another name
@@ -85,17 +89,18 @@ function histSnapshot(why, force){
   const prev = [...HIST.snaps].reverse().find(s => skey(s) === skey(snap));
   medalUse(prev, snap);
   const sig = snapSig;
-  if (!force && prev && sig(prev) === sig(snap)){ prev.t = snap.t; histSave(); S.curSlot = skey(snap); S.curSnap = prev.id; return prev; }
+  if (!force && prev && sig(prev) === sig(snap)){ prev.t = snap.t; if (snap.exp) prev.exp = snap.exp; histSave(); S.curSlot = skey(snap); S.curSnap = prev.id; return prev; }
   HIST.snaps.push(snap); if (HIST.snaps.length > 200) HIST.snaps.shift(); histSave(); S.curSlot = skey(snap); S.curSnap = snap.id; return snap;
 }
 /* make a saved character (snapshot) the one every page uses */
 function histUse(id){
   const sn = HIST.snaps.find(x => x.id === id); if (!sn) return;
   const c = S.char, st = sn.st || {};
+  { const was = HIST.snaps.find(x => x.id === S.curSnap); if (was && was.name === S.charName && was.lv === S.level && S.expOf === S.level){ was.exp = {pct:S.expPct, n:S.exp, lv:S.level}; histSave(); } }   // the EXP of the one you leave (saves from before EXP was kept)
   S.charName = sn.name || ""; S.charPic = sn.pic && HIST.pics[sn.pic] || null; S.charLook = null;
   if (JOBS[sn.job]) setJob(sn.job);
   ["str","dex","int","luk","atkMin","atkMax","magic","critRate","critDmg"].forEach(k => { if (st[k] !== undefined) c[k] = st[k]; });
-  S.level = sn.lv; S.baseAcc = st.acc; if (sn.fame != null) S.fame = sn.fame;
+  S.level = sn.lv; expSet(sn.exp); S.baseAcc = st.acc; if (sn.fame != null) S.fame = sn.fame;
   S.statWin = {level:sn.lv, levelSrc:"stat", acc:st.acc, accSrc:"stat", cls:c.cls, job:c.job};
   S.gear = {};
   for (const [k, g] of Object.entries(sn.gear || {})){ const it = g.sub === undefined && g.name ? ITEMS.find(i => i.name === g.name) : null; S.gear[k] = Object.assign({}, g, it ? {sub:it.sub} : {}); }
