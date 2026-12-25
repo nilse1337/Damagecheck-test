@@ -31,7 +31,10 @@ const MEDALS = [
   {k:"hub", ext:1, n:"Guild mate", d:n => `Open 86Hub from this site on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#ca8a04", i:"x.xx.x|xxxxxx|xxxxxx|xx..xx|xx..xx|xx..xx",
     x:`For running or finding a guild: <a href="https://86hub.app/" target="_blank" rel="noopener">86hub.app</a>`},
   {k:"mct", ext:1, n:"Time keeper", d:n => `Open Maple Classic Tracker from this site on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#16a34a", i:".xxxx.|xx.xxx|xx.xxx|xx...x|xxxxxx|.xxxx.",
-    x:`Your EXP and mesos per hour: <a href="https://mapleclassictracker.app/" target="_blank" rel="noopener">mapleclassictracker.app</a>`}];
+    x:`Your EXP and mesos per hour: <a href="https://mapleclassictracker.app/" target="_blank" rel="noopener">mapleclassictracker.app</a>`},
+  // last in the list so the others keep their ribbon shape; shown at the end of the site's own medals. Goals from 151 scanned characters: about Lv 30, 45, 63 and the best few
+  {k:"score", n:"Powerhouse", d:n => `Reach a gear score of ${fmt(n)}, read by a scan of your stat window`, at:[2500, 10000, 20000, 30000], val:() => Math.max(0, ...(MED.ev.score || []).map(Number)), c:"#4f46e5", i:"...xx.|..xx..|.xxxx.|..xx..|.xx...|.x....",
+    x:"Stats you type or change yourself don't count."}];
 const CR_TOP = [10000, 5000, 1000, 100];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
@@ -69,6 +72,9 @@ function medalUse(a, b){
 // a scan of the stat window was taken over (High level): only the level as the scan read it, and only when your base stats fit it
 // read = 0: typed, -1: a scan that didn't get the level
 function medalLevel(v, job, read){ if (read && xmasNow()) xmasGift(); if (read > 0 && v.level === read && !statSanity(v, job).some(x => x.k === "level")) medalAdd("level", read); }
+// Powerhouse: ask before the scan is applied (raw = the scan itself, v = what is being saved), and only for a scan without a single doubtful number
+const medalScoreOk = (v, job, raw) => ["str", "dex", "int", "luk", "attackMin", "attackMax", "magic", "accuracy", "critRate", "critDamage"].every(k => v[k] === raw[k]) && !statSanity(v, job).length;
+function medalScore(){ const n = gearScore().n; if (n > medalVal(medalOf("score"))) medalAdd("score", n); }
 // any new rank? A rank you have never goes away again
 function medalCheck(){
   let any = false;

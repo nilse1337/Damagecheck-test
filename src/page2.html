@@ -5919,7 +5919,7 @@ function syncStatsToGear(){
   if (before.atkMax !== c.atkMax) ch.push(`Attack ${before.atkMin}~${before.atkMax} → ${c.atkMin}~${c.atkMax}`);
   if (ch.length){ save(); try { if (!$("impModal").classList.contains("open")) toast(`${first ? "Stats checked against your items" : "Your gear changed"}: ${ch.join(" · ")}`); } catch(e){} }   // not over the import window
 }
-function applyStat(res){ const v = res.values, job = detectJob(res.job, v).job; medalLevel(v, job, v.level || -1); applyStatValues(v, job); }
+function applyStat(res){ const v = res.values, job = detectJob(res.job, v).job; const ok = v.level > 0 && medalScoreOk(v, job, v); medalLevel(v, job, v.level || -1); applyStatValues(v, job); if (ok) medalScore(); }
 /* a scan of a different character must not keep the previous character's equipment */
 function impNewCharGear(){
   const nm = $("impName"), newName = nm ? nm.value.trim() : "", oldName = (S.charName || "").trim();
@@ -6081,9 +6081,9 @@ function applyImpFields(){
   document.querySelectorAll("[data-imp]").forEach(el => { const n = parseInt(el.value, 10); if (Number.isFinite(n)) v[el.dataset.imp] = n; });
   ["str","dex","int","luk"].forEach(k => { if (v[k] !== impLast[k]) delete v[k+"Base"]; });
   if (impLast.exp !== undefined && v.expPct === impLast.expPct) v.exp = impLast.exp;   // the raw EXP number goes along when the % wasn't changed
-  medalLevel(v, $("impCls").value, IMPW.scanLv);
+  medalLevel(v, $("impCls").value, IMPW.scanLv); const scoreOk = IMPW.scanLv > 0 && v.level === IMPW.scanLv && medalScoreOk(v, $("impCls").value, impLast);
   impBuffTake(v, $("impCls").value);
-  applyStatValues(v, $("impCls").value);
+  applyStatValues(v, $("impCls").value); if (scoreOk) medalScore();
   const nm = $("impName"); if (nm){ const n = nm.value.trim(); if (n !== (S.charName || "")){ S.charName = n; S.charLook = null; } }
   if (IMPW.man){ S.statRef.fillTo = Date.now() + 30 * 60e3; if (IMPW.cr && IMPW.cr.name === S.charName) S.fame = IMPW.cr.fame; }
 }
