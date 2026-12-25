@@ -26,8 +26,10 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  const a=await st();await paste();await p.waitForSelector('#impModal.open');assert(!await sel());await p.waitForSelector('#impResult',{state:'visible',timeout:60000});await p.waitForTimeout(3000);
  if(OUT) await p.screenshot({path:OUT+'/gelezen.png'});
  console.log(await p.evaluate(()=>[...document.querySelectorAll('[data-imp],#impName,#impCls')].map(e=>(e.dataset.imp||e.id)+'='+e.value).join(' ')));
+ assert.match(await p.inputValue('[data-imp=exp]'),/^\d+$/,'EXP read as a number'); await p.fill('[data-imp=exp]','5,500');   // the amount has its own field and can be corrected
  const go=await p.locator('#impNext').isVisible()?'#impNext':'#impApply';await p.click(go);await p.waitForSelector('#impModal.open',{state:'detached'});await p.waitForTimeout(500);
  const z=await st();console.log(go,a.lv,'->',z.lv,a.name,z.name,await p.locator('#toast').innerText());
  if(OUT) await p.screenshot({path:OUT+'/klaar.png'});
+ assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).exp,K),5500);assert.match(await p.innerText('#cbExp'),/5,500/);
  assert.notEqual(z.lv,a.lv);assert.equal(z.gear,a.gear);assert.equal(z.buffs,a.buffs);assert(!errs.length,errs.join());
  console.log('charpaste ok');await b.close();})().catch(e=>{console.error(e);process.exit(1)});
