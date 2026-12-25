@@ -232,7 +232,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th{position:sticky;top:0;z-index:2;background:var(--panel2);text-align:left;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:9px 10px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;user-select:none}
 th:hover{color:var(--text)}
 th.sorted{color:var(--accent2)}
-th .arr{opacity:.8}
+th .arr{display:inline-block;width:9px;height:7px;margin-left:2px;background:currentColor;clip-path:polygon(50% 0,100% 100%,0 100%);opacity:.8}th .arr.dn{transform:scaleY(-1)}
 td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 td.num{font-family:var(--mono)}
 #tbody tr{cursor:pointer}
@@ -4641,7 +4641,7 @@ function renderList(){
   const cols = mobCols();
   const slim = matchMedia("(max-width:759px)").matches;   // (innerWidth made phones lay out the page in the middle of drawing it)
   $("mobTable").style.setProperty("--mcols", [slim ? "minmax(110px,1fr)" : "minmax(200px,1fr)", ...cols.map(c => slim ? "auto" : c[2])].join(" "));
-  $("thead").innerHTML = [["name","Monster"], ...cols].map(([k,l]) => `<th data-sort="${k}" class="c-${k} ${sKey===k?'sorted':''}">${l} ${sKey===k?`<span class="arr">${+sDir>0?'▲':'▼'}</span>`:''}</th>`).join("");
+  $("thead").innerHTML = [["name","Monster"], ...cols].map(([k,l]) => `<th data-sort="${k}" class="c-${k} ${sKey===k?'sorted':''}">${l} ${sKey===k?`<span class="arr${+sDir>0?'':' dn'}"></span>`:''}</th>`).join("");
   const rows0 = EVAL.filter(passFilters).sort(sorter()), rows = [...rows0.filter(e => S.pinned[e.id]), ...rows0.filter(e => !S.pinned[e.id])];   // pinned ★ monsters first
   const nSpec = S.showSpecial ? 0 : EVAL.filter(isSpecialMob).length;
   $("countNote").innerHTML = `${rows.length} of ${EVAL.length} monsters${nSpec ? ` · ${nSpec} job test / tutorial / (alt) hidden` : ''}${rows.length < EVAL.length ? ' · <a href="#" data-resetf="1" style="color:var(--accent)">show all</a>' : ''}`;
