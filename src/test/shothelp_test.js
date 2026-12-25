@@ -20,6 +20,8 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  await p.keyboard.press('Escape'); assert(!await isOpen('shotModal')); assert(await isOpen('impModal'),'Esc closes only the explanation');
  await p.click('#impModal .mhead [data-close]');
  await p.evaluate(()=>location.hash='#gear'); await p.waitForTimeout(500);
+ // the ? sits in the top right corner of "Paste an item tooltip", at every width
+ for(const w of [500,701,761,900,1001,1250,1366,1440]){ await p.setViewportSize({width:w,height:900}); const d=await p.evaluate(()=>{ const a=document.querySelector('#gpPaste > .shotq').getBoundingClientRect(), l=document.querySelector('#gpPaste .gpleft').getBoundingClientRect(); return [a.width,l.right-a.right,a.top-l.top]; }); assert(d[0]>20&&d[1]>2&&d[1]<12&&d[2]>2&&d[2]<12,w+': '+d); }
  await shot('gearpage'); await help('#gpPaste > .shotq','stat,gear*'); await shot('gear'); await p.click('[data-shottab=stat]'); assert.equal(await tabs(),'stat*,gear');
  await paste(); await p.waitForTimeout(300); assert(!await isOpen('shotModal'),'a paste closes the explanation'); await p.waitForFunction(()=>document.getElementById('gearMsg').textContent.trim(),null,{timeout:20000});
  await p.evaluate(()=>{ location.hash='#calc'; document.getElementById('friendModal').classList.add('open'); }); await help('#frTitle + .shotq',''); await shot('buddy');
