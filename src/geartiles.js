@@ -5,14 +5,13 @@ let REALC = null;
 const GTILE = {
   perf:["🏆", "#c2740a", "Perfect build"], upg:["⬆", "#2563eb", "Best next upgrade"], slots:["📜", "#0f8f80", "Open scroll slots"], next:["🎁", "#7c3aed", "New gear soon"],
   stat:["⚖", "#be2a78", "What raises your damage"], job:["🎓", "#4f46e5", "About your job"]};
-const GTILE_KINDS = [["Your gear and build", [
+const GTILE_KINDS = [
   ["perf", "🏆", "Perfect build", "How close your gear is to the best you can wear at your level.", {k:"perf"}],
   ["upg", "⬆", "Best next upgrade", "The change that adds the most damage, or the most for your mesos.", {k:"upg"}],
   ["slots", "📜", "Open scroll slots", "The slots you still have open and what to scroll on them.", {k:"slots"}],
-  ["next", "🎁", "New gear soon", "Better gear you can wear within 10 levels.", {k:"next"}]]],
- ["Your job", [
+  ["next", "🎁", "New gear soon", "Better gear you can wear within 10 levels.", {k:"next"}],
   ["job", "🎓", "About your job", "Short tips for your job, worked out from your own character.", {k:"job"}],
-  ["stat", "⚖", "What raises your damage", "What 5 points of each stat are worth to you.", {k:"stat"}]]]];
+  ["stat", "⚖", "What raises your damage", "What 5 points of each stat are worth to you.", {k:"stat"}]];
 
 const G_ASK = `Scan your gear first. Then this tile knows what you wear.`;
 const gReal = fn => { const R = REALC; if (!R) return fn(); const o = [S.char, S.baseAcc, RR]; S.char = R.char; S.baseAcc = R.acc; try { RR = rawRange(); return fn(); } finally { [S.char, S.baseAcc, RR] = o; } };
