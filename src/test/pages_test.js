@@ -1,9 +1,13 @@
-// node src/test/pages_test.js : every monster page has its own address, title and description, a picture, and links that exist
-const assert = require("assert"), {MOBS, mobPage, listPage} = require("../pages.js"), P = MOBS.map(mobPage), one = (s, re) => { const m = s.match(re); assert(m, re); return m[1]; };
-assert(MOBS.length > 60); assert.equal(new Set(MOBS.map(m => m.slug)).size, MOBS.length);
-for (const re of [/<title>(.*?)<\/title>/, /name="description" content="(.*?)"/, /rel="canonical" href="(.*?)"/]) assert.equal(new Set(P.map(s => one(s, re))).size, P.length, re);
-const known = new Set(MOBS.map(m => m.slug));
-P.forEach((s, i) => { const m = MOBS[i]; assert(m.pic, "no picture: " + m.name); assert(!/undefined|NaN|Infinity|\(alt/.test(s), m.name); for (const q of s.matchAll(/href="\.\.\/([a-z0-9-]+)\/"/g)) assert(known.has(q[1]), q[1]); });
-for (const q of listPage().matchAll(/<td><a href="([^"]+)\/"/g)) assert(known.has(q[1]), q[1]);
-for (const m of MOBS) assert(m.avoid ? m.acc(m.level, 1) >= m.acc(m.level, .5) : m.acc(m.level, 1) === 0, m.name);
-console.log("ok", P.length, "no maps:", MOBS.filter(m => !m.maps.length).map(m => m.name).join(), "| no drops:", MOBS.filter(m => !m.drops.length).map(m => m.name).join());
+// node src/test/pages_test.js : every page for search engines has its own address, title and description, and only links to pages that exist
+const assert = require("assert"), {PAGES} = require("../pages.js"), one = (s, re) => { const m = s.match(re); assert(m, re); return m[1]; }, all = [], known = new Set(["", "monster/", "item/", "map/"]);
+for (const [k, [list, L, page]] of Object.entries(PAGES)){
+  assert(L.length > 60, k); all.push([k + "/", list()]);
+  L.forEach((x, i) => { const u = `${k}/${x.slug}/`; assert(x.slug && !known.has(u), u); known.add(u); all.push([u, page(x, i)]); });
+}
+for (const re of [/<title>(.*?)<\/title>/, /name="description" content="(.*?)"/, /rel="canonical" href="(.*?)"/]){ const S = new Map(); for (const [u, s] of all){ const v = one(s, re); assert(!S.has(v), `${u} = ${S.get(v)}: ${v}`); S.set(v, u); } }
+for (const [u, s] of all){
+  assert(!/undefined|NaN|Infinity|\(alt|NiaDB/.test(s), u);
+  for (const q of s.matchAll(/<a [^>]*href="([^"]+)"/g)) assert(known.has(new URL(q[1], "https://x/" + u).pathname.slice(1)), `${u} -> ${q[1]}`);
+}
+for (const m of PAGES.monster[1]){ assert(m.pic, "no picture: " + m.name); assert(m.avoid ? m.acc(m.level, 1) >= m.acc(m.level, .5) : m.acc(m.level, 1) === 0, m.name); }
+console.log("ok", Object.entries(PAGES).map(([k, q]) => `${k} ${q[1].length}`).join(", "));

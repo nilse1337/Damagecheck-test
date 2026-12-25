@@ -37,5 +37,5 @@ _j.dump(sorted(_pn), open('/home/claude/acc-sim/price_names.json','w'), separato
 import subprocess
 shutil.copy('/home/claude/acc-sim/index.html', '/tmp/index.full.html')
 for f in ('index.html', 'scan.js'): subprocess.run(['node', '/home/claude/work/minify.js', '/home/claude/acc-sim/'+f], check=True)
-# pages for search engines (one per monster) and sitemap.xml
+# pages for search engines (one per monster, item and map) and sitemap.xml
 subprocess.run(['node', 'pages.js', '/home/claude/acc-sim'], check=True)
