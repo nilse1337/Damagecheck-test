@@ -19,6 +19,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  await p.fill('.cb-top .mstats [data-char=str]','123');assert(!await sel(),'typing a stat');await p.click('[data-cbfold=char]');
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).char.str,K),123);
  // More stats & buffs shows Stats only where there is no room beside the character
+ await p.click('[data-cbfold=atk]');assert(!await p.isVisible('.mstats'),'Attack leaves Stats closed');await p.click('[data-cbfold=atk]');
  await p.click('#btnMore');assert(!await p.isVisible('.mstats'),'no Stats in More on a wide screen');assert(await p.isVisible('.mpots'));
  await p.setViewportSize({width:950,height:900});await p.waitForSelector('#more .mstats [data-update=stat]',{state:'visible'});await p.setViewportSize({width:1500,height:900});await p.waitForSelector('.mstats',{state:'hidden'});await p.click('#btnMore');
  await p.click('#cbAva',{position:{x:4,y:4}});if(OUT) await p.screenshot({path:OUT+'/gekozen.png'});
