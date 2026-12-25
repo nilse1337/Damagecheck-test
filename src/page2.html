@@ -763,7 +763,8 @@ html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,va
 .cb-right{display:contents}.cb-bars{display:none}
 .cb-up .cb-right{flex:1 1 0;min-width:0;align-self:stretch;display:flex;flex-wrap:wrap;align-content:space-between;gap:6px 14px}
 .cb-up .cb-bars{display:flex;flex:1 0 100%;gap:12px;align-items:flex-end}.cb-bars .cb-grp{flex:1 1 auto}.cb-bars .cb-grp .gh{padding-top:6px;padding-bottom:6px}
-.cb-groups.one{grid-template-columns:minmax(0,1fr)}.cb-groups[hidden]{display:none}.cb-top.all{margin-bottom:0}.all + .remind-slot.wide:not(:empty){margin-top:12px}
+.cb-groups.one{grid-template-columns:minmax(0,1fr)}.cb-bars{container-type:inline-size}@container (max-width:620px){.cbj{display:none}}@media (max-width:480px){.cbj{display:none}}
+.cb-groups[hidden]{display:none}.cb-top.all{margin-bottom:0}.all + .remind-slot.wide:not(:empty){margin-top:12px}
 .cb-up .cb-actions{flex:1 1 0;min-width:0;flex-wrap:nowrap}.cb-up #saveSlotBox{min-width:0}.cb-up .savechar{max-width:100%;overflow:hidden;text-overflow:ellipsis}.cb-actions .btn{white-space:nowrap}   /* the Save button is there for 2 seconds: it never pushes the bars away */
 @media (min-width:901px){.cb-who #accNote{display:none}}   /* the card shows it; on phones the cards are folded away */
 @media (max-width:760px){.cb-top{flex-wrap:wrap}.cb-actions{width:100%;justify-content:flex-start}.cg-char .gg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cg-char .gf-main{grid-column:1/-1}.cg-atk .gg{grid-template-columns:minmax(0,1fr) 124px}.cb-grp dd small{display:block;margin:0}.cb-grp .gr>div{padding:0 10px}.cb-grp .gr>div:first-child{padding-left:14px}}
@@ -3746,7 +3747,7 @@ function renderChar(){
     $("skillInfo").innerHTML = row("Skill damage", `${Math.round(at.S*100)}%${at.hits > 1 ? ` × ${at.hits}` : ''}`) + row("Element", elPill(sk.el))
       + row("Damage before defense", `${fmt(RR.min)} – ${fmt(RR.max)}`, [at.hits > 1 ? "per hit" : "", sk.note].filter(Boolean).join(" · "), "wide");
     // a folded box says the most important things in its title bar
-    $("charSum").textContent = `Lv ${S.level} · ${jobOf().label.replace(/ \((1st job|[23]\w\w)\)/, "")} · ${totalAcc()} ACC`;
+    $("charSum").innerHTML = `Lv ${S.level} · <span class="cbj">${esc(jobOf().label.replace(/ \((1st job|[23]\w\w)\)/, ""))} · </span>${totalAcc()} ACC`;   // cbj: the job goes when it is tight, it is next to the picture too
     $("skillSum").textContent = `${sk.name} Lv ${S.skillLv} · ${fmt(RR.min)} – ${fmt(RR.max)}`;
     document.querySelectorAll("[data-cbfold]").forEach(b => { const shut = cbShut(b.dataset.cbfold); b.parentElement.classList.toggle("shut", shut); b.setAttribute("aria-expanded", !shut); }); cbPlace(); }
   const extra = totalAcc() - S.baseAcc;
