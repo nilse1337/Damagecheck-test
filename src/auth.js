@@ -274,11 +274,13 @@ body > header > .dcwrap{margin-left:8px}
     show();
   }
   function show(){ menu.classList.toggle("open", menuOpen); place(); }
+  const login = () => { if (window.__newUser) return toast("Logging in is off in Debug view.");   // it would mix the test character into your real account
+    location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + location.pathname + location.search); };
   const onClick = async ev => {
     const b = ev.target.closest("[data-dc]"); if (!b) return; ev.stopPropagation();
     const a = b.dataset.dc;
     if (a === "menu"){ menuOpen = !menuOpen; delSure = false; draw(); return; }
-    if (a === "go"){ location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + location.pathname + location.search); return; }
+    if (a === "go"){ login(); return; }
     if (a === "medals"){ menuOpen = false; draw(); medalOpen(); return; }
     if (a === "sync"){ await push(true); if (state === "ok") pull(); return; }
     if (a === "load" && newer){ menuOpen = false; apply(newer.data, newer.updated); return; }
@@ -294,7 +296,7 @@ body > header > .dcwrap{margin-left:8px}
   // the welcome screen of a new device: load what you saved on another device straight away
   const wc = document.querySelector("#welcome .wcard");
   if (wc && !auth){ const p = document.createElement("p"); p.className = "dcwel"; p.innerHTML = `Saved your character on another device? <button type="button" class="btn dclogin" data-dcgo="1">${DC} Log in with Discord</button>`; wc.appendChild(p); }
-  document.addEventListener("click", ev => { if (ev.target.closest("[data-dcgo]")) location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + location.pathname + location.search); });
+  document.addEventListener("click", ev => { if (ev.target.closest("[data-dcgo]")) login(); });
   document.addEventListener("click", ev => { if (menuOpen && !wrap.contains(ev.target) && !menu.contains(ev.target)){ menuOpen = false; delSure = false; draw(); } });
   draw();
 

@@ -94,7 +94,7 @@ function renderMapList(){
   { const o = document.querySelector('#fPanel [data-mf="el"] [value="mine"]'); o.hidden = o.disabled = !RR.sk.el; if (!RR.sk.el && f.el === "mine") f.el = ""; }
   const nf = (f.lo || f.hi ? 1 : 0) + ["hit", "ko", "el", "sp", "boss", "xp"].filter(k => f[k]).length;
   listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 56px" : "minmax(180px,1.2fr) 120px minmax(130px,1fr) 90px 130px", nf);
-  const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // no monsters, or EXP tracked at another level: behind the rest
+  const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => r.map.toLowerCase() === q ? -1 : MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // the map with exactly this name first; no monsters, or EXP tracked at another level: behind the rest
   // a map without monsters only shows up when you search for it or its NPCs
   const rows = (q ? every : all).filter(r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !nf) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
   $("countNote").innerHTML = `${rows.length} of ${q ? every.length : all.length} maps`;
@@ -142,13 +142,24 @@ function itemHtml(id){
 
 /* ---- the map window: the map in large with every monster on it ---- */
 const MAP_DOTS = ["#f43f5e", "#38bdf8", "#facc15", "#4ade80", "#c084fc", "#fb923c", "#f1f5f9", "#2dd4bf"];
+/* the maps next to this one, each on the side where its portal is: [side, map, portal x, y]; a map that only leads here goes on the side across from its own portal */
+function mapNear(id){
+  const side = (x, y) => x < 25 ? "l" : x > 75 ? "r" : y < 50 ? "t" : "b", out = (MAP_LINKS[id] || []).map(([to, x, y]) => [side(x, y), to, x, y]);
+  for (const from in MAP_LINKS){ const p = MAP_LINKS[from].find(q => q[0] === id); if (p && !out.some(q => q[1] === from)) out.push([side(100 - p[1], 100 - p[2]), from]); }
+  return out.sort((a, b) => (a[2] ?? 999) - (b[2] ?? 999));
+}
+const nearUrl = to => `https://meowdb.com/msclassic/maps/${to}`;
+function nearCard([, to, x], i, dir){
+  const L = mapMobs(to).map(q => q.e.level), lo = Math.min(...L), hi = Math.max(...L);
+  return `<a class="near" href="${nearUrl(to)}"><span class="nearpic"><img src="maps/small/${to}.webp" loading="lazy" alt="" onerror="this.remove()">${x == null ? "" : `<b>${i + 1}</b>`}</span><span class="nearnm"><span>${dir} ${esc(mapName(to)[0])}</span><small>${[L.length ? `Lv ${lo === hi ? lo : `${lo}–${hi}`}` : "", x == null ? "only leads here" : ""].filter(Boolean).join(" · ")}</small></span></a>`;
+}
 function mapHtml(id){
-  const [map, street] = mapName(id), npcs = MAP_NPCS[id] || [], mq = listState() === MLS && MLS.q.trim().toLowerCase(), d = MOB_SPAWNS[id], m = {map, street, id}, on = S.showSpawns !== false;
+  const [map, street] = mapName(id), npcs = MAP_NPCS[id] || [], near = mapNear(id), mq = listState() === MLS && MLS.q.trim().toLowerCase(), d = MOB_SPAWNS[id], m = {map, street, id}, on = S.showSpawns !== false;
   const mobs = mapMobs(id);
   mobs.forEach((q, i) => { q.c = d && d.mobs[q.mob] ? MAP_DOTS[i % MAP_DOTS.length] : ""; });
   const dots = mobs.filter(q => q.c), xr = mapExpRate(m), mr = mapMesoRate(m), tot = mobs.reduce((t, q) => t + q.n, 0);
   return winHead(mapMark(id), `https://meowdb.com/msclassic/maps/${id}`, map, `<span class="note">${esc(street)}</span>`)
-    + `<div class="smapwrap"><div class="smap${on ? "" : " off"}"${d ? ` style="--ar:${d.w / d.h}"` : ""}><img src="maps/${id}.webp" alt="Map of ${esc(map)}" referrerpolicy="no-referrer" onerror="if(this.parentNode.classList.contains('mini'))this.closest('.smapwrap').remove();else{this.parentNode.classList.add('mini');this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}">${dots.map(q => d.mobs[q.mob].map(([x, y]) => `<i style="left:${x}%;top:${y}%;--sc:${q.c}"></i>`).join("")).join("")}${npcs.map(([n, name, x, y, w]) => `<img class="npc${mq && name.toLowerCase().includes(mq) ? " hit" : ""}" src="maps/npc/${n}.webp" style="left:${x}%;top:${y}%;width:${w}%" alt="" title="${esc(name)}">`).join("")}</div>${dots.length ? `<button type="button" class="spawntog${on ? " on" : ""}" data-spawntog><span class="sw"></span>Show spawns</button>` : ""}</div>`
+    + `<div class="mapnet"${d ? ` style="--ar:${d.w / d.h}"` : ""}><div>${near.length ? `<h3 class="ptitle">🧭 Connected maps <small>${near.length}</small></h3>` : ""}${Object.entries({t:"↑", l:"←", r:"→", b:"↓"}).map(([k, dir]) => { const h = near.map((q, i) => q[0] === k ? nearCard(q, i, dir) : "").join(""); return h && `<div class="nears n${k}">${h}</div>`; }).join("")}<div class="smapwrap"><div class="smap${on ? "" : " off"}"${d ? ` style="--ar:${d.w / d.h}"` : ""}><img src="maps/${id}.webp" alt="Map of ${esc(map)}" referrerpolicy="no-referrer" onerror="if(this.parentNode.classList.contains('mini'))this.closest('.smapwrap').remove();else{this.parentNode.classList.add('mini');this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}">${dots.map(q => d.mobs[q.mob].map(([x, y]) => `<i style="left:${x}%;top:${y}%;--sc:${q.c}"></i>`).join("")).join("")}${npcs.map(([n, name, x, y, w]) => `<img class="npc${mq && name.toLowerCase().includes(mq) ? " hit" : ""}" src="maps/npc/${n}.webp" style="left:${x}%;top:${y}%;width:${w}%" alt="" title="${esc(name)}">`).join("")}${near.map(([, to, x, y], i) => x == null ? "" : `<a class="prt" href="${nearUrl(to)}" title="To ${esc(mapName(to)[0])}" style="left:${Math.min(98, Math.max(2, x))}%;top:${Math.min(98, Math.max(4, y))}%">${i + 1}</a>`).join("")}</div>${dots.length ? `<button type="button" class="spawntog${on ? " on" : ""}" data-spawntog><span class="sw"></span>Show spawns</button>` : ""}</div></div></div>`
     + (mobs.length ? `<h3 class="ptitle">👾 Monsters here <small>${tot} spawn${tot === 1 ? "" : "s"}</small></h3><div class="dlmobs">${mobs.map(q => mobRow(q.e, `👾 ${q.n}`, q.c)).join("")}</div>${dots.some(q => d.mobs[q.mob].length < q.n) ? `<div class="note" style="margin:-6px 0 14px">Some spawn spots on this map are not known yet.</div>` : ""}` : "")
     + (npcs.length ? `<h3 class="ptitle">🧑 NPCs here</h3><div class="npcs">${npcs.map(([n, name]) => `<span><img src="maps/npc/${n}.webp" alt="">${esc(name)}</span>`).join("")}</div>` : "")
     + (xr || mr ? `<div class="maprates">${xr ? `<div>${expRateTip(m, xr)}</div>` : ""}${mr ? `<div>${mesoRateTip(m, mr)}</div>` : ""}</div>` : "");
@@ -157,7 +168,7 @@ function mapHtml(id){
 /* ---- the windows: monster, item and map open next to each other, each new one to the left of the one it was opened from.
    WINS is the trail that led here; as many of its last steps as fit on the screen are shown (phones: one). Back goes one step back. ---- */
 let WINS = [];
-const WIN_EL = {mob:"mobDrawer", item:"itemDrawer", map:"mapDrawer"}, WIN_W = {mob:[780, 920], item:[400, 440], map:[400, 760]}, WIN_GAP = 12;
+const WIN_EL = {mob:"mobDrawer", item:"itemDrawer", map:"mapDrawer"}, WIN_W = {mob:[780, 920], item:[400, 440], map:[400, 880]}, WIN_GAP = 12;
 /* which windows fit in `free` px, right to left: [index in L, width]; two of the same kind can't be open side by side */
 function winFit(L, free, phone){
   const vis = []; let left = free;
@@ -174,7 +185,8 @@ function winOpen(k, id, from){
   const box = from && from.closest("#mobWins .rcol"), i = box ? WINS.map(w => WIN_EL[w.k]).lastIndexOf(box.id) : -1;
   const nx = WINS[i + 1];
   if (i >= 0 && nx && nx.k === k && nx.id === String(id) && $(WIN_EL[k]).classList.contains("linked")){ winShow(WINS.slice(0, i + 1)); return; }   // the one that is open already: closes it, like a tile and its top 5
-  winShow([...WINS.slice(0, i + 1), {k, id:String(id)}]); $(WIN_EL[k]).scrollTop = 0;
+  const keep = i >= 0 && k === "map" && WINS[i].k === k ? i : i + 1;   // from map to map: the next one takes its place, like walking through the portal
+  winShow([...WINS.slice(0, keep), {k, id:String(id)}]); $(WIN_EL[k]).scrollTop = 0;
 }
 function winShow(L){
   WINS = L; MDRAWER = L.length > 0; document.body.classList.toggle("mdrawer", MDRAWER);
