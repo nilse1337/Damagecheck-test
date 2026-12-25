@@ -229,8 +229,8 @@
 body > header > .dcwrap{margin-left:8px}
 @media (max-width:900px){body > header > .dcwrap{order:1;margin-left:auto}}
 @media (max-width:1400px) and (min-width:901px){#btnSettings .lbltxt{display:none}}
-.dcmenu{position:fixed;right:12px;top:60px;z-index:1000;width:max-content;max-width:min(300px,calc(100vw - 24px));background:#131824;border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:none}
-.dcmenu.open{display:block}body.light .dcmenu{background:#fff}
+.dcmenu{position:fixed;right:12px;top:60px;z-index:1000;width:max-content;max-width:min(300px,calc(100vw - 24px));background:var(--popbg,#131824);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:none}
+.dcmenu.open{display:block}
 .dcmenu .dchead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .dcmenu .dchead img{width:44px;height:44px;border-radius:50%}
 .dcmenu .dchead b{display:block;font-size:15px}.dcmenu .dchead small{color:var(--muted,#999)}
