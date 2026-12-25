@@ -167,40 +167,52 @@ function damageVs(mob, rr, hit){
   return out;
 }
 /* fewest hits that kill more than 85% of the time (from the kill odds); a lower count with 85% or less isn't reliable */
-const KO_CACHE = new Map();
 function reliableKo(dm){
   if (!Number.isFinite(dm.ko) || dm.ko > 40 || !(dm.hi > 0)) return dm.ko;
-  const key = [dm.hp, dm.lo, dm.hi, dm.c, dm.cm, dm.hitP, dm.lines].join(",");
-  if (KO_CACHE.has(key)) return KO_CACHE.get(key);
-  let r = dm.ko; try { const od = killOdds(dm); if (od){ let cum = 0; for (let n = 1; n <= 99; n++){ cum += od(n); if (cum > 0.85 + 1e-9){ r = n; break; } } } } catch(e){}
-  if (KO_CACHE.size > 5000) KO_CACHE.clear(); KO_CACHE.set(key, r); return r;
+  return hitsFor(dm, 0.85) || dm.ko;
 }
-/* chance to kill in exactly n casts (simulated: random damage in the range, crits, misses) */
-const KILLODDS = new Map();   // the simulation gives the same answer for the same numbers: keep it between renders
+/* fewest hits that kill more than a share p of the time; null = more than 99 hits */
+function hitsFor(dm, p){
+  const od = killOdds(dm); let cum = 0;
+  if (od) for (let n = 1; n <= 99; n++){ cum += od(n); if (cum > p + 1e-9) return n; }
+  return null;
+}
+/* chance to kill in exactly n casts (random damage in the range, crits, misses) */
+const KILLODDS = new Map();   // the same numbers give the same answer: keep it between renders
 function killOdds(dm){
   if (!(dm.hi > 0) || !Number.isFinite(dm.best)) return null;
   const key = dm.hp + "|" + dm.lo + "|" + dm.hi + "|" + dm.lines + "|" + dm.hitP + "|" + dm.c + "|" + dm.cm;
   const hit = KILLODDS.get(key); if (hit) return hit;
   if (KILLODDS.size > 4000) KILLODDS.clear();
-  const f = killOddsSim(dm); KILLODDS.set(key, f); return f;
+  const f = killOddsExact(dm); KILLODDS.set(key, f); return f;
 }
-let RND_SEED = 12345; const RNDS = [];   // every simulation draws the same row of random numbers: work each one out only once
-function killOddsSim(dm){
-  let i = 0, own; const lcg = x => (x * 1103515245 + 12345) & 0x7fffffff;
-  const rnd = () => { if (i < RNDS.length) return RNDS[i++];
-    if (i < 1 << 19){ RND_SEED = lcg(RND_SEED); RNDS.push(RND_SEED / 0x7fffffff); return RNDS[i++]; }
-    own = lcg(own === undefined ? RND_SEED : own); return own / 0x7fffffff; };   // past the kept ones (very many hits)
-  const N = 4000, cnt = {};
-  for (let t = 0; t < N; t++){
-    let hp = dm.hp, n = 0;
-    while (hp > 0 && n < 99){ n++;
-      for (let l = 0; l < dm.lines && hp > 0; l++){
-        if (rnd() >= dm.hitP) continue;
-        let v = dm.lo + rnd() * (dm.hi - dm.lo); if (rnd() < dm.c) v *= dm.cm;
-        hp -= Math.trunc(Math.min(99999, v)); } }
-    cnt[n] = (cnt[n] || 0) + 1;
-  }
-  return n => (cnt[n] || 0) / N;
+/* Worked out, not simulated, so more damage never needs more hits. First dead[k] = the chance that k hits that land are enough
+   (the spread of their total damage), then the chance that k of the casts' hits land. Damage is counted in steps of g:
+   1 up to KO_STEPS HP, larger above that. */
+const KO_STEPS = 1500;
+function killOddsExact(dm){
+  const M = Math.ceil(Math.min(dm.hp, KO_STEPS)), g = dm.hp / M, edge = 0.5 + 0.5 / g;   // edge: the part of the last step that is really enough
+  // a hit's damage is spread evenly over a..b: whole steps weigh the same, the first and last step count for a part
+  const spread = (lo, hi, w) => { const a = (Math.min(99999, lo) - 0.5) / g + 0.5, b = Math.max((Math.min(99999, hi) - 0.5) / g + 0.5, a + 1e-6), A = Math.floor(a), B = Math.floor(b);
+    return {A, B, first:w * (Math.min(b, A + 1) - a) / (b - a), mid:w / (b - a), last:B > A ? w * (b - B) / (b - a) : 0}; };
+  const parts = [spread(dm.lo, dm.hi, 1 - dm.c)]; if (dm.c > 0) parts.push(spread(dm.lo * dm.cm, dm.hi * dm.cm, dm.c));
+  let sum = new Float64Array(M + 1), open = 1; sum[0] = 1;   // sum[v] = chance that the hits so far did v steps together
+  const dead = [0], at = (P, v) => v < 0 ? 0 : P[v];
+  const more = () => { const P = new Float64Array(M + 1), next = new Float64Array(M + 1); let t = 0;   // one more hit that lands
+    for (let v = 0; v <= M; v++){ P[v] = t += v < M ? sum[v] : 0; }
+    for (const {A, B, first, mid, last} of parts) for (let v = A; v <= M; v++)
+      next[v] += first * (v - A < M ? sum[v - A] : 0) + (B > A ? last * (v >= B ? sum[v - B] : 0) + mid * (at(P, v - A - 1) - at(P, v - B)) : 0);
+    // what is left alive: everything below M, plus the part of step M that falls just short
+    let live = 0; for (let v = 0; v < M; v++) live += next[v];
+    live += next[M] * (1 - edge); sum = next; open = live; dead.push(1 - live); };
+  const cum = [0]; let land = [1], tries = 0;   // land[k] = chance that k of the tries so far landed
+  const upTo = n => { while (cum.length <= n){
+      for (let l = 0; l < dm.lines; l++){ tries++; const L = new Array(land.length + 1).fill(0);
+        land.forEach((p, k) => { L[k] += p * (1 - dm.hitP); L[k + 1] += p * dm.hitP; }); land = L; }
+      let c = 0; for (let k = 0; k <= tries; k++){ if (k >= dead.length && open > 1e-9) more(); c += land[k] * (k < dead.length ? dead[k] : 1); }
+      cum.push(c); }
+    return cum[n]; };
+  return n => n > 0 ? upTo(n) - upTo(n - 1) : 0;
 }
 
 /* ---------- STATE ---------- */
