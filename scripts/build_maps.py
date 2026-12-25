@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Large map pictures and every spawn point, from maplestory.io's MapleStory Classic World data (region MCW).
 
-For every map in MAP_NAMES that has monsters (src/mapspawns.js) and every other map with an NPC (towns, shops):
+For every map in MAP_NAMES that has monsters (src/mapspawns.js) and every other map with an NPC (towns, shops) or next to one of these:
   maps/<id>.webp      the map as the game draws it (platforms, trees, ladders; no background), at most MAX_W x MAX_H
   maps/small/<id>.webp  a small cut-out for the map list
   src/spawns.js       MOB_SPAWNS_RAW: map size and the spots of every monster, in % of the picture;
                       spots that are in there already stay (they came from MeowDB, which is more up to date)
-                      MAP_NPCS: per map its NPCs as [id, name, x %, y %, picture width in %]; NPC_MAPS: [map, street] of the maps MAP_NAMES lacks
+                      MAP_NPCS: per map its NPCs as [id, name, x %, y %, picture width in %]; NPC_MAPS: [map, street] of the maps MAP_NAMES lacks;
+                      MAP_LINKS: per map the maps its portals lead to as [map, x %, y %] of the portal
   maps/npc/<id>.webp  the picture of every NPC
 
 maplestory.io cuts its picture to what is drawn on it, without saying where. The place is found by laying the picture
@@ -33,7 +34,7 @@ def get(path, name):
     for k in range(4):
         if os.path.exists(f):
             break
-        r = subprocess.run(["curl", "-sf", "-m", "100", "-A", UA, "-o", f + ".t", API + path])
+        r = subprocess.run(["curl", "-sf", "-m", "100", "-A", UA, "-o", f + ".t", API + path if not path.startswith("wz/") else API.replace("api/", "api/wz/") + path[3:]])
         if r.returncode == 0:
             os.replace(f + ".t", f)
         else:
@@ -51,6 +52,19 @@ def npcs(mid):
     for q in os.path.exists(f) and json.load(open(f, encoding="utf-8")).get("npcs") or []:   # no file: listed, but not in the game
         if q["name"] and q["name"].strip() != "Exit":
             out.setdefault(q["name"].strip(), q)
+    return out
+
+
+def portals(mid):
+    """{map: (x, y)} of the first portal to each other map; a portal the API leaves empty is read from the game file itself"""
+    out, f = {}, os.path.join(CACHE, f"{mid}.json")
+    for i, p in enumerate(os.path.exists(f) and json.load(open(f, encoding="utf-8")).get("portals") or []):
+        if p:
+            to, x, y = p.get("toMap"), p["x"], p["y"]
+        else:
+            to, x, y = (json.load(open(get(f"wz/Map/Map/Map{mid[0]}/{mid}.img/portal/{i}/{k}", f"{mid}-p{i}{k}.json"), encoding="utf-8")).get("value") for k in ("tm", "x", "y"))
+        if to is not None and to != 999999999 and to != int(mid):
+            out.setdefault(f"{to:09d}", (x, y))
     return out
 
 
@@ -89,14 +103,16 @@ def build(mid):
         pic = Image.open(get(f"npc/{q['id']}/icon", f"npc{q['id']}.png")).convert("RGBA")
         pic.save(os.path.join(ROOT, "maps", "npc", f"{q['id']}.webp"), "WEBP", quality=80, method=6)
         who.append([q["id"], name, round((q["x"] + m["centerX"]) / W * 100, 1), round((q["y"] + m["centerY"]) / H * 100, 1), round(pic.width / W * 100, 1)])
+    pct = lambda x, y: [round((x + m["centerX"]) / W * 100, 1), round((y + m["centerY"]) / H * 100, 1)]
+    links = [[to, *pct(*at)] for to, at in portals(mid).items()]
     small = full if not 0 < fit < .75 else Image.open(io.BytesIO(base64.b64decode(m["canvas"]))).convert("RGBA")
     w = min(small.width, round(1000 * small.width / W)); h = min(small.height, w * 72 // 116)   # about one game screen, round the middle monster (or NPC)
-    spots = [p for L in mobs.values() for p in L] or [q[2:4] for q in who]
+    spots = [p for L in mobs.values() for p in L] or [q[2:4] for q in who] or [(50, 50)]
     x, y = (sorted(p[i] for p in spots)[len(spots) // 2] / 100 for i in (0, 1))
     x, y = (round(min(max(0, p * s - q / 2), s - q)) for p, s, q in ((x, small.width, w), (y, small.height, h)))
     ImageOps.fit(small.crop((x, y, x + w, y + h)).convert("RGBa"), (116, 72), Image.LANCZOS).convert("RGBA").save(os.path.join(ROOT, "maps", "small", f"{mid}.webp"), "WEBP", quality=70)
     if 0 < fit < .75: os.remove(out)   # Parched Land: maplestory.io draws a cliff in the wrong place; the site shows the minimap
-    return mid, fit, at, (W, H), mobs, os.path.exists(out) and os.path.getsize(out), who
+    return mid, fit, at, (W, H), mobs, os.path.exists(out) and os.path.getsize(out), who, links
 
 
 def main():
@@ -105,23 +121,27 @@ def main():
     ids = sorted({q[0] for L in maps.values() for q in L if q[0] in names})
     for d in (CACHE, *(os.path.join(ROOT, "maps", k) for k in ("small", "npc"))):
         os.makedirs(d, exist_ok=True)
-    # Maple Island, Victoria Island and the instances (80...), without the Free Market rooms and a party quest's exit room (its picture can't be placed)
-    every = {f"{q['id']:09d}": q for q in json.load(open(get("map", "list.json"), encoding="utf-8")) if q["id"] < 11000000 or 80000000 <= q["id"] < 81000000 and not 80002000 < q["id"] < 80003000 and q["id"] != 80000600}
+    # Maple Island, Victoria Island and the instances (80..., 88...), without the Free Market rooms and a party quest's exit room (its picture can't be placed)
+    every = {f"{q['id']:09d}": q for q in json.load(open(get("map", "list.json"), encoding="utf-8")) if q["id"] < 11000000 or 88000000 <= q["id"] < 89000000 or 80000000 <= q["id"] < 81000000 and not 80002000 < q["id"] < 80003000 and q["id"] != 80000600}
     with ThreadPoolExecutor(3) as p:
         list(p.map(fetch, {*ids, *every}))
     ids += sorted(k for k in every if k not in ids and npcs(k))
+    with ThreadPoolExecutor(3) as p:
+        near = {to for L in p.map(portals, ids) for to in L}
+    ids += sorted(k for k in near if k not in ids and k in every)
     with ProcessPoolExecutor() as p:
         done = list(p.map(build, ids))
     num = lambda v: f"{v:g}"
     f = os.path.join(ROOT, "src", "spawns.js"); s = open(f, encoding="utf-8").read()
     old = {b.split("=")[0]: dict(q.split(":") for q in b.split("|")[1:]) for b in re.search(r'const MOB_SPAWNS_RAW="([^"]*)"', s)[1].split("#")}
-    raw = "#".join(f"{mid}={W},{H}" + "".join(f"|{k}:{v}" for k, v in ({k: ";".join(f"{num(a)},{num(b)}" for a, b in v) for k, v in sorted(mobs.items())} | old.get(mid, {})).items()) for mid, _, _, (W, H), mobs, _, _ in done)
+    raw = "#".join(f"{mid}={W},{H}" + "".join(f"|{k}:{v}" for k, v in ({k: ";".join(f"{num(a)},{num(b)}" for a, b in v) for k, v in sorted(mobs.items())} | old.get(mid, {})).items()) for mid, _, _, (W, H), mobs, *_ in done)
     s = re.sub(r'const MOB_SPAWNS_RAW="[^"]*"', lambda _: f'const MOB_SPAWNS_RAW="{raw}"', s, count=1)
     js = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
-    s = re.sub(r"const MAP_NPCS = .*\nconst NPC_MAPS = .*\n", "", s).rstrip("\n") + "\n"
+    s = re.sub(r"const MAP_NPCS = .*\nconst NPC_MAPS = .*\n(const MAP_LINKS = .*\n)?", "", s).rstrip("\n") + "\n"
     s += f"const MAP_NPCS = {js({q[0]: q[6] for q in done if q[6]})};\nconst NPC_MAPS = {js({k: [every[k]['name'].strip(), every[k]['streetName'].strip()] for k in ids if k not in names})};\n"
+    s += f"const MAP_LINKS = {js({q[0]: L for q in done if (L := [p for p in q[7] if p[0] in ids])})};\n"
     open(f, "w", encoding="utf-8").write(s)
-    for mid, fit, off, size, mobs, _, _ in sorted(done, key=lambda q: q[1] or 1)[:15]:
+    for mid, fit, off, size, mobs, *_ in sorted(done, key=lambda q: q[1] or 1)[:15]:
         print(f"fit {fit:.2f} {mid} {names[mid][0] if mid in names else every[mid]['name']} at {off} on {size}")
     print(len(done), "maps,", sum(q[5] for q in done) // 1024 // 1024, "MB")
 
