@@ -8,7 +8,7 @@ const MEDALS = [
   {k:"use", n:"Up to date", steps:1, d:n => ["Update the stats of a character you added", "Update the gear of your character", "Look up a monster with the search bar", "Add 3 tiles of your own to At a glance"][n - 1], at:[1, 2, 3, 4],
     val:() => { const d = MED.ev.use || [], i = ["stat", "gear", "mob", "tile"].findIndex(k => !d.includes(k) && !(k === "tile" && ownTiles() > 2)); return i < 0 ? 4 : i; }, c:"#0d9488", i:".xxx.x|x..xxx|x..xxx|x.....|x....x|.xxxx."},
   {k:"gear", n:"Fully equipped", d:n => `Wear ${n} pieces of equipment (overall = 2)`, at:[3, 5, 7, 8], val:() => { const G = S.charImported && S.gear || {}, on = k => G[k] && G[k].name ? 1 : 0; return SLOTS.reduce((n, [k]) => n + on(k), 0) + (on("overall") && !on("top") && !on("bottom") ? 1 : 0); }, c:"#64748b", i:"....xx|...xxx|x.xxx.|.xxx..|.xx...|x..x.."},
-  {k:"climb", n:"Climber", d:n => `Gain ${n} ${n > 1 ? "levels" : "level"} in total on your saved characters`, at:[1, 5, 15, 30], val:() => medalChars().reduce((n, L) => n + Math.max(...L) - Math.min(...L), 0), c:"#16a34a", i:"..xx..|.xxxx.|xxxxxx|..xx..|..xx..|..xx.."},
+  {k:"climb", n:"Climber", d:n => `Gain ${n} ${n > 1 ? "levels" : "level"} in total on your saved characters`, at:[1, 5, 15, 30], val:() => medalChars().reduce((n, L) => n + (L.length ? Math.max(...L) - Math.min(...L) : 0), 0), c:"#16a34a", i:"..xx..|.xxxx.|xxxxxx|..xx..|..xx..|..xx.."},
   {k:"alts", n:"Full roster", d:n => `Save ${n} ${n > 1 ? "different characters" : "character"}`, at:[1, 2, 3], val:() => medalChars().length, c:"#9333ea", i:"..xx..|..xx..|......|.xxxx.|xxxxxx|xxxxxx"},
   {k:"share", n:"Town crier", d:n => `Share your invite link on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#ea580c", i:"....xx|..xxxx|xxxxxx|xxxxxx|..xxxx|.x..xx"},
   {k:"invite", n:"Party leader", d:n => `Get ${n} new ${n > 1 ? "players" : "player"} to log in through your invite link`, at:[1, 3, 5, 10], val:() => MED.inv || 0, c:"#db2777", i:"..xx..|..xx..|xxxxxx|xxxxxx|..xx..|..xx.."},
@@ -45,7 +45,7 @@ const medalDay = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 const medalRank = k => medalOf(k) ? (MED.got[k] || []).length : 0, medalTier = (m, r) => m.at.length > 1 ? r : 3, medalName = (m, r) => MEDAL_RANKS[medalTier(m, r) - 1], medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
 // your saves, without the random example characters · their levels, per character
 function ownSnaps(){ const fake = new Set(HIST.snaps.filter(s => s.why === "Random character").map(skey)); return HIST.snaps.filter(s => s.name && +s.lv && !fake.has(skey(s))); }
-function medalChars(){ const by = {}; ownSnaps().forEach(s => (by[charKey(s.name)] = by[charKey(s.name)] || []).push(+s.lv)); return Object.values(by); }
+function medalChars(){ const by = {}; ownSnaps().forEach(s => { const L = by[charKey(s.name)] = by[charKey(s.name)] || []; if (lvOf(s)) L.push(+lvOf(s)); }); return Object.values(by); }
 // what ClassicRank says about a character: only counts when it's one you saved, at about that level (else a name was typed or read wrong)
 function medalCR(d){
   if (!ownSnaps().some(s => charKey(s.name) === charKey(d.name) && Math.abs(s.lv - d.level) <= 5)) return;

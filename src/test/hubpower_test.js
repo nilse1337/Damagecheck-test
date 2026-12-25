@@ -15,7 +15,7 @@ const {Miniflare, Response} = require("miniflare"), assert = require("assert"), 
     await db.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, '123456789012345678', ?)").bind(crypto.createHash("sha256").update("b".repeat(30)).digest("base64url"), Date.now() + 1e9).run();
     const call = async (p, login, body) => (await mf.dispatchFetch("https://a" + p, {method: body ? "POST" : "GET", headers: {Origin: "https://damagecheck.it", ...(login ? {Authorization: "Bearer " + "b".repeat(30)} : {})}, body: body && JSON.stringify(body)})).json();
     const wait = () => new Promise(r => setTimeout(r, 250)), left = async () => (await db.prepare("SELECT name FROM hubpower ORDER BY name").all()).results.map(r => r.name).join();
-    const scan = async (name, st, o = {}, login = true) => { answer = st; got = []; const r = await call("/scan", login, {world: "windia", name, level: 45, job: "fpwizard", score: 1234, st: {}, ...o}); assert(r.ok); await wait(); return got; };
+    const scan = async (name, st, o = {}, login = true) => { answer = st; got = []; const r = await call("/scan", login, {world: "windia", name, level: 45, job: "fpwizard", score: 1234, st: {str: 4, dex: 4, int: 230, luk: 35, acc: 95, magic: 200}, ...o}); assert(r.ok); await wait(); return got; };
     assert.equal((await call("/online")).hub, on);
     if (!on){ assert.equal((await scan("xEris", 200)).length, 0); assert.equal(await left(), ""); await mf.dispose(); continue; }
     const [b] = await scan("xEris", 200, {scoreV: 2, discordId: "999"}); assert(Math.abs(Date.parse(b.scannedAt) - Date.now()) < 5000 && /Z$/.test(b.scannedAt)); delete b.scannedAt;

@@ -54,7 +54,7 @@ async function crLvLoad(){
 }
 /* the levels of your character: your own saves + ClassicRank. A level never goes down, so a point under an earlier one is a misread and stays out */
 function lvPoints(){
-  const k = curKey(), P = HIST.snaps.filter(s => skey(s) === k && s.lv > 0).map(s => ({t:s.t, lv:s.lv})), c = S.crLv && S.crLv[crKey()];
+  const k = curKey(), P = HIST.snaps.filter(s => skey(s) === k && lvOf(s) > 0).map(s => ({t:s.t, lv:lvOf(s)})), c = S.crLv && S.crLv[crKey()];
   if (c && c.L.length){ c.L.forEach(([t, lv]) => P.push({t, lv})); P.push({t:c.seen, lv:c.L[c.L.length - 1][1]}); }
   let top = 0; return P.sort((a, b) => a.t - b.t || a.lv - b.lv).filter(p => p.lv >= top && (top = p.lv));
 }

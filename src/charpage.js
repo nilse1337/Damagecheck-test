@@ -4,14 +4,15 @@
 const cpKey = () => { const m = location.hash.match(/^#char\/(windia|zenith)\/([A-Za-z0-9]{3,12})$/); return location.hash === "#profile" ? {me:true} : m ? {world:m[1], name:m[2]} : null; };
 const cpLink = c => `#char/${c.world}/${c.name}`, cpId = c => c.world + "/" + c.name.toLowerCase();
 /* ---- sending: S.scanOf = the character whose stat window was scanned here, so typed-in characters are never sent ---- */
-const charBody = (s, c, score) => ({...c, level:s.lv, job:s.job, score, scoreV:GS_V, st:s.st, fame:s.fame, exp:s.exp && s.exp.pct, build:s.build && buildName(s.build), skill:s.skill, skillLv:s.skillLv,
+const charBody = (s, c, score) => ({...c, level:s.scan || null, job:s.job, score, scoreV:GS_V, st:s.st, fame:s.fame, exp:s.exp && s.exp.pct, build:s.build && buildName(s.build), skill:s.skill, skillLv:s.skillLv,
   gear:Object.fromEntries(Object.entries(s.gear || {}).map(([k, g]) => [k, {name:g.name, sub:g.sub, plus:g.plus, slots:g.slots, st:g.st}]))});   // s = a save of the history
 async function charSend(withGear){
   if (!window.__dcPost || window.__newUser || !S.charImported || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "")) return;
   const c = {world:cozyWorld(), name:S.charName}; if (S.scanOf !== cpId(c)) return;
-  const s = snapNow("");
+  const s = {...snapNow(""), scan:S.statWin && S.statWin.scan}, at = S.level; let n = null;   // the level of the scan, also in the gear score. Not known: the Worker keeps the one it has
+  if (s.scan) try { S.level = s.scan; n = gearScore().n; } finally { S.level = at; }
   try {
-    const b = charBody(s, c, gearScore().n), r = await window.__dcPost("/scan", {...b, equip:withGear, gear:withGear ? b.gear : undefined});
+    const b = charBody(s, c, n), r = await window.__dcPost("/scan", {...b, equip:withGear, gear:withGear ? b.gear : undefined});
     if (r.ok && !r.saved && window.__dcIn()) toast(`${esc(c.name)} is already claimed by another Discord account, so its page wasn't changed.`);
     if (cpKey()){ CP.key = null; renderCharPage(); }
   } catch(e){}
@@ -22,7 +23,7 @@ document.addEventListener("click", ev => {
 }, true);
 /* characters from before there were pages come from the Worker without a gear score (fillChars): the formula is here, so My Profile fills it in */
 async function cpScores(mine){
-  const L = mine.filter(c => c.score == null); if (!L.length) return;
+  const L = mine.filter(c => c.score == null && c.level && !c.fault && c.lvBy !== "cr"); if (!L.length) return;
   const n = window.__scanScores(L.map(({st = {}, ...c}) => ({...st, job:c.job, level:c.level, attackMin:st.atkMin, attackMax:st.atkMax, critDamage:st.critDmg, accuracy:st.acc, gear:c.gear}))); L.forEach((c, i) => c.score = n[i]);
   try { await window.__dcPost("/score", {chars:L.map(c => ({world:c.world, name:c.name, t:c.t, score:c.score, scoreV:GS_V}))}); } catch(e){}
 }
@@ -91,14 +92,15 @@ function renderCharPage(){
   else {
     const off = p => c.hide.includes(p), gone = p => off(p) && !c.mine, mark = p => off(p) ? "hidden for others" : "";   // gone: not for you
     const J = JOBS[c.job] || {label:c.job}, gear = {...c.gear}, items = (cleanGear(gear, J.cls, c.level), Object.keys(gear).length), s = {st:c.st, gear, job:c.job}, sk = c.skill && SKILLS.find(x => x.k === c.skill), pc = c.exp;
-    const facts = [["Gear score", c.score != null ? fmt(c.score) : null], ["Build", c.build], ["Main attack", sk ? sk.name + (c.skillLv ? ` · Lv ${c.skillLv}` : "") : null], ["Fame", c.fame], ["Last scan", crDay(c.t, true)]].filter(x => x[1] != null && x[1] !== "");
-    h = (c.mine && CP.mine.length > 1 ? cpHead("My characters", "pick one to see its page") + `<div class="hchars">${CP.mine.map(m => `<a class="panel hchr ${cpId(m) === cpId(c) ? "on" : ""}" href="${cpLink(m)}">${cpPic(m)}<div><h3>${esc(m.name)}</h3><p><b>Lv ${m.level}</b> · ${esc((JOBS[m.job] || {}).label || m.job)}</p></div></a>`).join("")}</div>` : "")
+    const facts = [["Gear score", c.score != null ? fmt(c.score) : null], ["Build", c.build], ["Main attack", sk ? sk.name + (c.skillLv ? ` · Lv ${c.skillLv}` : "") : null], ["Fame", c.fame], ["Last scan", c.lvBy === "cr" ? null : crDay(c.t, true)]].filter(x => x[1] != null && x[1] !== "");
+    h = (c.mine && CP.mine.length > 1 ? cpHead("My characters", "pick one to see its page") + `<div class="hchars">${CP.mine.map(m => `<a class="panel hchr ${cpId(m) === cpId(c) ? "on" : ""}" href="${cpLink(m)}">${cpPic(m)}<div><h3>${esc(m.name)}</h3><p><b>Lv ${m.level || "?"}</b> · ${esc((JOBS[m.job] || {}).label || m.job)}</p></div></a>`).join("")}</div>` : "")
       + cpHead(c.mine ? "My profile" : "Character")
-      + `<section class="panel cphead">${cpPic(c)}<div class="cpwho"><h2>${esc(c.name)}</h2><p><b>Lv ${c.level}</b> · ${esc(J.label)} · <img src="${WORLD_ICON[c.world]}" alt=""> ${c.world === "zenith" ? "Zenith" : "Windia"}</p>
+      + `<section class="panel cphead">${cpPic(c)}<div class="cpwho"><h2>${esc(c.name)}</h2><p><b>Lv ${c.level || "?"}</b>${c.lvBy === "cr" ? ` <small title="Never scanned here, so this is the level on ClassicRank">(ClassicRank)</small>` : ""} · ${esc(J.label)} · <img src="${WORLD_ICON[c.world]}" alt=""> ${c.world === "zenith" ? "Zenith" : "Windia"}</p>
           ${pc != null ? `<div class="expbar"><b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i></span><span>[${pc}%]</span></div>` : ""}
           <span class="${c.claimed ? "hin" : "cpfree"}">${c.mine ? "✓ Yours" : c.claimed ? "✓ Claimed" : "Not claimed yet"}</span></div>
         <dl class="cpfacts">${facts.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl>
         ${c.mine ? `<div class="cpact cpshow"><p><b>What others see</b> Tap a part to hide or show it. You always see everything.</p><div>${CP_PARTS.map(([p, l]) => `<button type="button" class="btn small" data-cphide="${p}" aria-pressed="${!off(p)}">${off(p) ? "🚫" : "👁"} ${l}</button>`).join("")}</div></div>` : ""}
+        ${c.mine && (c.fault || !c.level) ? `<div class="cpact" role="status"><p><b class="bad">▲ This scan doesn't count</b> ${esc(c.fault || "The level wasn't read")}. Others don't see this character until you scan your stat window again.</p><button type="button" class="btn primary" data-newscan="1">Scan again</button></div>` : ""}
         ${c.mine || c.can ? `<div class="cpact"><p>${c.open ? "Everyone with the link can see this page." : "This page isn't public yet."}</p>${c.open ? `<button type="button" class="btn" data-cpcopy="${cpLink(c)}">Copy link</button>` : ""}${c.can ? `<button type="button" class="btn" data-cprelease="${cpId(c)}" title="For a character that isn't yours, for example after a misread name">Release</button>` : ""}</div>` : ""}</section>`
       + (gone("stats") ? "" : cpHead("Stats", mark("stats") || "from the stat window") + `<section class="panel cpsec">${histStats(s)}</section>`)
       + (!c.claimed || gone("gear") ? "" : cpHead("Equipment", mark("gear") || `${items} item${items === 1 ? "" : "s"}`) + `<section class="panel cpsec">${items ? histEquip(s) : `<div class="note">No equipment scanned yet.</div>`}</section>`)
