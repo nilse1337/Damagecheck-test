@@ -54,7 +54,12 @@ if [ "$(git diff --cached --name-only)" = index.html ] && cmp -s <(git show HEAD
   git reset -q --hard; say "damagecheck.it equals the branch live, nothing to put live"; exit
 fi
 git diff --cached --stat | tail -15
-[ "$1" = check ] && { say "damagecheck.it differs from the branch live, see above (git -C $M diff --cached)"; exit 1; }
+if [ "$1" = check ]; then   # newer drops (an Action on Mob-Filer) change only the pages for search engines
+  r=0; git reset -q index.html; stamp < index.html | cmp -s - <(git show HEAD:index.html | stamp) && git diff --cached --quiet -- . ':!monster' ':!item' ':!map' ':!sitemap.xml' || r=1
+  git reset -q --hard; git clean -fdq monster item map
+  [ $r = 0 ] && say "damagecheck.it equals the branch live, only the pages for search engines get newer drops" || say "damagecheck.it differs from the branch live, see above"
+  exit $r
+fi
 commit -m "Go live: test PR $*"
 
 A=$T/../artifact; rm -rf "$A"; mkdir -p "$A"
