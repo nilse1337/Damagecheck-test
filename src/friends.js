@@ -36,9 +36,10 @@ function frSorted(R, by, q){
   return R.filter(r => !q || r.name.toLowerCase().includes(q) || frJobTxt(r.job).includes(q)).sort(by === "az" ? az : by === "za" ? (a, b) => az(b, a) : by === "lva" ? (a, b) => a.lv - b.lv || az(a, b) : by === "job" ? (a, b) => at(a) - at(b) || b.lv - a.lv || az(a, b) : by === "mix" ? (a, b) => frMix(a.name) - frMix(b.name) : (a, b) => b.lv - a.lv || az(a, b));
 }
 const frJobLbl = j => ((JOBS[j] || {}).label || "").replace(/ \((1st job|3rd)\)$/, "");
+const frFrom = r => r.lv ? "From your buddy list: " + crDay(r.seen, true) : "Added by you. Level and job come with the first scan";
 const frLine = (r, big) => { const gain = r.P.length ? r.lv - r.P[0].lv : 0, nm = r.page ? `<a href="${cpLink(r.page)}">${esc(r.name)}</a>` : esc(r.name);
-  if (!big) return `<div data-frshow="${esc(r.name)}" title="${esc([frJobLbl(r.job), r.score != null && "Gear score " + fmt(r.score), r.page ? "Last scan on Damagecheck: " + crDay(r.page.t, true) : "From your buddy list: " + crDay(r.seen, true)].filter(Boolean).join(" · "))}"><span class="gl">${nm} <small>${esc(frJobLbl(r.job))}</small></span><b>${gain ? `<i class="up">+${gain}</i> ` : ""}Lv ${r.lv || "?"}</b></div>`;
-  return `<div class="g2" data-frshow="${esc(r.name)}" title="${r.page ? "Last scan on Damagecheck: " + crDay(r.page.t, true) : "From your buddy list: " + crDay(r.seen, true)}"><span class="gl">${nm}</span><b>Lv ${r.lv || "?"}</b><small>${esc(frJobLbl(r.job))}${r.score != null ? ` · Gear ${fmt(r.score)}` : ""}</small><small>${gain ? `<i class="up">+${gain}</i> since ${crDay(r.P[0].t)}` : !r.page ? "No page yet" : ""}</small></div>`; };
+  if (!big) return `<div data-frshow="${esc(r.name)}" title="${esc([frJobLbl(r.job), r.score != null && "Gear score " + fmt(r.score), r.page ? "Last scan on Damagecheck: " + crDay(r.page.t, true) : frFrom(r)].filter(Boolean).join(" · "))}"><span class="gl">${nm} <small>${esc(frJobLbl(r.job))}</small></span><b>${gain ? `<i class="up">+${gain}</i> ` : ""}Lv ${r.lv || "?"}</b></div>`;
+  return `<div class="g2" data-frshow="${esc(r.name)}" title="${r.page ? "Last scan on Damagecheck: " + crDay(r.page.t, true) : frFrom(r)}"><span class="gl">${nm}</span><b>Lv ${r.lv || "?"}</b><small>${esc(frJobLbl(r.job))}${r.score != null ? ` · Gear ${fmt(r.score)}` : ""}</small><small>${gain ? `<i class="up">+${gain}</i> since ${crDay(r.P[0].t)}` : !r.page ? "No page yet" : ""}</small></div>`; };
 
 /* ---------- the tile ---------- */
 function friendTile(t, at, plain){ setTimeout(frDraw);
@@ -54,10 +55,16 @@ function frDraw(){
     if (I.value !== FR.find) I.value = FR.find; if (Q.value !== FR.q) Q.value = FR.q; s.value = S.frSort || "lvd";
     frPutHtml(q(".frn"), `<b>${n}</b> friend${n === 1 ? "" : "s"}`);
     const L = frSorted(R, S.frSort, FR.find), have = new Set(R.map(r => frKey(r.name)));
-    frPutHtml(q(".frows"), FR.add ? !FR.q ? `<p>Type a name. You can pick from every character on Damagecheck.</p>` : !FR.res ? `<p>Searching…</p>` : FR.res === "fail" ? `<p>The search didn't answer. Try again later.</p>` : !FR.res.length ? `<p>No character with that name on Damagecheck yet.</p>`
-        : FR.res.map(c => { const on = have.has(frKey(c.name)); return `<button type="button" data-frpick="${esc(c.name)}" ${on ? "disabled" : ""}><span class="gl">${esc(c.name)} <small>${esc(frJobLbl(c.job))}</small></span><b>${on ? "✓ Added" : `Lv ${+c.level} ＋`}</b></button>`; }).join("")
+    frPutHtml(q(".frows"), FR.add ? !FR.q ? `<p>Type a name. You can pick from every character on Damagecheck.</p>` : !FR.res ? `<p>Searching…</p>` : FR.res === "fail" ? `<p>The search didn't answer. Try again later.</p>`
+        : FR.res.map(c => { const on = have.has(frKey(c.name)); return `<button type="button" data-frpick="${esc(c.name)}" ${on ? "disabled" : ""}><span class="gl">${esc(c.name)} <small>${esc(frJobLbl(c.job))}</small></span><b>${on ? "✓ Added" : `Lv ${+c.level} ＋`}</b></button>`; }).join("") + frAnyway(have)
       : !n ? `<p>Scan the buddy list of your game, or add someone who has a character on Damagecheck.</p>` : L.map(r => frLine(r)).join("") || `<p>No friend with that name or job.</p>`); });
   if (win) frWin(R);
+}
+/* the name as typed has no scan here: say so, and add it anyway. Level and job come with the first scan (frLoad) or a scan of the buddy list */
+function frAnyway(have){
+  if (FR.res.some(c => frKey(c.name) === frKey(FR.q))) return ""; const none = !FR.res.length, ok = frName(FR.q), on = have.has(frKey(FR.q));
+  return (ok ? `<button type="button" data-frpick="${esc(FR.q)}" ${on ? "disabled" : ""}><span class="gl">${esc(FR.q)} <small>not scanned yet</small></span><b>${on ? "✓ Added" : "Add anyway ＋"}</b></button>` : "")
+    + (none ? `<p>${ok ? "Never scanned on Damagecheck, but it may exist in the game. Level and job fill in after a scan." : "No character like that on Damagecheck yet."}</p>` : "");
 }
 const friendNow = () => { const n = frList().length; return n ? `${n} friend${n === 1 ? "" : "s"}` : ""; };
 let frT = 0;
@@ -74,7 +81,7 @@ function frWin(R){
     <p class="note">Open Maple Social in the game, on the tab Buddy. ${share ? "Share your screen and scroll down, or use" : "Use"} at most ${FR_PICS} screenshots${FR.pics ? ` (${FR.pics} used)` : ""}.</p>`);
   frPutHtml($("frMsg"), (n && FR.total ? `<div class="xbar"><i style="width:${Math.min(100, n / FR.total * 100)}%"></i><span>${n} of ${FR.total} friends read</span></div>` : "") + (FR.busy ? "Reading the names…" : esc(FR.msg)));
   frPutHtml($("frAll"), R.length ? `<h4>Your friends (${R.length})</h4><p class="note">Click a friend to see the level over time.</p><div class="xrows">${frSorted(R, S.frSort).map(r => { const on = FR.open === r.name;
-    return `<div class="frone${on ? " open" : ""}">${frLine(r, true)}<button type="button" class="frx" data-frdel="${esc(r.name)}" title="Remove ${esc(r.name)}" aria-label="Remove ${esc(r.name)}">✕</button>${on ? lvChart(r.P) || `<p class="note">Level ${r.lv || "?"} for now. The graph starts at the next level.</p>` : ""}</div>`; }).join("")}</div>` : "");
+    return `<div class="frone${on ? " open" : ""}">${frLine(r, true)}<button type="button" class="frx" data-frdel="${esc(r.name)}" title="Remove ${esc(r.name)}" aria-label="Remove ${esc(r.name)}">✕</button>${on ? lvChart(r.P) || `<p class="note">${r.lv ? `Level ${r.lv} for now. The graph starts at the next level.` : "Not scanned yet. Level and job come with the first scan on Damagecheck, or when you scan your buddy list."}</p>` : ""}</div>`; }).join("")}</div>` : "");
 }
 /* the job as the game writes it → our key. The list is narrow and a letter can be misread, so the closest one counts */
 const FR_JOBS = {swordman:"warrior", swordsman:"warrior", archer:"bowman", rogue:"thief", wizardfp:"fpwizard", wizardil:"ilwizard", fpwizard:"fpwizard", ilwizard:"ilwizard", fpmage:"fpmage", ilmage:"ilmage"};
@@ -126,7 +133,7 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && FR.add &
 document.addEventListener("click", ev => { const q = s => ev.target.closest(s); let b;
   if (q("[data-fropen]")) frOpen(); else if (q("[data-frshare]")) frShare();
   else if (b = q("[data-fradd]")){ FR.add = !FR.add; FR.q = ""; FR.res = null; frDraw(); if (FR.add) b.closest(".frbox").querySelector("[data-frq]").focus({preventScroll:true}); }
-  else if (b = q("[data-frpick]")){ const c = Array.isArray(FR.res) && FR.res.find(x => x.name === b.dataset.frpick); if (c){ if (frList().length >= FR_MAX) toast(`Your list is full (${FR_MAX})`); else { frPut([{name:c.name, job:c.job, lv:c.level}]); toast(`✓ ${esc(c.name)} is on your friends tile`); } } }
+  else if (b = q("[data-frpick]")){ const c = Array.isArray(FR.res) && (FR.res.find(x => x.name === b.dataset.frpick) || {name:b.dataset.frpick}); if (c){ if (frList().length >= FR_MAX) toast(`Your list is full (${FR_MAX})`); else { frPut([{name:c.name, job:c.job, lv:c.level}]); toast(`✓ ${esc(c.name)} is on your friends tile`); } } }
   else if (b = q("[data-frdel]")){ frSave(frList().filter(f => frKey(f.n) !== frKey(b.dataset.frdel))); }
   else if (q(".frbox a, #friendModal a")) $("friendModal").classList.remove("open");
   else if (b = q("[data-frshow]")){ if (b.closest("#friendModal")){ FR.open = FR.open === b.dataset.frshow ? null : b.dataset.frshow; frDraw(); } else frOpen(b.dataset.frshow); } });

@@ -373,19 +373,25 @@ async function medals(req, env, user, out){
    Read them ONLY through charRows(): it leaves out what may not be public. The claimer's Discord id (column user) never goes to a page.
    POST /scan {world, name, level, job, score, st, gear, …}   after a stat window scan. Logged in = it is yours from then on, and only your scans change it
    GET /chars?world=&names=a,b,c   {chars: [{world, name, level, job, score, t, claimed}]}, only the ones that are there · &levels=1: each with levels: [[ms it was first scanned at that level, level], …]
-   GET /chars?world=&q=ab          {chars: at most 20 whose name has "ab" in it, names that start with it first}
+   GET /chars?world=&q=ab          {chars: at most 20 whose name has "ab" in it, names that start with it first, then names that look like it (typing mistakes)}
    GET /chars?world=&name=a        {char: the same + st, fame, …, levels, gear (only when claimed), mine, can (release it), open (everyone may see it)} or null · ?mine=1: all of yours
    POST /unclaim {world, name}     let go of a character: the claimer or an admin */
 const CHARS_PUBLIC = true;   // Niels, 25 Dec: every scan may be public, old ones too. False = visitors only get characters claimed by an owner (ADMIN_IDS) and their own; admins get everything
 const WORLDS = ["windia", "zenith"], CHAR_MAX = 200, CHAR_OWN = 30, SCANS_HOUR = 40;
 const owners = env => String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), charName = n => /^[A-Za-z0-9]{3,12}$/.test(n);
-async function charFind(env, user, where, ...binds){
+const charFind = (env, user, where, ...binds) => charCols(env, user, "*", where, ...binds);
+async function charCols(env, user, cols, where, ...binds){
   const all = CHARS_PUBLIC || !!user && await isAdmin(env, user.id), see = JSON.stringify([...owners(env), ...(user ? [user.id] : [])]);
-  return (await env.DB.prepare(`SELECT * FROM chars WHERE (?1 OR user IN (SELECT value FROM json_each(?2))) AND ${where}`).bind(all ? 1 : 0, see, ...binds).all()).results;
+  return (await env.DB.prepare(`SELECT ${cols} FROM chars WHERE (?1 OR user IN (SELECT value FROM json_each(?2))) AND ${where}`).bind(all ? 1 : 0, see, ...binds).all()).results;
 }
 const charRow = r => ({world: r.world, name: r.shown, level: r.level, job: r.job, score: r.score, t: r.t, claimed: !!r.user});
 async function charRows(env, user, world, names){   // names null = every character of that world
   return (await charFind(env, user, "world = ?3 AND (?4 IS NULL OR name IN (SELECT value FROM json_each(?4)))", world, names && JSON.stringify(names.map(n => String(n).toLowerCase())))).map(charRow); }
+// typing mistakes between what is typed so far and the start of a name: a letter wrong, missing, extra or swapped with the next. l, 1 and I look alike, and so do O and 0
+function typoDist(t, name){
+  const f = s => s.replace(/[l1]/g, "i").replace(/0/g, "o"), a = f(t), b = f(name); let p2, p = Array.from({length: b.length + 1}, (_, j) => j);
+  for (let i = 1; i <= a.length; i++){ const c = [i]; for (let j = 1; j <= b.length; j++){ c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1); } p2 = p; p = c; }
+  return Math.min(...p); }
 async function charLevels(env, world, list){   // puts levels on the rows of charRows or full
   const by = {}; list.forEach(c => { c.levels = by[c.name.toLowerCase()] = []; });
   (await env.DB.prepare("SELECT name, level, t FROM charlevels WHERE world = ?1 AND name IN (SELECT value FROM json_each(?2)) ORDER BY t, level").bind(world, JSON.stringify(Object.keys(by))).all()).results.forEach(r => by[r.name].push([r.t, r.level]));
@@ -397,7 +403,11 @@ async function chars(url, env, user, out){
   if (q("mine")) return user ? out({ok: true, chars: (await charFind(env, user, "user = ?3 ORDER BY t DESC", user.id)).map(full)}) : out({ok: false, error: "not logged in"}, 401);
   if (!WORLDS.includes(world)) return out({ok: false, error: "bad world"}, 400);
   if (q("names") !== null){ const L = await charRows(env, user, world, q("names").split(",").filter(charName).slice(0, CHAR_MAX)); return out({ok: true, chars: q("levels") ? await charLevels(env, world, L) : L}); }
-  if (q("q") !== null) return /^[A-Za-z0-9]{1,12}$/.test(q("q")) ? out({ok: true, chars: (await charFind(env, user, "world = ?3 AND INSTR(name, ?4) ORDER BY INSTR(name, ?4) > 1, name LIMIT 20", world, q("q").toLowerCase())).map(charRow)}) : out({ok: false, error: "bad name"}, 400);
+  if (q("q") !== null){ if (!/^[A-Za-z0-9]{1,12}$/.test(q("q"))) return out({ok: false, error: "bad name"}, 400); const t = q("q").toLowerCase();
+    const L = await charFind(env, user, "world = ?3 AND INSTR(name, ?4) ORDER BY INSTR(name, ?4) > 1, name LIMIT 20", world, t), max = t.length < 4 ? 0 : t.length < 6 ? 1 : t.length < 9 ? 2 : 3;
+    if (max && L.length < 20){ const has = new Set(L.map(r => r.name)), near = (await charCols(env, user, "name", "world = ?3", world)).filter(r => !has.has(r.name)).map(r => [r.name, typoDist(t, r.name)]).filter(x => x[1] <= max).sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 20 - L.length).map(x => x[0]);
+      if (near.length) L.push(...(await charFind(env, user, "world = ?3 AND name IN (SELECT value FROM json_each(?4))", world, JSON.stringify(near))).sort((a, b) => near.indexOf(a.name) - near.indexOf(b.name))); }
+    return out({ok: true, chars: L.map(charRow)}); }
   if (!charName(q("name"))) return out({ok: false, error: "bad name"}, 400);
   const r = (await charFind(env, user, "world = ?3 AND name = ?4", world, q("name").toLowerCase()))[0]; return out({ok: true, char: r ? (await charLevels(env, world, [full(r)]))[0] : null});
 }
