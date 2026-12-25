@@ -142,7 +142,7 @@ function mobSprStart(){
       MOBSPR.d = d; MOBSPR.url = img.src;
       MOBSPR.io = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? MOBSPR.vis.add(x.target) : MOBSPR.vis.delete(x.target)));
       MOBSPR.ro = new ResizeObserver(es => es.forEach(x => { if (x.target._spr) x.target._spr.fit = 0; }));
-      document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el && !el.closest(".dmpic")) mobSprDie(el); mobSprSkip(ev, 1); });
+      document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el && !el.closest(".dmpic")) mobSprHover(el, ev.pointerType); mobSprSkip(ev, 1); });
       document.addEventListener("pointerout", ev => mobSprSkip(ev, 0));
       document.addEventListener("click", ev => mobSprSkip(ev, 2), true);
       document.addEventListener("click", ev => { const z = ev.target.closest && ev.target.closest("[data-zoompic]"); if (z) setTimeout(() => mobSprZoom(z), 0); }, true);
@@ -160,6 +160,8 @@ function mobSprZoom(z){
   sp.title = "Point at it to see it die"; sp.style.width = m.i[2] * k + "px"; sp.style.height = m.i[3] * k + "px";
   img.replaceWith(sp);
 }
+/* on a tile the monster stands right next to Skip: the mouse has to rest on it for a moment, passing over it does nothing */
+function mobSprHover(el, by){ if (by === "touch" || !el.closest("#summary")) mobSprDie(el); else setTimeout(() => { if (el.matches(":hover")) mobSprDie(el); }, 180); }
 function mobSprDie(el){ const s = el._spr; if (s && s.m.d && s.mode === "i") { s.mode = "d"; s.t0 = performance.now(); } }
 /* Skip on an At a glance tile: pointing at it shows the first death frame (moving away = back to normal);
    clicking it plays the whole death while the monster falls out of the tile */
@@ -168,6 +170,7 @@ function mobSprSkip(ev, on){
   if (!b || (on !== 2 && b.contains(ev.relatedTarget))) return;   // moving between parts of the button
   const el = b.closest(".tile") && b.closest(".tile").querySelector(".tbpic .mobpic.spr"), s = el && el._spr;
   if (!s || !s.m.d || s.skip) return;
+  s.sp.classList.remove("gone");   // its death was just over: without this it stayed away
   if (on === 2){ s.skip = 1; s.hold = 0; s.mode = "d"; s.t0 = performance.now(); return; }
   s.hold = on; s.mode = on ? "d" : "i"; s.t0 = performance.now();
 }
