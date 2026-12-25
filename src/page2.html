@@ -642,7 +642,7 @@ html.touring #toast,html[data-win~="impModal"] .wcard{display:none!important}
 .tclose{position:absolute;top:8px;right:10px;background:none;border:0;color:var(--text);font-size:18px;cursor:pointer;opacity:.8}.tclose:hover{opacity:1}
 .tnav{display:flex;align-items:center;gap:8px}.tdots{flex:1;display:flex;justify-content:center;gap:5px}.tdots i{width:7px;height:7px;border-radius:50%;background:var(--line2)}.tdots i.on{background:var(--accent)}
 .tourtog{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
-.kodds{display:block;font:600 12px var(--mono);color:var(--muted);margin-top:3px;cursor:help}
+.kodds{display:block;white-space:nowrap;font:600 12px var(--mono);color:var(--muted);margin-top:3px;cursor:help}
 @media (max-width:900px){.tcard{left:10px;right:10px;bottom:10px;width:auto;border-radius:16px;padding:14px}}
 .imptotal{margin-top:6px;padding:8px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 7%,var(--panel2));font-size:13px}.imptotal span{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}.imptotal b{color:var(--good)}
 #pageGear .gpanel{padding:14px 16px}#pageGear .gpanel .buildcard{margin:0;border:0;padding:0;background:none}
@@ -4856,8 +4856,8 @@ function dmgTab(e){
   const ko = Number.isFinite(d.ko) ? d.ko : "—";
   return `
     <div class="hero" style="--hc:${d.ko<=3?'#10b981':d.ko<=6?'#eab308':'#ef4444'}"><div><span class="lbl">Hits to kill · ${esc(sk.name)} Lv ${at.lv}</span><div class="big ${d.ko<=3?'ok':d.ko<=6?'near':'bad'}">${ko}</div></div>
-      <div style="margin-left:auto;text-align:right"><span class="lbl">Best – worst</span><b class="mono" style="font-size:16px">${d.best} – ${Number.isFinite(d.worst)?d.worst:'∞'}</b>${(() => { const od = killOdds(d); if (!od) return ''; const pc = v => v >= 0.995 ? '100%' : v < 0.005 && v > 0 ? '<1%' : Math.round(v*100) + '%';
-        return `<small class="kodds" data-tip="Chance to kill it in exactly that many ${at.hits > 1 ? 'casts' : 'hits'} — random damage in your range, crits${RR.type === 'phys' ? ' and misses' : ''} included">(${pc(od(d.best))}) – (${Number.isFinite(d.worst) ? pc(od(d.worst)) : '—'})</small>`; })()}</div></div>
+      <div style="margin-left:auto;text-align:right">${(() => { const od = killOdds(d), w = hitsFor(d, 0.99), v = od ? od(d.best) : 0, u = at.hits > 1 ? 'casts' : 'hits', b = v >= 0.995 ? '100%' : v < 0.005 && v > 0 ? '<1%' : Math.round(v * 100) + '%';   // with misses there is no real worst: the end is where 99 of 100 monsters are dead
+        return `<span class="lbl">Best – worst</span><b class="mono" style="font-size:16px">${d.best} – ${w || (od && d.hitP > 0 ? '99+' : '∞')}</b>${od ? `<small class="kodds" data-tip="${`<b>Best:</b> every hit lands as its highest crit. The chance of that is ${b.replace('<', '&lt;')}.<br><b>Worst:</b> ${w ? `99 out of 100 times it is dead within ${w} ${u}` : `it often takes more than 99 ${u}`}, with low rolls and misses included.`}">(${b.replace('<', '&lt;')}) – (99% sure)</small>` : ''}`; })()}</div></div>
     ${(() => { if (!Number.isFinite(d.ko) || !d.perCast) return ''; const n = Math.min(d.ko, 20), w = 100 / Math.max(1, e.hp / d.perCast);
       return `<div class="hpbar" title="Each block is one ${at.hits > 1 ? 'cast' : 'hit'} of average damage">${Array.from({length:n}, (_, i) => `<i style="width:${Math.min(w, 100)}%;--i:${n > 1 ? i / (n - 1) : 0}"></i>`).join('')}${d.ko > 20 ? '<em>…</em>' : ''}</div><div class="hpcap"><span>${fmt(e.hp)} HP</span><span>${d.ko > 20 ? 'first 20 of ' + d.ko : d.ko} ${at.hits > 1 ? 'casts' : 'hits'} · ~${fmt(Math.round(d.perCast))} each</span></div>`; })()}
     ${(() => { try { return dmgCurve(e); } catch(x){ return ''; } })()}
