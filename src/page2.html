@@ -2388,6 +2388,7 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 .expbar .ebx i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#e4f04b 0 60%,#eeff4e 60% 92%,#a8b03c 92%);border-right:2px solid #fff;border-radius:3px 0 0 3px;transition:width .6s ease}
 .expbar .ebx::after{content:"";position:absolute;inset:3px 0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(30,34,20,.45) calc(10% - 2px) 10%);clip-path:inset(0 2px 0 0)}
 .expbar small{color:var(--muted);font-weight:600;font-size:11px}
+.gscore{display:flex;align-items:center;gap:5px;width:max-content;margin:5px 0 1px;font:800 11px/1 system-ui;cursor:help}.gscore[hidden]{display:none}.gscore b{color:var(--tamber,#fde047);letter-spacing:.04em}.gscore span{font-size:13px;font-variant-numeric:tabular-nums}
 @media (max-width:700px){.expbar{flex-wrap:wrap}.expbar .ebx{order:1;flex:0 0 100%}}
 #impLive.implive:has(.remopt){flex-wrap:wrap}.remopt{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}.remopt .sctxt{flex:1;min-width:0}
 .remwait{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line2);font-weight:700}
@@ -6071,7 +6072,8 @@ function renderCharHead(){
     const pc = Number.isFinite(S.expPct) && expFits() ? Math.max(0, Math.min(99.99, S.expPct)) : null;
     eb.hidden = pc === null;
     if (pc !== null){ const t = `EXP ${pc % 1 ? pc.toFixed(2) : pc}%${Number.isFinite(S.exp) ? ` · ${S.exp.toLocaleString("en-US")}` : ""}`;
-      if (eb.dataset.v !== t){ eb.dataset.v = t; eb.innerHTML = `<b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i></span><span>[${pc % 1 ? pc.toFixed(2) : pc}%]</span>${Number.isFinite(S.exp) ? `<small>${S.exp.toLocaleString("en-US")}</small>` : ""}`; eb.title = "Experience to the next level"; } } }
+      if (eb.dataset.v !== t){ eb.dataset.v = t; eb.innerHTML = `<b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i></span><span>[${pc % 1 ? pc.toFixed(2) : pc}%]</span>${Number.isFinite(S.exp) ? `<small>${S.exp.toLocaleString("en-US")}</small>` : ""}`; eb.title = "Experience to the next level"; } }
+    gearScoreHead(eb); }
   guildHead();
   const a = $("cbAva"); if (!a) return;
   { const rw = $("resetWho"); if (rw) rw.textContent = S.charName || "this character"; }
