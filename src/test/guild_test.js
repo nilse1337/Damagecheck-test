@@ -14,6 +14,7 @@ assert.deepEqual(tint(px([[0, 0, 0], 90], [[120, 120, 120], 9], [[200, 200, 200]
 assert.deepEqual(tint(px([[200, 0, 10], 5], [[200, 10, 0], 5], [[0, 0, 200], 8])), [200, 0, 10]);   // two reds count together
 const rim = new Function(src.match(/function guildRim[\s\S]*?\n}/)[0] + "; return guildRim")(), R = []; for (let r = 0; r < 256; r += 17) for (let g = 0; g < 256; g += 17) for (let b = 0; b < 256; b += 17) R.push(rim([r, g, b]));   // all colours emblems are made of
 assert.equal(new Set(R).size, R.length); assert.equal(rim([255, 187, 0]), rim([255, 187, 0])); assert(!/NaN/.test(R.join()));
-const rows = new Function(src.match(/function rivalRows[\s\S]*?\n}/)[0] + "; return rivalRows")(), RG = [..."ABCDEFG"].map((name, i) => ({name, avg:700 - i * 100})), pl = (n, m) => rows(RG, n, m).rows.map(g => g.name + (g.you ? "*" : "")).join("");   // rival guilds
-assert.deepEqual([pl("d"), pl("A"), pl("G"), pl("F"), pl(null), pl("New")], ["BCD*EF", "A*BCDE", "CDEFG*", "CDEF*G", "ABCDE", "ABCDE"]); assert.equal(rows(RG, "D").own.place, 4); assert.equal(rows(RG, "new").own, null); assert.equal(rows(RG.slice(0, 1), "a").own.place, 1); assert.deepEqual(rows([], "D"), {own:null, rows:[]});
+const rows = new Function(src.match(/function rivalRows[\s\S]*?\n}/)[0] + "; return rivalRows")(), RG = [..."ABCDEFG"].map(name => ({name})), pl = (L, M, n) => rows(L, M, n).rows.map(g => (g.place || "-") + g.name + (g.you ? "*" : "")).join(" ");   // rival guilds: top 5
+assert.equal(pl(RG, [], "b"), "1A 2B* 3C 4D 5E"); assert.equal(pl(RG, [], "G"), "1A 2B 3C 4D 5E 7G*"); assert.equal(rows(RG, [], "G").own.place, 7);
+assert.equal(pl(RG.slice(0, 2), RG.slice(2), "G"), "1A 2B -C -D -E -G*"); assert.equal(rows(RG.slice(0, 2), RG.slice(2), "G").own, null); assert.equal(pl(RG.slice(0, 1), [], null), "1A"); assert.deepEqual(rows([], [], "D"), {own:null, rows:[]});
 console.log("ok");

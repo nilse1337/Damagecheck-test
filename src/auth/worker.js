@@ -284,15 +284,16 @@ async function guild(req, env, user, out){
 }
 
 /* ---------- /rivals {world}: 86Hub's guilds of a world by average gear score, best first ----------
-   {ok, guilds: [{name, url, mark, avg, n: members with a score, of: all members}]}. 86Hub has the guilds and their members but no gear score (its OpenAPI file, 25 Dec), so the scores
+   {ok, guilds: [{name, url, mark, avg, n: members with a score, of: all members}], more: the guilds without a score, most members first}. 86Hub has the guilds and their members but no gear score (its OpenAPI file, 25 Dec), so the scores
    are the ones of our character pages. One member with a score is enough for a place (Niels, 25 Dec: no minimum, no maximum) */
 async function rivals(req, env, out){
   const b = await readSmall(req), world = String(b && b.world || "").toLowerCase(); if (!["windia", "zenith"].includes(world)) return out({ok: false, error: "bad world"}, 400);
   if (!env.HUB86_KEY) return out({ok: false, error: "not set up"}, 503);
   const left = {n: HUB_CALLS}, list = "/guilds?size=200", mem = g => `/guilds/${g.id}/members?size=200`, low = x => String(x).toLowerCase(), all = (await hubGet(env, [list], left))[list]; if (!all) return out({ok: false, error: "86Hub didn't answer"}, 502);
   const H = (all.items || []).filter(g => low(g.world) === world), M = await hubGet(env, H.map(mem), left), S = new Map((await charRows(env, null, world, null)).filter(c => c.score > 0).map(c => [low(c.name), c.score]));
-  const A = H.map(g => ({g, L: ((M[mem(g)] || {}).items || []).map(m => S.get(low(m.name))).filter(Boolean)})).filter(x => x.L.length), P = await hubGet(env, A.map(x => `/guilds/${x.g.id}`), left);
-  return out({ok: true, guilds: A.map(({g, L}) => ({name: g.name, url: g.url, mark: hubMark(P[`/guilds/${g.id}`]), n: L.length, of: g.memberCount, avg: Math.round(L.reduce((x, y) => x + y, 0) / L.length)})).sort((x, y) => y.avg - x.avg)});
+  const A = H.map(g => ({g, L: ((M[mem(g)] || {}).items || []).map(m => S.get(low(m.name))).filter(Boolean)})), P = await hubGet(env, H.map(g => `/guilds/${g.id}`), left);
+  const R = A.map(({g, L}) => ({name: g.name, url: g.url, mark: hubMark(P[`/guilds/${g.id}`]), n: L.length, of: g.memberCount, avg: L.length ? Math.round(L.reduce((x, y) => x + y, 0) / L.length) : null}));
+  return out({ok: true, guilds: R.filter(g => g.n).sort((x, y) => y.avg - x.avg), more: R.filter(g => !g.n).sort((x, y) => y.of - x.of)});
 }
 
 /* ---------- suggestions from the site's form: judged on the admin page (Requests tab), and once accepted the sender gets one thank-you on the site.
