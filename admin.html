@@ -58,6 +58,7 @@ main{padding:16px 24px 30px}
 }
 .btn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 14px;cursor:pointer;font:inherit;font-size:14px;white-space:nowrap;transition:border-color .15s,background .15s,transform .05s}
 .btn:hover{border-color:#3b4a6e;background:#1d2945}.btn:active{transform:translateY(1px)}
+.fill{margin:8px 0 14px;max-width:760px}.fill p{margin:0 0 6px;overflow-wrap:anywhere}.fill progress{width:100%;height:12px;accent-color:var(--acc)}
 .btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}.btn.acc:hover{background:#4752c4}
 .btn.red{color:#fca5a5;border-color:#5b2330}.btn.red.sure{background:var(--red);border-color:var(--red);color:#fff}
 .btn.big{padding:10px 18px;font-weight:600}
@@ -553,22 +554,48 @@ async function showRanking(){
   RANK = j.chars.map(r => { let v = {}; try { v = JSON.parse(r.vals) || {}; } catch (e) {}
     const o = {...r, v, job: v.job || null, score: SCORES[r.id] ?? null}; RCOLS.slice(3, 14).forEach(([k]) => o[k] = v[k] == null || v[k] === "" || !isFinite(v[k]) ? null : +v[k]); return o; });
   main.innerHTML = `<div class="row prio">${PRIO.map((x, i) => `<label><span class="muted small">Priority ${i + 1}</span><select data-p="${i}">${i ? '<option value="">–</option>' : ""}${RCOLS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select><button class="btn" data-pd="${i}"></button></label>`).join("")}</div>
-    <p class="count"><b>${RANK.length} characters</b> · values of the last scan · equal on priority 1: priority 2 decides, then 3 · click a row for everything about it <span id="rstate"></span></p><p class="muted small" id="rfill"></p><div class="tb rank" id="rank"></div>`;
+    <p class="count"><b>${RANK.length} characters</b> · values of the last scan · equal on priority 1: priority 2 decides, then 3 · click a row for everything about it <span id="rstate"></span></p><div id="rfill"></div><div class="tb rank" id="rank"></div>`;
   main.querySelectorAll("[data-p]").forEach(s => s.onchange = () => setPrio(+s.dataset.p, s.value ? rNew(s.value) : {k: "", d: -1}));
   main.querySelectorAll("[data-pd]").forEach(b => b.onclick = () => setPrio(+b.dataset.pd, {...PRIO[b.dataset.pd], d: -PRIO[b.dataset.pd].d}));
   drawRank();
-  PAGES.then(j => { if (j && $("#rfill")) $("#rfill").textContent = `${j.pages} character pages, ${j.typed} of them only typed in and never scanned (others see just name, level and job). Without a page: ${j.unknown} names ClassicRank doesn't know with this level and job, so probably misread.`; });
+  drawFill(); PAGES.then(drawFill);
   const todo = RANK.filter(r => !(r.id in SCORES)); if (!todo.length) return;
   $("#rstate").textContent = "· working out gear scores…";
   try { (await siteScores(todo.map(r => r.v))).forEach((n, i) => SCORES[todo[i].id] = todo[i].score = n); if (view === "ranking" && $("#rank")){ $("#rstate").textContent = ""; drawRank(); } }
   catch (e) { if ($("#rstate")) $("#rstate").textContent = "· gear scores couldn't be worked out"; }
 }
 /* pages made from older scans have no gear score yet: worked out here, by itself, once per visit */
-let PAGES = Promise.resolve();
+let PAGES = Promise.resolve(), PAGEN = null;   // PAGEN = the last counts
 async function pageScores(){
-  let j = await api("/admin/noscore"); if (j.chars.length){ const n = await siteScores(j.chars.map(({st = {}, ...c}) => ({...st, job: c.job, level: c.level, attackMin: st.atkMin, attackMax: st.atkMax, critDamage: st.critDmg, accuracy: st.acc, gear: c.gear})));
+  const j = await api("/admin/noscore"); if (j.chars.length){ const n = await siteScores(j.chars.map(({st = {}, ...c}) => ({...st, job: c.job, level: c.level, attackMin: st.atkMin, attackMax: st.atkMax, critDamage: st.critDmg, accuracy: st.acc, gear: c.gear})));
     for (let i = 0; i < n.length; i += 100) await api("/score", "POST", {chars: j.chars.slice(i, i + 100).map((c, k) => ({world: c.world, name: c.name, t: c.t, score: n[i + k]}))}); }
-  return j;
+  PAGEN = j; return j;
+}
+/* "Take over older characters": what the Worker does along with visits, now, group after group. FILL stays when you look at another tab meanwhile */
+let FILL = null;
+function drawFill(){
+  const e = $("#rfill"), f = FILL, on = f && !f.end, n = PAGEN; if (!e) return;
+  const names = known => f.none.filter(x => x[1] === known).map(x => esc(x[0])).join(", ");
+  e.innerHTML = `<div class="row"><button class="btn acc" id="rgo" ${on ? "disabled" : ""}>${on ? "Taking over…" : "Take over older characters"}</button>
+      <span class="muted small">${n ? `${n.pages} character pages, ${n.typed} of them only typed in and never scanned (others see just name, level and job).` : ""} New ones also come in by themselves.</span></div>
+    ${f ? `<div class="fill" role="status"><p><b>${esc(f.text)}</b></p>${f.total ? `<progress max="${f.total}" value="${f.done}" aria-label="Characters done"></progress>` : on ? `<progress aria-label="Busy"></progress>` : ""}
+      ${f.end && f.none.length ? `<p class="muted small">Without a page: ${f.none.length}.${names(false) ? `<br><b>Not on ClassicRank</b> (name probably misread): ${names(false)}` : ""}${names(true) ? `<br><b>Another level or job on ClassicRank</b>: ${names(true)}` : ""}</p>` : ""}</div>` : ""}`;
+  $("#rgo").onclick = runFill;
+}
+async function runFill(){
+  if (FILL && !FILL.end) return;
+  const f = FILL = {text: "Looking for characters without a page…", total: 0, done: 0, made: 0, none: []}, say = t => { f.text = t; drawFill(); }; drawFill();
+  try {
+    for (let first = true, wait = 0; ; ){
+      const r = await api("/admin/action", "POST", {action: "fill", first}), start = first; first = false;
+      if (r.off) throw new Error("saving scans is switched off (Actions), or the ClassicRank key is missing");
+      if (r.busy){ if (++wait > 12) throw new Error("ClassicRank stays busy, try again in a few minutes"); f.total = Math.max(f.total, f.done + r.left); say(`${f.done} of ${f.total} characters. Waiting for ClassicRank…`); await new Promise(x => setTimeout(x, 10000)); continue; }
+      wait = 0; const n = r.made + r.none.length; f.made += r.made; f.none.push(...r.none); f.done += n; f.total = f.done + r.left;
+      if (f.total) say(`${f.done} of ${f.total} characters`); if (!r.left || !n && !start) break;
+    }
+    say("Working out the missing gear scores…"); const miss = (await pageScores()).chars.length; PAGEN = await api("/admin/noscore");
+    f.end = 1; say(f.total ? `✓ Done: ${f.made} new pages, ${f.none.length} without a page${miss ? `, ${miss - PAGEN.chars.length} gear scores worked out` : ""}.` : `✓ Nothing left to take over${miss ? `. ${miss - PAGEN.chars.length} gear scores worked out` : ""}.`);
+  } catch (x) { f.end = 1; say(`Stopped after ${f.done} characters: ${x.message}`); }
 }
 // the gear score formula is in the site itself: open it unseen as a Debug view (its own empty storage, no visitor count) and ask it
 let SITE = Promise.resolve();   // one at a time

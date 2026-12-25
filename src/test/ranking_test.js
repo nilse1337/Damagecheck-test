@@ -95,6 +95,10 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
     // pages without a gear score get one by themselves
     for (let i = 0; i < 40 && !(await db.prepare("SELECT score FROM chars WHERE name = 'beta'").first()).score; i++) await p.waitForTimeout(500);
     assert((await db.prepare("SELECT score FROM chars WHERE name = 'beta'").first()).score > 1000); assert(/2 character pages/.test(await p.locator("#rfill").innerText()));
+    // the button: what is left is taken over with a moving "x of y", names it couldn't place are listed, gear scores go along
+    await db.prepare("DELETE FROM chars WHERE name = 'beta'").run(); await p.evaluate(() => { window.__t = []; new MutationObserver(() => { const x = document.querySelector(".fill b"); if (x && __t.at(-1) !== x.textContent) __t.push(x.textContent); }).observe(document.querySelector("#rfill"), {childList: true, subtree: true}); });
+    await p.click("#rgo"); assert(await p.locator("#rgo").isDisabled()); await p.waitForFunction(() => /Done|Stopped/.test(document.querySelector(".fill").textContent), null, {timeout: 25000}); const steps = await p.evaluate(() => __t), ft = await p.locator(".fill").innerText();
+    assert(steps.includes("0 of 2 characters"), steps.join("|")); assert(/Done: 1 new pages, 1 without a page, 1 gear scores/.test(ft), ft); assert(/Another level or job on ClassicRank: gamma/.test(ft), ft); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (OUT) await p.screenshot({path: `${OUT}/${n}-fill.png`});
     await db.prepare("UPDATE chars SET score = NULL WHERE name = 'beta'").run();
     await c.close();
   }
