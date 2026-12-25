@@ -374,7 +374,7 @@ async function medals(req, env, user, out){
    POST /scan {world, name, level, job, score, st, gear, …}   after a stat window scan. Logged in = it is yours from then on, and only your scans change it
    GET /chars?world=&names=a,b,c   {chars: [{world, name, level, job, score, t, claimed}]}, only the ones that are there · &levels=1: each with levels: [[ms it was first scanned at that level, level], …]
    GET /chars?world=&q=ab          {chars: at most 20 whose name has "ab" in it, names that start with it first, then names that look like it (typing mistakes)}
-   GET /chars?world=&name=a        {char: the same + st, fame, …, levels, gear (only when claimed), mine, can (release it), open (everyone may see it)} or null · ?mine=1: all of yours
+   GET /chars?world=&name=a        {char: the same + st, fame, …, levels, gear (only when claimed, and scanned by the claimer), mine, can (release it), open (everyone may see it)} or null · ?mine=1: all of yours
    POST /unclaim {world, name}     let go of a character: the claimer or an admin */
 const CHARS_PUBLIC = true;   // Niels, 25 Dec: every scan may be public, old ones too. False = visitors only get characters claimed by an owner (ADMIN_IDS) and their own; admins get everything
 const WORLDS = ["windia", "zenith"], CHAR_MAX = 200, CHAR_OWN = 30, SCANS_HOUR = 40;
@@ -399,7 +399,8 @@ async function charLevels(env, world, list){   // puts levels on the rows of cha
 }
 async function chars(url, env, user, out){
   const q = k => url.searchParams.get(k), world = q("world"), adm = !!user && await isAdmin(env, user.id);
-  const full = r => ({...JSON.parse(r.data), ...charRow(r), mine: !!user && r.user === user.id, can: !!r.user && (adm || !!user && r.user === user.id), open: CHARS_PUBLIC || owners(env).includes(r.user)});
+  const full = r => { const {gearAt, gearLoose, ...d} = JSON.parse(r.data); if (!r.user || gearLoose) delete d.gear;   // equipment is only for a claimed character's page, and only what its claimer scanned; the admin page has the rest
+    return {...d, ...charRow(r), mine: !!user && r.user === user.id, can: !!r.user && (adm || !!user && r.user === user.id), open: CHARS_PUBLIC || owners(env).includes(r.user)}; };
   if (q("mine")) return user ? out({ok: true, chars: (await charFind(env, user, "user = ?3 ORDER BY t DESC", user.id)).map(full)}) : out({ok: false, error: "not logged in"}, 401);
   if (!WORLDS.includes(world)) return out({ok: false, error: "bad world"}, 400);
   if (q("names") !== null){ const L = await charRows(env, user, world, q("names").split(",").filter(charName).slice(0, CHAR_MAX)); return out({ok: true, chars: q("levels") ? await charLevels(env, world, L) : L}); }
@@ -422,16 +423,18 @@ async function saveScan(req, env, user, out){
   if (c.n >= SCANS_HOUR || c.own >= CHAR_OWN) return out({ok: false, error: "too many"}, 429);
   const gear = Object.fromEntries(Object.entries(b.gear && typeof b.gear === "object" ? b.gear : {}).filter(([k, g]) => /^[a-z]{3,8}$/.test(k) && g && typeof g === "object").slice(0, 12)
     .map(([k, g]) => [k, {name: plain(g.name, 60), sub: n(g.sub, 99), plus: n(g.plus, 20), slots: n(g.slots, 20), st: nums(g.st, 9999)}]));
-  const data = JSON.stringify({st: nums(b.st, 1e6), gear: me ? gear : undefined, fame: Number.isFinite(b.fame) ? b.fame : undefined, exp: n(b.exp, 100), build: plain(b.build, 40) || undefined, skill: /^[a-z0-9-]{2,30}$/.test(b.skill) ? b.skill : undefined, skillLv: n(b.skillLv, 30)});
+  const hasGear = Object.keys(gear).length > 0 && (!!me || b.equip === true);   // equip: sent after the equipment step (a page from before 25 Dec could still hold the character before this one). A scan without equipment (only the stat window) leaves the equipment that is there
+  const data = JSON.stringify({st: nums(b.st, 1e6), ...(hasGear ? {gear, gearAt: now, gearLoose: me ? undefined : 1} : {}), fame: Number.isFinite(b.fame) ? b.fame : undefined, exp: n(b.exp, 100), build: plain(b.build, 40) || undefined, skill: /^[a-z0-9-]{2,30}$/.test(b.skill) ? b.skill : undefined, skillLv: n(b.skillLv, 30)});
   const [, r] = await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
     env.DB.prepare(`INSERT INTO chars (world, name, shown, level, job, score, t, user, claimed, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT(world, name) DO UPDATE SET
-      shown = ?3, level = ?4, job = ?5, score = ?6, t = ?7, user = COALESCE(chars.user, ?8), claimed = COALESCE(chars.claimed, ?9), data = ?10 WHERE chars.user IS NULL OR chars.user = ?8`)
-      .bind(b.world, key, b.name, Math.round(b.level), b.job, n(b.score) === undefined ? null : Math.round(b.score), now, me, me ? now : null, data)]);
+      shown = ?3, level = ?4, job = ?5, score = ?6, t = ?7, user = COALESCE(chars.user, ?8), claimed = COALESCE(chars.claimed, ?9), data = CASE WHEN ?11 OR json_extract(chars.data, '$.gear') IS NULL THEN ?10
+        ELSE json_patch(?10, json_object('gear', json_extract(chars.data, '$.gear'), 'gearAt', json_extract(chars.data, '$.gearAt'), 'gearLoose', json_extract(chars.data, '$.gearLoose'))) END WHERE chars.user IS NULL OR chars.user = ?8`)
+      .bind(b.world, key, b.name, Math.round(b.level), b.job, n(b.score) === undefined ? null : Math.round(b.score), now, me, me ? now : null, data, hasGear ? 1 : 0)]);
   if (r.meta.changes) await env.DB.prepare("INSERT OR IGNORE INTO charlevels (world, name, level, t) VALUES (?, ?, ?, ?)").bind(b.world, key, Math.round(b.level), now).run();
   return out({ok: true, saved: r.meta.changes > 0, claimed: r.meta.changes > 0 && !!me});   // saved false: someone else claimed it
 }
 async function unclaim(req, env, user, out){
-  const b = await readSmall(req) || {}, r = await env.DB.prepare("UPDATE chars SET user = NULL, claimed = NULL, data = json_remove(data, '$.gear') WHERE world = ?1 AND name = ?2 AND user IS NOT NULL AND (?3 OR user = ?4)")
+  const b = await readSmall(req) || {}, r = await env.DB.prepare("UPDATE chars SET user = NULL, claimed = NULL, data = json_remove(data, '$.gear', '$.gearAt', '$.gearLoose') WHERE world = ?1 AND name = ?2 AND user IS NOT NULL AND (?3 OR user = ?4)")
     .bind(String(b.world), String(b.name).toLowerCase(), await isAdmin(env, user.id) ? 1 : 0, user.id).run();
   return r.meta.changes ? out({ok: true}) : out({ok: false, error: "not yours"}, 403);
 }
@@ -519,7 +522,10 @@ async function admin(req, url, env, me, out){
     if (!char) return out({ok: true, chars: (await db.prepare("SELECT id, char, vals, MAX(t) AS t, COUNT(*) AS scans, LOWER(char) IN (SELECT name FROM chars) AS page" + real + " GROUP BY LOWER(char)").all()).results});
     const scans = (await db.prepare(REP.replace(/ FROM reports$/, "") + real + " AND LOWER(char) = LOWER(?) ORDER BY t DESC LIMIT 100").bind(char).all()).results, by = scans.find(r => r.user);
     const a = await db.prepare("SELECT id, name, json_extract(data, '$.S.gear') AS gear FROM users WHERE LOWER(json_extract(data, '$.S.charName')) = LOWER(?1) ORDER BY id = ?2 DESC, updated DESC LIMIT 1").bind(char, by ? by.user : "").first();
-    return out({ok: true, scans, account: a && {id: a.id, name: a.name, gear: JSON.parse(a.gear || "{}")}});
+    // the equipment of the last scan with equipment, and the picture of its tooltips (sent through the relay, kind "equip")
+    const g = await db.prepare("SELECT json_extract(data, '$.gear') AS gear, COALESCE(json_extract(data, '$.gearAt'), t) AS t FROM chars WHERE name = LOWER(?) AND json_extract(data, '$.gear') NOT IN ('{}') ORDER BY 2 DESC LIMIT 1").bind(char).first();
+    const equip = await db.prepare(REP + " WHERE kind = 'equip' AND LOWER(char) = LOWER(?) ORDER BY t DESC LIMIT 1").bind(char).first();
+    return out({ok: true, scans, gear: g && {t: g.t, items: JSON.parse(g.gear)}, equip, account: a && {id: a.id, name: a.name, gear: JSON.parse(a.gear || "{}")}});
   }
   if (p === "reportpic" && req.method === "GET"){
     const r = await db.prepare("SELECT pic FROM reports WHERE id = ?").bind(String(url.searchParams.get("id") || "")).first();
