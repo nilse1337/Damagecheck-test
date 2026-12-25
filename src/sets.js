@@ -495,10 +495,11 @@ function renderWorldSel(){
       return `<button class="wswap on" data-cozyw="${nx}" style="--wc:${c}" aria-label="World: ${nm}. Tap to switch to ${nn}">${WORLD_ICON[cur] ? `<img src="${WORLD_ICON[cur]}" alt="">` : '<i></i>'}${nm}<span class="wsw">⇄</span></button>`; })();
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cozyw]"); if (!b) return; S.cozyWorld = b.dataset.cozyw; renderAll(); });
-/* the name links to MeowDB (like the monster panel), no separate button */
+/* the name links to the item's page (like the monster panel), no separate button */
 function meowName(name, label){
   const id = MSCW_I && name && MSCW_I[name.toLowerCase()];
-  return id ? `<a class="unlink" href="https://meowdb.com/msclassic/item-db/${id}" target="_blank" rel="noopener" title="Open ${esc(name)} on MeowDB">${label}<span class="mext">↗</span></a>` : label;
+  if (!id) return label; const [url, site] = itemUrl(name, id);
+  return `<a class="unlink" href="${url}" target="_blank" rel="noopener" title="Open ${esc(name)} on ${site}">${label}<span class="mext">↗</span></a>`;
 }
 /* one money chip per row: the total cost, the breakdown in its tooltip */
 function costChip(x, extra){

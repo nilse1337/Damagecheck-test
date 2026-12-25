@@ -1,4 +1,4 @@
-name: Update map EXP rates
+name: Update map EXP rates and drop rates
 
 on:
   schedule:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/workflows/exprates.yml", "scripts/fetch_exprates.py"]
+    paths: [".github/workflows/exprates.yml", "scripts/fetch_exprates.py", "scripts/fetch_mctdrops.py"]
 
 permissions:
   contents: write
@@ -37,15 +37,19 @@ jobs:
         env:
           MCT_KEY: ${{ secrets.MCT_KEY }}
         run: python3 scripts/fetch_exprates.py
+      - name: Fetch drops
+        env:
+          MCT_KEY: ${{ secrets.MCT_KEY }}
+        run: python3 scripts/fetch_mctdrops.py
       - name: Commit if changed
         run: |
-          if [ -n "$(git status --porcelain exprates.json)" ]; then
+          if [ -n "$(git status --porcelain exprates.json mctdrops.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898+github-actions[bot]@users.noreply.github.com"
-            git add exprates.json
-            git commit -m "Update map EXP rates"
+            git add exprates.json mctdrops.json
+            git commit -m "Update map EXP rates and drop rates"
             git pull --rebase -q || true
             git push
           else
-            echo "No EXP rate changes."
+            echo "No changes."
           fi
