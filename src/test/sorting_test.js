@@ -1,0 +1,37 @@
+// Most useful upgrades: Sorting on Fixed keeps the rows in place when a scroll % changes, Auto sorts again; the Chaos choice only uses Chaos scrolls.
+// Needs the readable build that build.py leaves behind (/tmp/index.full.html): node src/test/sorting_test.js [screenshot folder]
+const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('assert');
+const R=path.join(__dirname,'../..'),OUT=process.argv[2];
+const html=fs.readFileSync('/tmp/index.full.html','utf8').replace("\nfunction gearScore(","\nwindow.__ev = c => eval(c);$&");
+const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'image/webp',png:'image/png',woff2:'font/woff2',css:'text/css'};
+(async()=>{const b=await chromium.launch(),c=await b.newContext({viewport:{width:1500,height:950}});
+ await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname!=='damagecheck.it')return r.abort();
+  if(u.pathname==='/')return r.fulfill({body:html,contentType:'text/html'});
+  const p=[R+u.pathname].find(x=>fs.existsSync(x));return p?r.fulfill({body:fs.readFileSync(p),contentType:mime[p.split('.').pop()]||'application/octet-stream'}):r.fulfill({status:404,body:''});});
+ const p=await c.newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load/.test(m.text()))errs.push(m.text())});
+ await p.goto('https://damagecheck.it/#gear');await p.waitForTimeout(2500);const ev=s=>p.evaluate(s=>window.__ev(s),s);
+ const g=(sub,st,slots)=>({name:'',sub,st,slots});
+ await ev(`(()=>{setJob('ilwizard');Object.assign(S.char,{str:6,dex:9,int:235,luk:46,atkMin:43,atkMax:58,magic:293,critRate:9,critDmg:124});S.level=48;S.baseAcc=126;S.charImported=Date.now();S.charTemplate=0;S.charName='Tester';S.tour='done';S.importDone=true;S.gearShow='useful';
+  S.gear=${JSON.stringify({weapon:g(17,{matk:58},4),hat:g(0,{int:1},3),overall:g(2,{int:3},5),gloves:g(4,{},4),cape:g(6,{},3),earrings:g(8,{int:1},3)})};S.statRef={t:Date.now(),base:{str:4,dex:4,int:230,luk:40},gear:gearSums()};save();})()`);
+ await p.reload();await p.waitForTimeout(3000);await ev(`(()=>{document.querySelectorAll('.modal.open,.welcome').forEach(m=>m.classList.remove('open'));renderAll()})()`);
+ const rows=()=>p.$$eval('#scrollList .urow',L=>L.map(r=>[r.querySelector('[data-rgrade]')?.dataset.rgrade.split(':')[0]||'stars',parseFloat(r.querySelector('.upct').textContent.replace('−','-')),r.querySelector('.ufacts').textContent]));
+ const click=s=>p.evaluate(s=>document.querySelector(s).click(),s),order=L=>L.map(x=>x[0]);
+ const pick=async(slot,v)=>{await click(`#scrollList [data-rgrade="${slot}:${v}"]`);await p.waitForTimeout(400);return rows()};
+ const start=await rows();console.log(start);const last=[...start].reverse().find(x=>x[0]!=='stars')[0],top=start[0][0];assert.ok(start.length>=4);
+ let L=await pick(last,-10);assert.match(L.find(x=>x[0]===last)[2],/Chaos 10%/);assert.match(await p.textContent('#scrollList'),/can destroy the item/);
+ L=await pick(last,10);assert.doesNotMatch(L.find(x=>x[0]===last)[2],/Chaos/);await pick(last,60);
+ const sorted=L=>L.every((x,i)=>!i||L[i-1][1]>=x[1]-0.05);
+ // Auto: sorted by gain after a change
+ L=await pick(top,100);assert.ok(sorted(L));const autoOrder=order(L);await pick(top,60);
+ // Fixed: same place, also after more changes and a reload
+ await click('[data-usort="1"]');const o=order(await rows());assert.deepEqual(o,order(start));
+ assert.notDeepEqual(autoOrder,o,'the change has to move a row on Auto, otherwise this tests nothing');
+ assert.deepEqual(order(await pick(top,100)),o);assert.deepEqual(order(await pick(last,-10)),o);
+ for(const s of new Set(o)){assert.deepEqual(order(await pick(s,10)),o)}
+ for(const s of new Set(o)){assert.deepEqual(order(await pick(s,100)),o)}
+ await p.reload();await p.waitForTimeout(3000);assert.deepEqual(order(await rows()),o);
+ if(OUT){await ev(`document.querySelectorAll('.modal.open,.welcome').forEach(m=>m.classList.remove('open'))`);await pick(last,-10);for(const w of [1500,1366,1250,1050,1001,901,820,761,701,700,390]){await p.setViewportSize({width:w,height:950});await p.waitForTimeout(500);await p.locator('#scrColP').screenshot({path:`${OUT}/sort_${w}.png`});}}
+ // Auto again: sorted again
+ await click('[data-usort="0"]');await p.waitForTimeout(400);assert.ok(sorted(await rows()));
+ assert.equal(await ev(`SCROLLS.filter(s=>s.destroy).length`),32);
+ console.log('errs',errs);assert.equal(errs.length,0);await b.close();console.log('OK');})().catch(e=>{console.error(e);process.exit(1)});
