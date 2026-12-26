@@ -2403,7 +2403,7 @@ function qslotsHtml(){
   const q = qState();
   const box = (k, ico, name, hint) => { const st = q[k] || {}, cls = st.st === "ok" ? "ok" : st.st === "bad" ? "bad" : st.st === "busy" ? "busy" : "";
     return `<div class="qslot ${cls} ${q.sel === k ? "sel" : ""}" data-qslot="${k}" tabindex="0"><span class="qico">${st.st === "ok" ? "✓" : st.st === "busy" ? "⏳" : ico}</span><b>${name}</b>
-      <small>${st.txt || hint}</small><label class="qpick" title="Choose a file instead">or pick a file<input type="file" accept="image/*" ${k === "gear" ? "multiple" : ""} hidden data-qfile="${k}"></label></div>`; };
+      <small>${st.txt || hint}</small><label class="qpick" title="Choose a file instead">or pick a file<input type="file" accept="image/*" ${k === "gear" ? "multiple" : ""} hidden data-qfile="${k}"></label>${shotBtn(k)}</div>`; };
   return `<div class="qopt"><div class="qhead"><button class="btn small qback" data-qback="1" title="Back to the choices">◂ Back</button><span class="scico">🖼</span><span class="sctxt"><b>Paste Screenshots</b><small>Click a box, then paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Tip: take the screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> — it goes straight to your clipboard. A box turns green once it's read.</small></span></div>
     <div class="qgrid">${box("stat", "📊", "1 · CHARACTER STAT", "With DETAIL ▸ open")}${qCinfoBox(box)}${box("gear", "🛡", "3 · Item tooltips", q.gear.n ? `${q.gear.n} item${q.gear.n > 1 ? "s" : ""} added — paste more` : "Optional — paste them one by one")}</div></div>`;
 }
@@ -2496,7 +2496,7 @@ function renderImp(){
     else if (opts){ im.className = "implive scopts";
       im.innerHTML = `<div class="scopt main"><span class="scbig">🖥</span><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small><button class="btn go" data-livestat="1">Share screen</button></div>`
         + (phoneScanOn() ? `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value — and please be patient if you decide to use this.</small><button class="btn" data-remotescan="1">Try it</button></div>` : "")
-        + `<div class="scopt paste" data-qopen="1"><span class="scbig">🖼</span><b>Paste Screenshots</b><small>Paste your stat window, character info and item tooltips with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</small><button class="btn" data-qopen="1">Open</button></div>` + IMPBACK;
+        + `<div class="scopt paste" data-qopen="1">${shotBtn("imp")}<span class="scbig">🖼</span><b>Paste Screenshots</b><small>Paste your stat window, character info and item tooltips with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</small><button class="btn" data-qopen="1">Open</button></div>` + IMPBACK;
     }
     else if (phone && IMPW.man) set("impLive", manCard());
     else im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`;
@@ -2526,6 +2526,7 @@ function renderImp(){
             <small>Click here, then paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Take the screenshot with <kbd>Windows</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> — one by one, as many as you like.</small>
             ${n ? `<span class="gpcount">${n} item${n === 1 ? "" : "s"} in your gear so far</span>` : ""}</div>`}
           <div class="gpright" data-gpick="1" title="Pick screenshots"><input type="file" accept="image/*" multiple hidden data-mphoto="gear"><span class="qico">📁</span><b>Select files</b><small>Click to pick one or more tooltip screenshots</small></div>
+          ${shotBtn("gear")}
         </div>
         <div class="otheropts"><h5>Other scan options</h5>
           <div class="oorow"><span class="ooico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Want to try this anyway? Just hover your items.</small></span><button class="btn small go" data-liveupdgear="1">Share screen</button></div>

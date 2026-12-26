@@ -12,6 +12,7 @@ const SHOT = {
     pic:sel => `<div class="shg">${SHOT_WIN("CHARACTER INFO", `<div class="shci"><u>🧍</u><div>${SHOT_ROWS("p", [["LEVEL", "17"], ["JOB", "Rogue"], ["FAME", "0"], ["GUILD", "-"]])}</div></div><div class="shf">Mushy</div>`)}${sel}</div>`},
   buddy:{tab:"Friends", open:"In MapleStory, open <b>Maple Social</b> on the tab <b>Buddy</b>.", drag:"the whole window", paste:`More friends than fit? Scroll down in the game and take the next one, ${FR_PICS} at most.`,
     pic:sel => `<div class="shg">${SHOT_WIN("MAPLE SOCIAL", `<div class="shtab">Buddy</div><div class="shbl">${[["Mushy", "Rogue", 17], ["Slimey", "Cleric", 42], ["Snailo", "Hunter", 38], ["Stumpy", "Page", 51], ["Piggles", "Fighter", 46]].map(r => `<p><span>${r.join("</span><span>")}</span></p>`).join("")}</div>`)}${sel}</div>`}};
+const shotBtn = k => `<button type="button" class="shotq" data-shot="${k}" title="How to take a screenshot" aria-label="How to take a screenshot">?</button>`;
 const shotKeys = (...k) => `<div class="shk">${k.map(x => `<kbd>${x}</kbd>`).join("<em>+</em>")}</div>`;
 /* what can be pasted where you are now: the other kinds would end up in the wrong place */
 function shotKinds(k){
@@ -34,10 +35,10 @@ function shotDraw(k, L){
       <li><b>It can't be read:</b> make sure nothing covers the window and no edge is cut off.</li></ul></div>`;
 }
 document.addEventListener("click", ev => {
-  const b = ev.target.closest("[data-shot],[data-shottab]"); if (!b) return; ev.preventDefault();
+  const b = ev.target.closest("[data-shot],[data-shottab]"); if (!b) return; ev.preventDefault(); ev.stopPropagation();   // the box under the ? doesn't get the click
   const k = b.dataset.shottab || shotNow(b.dataset.shot), M = $("shotModal"); shotDraw(k, shotKinds(k));
   if (b.dataset.shottab){ $("shotBody").querySelector(`[data-shottab="${k}"]`).focus(); return; }
   closeStarPop(); M.classList.add("open"); M.scrollTop = 0; setTimeout(() => M.querySelector("[data-close]").focus(), 30);
-});
+}, true);
 // a screenshot pasted while the explanation is open goes to the window (or page) under it
 document.addEventListener("paste", ev => { if ([...((ev.clipboardData || {}).items || [])].some(i => /^image\//.test(i.type))) $("shotModal").classList.remove("open"); }, true);

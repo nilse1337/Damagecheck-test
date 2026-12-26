@@ -19,6 +19,10 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  assert(await isOpen('impModal')); await help('#impTitle + .shotq',''); await shot('stat');
  await p.keyboard.press('Escape'); assert(!await isOpen('shotModal')); assert(await isOpen('impModal'),'Esc closes only the explanation');
  await p.click('#impModal .mhead [data-close]');
+ // a new character: on the box Paste Screenshots and on each box behind it; the box itself doesn't get the click
+ await p.click('#btnNewScan'); await p.waitForTimeout(500); await shot('import1'); await help('.scopt.paste > .shotq','stat*,cinfo,gear'); await p.keyboard.press('Escape'); assert.equal(await p.locator('.qopt').count(),0,'the box did not open');
+ await p.click('.scopt.paste .btn'); await shot('import2'); await help('[data-qslot=gear] > .shotq','stat,cinfo,gear*'); await p.keyboard.press('Escape'); await help('[data-qslot=stat] > .shotq','stat*,cinfo,gear'); await p.keyboard.press('Escape'); assert.equal(await p.locator('.qslot.sel').count(),0);
+ await p.click('#impModal .mhead [data-close]');
  await p.evaluate(()=>location.hash='#gear'); await p.waitForTimeout(500);
  // the ? sits in the top right corner of "Paste an item tooltip", at every width
  for(const w of [500,701,761,900,1001,1250,1366,1440]){ await p.setViewportSize({width:w,height:900}); const d=await p.evaluate(()=>{ const a=document.querySelector('#gpPaste > .shotq').getBoundingClientRect(), l=document.querySelector('#gpPaste .gpleft').getBoundingClientRect(); return [a.width,l.right-a.right,a.top-l.top]; }); assert(d[0]>20&&d[1]>2&&d[1]<12&&d[2]>2&&d[2]<12,w+': '+d); }
