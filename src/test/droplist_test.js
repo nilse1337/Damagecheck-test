@@ -27,6 +27,10 @@ console.log("ok", real.size);
 { // the map you train on now: their number becomes our id; an unknown map or no character shows nothing
   const of = new Function(ms.match(/const MAP_NAMES = .*/)[0] + src.match(/const mapNowOf = .*/)[0] + "; return mapNowOf")();
   assert.deepEqual(of(10005010, "windia/a"), {id:"010005010", k:"windia/a"}); for (const x of [[1, "windia/a"], [null, "windia/a"], [10005010, null]]) assert.equal(of(...x), null);
+  // on top: where you train now, then the maps trained on, then the opened ones, each once, three at most
+  const top = new Function(src.match(/const mapsTop = .*/)[0] + "; return mapsTop")(), O = [["a", 9], ["b", 8], ["c", 7]];
+  assert.deepEqual(top("", [], O).map(r => r[0] + r[2]), ["aOpened", "bOpened", "cOpened"]); assert.deepEqual(top("b", [], O).map(r => r[0] + r[2]), ["bnow", "aOpened", "cOpened"]);
+  assert.deepEqual(top("x", [["x", 5], ["y", 4]], O).map(r => r[0] + r[2]), ["xnow", "yTrained", "aOpened"]); assert.deepEqual(top("", [], []), []);
   // the last maps: newest first, each once, the fourth pushes the oldest out
   const seen = new Function(src.match(/const mapsSeen = .*/)[0] + "; return mapsSeen")(); let L = []; for (const [id, t] of [["a", 1], ["b", 2], ["a", 3], ["c", 4], ["d", 5]]) L = seen(L, id, t); assert.deepEqual(L, [["d", 5], ["c", 4], ["a", 3]]);
 }
