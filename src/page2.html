@@ -2420,7 +2420,7 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 #saveToast{display:none!important}
 .crfound{flex:1 1 100%;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--good,#22c55e);background:rgba(34,197,94,.08)}.crfound img{width:64px;height:64px;image-rendering:pixelated}.crfound div{flex:1;min-width:0}.crfound b{display:block}.crfound small{color:var(--muted)}
 .eqcell img{background:#fff}
-.expbar{display:flex;align-items:center;gap:4px;margin:5px 0 1px;font:800 11px/1 system-ui}.expbar[hidden]{display:none}
+.expbar{display:flex;align-items:center;gap:4px;margin:5px 0 1px;font:800 11px/1 system-ui}.expbar[hidden]{display:none}#cbExp{cursor:pointer}
 /* a tick at every 10%, a white line where your EXP ends, the % next to it (phones: above it) */
 .expbar b{color:#fde047;letter-spacing:.04em;text-shadow:0 1px 0 #000}.expbar .ebx{position:relative;width:166px;height:10px;border-radius:3px;background:#1b1c2a;box-shadow:0 0 0 1px rgba(8,8,22,.6)}
 .expbar .ebx i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#e4f04b 0 60%,#eeff4e 60% 92%,#a8b03c 92%);border-right:2px solid #fff;border-radius:3px 0 0 3px;transition:width .6s ease}
@@ -6416,11 +6416,11 @@ function renderCharHead(){
   const j = jobOf(), sub = $("cbSub");
   if (sub) sub.textContent = `Lv ${S.level} · ${j.label}${S.charTemplate && !S.charImported ? " · example character" : ""}`;
   // the EXP bar: yellow blocks of 10%, the % next to it
-  if (sub){ let eb = $("cbExp"); if (!eb){ eb = document.createElement("div"); eb.id = "cbExp"; eb.className = "expbar"; sub.insertAdjacentElement("afterend", eb); }
+  if (sub){ let eb = $("cbExp"); if (!eb){ eb = document.createElement("div"); eb.id = "cbExp"; eb.className = "expbar"; eb.tabIndex = 0; eb.setAttribute("role", "button"); eb.onclick = expAsk; eb.onkeydown = e => { if (e.key === "Enter") expAsk(); }; sub.insertAdjacentElement("afterend", eb); }
     const pc = Number.isFinite(S.expPct) && expFits() ? Math.max(0, Math.min(99.99, S.expPct)) : null;
     eb.hidden = pc === null;
     if (pc !== null){ const t = `EXP ${pc % 1 ? pc.toFixed(2) : pc}%${Number.isFinite(S.exp) ? ` · ${S.exp.toLocaleString("en-US")}` : ""}`;
-      if (eb.dataset.v !== t){ eb.dataset.v = t; eb.innerHTML = `<b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i></span><span>[${pc % 1 ? pc.toFixed(2) : pc}%]</span>${Number.isFinite(S.exp) ? `<small>${S.exp.toLocaleString("en-US")}</small>` : ""}`; eb.title = "Experience to the next level"; } }
+      if (eb.dataset.v !== t){ eb.dataset.v = t; eb.innerHTML = `<b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i></span><span>[${pc % 1 ? pc.toFixed(2) : pc}%]</span>${Number.isFinite(S.exp) ? `<small>${S.exp.toLocaleString("en-US")}</small>` : ""}`; eb.title = "Experience to the next level. Click to refresh"; } }
     gearScoreHead(eb); }
   guildHead();
   const a = $("cbAva"); if (!a) return;
