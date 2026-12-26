@@ -99,13 +99,21 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
   for (const who of [null, "a", "c"]){ f = await seen("first", who); for (const k of ["st", "gear", "exp", "build", "skill", "skillLv", "fame"]) assert(!(k in f), k); assert(!f.score); assert.deepEqual(f.levels || [], []); }
   f = (await O.call("/chars?world=windia&names=first&levels=1", "a")).chars[0]; assert.equal(f.score, null); assert.deepEqual(f.levels, []); assert.equal((await O.call("/chars?world=windia&q=first")).chars[0].score, null);
   f = await seen("first", "b"); assert.equal(f.score, 1234); assert(f.st && f.gear && f.levels.length === 1); await O.call("/scan", "b", ch("First")); assert.equal((await seen("first")).score ?? null, null);   // a new scan keeps your choice
-  await O.call("/hide", "b", {world: "windia", name: "First", hide: []}); assert.equal((await seen("first")).score, 1234); await O.mf.dispose();
+  await O.call("/hide", "b", {world: "windia", name: "First", hide: []}); assert.equal((await seen("first")).score, 1234);
+  // the stats over time: only scans that count, of the claimer or from before the claim, and nothing for others when stats or levels are hidden
+  const hist = async who => (await O.call("/chars?world=windia&name=first&stats=1", who)).stats, now = Date.now(), old = (await hist()).length; assert.equal(old, 1);
+  await rep("h1", "22222", "First", T0 - 99, 30); await rep("h2", null, "First", now + 5e3); await rep("h3", "33333", "First", T0 - 50); await rep("h4", "22222", "First", T0 - 40, 99); await rep("h5", null, "First", T0 - 30); await rep("h6", "22222", "First", T0 - 20); await O.db.prepare("UPDATE reports SET vals = json_set(vals, '$.job', 'cleric') WHERE id = 'h6'").run();
+  assert.deepEqual((await hist()).map(x => x[0]), [T0 - 99, T0 - 30, T0 - 9]); assert.equal((await hist())[0][1].luk, 180); assert(!/22222|33333/.test(JSON.stringify(await hist())));
+  for (const h of ["stats", "levels"]){ await O.call("/hide", "b", {world: "windia", name: "First", hide: [h]}); for (const who of [null, "a", "c"]) assert.deepEqual(await hist(who), []); assert.equal((await hist("b")).length, 3); }
+  await O.call("/hide", "b", {world: "windia", name: "First", hide: []}); await O.call("/scan", null, ch("First", {world: "zenith"})); assert.deepEqual(await hist("b"), []);   // that name in both worlds: a report doesn't say which
+  await O.mf.dispose();
   // for the browser part: an account with two old characters
   await db.prepare("INSERT INTO users (id, name, updated, created) VALUES ('44444', 'x', 0, 1)").run(); await db.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, '44444', ?)").bind(crypto.createHash("sha256").update("d".repeat(30)).digest("base64url"), Date.now() + 1e9).run();
   const snap = (id, name, job, lv) => ({id, t: Date.now() - 1e6, name, lv, job, st: {str: 4, dex: 60, int: 4, luk: 150, acc: 90, atkMin: 200, atkMax: 500, magic: 5, critRate: 5, critDmg: 120}, gear: {weapon: {name: "Maple Wagner", sub: 16, st: {watk: 60}, slots: 1}}, skill: "savage-blow", skillLv: 10});
   const HD = {snaps: [snap("s1", "Oldthief", "bandit", 40), snap("s2", "Oldzen", "bandit", 41), snap("s3", "Misread", "bandit", 41)], pics: {}};
-  const reset = async () => { await db.prepare("DELETE FROM chars WHERE user = '44444'").run(); await db.prepare("DELETE FROM suggrate").run(); await db.prepare("UPDATE users SET data = ?, updated = 5 WHERE id = '44444'").bind(JSON.stringify({v: 1, S: {charName: "Other"}, H: HD, gone: [], t: 1})).run(); };
+  const reset = async () => { await db.prepare("DELETE FROM chars WHERE user = '44444'").run(); await db.prepare("DELETE FROM charfree").run(); await db.prepare("DELETE FROM suggrate").run(); await db.prepare("UPDATE users SET data = ?, updated = 5 WHERE id = '44444'").bind(JSON.stringify({v: 1, S: {charName: "Other"}, H: HD, gone: [], t: 1})).run(); };
   await reset(); for (const s of HD.snaps) await db.prepare("INSERT INTO reports (id, user, kind, t, char, vals) VALUES (?, '44444', 'stats', ?, ?, ?)").bind("old" + s.id, s.t, s.name, JSON.stringify({job: s.job, level: "" + s.lv, str: 4, dex: 60, int: 4, luk: 180, accuracy: 90, attackMin: 200, attackMax: 500})).run();
+  for (const [i, luk, atk] of [[9, 120, 420], [6, 140, 520], [3, 165, 640]]) await db.prepare("INSERT INTO reports (id, user, kind, t, char, vals) VALUES (?, '22222', 'stats', ?, 'Mine', ?)").bind("over" + i, Date.now() - i * 864e5, JSON.stringify({job: "bandit", level: 45 - i, str: 4, dex: 70, int: 4, luk, accuracy: 96 - i, attackMin: 200, attackMax: atk, magic: 5, critRate: 5, critDamage: 120})).run();
   console.log("worker ok");
 
   const b = await chromium.launch();
@@ -128,19 +136,27 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
     let {c, p} = await open(null, "#char/windia/Owner");
     assert(await p.locator("#charBody h2", {hasText: "Owner"}).isVisible()); assert(!await p.locator("#welcome.on").count()); assert(!await p.locator("[data-cprelease]").count()); assert(await p.locator(".cpsec .lvc").count()); assert.equal(await p.locator(".cpsec .heq").count(), 2); await shot(p, "bezoeker");
     await p.evaluate(() => { location.hash = "#char/windia/Nobody"; }); await p.waitForTimeout(600); assert(/no page for Nobody/.test(await p.locator("#charBody").innerText())); await shot(p, "geen-pagina");
-    await p.evaluate(() => { location.hash = "#profile"; }); await p.waitForTimeout(600); assert(await p.locator("#charBody [data-dcgo]").isVisible()); await c.close();
+    await p.evaluate(() => { location.hash = "#profile"; }); await p.waitForTimeout(600); assert(await p.locator("#charBody [data-dcgo]").isVisible()); assert(await p.locator("#profMedals .mall").isVisible()); await shot(p, "uitgelogd"); await c.close();
     // logged in: My Profile from the menu, switching between your characters, releasing one
     ({c, p} = await open("b", "")); if (await p.locator("#welcomeClose").isVisible()) await p.locator("#welcomeClose").click();
     await p.locator('.dcbtn[data-dc="menu"]').click(); if (OUT) await p.screenshot({path: `${OUT}/${n}-menu.png`}); await p.locator('[data-dc="profile"]').click(); await p.waitForTimeout(900);
     assert.equal(new URL(p.url()).hash, "#profile"); assert.equal(await p.locator("#charBody a.hchr").count(), 3); await shot(p, "profiel");
-    await p.locator("a.hchr", {hasText: "Mine"}).click(); await p.waitForTimeout(700); assert.equal(await p.locator("#charBody h2").innerText(), "Mine"); await c.close();
+    await p.locator("a.hchr", {hasText: "Mine"}).click(); await p.waitForTimeout(700); assert.equal(await p.locator("#charBody h2").innerText(), "Mine");
+    // the stats over time next to the levels, which take a third on a computer; a stat that never changed has no line
+    await p.waitForSelector(".cpover.cpboth .kst svg"); assert.equal(await p.locator(".cpover .kst svg").count(), 3); if (n === "pc"){ const r = await p.evaluate(() => document.querySelector(".cpover .lvc").offsetWidth / document.querySelector(".cpover").offsetWidth); assert(r > .3 && r < .34, "a third: " + r); }
+    await shot(p, "over-tijd"); await c.close();
     // an admin looks at a character nobody claimed
     ({c, p} = await open("a", "#char/windia/Loose")); assert(await p.locator(".cpfree").isVisible()); assert.equal(await p.locator("#charBody :is([data-newscan],[data-dcgo])").count(), 0); await shot(p, "niet-geclaimd"); await c.close();   // no claim offer on someone else's page
     // old characters: there on opening My Profile, the misread name not, gear scores filled in. Then hide a part
     await reset(); ({c, p} = await open("d", "#profile", {"msacc-history-v1": JSON.stringify(HD)})); await p.waitForSelector("#charBody a.hchr", {timeout: 20000});
     assert.deepEqual((await p.locator("#charBody a.hchr h3").allInnerTexts()).sort(), ["Oldthief", "Oldzen"]); await p.waitForTimeout(800); assert.deepEqual((await db.prepare("SELECT world, name, score > 0 AS s FROM chars WHERE user = '44444' ORDER BY name").all()).results, [{world: "windia", name: "oldthief", s: 1}, {world: "zenith", name: "oldzen", s: 1}]);
-    assert.equal(await p.locator('[data-cphide="gear"]').getAttribute("aria-pressed"), "false"); await p.locator('[data-cphide="score"]').click(); await p.waitForSelector('[data-cphide="score"][aria-pressed="false"]'); assert(/Gear score/.test(await p.locator(".cpfacts").innerText()));
-    const nm = await p.locator("#charBody h2").innerText(); assert.equal((await db.prepare("SELECT hide FROM chars WHERE shown = ?").bind(nm).first()).hide, ",score,gear,"); await shot(p, "zelf-kiezen"); await c.close();
+    assert.equal(await p.locator('[data-cphide="gear"]').getAttribute("aria-pressed"), "false"); assert(!await p.locator('[data-cphide="score"]').isVisible()); await p.locator(".cpshow summary").click(); await p.locator('[data-cphide="score"]').click(); await p.waitForSelector('[data-cphide="score"][aria-pressed="false"]'); assert(/Gear score/.test(await p.locator(".cpfacts").innerText()));
+    assert(await p.locator(".cpshow[open]").count(), "stays open"); const nm = await p.locator("#charBody h2").innerText(); assert.equal((await db.prepare("SELECT hide FROM chars WHERE shown = ?").bind(nm).first()).hide, ",score,gear,"); await shot(p, "zelf-kiezen");
+    // the medals are here, also the button to their window; releasing asks first
+    assert(await p.locator("#profMedals .cpmed > div").count()); await p.locator("#profMedals .mall").click(); await p.waitForSelector("#medalModal.open"); await p.keyboard.press("Escape");
+    const own = async () => (await db.prepare("SELECT user FROM chars WHERE shown = ?").bind(nm).first()).user, rel = p.locator("[data-cprelease]");
+    await rel.click(); assert(/Do you really want to unclaim this character\?/.test(await p.locator("#releaseModal").innerText())); if (OUT) await p.screenshot({path: `${OUT}/${n}-release.png`}); await p.locator("#releaseModal .btn", {hasText: "Cancel"}).click(); await p.waitForTimeout(400); assert.equal(await own(), "44444");
+    await rel.click(); await p.locator("#relOk").click(); await p.waitForTimeout(900); assert.equal(await own(), null); await c.close();
     console.log(n, "ok");
   }
   await b.close(); await mf.dispose();

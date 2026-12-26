@@ -105,7 +105,7 @@
   }
   // load the other device's data, but keep what this device shows now in the history
   function loadKeep(data, base){
-    try { if (typeof histSnapshot === "function" && typeof hasChar === "function" && hasChar()) histSnapshot("Saved before loading from your other device", true); } catch(e){}
+    try { if (typeof histSnapshot === "function" && typeof hasChar === "function" && hasChar()) histSnapshot("Saved before loading from your other device"); } catch(e){}
     const m = merge(local(), data); m.S = data.S; m.t = Math.max(m.t || 0, data.t || 0); apply(m, base);
   }
   // the phone scan via the QR code: the phone saves to the account at once, the computer loads it when the phone says it's done
@@ -137,7 +137,8 @@
     setTimeout(() => box.remove(), 3500);
   }
   /* ---- inbox: the conversation with an admin about your suggestion (only for a logged-in account) ---- */
-  let unread = 0;
+  let unread = 0, called = MED.call;   // called: a new border waits on My Profile (medals.js)
+  window.__dcMark = () => { if (called !== MED.call){ called = MED.call; draw(); } };
   const setUnread = n => { if ((n = n || 0) !== unread){ unread = n; draw(); } };
   const talkDraft = {};   // answers being typed, by suggestion: closing the window doesn't lose them
   async function inboxOpen(){
@@ -265,7 +266,7 @@ body > header > .dcwrap{margin-left:8px}
 .dcmenu .dchead img{width:44px;height:44px;border-radius:50%}
 .dcmenu .dchead b{display:block;font-size:15px}.dcmenu .dchead small{color:var(--muted,#999)}
 .dcmenu .dcst{font-size:13px;margin:0 0 10px}.dcmenu .dcst.err{color:#ef4444}
-.dcmenu .dcrow{display:flex;gap:8px;flex-wrap:wrap}
+.dcmenu .dcrow{display:flex;gap:8px;flex-wrap:wrap}.dcmenu [data-dc="profile"]{position:relative}
 .dcmenu .note{font-size:12px;color:var(--muted,#999);margin:10px 0 0;line-height:1.4}
 .dcmenu .dcdel{background:none;border:0;padding:0;margin-top:8px;color:var(--muted,#999);font-size:12px;text-decoration:underline;cursor:pointer}
 .dcmenu .dcdel.sure{color:#ef4444;font-weight:700}
@@ -285,19 +286,19 @@ body > header > .dcwrap{margin-left:8px}
     window.mfDiscord = u ? {id: u.id, name: u.name} : null;   // the scanner's debug reports say who sent them
     document.querySelectorAll(".dcwel").forEach(x => x.hidden = !!auth);
     if (!auth){
-      wrap.innerHTML = `<button type="button" class="dcbtn dcout" data-dc="menu" title="Log in with Discord (optional): your character on every device">${DC}</button>`;
+      wrap.innerHTML = `<button type="button" class="dcbtn dcout" data-dc="menu" title="Log in with Discord (optional): your character on every device">${DC}</button>${called ? '<i class="dcnum">1</i>' : ""}`;
       menu.innerHTML = `<b>Save your character to your account</b>
         <p class="note" style="margin-top:6px">Optional. Log in with Discord and your character and character history are saved, so you can open them on your phone and your computer without scanning again. They also get a public page. You choose what others see there on My Profile.</p>
         <p class="note">We only get your Discord name and picture (no e-mail, no password). Not logged in? Everything keeps working, and your history stays in this browser only.</p>
-        <div class="dcrow" style="margin-top:10px"><button type="button" class="btn dclogin" data-dc="go">${DC} Continue with Discord</button></div>`;
+        <div class="dcrow" style="margin-top:10px"><button type="button" class="btn dclogin" data-dc="go">${DC} Continue with Discord</button><button type="button" class="btn" data-dc="profile">Medals and borders${called ? '<i class="dcnum">1</i>' : ""}</button></div>`;
       return show();
     }
     const st = state === "sync" ? "Saving…" : state === "err" ? "Couldn't reach the server — will try again." : state === "newer" ? "Your other device saved newer data." : meta.base ? `Saved · ${ago(meta.base)}` : "Not saved yet";
-    wrap.innerHTML = `<button type="button" class="dcbtn${state === "sync" ? " sync" : state === "err" ? " err" : ""}" data-dc="menu" title="${u ? esc(u.name) + " — your account" : "Your account"}${unread ? `, ${unread} new in your inbox` : ""}">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : DC}${state === "newer" ? '<span class="dot"></span>' : ""}</button>${unread ? `<i class="dcnum">${unread}</i>` : ""}`;
+    wrap.innerHTML = `<button type="button" class="dcbtn${state === "sync" ? " sync" : state === "err" ? " err" : ""}" data-dc="menu" title="${u ? esc(u.name) + " — your account" : "Your account"}${unread ? `, ${unread} new in your inbox` : ""}${called ? ", a new border on My Profile" : ""}">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : DC}${state === "newer" ? '<span class="dot"></span>' : ""}</button>${unread + !!called ? `<i class="dcnum">${unread + !!called}</i>` : ""}`;
     menu.innerHTML = `
         <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span><button type="button" class="dcbtn dcinb" data-dc="inbox" title="Inbox" aria-label="Inbox${unread ? `, ${unread} new` : ""}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>${unread ? `<i class="dcnum">${unread}</i>` : ""}</button></div>
         <p class="dcst${state === "err" ? " err" : ""}">${st}</p>
-        <div class="dcrow"><button type="button" class="btn primary" data-dc="profile">My Profile</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites</button><button type="button" class="btn" data-dc="out">Log out</button></div>
+        <div class="dcrow"><button type="button" class="btn primary" data-dc="profile">My Profile${called ? '<i class="dcnum">1</i>' : ""}</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites</button><button type="button" class="btn" data-dc="out">Log out</button></div>
         <p class="note">Your character and character history are saved to your account and loaded on every device you log in on. Your characters have a public page: choose what others see on My Profile.</p>
         <button type="button" class="dcdel${delSure ? " sure" : ""}" data-dc="del">${delSure ? "Sure? Click again to delete everything saved online" : "Delete my saved data"}</button>`;
     show();
