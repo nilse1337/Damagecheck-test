@@ -24,10 +24,11 @@ console.log("ok", real.size);
   for (const id in MAP_NPCS){ assert((names[id] || NPC_MAPS[id]) && MOB_SPAWNS[id] && at(`small/${id}.webp`), id); for (const q of MAP_NPCS[id]) assert(q[1] && at(`npc/${q[0]}.webp`), q[1]); }
   console.log("npcs ok", Object.keys(MAP_NPCS).length);
 }
-{ // recent maps: newest first, each map once, at most three; an older time never pushes a newer one down
-  const seen = new Function(src.match(/const mapsSeen = .*/)[0] + "; return mapsSeen")();
-  let L = []; for (const [id, t] of [["a", 1], ["b", 2], ["a", 3], ["c", 4], ["d", 5]]) L = seen(L, id, t);
-  assert.deepEqual(L, [["d", 5], ["c", 4], ["a", 3]]); assert.deepEqual(seen(L, "e", 2), L);
+{ // the map you train on now: their number becomes our id; an unknown map or no character shows nothing
+  const of = new Function(ms.match(/const MAP_NAMES = .*/)[0] + src.match(/const mapNowOf = .*/)[0] + "; return mapNowOf")();
+  assert.deepEqual(of(10005010, "windia/a"), {id:"010005010", k:"windia/a"}); for (const x of [[1, "windia/a"], [null, "windia/a"], [10005010, null]]) assert.equal(of(...x), null);
+  // the last maps: newest first, each once, the fourth pushes the oldest out
+  const seen = new Function(src.match(/const mapsSeen = .*/)[0] + "; return mapsSeen")(); let L = []; for (const [id, t] of [["a", 1], ["b", 2], ["a", 3], ["c", 4], ["d", 5]]) L = seen(L, id, t); assert.deepEqual(L, [["d", 5], ["c", 4], ["a", 3]]);
 }
 { // the kills per drop from Maple Classic Tracker go by item name
   const {mctIndex, mctKey} = new Function(ms.match(/const mctKey = .*/)[0] + ms.match(/const mctIndex = .*/)[0] + "; return {mctIndex, mctKey}")();
