@@ -56,19 +56,14 @@
   // a new search / filter starts the monster list short again
   document.addEventListener("input", e => { if (e.target.closest("#inSearch, .toolbar, #filterPanel")) delete shown.tbody; }, true);
 
-  /* character editor folds away on phones once a character is loaded: the card on top already shows level, job and ACC */
-  function cbButton(){
-    const a = document.querySelector("#charbar .cb-actions"); if (!a || a.querySelector(".cbedit")) return;
-    a.insertAdjacentHTML("afterbegin", `<button type="button" class="btn small cbedit" aria-expanded="false">✎ Edit character &amp; buffs <span>▾</span></button>`);
-  }
+  /* character editor: folded away behind one button, the card on top already shows level and job */
   function cbSync(){ const b = document.querySelector("#charbar .cbedit"); if (!b) return; const on = document.body.classList.contains("cbopen"); b.setAttribute("aria-expanded", on); b.querySelector("span").textContent = on ? "▴" : "▾"; b.firstChild.textContent = on ? "✎ Close editor " : "✎ Edit character & buffs "; }
   document.addEventListener("click", e => {
     if (!e.target.closest("#charbar .cbedit")) return;
-    // one editor on phones: level / ACC / job / skill and the stats, potions and buffs open together
     const on = !document.body.classList.contains("cbopen"); document.body.classList.toggle("cbopen", on);
-    try { const S = window.__mf.getS(); if (!!S.moreOpen !== on){ S.moreOpen = on; window.__mf.renderAll(); } } catch(x){}
+    try { const S = window.__mf.getS(); S.moreOpen = on; window.__mf.renderAll(); } catch(x){}
     cbSync();
-    if (document.body.classList.contains("cbopen")){ const g = document.querySelector("#charbar .cb-groups"); if (g) setTimeout(() => g.scrollIntoView({behavior:"smooth", block:"start"}), 30); }
+    if (on && isM()){ const g = document.querySelector("#charbar .cb-groups"); if (g) setTimeout(() => g.scrollIntoView({behavior:"smooth", block:"start"}), 30); }
   });
 
   /* sticky header: on phones only the page tabs stay on screen, the rest scrolls away */
@@ -98,14 +93,6 @@
     if (on) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
   });
 
-  /* phone editor: tap a folded section's title to open it */
-  document.addEventListener("click", e => {
-    if (!isM()) return;
-    const h = e.target.closest("#more .mgfold > h4"); if (!h || e.target.closest("button:not(h4 *), a")) { if (!h) return; }
-    const box = h.closest(".mgfold"); box.classList.toggle("gopen");
-    if (box.classList.contains("gopen")) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
-  });
-
   /* pc: Potions & food box height follows the Stats / Buffs boxes (+ a bit), the rest scrolls */
   function potH(){
     const m = document.getElementById("more"); if (!m) return;
@@ -118,7 +105,7 @@
   addEventListener("resize", potH); document.addEventListener("click", () => setTimeout(potH, 30));
   new ResizeObserver(() => requestAnimationFrame(potH)).observe(document.querySelector("#more .mbuffs"));   // dragging the line next to it
 
-  function all(){ potH(); LISTS.forEach(watch); LISTS.forEach(page); cbButton(); cbSync(); hdr(); }
+  function all(){ potH(); LISTS.forEach(watch); LISTS.forEach(page); cbSync(); hdr(); }
   MQ.addEventListener("change", all);
   addEventListener("resize", hdr);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(all, 0)); else setTimeout(all, 0);
