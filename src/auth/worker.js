@@ -403,6 +403,7 @@ async function medals(req, env, user, out){
    GET /chars?world=&q=ab          {chars: at most 20 whose name has "ab" in it, names that start with it first, then names that look like it (typing mistakes)}
    GET /chars?world=&name=a        {char: the same + st, fame, …, levels, gear (only when claimed, and scanned by the claimer), mine, can (release it), open (everyone may see it)} or null · ?mine=1: all of yours
    Characters from before there were pages come in by themselves (fillChars), without a gear score: the formula is in the site, so the claimer's My Profile or the admin page works it out
+   GET /chars?world=&name=a&stats=1   {stats: [[ms, st], …]}: the stats of its scans over time, oldest first. Nothing for others when the claimer hides the stats or the levels
    POST /score {chars: [{world, name, t, score, scoreV}]}   … and sends it here. Only where there is none yet, only the claimer or an admin
    POST /hide {world, name, hide: [parts]}   what others don't get to see (CHAR_PARTS), only the claimer. The claimer still gets everything, with hide = the list
    POST /unclaim {world, name}     let go of a character: the claimer or an admin */
@@ -424,6 +425,13 @@ function typoDist(t, name){
   const f = s => s.replace(/[l1]/g, "i").replace(/0/g, "o"), a = f(t), b = f(name); let p2, p = Array.from({length: b.length + 1}, (_, j) => j);
   for (let i = 1; i <= a.length; i++){ const c = [i]; for (let j = 1; j <= b.length; j++){ c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1); } p2 = p; p = c; }
   return Math.min(...p); }
+// the stats of every scan that counts. A report doesn't say which world or, without a login, whose it is: nothing when both worlds have that name, and once claimed only scans of the claimer or from before the claim
+async function charStats(env, c){
+  if (await env.DB.prepare("SELECT 1 FROM chars WHERE name = ? AND world != ?").bind(c.name, c.world).first()) return [];
+  const L = (await env.DB.prepare(`SELECT r.t, r.vals, r.fix FROM reports r WHERE LOWER(r.char) = ?1 AND ${REAL} AND (?2 IS NULL OR r.user = ?2 OR r.user IS NULL AND r.t <= ?3) ORDER BY r.t DESC LIMIT 200`).bind(c.name, c.user, c.claimed).all()).results;
+  const cls = j => Object.keys(FAM).find(k => FAM[k].test(j));   // another class or a higher level than now: a misread, or someone else
+  return L.reverse().map(r => [r.t, readScan(r.vals, r.fix)]).filter(([, s]) => s && s.lv && s.lv <= c.level && !s.fault && (!cls(s.job) || cls(s.job) === cls(c.job))).map(([t, s]) => [t, s.st]);
+}
 async function charLevels(env, world, list, own){   // puts levels on the rows of charRows or full; hidden levels only when it is your own
   const by = {}; list.forEach(c => { c.levels = by[c.name.toLowerCase()] = []; });
   (await env.DB.prepare("SELECT name, level, t FROM charlevels WHERE world = ?1 AND name IN (SELECT value FROM json_each(?2)) AND (?3 OR name NOT IN (SELECT name FROM chars WHERE world = ?1 AND INSTR(hide, ',levels,'))) ORDER BY t, level").bind(world, JSON.stringify(Object.keys(by)), own ? 1 : 0).all()).results.forEach(r => by[r.name].push([r.t, r.level]));
@@ -560,7 +568,9 @@ async function chars(url, env, user, out){
       if (near.length) L.push(...(await charFind(env, user, "world = ?3 AND name IN (SELECT value FROM json_each(?4))", world, JSON.stringify(near))).sort((a, b) => near.indexOf(a.name) - near.indexOf(b.name))); }
     return out({ok: true, chars: L.map(charRow)}); }
   if (!charName(q("name"))) return out({ok: false, error: "bad name"}, 400);
-  const r = (await charFind(env, user, "world = ?3 AND name = ?4", world, q("name").toLowerCase()))[0]; return out({ok: true, char: r ? (await charLevels(env, world, [full(r)], !!user && r.user === user.id))[0] : null});
+  const r = (await charFind(env, user, "world = ?3 AND name = ?4", world, q("name").toLowerCase()))[0], own = !!r && !!user && r.user === user.id;
+  if (q("stats") !== null) return out({ok: true, stats: r && (own || !charHides(r, "stats") && !charHides(r, "levels")) ? await charStats(env, r) : []});
+  return out({ok: true, char: r ? (await charLevels(env, world, [full(r)], own))[0] : null});
 }
 const cNum = (v, max = 1e6) => v !== null && v !== "" && Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : undefined;
 const cNums = (o, max) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, v]) => /^[A-Za-z]{2,12}$/.test(k) && typeof v === "number" && Math.abs(v) <= max).slice(0, 20));

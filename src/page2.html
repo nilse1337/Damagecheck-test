@@ -718,10 +718,10 @@ html.touring :is(#toast,.medpop),html[data-win~="impModal"] .wcard{display:none!
 .mdl .me,.mdl .mi{fill:var(--mdin)}.mdl .bm{fill:var(--m)}.mdl .bl{fill:color-mix(in srgb,var(--m) 45%,#fff)}.mdl .bd{fill:color-mix(in srgb,var(--m) 66%,#3a1a08)}.mdl .tm{fill:var(--mr)}.mdl .tl{fill:color-mix(in srgb,var(--mr) 60%,#fff)}.mdl .td{fill:color-mix(in srgb,var(--mr) 65%,#000)}
 .mdl .bo{fill:color-mix(in srgb,var(--text) 45%,transparent)}.mdl.dim .bo{fill:var(--text)}.mdl.dim{filter:grayscale(.75) blur(1px);opacity:.45}.mdl.open .me{fill:color-mix(in srgb,var(--text) 50%,transparent)}.mdl.open .mf{fill:color-mix(in srgb,var(--text) 6%,transparent)}
 .cb-medals{display:flex;align-items:center;gap:4px}.mslot .mdl{width:27px;height:34.5px}.mslot{background:none;border:0;border-radius:8px;padding:3px 4px;cursor:pointer;transition:transform .15s,background-color .15s}.mslot[draggable="true"]{cursor:grab}
-.mslot:hover{background:color-mix(in srgb,var(--text) 8%,transparent);transform:translateY(-2px)}.mslot.over{background:color-mix(in srgb,var(--accent) 28%,transparent)}.mslot:focus-visible,.medpop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.mall{margin-left:6px;white-space:nowrap}
+.mslot:hover{background:color-mix(in srgb,var(--text) 8%,transparent);transform:translateY(-2px)}.mslot.over{background:color-mix(in srgb,var(--accent) 28%,transparent)}.mslot:focus-visible,.medpop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* the top of the character, the name and the medals on one line */
 @media (min-width:901px){.cb-top{align-items:flex-start}.framed .cb-top{margin-top:5px}.cb-top .cb-who{flex:0 1 300px;margin-top:-5px}.cb-medals{margin-top:-1px}.cb-top .cb-actions{margin-left:auto}}@media (min-width:901px) and (max-width:1150px){.mslot{padding:3px 2px}}
-@media (max-width:900px){.mslot,.mput,.mauto,.mpick{display:none!important}.mall{margin:0}}
+@media (max-width:900px){.cb-medals,.mput,.mauto,.mpick{display:none!important}}
 .minv{display:flex;align-items:center;gap:8px;margin:0 10px 0 auto;font-size:13px}.mcard small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}.mcard a{color:inherit;font-weight:700}.cbframe{--fp:2px;position:absolute;inset:calc(-1*var(--fp));pointer-events:none;z-index:3}
 .cbframe i{position:absolute;inset:calc(-25*var(--fp));border:calc(45*var(--fp)) solid transparent;border-image:none 90 round}.cbframe img{position:absolute;max-width:none}.cbframe b{position:absolute;inset:0;background-repeat:repeat-x;background-size:calc(24*var(--fp)) calc(9*var(--fp));image-rendering:pixelated}.cbframe .rl0{bottom:auto;top:calc(-7*var(--fp));height:calc(9*var(--fp))}.cbframe .rl2{top:auto;bottom:calc(-7*var(--fp));height:calc(9*var(--fp))}.cbframe .rl1,.cbframe .rl3{background-repeat:repeat-y;background-size:calc(9*var(--fp)) calc(24*var(--fp));width:calc(9*var(--fp))}.cbframe .rl1{left:auto;right:calc(-7*var(--fp))}.cbframe .rl3{right:auto;left:calc(-7*var(--fp))}.cbframe svg{position:absolute;display:block;left:0;top:0}.cbframe .fx{left:100%}.cbframe .fy{top:100%}.cbframe .fr-side{top:50%}.cbframe .fr-crest,.cbframe .fr-base{left:50%}.cbframe .fr-base{top:100%}
 .charbar.framed{position:relative;margin-bottom:28px}@media (max-width:900px){.charbar.framed{margin-bottom:12px}.cbframe{--fp:1px}}
@@ -746,7 +746,6 @@ html.touring :is(#toast,.medpop),html[data-win~="impModal"] .wcard{display:none!
 .medpop img{width:84px;height:auto;flex:none}[data-glow]{border-radius:4px;outline:2px solid var(--md3);outline-offset:7px;box-shadow:0 0 26px 9px color-mix(in srgb,var(--md3) 45%,transparent);animation:medglow 1.1s ease-in-out infinite alternate}
 @keyframes medglow{from{outline-color:color-mix(in srgb,var(--md3) 45%,transparent);box-shadow:0 0 14px 4px color-mix(in srgb,var(--md3) 12%,transparent)}}@media (prefers-reduced-motion:reduce){[data-glow],.mall.call{animation:none}}
 .mall.call{outline:2px solid var(--md3);outline-offset:2px;box-shadow:0 0 20px 7px color-mix(in srgb,var(--md3) 55%,transparent);animation:medglow .8s ease-in-out infinite alternate}
-#navCalc.call{position:relative}#navCalc.call::after{content:"1";position:absolute;top:-5px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:#dc2626;color:#fff;font:700 12px/18px system-ui,sans-serif;text-align:center}
 .charbar .remind-slot.wide{margin:0 0 12px}
 /* Character and Attack: one card each. Coloured title bar, the fields you can change, and below the line what follows from them */
 .cb-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -1331,8 +1330,9 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .cpwho .expbar{margin-bottom:8px}.cpfree{font-size:12.5px;font-weight:800;color:var(--muted)}
 .cpfacts{display:flex;flex-wrap:wrap;gap:10px 28px;margin:0 0 0 auto}.cpfacts dt{font-size:12px;font-weight:600;color:var(--muted)}.cpfacts dd{margin:2px 0 0;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
 .cpact{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:12px;border-top:1px solid var(--line)}.cpact p{margin:0 auto 0 0;font-size:13.5px;color:var(--muted)}.cpact p b{color:var(--text)}
-.cpshow p{flex:1 0 100%}.cpshow p b{margin-right:6px}.cpshow>div{display:flex;flex-wrap:wrap;gap:8px}.cpshow [aria-pressed="false"]{opacity:.7;text-decoration:line-through}
-.cpsec{margin-top:10px;padding:14px}.cpsec .lvc{max-width:620px}.cpsec .kgrid.kgrid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.cpsec .heqg{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.cpshow{display:block}.cpshow summary{cursor:pointer;font-size:13.5px;color:var(--muted)}.cpshow summary b{margin:0 6px;color:var(--text)}.cpshow p{margin:10px 0}.cpshow>div{display:flex;flex-wrap:wrap;gap:8px}.cpshow [aria-pressed="false"]{opacity:.7;text-decoration:line-through}
+.cpsec{margin-top:10px;padding:14px}.cpover{display:grid;gap:14px;align-items:start}.cpsec .lvc{margin:0;max-width:620px}.cpsec .lvc .l{stroke:var(--good)}.cpsec .lvc :is(.a,.e){fill:var(--good)}body.lt .cpsec .lvc{background:var(--panel2)}@media (min-width:901px){.cpover.cpboth{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.cpsec .kgrid.kgrid.hk{grid-template-columns:repeat(5,minmax(0,1fr))}}.cpover .kst svg{display:block;width:100%;height:22px;margin-top:5px;overflow:visible}.cpover .kst path{fill:none;stroke:var(--good);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.cpmed{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 10px;margin-bottom:14px;text-align:center;font-size:13px;line-height:1.3}.cpmed .mdl{margin:0 auto 5px}.cpmed b{display:block;margin-bottom:3px}.cpmed .mrk{margin:0}.cpsec .kgrid.kgrid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.cpsec .heqg{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
 #pageChar .hempty .btn{margin-top:12px}#pageChar a.hchr{color:inherit;text-decoration:none}
 @media (max-width:900px){.cphead{gap:12px}.cphead .hpict{width:72px;height:84px}.cpwho{flex:1;min-width:0}.cpfacts{margin:0;flex:1 0 100%}}
 /* ---- Character history: a card per character, then its saves as boxes like Character and Attack (.cb-grp) ---- */
@@ -1643,7 +1643,7 @@ html.modalopen .dbgstyle,html.modalopen .totop,html.modalopen #kofiTab,html.moda
 @media (max-width:900px){html[data-win~="welcome"] > body > .sitefoot{z-index:46!important}#welcome{padding-bottom:calc(var(--footH,60px) + 12px)!important}}
 .modal{overscroll-behavior:contain}
 html:not(.hubpower) .hubnote,#impHub:empty{display:none}   /* .hubnote: shown while gear scores go to 86Hub (HUB_POWER in auth/worker.js) */
-#hubModal .panel{width:min(420px,100%)}#hubModal .dcrow{display:flex;gap:8px;flex-wrap:wrap}
+:is(#hubModal,#releaseModal) .panel{width:min(420px,100%)}:is(#hubModal,#releaseModal) .dcrow{display:flex;gap:8px;flex-wrap:wrap}
 #impLive.gearopts{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:14px;padding:14px!important;align-items:stretch}
 #impLive.gearopts .gearbox{min-height:130px;justify-content:center;padding:16px 14px;cursor:pointer}
 #impLive.gearopts .gearbox:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--panel))}
@@ -3611,6 +3611,14 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
     <div class="dcrow"><button type="button" class="btn primary" data-dcgo="1">Log in with Discord</button><button type="button" class="btn" data-close="hubModal">Cancel</button></div>
   </div>
 </div>
+<div class="modal" id="releaseModal" role="dialog" aria-modal="true" aria-labelledby="relTitle">
+  <div class="panel">
+    <div class="mhead"><h3 id="relTitle">Release <span id="relWho"></span></h3><button class="btn small" data-close="releaseModal" aria-label="Close" style="margin-left:auto">✕</button></div>
+    <p style="margin:0 0 10px"><b>Do you really want to unclaim this character?</b></p>
+    <p class="note" style="margin:0 0 14px">Its equipment goes off its page, and another Discord account can claim it then.</p>
+    <div class="dcrow"><button type="button" class="btn primary" id="relOk">OK</button><button type="button" class="btn" data-close="releaseModal">Cancel</button></div>
+  </div>
+</div>
 <div class="modal" id="impModal">
   <div class="panel wide">
     <div class="mhead"><h3 id="impTitle">📷 Import your character stats</h3><button type="button" class="shotq" data-shot="imp" title="How to take a screenshot" aria-label="How to take a screenshot">?</button><button class="btn small" data-close="impModal" style="margin-left:auto">✕</button></div>
@@ -5410,8 +5418,8 @@ const TOURS = {short: [
   {page:"calc", char:1, open:{char:1}, sel:".cg-char,.mstats", solo:1, t:"Try other stats", x:"Under <b>Character</b> you change your job, level, accuracy and stats. Everything is worked out again right away, so you can see what a level or some extra accuracy does. <b>Update stat window</b> reads your real stats again."},
   {page:"calc", char:1, open:{atk:1}, sel:".cg-atk", solo:1, t:"Pick your attack", x:"Under <b>Attack</b> you pick a skill and its level. All damage on the site is for this attack. Below it you see how hard it hits before the monster's defense."},
   {page:"calc", char:1, open:{more:1}, sel:".mpots,.mbuffs", solo:1, t:"Potions & Buffs", x:"Switch on the potions, food and buffs you use. What changes your damage or accuracy counts in all your numbers."},
-  {page:"calc", char:1, sel:"#cbMedals", solo:1, t:"Medals", x:"You earn medals as your character grows and by using the site. Press <b>Medals</b> to see them all, what your next goal is, and to pick five for next to your character."},
-  {page:"calc", char:1, sel:"#charbar", solo:1, t:"Borders", x:"Every 7 achievements you unlock a border around your character, with monsters, bosses and places from the game. Pick one, or change it, in the same <b>Medals</b> window."},
+  {page:"calc", char:1, sel:".dcwrap .dcbtn", solo:1, t:"Medals", x:"You earn medals as your character grows and by using the site. This button leads to <b>My Profile</b>. There you see them all, what your next goal is, and you pick five for next to your character."},
+  {page:"calc", char:1, sel:"#charbar", solo:1, t:"Borders", x:"Every 7 achievements you unlock a border around your character, with monsters, bosses and places from the game. Pick one, or change it, in the medals window on <b>My Profile</b>."},
   {page:"calc", sel:"#summary", t:"At a glance", x:"Each tile answers one question, such as which monster gives the best EXP per hit. Press the monster to open its page. <b>Skip</b> shows the next best one.", ask:"Each tile answers one question. Pick what you want to do, such as <b>Check my skill damage</b>, and that place turns into the tile for it."},
   {page:"calc", open:{top:1}, sel:"#summary .tile.open,#topTrain", solo:1, t:"Show more info", x:"<b>Show more info</b> opens the full answer. Here that is a top 5 where you choose what matters: level, EXP or mesos, in how many hits you want to kill, and your lowest, average or highest damage."},
   {page:"calc", sel:"#summary .tadd:not(.off)", solo:1, t:"Make the tiles your own", x:"Press <b>+</b> to add a tile, like your guild, your friends or your next upgrade. At the top of a tile you can change it, remove it, or hold the dots to move it. <b>Reset tiles</b> brings the standard ones back."},
@@ -5625,10 +5633,7 @@ function autoSave(){
   const ind = $("autoSave") || (() => { const d = document.createElement("div"); d.id = "autoSave"; d.className = "autosave"; d.setAttribute("aria-live", "polite"); document.body.appendChild(d); return d; })();
   ind.innerHTML = `<span class="asspin"></span><span>Saving ${esc(S.charName || "character")}…</span>`; ind.classList.remove("done"); ind.classList.add("on");
   try {
-    // small changes close together update the same history entry instead of making a new one each time
-    const snap = snapNow("Saved automatically"), prev = [...HIST.snaps].reverse().find(x => skey(x) === skey(snap)); medalUse(prev, snap);
-    if (prev && prev.auto && Date.now() - prev.t < 15 * 60e3){ Object.assign(prev, snap, {id:prev.id, auto:true}); histSave(); S.curSlot = skey(snap); S.curSnap = prev.id; }
-    else { const sn = histSnapshot("Saved automatically", true); if (sn) sn.auto = true; histSave(); }
+    histAuto();
     save();
   } catch(e){}
   setTimeout(() => { ind.innerHTML = `<span class="asok">✓</span><span>Saved</span>`; ind.classList.add("done"); }, 700);
