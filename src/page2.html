@@ -1533,7 +1533,10 @@ body.st7{--bg:#0d1208;--panel:rgba(22,26,14,.86);--panel2:rgba(32,36,20,.9);--li
 body.st7 #st7bg{position:absolute;top:0;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;background:#0d1208 url("forest.webp?v=2") center top/auto 600px repeat}
 body.st7 #st7bg::after{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(5,8,3,.30),rgba(5,8,3,.10) 30%,rgba(5,8,3,.40))}
 body.st7 #st7bg .p{position:absolute;background-image:var(--pat);background-repeat:no-repeat;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55))}
-body.st7 #st7bg .town{position:absolute;left:50%;bottom:0;width:min(1700px,max(900px,110vw));aspect-ratio:3073/1435;transform:translateX(-50%);background:var(--town) center bottom/100% auto no-repeat;filter:drop-shadow(0 -6px 18px rgba(0,0,0,.5))}
+/* the ground at the bottom (forest, Christmas): the picture (--pic, --w wide) repeats over the whole width; ::before lays plain ground from the same picture (--sh further on) under the gap between two of them */
+.gnd{position:absolute;left:0;right:0;bottom:0}.gnd::before,.gnd::after{content:"";position:absolute;inset:0;background:var(--pic) 50% 100%/var(--w) auto repeat-x}
+.gnd::before{background-position-x:calc(50% + var(--sh)*var(--w));--m:linear-gradient(90deg,transparent 47%,#000 47% 53%,transparent 53%) calc(50% + var(--w)/2) 0/var(--w) 100% repeat-x;-webkit-mask:var(--m);mask:var(--m)}
+body.st7 #st7bg .town{--pic:var(--town);--sh:.085;--w:min(1700px,max(900px,110vw));height:calc(var(--w)*1435/3073);filter:drop-shadow(0 -6px 18px rgba(0,0,0,.5))}
 body.st7 footer{background:rgba(12,10,5,.55)}
 body.st7 main,body.st7 header,body.st7 footer{position:relative;z-index:1}
 body.st7 main{background:none}
@@ -1567,7 +1570,7 @@ body.st8 #st8bg .p b{display:block;height:100%;background-image:var(--site);back
 body.st8 #st8bg .p{position:absolute;filter:brightness(.82) saturate(.9) drop-shadow(0 14px 16px rgba(20,0,20,.55))}
 body.st8 #st8bg .sky{position:absolute;left:50%;bottom:0;width:max(100%,1131px);aspect-ratio:1131/707;transform:translateX(-50%);background:url("kerning.webp?v=1") center bottom/100% auto no-repeat;
   -webkit-mask:linear-gradient(180deg,transparent 0,#000 22%);mask:linear-gradient(180deg,transparent 0,#000 22%)}
-body.st8 #st8bg .street{position:absolute;left:50%;bottom:0;width:4600px;aspect-ratio:5414/1817;transform:translateX(-50%);background:var(--street) center bottom/100% auto no-repeat;filter:brightness(.8) saturate(.9) drop-shadow(0 -8px 20px rgba(0,0,0,.6))}
+body.st8 #st8bg .street{position:absolute;left:50%;bottom:0;width:max(4600px,110%);aspect-ratio:5414/1817;transform:translateX(-50%);background:var(--street) center bottom/100% auto no-repeat;filter:brightness(.8) saturate(.9) drop-shadow(0 -8px 20px rgba(0,0,0,.6))}
 @media (max-width:900px){body.st8 #st8bg .street{width:2700px}}
 body.st8 main,body.st8 header,body.st8 footer{position:relative;z-index:1}
 body.st8 main{background:none}
@@ -1773,17 +1776,16 @@ body.st9 #st9bg .stars{position:absolute;inset:0 0 40% 0;opacity:.8;background:
   radial-gradient(1.2px 1.2px at 58% 27%,#fff6cf,transparent),radial-gradient(1.5px 1.5px at 76% 15%,#fff,transparent),radial-gradient(1.2px 1.2px at 91% 40%,#dfe8ff,transparent),
   radial-gradient(1.3px 1.3px at 13% 61%,#fff,transparent),radial-gradient(1.1px 1.1px at 67% 55%,#fff,transparent),radial-gradient(1.4px 1.4px at 86% 72%,#fff6cf,transparent);background-size:620px 520px}
 body.st9 #st9bg .deco{position:absolute;inset:0}
-body.st9 #st9bg .isl{position:absolute;background:var(--snowzone) 0 -200px no-repeat;filter:drop-shadow(0 18px 20px rgba(0,0,20,.55))}
-body.st9 #st9bg .isl.hill{background:var(--hill) 0 0 no-repeat}
+body.st9 #st9bg .isl{position:absolute;width:1251px;height:709px;background:var(--hill) no-repeat;filter:drop-shadow(0 18px 20px rgba(0,0,20,.55))}
 body.st9 #st9bg .xcloud{position:absolute;width:188px;height:70px;background:var(--hill) -744px -102px no-repeat;filter:drop-shadow(0 10px 12px rgba(0,0,20,.5));animation:st9bob 7s ease-in-out infinite alternate}
 @keyframes st9bob{from{translate:0 -6px}to{translate:0 6px}}
 #st9aurora{position:fixed;left:0;top:0;width:100vw;height:72vh;z-index:0;pointer-events:none;opacity:.8;-webkit-mask:linear-gradient(180deg,#000 45%,transparent 92%);mask:linear-gradient(180deg,#000 45%,transparent 92%)}
 @media (prefers-reduced-motion:reduce){body.st9 #st9bg .xcloud{animation:none}}
-body.st9 #st9bg .town{position:absolute;left:50%;bottom:0;width:3007px;height:722px;clip-path:inset(4% 0 0 0);transform:translateX(-50%);background:var(--snowzone) center bottom/100% auto no-repeat}
-@media (max-width:900px){body.st9 #st9bg .town{width:1754px;height:421px}}
+body.st9 #st9bg .gnd{--pic:var(--snowzone);--sh:.18;height:calc(var(--w)*.24);clip-path:inset(4% 0 0 0)}body.st9 #st9bg .town{--w:3007px;bottom:-10px}
+@media (max-width:900px){body.st9 #st9bg .town{--w:1754px}}
 /* a second, distant row of the snow village behind the front one (mirrored, smaller, hazier) so the ground is less bare */
-body.st9 #st9bg .town2{position:absolute;left:0;right:0;bottom:166px;height:433px;background:var(--snowzone) center bottom/1804px 433px repeat-x;transform:scaleX(-1);clip-path:inset(4% 0 0 0);filter:brightness(.62) saturate(.75) hue-rotate(-6deg);opacity:.9}
-@media (max-width:900px){body.st9 #st9bg .town2{bottom:98px;height:253px;background-size:1052px 253px}}
+body.st9 #st9bg .town2{--w:1804px;bottom:166px;transform:scaleX(-1);filter:brightness(.62) saturate(.75) hue-rotate(-6deg);opacity:.9}
+@media (max-width:900px){body.st9 #st9bg .town2{--w:1052px;bottom:98px}}
 #st9snow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 #st9snow i{position:absolute;inset:-100% 0 0 0;background-repeat:repeat;will-change:transform;animation:st9fall linear infinite}
 #st9snow i:nth-child(1){background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2.5px 2.5px at 120px 90px,#fff,transparent),radial-gradient(1.8px 1.8px at 200px 160px,#fff,transparent),radial-gradient(2.2px 2.2px at 60px 210px,#fff,transparent);background-size:240px 240px;animation-duration:14s;opacity:.85}
