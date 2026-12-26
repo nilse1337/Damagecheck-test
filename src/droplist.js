@@ -142,7 +142,7 @@ function renderMapList(){
       ${slim ? "" : `<td class="c-mobs">${r.n ? more(r.mobs.map(m => m.e.name)) : `<span class="dim">${NPC_MAPS[r.id] ? "No monsters" : "—"}</span>`}</td><td class="num c-n">${r.n || '<span class="dim">—</span>'}</td>`}
       <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`;
   // the framed ones are a table in one row, so they look and line up like every other row
-  const box = `<tr class="rcm"><td><div class="rch"><b>${MAPS_KEEP ? "🕘 Recent maps" : "🟢 Training now"}</b><small>From Maple Classic Tracker</small></div><table><tbody>${rec.map(row).join("")}</tbody></table></td></tr>`;
+  const box = `<tr class="rcm"><td><div class="rch"><b>${MAPS_KEEP ? "🕘 Recent maps" : "🟢 Training now"}</b><small>From <a href="https://mapleclassictracker.app/" target="_blank" rel="noopener">Mapleclassictracker.app</a></small></div><table><tbody>${rec.map(row).join("")}</tbody></table></td></tr>`;
   listDraw(rec.length ? [box, ...rows.filter(r => !rec.includes(r))] : rows, r => r === box ? box : row(r), LIST_FIRST, "maps");
 }
 /* a level button in the panel: "20-29", or "me" = within 10 levels of yours */
