@@ -9,7 +9,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
    const f=u.pathname==='/'?'/index.html':u.pathname,p=[B+f,R+f].find(x=>fs.existsSync(x));return p?r.fulfill({body:fs.readFileSync(p),contentType:mime[p.split('.').pop()]||'application/octet-stream'}):r.fulfill({status:404,body:''});});
   const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));await p.goto('https://damagecheck.it/');await p.click('#welcomeTry');await p.waitForTimeout(1500);
   await p.evaluate(([k,set])=>{const S=JSON.parse(localStorage.getItem(k));Object.assign(S,{charTemplate:false,charImported:true,charName:'Test',tour:'done',moreOpen:true,pots:[],buffs:{},dmgBuffs:{},statWin:null,...set});S.char={...S.char,...set.char};window.onbeforeunload=null;localStorage.setItem('T',JSON.stringify(S));},[K,set]);
-  await c.addInitScript(k=>{const t=localStorage.getItem('T');if(t){localStorage.setItem(k,t);localStorage.removeItem('T');}},K);await p.reload();await p.waitForTimeout(1500);return p;};
+  await c.addInitScript(k=>{const t=localStorage.getItem('T');if(t){localStorage.setItem(k,t);localStorage.removeItem('T');}},K);await p.reload();await p.waitForTimeout(1500);if(!o.isMobile)for(const s of ['.mpots','.mbuffs']){assert(!await p.isVisible(s+' .itgrid'),'folded at first');await p.click(s+' > h4');}return p;};
  const num=p=>p.evaluate(()=>document.querySelector('#skillInfo .gc:nth-child(2) dd').textContent+document.querySelector('#charInfo dd').textContent),names=(p,s)=>p.$$eval(s,L=>L.filter(e=>e.offsetParent).map(e=>e.textContent));
  // physical: attack, accuracy, crit, speed, evasion, defense; not magic
  let p=await open({viewport:{width:1500,height:1000}},{extraAcc:7,skill:'power-strike',char:{cls:'warrior',job:'fighter'}});
