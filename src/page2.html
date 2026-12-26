@@ -2985,7 +2985,11 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 .gemb{flex:none;width:17px;height:17px;zoom:2;background:center no-repeat;image-rendering:pixelated}.gdesc{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .xbar{position:relative;margin-top:auto;height:24px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.xbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#a3e635,#4d9a12)}.xbar span{position:relative;display:grid;place-items:center;height:100%;font:800 12.5px/1 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 body.day .xrows > div{background:rgba(255,255,255,.38)}
-#summary .xrows > .hrow{display:grid;grid-template-columns:64px minmax(0,1fr) 54px}.hrow .gbar{margin:0;height:8px}.hrow .gbar i{background:linear-gradient(180deg,#a3e635,#4d9a12)}.hrow b{text-align:right}
+.hring{flex:1 1 150px;min-height:150px;max-height:230px;position:relative;margin:6px 0 4px}.hring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.hring line{stroke:#6ee7b7;stroke-width:4;stroke-linecap:round}.hring .ms{stroke:#fb7185}body.lt .hring line{stroke:#059669}body.lt .hring .ms{stroke:#e11d48}
+.hring > div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}.hring > div b{font-size:46px;line-height:1}.hring > div span{font-size:12.5px;color:var(--muted)}
+body.lt #summary .hring b{color:var(--tgreen);text-shadow:none}
+.hcap{text-align:center;font-size:13px}#summary .t-hit > :is(.v,.s):empty{display:none}
 /* the level graph on Your progress */
 .lvc{margin-top:10px;padding:4px 4px 2px;border-radius:9px;background:rgba(0,0,0,.24)}.lvc svg{display:block;width:100%;height:auto;overflow:visible}.lvc text{font:700 11px Nunito,system-ui,sans-serif;fill:currentColor;opacity:.85}
 .lvc .g{stroke:currentColor;opacity:.16}.lvc .l{fill:none;stroke:#8df0a8;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.lvc .a{fill:#8df0a8;opacity:.16}.lvc .e{fill:#8df0a8}
@@ -4514,9 +4518,10 @@ function renderSummary(){
   const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp, skp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}${skp ? ' has-skip' : ''}" ${attrs}${tileEl(pic)}><i class="tgrip" aria-hidden="true"></i><div class="th"><span class="ti">${TICO[ico] || ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}${skp ? mobDie(pic) : ''}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}${sp || ''}${skp || ''}</div>`;
   const vpic = m => m ? `<span class="tvpic">${mobPic(m)}</span>` : '';
   const vname = (m, cls) => `<span class="tvname ${cls || ''}">${m ? esc(m.name) : '—'}</span>`;
-  // Hit rate tile: per 20 levels how many monsters you always hit
-  const hitRows = () => `<div class="xrows">${[[1, 20], [21, 40], [41, 60], [61, 999]].map(([a, b]) => { const L = all.filter(e => e.level >= a && e.level <= b), n = L.filter(e => e.raw >= 1).length;
-    return L.length ? `<div class="hrow"><span>Lv ${b > 200 ? `${a}+` : `${a}–${b}`}</span><i class="gbar"><i style="width:${n / L.length * 100}%"></i></i><b>${n} / ${L.length}</b></div>` : ""; }).join("")}</div>`;
+  // Hit rate tile: one ring with a line per monster, lowest level at the top and then clockwise
+  const hitRing = () => { const L = [...all].sort((a, b) => a.level - b.level), miss = L.filter(e => e.raw < 1), n = L.length;
+    return `<div class="hring"><svg viewBox="0 0 200 200" role="img" aria-label="You always hit ${n - miss.length} of ${n} monsters">${L.map((e, i) => `<line x1="100" y1="4" x2="100" y2="24" transform="rotate(${(i + .5) * 360 / n} 100 100)"${e.raw < 1 ? ' class="ms"' : ""}><title>${esc(e.name)}, Lv ${e.level}: ${Math.floor(e.hit * 100)}% hit</title></line>`).join("")}</svg><div><b class="dval">${n - miss.length}</b><span>of ${n} always hit</span></div></div>
+      <div class="hcap">${miss.length ? `You can miss <b>${miss.length}</b>, from <b>Lv ${miss[0].level}</b>` : "You always hit every monster"}</div>`; };
   const accN = target ? Math.min(5, accPool().filter(e => !e.isPQ).length) : 0;
   const accHid = all.filter(e => e.raw < 1 && (bl.has(e.id) || blNames.has(baseName(e.name))));
   // the ↺ button of a top list brings back only the monsters hidden from that list (the other lists keep theirs); no hidden ones there = no button
@@ -4557,7 +4562,7 @@ function renderSummary(){
           const d = nb && nb.dmg;
           const sub = nb ? `${tileLv(nb)}${cvRow("Damage", `${fmt(Math.round(d.lo))}–${fmt(Math.round(d.hi))}`)}` : nbHid.length ? "You skipped every monster you can hit" : "No monster you can hit yet";
           return tile(`neutral`, (nb ? `data-jump="${nb.id}"` : '') + at, "⚪", "Highest you can hit", nb ? vname(nb) : nbHid.length ? `<span class="near">No next goal</span>` : '—', sub, '', ex, nb || null, split(nb), skipBtn(nb, nbL[1], key, nbHid)); };
-  const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, `You now always hit ${hit100.length === all.length ? `all <b>${all.length}</b>` : `<b>${hit100.length}</b> of the <b>${all.length}</b>`} monsters in MapleStory Classic World.`, `<button class="tmore tgo">Show them ▸</button>`, hitRows() + ex);
+  const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", "", "", `<button class="tmore tgo">Show them ▸</button>`, hitRing() + ex);
   const tctl = t => `<div class="tctl"><button type="button" data-tilechange="${t.id}" title="Show something else on this tile" aria-label="Change this tile">⇄<span> Change</span></button><button type="button" data-tiledel="${t.id}" title="Remove this tile" aria-label="Remove this tile">✕</button></div>`;
   const noMob = (el, n) => `No monster${el ? ` weak to ${el}` : ""}${n ? ` you kill in ${n}${n >= 3 ? "+" : ""} hit${n > 1 ? "s" : ""}` : " you can hit yet"}`;
   const STD = {   // the four standard tiles
