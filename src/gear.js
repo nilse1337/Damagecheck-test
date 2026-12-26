@@ -1856,17 +1856,17 @@ async function crFind(name){
   const sw = {i:["j","l","1","I"], j:["i"], l:["I","1","i"], I:["l","1"], "1":["l","I"], o:["0"], O:["0"], "0":["o","O"], e:["c"], c:["e"], rn:["m"], m:["rn"]};
   const tries = [name];
   for (let p = 0; p < name.length && tries.length < 14; p++) for (const [a, bs] of Object.entries(sw)) if (name.startsWith(a, p) || !p && (name[0].toLowerCase() + name.slice(1)).startsWith(a)) for (const b of bs){ const v = name.slice(0, p) + b + name.slice(p + a.length); if (!tries.includes(v) && /^[A-Za-z0-9]{3,12}$/.test(v)) tries.push(v); }
-  for (const t of tries.slice(0, 14)){ const pic = await crAvatar(t); if (pic){ medalAdd("rank", 1); return {pic, name:t}; } }
+  for (const t of tries.slice(0, 14)){ const pic = await crAvatar(t); if (pic){ medalAdd("rank", 1); return {pic, name:t[0] === name[0] ? t : nameCap(t)}; } }
   return null;
 }
 async function crApply(){   // after the stats: your picture (and right name) from ClassicRank, so the character info step can be skipped
-  const f = await crFind(S.charName); if (!f) return false; f.name = nameCap(f.name);
+  const f = await crFind(S.charName); if (!f) return false;
   if (f.name !== S.charName){ S.charName = f.name; const nm = $("impName"); if (nm) nm.value = f.name; }
   applyCinfo({pic:f.pic, level:S.level, job:S.char.job, fame:S.fame, name:f.name}); IMPW.crUsed = true; save(); return true;
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-usecr]"); if (!b) return;
-  const f = await crFind(S.charName); if (!f) return; f.name = nameCap(f.name); const pic = f.pic; if (f.name !== S.charName) S.charName = f.name;
+  const f = await crFind(S.charName); if (!f) return; const pic = f.pic; if (f.name !== S.charName) S.charName = f.name;
   IMPW.cinfo = {pic, level:S.level, job:S.char.job, jobText:(JOBS[S.char.job] || {}).label || "", fame:S.fame, name:S.charName, cr:true}; IMPW.step = "cinfocheck"; LIVE.mode = "idle";
   try { renderAll(); renderLive(); } catch(e){}
 });
