@@ -4,7 +4,7 @@
 const cpKey = () => { const m = location.hash.match(/^#char\/(windia|zenith)\/([A-Za-z0-9]{3,12})$/); return location.hash === "#profile" ? {me:true} : m ? {world:m[1], name:m[2]} : null; };
 const cpLink = c => `#char/${c.world}/${c.name}`, cpId = c => c.world + "/" + c.name.toLowerCase();
 /* ---- sending: S.scanOf = the character whose stat window was scanned here, so typed-in characters are never sent ---- */
-const charBody = (s, c, score) => ({...c, level:s.scan || null, job:s.job, score, scoreV:GS_V, st:s.st, fame:s.fame, exp:s.exp && s.exp.pct, build:s.build && buildName(s.build), skill:s.skill, skillLv:s.skillLv,
+const charBody = (s, c, score) => ({...c, level:s.scan || null, job:s.job, score, scoreV:GS_V, st:s.st, fame:s.fame, exp:s.exp && s.exp.lv === s.scan ? s.exp.pct : undefined, build:s.build && buildName(s.build), skill:s.skill, skillLv:s.skillLv,
   gear:Object.fromEntries(Object.entries(s.gear || {}).map(([k, g]) => [k, {name:g.name, sub:g.sub, plus:g.plus, slots:g.slots, st:g.st}]))});   // s = a save of the history
 async function charSend(withGear){
   if (!window.__dcPost || window.__newUser || !S.charImported || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "")) return;

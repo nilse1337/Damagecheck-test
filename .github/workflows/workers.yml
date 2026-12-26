@@ -7,6 +7,7 @@
 # Optional: STATREC_TOKEN (GitHub token, Actions read+write on this repo) goes on damagecheck-auth too, for the admin "Train now" button.
 # Optional: CLASSICRANK_KEY (ClassicRank API key) is put on damagecheck-auth as a secret, for the level history on Your progress.
 # Optional: HUB86_KEY (86Hub API key) goes on damagecheck-auth too, for the guild tiles.
+# Optional: MCT_KEY (Maple Classic Tracker key) goes on damagecheck-auth too, for the level and EXP of players who track there.
 # Only the code is replaced: every binding, variable and secret set in the Cloudflare dashboard (DB, DISCORD_*, ADMIN_IDS, GH_TOKEN, ...)
 # is kept (keep_bindings), and the Worker keeps its own compatibility date.
 name: Deploy workers
@@ -50,6 +51,7 @@ jobs:
           STATREC_TOKEN: ${{ secrets.STATREC_TOKEN }}
           CLAUDE_ROUTINE_TOKEN: ${{ secrets.CLAUDE_ROUTINE_TOKEN }}
           HUB86_KEY: ${{ secrets.HUB86_KEY }}
+          MCT_KEY: ${{ secrets.MCT_KEY }}
           WHICH: ${{ github.event.inputs.which }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
@@ -93,5 +95,12 @@ jobs:
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
               echo "Secret HUB86_KEY set on damagecheck-auth"
             else echo "::warning::Secret HUB86_KEY is not set: no guild tiles"; fi
+            if [ -n "$MCT_KEY" ]; then
+              jq -n '{name: "MCT_KEY", text: (env.MCT_KEY | gsub("^\\s+|\\s+$"; "")), type: "secret_text"}' \
+                | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
+              echo "Secret MCT_KEY set on damagecheck-auth"
+              # may our key ask for a player? (a made-up Discord id: the answer is just "not playing")
+              echo "Maple Classic Tracker player call: HTTP $(curl -sS -m 20 -o /dev/null -w '%{http_code}' -X POST -H "X-Partner-Key: $MCT_KEY" -H "Content-Type: application/json" -d '{"discord_id":"123456789012345678"}' https://mapleclassictracker.app/api/partner/current-map || true) (200 = works)"
+            else echo "::warning::Secret MCT_KEY is not set: no level and EXP from Maple Classic Tracker"; fi
           fi
           if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; } && changed src/relay/worker.js; then deploy damagecheck-debug src/relay/worker.js; fi
