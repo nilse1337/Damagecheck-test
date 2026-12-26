@@ -17,7 +17,7 @@ const WHO=[['mage50',50,115,mage(238,262),'fire-arrow'],['mage30',30,69,mage(144
   if(OUT)await p.locator('#glanceBox').screenshot({path:`${OUT}/${n}-${g}-${hk}.png`});
   assert(L.length&&L.every(x=>num(x.v)>0),'every monster has a number');
   const est=L.map(x=>x.v[0]==='~');assert(est.every((e,i)=>e||!est[i-1]),'estimates come after tracked maps');
-  L.forEach((x,i)=>{if(i&&est[i]&&est[i-1])assert(num(x.v)<=num(L[i-1].v),'estimates from high to low');if(x.n==='Red Snail')assert(est[i]&&num(x.v)<30000,'Red Snail: '+x.v);});
+  L.forEach((x,i)=>{if(i&&est[i]&&est[i-1])assert(num(x.v)<=num(L[i-1].v),'estimates from high to low');if(x.n==='Red Snail')assert(est[i]&&num(x.v)<16000,'Red Snail: '+x.v);});
   assert(!p.errs.length,p.errs.join());await p.context().close();};
  const J=WHO.flatMap(w=>['mesos','exphr'].flatMap(g=>[0,1].map(h=>()=>one(w,g,h))));
  J.push(async()=>{const p=await open();await p.click('#welcomeClose');await p.click('[data-tileask=mesos]');await p.waitForTimeout(900);const t=await p.locator('#summary .tile',{hasText:'Best mesos per hour'}).innerText();

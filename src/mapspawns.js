@@ -2,11 +2,15 @@
 const MOB_MAP = {}; "Snail=Snail Hunting Ground I~Maple Road~40~40~0.7|Blue Snail=Snail Hunting Ground III~Maple Road~21~42~0.8|Shroom=Mushroom Garden~Rainbow Street~23~35~1|Red Snail=The Field West of Amherst~Rainbow Street~24~66~0.5|Stump=The Tree That Grew II~Victoria Road~28~70~1|Slime=The Tree That Grew II~Victoria Road~30~70~1|Pig=Thicket Around the Beach II~Victoria Road~18~48~1|Orange Mushroom=Mushroom Garden~Hidden Street~15~34~1.3|Ribbon Pig=L Forest I~Victoria Road~21~73~1|Dark Stump=West Domain of Perion~Victoria Road~21~65~1|Octopus=Damp Tree-Forest~Dungeon~19~46~0.8|Green Mushroom=West Rocky Mountain III~Victoria Road~32~67~0.9|Bubbling=Line 1 <Area 1>~Kerning City Subway~64~64~0.8|Axe Stump=The Forest North of Ellinia~Victoria Road~13~69~1|Blue Mushroom=The Blue Mushroom Forest~Hidden Street~16~32~1|Ghost Stump=Excavation Site I~Victoria Road~23~33~1.2|Stirge=Transfer Area~Kerning City Subway~38~38~0.7|Mano=Thicket Around the Beach III~Victoria Road~1~35~1.5|Jr. Necki=Dangerous Croko I~Warning Street~27~54~1|Horny Mushroom=Ant Tunnel IV~Dungeon~41~64~0.6|Dark Axe Stump=East Rocky Mountain V~Victoria Road~25~51~1.2|Wooden Mask=Excavation Site II~Victoria Road~30~53~0.8|Zombie Mushroom=Ant Tunnel III~Dungeon~61~99~0.6|Rocky Mask=Excavation Site III~Victoria Road~17~25~1.2|Wild Boar=The Land of Wild Boar II~Hidden Street~23~33~1|Evil Eye=The Cave of Evil Eye III~Dungeon~38~40~1.1|Iron Hog=Pig Park II~Hidden Street~22~22~0.7|Fairy=Lingering Regret~Deep Passage~5~42~0.5|King Clang=The King's Sandbar~Hidden Street~1~16~0.9|Ligator=The Swamp of Despair I~Warning Street~41~63~1|Fire Boar=The Burnt Land V~Warning Street~26~48~0.9|Curse Eye=Tree Dungeon, Forest Up North IX~Victoria Road~20~20~0.8|Jr. Wraith=Line 2 <Area 1>~Kerning City Subway~83~97~0.9|Jr. Boogie 1=The Valley of Death~Hidden Street~3~26~0.8|Jr. Boogie 2=Perilous Descent I~Deep Passage~3~23~0.5|Stumpy=Parched Land~Victoria Road~1~10~1|Lupin=Monkey Swamp I~Hidden Street~28~31~1|Lorang=A Look-Out Shed Around the Beach~Florina Road~36~63~1|Glowshroom=Hanging Gardens of Rot~Hidden Street~21~69~0.5|Cold Eye=The Tunnel That Lost Light I~Dungeon~32~52~0.8|Raffle=Forgotten Entrance II~Shallow Passage~14~32~0.8|Mushmom=Someone Else's House~Hidden Street~1~16~1.3|Zombie Lupin=Monkey Swamp III~Hidden Street~31~37~1.1|Golden Stirge=Primeval Forest II~Shallow Passage~6~19~1|Aqumander=Hanging Gardens of Rot~Hidden Street~29~69~0.5|Skeledog=Remains <Tomb> I~Victoria Road~16~23~1.1|Copper Drake=East Rocky Mountain VII~Victoria Road~22~57~0.8|Echopus=Lingering Regret~Deep Passage~16~42~0.5|Tortie=Hot Sand~Florina Road~25~38~1|Rafflesia=Hanging Gardens of Rot~Hidden Street~19~69~0.5|Mummydog=Remains <Tomb> III~Victoria Road~15~21~1.4|Wraith=Line 2 <Area 3>~Kerning City Subway~68~68~0.9|Shade=Cabin of the Forsaken~Hidden Street~1~1~1|Clang=Lorang and Clang~Florina Road~29~47~0.9|Drake=Drake's Meal Table~Dungeon~23~56~0.6|Duskmander=Rotting Shaft II~Deep Passage~14~23~0.8|Croco=Dangerous Croko II~Warning Street~24~54~1|Myewood=Lingering Regret~Deep Passage~21~42~0.5|Malady=The Forest of Evil II~Hidden Street~23~39~1|Zombie Mushmom=The Grave of Mushmom~Dungeon~1~16~1|Stone Golem=Golem's Temple III~Victoria Road~10~23~1.3|Rotten Mushroom=Precipice of Darkness~Deep Passage~17~38~0.6|Skeleton Soldier=Camp 1~Victoria Road~20~25~1|Dark Stone Golem=Sleepy Dungeon V~Dungeon~19~88~0.4|Sporewood=Dilapidated Tomb~Deep Passage~7~24~0.6|Red Drake=Dangerous Valley II~Hidden Street~17~30~1|Rotten Mushmom=Someone Else's Grave~Hidden Street~1~8~1|Wild Kargo=Wild Kargo's Area~Dungeon~14~31~1|Officer Skeleton=Camp 3~Victoria Road~14~20~1.1|Tauromacis=Sanctuary Entrance I~Dungeon~4~17~0.8|Commander Skeleton=Remains <Cliff>~Victoria Road~14~17~0.6|Taurospear=Sanctuary Entrance IV~Dungeon~5~12~0.8|Jr. Balrog=The Cursed Sanctuary~Dungeon~1~1~0.8".split("|").forEach(p => { const i = p.indexOf("="), [map, street, n, total, rate] = p.slice(i+1).split("~"); MOB_MAP[p.slice(0, i)] = {map, street, n:+n, total:+total, rate:+rate}; });
 const mapId = m => m && (m.id || MAP_IDS[m.map + "~" + m.street]);
 /* a map's EXP and mesos per hour come from every monster on it. They only stand for a monster that gives at least half as much of both (spawns x per kill) as the one that gives the most there:
-   a level 4 Red Snail is not worth what the boars around it pay */
+   a level 4 Red Snail is not worth what the boars around it pay. And the number must be possible with that monster alone: no more kills an hour than KPH_MAX, no more of them looted than LOOT_MAX
+   (the most anyone reached on maps with one kind of monster, 26 Dec: 2,095 and 1,268; there players pick up about half of what drops: LOOTED).
+   Nor do players more than 10 levels above you say what you can earn */
+const KPH_MAX = 2200, LOOT_MAX = 1300, LOOTED = 0.52;
 const MAP_TOP = new Map();   // map id -> [EXP, mesos] of the monster that gives the most
-function mobMain(e, id, n){
+function mobMain(e, m, n, x){
+  const id = m.id, mr = mapMesoRate(m), mz = mobMesos(e).avg; if (x.exp > KPH_MAX * e.exp || x.lv > S.level + 10 || mr && (mr.mesos > LOOT_MAX * mz || mr.lv > S.level + 10)) return false;
   if (!MAP_TOP.has(id)) MAP_TOP.set(id, RAW.filter(x => !(x[5] & 1)).reduce((t, x) => { const q = (MOB_MAPS[x[0].slice(1)] || []).find(q => q[0] === id); return q ? [Math.max(t[0], q[1] * x[10]), Math.max(t[1], q[1] * mobMesos({id:x[0], name:x[1], level:x[2]}).avg)] : t; }, [0, 0]));
-  const t = MAP_TOP.get(id); return n * e.exp * 2 >= t[0] && n * mobMesos(e).avg * 2 >= t[1];
+  const t = MAP_TOP.get(id); return n * e.exp * 2 >= t[0] && n * mz * 2 >= t[1];
 }
 /* the map to train a monster on: the one with the best average EXP / hr (Maple Classic Tracker, around your level),
    out of the maps with at least half as many of that monster as its fullest map where it is a main monster (mobMain). None tracked: the fullest map, without a rate (side) */
@@ -18,8 +22,8 @@ function mobMap(e){
   if (MM.c.has(e.id)) return MM.c.get(e.id);
   let best = base, bk = [-1, -1];
   for (const [id, n] of MOB_MAPS[String(e.id).replace(/^m/, "")] || []){
-    if (n * 2 < base.n || !MAP_NAMES[id] || !mobMain(e, id, n)) continue;
-    const [map, street] = MAP_NAMES[id], x = mapExpRate({map, street, id}); if (!x) continue;
+    if (n * 2 < base.n || !MAP_NAMES[id]) continue;
+    const [map, street] = MAP_NAMES[id], m = {map, street, id}, x = mapExpRate(m); if (!x || !mobMain(e, m, n, x)) continue;
     const k = [x.near ? 1 : 0, x.all ? x.all[0] : x.exp];
     if (k[0] > bk[0] || k[0] === bk[0] && k[1] > bk[1]){ bk = k;
       best = id === mapId(base) ? base : {map, street, id, n, total:Object.values(MOB_MAPS).reduce((t, L) => t + ((L.find(q => q[0] === id) || [0, 0])[1]), 0), rate:(Object.values(MOB_MAP).find(q => q.map === map && q.street === street) || base).rate}; }
@@ -75,9 +79,9 @@ function killsPerHour(e, ko, plan){
   const hits = Math.max(1, ko), atk = RR.type === "magic" ? 0.9 : 0.75, mobs = Math.max(1, (RR.at && RR.at.mobs) || 1);
   let k = 3600 / (hits * atk + 1.0);
   if (plan && plan.m && !plan.boss){ k *= Math.min(mobs, Math.max(1, plan.per)); const cap = plan.per * 3600 * (plan.m.rate || 1) / 7; k = Math.min(k, cap); }
-  if (e.isBoss) k = Math.min(k, 6);
-  return k;
+  return Math.min(k, e.isBoss ? 6 : KPH_MAX);
 }
+const mesosPerHour = (e, ko, plan) => mobMesos(e).avg * LOOTED * killsPerHour(e, ko, plan);
 
 /* monster pictures: maplestory.io by GMS id ("version:id", or "region/version:id" for Classic World itself = MCW); a monster that is not in here gets MeowDB's still picture */
 const MOB_GMS = {"Fairy":"95:3000001","Aqumander":"MCW/3.1:57","Axe Stump":1130100,"Blue Mushroom":2220100,"Blue Snail":100101,"Bubbling":1210103,"Clang":4230104,"King Clang":5220000,"Cold Eye":4230100,"Commander Skeleton":7130103,"Copper Drake":4130100,"Croco":5130103,"Curse Eye":3230100,"Dark Axe Stump":2130100,"Dark Stone Golem":5130102,"Dark Stump":1110101,"Darkwood":"MCW/3.1:800035","Drake":5130100,"Duskmander":"MCW/3.1:60","Echopus":"MCW/3.1:58","Evil Eye":2230100,"Fire Boar":3210100,"Ghost Stump":1140100,"Glowshroom":"MCW/3.1:54","Golden Stirge":"MCW/3.1:56","Green Mushroom":1110100,"Horny Mushroom":2110200,"Iron Hog":4230103,"Jr. Balrog":6400008,"Jr. Boogie 1":3230300,"Jr. Boogie 2":3230301,"Jr. Necki":2130103,"Jr. Wraith":3230101,"King Slime":9300003,"Ligator":3110100,"Lorang":3230102,"Lupin":3210800,"Malady":5300100,"Mano":2220000,"Mummydog":4230126,"Mushmom":6130101,"Myewood":"MCW/3.1:61","Octopus":1120100,"Officer Skeleton":6230602,"Orange Mushroom":1210102,"Pig":1210100,"Raffle":"MCW/3.1:55","Rafflesia":"MCW/3.1:59","Red Drake":6130100,"Red Snail":130101,"Ribbon Pig":1210101,"Rocky Mask":2230111,"Rotten Mushmom":"MCW/3.1:700003","Rotten Mushroom":"MCW/3.1:62","Shade":5090000,"Shroom":120100,"Skeledog":4230125,"Skeleton Soldier":5150001,"Slime":210100,"Snail":100100,"Sporewood":"MCW/3.1:63","Stirge":2300100,"Stone Golem":5130101,"Stump":130100,"Stumpy":3220000,"Tauromacis":7130100,"Taurospear":7130101,"Tortie":4130101,"Tutorial Jr. Sentinel":9300018,"Wild Boar":2230102,"Wild Kargo":6230100,"Wooden Mask":2230110,"Wraith":4230102,"Zombie Lupin":4230101,"Zombie Mushmom":6300005,"Zombie Mushroom":2230101};
@@ -254,9 +258,9 @@ function mapExpRate(m){
 function expRateTip(m, r){
   const row = (n, x, on) => `<tr${on ? ' class="on"' : ''}><td>${n}</td><td>${x ? `${fmt(x[0])} / hr` : "too few players"}</td><td>${x ? `${x[1]} players` : ""}</td></tr>`;
   return `<b>EXP per hour on ${esc(m.map)}</b><br>Players around level ${r.lv}${r.far ? ` (too little data at your level ${S.level})` : ""}:`
-    + `<table class="exprt">${r.per.map(([k, x]) => row(EXPR_CLS[k], x, k === r.own)).join("")}${row("All classes", r.all, !r.own)}</table>`
+    + `<table class="exprt">${r.per.map(([k, x]) => row(EXPR_CLS[k], x, k === r.own)).join("")}${row("Map average", r.all, !r.own)}</table>`
     + (r.mesos != null ? `${EXPR_CLS[r.own]} also pick up ${fmt(r.mesos)} mesos / hr${r.pots != null ? ` and use ${fmt(r.pots)} mesos of potions / hr` : ""}.<br>` : "")
-    + `${r.own ? "Shown: your class. The data has no split per job." : EXPR_CLS[r.cls] ? "Shown: the average of all classes, too few of your class were tracked here." : "Shown: the average of all classes."}<br>Half of the players got more, half got less.`;
+    + `${r.own ? "Shown: your class. The data has no split per job." : EXPR_CLS[r.cls] ? "Shown: the map average, too few of your class were tracked here." : "Shown: the map average."}<br>Half of the players got more, half got less.`;
 }
 /* mesos per hour players really pick up on the map, same idea: your class, else the average of the other classes (weighted by players; the API has no all-class number), else the closest level */
 function mapMesoRate(m){
@@ -273,13 +277,13 @@ function mapMesoRate(m){
   return null;
 }
 /* what a per-hour number stands for, shown right under it: your class or the average, plus the level when it isn't yours */
-const rateFrom = r => `${r.own || '<em class="avgt">average</em>'}${r.far ? ` Lv ${r.lv}` : ''}`;
+const rateFrom = r => `${r.own || '<em class="avgt">map average</em>'}${r.far ? `${r.own ? ' ' : '<br>'}Lv ${r.lv}` : ''}`;
 function mesoRateTip(m, r){
   const row = (n, v, pl, on) => `<tr${on ? ' class="on"' : ''}><td>${n}</td><td>${v != null ? `${fmt(v)} / hr` : "too few players"}</td><td>${v != null ? `${pl} players` : ""}</td></tr>`;
   return `<b>Mesos per hour on ${esc(m.map)}</b><br>Players around level ${r.lv}${r.far ? ` (too little data at your level ${S.level})` : ""}:`
-    + `<table class="exprt">${r.per.map(([k, x]) => row(EXPR_CLS[k], x && x[2], x && x[1], k === r.own)).join("")}${row("Average", Math.round(r.avg / 100) * 100, r.n, !r.own)}</table>`
+    + `<table class="exprt">${r.per.map(([k, x]) => row(EXPR_CLS[k], x && x[2], x && x[1], k === r.own)).join("")}${row("Map average", Math.round(r.avg / 100) * 100, r.n, !r.own)}</table>`
     + (r.pots != null ? `${EXPR_CLS[r.own]} use ${fmt(r.pots)} mesos of potions / hr there.<br>` : "")
-    + `Mesos picked up, before potions${r.own ? "" : EXPR_CLS[r.cls] ? ". Shown: the average, too few of your class were tracked here" : ". Shown: the average"}.`;
+    + `Mesos picked up, before potions${r.own ? "" : EXPR_CLS[r.cls] ? ". Shown: the map average, too few of your class were tracked here" : ". Shown: the map average"}.`;
 }
 
 /* confirmed drops (MeowDB: players report drops and vote them up or down), fetched by a GitHub Action into drops.json
