@@ -9,10 +9,10 @@ const js = s => JSON.stringify(s), reqs = JSON.parse(rd("reqs.json")), items = J
   .concat(rd("extra_items.txt").trim().split(";").map(r => { const f = r.split("|"); return [f[0], ...f.slice(1, 6).map(Number), f[6], f[7]]; }));
 const el = {addEventListener(){}}, A = new Function("window", "document", "localStorage", [rd("raw.js"), rd("logic.js"), rd("mapspawns.js"), rd("spawns.js"),
   cut("gear.js", "const ITEMS_RAW", "const defaultWeapon").replace("/*__ITEMS__*/[]", js(items)).replace("/*__SCROLLS__*/[]", rd("scrolls.json")), cut("sets.js", "const SC_T", "\n"), cut("sets.js", "const SC_S", "\n"), cut("stars.js", "const STAR_LIST", "];") + "];",
-  cut("droplist.js", "const USE_FX", "const DROP_COL"), cut("droplist.js", "const STAT_LBL", "/* drops.json"), cut("droplist.js", "function dropIndex", "const DIX"), cut("droplist.js", "const MAP_AREAS", "\n"), cut("droplist.js", "function mapNear", "function nearCard"),
-  "return {RAW, parseEl, intAccFor, MOB_MAPS, MAP_NAMES, DROP_CATS, dropCat, dropSort, MOB_SPAWNS, MAP_NPCS, NPC_MAPS, ITEMS, SUBTYPES, SUB_TO_SLOT, REQ_KEYS, REQ_LBL, SCROLLS, JOB_BIT, SC_T, SC_S, STAR_LIST, USE_FX, STAT_LBL, stText, dropIndex, MAP_AREAS, mapNear}"].join("\n"))({...el, requestIdleCallback(){}}, el, {getItem: () => null});
+  cut("droplist.js", "const USE_FX", "const DROP_COL"), cut("droplist.js", "const STAT_LBL", "/* the drops turned"), cut("droplist.js", "function dropIndex", "const DIX"), cut("droplist.js", "const MAP_AREAS", "\n"), cut("droplist.js", "function mapNear", "function nearCard"),
+  "return {RAW, parseEl, intAccFor, MOB_MAPS, MAP_NAMES, DROP_CATS, dropCat, dropSort, dropMerge, MOB_SPAWNS, MAP_NPCS, NPC_MAPS, ITEMS, SUBTYPES, SUB_TO_SLOT, REQ_KEYS, REQ_LBL, SCROLLS, JOB_BIT, SC_T, SC_S, STAR_LIST, USE_FX, STAT_LBL, stText, dropIndex, MAP_AREAS, mapNear}"].join("\n"))({...el, requestIdleCallback(){}}, el, {getItem: () => null});
 const {RAW, parseEl, intAccFor, MOB_MAPS, MAP_NAMES, DROP_CATS, dropCat, dropSort} = A;
-const DROPS = JSON.parse(fs.readFileSync(from("drops.json"), "utf8")).m, PICS = path.dirname(from("mobs/pic/2.png")), MAPDIR = path.dirname(from("maps/000000040.webp"));
+const read = f => JSON.parse(fs.readFileSync(from(f), "utf8")).m, DROPS = A.dropMerge(read("drops.json"), read("mctdrops.json")), PICS = path.dirname(from("mobs/pic/2.png")), MAPDIR = path.dirname(from("maps/000000040.webp"));
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[c])), fmt = n => n.toLocaleString("en-US");
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), and = L => L.length < 2 ? L.join("") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1];

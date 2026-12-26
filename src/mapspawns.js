@@ -286,28 +286,33 @@ function mesoRateTip(m, r){
     + `Mesos picked up, before potions${r.own ? "" : EXPR_CLS[r.cls] ? ". Shown: the map average, too few of your class were tracked here" : ". Shown: the map average"}.`;
 }
 
-/* confirmed drops (MeowDB: players report drops and vote them up or down), fetched by a GitHub Action into drops.json
-   drops.json: {t: time, m: {"<monster id>": [[itemId, iconId, name, type E/U/S/O, up, down], ...]}}, best first */
+/* what every monster drops: from Maple Classic Tracker (mctdrops.json), and from MeowDB (drops.json) only what is missing there (Niels, 26 Dec). Both fetched by a GitHub Action.
+   mctdrops.json: {m: {"<monster id>": {"<item>": [1 confirmed / 0 likely, kills per drop or 0]}}} · drops.json: {m: {"<monster id>": [[itemId, iconId, name, type E/U/S/O, up, down], ...]}}.
+   The tracker has no item ids, pictures or types, so those come from drops.json by name; icon(name) = the picture of an equip that isn't in there.
+   Together: {"<monster id>": [[itemId, iconId, name, type, kills per drop or 0, 1 = the tracker has it], ...]}, fewest kills first. Items have no links to other sites (Niels) */
 const DROPS = {d:null, st:"idle"};
-const DROP_URLS = ["drops.json", "https://damagecheck.it/drops.json"];
+const mctKey = n => n.toLowerCase().replace(/’/g, "'");
+const DROP_SAME = {27:"26", 28:"26"};   // the three Fairies are one monster here
+const dropRank = (kills, mct) => kills || (mct ? 1e9 : 2e9);
+function dropMerge(meow, mct, icon){
+  const known = new Map(Object.values(meow).flat().map(r => [mctKey(r[2]), r])), T = {}, out = {};
+  for (const [id, L] of Object.entries(mct)) for (const [n, v] of Object.entries(L)){ const t = T[DROP_SAME[id] || id] ||= new Map(), o = t.get(mctKey(n)); t.set(mctKey(n), {n, sure:v[0] || o && o.sure, kills:o && o.kills || v[1]}); }
+  for (const id of new Set([...Object.keys(meow), ...Object.keys(T)])){
+    const t = T[id] || new Map(), L = (meow[id] || []).map(r => { const q = t.get(mctKey(r[2])); return [...r.slice(0, 4), q ? q.kills : 0, q ? 1 : 0]; }), has = new Set(L.map(r => mctKey(r[2])));
+    for (const [k, q] of t) if (q.sure && !has.has(k)){   // only "likely" there and not on MeowDB: not confirmed
+      const r = known.get(k), ico = !r && icon && icon(q.n); if (r || ico) L.push([...(r ? r.slice(0, 4) : [+ico, String(ico), q.n, "E"]), q.kills, 1]); }
+    if (L.length) out[id] = L.sort((a, b) => dropRank(a[4], a[5]) - dropRank(b[4], b[5]));
+  }
+  return out;
+}
 function loadDrops(){
   if (DROPS.st !== "idle") return; DROPS.st = "loading";
-  (async () => { for (const u of DROP_URLS){ try { const r = await fetch(u, {cache:"no-cache"}); if (!r.ok) continue; const d = await r.json(); if (!d || !d.m) continue; DROPS.d = d; DROPS.st = "ok"; renderSoon(); return; } catch(x){} } DROPS.st = "none"; })();
+  const get = async f => { for (const u of [f, "https://damagecheck.it/" + f]){ try { const r = await fetch(u, {cache:"no-cache"}), d = r.ok && await r.json(); if (d && d.m) return d.m; } catch(x){} } return null; };
+  Promise.all([get("drops.json"), get("mctdrops.json")]).then(([a, b]) => { if (a){ DROPS.d = {m:dropMerge(a, b || {}, itemIconId)}; DROPS.st = "ok"; renderSoon(); } else DROPS.st = "none"; });
 }
-/* what Maple Classic Tracker knows of each item, fetched by a GitHub Action into mctdrops.json: {m: {"<monster id>": {"<item>": [1 confirmed / 0 likely, kills per drop or 0]}}}.
-   Its API has no item stats, pictures or ids, those stay as they are. Items have no links to other sites (Niels) */
-const MCT = {m:{}, st:"idle"};
-const mctKey = n => n.toLowerCase().replace(/’/g, "'");
-const mctIndex = m => Object.fromEntries(Object.entries(m).map(([id, L]) => [id, Object.fromEntries(Object.entries(L).map(([n, v]) => [mctKey(n), v]))]));
-function loadMct(){
-  if (MCT.st !== "idle") return; MCT.st = "loading";
-  fetch("mctdrops.json", {cache:"no-cache"}).then(r => r.json()).then(d => { MCT.m = mctIndex(d.m); MCT.st = "ok"; renderSoon(); }).catch(() => { MCT.st = "none"; });
-}
-/* about how many kills one drop takes, 0 = not known */
-const dropKills = (mob, name) => { loadMct(); return ((MCT.m[mob] || {})[mctKey(name)] || [])[1] || 0; };
 var DROPS_OPEN = false;
 const DROP_SHOW = 4, DROP_T = {E:"Equip", U:"Use", S:"Setup", O:"Etc"};
-/* drops sorted by category, from the game's own item ids (130-159 weapons, 204 scrolls, 401/402 ores); inside a category the best voted stay first */
+/* drops sorted by category, from the game's own item ids (130-159 weapons, 204 scrolls, 401/402 ores); inside a category the order stays */
 const DROP_CATS = ["Weapons", "Armor", "Scrolls", "Use", "Ores", "Etc", "Setup"];
 function dropCat(r){
   const g = Math.floor(+r[1] / 1e4), t = r[3];
@@ -330,10 +335,10 @@ function dropsHtml(e){
   const head = `<div class="idhead">🎁 Confirmed drops</div>`;
   const L = mobDrops(e);
   if (!L) return `<div class="idrops">${head}<div class="note">Loading drops…</div></div>`;
-  if (!L.length) return `<div class="idrops">${head}<div class="note">No confirmed drops on MeowDB yet.</div></div>`;
-  const chip = (r, i) => { const [iid, ico, name, t, up, down] = r, kills = dropKills(id, name);
+  if (!L.length) return `<div class="idrops">${head}<div class="note">No confirmed drops known yet.</div></div>`;
+  const chip = (r, i) => { const [iid, ico, name, t, kills] = r;
     const p = (typeof priceOf === "function" && PRICES.d) ? priceOf(name) : null;
-    const tip = `<b>${esc(name)}</b><br>${DROP_T[t] || "Item"}${itemLv(iid) ? ` · ${itemLv(iid)}` : ""} · 👍 ${up} · 👎 ${down} on MeowDB${kills ? `<br>About 1 in ${fmt(kills)} kills (Maple Classic Tracker)` : ""}${p ? `<br>Usual price ~${p[0].toLocaleString()} mesos` : ''}<br>Click for its stats and where it drops.`;
+    const tip = `<b>${esc(name)}</b><br>${DROP_T[t] || "Item"}${itemLv(iid) ? ` · ${itemLv(iid)}` : ""}${kills ? `<br>About 1 in ${fmt(kills)} kills (Maple Classic Tracker)` : ""}${p ? `<br>Usual price ~${p[0].toLocaleString()} mesos` : ''}<br>Click for its stats and where it drops.`;
     return `<a class="idrop d${t}${i >= DROP_SHOW ? ' imx' : ''}" data-item="${+iid}" href="#drops/item-${+iid}" data-tip="${esc(tip)}">${ico ? `<img src="icons/${esc(ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="">` : ''}<span>${esc(name)}</span>${itemLv(iid) ? `<small>${itemLv(iid)}</small>` : ""}</a>`; };
   const cats = DROP_CATS.map((n, c) => [n, L.filter(r => dropCat(r) === c)]).filter(q => q[1].length);
   const more = cats.reduce((n, q) => n + Math.max(0, q[1].length - DROP_SHOW), 0);   // folded: the first few of every category
