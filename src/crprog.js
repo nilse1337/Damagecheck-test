@@ -89,7 +89,7 @@ async function crDaily(){
 }
 function crRefresh(d){   // true = something changed
   const {chains, map} = histChains(), now = {name:d.name, lv:+d.level, t:Date.now()};
-  const fits = (a, t) => sameCharLater({name:a.name, lv:a.lv, job:a.job, t}, Object.assign(now, {job:crJob(d.job) || a.job}));   // same class, no lower level, not faster than possible: else the name was misread and this is someone else
+  const fits = (a, t) => now.lv >= (a.lv || 0) && sameCharLater({name:a.name, lv:a.lv, job:a.job, t}, Object.assign(now, {job:crJob(d.job) || a.job}));   // same class, no lower level, not faster than possible: else the name was misread and this is someone else
   const since = c => Math.min(...HIST.snaps.filter(s => map[s.id] === c.key && s.lv === c.last.lv).map(s => s.t));   // when it got this level, not when it was last saved
   const ch = chains.filter(c => fits(c.last, since(c))).sort((a, b) => b.last.t - a.last.t)[0], base = ch && ch.last, t0 = base ? since(ch) : S.charImported;
   const cur = !!S.charImported && charKey(S.charName) === charKey(d.name) && (!ch || curKey() === ch.key);
@@ -111,3 +111,27 @@ function crRefresh(d){   // true = something changed
   return true;
 }
 setTimeout(crDaily, 8e3); setInterval(crDaily, 60e3);
+/* While you track on Maple Classic Tracker with the same Discord login, your level and EXP here follow along (Niels, 26 Dec). Asked through our own Worker
+   (/tracker), only for the character you have open here. Only what you see yourself: S.statWin.scan stays, so pages, rankings and partners keep the scanned level */
+const MCT_ON = 60e3, MCT_OFF = 180e3;   // how often while you track, and while you don't
+let mctNext = 0, mctBusy = false, mctUp = 0, mctDirty = false;
+const mctFree = () => !(window.__siteOff || []).includes("mctexp") && !document.hidden && !window.__newUser && !!S.charImported && !!window.__dcIn && window.__dcIn() && window.__dcSync.settled() && !document.querySelector(".modal.open, .gcam");
+async function mctTick(){
+  if (mctBusy || Date.now() < mctNext || !mctFree()) return;
+  mctBusy = true; let wait = MCT_OFF;
+  try { const d = await window.__dcGet("/tracker"); if (d.ok && d.playing) wait = MCT_ON; if (d.ok && d.playing && mctFree()) mctApply(d); } catch(e){}
+  mctNext = Date.now() + wait; mctBusy = false;
+}
+function mctApply(d){
+  const lv = d.level, tries = S.statWin && S.level !== S.statWin.level;   // tries = you are trying out another level
+  if (charKey(d.name) !== charKey(S.charName) || !(d.at > S.charImported) || tries || !(lv >= S.level && lv <= 200)) return;
+  if (lv > S.level + 1 && mctUp !== lv){ mctUp = lv; return; }   // several levels at once: only when the next answer says the same, one could be misread
+  const up = lv > S.level, e = Number.isFinite(d.pct) && d.pct >= 0 && d.pct < 100 ? {lv, pct:d.pct, n:d.exp === null ? undefined : d.exp} : null;
+  if (up){ expSet(null); applyCinfo({level:lv}); }
+  if (e && (e.pct !== S.expPct || e.n !== S.exp)){ expSet(e); mctDirty = true; }
+  if (up){ mctSave(); renderAll(); toast(`🔄 ${esc(S.charName)} is now Lv ${lv} (from Maple Classic Tracker)`); } else renderCharHead();
+}
+/* EXP alone is saved when you leave the page: every save goes to your account, and your other open devices load it again */
+function mctSave(){ if (mctDirty){ mctDirty = false; save(); } }
+document.addEventListener("visibilitychange", () => { if (document.hidden) mctSave(); else mctTick(); }); addEventListener("pagehide", mctSave);
+setInterval(mctTick, 10e3);
