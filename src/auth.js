@@ -136,18 +136,29 @@
     }
     setTimeout(() => box.remove(), 3500);
   }
-  /* ---- inbox: the messages an admin wrote with your judged suggestion (only for a logged-in account) ---- */
+  /* ---- inbox: the conversation with an admin about your suggestion (only for a logged-in account) ---- */
   let unread = 0;
   const setUnread = n => { if ((n = n || 0) !== unread){ unread = n; draw(); } };
+  const talkDraft = {};   // answers being typed, by suggestion: closing the window doesn't lose them
   async function inboxOpen(){
-    const box = $("inList"); box.innerHTML = '<p class="note">Loading…</p>'; $("inboxModal").classList.add("open"); setTimeout(() => $("inboxModal").querySelector("[data-close]").focus(), 30);
+    $("inList").innerHTML = '<p class="note">Loading…</p>'; $("inboxModal").classList.add("open"); setTimeout(() => $("inboxModal").querySelector("[data-close]").focus(), 30); await inboxLoad();
+  }
+  async function inboxLoad(){
+    const box = $("inList");
     try {
-      const r = await api("/inbox", "POST", {}); if (!r.ok) throw 0; const L = r.letters, fresh = L.filter(m => !m.readt).map(m => m.id);
-      box.innerHTML = L.map(m => `<article class="inmsg${m.readt ? "" : " new"}"><div class="inh"><b>Damage Check</b><span class="inst${m.status === "accepted" ? "" : " no"}">${m.status === "accepted" ? "✓ Suggestion accepted" : "Suggestion declined"}</span><small>${m.readt ? "" : "New · "}${esc(ago(m.replyt))}</small></div><p>${esc(m.reply)}</p><p class="note">You wrote: ${esc(m.msg)}</p></article>`).join("")
+      const r = await api("/inbox", "POST", {}); if (!r.ok) throw 0; const last = Math.max(0, ...r.talks.flatMap(k => k.letters.filter(l => l.fresh).map(l => l.id)));
+      const line = (us, t, msg, fresh) => `<div class="inl${us ? " us" : ""}"><small><b>${us ? "Damage Check" : "You"}</b> · ${esc(ago(t))}${fresh ? ' · <b class="inew">New</b>' : ""}</small>${esc(msg)}</div>`;
+      box.innerHTML = r.talks.map(k => `<article class="inmsg">${k.status === "new" ? "" : `<span class="inst${k.status === "accepted" ? "" : " no"}">${k.status === "accepted" ? "✓ Suggestion accepted" : "Suggestion declined"}</span>`}${line(0, k.t, k.msg)}${k.letters.map(l => line(l.admin, l.t, l.msg, l.fresh)).join("")}
+        <form class="inform" data-talk="${esc(k.id)}"><textarea class="txt" rows="1" maxlength="2000" required placeholder="Write back…" aria-label="Write back">${esc(talkDraft[k.id] || "")}</textarea><button class="btn primary small">Send</button></form></article>`).join("")
         || '<p class="note" style="margin:0">No messages yet. When we answer a suggestion you sent while logged in, you find the answer here.</p>';
-      if (fresh.length && (await api("/inbox", "POST", {seen: fresh})).ok) setUnread(0);
+      if (!last || (await api("/inbox", "POST", {seen: last})).ok) setUnread(0);
     } catch(e){ if (box.querySelector(".inmsg")) return; box.innerHTML = '<p class="note" style="margin:0">Couldn\'t load your messages. Try again in a moment.</p>'; }
   }
+  $("inList").addEventListener("input", ev => { talkDraft[ev.target.closest("form").dataset.talk] = ev.target.value; });
+  $("inList").addEventListener("submit", async ev => { ev.preventDefault(); const f = ev.target, to = f.dataset.talk, msg = f.querySelector("textarea").value.trim(), b = f.querySelector("button"); if (!msg) return;
+    b.disabled = true; let r = {}; try { r = await api("/inbox", "POST", {to, msg}); } catch(e){}
+    if (r.ok){ delete talkDraft[to]; toast("Message sent"); return inboxLoad(); }
+    b.disabled = false; toast(r.error === "too many" ? "That's a lot of messages. Try again in an hour." : "Not sent. Try again in a moment."); });
   let thankT = 0;
   async function thank(){
     const ids = rd(SUGG_KEY, []), free = () => !document.hidden && !document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.updtoast");
@@ -241,7 +252,7 @@
 .dcbtn img{width:100%;height:100%;object-fit:cover;display:block}
 .dcbtn.dcout{background:#5865f2;border-color:#5865f2;color:#fff}.dcbtn.dcout svg{width:20px;height:20px}
 .dcbtn.sync{border-color:#5865f2}.dcbtn.err{border-color:#ef4444}
-.dcbtn.dcinb{overflow:visible;margin-right:8px;color:var(--text)}.dcinb svg{width:18px;height:18px}.dcinb i{position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#dc2626;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center}
+.dcbtn.dcinb{overflow:visible;margin-left:auto;flex:0 0 auto;color:var(--text)}.dcinb svg{width:18px;height:18px}.dcnum{position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#dc2626;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center;pointer-events:none}
 .dcbtn .dot{position:absolute;right:0;bottom:0;width:9px;height:9px;border-radius:50%;background:#f59e0b;border:2px solid var(--bg)}
 .dclogin{display:flex;align-items:center;gap:6px;background:#5865f2;border-color:#5865f2;color:#fff}
 .dclogin svg{width:18px;height:18px;flex:0 0 auto}
@@ -282,9 +293,9 @@ body > header > .dcwrap{margin-left:8px}
       return show();
     }
     const st = state === "sync" ? "Saving…" : state === "err" ? "Couldn't reach the server — will try again." : state === "newer" ? "Your other device saved newer data." : meta.base ? `Saved · ${ago(meta.base)}` : "Not saved yet";
-    wrap.innerHTML = `<button type="button" class="dcbtn dcinb" data-dc="inbox" title="Inbox" aria-label="Inbox${unread ? `, ${unread} new` : ""}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>${unread ? `<i>${unread}</i>` : ""}</button><button type="button" class="dcbtn${state === "sync" ? " sync" : state === "err" ? " err" : ""}" data-dc="menu" title="${u ? esc(u.name) + " — your account" : "Your account"}">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : DC}${state === "newer" ? '<span class="dot"></span>' : ""}</button>`;
+    wrap.innerHTML = `<button type="button" class="dcbtn${state === "sync" ? " sync" : state === "err" ? " err" : ""}" data-dc="menu" title="${u ? esc(u.name) + " — your account" : "Your account"}${unread ? `, ${unread} new in your inbox` : ""}">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : DC}${state === "newer" ? '<span class="dot"></span>' : ""}</button>${unread ? `<i class="dcnum">${unread}</i>` : ""}`;
     menu.innerHTML = `
-        <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span></div>
+        <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span><button type="button" class="dcbtn dcinb" data-dc="inbox" title="Inbox" aria-label="Inbox${unread ? `, ${unread} new` : ""}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>${unread ? `<i class="dcnum">${unread}</i>` : ""}</button></div>
         <p class="dcst${state === "err" ? " err" : ""}">${st}</p>
         <div class="dcrow"><button type="button" class="btn primary" data-dc="profile">My Profile</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites</button><button type="button" class="btn" data-dc="out">Log out</button></div>
         <p class="note">Your character and character history are saved to your account and loaded on every device you log in on. Your characters have a public page: choose what others see on My Profile.</p>

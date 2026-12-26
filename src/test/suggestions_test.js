@@ -35,28 +35,35 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.deepEqual(await open([mine], B), []);                                        // once
   assert((await judge(mine, {status: "new"})).ok); assert((await judge(mine, {status: "accepted"})).ok);
   assert.deepEqual(await open([mine], B), []);                                        // accepted again: still once
-  // the inbox: only the account itself, only once judged, read once, never for a suggestion without an account
-  const box = async (t, body = {}) => call("/inbox", body, t), unread = async t => (await call("/me", null, t)).unread;
+  // the inbox: only the account's own conversations, only an admin starts one, never for a suggestion without an account
+  const box = async (t, body = {}) => call("/inbox", body, t), unread = async t => (await call("/me", null, t)).unread, said = async () => (await box(B)).talks.map(k => [k.id, k.status, k.letters.map(l => l.msg)]);
   const l1 = (await call("/suggest", {msg: "A tip that gets an answer"}, B, "3")).id, l2 = (await call("/suggest", {msg: "A tip that is declined"}, B, "3")).id;
-  assert.equal((await judge(anon, {reply: "hi"})).error, "sent without logging in, so there is no inbox"); assert.equal(by(anon).reply, null);
-  assert((await judge(l1, {reply: "<b>Nice</b>\nidea"})).ok); assert.deepEqual((await box(B)).letters, []); assert.equal(await unread(B), 0);
+  assert.equal((await judge(anon, {reply: "hi"})).error, "sent without logging in, so there is no inbox");
+  assert.equal((await box(B, {to: l1, msg: "hello?"})).error, "no such conversation"); assert.deepEqual(await said(), []);
   assert((await judge(l1, {status: "accepted", reply: "<b>Nice</b>\nidea"})).ok); assert((await judge(l2, {status: "declined", reply: "Not now"})).ok);
-  assert.deepEqual((await box(B)).letters.map(m => [m.id, m.status, m.reply]).sort(), [[l1, "accepted", "<b>Nice</b>\nidea"], [l2, "declined", "Not now"]].sort()); assert.equal(await unread(B), 2);
-  assert.deepEqual(Object.keys((await box(B)).letters[0]).sort(), ["id", "msg", "readt", "reply", "replyt", "status"]);   // not who wrote it
-  assert.equal((await box(null)).error, "not logged in"); assert.deepEqual((await box(A)).letters, []);
-  await box(A, {seen: [l1, l2]}); assert.equal(await unread(B), 2);                   // somebody else can't mark them read
+  assert.deepEqual(await said(), [[l2, "declined", ["Not now"]], [l1, "accepted", ["<b>Nice</b>\nidea"]]]); assert.equal(await unread(B), 2);
+  let K = (await box(B)).talks; assert.deepEqual([Object.keys(K[0]).sort(), Object.keys(K[0].letters[0]).sort()], [["id", "letters", "msg", "status", "t"], ["admin", "fresh", "id", "msg", "t"]]);   // not who wrote it
+  assert.equal((await box(null)).error, "not logged in"); assert.deepEqual((await box(A)).talks, []);
+  await box(A, {seen: 999}); assert.equal(await unread(B), 2);                         // somebody else can't mark them read, or write in it
+  assert.equal((await box(A, {to: l1, msg: "x"})).error, "no such conversation"); assert.equal((await box(B, {to: l1, msg: " "})).error, "no message");
   let th = await call("/thanks", {ids: []}, B); assert.deepEqual([th.thanks, th.letter], [[l1], true]);
   assert.equal((await call("/thanks", {ids: [l1]})).letter, false);                   // logged out: the thank-you, no message
-  await box(B, {seen: [l1]}); assert.equal(await unread(B), 1);
-  assert((await judge(l1, {topic: "design"})).ok); assert.equal(await unread(B), 1);
-  assert((await judge(l1, {reply: "Better text"})).ok); assert.equal(await unread(B), 2);   // changed: new again
-  assert((await judge(l2, {reply: " "})).ok); assert.deepEqual((await box(B)).letters.map(m => m.id), [l1]);   // taken back
+  await box(B, {seen: K[1].letters[0].id}); assert.equal(await unread(B), 1);         // up to the older one
+  // writing back: counted for the admin until read
+  const todo = async () => (await call("/admin/users", null, A)).requests, before = await todo();
+  assert((await box(B, {to: l1, msg: "Thanks!"})).ok); assert.equal(await todo(), before + 1); assert.equal(await unread(B), 1);
+  R = (await call("/admin/requests", null, A)).requests; assert.deepEqual(by(l1).letters.map(l => [l.admin, l.msg, !!l.readt]), [[1, "<b>Nice</b>\nidea", true], [0, "Thanks!", false]]);
+  assert((await judge(l1, {read: by(l1).letters[1].id})).ok); assert.equal(await todo(), before);
+  assert.equal((await judge(l1, {reply: "Welcome"})).letters.length, 3); assert.equal(await unread(B), 2);
+  assert((await judge(l2, {drop: by(l2).letters[0].id})).ok); assert.deepEqual((await said()).map(k => k[0]), [l1]);   // taken back
+  assert((await judge(l1, {drop: by(l1).letters[1].id})).ok); assert.equal((await said())[0][2].length, 3);             // not the player's own
+  for (let i = 0; i < 9; i++) assert((await box(B, {to: l1, msg: "more " + i})).ok); assert.equal((await box(B, {to: l1, msg: "too much"})).error, "too many");
   assert.equal((await judge(l1, {})).error, "bad request");
   assert((await judge(anon, {topic: "design"})).ok); assert(!(await judge(anon, {topic: "x"})).ok); assert(!(await judge(anon, {status: "x"})).ok); assert(!(await judge("nope", {status: "new"})).ok);
   assert.equal((await call("/suggest", {msg: "short"})).error, "no message");
   for (let i = 0; i < 3; i++) assert((await call("/suggest", {msg: "Another suggestion " + i})).ok);
   assert.equal((await call("/suggest", {msg: "One suggestion too many"})).error, "too many");
   await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {Origin: "https://damagecheck.it", Authorization: "Bearer " + B}});
-  R = (await call("/admin/requests", null, A)).requests; assert.equal(by(mine).user, null); assert.equal(by(mine).char, null); assert.equal(by(l1).reply, null);
+  R = (await call("/admin/requests", null, A)).requests; assert.equal(by(mine).user, null); assert.equal(by(mine).char, null); assert.deepEqual(by(l1).letters, []);
   console.log("suggestions ok"); await mf.dispose();
 })().catch(e => { console.error(e); process.exit(1); });
