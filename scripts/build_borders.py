@@ -29,6 +29,10 @@ def part(name):
     if name == "ninja-castle":   # its upper floors; the rest is behind the roof you sit on
         im = pic("map/800040100").crop((1130, 0, 2410, 545)); m = Image.new("L", im.size)
         ImageDraw.Draw(m).polygon([(0, 0), (1275, 0), (1275, 322), (1234, 325), (1234, 435), (1279, 435), (1279, 490), (1250, 492), (1250, 545), (87, 545), (87, 345), (25, 330)], 255); im.putalpha(ImageChops.multiply(im.getchannel("A"), m)); return im
+    if name.startswith("horntail"):   # all his parts put together the way the game does: every part has its own zero point. The block stands in front of his belly
+        im = Image.new("RGBA", (860, 640))
+        for i, x, y in (7, 287, 363), (9, -21, 144), (8, 257, 183), (5, 210, 321), (6, 0, 321), (2, 243, 505), (4, 10, 505), (3, 81, 628): put(im, pic(f"mob/881000{i}/stand/0", True), 430 - x, 628 - y)
+        return im.crop((140, 0, 720, 458)) if name == "horntail-up" else im.crop((0, 528, 860, 638))
     if name == "bean-head": return pic("mob/8820001/stand/0", True).crop((9, 0, 72, 48))
 JAW = (-1, 29)   # how much lower the open jaw hangs
 
@@ -38,6 +42,7 @@ def pic(path, whole=False):   # "acc1/dryRock/nature/11" = a thing from a map, "
     if a == "item": url, api = f"item/{b[0]}/iconRaw", "https://maplestory.io/api/GMS/83/"
     elif a == "pet": api, url = API, f"Item/Pet/{b[0]}.img/stand0/0"
     elif a == "mcw": url, api = f"mob/{b[0]}/icon", "https://maplestory.io/api/MCW/3.1/"   # Classic World's own monsters
+    elif a == "back": url = f"Map/Back/{b[0]}.img/{'/'.join(b[1:])}"; api = API
     elif a == "map": url, api = f"map/{b[0]}/render", "https://maplestory.io/api/GMS/233/"   # a whole map
     elif a == "new": url, api = f"Map/{b[0]}/{b[1]}.img/{'/'.join(b[2:])}", "https://maplestory.io/api/wz/img/GMS/233/"   # later maps (Zipangu's Sakura Castle)
     else: api, url = API, f"Map/Tile/{b[0]}.img/{'/'.join(b[1:])}" if a == "tile" else f"Mob/{b[0]}.img/{'/'.join(b[1:])}" if a == "mob" else f"Map/Obj/{a}.img/{'/'.join(b)}/0"
@@ -97,6 +102,10 @@ BORDERS = {
   "zakum": dict(tile="moltenRock", k=.7, out=(18, 14, 12), lift=-1, drop=1,
     top=[("dungeon/blueCave/boss/4", -92, .55, 0, -12), ("dungeon/blueCave/boss/4", 92, .55, 1, -12), ("part/zakum-head", 0, .62)], base=[("part/zakum-jaw", -23, .62)],
     up=[("dungeon/blueCave/acc/5", -8, .6)], low=[("dungeon/blueCave/boss/4", -28, .48)]),
+  # Horntail in his own cave (Niels): heads above the block, feet and tail below it. backdrop() makes the cave behind it
+  "horntail": dict(tile="woodCave", k=.55, out=(18, 14, 14), behind=14, wide=400, tall=190, backdrop=1,
+    top=[("back/woodCave/back/22", -128, .3), ("back/woodCave/back/22", 128, .3, 1), ("part/horntail-up", 0, .4)], base=[("part/horntail-low", 0, .4)],
+    up=[], low=[]),
   "pinkbean": dict(tile="darkpurpleToyCastle", k=.8, out=(14, 16, 12),
     top=[("acc4/toyCastle/pet/15", -92, .75), ("acc4/toyCastle/pet/15", 92, .75), ("acc4/toyCastle/nature/14", -116, .7), ("acc4/toyCastle/nature/14", 116, .7, 1), ("part/bean-head", 0, 2)],
     up=[("acc4/toyCastle/nature/14", -8, .7)], low=[("acc4/toyCastle/pet/15", -28, .6)]),
@@ -234,14 +243,22 @@ def build(name, b):
     t, s, d = b["out"]; im = (columns if "columns" in b else castle if "castle" in b else ground)(b)
     save(im, name)
     deep = b.get("deep", 8); up = t - deep
-    mid = b.get("wide", 300) // 2; top = Image.new("RGBA", (2 * mid, 134))
-    for x in b["top"]: thing(top, x, mid, 134)
-    x0, y0, x1, _ = top.getbbox(); half = max(mid - x0, x1 - mid); top = top.crop((mid - half, y0, mid + half, 134)); save(top, name + "-top"); at = [*top.size, b.get("lift", up)]
+    mid, tall = b.get("wide", 300) // 2, b.get("tall", 134); top = Image.new("RGBA", (2 * mid, tall))
+    for x in b["top"]: thing(top, x, mid, tall)
+    x0, y0, x1, _ = top.getbbox(); half = max(mid - x0, x1 - mid); top = top.crop((mid - half, y0, mid + half, tall)); save(top, name + "-top"); at = [*top.size, b.get("lift", up)]
     if "base" in b:
-        low = Image.new("RGBA", (300, 134))
-        for x in b["base"]: thing(low, x, 150, 134)
-        x0, y0, x1, y1 = low.getbbox(); half = max(150 - x0, x1 - 150); low = low.crop((150 - half, y0, 150 + half, y1)); save(low, name + "-base"); at += [*low.size, b.get("drop", 0)]
+        low = Image.new("RGBA", (2 * mid, 134))
+        for x in b["base"]: thing(low, x, mid, 134)
+        x0, y0, x1, y1 = low.getbbox(); half = max(mid - x0, x1 - mid); low = low.crop((mid - half, y0, mid + half, y1)); save(low, name + "-base"); at += [*low.size, b.get("drop", 0)]
+    if "backdrop" in b: backdrop(name)
     print(f"{name}: {at},")
+
+def backdrop(name):   # Horntail's cave as two strips that repeat: the back wall with a tree and light, and the rocks of the ceiling
+    p = lambda n: pic("back/woodCave/" + n, True); far = Image.new("RGBA", (1300, 700)); put(far, p("back/0"), 0, 0); put(far, p("back/1"), 650, 0)
+    put(far, p("back/3"), 822, 56); put(far, p("back/2"), 660, 336)
+    for n, x in ("ani/0/0", 60), ("ani/2/0", 840): put(far, p(n), x, -60)
+    far.crop((0, 60, 1300, 600)).convert("RGB").save(os.path.join(OUT, name + "-cave.webp"), quality=86, method=6)
+    roof = Image.new("RGBA", (705, 184)); [put(roof, p(f"back/{n}"), 141 * i, 0) for i, n in enumerate((12, 13, 14, 15, 16))]; save(roof, name + "-roof")
 
 def save(im, name): im.save(os.path.join(OUT, name + ".webp"), lossless=True, method=6)
 
