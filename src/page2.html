@@ -318,6 +318,9 @@ svg text{font-family:var(--mono)}
 .nav a{padding:6px 12px;border-radius:7px;font-weight:700;font-size:13px;color:var(--muted);text-decoration:none;white-space:nowrap}
 .nav a.on{background:var(--panel);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .page{display:none}.page.on{display:grid}
+/* Gear: of Home only the windows are there */
+#pageCalc.winsonly,.winsonly #layoutMain{display:contents}.winsonly > :not(#layoutMain),.winsonly #layoutMain > .list{display:none!important}
+.itlink{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px}.itlink:hover{color:var(--accent);text-decoration-color:currentColor}
 /* a mushroom house of Henesys without its door, from maplestory.io (GMS 83, Map/Obj/houseGS.img/house6), made a bit brighter */
 .mhome{display:inline-block;width:25.0px;height:20px;margin:-4px 3px -4px 0;vertical-align:-3px;background:url(data:image/webp;base64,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) center/contain no-repeat}
 @media (max-width:520px){header .nav .nvl{display:none}}   /* short nav labels on phones so Tools fits */
@@ -893,7 +896,7 @@ th{padding:8px 8px!important}
 /* drawer */
 .mshade{position:fixed;inset:0;z-index:65;background:rgba(4,7,12,.5);opacity:0;pointer-events:none;transition:opacity .2s}
 /* blur the page behind the monster detail once (a static filter), instead of a live backdrop blur that is recomputed every frame */
-body.mdrawer > header,body.mdrawer .dbgstyle,body.mdrawer #pageCalc > :not(#layoutMain),body.mdrawer #layoutMain > .list{filter:blur(var(--wblur,3px))}
+body.mdrawer > header,body.mdrawer .dbgstyle,body.mdrawer #pageCalc > :not(#layoutMain),body.mdrawer #layoutMain > .list,body.mdrawer #pageGear{filter:blur(var(--wblur,3px))}
 body.mdrawer .mshade{opacity:1;pointer-events:auto}
 /* PC: the shade blurs everything at once, the style's background too; that background stands still meanwhile, so it isn't blurred again every frame */
 @media (min-width:901px){html:not(.lite) body.mdrawer{--wblur:0px}html:not(.lite) body.mdrawer .mshade{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
@@ -5156,8 +5159,9 @@ function renderTools(){
   </article>`).join("");
 }
 function renderPage(){
-  if (location.hash === "#gear" || location.hash === "#history" || location.hash === "#tools" || cpKey()) setDrawer(false);
   const page = cpKey() ? "char" : location.hash === "#gear" ? "gear" : location.hash === "#history" ? "hist" : location.hash === "#tools" ? "tools" : "calc";
+  if (WINS.length && !$({calc:"pageCalc", gear:"pageGear", hist:"pageHist", tools:"pageTools", char:"pageChar"}[page]).classList.contains("on")) setDrawer(false);   // to another page: its windows close
+  $("pageCalc").classList.toggle("winsonly", page === "gear");   // the item, monster and map windows lie in Home and open on Gear too
   $("pageCalc").classList.toggle("on", page === "calc"); $("pageGear").classList.toggle("on", page === "gear"); $("pageHist").classList.toggle("on", page === "hist"); $("pageTools").classList.toggle("on", page === "tools"); $("pageChar").classList.toggle("on", page === "char");
   $("navCalc").classList.toggle("on", page === "calc"); $("navGear").classList.toggle("on", page === "gear"); $("navHist").classList.toggle("on", page === "hist"); $("navTools").classList.toggle("on", page === "tools");
   if (page !== "char") setTimeout(() => medalAdd("tabs", page), 0);   // the 4 tabs of the menu
@@ -5184,7 +5188,7 @@ function renderAll(){
   RR = rawRange();
   EVAL = monsters().map(m => evaluate(m, RR));
   BYID = new Map(EVAL.map(e => [e.id, e]));
-  if (page === "gear"){ renderSettings(); renderGear(); save(); return; }
+  if (page === "gear"){ renderSettings(); renderGear(); if (MDRAWER){ renderInspector(); winDraw(); renderKillGoals(); } save(); return; }
   // Monsters page: optionally preview the suggested gear
   let saved = null, prev = null;
   if (S.gearView !== "current" && Object.keys(S.gear).length + 1 > 0){
