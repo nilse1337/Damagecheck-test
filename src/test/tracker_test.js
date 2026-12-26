@@ -12,7 +12,7 @@ async function worker(){
     return {mf, db, ask: async tok => { const r = await mf.dispatchFetch("https://a/tracker", {headers: {Origin: "https://damagecheck.it", ...(tok ? {Authorization: "Bearer " + tok} : {})}}); return {status: r.status, ...await r.json()}; }}; };
   const w = await mk({MCT_KEY: "k"});
   assert.equal((await w.ask()).status, 401); assert.equal(calls.length, 0, "no login, no call");
-  assert.deepEqual(await w.ask(TOK), {status: 200, ok: true, playing: true, name: "Timmie", level: 70, exp: 412500, pct: 45.83, at: Date.parse("2026-12-25T20:15:04Z")});   // no map
+  assert.deepEqual(await w.ask(TOK), {status: 200, ok: true, playing: true, name: "Timmie", level: 70, exp: 412500, pct: 45.83, map: 10005060, at: Date.parse("2026-12-25T20:15:04Z")});
   assert.deepEqual(calls, [["POST", "https://mapleclassictracker.app/api/partner/current-map", "k", '{"discord_id":"123456789012345678"}']]);
   playing = false; assert.deepEqual(await w.ask(TOK), {status: 200, ok: true, playing: false});
   await w.db.prepare("INSERT INTO offswitches (k) VALUES ('mctexp')").run(); let n = calls.length; assert.equal((await w.ask(TOK)).ok, false); assert.equal(calls.length, n, "switched off"); await w.db.prepare("DELETE FROM offswitches").run();
@@ -38,9 +38,11 @@ async function page(){
     await run(5); await ev(() => document.querySelectorAll(".modal.open").forEach(m => m.classList.remove("open")));
     return {p, n, ev, run, get:() => ev(() => [S.level, S.exp, S.expPct, S.statWin.scan]), bar:() => ev(() => $("cbExp").textContent)};
   }
-  const A = (level, exp, pct, o) => ({ok:true, playing:true, name:"mainy", level, exp, pct, at:NOW, ...o});
+  const A = (level, exp, pct, o) => ({ok:true, playing:true, name:"mainy", level, exp, pct, map:10005060, at:NOW, ...o});
   let ans = {v:A(34, 5000, 45.83)}, t = await open(ans); await t.run(60);
   assert.deepEqual(await t.get(), [34, 5000, 45.83, 34]); assert.match(await t.bar(), /45\.83%.*5,000/); assert(t.n.ask >= 1);
+  assert.equal(await t.ev(() => MAP_NOW && MAP_NOW.id), "010005060"); const was = ans.v; ans.v = {ok:true, playing:false}; await t.run(70); assert.equal(await t.ev(() => MAP_NOW), null, "stopped tracking"); ans.v = was; await t.run(130);
+  await t.ev(() => mctNext = 0);
   await t.run(120); const put = t.n.put, ask = t.n.ask; ans.v = A(34, 6000, 55); await t.run(180); assert.equal((await t.get())[1], 6000); assert.equal(t.n.put, put, "EXP alone is not sent to the account every time"); assert(t.n.ask - ask >= 2 && t.n.ask - ask <= 4, "about once a minute");
   ans.v = A(35, 10, 0.2); await t.run(70); assert.deepEqual(await t.get(), [35, 10, 0.2, 34], "level up, the scanned level stays"); assert.match(await t.ev(() => $("cbSub").textContent), /Lv 35/);
   ans.v = A(36, null, null); await t.run(70); assert.deepEqual((await t.get()).slice(0, 1).concat(await t.ev(() => $("cbExp").hidden)), [36, true], "no EXP known: no old EXP at the new level");
