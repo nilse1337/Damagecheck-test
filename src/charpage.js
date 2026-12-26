@@ -28,7 +28,7 @@ async function cpScores(mine){
   try { await window.__dcPost("/score", {chars:L.map(c => ({world:c.world, name:c.name, t:c.t, score:c.score, scoreV:GS_V}))}); } catch(e){}
 }
 /* ---- what others may see: the claimer picks per part, the Worker leaves the rest out ---- */
-const CP_PARTS = [["score", "Gear score"], ["stats", "Stats"], ["gear", "Equipment"], ["exp", "EXP"], ["build", "Build and attack"], ["fame", "Fame"], ["levels", "Level over time"]];
+const CP_PARTS = [["score", "Gear score"], ["stats", "Stats"], ["gear", "Equipment"], ["exp", "EXP"], ["build", "Build and attack"], ["fame", "Fame"], ["levels", "Level and stats over time"]];
 /* the tooltips of the items scanned in this import, as one picture through the relay to the admin page (Ranking), like the stat window */
 let EQ_SENT = 0;
 async function equipSend(){
@@ -58,7 +58,7 @@ async function equipSend(){
   addEventListener("load", () => setTimeout(go, 0));
   $("hubModal").addEventListener("click", ev => { if (ev.target.closest("[data-close]")) drop(); }); }
 /* ---- the page ---- */
-const CP = {key:null, st:"", c:null, mine:[], lv:""};
+const CP = {key:null, st:"", c:null, mine:[], lv:"", st1:[], fold:false};   // st1: the stats of its scans, the last of each day
 async function cpLoad(k, key){
   const now = () => CP.key === key;
   try {
@@ -71,17 +71,26 @@ async function cpLoad(k, key){
   } catch(e){ if (now()) CP.st = "err"; }
   if (!now()) return; renderCharPage();
   const c = CP.c; if (!c || c.hide.includes("levels") && !c.mine) return;
+  if (c.mine || !c.hide.includes("stats")) try { const j = await window.__dcGet(`/chars?world=${c.world}&name=${c.name}&stats=1`); if (!now()) return;
+    if (j.ok && j.stats){ CP.st1 = lvDays([...j.stats.map(([t, st]) => ({t, st})), ...(c.st && c.lvBy !== "cr" && !c.fault ? [{t:c.t, st:c.st}] : [])]); renderCharPage(); } } catch(e){}
   try { const j = await (await fetch(`${CR_HIST}?world=${c.world}&name=${c.name}`)).json(); if (!now() || !j.ok) return;
     CP.lv = lvChart([...j.levels.map(x => ({t:+x[0], lv:+x[1]})).filter(p => p.lv <= c.level), {t:c.t, lv:c.level}]); renderCharPage(); } catch(e){}
 }
 const cpPic = c => `<div class="hpict"><img src="https://classicrank.com/api/avatar/${c.world}/${encodeURIComponent(c.name)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith('🧍')"></div>`;
+/* a stat over time under its number, only when it changed: the same days as in the tip */
+function cpLine(k){
+  const P = CP.st1.filter(p => Number.isFinite(p.st[k])), V = P.map(p => p.st[k]), lo = Math.min(...V), hi = Math.max(...V), a = P[0], b = P[P.length - 1]; if (P.length < 2 || lo === hi) return "";
+  return `<svg viewBox="0 0 100 22" preserveAspectRatio="none" role="img" aria-label="${a.st[k]} on ${crDay(a.t, true)}, ${b.st[k]} on ${crDay(b.t, true)}" data-tip="${esc(P.slice(-10).map(p => `${crDay(p.t)}: <b>${fmt(p.st[k])}</b>`).join("<br>"))}"><path d="${P.map((p, i) => `${i ? "L" : "M"}${((p.t - a.t) / (b.t - a.t) * 100).toFixed(1)} ${(20 - (p.st[k] - lo) / (hi - lo) * 18).toFixed(1)}`).join("")}"/></svg>`;
+}
+/* your medals, the same for all your characters and without a login too: this is the only place with the button to the medals window */
+const cpMedals = () => { const W = medalWon(); return cpHead("Medals", `${W.length} of ${MEDALS.length} earned`, "glance") + `<section class="panel cpsec" id="profMedals">${W.length ? `<div class="cpmed">${W.map(k => { const m = medalOf(k), r = medalRank(k); return `<div title="${esc(m.d(m.at[r - 1]))}">${medalPic(k)}<b>${m.n}</b><span class="mrk r${medalTier(m, r)}">${medalName(m, r)}</span></div>`; }).join("")}</div>` : `<p class="note">No medals yet. You earn them as your character grows and by using the site.</p>`}<button type="button" class="btn mall${MED.call ? " call" : ""}" data-medals>All medals and borders${framePicks() ? " 🎁" : ""}</button></section>`; };
 const cpHead = (t, sub, c) => `<div class="sechead" data-c="${c || "char"}"><b>${t}</b><span class="sh-sub">${sub || ""}</span></div>`;
 const cpEmpty = (ico, t, x, btn) => `<section class="panel hempty"><div style="font-size:34px">${ico}</div><b>${t}</b><div class="note">${x}</div>${btn || ""}</section>`;
 const cpGo = () => window.__dcIn() ? `<button type="button" class="btn primary" data-newscan="1">Scan my stat window</button>` : `<button type="button" class="btn primary" data-dcgo="1">Log in with Discord</button>`;
 function renderCharPage(){
   const k = cpKey(), box = $("charBody"); if (!k || !box || !window.__dcGet) return;
   const key = (window.__dcIn() ? "in:" : "out:") + (k.me ? "me" : cpId(k));
-  if (CP.key !== key){ Object.assign(CP, {key, st:"load", c:null, mine:[], lv:""}); if (!(k.me && !window.__dcIn())) cpLoad(k, key); else CP.st = "ok"; }
+  if (CP.key !== key){ Object.assign(CP, {key, st:"load", c:null, mine:[], lv:"", st1:[]}); if (!(k.me && !window.__dcIn())) cpLoad(k, key); else CP.st = "ok"; }
   const c = CP.c;
   let h;
   if (CP.st === "load") h = cpEmpty("⏳", "Loading…", "");
@@ -99,13 +108,15 @@ function renderCharPage(){
           ${pc != null ? `<div class="expbar"><b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i></span><span>[${pc}%]</span></div>` : ""}
           <span class="${c.claimed ? "hin" : "cpfree"}">${c.mine ? "✓ Yours" : c.claimed ? "✓ Claimed" : "Not claimed yet"}</span></div>
         <dl class="cpfacts">${facts.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl>
-        ${c.mine ? `<div class="cpact cpshow"><p><b>What others see</b> Tap a part to hide or show it. You always see everything.</p><div>${CP_PARTS.map(([p, l]) => `<button type="button" class="btn small" data-cphide="${p}" aria-pressed="${!off(p)}">${off(p) ? "🚫" : "👁"} ${l}</button>`).join("")}</div></div>` : ""}
+        ${c.mine ? `<details class="cpact cpshow"${CP.fold ? " open" : ""}><summary><b>What others see</b>${c.hide.length ? `${c.hide.length} of ${CP_PARTS.length} parts hidden` : "everything"}</summary><p class="note">Tap a part to hide or show it. You always see everything.</p><div>${CP_PARTS.map(([p, l]) => `<button type="button" class="btn small" data-cphide="${p}" aria-pressed="${!off(p)}">${off(p) ? "🚫" : "👁"} ${l}</button>`).join("")}</div></details>` : ""}
         ${c.mine && (c.fault || !c.level) ? `<div class="cpact" role="status"><p><b class="bad">▲ This scan doesn't count</b> ${esc(c.fault || "The level wasn't read")}. Others don't see this character until you scan your stat window again.</p><button type="button" class="btn primary" data-newscan="1">Scan again</button></div>` : ""}
         ${c.mine || c.can ? `<div class="cpact"><p>${c.open ? "Everyone with the link can see this page." : "This page isn't public yet."}</p>${c.open ? `<button type="button" class="btn" data-cpcopy="${cpLink(c)}">Copy link</button>` : ""}${c.can ? `<button type="button" class="btn" data-cprelease="${cpId(c)}" title="For a character that isn't yours, for example after a misread name">Release</button>` : ""}</div>` : ""}</section>`
-      + (gone("stats") ? "" : cpHead("Stats", mark("stats") || "from the stat window") + `<section class="panel cpsec">${histStats(s)}</section>`)
-      + (!c.claimed || gone("gear") ? "" : cpHead("Equipment", mark("gear") || `${items} item${items === 1 ? "" : "s"}`) + `<section class="panel cpsec">${items ? histEquip(s) : `<div class="note">No equipment scanned yet.</div>`}</section>`)
-      + (CP.lv ? cpHead("Level over time", mark("levels"), "glance") + `<section class="panel cpsec">${CP.lv}</section>` : "");
+      + (c.mine ? cpMedals() : "")
+      + (gone("stats") && !CP.lv ? "" : cpHead(gone("stats") ? "Level over time" : CP.lv ? "Level and stats over time" : "Stats", [off("stats") && c.mine ? "stats hidden for others" : "", off("levels") && c.mine ? "over time hidden for others" : "", CP.st1.length > 1 && !gone("stats") ? `stats since ${crDay(CP.st1[0].t, true)}` : ""].filter(x => x).join(" · ") || (gone("stats") ? "" : "from the stat window"))
+        + `<section class="panel cpsec cpover${CP.lv ? " cpboth" : ""}">${CP.lv}${gone("stats") ? "" : histStats(s, CP.st1.length > 1 ? CP.st1[0] : null, cpLine)}</section>`)
+      + (!c.claimed || gone("gear") ? "" : cpHead("Equipment", mark("gear") || `${items} item${items === 1 ? "" : "s"}`) + `<section class="panel cpsec">${items ? histEquip(s) : `<div class="note">No equipment scanned yet.</div>`}</section>`);
   }
+  if (k.me && !(CP.st === "ok" && c)) h += cpMedals();
   if (box.dataset.h !== h){ box.dataset.h = h; box.innerHTML = h; }
 }
 document.addEventListener("click", async ev => {
@@ -114,8 +125,9 @@ document.addEventListener("click", async ev => {
   const hb = ev.target.closest("[data-cphide]"); if (hb){ const c = CP.c, p = hb.dataset.cphide; if (hb.disabled) return; document.querySelectorAll("[data-cphide]").forEach(b => b.disabled = true);
     try { const r = await window.__dcPost("/hide", {world:c.world, name:c.name, hide:c.hide.includes(p) ? c.hide.filter(x => x !== p) : [...c.hide, p]}); if (!r.ok) throw 0; c.hide = r.hide; } catch(e){ toast("Couldn't save that. Try again in a moment."); }
     $("charBody").dataset.h = ""; renderCharPage(); const f = document.querySelector(`[data-cphide="${p}"]`); if (f) f.focus({preventScroll:true}); return; }
-  const rl = ev.target.closest("[data-cprelease]"); if (!rl) return;
-  if (!rl.classList.contains("sure")){ rl.classList.add("sure"); rl.textContent = "Release it?"; setTimeout(() => { if (rl.isConnected){ rl.classList.remove("sure"); rl.textContent = "Release"; } }, 3500); return; }   // two clicks, like the ✕ on Characters
-  const [world, name] = rl.dataset.cprelease.split("/");
+  const rl = ev.target.closest("[data-cprelease]"); if (rl){ $("relOk").dataset.id = rl.dataset.cprelease; $("relWho").textContent = CP.c.name; $("releaseModal").classList.add("open"); return; }
+  if (!ev.target.closest("#relOk")) return;
+  $("releaseModal").classList.remove("open"); const [world, name] = $("relOk").dataset.id.split("/");
   try { const r = await window.__dcPost("/unclaim", {world, name}); if (!r.ok) throw 0; if (S.scanOf === world + "/" + name){ S.scanOf = null; save(); } toast("✓ Released: another account can claim it now"); CP.key = null; renderCharPage(); } catch(e){ toast("Couldn't release it. Try again in a moment."); }
 });
+document.addEventListener("toggle", ev => { if (ev.target.matches(".cpshow")) CP.fold = ev.target.open; }, true);   // stays open while you hide parts

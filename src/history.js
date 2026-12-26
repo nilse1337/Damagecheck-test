@@ -73,7 +73,9 @@ function snapNow(why){
 /* the level of a save as far as it's real: from a scan or from ClassicRank, not typed. null = only typed. Saves from before 25 Dec don't say, so those count */
 const lvOf = s => s.cr || s.scan === undefined ? s.lv : s.scan;
 const buildName = b => b === "DEX daggers" ? "LUK bandit" : b;   // older saves used another name
-const snapSig = s => JSON.stringify([s.lv, s.job, s.fame, s.st, s.gear, s.pic, s.build || null]);
+/* what makes a save different from another. The order of the fields and a new picture of the same character don't count */
+const sigSort = v => !v || typeof v !== "object" ? v : Array.isArray(v) ? v.map(sigSort) : Object.fromEntries(Object.keys(v).sort().filter(k => v[k] != null).map(k => [k, sigSort(v[k])]));
+const snapSig = s => JSON.stringify(sigSort([s.lv, s.job, s.fame, s.st, s.gear, s.build || null]));
 /* the build in use right now (picked or detected), as its label — e.g. "STR bandit" */
 function curBuildLabel(){ try { const cb = currentBuild(); if (!cb) return null; const it = BUILDS[cb.gk].list.find(x => x.k === cb.k); return it ? it.l : null; } catch(e){ return null; } }
 /* is there something to save? "new" = this character has no slot yet, "changed" = it differs from its loaded snapshot */
@@ -82,7 +84,7 @@ function histDirty(){
   const now = snapNow(""), k = skey(now);
   if (!HIST.snaps.some(x => skey(x) === k)) return "new";
   const ld = HIST.snaps.find(x => x.id === S.curSnap && skey(x) === k) || [...HIST.snaps].reverse().find(x => skey(x) === k);
-  return ld && snapSig(ld) === snapSig(now) ? null : "changed";
+  return ld && snapSig(ld) === snapSig(now) && (!now.pic || now.pic === ld.pic) ? null : "changed";
 }
 // you deleted the character that's loaded now (all its rows): the automatic save must not put it straight back (it did, so
 // a random template couldn't be removed). Saving it yourself, or another character, lifts this
@@ -96,8 +98,19 @@ function histSnapshot(why, force){
   const prev = [...HIST.snaps].reverse().find(s => skey(s) === skey(snap));
   medalUse(prev, snap);
   const sig = snapSig;
-  if (!force && prev && sig(prev) === sig(snap)){ prev.t = snap.t; prev.scan = snap.scan; if (snap.exp) prev.exp = snap.exp; histSave(); S.curSlot = skey(snap); S.curSnap = prev.id; return prev; }
+  if (!force && prev && sig(prev) === sig(snap)){ prev.t = snap.t; prev.scan = snap.scan; if (snap.pic) prev.pic = snap.pic; if (snap.exp) prev.exp = snap.exp; histSave(); S.curSlot = skey(snap); S.curSnap = prev.id; return prev; }
   HIST.snaps.push(snap); if (HIST.snaps.length > 200) HIST.snaps.shift(); histSave(); S.curSlot = skey(snap); S.curSnap = snap.id; return snap;
+}
+/* the automatic save. Nothing changed: no new save, it goes together with the last one. Small changes close together update the same save; put back what it was = that save is gone again */
+function histAuto(){
+  const snap = snapNow("Saved automatically"), k = skey(snap), L = HIST.snaps.filter(s => skey(s) === k).reverse(), [prev, before] = L, is = s => !!s && snapSig(s) === snapSig(snap);
+  medalUse(prev, snap);
+  const recent = !!prev && prev.auto && Date.now() - prev.t < 15 * 60e3, back = recent && !(S.histFav && S.histFav[prev.id]) && is(before) ? before : null;
+  let to = is(prev) ? prev : back || L.find(s => s.id === S.curSnap && is(s));
+  if (to){ if (snap.pic) to.pic = snap.pic; if (snap.exp) to.exp = snap.exp; if (to === back) HIST.snaps = HIST.snaps.filter(s => s !== prev); }
+  else if (recent) to = Object.assign(prev, snap, {id:prev.id, auto:true});
+  else { to = histSnapshot("Saved automatically", true); to.auto = true; }
+  histSave(); S.curSlot = skey(to); S.curSnap = to.id;
 }
 /* make a saved character (snapshot) the one every page uses */
 function histUse(id){
@@ -205,15 +218,15 @@ function histIcons(s, changed){
 }
 /* the stat tiles and the equipment cards of a save, also used by the character page (charpage.js) */
 const histMain = s => ({warrior:"str", bowman:"dex", thief:"luk", magician:"int"})[(JOBS[s.job] || {}).cls] || null;
-function histStats(s, ref){
+function histStats(s, ref, line = () => ""){   // line(key): a small graph under a stat
   const st = s.st || {}, main = histMain(s);
   const dv = k => { if (!ref || ref.st[k] == null || st[k] == null) return ''; const d = st[k] - ref.st[k]; return d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${fmt(d)}</small>` : ''; };
-  const tile = (l, v, k, cls) => `<div class="kst ${cls || ''}"><span>${l}</span><b>${v}</b>${k ? dv(k) : ''}</div>`;
+  const tile = (l, v, k, cls, g = k) => `<div class="kst ${cls || ''}"><span>${l}</span><b>${v}</b>${k ? dv(k) : ''}${line(g)}</div>`;
   return `<div class="kgrid hk">
       ${tile("Attack range", st.atkMax ? `${fmt(st.atkMin || 0)}<i>~</i>${fmt(st.atkMax)}` : "—", "atkMax", "wide rng")}
       ${tile("Accuracy", st.acc ?? "—", "acc")}${tile("Magic", st.magic ?? "—", "magic")}
       ${["str","dex","int","luk"].map(k => tile(k.toUpperCase(), st[k] ?? "—", k, k === main ? "main" : "")).join("")}
-      ${tile("Crit rate", st.critRate != null ? st.critRate + "%" : "—")}${tile("Crit dmg", st.critDmg != null ? st.critDmg + "%" : "—")}</div>`;
+      ${tile("Crit rate", st.critRate != null ? st.critRate + "%" : "—", "", "", "critRate")}${tile("Crit dmg", st.critDmg != null ? st.critDmg + "%" : "—", "", "", "critDmg")}</div>`;
 }
 function histEquip(s, prev){
   const main = histMain(s);
