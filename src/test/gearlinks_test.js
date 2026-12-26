@@ -19,13 +19,17 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  const g=(sub,st,slots,name='')=>({name,sub,st,slots});
  await ev(`(()=>{setJob('ilwizard');Object.assign(S.char,{str:6,dex:9,int:235,luk:46,atkMin:43,atkMax:58,magic:293,critRate:9,critDmg:124});S.level=48;S.baseAcc=126;S.charImported=Date.now();S.charTemplate=0;S.charName='Tester';S.tour='done';S.importDone=true;S.gearShow='useful';
   const it=ITEMS.find(i=>i.sub===4&&i.slots===5&&usable(i,'magician'))||ITEMS.find(i=>i.sub===4&&i.slots>=5);
-  S.gear=${JSON.stringify({weapon:g(17,{matk:58},4),hat:g(0,{int:1},3),overall:g(2,{int:3},5),cape:g(6,{},3),earrings:g(8,{int:1},3)})};S.gear.gloves={name:it.name,sub:4,st:{...it.st},slots:1,plus:0};S.statRef={t:Date.now(),base:{str:4,dex:4,int:230,luk:40},gear:gearSums()};save();})()`);
+  S.gear=${JSON.stringify({weapon:g(17,{matk:58},4),hat:g(0,{int:1},3),overall:g(2,{int:3},5),cape:g(6,{},3),earrings:g(8,{int:1},3)})};S.gear.gloves={name:it.name,sub:4,st:{...it.st},slots:1,plus:0};const em=ITEMS.find(i=>i.name==='Emerald Earrings');S.gear.earrings={name:em.name,sub:em.sub,st:{...em.st},slots:1,plus:0};S.statRef={t:Date.now(),base:{str:4,dex:4,int:230,luk:40},gear:gearSums()};save();})()`);
  await p.reload();await p.waitForTimeout(3000);await ev(`(()=>{document.querySelectorAll('.modal.open,.welcome').forEach(m=>m.classList.remove('open'));renderAll()})()`);
  const links=await p.$$eval('#scrollList .urow .utitle a.itlink',L=>L.map(a=>a.closest('b').textContent));console.log(links);
- assert.ok(links.some(t=>t.startsWith('Buy a new '))&&await p.$$eval('#scrollList .ufacts a.itlink',L=>L.length)>2);
+ assert.ok(await p.$$eval('#scrollList .ufacts a.itlink',L=>L.length)>2);
+ // everything to buy for one slot is one row, a new one of what you wear is in that stack
+ const stacks=await ev(`(()=>{S.altOpen={gloves:true,earrings:true};renderAll();return [...document.querySelectorAll('#scrollList .urow')].map(r=>[r.querySelector('[data-rgrade]')?.dataset.rgrade.split(':')[0],r.querySelector('.utitle b').textContent,[...r.querySelectorAll('.ualt .sname>b')].map(b=>b.textContent),[...r.querySelectorAll('.upct')].map(e=>parseFloat(e.textContent))])})()`);
+ console.log(JSON.stringify(stacks));const buys=stacks.filter(r=>r[0]&&!r[1].startsWith('Scroll your'));assert.equal(new Set(buys.map(r=>r[0])).size,buys.length);
+ for(const [slot,n] of [['gloves','Buy a new '+await ev('S.gear.gloves.name')],['earrings','Buy a new Emerald Earrings']]){const r=buys.find(r=>r[0]===slot);assert.ok(r[2].includes(n),slot);assert.deepEqual(r[3],[...r[3]].sort((a,b)=>b-a));}
  const wins=()=>ev(`WINS.map(w=>w.k).join()`),title=()=>p.textContent('#itemDrawer h2'),shot=n=>OUT&&p.screenshot({path:`${OUT}/${n}_${w}.png`});
  const shown=s=>p.$eval(s,e=>{const r=e.getBoundingClientRect(),x=document.elementFromPoint(r.left+r.width/2,Math.min(innerHeight-5,r.top+60));return e.contains(x)});
- const a=p.locator('#scrollList .utitle b:has(.whytip) a.itlink').first(),name=await a.textContent();
+ const a=p.locator('#scrollList .ualt b:has(.whytip) a.itlink').first(),name=await a.textContent();
  await a.scrollIntoViewIfNeeded();await shot('list');const y=await p.evaluate(()=>scrollY);
  await a.click();await p.waitForTimeout(600);assert.equal(await title(),name);assert.ok(await shown('#itemDrawer'));assert.equal(await p.evaluate(()=>location.hash),'#gear');await shot('item');
  await ev('renderAll()');assert.equal(await wins(),'item');   // prices that arrive don't close it

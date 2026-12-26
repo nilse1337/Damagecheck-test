@@ -387,7 +387,7 @@ function usefulList(R, max = 10){
         const failed = Math.max(0, used - Math.min(used, succ));
         if (gF > gC + 0.0005 && failed > 0 && fresh.m > (curBest ? curBest.m : 0) + 1e-9){
           const raw = gainOf(Object.assign({}, extra, {[slot]: {st:base.st, sub:base.sub}}));
-          out.push({kind:"item", rebuy:true, failed, used, slot, g:gF, raw, m:fresh.m, share: 0, hit, goal: goalWord(fromSt, fresh.to, slot, base.sub, extra), name:base.name, id:itemIconId(base.name), lv:base.lv, d:diff(fresh.to, fromSt), sc: fresh.sc ? {n:base.slots, sc:fresh.sc, rate:gradeFor(slot)} : null});
+          out.push({kind:"item", rebuy:true, failed, used, slot, it:base, from:fromSt, to:fresh.to, g:gF, raw, m:fresh.m, share: 0, hit, goal: goalWord(fromSt, fresh.to, slot, base.sub, extra), name:base.name, id:itemIconId(base.name), lv:base.lv, d:diff(fresh.to, fromSt), sc: fresh.sc ? {n:base.slots, sc:fresh.sc, rate:gradeFor(slot)} : null});
         }
       } }
     if (cur && cur.slots > 0 && gradeFor(slot)){
@@ -542,7 +542,7 @@ function usefulColumn(R){
   const R2 = Object.assign({}, R, {mob:dummy, base:valueWith({}, R.model, dummy)});
   const onSet = S.gearView === "set", goal = S.usefulGoal || "damage";
   let L = [];
-  const list = () => (onSet ? usefulOnSet : usefulList)(R2, S.usefulFixed ? 99 : 10);
+  const list = () => (onSet ? usefulOnSet : usefulList)(R2, 99);
   try { L = list();
     // a row whose picked scroll % has nothing for this goal mustn't vanish: show it with the % that does work, and say why
     const keepRG = S.usefulRowGrade || {};
@@ -555,14 +555,21 @@ function usefulColumn(R){
       }
     }
   } catch(e){ console.error(e); return `<div class="empty">Something went wrong working out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
-  if (S.usefulFixed) L = keepOrder(L, JSON.stringify([goal, onSet, S.usefulNew, S.level, Object.entries(S.gear).map(([k, g]) => [k, g.name, g.sub, g.slots])])).slice(0, 10);
-  return usefulColumn0(R2, L, goal, onSet);
+  L = stackBuys(L);
+  if (S.usefulFixed) L = keepOrder(L, JSON.stringify([goal, onSet, S.usefulNew, S.level, Object.entries(S.gear).map(([k, g]) => [k, g.name, g.sub, g.slots])]));
+  return usefulColumn0(R2, L.slice(0, 10), goal, onSet);
+}
+/* everything you can buy for one slot is one row, a new one of what you wear included: the best on top, the rest folds out under it. L is sorted, best first */
+function stackBuys(L){
+  const top = {};
+  return L.filter(x => { const t = top[x.slot]; if (x.kind !== "item") return true; if (!t){ top[x.slot] = x; return true; }
+    t.alts = [...(t.alts || []), x, ...(x.alts || [])].sort((a, b) => b.m - a.m); return false; });
 }
 /* Sorting on Fixed: the rows stay where they are when you pick another scroll %. Another goal or other gear is a new list, so that sorts once more.
    A row that wasn't there before comes right after the other row of its slot */
 function keepOrder(L, list){
-  const key = x => x.slot + (x.rebuy ? "+" : "|" + x.kind), o = S.usefulOrder && S.usefulOrder.list === list ? S.usefulOrder.keys : L.map(key);
-  L.forEach(x => { if (o.includes(key(x))) return; const at = o.findLastIndex(k => k.split(/[+|]/)[0] === x.slot); o.splice(at < 0 ? o.length : at + 1, 0, key(x)); });
+  const key = x => x.slot + "|" + x.kind, o = S.usefulOrder && S.usefulOrder.list === list ? S.usefulOrder.keys : L.map(key);
+  L.forEach(x => { if (o.includes(key(x))) return; const at = o.findLastIndex(k => k.split("|")[0] === x.slot); o.splice(at < 0 ? o.length : at + 1, 0, key(x)); });
   S.usefulOrder = {list, keys:o};
   return L.sort((a, b) => o.indexOf(key(a)) - o.indexOf(key(b)));
 }
@@ -575,8 +582,7 @@ function usefulColumn0(R, L, goal, onSet){
   return html + (rowErr.length ? `<div class="note" style="margin-top:6px">⚠ ${rowErr.length} upgrade${rowErr.length > 1 ? 's' : ''} couldn't be shown (${esc(rowErr.slice(0, 2).join(" · "))}). Please send feedback.</div>` : "")
     || `<div class="empty">Nothing left to add for this goal.</div>`;
   function urowHtml(x, i){
-    const why = x.rebuy ? ` class="whytip" data-tip="${esc(`<b>Why buy a new one?</b><br>Yours is +${x.used - x.failed} with ${x.failed} failed scroll${x.failed > 1 ? 's' : ''} (${x.used} slots used) — a fresh one with every scroll working beats it.`)}"` : '';
-    const title = (x.kind === "scroll" ? "Scroll your " : x.rebuy ? `<span${why}>Buy a new</span> ` : "") + itemLink(x.name, esc(x.name));
+    const title = (x.kind === "scroll" ? "Scroll your " : "") + buyName(x);
     const facts = x.kind === "stars" ? `${ammoName()} · W.ATK +${x.d.watk} vs ${esc(curStar()[0])}`
       : x.kind === "scroll" ? `${scShort(x.sc)} → <b>${deltaLine(x.d)}</b> if all work`
       : `${SLOTS.find(s => s[0] === x.slot)[1]}${x.lv ? ' · Lv ' + x.lv : ''}${x.sc ? ' · ' + scShort(x.sc) : ''}`;
@@ -604,6 +610,11 @@ function rowGrades(x){
   const warn = x.noGrade ? `<div class="note" style="flex:1 1 100%;color:var(--warn,#f59e0b)">No ${gradeLbl(x.noGrade)} scroll adds this for your ${esc(SLOTS.find(s2 => s2[0] === x.slot)[1].toLowerCase())} — shown with ${gradeLbl(x.altGrade)}.</div>` : x.sc && x.sc.sc.destroy ? `<div class="note" style="flex:1 1 100%;color:var(--warn,#f59e0b)">A Chaos scroll that fails can destroy the item.</div>` : "";
   return `<div class="urgrade">${warn}<span class="note">Scroll %:</span>${have.map(r => `<button type="button" class="rg r${Math.abs(r)} ${r === g ? 'on' : ''}" data-rgrade="${x.slot}:${r}"${r < 0 ? ` title="${CHAOS_TIP}"` : ""}>${gradeLbl(r)}</button>`).join("")}${x.sc ? `<span class="rgsc">${scrollImg(x.sc.sc, "rgimg")}<i class="r${x.sc.sc.rate}">${scRate(x.sc.sc)}</i>${scrollEach(x.sc.sc)}</span>` : ''}</div>`;
 }
+/* the name of an upgrade, with why a new one of the item you wear helps */
+function buyName(x){
+  const why = x.rebuy ? ` class="whytip" data-tip="${esc(`<b>Why buy a new one?</b><br>Yours is +${x.used - x.failed} with ${x.failed} failed scroll${x.failed > 1 ? 's' : ''} (${x.used} slots used) — a fresh one with every scroll working beats it.`)}"` : '';
+  return (x.rebuy ? `<span${why}>Buy a new</span> ` : "") + itemLink(x.name, esc(x.name));
+}
 const altOpen = slot => !!(S.altOpen && S.altOpen[slot]);
 function altRow(a, goal, R, max){
   const sc = a.sc ? `${a.sc.n}× ${esc(a.sc.sc.target)} ${esc(a.sc.sc.stat)} Scroll ${scRate(a.sc.sc)}` : "";
@@ -613,7 +624,7 @@ function altRow(a, goal, R, max){
   const ch = GSTATS.filter(([k]) => Math.abs(((a.to || {})[k] || 0) - ((a.from || {})[k] || 0)) >= 0.05)
     .map(([k, l]) => { const f = (a.from || {})[k] || 0, t = (a.to || {})[k] || 0; return `<span class="${t > f ? 'ok' : 'bad'}">${l} ${fmt(f)} → ${fmt(t)}</span>`; }).join(" · ");
   const it = a.g * (a.share === undefined ? 1 : a.share), scp = a.g - it;
-  return `<div class="ualt"><div class="sname">${iconImg(a.id, "")}<b>${itemLink(a.name, esc(a.name))}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
+  return `<div class="ualt"><div class="sname">${iconImg(a.id, "")}<b>${buyName(a)}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
     <div class="ufacts">${ch || 'same stats'}${a.sc ? ' · with ' + scShort(a.sc) + ' ' + scrollEach(a.sc.sc) : ''}</div>
     <div class="ufacts">${[a.sc ? splitLine(Object.assign({kind:"item"}, a)) : '', reqLine(a.it, w), a.hit != null && R.base.hitP != null && a.hit - R.base.hitP > 0.004 ? `🎯 hit rate ${(R.base.hitP*100).toFixed(1)}% → ${(a.hit*100).toFixed(1)}%` : ''].filter(Boolean).join(' · ')}</div>
     <div class="ubar">${it > 0 ? `<i class="ui" style="width:${it/max*100}%"></i>` : ''}${scp > 0 ? `<i class="us" style="width:${Math.max(2, scp/max*100)}%"></i>` : ''}</div></div>`;
