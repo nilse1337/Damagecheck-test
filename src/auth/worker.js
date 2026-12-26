@@ -64,7 +64,7 @@ export default {
       }
       if (url.pathname === "/inbox" && req.method === "POST") return await inbox(req, env, user, out);
       if (url.pathname === "/tracker" && req.method === "GET") return await tracker(env, user, out);
-      if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0, admin: await isAdmin(env, user.id), owner: isOwner(env, user.id), unread: (await env.DB.prepare(`SELECT COUNT(*) AS n FROM suggestions WHERE ${LETTER} AND readt IS NULL`).bind(user.id).first()).n});
+      if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0, admin: await isAdmin(env, user.id), owner: isOwner(env, user.id), unread: (await env.DB.prepare("SELECT COUNT(*) AS n FROM suggestions s JOIN letters l ON l.sugg = s.id WHERE s.user = ? AND l.admin = 1 AND l.readt IS NULL").bind(user.id).first()).n});
       if (url.pathname === "/data" && req.method === "GET"){
         const r = await env.DB.prepare("SELECT data, updated FROM users WHERE id = ?").bind(user.id).first();
         return out({ok: true, data: r && r.data ? JSON.parse(r.data) : null, updated: r ? r.updated || 0 : 0});
@@ -327,7 +327,7 @@ const topicList = () => TOPICS.map(([k, name]) => ({k, name}));
 const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
 const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
 // an account is deleted: its medals, invites and claimed characters go, its suggestions stay without a name
-const forget = (env, id) => ["UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL, reply = NULL WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?"].map(q => env.DB.prepare(q).bind(id));
+const forget = (env, id) => ["DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?"].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
   const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(); if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
@@ -346,15 +346,27 @@ async function thanks(req, env, user, out){
   const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
   const seen = list(b.seen), ids = list(b.ids);
   if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
-  const {results} = await env.DB.prepare(`SELECT id, user, reply FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
-  return out({ok: true, thanks: results.map(r => r.id), letter: !!user && results.some(r => r.reply && r.user === user.id)});   // letter: there is a personal message with it, in the inbox
+  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  return out({ok: true, thanks: results.map(r => r.id), letter: !!user && results.some(r => r.letter && r.user === user.id)});   // letter: there is an unread personal message with it, in the inbox
 }
-// the inbox: the messages an admin wrote with a judged suggestion, only those of the logged-in account. {seen: ids}: these were read
-const LETTER = "user = ? AND reply IS NOT NULL AND status != 'new'";
+// the inbox: the conversations an admin started about a suggestion, only those of the logged-in account. {seen: id}: read up to this message; {to: suggestion, msg}: write back
 async function inbox(req, env, user, out){
-  const b = await readSmall(req) || {}, seen = (Array.isArray(b.seen) ? b.seen : []).filter(x => typeof x === "string").slice(0, 50);
-  if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET readt = ? WHERE ${LETTER} AND readt IS NULL AND id IN (${seen.map(() => "?").join(",")})`).bind(Date.now(), user.id, ...seen).run(); return out({ok: true}); }
-  return out({ok: true, letters: (await env.DB.prepare(`SELECT id, msg, status, reply, replyt, readt FROM suggestions WHERE ${LETTER} ORDER BY replyt DESC LIMIT 50`).bind(user.id).all()).results});
+  const b = await readSmall(req) || {}, now = Date.now(), mine = "sugg IN (SELECT id FROM suggestions WHERE user = ?)";
+  if (b.seen !== undefined){ await env.DB.prepare(`UPDATE letters SET readt = ? WHERE admin = 1 AND readt IS NULL AND id <= ? AND ${mine}`).bind(now, +b.seen || 0, user.id).run(); return out({ok: true}); }
+  if (b.to !== undefined){
+    const to = String(b.to), msg = plain(b.msg, 2000); if (!msg) return out({ok: false, error: "no message"}, 400);
+    if (!await env.DB.prepare("SELECT 1 FROM suggestions WHERE id = ? AND user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1)").bind(to, user.id).first()) return out({ok: false, error: "no such conversation"}, 404);
+    if ((await env.DB.prepare(`SELECT COUNT(*) AS n FROM letters WHERE admin = 0 AND t > ? AND ${mine}`).bind(now - 36e5, user.id).first()).n >= 10) return out({ok: false, error: "too many"}, 429);
+    await env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 0, ?, ?)").bind(to, msg, now).run(); return out({ok: true});
+  }
+  const L = (await withLetters(env.DB, "WHERE user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id) ORDER BY (SELECT MAX(id) FROM letters WHERE sugg = suggestions.id) DESC LIMIT 50", user.id));
+  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
+}
+// suggestions with their conversation, oldest message first
+async function withLetters(db, where, ...bind){
+  const [S, L] = (await db.batch([db.prepare("SELECT * FROM suggestions " + where).bind(...bind), db.prepare(`SELECT * FROM letters WHERE sugg IN (SELECT id FROM suggestions ${where}) ORDER BY id`).bind(...bind)])).map(r => r.results), by = {};
+  for (const l of L) (by[l.sugg] = by[l.sugg] || []).push(l);
+  return S.map(s => ({...s, letters: by[s.id] || []}));
 }
 
 /* ---------- medals (medals.js on the site): the achievements of an account, merged over its devices, and who came in through its invite link ----------
@@ -632,6 +644,8 @@ async function ensure(env){
     env.DB.prepare("DELETE FROM offswitches WHERE k LIKE 'border-%' AND t < 1798071760000"),   // turned off before 24 Dec 2026 00:22:40 UTC: the ten old drawings, replaced since (Niels wants the new ones on)
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS letters (id INTEGER PRIMARY KEY AUTOINCREMENT, sugg TEXT, admin INTEGER, msg TEXT, t INTEGER, readt INTEGER)"),   // the conversation about a suggestion; admin 1 = from us, 0 = from its sender
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS letters_sugg ON letters(sugg)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS borderasks (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
@@ -649,7 +663,8 @@ async function ensure(env){
   for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
-  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "suggestions ADD COLUMN reply TEXT", "suggestions ADD COLUMN replyt INTEGER", "suggestions ADD COLUMN readt INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
   try { await oldLevels(env.DB); } catch (e) { console.log("old levels", e.message); }
   ready = true;
 }
@@ -682,7 +697,7 @@ async function admin(req, url, env, me, out){
       FROM users u ORDER BY COALESCE(NULLIF(u.updated, 0), u.created) DESC LIMIT 2000`).bind(now).all();
     const bans = (await db.prepare("SELECT id, name, reason, t FROM bans ORDER BY t DESC").all()).results;
     const admins = (await db.prepare("SELECT id, name, by, t FROM admins ORDER BY t").all()).results;
-    const requests = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE status = 'new'").first()).n;
+    const requests = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions s WHERE status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL)").first()).n;
     return out({ok: true, requests, me: me.id, owner: isOwner(env, me.id), owners: String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), admins, users: results.map(r => Object.assign(r, {role: isOwner(env, r.id) ? "owner" : r.admin ? "admin" : "",avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined, st: undefined, page: undefined}, accountChar(r))), bans});
   }
   if (p === "user" && req.method === "GET"){
@@ -692,7 +707,7 @@ async function admin(req, url, env, me, out){
     const reports = (await db.prepare(REP + " WHERE user = ? ORDER BY t DESC LIMIT 300").bind(id).all()).results.map(withFault);
     const ban = await db.prepare("SELECT reason, t FROM bans WHERE id = ?").bind(id).first(), adm = await db.prepare("SELECT by, t FROM admins WHERE id = ?").bind(id).first();
     const role = isOwner(env, id) ? "owner" : adm ? "admin" : "";
-    const requests = (await db.prepare("SELECT * FROM suggestions WHERE user = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
+    const requests = await withLetters(db, "WHERE user = ? ORDER BY t DESC LIMIT 100", id);
     const audit = (await db.prepare("SELECT t, action, detail, (SELECT name FROM users WHERE id = admin) AS by FROM audit WHERE target = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
     return out({ok: true, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, requests, topics: topicList(), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
@@ -771,7 +786,7 @@ async function admin(req, url, env, me, out){
     const scans = ids.map(id => ({id, changed: changed[id] || null, user: who[id] && who[id].user || null, uname: who[id] && who[id].user ? who[id].name || "" : "", created: who[id] && who[id].t || null}));
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
   }
-  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), requests: (await db.prepare("SELECT * FROM suggestions ORDER BY t DESC LIMIT 1000").all()).results});
+  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), requests: await withLetters(db, "ORDER BY t DESC LIMIT 1000")});
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
   if (p === "statrec" && req.method === "GET"){
@@ -811,17 +826,20 @@ async function admin(req, url, env, me, out){
     let b; try { b = await req.json(); } catch (e) { return out({ok: false, error: "bad json"}, 400); }
     const a = String(b.action || ""), id = String(b.id || "");
     if (a === "delreport"){ await db.prepare("DELETE FROM reports WHERE id = ?").bind(String(b.report || "")).run(); await log(a, b.report); return out({ok: true}); }
-    if (a === "request"){   // judge a suggestion, move it to another topic, or write its sender a message (reply; empty = take it back). Already thanked stays thanked: never twice
-      const rid = String(b.request || ""), topic = b.topic !== undefined, status = b.status !== undefined, reply = b.reply !== undefined, text = plain(b.reply, 2000), set = [];
-      if (!(topic || status || reply) || topic && !TOPICS.some(x => x[0] === b.topic) || status && !["new", "accepted", "declined"].includes(b.status)) return out({ok: false, error: "bad request"}, 400);
+    if (a === "request"){   // judge a suggestion, move it to another topic, or write to its sender (reply), alone or together; drop: take one of our messages back; read: their answers up to this one were read. Already thanked stays thanked: never twice
+      const rid = String(b.request || ""), topic = b.topic !== undefined, status = b.status !== undefined, text = plain(b.reply, 2000), set = [];
+      if (!(topic || status || text || b.drop || b.read) || topic && !TOPICS.some(x => x[0] === b.topic) || status && !["new", "accepted", "declined"].includes(b.status)) return out({ok: false, error: "bad request"}, 400);
       const r = await db.prepare("SELECT user FROM suggestions WHERE id = ?").bind(rid).first(); if (!r) return out({ok: false, error: "no such suggestion"}, 404);
       if (text && !r.user) return out({ok: false, error: "sent without logging in, so there is no inbox"}, 400);
+      if (b.read){ await db.prepare("UPDATE letters SET readt = ? WHERE sugg = ? AND admin = 0 AND readt IS NULL AND id <= ?").bind(now, rid, +b.read || 0).run(); return out({ok: true}); }
       if (topic) set.push(["topic", b.topic]);
       if (status) set.push(["status", b.status], ["decided", b.status === "new" ? null : now]);
-      if (reply) set.push(["reply", text || null], ["replyt", text ? now : null], ["readt", null]);
-      await db.prepare(`UPDATE suggestions SET ${set.map(x => x[0] + " = ?").join(", ")} WHERE id = ?`).bind(...set.map(x => x[1]), rid).run();
-      await log(a, rid, [topic && "topic: " + b.topic, status && b.status, reply && (text ? "message sent" : "no message")].filter(Boolean).join(", "));
-      return out({ok: true, ...Object.fromEntries(set)});
+      const Q = []; if (set.length) Q.push(db.prepare(`UPDATE suggestions SET ${set.map(x => x[0] + " = ?").join(", ")} WHERE id = ?`).bind(...set.map(x => x[1]), rid));
+      if (text) Q.push(db.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 1, ?, ?)").bind(rid, text, now));
+      if (b.drop) Q.push(db.prepare("DELETE FROM letters WHERE id = ? AND sugg = ? AND admin = 1").bind(+b.drop || 0, rid));
+      await db.batch(Q);
+      await log(a, rid, [topic && "topic: " + b.topic, status && b.status, text && "message sent", b.drop && "message taken back"].filter(Boolean).join(", "));
+      return out({ok: true, ...Object.fromEntries(set), letters: (await db.prepare("SELECT * FROM letters WHERE sugg = ? ORDER BY id").bind(rid).all()).results});
     }
     if (a === "fill"){   // the button on the Ranking tab: called again and again until left = 0. first: only counts, and will also ask again for the names ClassicRank didn't know
       if (b.first){ await db.prepare("DELETE FROM charmiss WHERE name != ''").run(); await log(a, "", "older characters taken over by hand"); }
