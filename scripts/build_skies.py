@@ -19,6 +19,14 @@ SKIES = {
     "garnet": ("260020500", -1140, 240, .28), "amethyst": ("450003000", -1200, 80, .25, {"r": LATER}), "aqua": ("101050000", 0, -20, .22, {"r": LATER, "skip": [0, *range(7, 20), *range(39, 46)], "tile": {n: 1560 for n in range(28, 39)}}), "emerald": ("300010000", 0, 90, .3),
     "opal": ("450002000", 0, 170, .25, {"fill": "#b6c3fa", "r": LATER}), "sapphire": ("230000000", 0, 440, .25), "topaz": ("211041600", 0, 200, .35), "brilliant": ("140000000", 0, 70, .27), "black": ("261000000", -950, 180, .2, {"skip": [0, 3], "fill": "#04040a"})}
 
+# things on the ground beside the clock (Niels, 26 Dec): picture, middle (0 = the clock), size, how high (two planes in the sky). The feet stand on the border
+TOYS = {"clock": [(f"Mob/{m}/0" if m[0].isdigit() else f"Map/Obj/acc4.img/toyCastle/{m}/0", *q) for m, *q in (
+    ("artificiality/18", -640, .3), ("3230400.img/stand", -575, .8), ("pet/3", -520, .7), ("nature/17", -455, .75), ("3000005.img/stand", -405, .8), ("pet/7", -310, .5), ("4230113.img/stand", -205, .8), ("nature/3", -150, .7),
+    ("3230400.img/stand", 150, .8), ("pet/5", 225, .62), ("3230305.img/stand", 320, .62), ("nature/18", 380, .6), ("pet/6", 440, .55), ("4230111.img/stand", 520, .75), ("artificiality/19", 575, .27), ("pet/1", 612, .7), ("3000005.img/stand", 655, .8),
+    ("3230304.img/fly", 255, .6, 88), ("3230303.img/fly", -240, .6, 92))]}
+# what swims in Aqua Road's sea: 6 pictures next to each other, one kind below the other
+FISH = ["Mob/2230109.img/fly", "Mob/2230107.img/fly", "Mob/3230104.img/fly", "Mob/2230106.img/move", "Map/Obj/acc5.img/aquarium/foot/21", "Map/Obj/acc5.img/aquaRoad/fish/12", "Map/Obj/acc5.img/aquaRoad/fish/19"]
+
 def get(region, path, img=False):   # {} or None: the map has nothing there
     f = os.path.join(CACHE, f"{region}/{path}".replace("/", "_") + (".png" if img else ".json"))
     if not os.path.exists(f): subprocess.run(["curl", "-sSf", "-m", "60", "--retry", "3", f"https://maplestory.io/api/wz/{'img/' if img else ''}{region}/{path}", "-o", f], stderr=subprocess.DEVNULL)
@@ -54,7 +62,20 @@ def sky(m, x0, y0, size, o={}):
                 if -a.width < i < w and -a.height < j < h: im.alpha_composite(b, (max(0, i), max(0, j)), (max(0, -i), max(0, -j)))
     return im
 
+def fish():
+    w, h, r = 112, 72, "GMS/83"; im = Image.new("RGBA", (6 * w, len(FISH) * h))
+    for y, f in enumerate(FISH):
+        n = len([k for k in get(r, f)["children"] if k.isdigit()]); F = []
+        for i in range(6): p = f"{f}/{i if n > 5 else (0, 1, 2, 3, 2, 1)[i]}"; o = get(r, p + "/origin")["value"]; F.append((get(r, p, True), -o["x"], -o["y"]))
+        x0, y0, x1, y1 = min(q[1] for q in F), min(q[2] for q in F), max(q[1] + q[0].width for q in F), max(q[2] + q[0].height for q in F)
+        for i, (a, ax, ay) in enumerate(F): im.alpha_composite(a, (i * w + (w - x1 + x0) // 2 + ax - x0, y * h + (h - y1 + y0) // 2 + ay - y0))
+    im.save(os.path.join(OUT, "sea-fish.webp"), lossless=True, method=6)
+    get(r, "Map/Obj/acc5.img/aquaRoad/waterdrop/1/0", True).crop((3, 11, 14, 22)).save(os.path.join(OUT, "sea-bubble.webp"), lossless=True, method=6)
+
 if __name__ == "__main__":
-    for k in sys.argv[1:] or SKIES:
+    for k in sys.argv[1:] or [*SKIES, "fish"]:
+        if k == "fish": fish(); continue
         im = sky(*SKIES[k]); holes = im.getchannel("A").histogram(); im = im.resize((round(W * SHARP), round(H * SHARP)), Image.LANCZOS)
+        for p, x, z, *up in TOYS.get(k, ()):
+            a = get("GMS/83", p, True); a = a.resize((round(a.width * z * SHARP), round(a.height * z * SHARP)), Image.LANCZOS); im.alpha_composite(a, (round((W / 2 + x) * SHARP - a.width / 2), im.height - a.height - round((up or [2])[0] * SHARP)))
         im.convert("RGB").save(os.path.join(OUT, k + "-sky.webp"), quality=80, method=6); print(k, "see-through:", sum(holes[:255]))

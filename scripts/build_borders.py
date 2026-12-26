@@ -33,6 +33,7 @@ def part(name):
         im = Image.new("RGBA", (860, 640))
         for i, x, y in (7, 287, 363), (9, -21, 144), (8, 257, 183), (5, 210, 321), (6, 0, 321), (2, 243, 505), (4, 10, 505), (3, 81, 628): put(im, pic(f"mob/881000{i}/stand/0", True), 430 - x, 628 - y)
         return im.crop((140, 0, 720, 458)) if name == "horntail-up" else im.crop((0, 528, 860, 638))
+    if name == "toy-bridge": return pic("acc4/toyCastle/station/2").crop((0, 0, 1064, 160))   # without the loose end of its rail
     if name == "bean-head": return pic("mob/8820001/stand/0", True).crop((9, 0, 72, 48))
 JAW = (-1, 29)   # how much lower the open jaw hangs
 
@@ -95,7 +96,8 @@ BORDERS = {
     top=[("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -112, 0.25), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 112, 0.25, 1), ("part/ninja-castle", 0, .235), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", -140, 0.17), ("new/Obj/TD_sakuraCastle/crowField/nature/3/0", 140, 0.17, 1), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", -116, 0.24), ("new/Obj/TD_sakuraCastle/crowField/nature/1/0", 116, 0.24, 1)], up=[], low=[]),
   "clock": dict(tile=["yellowToyCastle", "greenToyCastle", "yellowToyCastle"], k=.8, out=(14, 16, 12),
     top=[("acc4/toyCastle/pet/11", -56, .75), ("acc4/toyCastle/pet/15", 56, .75), ("acc4/toyCastle/nature/14", -80, .75), ("acc4/toyCastle/nature/10", 80, .75, 1), ("acc4/toyCastle/pet/0", -98, .55), ("acc4/toyCastle/pet/2", 100, .7), ("tower/TimeControlroom/object/0", 0, .22)],
-    up=[("acc4/toyCastle/pet/2", -8, .7)], low=[("acc4/toyCastle/pet/15", -30, .6), ("acc4/toyCastle/pet/1", -20, .5)]),
+    up=[("acc4/toyCastle/pet/2", -8, .7)], low=[("acc4/toyCastle/pet/15", -30, .6), ("acc4/toyCastle/pet/1", -20, .5)], wide=360, drop=-1,
+    base=[("part/toy-bridge", 0, .32)]),
   "bat": dict(columns="dungeon/blueCave/set2/", out=(20, 20, 20), deep=1,   # the ruins of his temple: pillars all round, he stands in the arch
     top=[("part/arch", 0, .298), ("dungeon/blueCave/set2/2", -104, .3), ("dungeon/blueCave/set2/2", 104, .3, 1), ("dungeon/blueCave/boss/5", -72, .55), ("dungeon/blueCave/boss/5", 72, .55, 1), ("mob/8130100/stand/0", 0, .55)],
     up=[("dungeon/blueCave/boss/5", -4, .45)], low=[]),
