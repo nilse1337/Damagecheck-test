@@ -20,7 +20,9 @@ const exStats = v => { const o = {}; EXSTATS.forEach(([k]) => { if (typeof v[k] 
 const GSTATS = [["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],["watk","W.ATK"],["matk","M.ATK"],["acc","ACC"],["critRate","Crit %"],["critDamage","Crit dmg"]];
 const CODE = {s:"str", d:"dex", i:"int", l:"luk", w:"watk", m:"matk", a:"acc", c:"critRate", x:"critDamage", v:"avoid", p:"speed", j:"jump", h:"hp", n:"mp", e:"wdef", f:"mdef"};
 const parseCode = s => { const o = {}; (s.match(/[a-z]-?\d+/g) || []).forEach(t => { const k = CODE[t[0]]; if (k) o[k] = +t.slice(1); }); return o; };
-const ITEMS = ITEMS_RAW.map(([name, sub, lv, job, slots, spd, code, req]) => ({name, sub, lv, job, slots, spd, st:parseCode(code), req:(req || "0,0,0,0").split(",").map(Number)}));
+/* nothing confirms that these are in the game now: no drop, quest, shop, crafting recipe or sale (26 Dec 2026; the snowboards come 6 Jan 2027). A scan still knows them, the site never shows or advises them */
+const UNSEEN = new Set("Black Huntress Armor|Black Huntress Pants|Dark Hunter’s Armor|Green Huntress Armor|Green Fairy Top|Green Fairy Skirt|Green Wizard Robe|Green Hwarang Shirt|Purple Qi Pao Skirt|Red Steal Pants|White Martial Arts Pants|Black Martial Arts Pants|Red Martial Arts Pants|Indigo Miniskirt|Red / Gold Stealer Pants|Henesys Earrings|Kerning City Earrings|Asianic Bow|Sky Snowboard|Aqua Snowboard|Silver Snowboard".split("|"));
+const ITEMS = ITEMS_RAW.map(([name, sub, lv, job, slots, spd, code, req]) => ({name, sub, lv, job, slots, spd, off:UNSEEN.has(name), st:parseCode(code), req:(req || "0,0,0,0").split(",").map(Number)}));
 const REQ_KEYS = ["str","dex","int","luk"], REQ_LBL = ["STR","DEX","INT","LUK"];
 const SCROLLS_ALL = SCROLLS_RAW.map(([target, stat, grade, rate, destroy, code]) => ({target, stat, grade, rate, destroy:!!destroy, st:parseCode(code)})), SCROLLS = SCROLLS_ALL.filter((s, i) => SCROLLS_RAW[i][6]);
 const JOB_BIT = {warrior:1, magician:2, bowman:4, thief:8, beginner:0};
@@ -35,7 +37,7 @@ const WEAPON_MODEL = sub => {
 };
 const genderOK = it => { const x = itemGender(it); return !x || x === (S.gender || detectGender() || "m"); };
 const jobFits = (it, cls) => it.job === 0 || !!(it.job & (JOB_BIT[cls] || 0));
-const usable = (it, cls) => jobFits(it, cls) && genderOK(it);
+const usable = (it, cls) => !it.off && jobFits(it, cls) && genderOK(it);
 /* can this class wear a saved or scanned item? One without a known name goes by its type (a claw is never a mage's) */
 function gearFits(g, cls){ const it = g.name && ITEMS.find(i => i.name === g.name); return !cls || g.sub === undefined && !it || (it ? jobFits(it, cls) : ITEMS.some(i => i.sub === g.sub && jobFits(i, cls))); }
 const weaponOK = sub => jobOf().weapons.includes(sub);
@@ -238,7 +240,7 @@ function gearEditForm(slot, g){
   // every MSCW item for this slot: the ones for your class/gender first, the rest after
   // only items your job can equip: your class (and gender), and for the weapon slot only your job's weapon types
   // gender-locked clothes stay in the list (marked ♀/♂): you may want to look one up or plan for another character
-  const fits = it => (it.job === 0 || (it.job & (JOB_BIT[S.char.cls] || 0))) && (slot !== "weapon" || weaponOK(it.sub));
+  const fits = it => !it.off && (it.job === 0 || (it.job & (JOB_BIT[S.char.cls] || 0))) && (slot !== "weapon" || weaponOK(it.sub));
   const all = ITEMS.filter(it => subs.includes(it.sub) && fits(it)).sort((a,b) => a.lv - b.lv || a.name.localeCompare(b.name));
   const presets = all, others = [];
   const OPT = (it => { const w = wearCheck(it, S.gear[slot]), gx = itemGender(it); return `<option value="${ITEMS.indexOf(it)}">${w.ok ? '' : '✕ '}${gx ? (gx === "f" ? "♀ " : "♂ ") : ''}${esc(it.name)} (Lv ${it.lv}${it.req.some(Boolean) ? ' · ' + it.req.map((r,j) => r ? REQ_LBL[j] + ' ' + r : '').filter(Boolean).join(' ') : ''})</option>`; });
@@ -305,11 +307,11 @@ setTimeout(cleanAllGear, 0);
 function forgetGearScan(){ Object.keys(IMGS).forEach(k => delete IMGS[k]); saveImgs(); LIVE.inv = LIVE.invFe = LIVE.invCrop = LIVE.invSig = LIVE.invCells = LIVE.hist = LIVE.lock = LIVE.picked = null; LIVE.last = ""; LIVE.tipDone = []; }
 /* a random set of starter (noob) gear, only to show what the equipment window looks like before anything is scanned */
 function noobGear(){
-  const pick = subs => { const l = ITEMS.filter(it => subs.includes(it.sub) && it.lv <= 10 && !it.job && itemIconId(it.name)); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
+  const pick = subs => { const l = ITEMS.filter(it => subs.includes(it.sub) && it.lv <= 10 && !it.job && !it.off && itemIconId(it.name)); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
   const g = {}, put = (k, it) => { if (it) g[k] = {sub:it.sub, st:{}, slots:0, name:it.name}; };
   put("hat", pick(SLOT_SUBS.hat)); put("top", pick([1])); put("bottom", pick([3])); put("shoes", pick(SLOT_SUBS.shoes));
   if (Math.random() < 0.5) put("gloves", pick(SLOT_SUBS.gloves));
-  const ws = ITEMS.filter(it => it.lv <= 10 && !it.job && itemIconId(it.name) && Object.values(JOBS).some(j => (j.weapons || []).includes(it.sub)));
+  const ws = ITEMS.filter(it => it.lv <= 10 && !it.job && !it.off && itemIconId(it.name) && Object.values(JOBS).some(j => (j.weapons || []).includes(it.sub)));
   if (ws.length){ const w = ws[Math.floor(Math.random() * ws.length)]; g.weapon = {sub:w.sub, st:{}, slots:0, name:w.name}; }
   return g;
 }
@@ -2136,7 +2138,7 @@ function gearCam(resume){
     rev.hidden = false;
     rev.innerHTML = `<div class="gcrhead"><b>✓ Check your items</b><small>Is every item right? Fix a name or number here if needed — then they go into your equipment.</small></div>
       <div class="gcrlist">${slots.length ? slots.map(slot => { const f = found[slot], g = f.g, ic = icon(g);
-        const opts = ITEMS.filter(i => i.sub === g.sub).sort((a, b) => a.lv - b.lv || a.name.localeCompare(b.name));
+        const opts = ITEMS.filter(i => i.sub === g.sub && (!i.off || i.name === g.name)).sort((a, b) => a.lv - b.lv || a.name.localeCompare(b.name));
         return `<div class="gcritem ${f.ok ? 'locked' : ''}" data-rslot="${slot}"><div class="gcrtop">${ic ? `<img class="gcrico" src="${ic}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">` : `<span class="gcrico">${(SLOTS.find(x => x[0] === slot) || [0, 0, "?"])[2]}</span>`}
           <div class="gcrname"><small>${esc(slotName(slot))}</small><select data-rname="${slot}" ${f.ok ? 'disabled' : ''}><option value="">— unknown item —</option>${opts.map(i => `<option ${i.name === g.name ? 'selected' : ''}>${esc(i.name)}</option>`).join("")}</select></div>
           <button type="button" class="gcrdel" data-rdel="${slot}" aria-label="Remove">✕</button></div>
