@@ -61,7 +61,7 @@ const xmasNow = () => { const d = new Date(); return d.getMonth() === 11 && d.ge
 function xmasGift(){ medalAdd("border", "xmas"); medalAdd("xmas", "won"); }
 function medalSave(){ try { localStorage.setItem(MEDAL_KEY, JSON.stringify(MED)); } catch(e){} clearTimeout(medalT); medalT = setTimeout(medalSync, 3000); }
 function medalAdd(k, id){ id = String(id || medalDay()); const L = MED.ev[k] = MED.ev[k] || []; if (L.includes(id)) return; L.push(id); if (L.length > 100) L.shift(); medalSave(); medalCheck(); }
-const ownTiles = () => (S.tiles || []).filter(t => t && t.id).length;
+const ownTiles = () => (S.tiles || []).filter(t => t && t.id && t.k !== "ask").length;
 // a save of your own character (a = the save before it): scanned again, or changed by hand
 function medalUse(a, b){
   if (!S.charImported) return;
