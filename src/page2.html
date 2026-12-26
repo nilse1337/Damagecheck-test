@@ -2996,7 +2996,8 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 .xbar{position:relative;margin-top:auto;height:24px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.xbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#a3e635,#4d9a12)}.xbar span{position:relative;display:grid;place-items:center;height:100%;font:800 12.5px/1 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 body.day .xrows > div{background:rgba(255,255,255,.38)}
 .hring{flex:1 1 150px;min-height:150px;max-height:230px;position:relative;margin:6px 0 4px}.hring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.hring line{stroke:#6ee7b7;stroke-width:4;stroke-linecap:round}.hring .ms{stroke:#fb7185}body.lt .hring line{stroke:#059669}body.lt .hring .ms{stroke:#e11d48}
+.hring line{stroke:#6ee7b7;stroke-width:4;stroke-linecap:round}.hring .ms line{stroke:#fb7185}body.lt .hring line{stroke:#059669}body.lt .hring .ms line{stroke:#e11d48}
+.hring g{cursor:pointer}.hring path{stroke:transparent;stroke-width:8}.hring g:hover line{stroke-width:7}.hring .hmob b{font-size:14px;line-height:1.15;max-width:108px;white-space:normal;text-align:center;margin-top:4px}.hring .hmob .no{color:var(--tred,#fda4af)}.hring .hmob .ok{color:var(--tgreen,#a7f3d0)}
 .hring > div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}.hring > div b{font-size:46px;line-height:1}.hring > div span{font-size:12.5px;color:var(--muted)}
 body.lt #summary .hring b{color:var(--tgreen);text-shadow:none}
 .hcap{text-align:center;font-size:13px}#summary .t-hit > :is(.v,.s):empty{display:none}
@@ -3480,7 +3481,7 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
         <section class="setsec"><h4>Display</h4>
           <div class="setrow"><span id="themeLbl">Theme</span><div class="seg" role="group" aria-labelledby="themeLbl"><button type="button" data-theme-set="dark">🌙 Dark</button><button type="button" data-theme-set="light">☀ Light</button></div></div>
           <label class="setrow tourtog"><span>Short tour<span class="note">Starts when you close Settings. The full tour is behind the ? at the top.</span></span><input type="checkbox" id="tourOn"></label>
-          <div class="setrow"><span>Saved tile layout<span class="note">Reset tiles goes back to the tiles you picked first. Want other ones? Pick your 3 tiles again.</span></span><button type="button" class="btn small" id="btnTilePref">Choose new tiles</button></div></section>
+          <div class="setrow"><span>Saved tile layout<span class="note">Reset tiles goes back to the tiles you picked first. Want other ones? Pick your 3 tiles again.</span></span><button type="button" class="btn small" id="btnTilePref">Reset</button></div></section>
         <section class="setsec" id="estBox"><h4>Don't know your ACC? Estimate it</h4>
           <div class="chips" id="classChips"></div>
           <div class="three">
@@ -4170,7 +4171,7 @@ function tileResetBtn(){ const b = $("tileReset"), r = $("tileBack"); if (!b) re
   b.innerHTML = "↺<span> Reset tiles</span>"; b.setAttribute("aria-label", "Reset tiles"); b.disabled = same; b.title = P ? same ? "This is your saved tile layout" : "Back to your saved tile layout. Choose a new one in Settings" : same ? "Pick what you want to do on the tiles below" : "Start over: pick what you want to do"; r.hidden = !S.tileSaved; }
 $("tileBack").onclick = () => { const old = S.tileSaved; if (!old) return; const now = tileRowOwn() ? tileSnap() : null; TILE_KEYS.forEach(k => { if (old[k] === undefined) delete S[k]; else S[k] = old[k]; });
   if (now) S.tileSaved = now; else delete S.tileSaved; S.topList = null; S.topCollapsed = true; renderAll(); toast(now ? "Your earlier tiles are back. Restore again to swap" : "Your own tiles are back"); };
-/* the saved tile layout: the row as it is once all three questions are answered, with its settings = S.tilePref. Reset tiles goes back to it from then on; only "Choose new tiles" in Settings forgets it and asks the questions again */
+/* the saved tile layout: the row as it is once all three questions are answered, with its settings = S.tilePref. Reset tiles goes back to it from then on; only Reset in Settings forgets it and asks the questions again */
 const tileAsks = () => (S.tiles || []).some(x => x.k === "ask"), tileKey = o => JSON.stringify([o.tiles, [...(o.tileOff || [])].sort(), Object.entries(o.dmgT || {}).filter(x => x[1]).sort(), o.trainGoal || "exph", +o.hitsKill || 0]);
 function tilePrefSet(){ if (S.tilePref || tileAsks() || !tileCount()) return; S.tilePref = tileSnap(); S.tilePref.tileAt = 0; }
 function tilesReset(ask){
@@ -4531,7 +4532,7 @@ function renderSummary(){
   const vname = (m, cls) => `<span class="tvname ${cls || ''}">${m ? esc(m.name) : '—'}</span>`;
   // Hit rate tile: one ring with a line per monster, lowest level at the top and then clockwise
   const hitRing = () => { const L = [...all].sort((a, b) => a.level - b.level), miss = L.filter(e => e.raw < 1), n = L.length;
-    return `<div class="hring"><svg viewBox="0 0 200 200" role="img" aria-label="You always hit ${n - miss.length} of ${n} monsters">${L.map((e, i) => `<line x1="100" y1="4" x2="100" y2="24" transform="rotate(${(i + .5) * 360 / n} 100 100)"${e.raw < 1 ? ' class="ms"' : ""}><title>${esc(e.name)}, Lv ${e.level}: ${Math.floor(e.hit * 100)}% hit</title></line>`).join("")}</svg><div><b class="dval">${n - miss.length}</b><span>of ${n} always hit</span></div></div>
+    return `<div class="hring"><svg viewBox="0 0 200 200" role="img" aria-label="You always hit ${n - miss.length} of ${n} monsters">${L.map((e, i) => `<g data-hmob="${esc(e.id)}"${e.raw < 1 ? ' class="ms"' : ""} transform="rotate(${(i + .5) * 360 / n} 100 100)"><path d="M100 0V36"/><line x1="100" y1="4" x2="100" y2="24"/></g>`).join("")}</svg><div><b class="dval">${n - miss.length}</b><span>of ${n} always hit</span></div></div>
       <div class="hcap">${miss.length ? `You can miss <b>${miss.length}</b>, from <b>Lv ${miss[0].level}</b>` : "You always hit every monster"}</div>`; };
   const accN = target ? Math.min(5, accPool().filter(e => !e.isPQ).length) : 0;
   const accHid = all.filter(e => e.raw < 1 && (bl.has(e.id) || blNames.has(baseName(e.name))));
@@ -5279,15 +5280,25 @@ function renderAll(){
   save();
 }
 
-/* bring a monster row to eye level (top of the list, under the header) and flash it with its info cards */
+/* Hit rate ring: pointing at a line shows its monster in the middle, a click goes to that monster in the list */
+document.addEventListener("pointerover", ev => { const g = ev.target.closest(".hring [data-hmob]"), r = document.querySelector(".hring"), d = r && r.lastElementChild; if (!d || !g && !d._was) return;
+  if (!g){ d.innerHTML = d._was; d._was = ""; d.className = ""; return; }
+  const e = BYID.get(g.dataset.hmob); if (!e) return;
+  d._was = d._was || d.innerHTML; d.className = "hmob"; d.innerHTML = `<span class="mppic">${mobPic(e)}</span><b>${esc(e.name)}</b><span>Lv ${e.level} · <span class="${e.raw >= 1 ? "ok" : "no"}">${e.raw >= 1 ? "always hit" : Math.floor(e.hit * 100) + "% hit"}</span></span>`; });
+function goToMob(id){
+  const e = BYID.get(id); if (!e) return; S.listTab = "mobs"; S.selectedId = id;
+  if (!passFilters(e)){ $("btnResetFilters").click(); S.showSpecial = isSpecialMob(e); }   // hidden by your search or filters
+  renderAll();
+  setTimeout(() => { const row = document.querySelector(`#tbody tr[data-id="${CSS.escape(id)}"]`); let b;
+    while (row && row.classList.contains("mhid") && (b = document.querySelector("#tbody .mmorebtn"))) b.click();   // the list shows its first half until you scroll
+    if (row) jumpToRow(row); }, 60);
+}
+/* bring a monster row to the middle of the screen and let it glow for a few seconds */
 function jumpToRow(row){
-  // bring the row nicely into view (middle of the screen and of the list) and let it glow for a few seconds
-  const wrap = row.closest(".tablewrap");
-  if (wrap){ wrap.style.paddingBottom = ""; const wr = wrap.getBoundingClientRect(), rr = row.getBoundingClientRect();
-    wrap.scrollTo({top: Math.max(0, wrap.scrollTop + (rr.top - wr.top) - (wrap.clientHeight - rr.height) / 2), behavior: "smooth"});
-    const pr = wrap.getBoundingClientRect(), mid = pr.top + window.scrollY + pr.height / 2 - innerHeight / 2;
-    window.scrollTo({top: Math.max(0, mid), behavior: "smooth"}); }
-  else row.scrollIntoView({block: "center", behavior: "smooth"});
+  const go = () => row.scrollIntoView({block: "center", behavior: "smooth"});
+  // once more at the end: rows that load on the way move it. Not when you scroll yourself
+  const c = new AbortController(), off = () => c.abort(); addEventListener("scrollend", () => { off(); go(); }, {signal: c.signal});
+  ["wheel", "touchstart", "keydown"].forEach(t => addEventListener(t, off, {signal: c.signal, passive: true})); setTimeout(off, 3000); go();
   row.classList.remove("rowglow"); void row.offsetWidth; row.classList.add("rowglow");
   clearTimeout(row._glow); row._glow = setTimeout(() => row.classList.remove("rowglow"), 3200);
 }
@@ -5301,8 +5312,9 @@ document.addEventListener("click", ev => {
   const mc = ev.target.closest("[data-mclose],[data-mnav]");
   if (mc){ if (mc.dataset.mclose) setDrawer(false); else mobStep(+mc.dataset.mnav); return; }
   if (ev.target.closest(".lvscan,.shotq")) return;   // the buttons on the Time to level up tile: not a click on its monster
-  const t = ev.target.closest("[data-step],[data-class],[data-buff],[data-dbuff],[data-pin],[data-jump],[data-quick],[data-tab],[data-close],#tbody tr[data-id],th[data-sort]");
+  const t = ev.target.closest("[data-step],[data-class],[data-buff],[data-dbuff],[data-pin],[data-jump],[data-hmob],[data-quick],[data-tab],[data-close],#tbody tr[data-id],th[data-sort]");
   if (!t) return;
+  if (t.dataset.hmob){ goToMob(t.dataset.hmob); return; }
   if (t.dataset.close){ $(t.dataset.close).classList.remove("open"); return; }
   if (t.dataset.step){ const [k, d] = t.dataset.step.split(":"); const [lo, hi] = LIMITS[k]; S[k] = Math.max(lo, Math.min(k === "skillLv" ? skillByKey(S.skill).max : hi, S[k] + (+d))); }
   else if (t.dataset.class){ S.bClass = t.dataset.class; }   // only for the estimate in this window: your character's job stays as it is
