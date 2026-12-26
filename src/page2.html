@@ -2849,7 +2849,7 @@ html body header.hc2 .nav .nvl{display:none}
 html body header.hc3 .btn.newscan .nsw{display:none}
 html body header.hc4 .title > span{display:none}
 html body header.hc5 .worldsel button:not(.wswap){display:none}html body header.hc5 .worldsel .wswap{display:inline-flex}
-html body header.hc6 .btn.newscan .nsc{display:none}
+html body header.hc6 .btn.newscan .nsc{display:none}@media (min-width:701px){html body > header.hc6{column-gap:4px;padding-inline:10px}html body > header.hc6 > .dcwrap{margin-left:4px}html body header.hc6 .hbtns .btn{padding-inline:7px!important}html body header.hc6 .dcinb{margin-right:6px}}
 /* above phones: everything on one row, or two: the logo and the buttons, then the pages over the full width */
 @media (min-width:701px){html body > header:not(.hcrow){flex-wrap:nowrap}html body > header.hcrow{flex-wrap:wrap;row-gap:6px}html body header.hcrow .nav{order:5;flex:1 1 100%;margin:0}html body header.hcrow .nav a{flex:1;justify-content:center;text-align:center}}
 /* keyboard users always see where they are */
@@ -3083,6 +3083,7 @@ html.tiledrag,html.tiledrag *{cursor:grabbing!important}#summary.dragging .tile:
 .frtop > .frn{margin-right:auto}.frtop > .gsel{flex:0 1 auto;min-width:0}:is(.adding,.none) .frtop > .gsel{display:none}#summary .frbox .txt{width:100%;height:34px;font-size:13px}.frbox .gsel{padding-left:4px}
 #summary .xrows.frows{flex:1 1 104px;height:104px;min-height:104px;max-height:260px;margin:0;padding:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;grid-auto-rows:max-content}@media (max-width:1000px){#summary .xrows.frows{flex-basis:140px}}.adding .frows,.none .frows{align-content:start}.frows p{margin:4px 0;font-size:13.5px;line-height:1.4}
 .xrows [data-frshow]{cursor:pointer}.frows button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:34px;padding:3px 10px;border:0;border-radius:9px;background:rgba(0,0,0,.24);color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}.frows button:hover{background:rgba(0,0,0,.4)}.frows button:disabled{cursor:default;opacity:.75}body.lt .frows button{background:rgba(255,255,255,.5)}
+.inmsg{border:1px solid var(--line2);border-radius:10px;padding:12px;margin:0 0 10px}.inmsg.new{border-color:var(--accent)}.inmsg .inh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.inmsg .inh small{color:var(--muted);margin-left:auto}.inmsg p{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.inst{font-size:12px;font-weight:700;color:var(--tgreen,#86efac)}.inst.no{color:var(--muted)}.inmsg .note{border-left:3px solid var(--line2);padding-left:8px}
 #friendModal{grid-template-columns:minmax(0,1fr)}#friendModal h4{margin:14px 0 4px}#friendModal .note{margin:6px 0 0}#frMsg{margin:10px 0 0;font-size:14px;font-weight:700}#frMsg:empty{display:none}#frMsg .xbar{margin:0 0 8px}
 .gearbox.split.frscan{border-color:var(--line2)}#friendModal .frscan > * + *{border-color:var(--line2)!important}.gearbox.split.frscan > .frpaste{padding:7px 4px;border-radius:0;font-size:12.5px;font-weight:700;cursor:default}.frscan .off{opacity:.45;cursor:default}
 #friendModal .xrows > .frone{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding:4px 4px 4px 10px;background:color-mix(in srgb,var(--text) 8%,transparent)}.frone > .g2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;line-height:1.35}.frone > :is(.lvc,.note){grid-column:1/-1}#friendModal .xrows a{color:inherit}#friendModal .lvc{margin:4px 6px 4px 0}
@@ -3450,6 +3451,10 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
 <div class="modal" id="friendModal" role="dialog" aria-modal="true" aria-labelledby="frTitle"><div class="panel">
   <div class="mhead"><h3 id="frTitle">👥 Your friends</h3><button type="button" class="shotq" data-shot="buddy" title="How to take a screenshot" aria-label="How to take a screenshot">?</button><button class="btn small" data-close="friendModal" style="margin-left:auto" aria-label="Close">✕</button></div>
   <div id="frScan"></div><div id="frMsg" role="status"></div><div id="frAll"></div>
+</div></div>
+<div class="modal" id="inboxModal" role="dialog" aria-modal="true" aria-labelledby="inTitle"><div class="panel">
+  <div class="mhead"><h3 id="inTitle">✉ Inbox</h3><button class="btn small" data-close="inboxModal" style="margin-left:auto" aria-label="Close">✕</button></div>
+  <div id="inList"></div>
 </div></div>
 <div id="saveToast" class="savetoast" role="status"></div>
 <div id="toast"></div>
