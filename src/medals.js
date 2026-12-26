@@ -138,7 +138,7 @@ function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.no
 const frameSky = k => k && !["sakura", "horntail"].includes(k) ? `url(borders/${k}-sky.webp)` : "none";
 function frameDraw(){
   const v = frameOf(MED.frame) && frameHas(MED.frame) ? MED.frame : "", bar = $("charbar"); if ((bar.dataset.frame || "") === v) return;
-  bar.dataset.frame = v; const old = bar.querySelector(":scope > .cbframe"); if (old) old.remove();
+  bar.dataset.frame = v; bar.querySelectorAll(":scope > .cbframe,:scope > .cbsea").forEach(e => e.remove());
   if (v) bar.insertAdjacentHTML("beforeend", frameHtml(v)); bar.classList.toggle("framed", !!v); bar.previousElementSibling.dataset.sky = v; bar.previousElementSibling.classList.toggle("onsky", !!v); bar.style.setProperty("--pic", frameSky(v)); frameFit();
 }
 // the heading stands on the border as close as the other headings stand on their block; the things on the border go beside its text, never on it
