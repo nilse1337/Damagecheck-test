@@ -24,6 +24,11 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  await p.waitForTimeout(400);if(OUT)await p.locator('#charbar').screenshot({path:OUT+'/pc-open.png'});
  await p.click('[data-buffall]');assert.equal((await names(p,'#moreBuffs .ittile')).length,2,'what is on stays in sight');
  await p.click('[data-buff=bless]');assert((await num(p)).endsWith(acc),'Bless gives no accuracy');
+ // Sword Mastery: Fighter and Page with a sword (or no weapon known); switched off, not hidden, for the rest
+ const swords=[['fighter','warrior',null,1],['page','warrior',12,1],['whiteknight','warrior',9,1],['fighter','warrior',10,0],['page','warrior',11,0],['warrior','warrior',9,0],['spearman','warrior',15,0],['hunter','bowman',19,0],['assassin','thief',22,0],['cleric','magician',17,0]],one=async([job,cls,sub,ok])=>{
+  const p=await open({viewport:{width:1300,height:900}},{skill:'basic',buffs:{mastery:true},gear:sub?{weapon:{name:'x',sub}}:{},char:{cls,job}});const base=+await p.inputValue('#inAcc'),tot=parseInt(await p.textContent('#charInfo dd'));
+  assert.equal(await p.locator('[data-buff=mastery]').count(),ok,job+sub);assert.equal(tot-base,ok?20:0,job+sub);assert.equal(await p.evaluate(k=>!!JSON.parse(localStorage.getItem(k)).buffs.mastery,K),!!ok,job+sub);await p.context().close();};
+ for(let i=0;i<swords.length;i+=5)await Promise.all(swords.slice(i,i+5).map(one));
  // magician: magic, no weapon attack; Meditation from the party counts for a cleric
  p=await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true},{skill:'holy-arrow',char:{cls:'magician',job:'cleric'}});
  await p.click('.cbedit');for(const s of ['.mpots','.mbuffs'])await p.click(s+' > h4');
