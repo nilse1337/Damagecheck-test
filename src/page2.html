@@ -1150,9 +1150,6 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 #summary .tile .tvpic .mobpic{width:34px;height:30px;display:grid;place-items:center}
 #summary .tile .tvpic img{max-width:32px;max-height:28px;object-fit:contain}
 #summary .tile .tvpic .mobpic.none img{display:none}
-.thchart{margin:8px 0 2px}
-.thchart svg{display:block}
-.thchart .hb-ok{fill:#10b981}.thchart .hb-near{fill:#eab308}.thchart .hb-bad{fill:#ef4444}
 .thbar{height:5px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:5px;overflow:hidden}.thbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#059669,#34d399)}
 .thleg{display:flex;justify-content:space-between;font-size:10.5px;color:color-mix(in srgb,var(--text) 60%,transparent);margin-top:3px}
 /* weakness label: same look as the type tags (UNDEAD, BOSS...) */
@@ -1174,10 +1171,7 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 #summary .tile.t-hit .v{font-size:32px;line-height:1.1;margin:2px 0 2px;align-items:baseline}
 #summary .tile.t-hit .v .vunit{font-size:15px;font-weight:700;color:color-mix(in srgb,var(--text) 75%,transparent)}
 #summary .tile.t-hit .s{font-size:13px}
-#summary .tile.t-hit .thchart{flex:1;display:flex;flex-direction:column;margin-top:10px;min-height:0;align-self:stretch;width:100%}
-#summary .tile.t-hit .thsvg{flex:1;position:relative;min-height:34px}#summary .tile.t-hit .thsvg svg{position:absolute;inset:0;width:100%;height:100%}
 #summary .tile.t-hit .tf{margin-top:8px}
-#summary .tile.t-hit .thchart > *{width:100%;align-self:stretch;box-sizing:border-box}
 #summary .tile:has(.tmore) > :not(.tmore):not(.lbl):not(.tf){padding-right:0}
 /* At a glance v6: picture + info fill the tile (button floats bottom right) */
 #summary .tile:has(.tbody){position:relative}
@@ -1196,13 +1190,9 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 #summary .tile .tbpic img{width:100px;height:100px}
 #summary .tile .tbtxt{align-self:center;padding-bottom:26px}
 #summary .tile:has(.tbody) .tf{bottom:12px}
-#summary .tile.t-hit .thchart{margin-top:8px}
-#summary .tile.t-hit .thsvg{min-height:30px}
 #summary .tile.t-hit .tf{margin-top:8px}
 #summary .tile.t-hit{position:relative}
 #summary .tile.t-hit .tf{position:absolute;right:14px;bottom:12px;margin:0}
-#summary .tile.t-hit .thchart{margin-right:118px;width:auto!important;flex:1 1 auto;min-height:34px}
-#summary .tile.t-hit .thchart > *{width:100%}
 #summary .tile .tbtxt{align-self:flex-start;padding-top:6px;padding-bottom:38px}
 #summary .tile .tbpic,#summary .tile .tbpic .mobpic{width:96px;height:96px}
 #summary .tile .tbpic img{width:92px;height:92px}
@@ -1217,7 +1207,7 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .setfold .note{line-height:1.45}
 .setfold .btn{align-self:flex-start}
 .setfoldbtn{margin-left:auto}
-#summary .tile.t-hit .v .ok{color:#bbf7d0;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+#summary .tile.t-hit .v .ok{color:#bbf7d0;text-shadow:0 1px 3px rgba(0,0,0,.35)}body.lt #summary .tile.t-hit .v .ok{color:var(--tgreen);text-shadow:none}
 .whytip{cursor:help;text-decoration:underline dotted color-mix(in srgb,var(--accent) 70%,transparent);text-underline-offset:4px}
 /* At a glance titles: friendlier sentence-case title instead of shouty caps */
 #summary .tile .th .lbl{text-transform:none!important;letter-spacing:0!important;font-size:15.5px!important;font-weight:700!important;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -2469,8 +2459,6 @@ html body #summary .tile.tile .tbpic img{width:auto!important;height:118px!impor
 html body #summary .tile.tile .tbtxt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-self:center!important;padding:0!important;margin:0!important}
 html body #summary .tile.tile .tbtxt .v{font-size:28px!important;line-height:1.1}
 html body #summary .tile.tile .tbtxt .s{font-size:14.5px!important;margin-top:6px;line-height:1.35}
-html body #summary .tile.t-hit .thchart{margin-right:0!important;margin-top:10px;flex:1 1 auto;min-height:44px}
-html body #summary .tile.t-hit .thsvg{min-height:44px}
 @media (max-width:900px){html body #summary .tile.tile .tbpic img{height:96px!important}html body #summary .tile.tile .tbtxt .v{font-size:24px!important}}
 /* at a glance pictures: every monster fills the same box (same width in every tile, so the names line up); wide monsters no longer grow huge, tall or small ones get bigger */
 html body #summary .tile.tile .tbpic{flex:0 0 40%!important;width:40%!important;max-width:170px!important;height:118px!important}
@@ -2997,6 +2985,7 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 .gemb{flex:none;width:17px;height:17px;zoom:2;background:center no-repeat;image-rendering:pixelated}.gdesc{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .xbar{position:relative;margin-top:auto;height:24px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.xbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#a3e635,#4d9a12)}.xbar span{position:relative;display:grid;place-items:center;height:100%;font:800 12.5px/1 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 body.day .xrows > div{background:rgba(255,255,255,.38)}
+#summary .xrows > .hrow{display:grid;grid-template-columns:64px minmax(0,1fr) 54px}.hrow .gbar{margin:0;height:8px}.hrow .gbar i{background:linear-gradient(180deg,#a3e635,#4d9a12)}.hrow b{text-align:right}
 /* the level graph on Your progress */
 .lvc{margin-top:10px;padding:4px 4px 2px;border-radius:9px;background:rgba(0,0,0,.24)}.lvc svg{display:block;width:100%;height:auto;overflow:visible}.lvc text{font:700 11px Nunito,system-ui,sans-serif;fill:currentColor;opacity:.85}
 .lvc .g{stroke:currentColor;opacity:.16}.lvc .l{fill:none;stroke:#8df0a8;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.lvc .a{fill:#8df0a8;opacity:.16}.lvc .e{fill:#8df0a8}
@@ -4525,15 +4514,9 @@ function renderSummary(){
   const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp, skp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}${skp ? ' has-skip' : ''}" ${attrs}${tileEl(pic)}><i class="tgrip" aria-hidden="true"></i><div class="th"><span class="ti">${TICO[ico] || ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}${skp ? mobDie(pic) : ''}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}${sp || ''}${skp || ''}</div>`;
   const vpic = m => m ? `<span class="tvpic">${mobPic(m)}</span>` : '';
   const vname = (m, cls) => `<span class="tvname ${cls || ''}">${m ? esc(m.name) : '—'}</span>`;
-  // tile 1: one bar per monster (sorted by level): how sure you are to hit each one
-  const hitChart = (() => { const L = [...all].sort((a, b) => a.level - b.level || a.avoid - b.avoid), n = L.length; if (!n) return '';
-    // ~20 thicker bars, each a group of monsters (lowest level left): height = average hit chance, colour = worst in the group
-    const G = Math.min(n, 20), groups = Array.from({length:G}, (_, g) => L.slice(Math.floor(g * n / G), Math.floor((g + 1) * n / G)));
-    const bars = groups.map((grp, i) => { const avg = grp.reduce((t, e) => t + e.hit, 0) / grp.length, h = Math.max(2, avg * 28);
-      const cls = grp.every(e => e.raw >= 1) ? 'hb-ok' : grp.some(e => e.raw < 1 && e.missing > 10) ? 'hb-bad' : 'hb-near';
-      const tip = `Lv ${grp[0].level}–${grp[grp.length - 1].level}: ${grp.filter(e => e.raw >= 1).length}/${grp.length} always hit`;
-      return `<rect x="${i * 10 + 1.2}" y="${30 - h}" width="7.6" height="${h}" rx="1.6" class="${cls}"><title>${tip}</title></rect>`; }).join('');
-    return `<div class="thchart" title="Monsters grouped by level, lowest left: green = you always hit them, yellow = almost, red = you miss often"><div class="thsvg"><svg viewBox="0 0 ${G * 10} 30" preserveAspectRatio="none" width="100%" height="100%">${bars}</svg></div></div>`; })();
+  // Hit rate tile: per 20 levels how many monsters you always hit
+  const hitRows = () => `<div class="xrows">${[[1, 20], [21, 40], [41, 60], [61, 999]].map(([a, b]) => { const L = all.filter(e => e.level >= a && e.level <= b), n = L.filter(e => e.raw >= 1).length;
+    return L.length ? `<div class="hrow"><span>Lv ${b > 200 ? `${a}+` : `${a}–${b}`}</span><i class="gbar"><i style="width:${n / L.length * 100}%"></i></i><b>${n} / ${L.length}</b></div>` : ""; }).join("")}</div>`;
   const accN = target ? Math.min(5, accPool().filter(e => !e.isPQ).length) : 0;
   const accHid = all.filter(e => e.raw < 1 && (bl.has(e.id) || blNames.has(baseName(e.name))));
   // the ↺ button of a top list brings back only the monsters hidden from that list (the other lists keep theirs); no hidden ones there = no button
@@ -4574,7 +4557,7 @@ function renderSummary(){
           const d = nb && nb.dmg;
           const sub = nb ? `${tileLv(nb)}${cvRow("Damage", `${fmt(Math.round(d.lo))}–${fmt(Math.round(d.hi))}`)}` : nbHid.length ? "You skipped every monster you can hit" : "No monster you can hit yet";
           return tile(`neutral`, (nb ? `data-jump="${nb.id}"` : '') + at, "⚪", "Highest you can hit", nb ? vname(nb) : nbHid.length ? `<span class="near">No next goal</span>` : '—', sub, '', ex, nb || null, split(nb), skipBtn(nb, nbL[1], key, nbHid)); };
-  const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, `You now always hit ${hit100.length === all.length ? `all <b>${all.length}</b>` : `<b>${hit100.length}</b> of the <b>${all.length}</b>`} monsters in MapleStory Classic World.`, `<button class="tmore tgo">Show them ▸</button>`, hitChart + ex);
+  const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", `<span class="ok">${hit100.length} / ${all.length}</span> <span class="vunit">monsters</span>`, `You now always hit ${hit100.length === all.length ? `all <b>${all.length}</b>` : `<b>${hit100.length}</b> of the <b>${all.length}</b>`} monsters in MapleStory Classic World.`, `<button class="tmore tgo">Show them ▸</button>`, hitRows() + ex);
   const tctl = t => `<div class="tctl"><button type="button" data-tilechange="${t.id}" title="Show something else on this tile" aria-label="Change this tile">⇄<span> Change</span></button><button type="button" data-tiledel="${t.id}" title="Remove this tile" aria-label="Remove this tile">✕</button></div>`;
   const noMob = (el, n) => `No monster${el ? ` weak to ${el}` : ""}${n ? ` you kill in ${n}${n >= 3 ? "+" : ""} hit${n > 1 ? "s" : ""}` : " you can hit yet"}`;
   const STD = {   // the four standard tiles
