@@ -237,17 +237,17 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const pct = p => (p*100).toFixed(1) + "%";
 const fmt = n => Number.isFinite(n) ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "∞";   // same as toLocaleString("en-US"), much faster
 
-/* potions & food buffs (the game's own item texts, Classic World 3.1). Only what players could already get. Different groups stack; within a group the newest one counts */
+/* potions & food buffs (the game's own item texts, Classic World 3.1). A new one only when a drop, a quest reward or a sale confirms it. Different groups stack; within a group the newest one counts */
 const POTIONS = [
   ["warrior","Warrior Potion","atk",{watk:10}],["drake","Drake's Blood","atk",{watk:12}],["cider","Cider","atk",{watk:15, acc:-5}],["turkey","Turkey Leg (event)","atk",{watk:30}],
   ["magicpot","Magic Potion","matk",{matk:10}],["sap","Sap of Ancient Tree","matk",{matk:12}],["cranberry","Cranberry Sauce (event)","matk",{matk:30}],
-  ["ham","Maplemas Ham (event)","both",{watk:15, matk:15}],["inkwell","Inkwell's Blessing (event)","both",{watk:50, matk:50}],
+  ["inkwell","Inkwell's Blessing (event)","both",{watk:50, matk:50}],
   ["sniper","Sniper Potion","acc",{acc:5}],["ricecake","Moon Bunny's Flower Rice Cake","acc",{acc:5}],["ssniper","Supreme Sniper Potion","acc",{acc:7}],
   ["sharp","Sharpness Potion","crit",{critRate:3}],["keeneye","GM's Blessing of the Keen Eye","crit",{critRate:10}],
   ["destruct","Destructive Potion","critd",{critDamage:3}],
   ["speedpot","Speed Potion","speed",{speed:8}],
-  ["dexpot","Dexterity Potion","eva",{evasion:5}],["sdex","Supreme Dexterity Potion","eva",{evasion:7}],["fullmoon","Moon Bunny's Fullmoon Rice Cake (event)","eva",{evasion:5}],
-  ["drakemeat","Drake's Meat","def",{wdef:10}],["pie","Pumpkin Pie (event)","def",{def:50}]];
+  ["dexpot","Dexterity Potion","eva",{evasion:5}],["sdex","Supreme Dexterity Potion","eva",{evasion:7}],
+  ["drakemeat","Drake's Meat","def",{wdef:10}]];
 const POT_GROUPS = {atk:"Weapon attack", matk:"Magic attack", both:"Weapon + magic attack", acc:"Accuracy", crit:"Critical rate", critd:"Critical damage", speed:"Speed", eva:"Evasion", def:"Defense"};
 function potSum(k){ return (S.pots || []).reduce((t, id) => { const p = POTIONS.find(x => x[0] === id); return t + (p && p[3][k] || 0); }, 0) + (k === "watk" && S.dmgBuffs.rage ? 40 : 0); }   // Rage counts like a potion
 /* "Show all" under Buffs: party buffs of every job, then your job's own skills [id, name, who (class or 2nd job tag; "" = everyone), skill id of the picture (per first weapon of the job), what it does].
