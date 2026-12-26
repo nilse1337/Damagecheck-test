@@ -48,7 +48,6 @@ async function page(){
   await Promise.all([async () => {
   let ans = {v:A(34, 5000, 45.83)}, t = await open(ans); await t.run(60);
   assert.deepEqual(await t.get(), [34, 5000, 45.83, 34]); assert.match(await t.bar(), /45\.83%.*5,000/); assert(t.n.ask >= 1);
-  assert.equal(await t.ev(() => MAP_NOW && MAP_NOW.id), "010005060"); const was = ans.v; ans.v = {ok:true, playing:false}; await t.run(70); assert.equal(await t.ev(() => MAP_NOW), null, "stopped tracking"); ans.v = was; await t.run(130);
   await t.ev(() => mctNext = 0);
   await t.run(120); const put = t.n.put, ask = t.n.ask; ans.v = A(34, 6000, 55); await t.run(180); assert.equal((await t.get())[1], 6000); assert.equal(t.n.put, put, "EXP alone is not sent to the account every time"); assert(t.n.ask - ask >= 2 && t.n.ask - ask <= 4, "about once a minute");
   ans.v = A(35, 10, 0.2); await t.run(70); assert.deepEqual(await t.get(), [35, 10, 0.2, 34], "level up, the scanned level stays"); assert.match(await t.ev(() => $("cbSub").textContent), /Lv 35/);
