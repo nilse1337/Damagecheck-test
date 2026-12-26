@@ -205,7 +205,7 @@ function setColumn(R){
       return `<span class="bchip ${cls}" title="${Math.abs(d) < 0.05 ? '' : 'vs now: ' + num(d)}">${l} ${num(scSt[k])}</span>`; }).join("") || '<span class="note">no attack stats</span>';
     const lost = p.keep ? [] : GSTATS.filter(([k]) => (curSt[k] || 0) > 0.05 && !(Math.abs(scSt[k] || 0) >= 0.05)).map(([k,l]) => `<span class="bchip down" title="you lose this">${l} −${num(curSt[k]).replace('+','')}</span>`);
     const w = p.it ? wearCheck(p.it, cur) : null;
-    const meta = [p.it ? `Lv ${p.it.lv}` : "", scrolled ? `${sr.free}× ${esc(sr.bestSc.sc.stat)} ${scRate(sr.bestSc.sc)}${sr.bestSc.sc.destroy ? " (a failed one can destroy it)" : ""}` : `${sr ? sr.free : p.slots} slots`].filter(Boolean).join(" · ");
+    const meta = [p.it ? `Lv ${p.it.lv}` : "", scrolled ? `${sr.free}× ${itemLink(sr.bestSc.sc, `${esc(sr.bestSc.sc.stat)} ${scRate(sr.bestSc.sc)}`)}${sr.bestSc.sc.destroy ? " (a failed one can destroy it)" : ""}` : `${sr ? sr.free : p.slots} slots`].filter(Boolean).join(" · ");
     // kept items still gain from scrolling their free slots: show that gain too
     const one = p.keep && !scrolled ? 0 : evalLoadout({[slot]: R.loadScrolled[slot] || {st:p.st, sub:p.sub}}, R.model, R.mob, R.base).pct;
     const ico = iconImg(itemIconId(p.name), p.keep && IMGS[slot] && IMGS[slot].icon, "bimg");
@@ -224,7 +224,7 @@ function setColumn(R){
     rows.push(`<div class="brow ${p.keep ? 'keep' : ''}" data-tip="${esc(tipTxt)}">
       <div class="bico">${ico}</div>
       <div class="bmain">
-        <div class="btop"><span class="bslot">${label}</span><b class="bname">${esc(p.name)}</b>${p.keep ? '<span class="tag t-cus">KEEP</span>' : ''}</div>
+        <div class="btop"><span class="bslot">${label}</span><b class="bname">${itemLink(p.name, esc(p.name))}</b>${p.keep ? '<span class="tag t-cus">KEEP</span>' : ''}</div>
         <div class="bchips">${chips}${lost.join("")}</div>
         <div class="bmeta">${meta}${p.it && w && !w.ok ? ` · ${reqLine(p.it, w)}` : ''}</div>
       </div>
@@ -235,7 +235,7 @@ function setColumn(R){
     const c = curStar(), n = R.load.stars, keep = !n;
     const one = keep ? 0 : evalLoadout({stars:n}, R.model, R.mob, R.base).pct;
     rows.push(`<div class="brow ${keep ? 'keep' : ''}"><div class="bico"><img class="bimg" src="icons/${keep ? c[2] : n.id}.png" referrerpolicy="no-referrer" alt=""></div>
-      <div class="bmain"><div class="btop"><span class="bslot">${ammoKind() === "stars" ? "Stars" : "Arrows"}</span><b class="bname">${esc(keep ? c[0] : n.name)}</b>${keep ? '<span class="tag t-cus">KEEP</span>' : ''}</div>
+      <div class="bmain"><div class="btop"><span class="bslot">${ammoKind() === "stars" ? "Stars" : "Arrows"}</span><b class="bname">${itemLink(keep ? c[0] : n.name, esc(keep ? c[0] : n.name))}</b>${keep ? '<span class="tag t-cus">KEEP</span>' : ''}</div>
         <div class="bchips"><span class="bchip ${keep ? '' : 'up'}">W.ATK +${keep ? c[1] : n.watk}</span></div>
         <div class="bmeta">${keep ? 'best stars available' : `vs your ${esc(c[0])}${S[ammoKey()] ? '' : ' (assumed — click the stars in the inventory)'}`}</div></div>
       <div class="bside">${keep ? '' : `<span class="bpct ok">+${(one*100).toFixed(1)}%</span>`}</div></div>`);
@@ -514,7 +514,7 @@ function costChip(x, extra){
   const v = c.total != null ? c.total : (c.ip ? c.ip[0] : c.sp[0] * c.n);
   return `<a class="pzchip ucchip ${few ? 'few' : ''}" href="${url}" target="_blank" rel="noopener" data-tip="${esc(tip)}">💰 ~${fmtMz(v)}${c.total == null ? '+' : ''} total</a>`;
 }
-const scShort = sc => `${sc.n}× ${esc(sc.sc.target)} ${esc(sc.sc.stat)} ${scRate(sc.sc)}`;
+const scShort = sc => `${sc.n}× ${itemLink(sc.sc, `${esc(sc.sc.target)} ${esc(sc.sc.stat)} ${scRate(sc.sc)}`)}`;
 function splitLine(x){
   return x.sc && x.raw != null && !x.rebuy && x.kind === "item" ? `<span class="usplit"><span class="tg">item ${x.raw >= 0 ? '+' : '−'}${Math.abs(x.raw*100).toFixed(1)}%</span> · <span class="to">scrolls +${((x.g - x.raw)*100).toFixed(1)}%</span></span>` : '';
 }
@@ -575,8 +575,8 @@ function usefulColumn0(R, L, goal, onSet){
   return html + (rowErr.length ? `<div class="note" style="margin-top:6px">⚠ ${rowErr.length} upgrade${rowErr.length > 1 ? 's' : ''} couldn't be shown (${esc(rowErr.slice(0, 2).join(" · "))}). Please send feedback.</div>` : "")
     || `<div class="empty">Nothing left to add for this goal.</div>`;
   function urowHtml(x, i){
-    const title = x.kind === "scroll" ? `Scroll your ${esc(x.name)}` : x.rebuy ? `Buy a new ${esc(x.name)}` : esc(x.name);
-    const why = x.rebuy ? ` data-tip="${esc(`<b>Why buy a new one?</b><br>Yours is +${x.used - x.failed} with ${x.failed} failed scroll${x.failed > 1 ? 's' : ''} (${x.used} slots used) — a fresh one with every scroll working beats it.`)}"` : '';
+    const why = x.rebuy ? ` class="whytip" data-tip="${esc(`<b>Why buy a new one?</b><br>Yours is +${x.used - x.failed} with ${x.failed} failed scroll${x.failed > 1 ? 's' : ''} (${x.used} slots used) — a fresh one with every scroll working beats it.`)}"` : '';
+    const title = (x.kind === "scroll" ? "Scroll your " : x.rebuy ? `<span${why}>Buy a new</span> ` : "") + itemLink(x.name, esc(x.name));
     const facts = x.kind === "stars" ? `${ammoName()} · W.ATK +${x.d.watk} vs ${esc(curStar()[0])}`
       : x.kind === "scroll" ? `${scShort(x.sc)} → <b>${deltaLine(x.d)}</b> if all work`
       : `${SLOTS.find(s => s[0] === x.slot)[1]}${x.lv ? ' · Lv ' + x.lv : ''}${x.sc ? ' · ' + scShort(x.sc) : ''}`;
@@ -584,7 +584,7 @@ function usefulColumn0(R, L, goal, onSet){
     const extra = x.kind === "scroll" ? `Tip: a ${esc(x.name)} that's already scrolled like this may be cheaper on the Free Market.` : '';
     const it = x.g * (x.share === undefined ? 1 : x.share), scp = x.g - it;
     return `<div class="urow"><div class="urank">${i+1}</div><div class="uic">${x.kind === "scroll" ? scrollImg(x.sc.sc) : iconImg(x.id, "")}</div>
-      <div class="umain"><div class="utitle"><b${why ? ' class="whytip"' + why : ''}>${title}</b><span class="ugoal g-${x.goal.toLowerCase()}" title="What this upgrade mainly improves">${x.goal}</span></div>
+      <div class="umain"><div class="utitle"><b>${title}</b><span class="ugoal g-${x.goal.toLowerCase()}" title="What this upgrade mainly improves">${x.goal}</span></div>
         <div class="ufacts">${facts}</div>
         ${rowGrades(x)}
         ${splitLine(x) || hitUp ? `<div class="ufacts">${[splitLine(x), hitUp].filter(Boolean).join(' · ')}</div>` : ''}
@@ -613,7 +613,7 @@ function altRow(a, goal, R, max){
   const ch = GSTATS.filter(([k]) => Math.abs(((a.to || {})[k] || 0) - ((a.from || {})[k] || 0)) >= 0.05)
     .map(([k, l]) => { const f = (a.from || {})[k] || 0, t = (a.to || {})[k] || 0; return `<span class="${t > f ? 'ok' : 'bad'}">${l} ${fmt(f)} → ${fmt(t)}</span>`; }).join(" · ");
   const it = a.g * (a.share === undefined ? 1 : a.share), scp = a.g - it;
-  return `<div class="ualt"><div class="sname">${iconImg(a.id, "")}<b>${esc(a.name)}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
+  return `<div class="ualt"><div class="sname">${iconImg(a.id, "")}<b>${itemLink(a.name, esc(a.name))}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
     <div class="ufacts">${ch || 'same stats'}${a.sc ? ' · with ' + scShort(a.sc) + ' ' + scrollEach(a.sc.sc) : ''}</div>
     <div class="ufacts">${[a.sc ? splitLine(Object.assign({kind:"item"}, a)) : '', reqLine(a.it, w), a.hit != null && R.base.hitP != null && a.hit - R.base.hitP > 0.004 ? `🎯 hit rate ${(R.base.hitP*100).toFixed(1)}% → ${(a.hit*100).toFixed(1)}%` : ''].filter(Boolean).join(' · ')}</div>
     <div class="ubar">${it > 0 ? `<i class="ui" style="width:${it/max*100}%"></i>` : ''}${scp > 0 ? `<i class="us" style="width:${Math.max(2, scp/max*100)}%"></i>` : ''}</div></div>`;
