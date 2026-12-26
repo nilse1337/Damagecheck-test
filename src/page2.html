@@ -168,7 +168,7 @@ select,.txt{width:100%;height:40px;background:var(--panel2);border:1px solid var
 .cb-foot{display:flex;align-items:center;gap:10px;margin-top:10px}
 .more{display:none;margin-top:12px;padding-top:14px;border-top:1px solid var(--line)}
 .more.open{display:block}
-.more-grid{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:18px}
+.more-grid{display:grid;grid-template-columns:1.6fr minmax(0,var(--pw,1fr)) minmax(0,var(--bw,1fr));gap:18px}
 .group h4{margin:0 0 8px;font-size:12px;color:var(--text)}
 .statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .statgrid .txt{height:36px}
@@ -789,7 +789,7 @@ html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,va
 .cb-st .mstats h4 .note{font-weight:500}@container (max-width:520px){.cb-st .mstats h4 .note{display:none}}.cb-st .mstats .updbtn{flex:none;min-height:0;height:24px;padding:0 9px;font-size:12.5px}
 .cb-st .statgrid{flex:1;align-content:space-evenly;gap:8px 12px;padding:8px 14px 10px}.cb-st .statgrid .lbl{margin:0 0 3px;font-size:12.5px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}.cb-st .statgrid .txt{height:34px}
 /* with room beside the character Stats only shows there, not a second place in Potions & Buffs */
-.cb-up~.more .mstats{display:none}.cb-up~.more .more-grid{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
+.cb-up~.more .mstats{display:none}.cb-up~.more .more-grid{grid-template-columns:minmax(0,var(--pw,1fr)) minmax(0,var(--bw,1fr))}
 @media (min-width:901px){.cb-who #accNote{display:none}}   /* the card shows it; on phones the cards are folded away */
 @media (max-width:760px){.cb-top{flex-wrap:wrap}.cb-actions{width:100%;justify-content:flex-start}.cb-grp dd small{display:block;margin:0}.cb-grp .gr>div{padding:0 10px}.cb-grp .gr>div:first-child{padding-left:14px}}
 
@@ -2641,6 +2641,16 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 .ttclose:hover .tc2,.ttclose:focus-visible .tc2{animation:tcup .9s ease-in-out .15s infinite}
 @keyframes tcup{0%,100%{transform:none;opacity:1}50%{transform:translateY(-4px);opacity:.5}}
 @media (prefers-reduced-motion:reduce){.ttclose .tc1,.ttclose .tc2{animation:none!important}}
+/* the same button closes every window that folds out (foldBtn, foldUp) */
+.gb>.ttclosew{margin-top:auto;padding:2px 0 10px}#charbar #more>.ttclosew{order:4}.folding{overflow:clip!important;flex:none!important;min-height:0!important;pointer-events:none}.cb-grp:has(>.folding){align-self:start}
+@media (min-width:901px){:is(.mgfold,.mfold)>.ttclosew{display:none}}   /* these only fold on phones */
+/* the line between Potions and Buffs: drag it (PC, where they stand next to each other) */
+.potdrag{display:none}
+@media (min-width:901px){.cb-up~.more .potdrag{display:block}}@media (min-width:1181px){.potdrag{display:block}}
+.mbuffs{position:relative}.potdrag{position:absolute;top:0;bottom:0;left:-19px;width:18px;cursor:col-resize;touch-action:none}
+.potdrag::before{content:"";position:absolute;inset:0 8px;border-radius:2px;background:var(--line2);transition:background .15s}
+.potdrag::after{content:"";position:absolute;left:5px;top:calc(50% - 20px);width:8px;height:40px;border-radius:5px;border:1px solid var(--line2);background:var(--panel2);transition:background .15s}
+.potdrag:is(:hover,:focus-visible,:active)::before,.potdrag:is(:hover,:focus-visible,:active)::after{background:var(--accent)}.potdrag:focus{outline:none}
 /* reset (bring hidden monsters back): the same pill as Undo, its arrow turns once on hover and once after a Skip */
 .blreset.blreset,#topTrain .tthead .blreset.blreset{height:30px;min-height:30px;width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 11px 0 9px;border:1px solid var(--line2);border-radius:8px;background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text);font:800 13px/1 Nunito,system-ui,sans-serif;cursor:pointer;transition:background .2s,border-color .2s}
 .blreset.blreset:hover,#topTrain .tthead .blreset.blreset:hover{background:color-mix(in srgb,var(--text) 14%,transparent);border-color:var(--accent)}
@@ -3259,6 +3269,7 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
           <div class="itgrid" id="buffChips"></div>
           <div class="itgrid" id="dmgBuffs" style="margin-top:8px"></div>
           <div class="itgrid" id="moreBuffs"></div>
+          <div class="potdrag" id="potDrag" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of Potions and Buffs" aria-valuemin="25" aria-valuemax="75" title="Drag to divide the width. Double-click: back to half and half"></div>
         </div>
       </div>
     </div>
@@ -3951,7 +3962,7 @@ function renderChar(){
       + '<div class="itgh bx">Your own skills</div>' + OWN_BUFFS.filter(b => mine(b[2])).map(tile).join("")
       + `<div class="note bx" style="grid-column:1/-1">At the highest skill level. Speed, jump and defense don't change your numbers here.</div><button type="button" class="itmore" data-buffall="1" aria-expanded="${!!window.BUFF_ALL}">${window.BUFF_ALL ? 'Show less ▴' : 'Show all ▾'}</button>`;
     $("moreBuffs").classList.toggle("all", !!window.BUFF_ALL); }
-  $("more").classList.toggle("open", S.moreOpen);
+  $("more").classList.toggle("open", S.moreOpen); potWidth();
   $("btnMore").textContent = S.moreOpen ? "🧪 Hide Potions & Buffs ▴" : "🧪 Potions & Buffs ▾";
 }
 
@@ -4044,7 +4055,23 @@ function ttLink(){
 try { const ro = new ResizeObserver(() => requestAnimationFrame(ttLink)); ro.observe($("topTrain")); ro.observe($("summary")); } catch(x){}
 document.addEventListener("animationend", ev => { if (ev.target.id === "topTrain") ttLink(); });
 addEventListener("resize", () => requestAnimationFrame(ttLink));
-const TTCLOSE = `<div class="ttclosew"><button type="button" class="ttclose" data-ttclose="1" aria-label="Close the list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tc1" d="M6 15l6-6 6 6"/><path class="tc2" d="M6 20l6-6 6 6"/></svg><span>Close</span></button></div>`;
+const foldBtn = (at, what) => `<div class="ttclosew"><button type="button" class="ttclose" ${at} aria-label="Close ${what}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tc1" d="M6 15l6-6 6 6"/><path class="tc2" d="M6 20l6-6 6 6"/></svg><span>Close</span></button></div>`;
+const TTCLOSE = foldBtn('data-ttclose="1"', "the list");
+/* every window that folds out ends with that button; it folds the window up and then does what a click on its own bar does. foldEnd = the css name of that bar */
+const foldEnd = (bar, what) => foldBtn(`data-foldup="${bar}"`, what);
+for (const [box, bar, what] of [["#cb-char", "[data-cbfold=char]", "Character"], ["#cb-atk", "[data-cbfold=atk]", "Attack"], ["#more", "#btnMore,.cbedit", "this window"], [".mpots", ".mpots>h4", "Potions"], [".mbuffs", ".mbuffs>h4", "Buffs"], [".hmore", ".hmore>summary", "the help"]])
+  document.querySelector(box).insertAdjacentHTML("beforeend", foldEnd(bar, what));
+function foldUp(b){
+  const box = b.parentElement.parentElement, bar = [...document.querySelectorAll(b.dataset.foldup)].find(e => e.offsetParent); if (!bar || box.classList.contains("folding")) return;
+  const all = [box], st = document.querySelector(".cb-st>.mstats"); if (box.id === "cb-char" && st) all.push(st); if (bar.matches(".cbedit")) all.push($("cbGroups"));   // what opened along with it
+  const calm = document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const run = calm ? [] : all.map(e => { const c = getComputedStyle(e), h = e.offsetHeight, px = k => parseFloat(c[k]) || 0; e.classList.add("folding");
+    const to = e.contains(bar) ? {height:bar.offsetHeight + px("paddingTop") + px("paddingBottom") + px("borderTopWidth") * 2 + "px"} : {height:"0px", paddingTop:0, paddingBottom:0, marginTop:0, marginBottom:0, borderTopWidth:0, borderBottomWidth:0};
+    return e.animate([{height:h + "px"}, to], {duration:300, easing:"ease-in-out", fill:"forwards"}); });
+  Promise.all(run.map(a => a.finished)).then(() => { bar.click(); run.forEach(a => a.cancel()); all.forEach(e => e.classList.remove("folding"));
+    if (bar.isConnected && bar.getBoundingClientRect().top < 90) bar.scrollIntoView({block:"center", behavior:calm ? "instant" : "smooth"}); bar.focus({preventScroll:true}); });
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-foldup]"); if (b) foldUp(b); });
 /* the tile's old colour runs over into the new one, from the top down */
 const flowBoxes = t => [".dcard", ".dmob", ".ti"].map(q => t.querySelector(q));   // parts of a tile that take its colour too
 function tileFlow(n, was, box){
@@ -4850,7 +4877,7 @@ function accTab(e){
     <button type="button" class="mfoldbtn" data-mfold="acc">${window.MFOLD_ACC ? "Fewer accuracy numbers ▴" : "More accuracy numbers ▾"}<small>ACC per hit rate · ACC as you level</small></button>
     <div class="mfold ${window.MFOLD_ACC ? "open" : ""}" data-mfoldbox="acc">
     <div class="sec"><h3>ACC needed per hit rate</h3><div class="mile">${miles}</div></div>
-    <div class="sec"><h3>ACC for 100% as you level</h3><table class="mini">${lvRows}</table></div></div>`;
+    <div class="sec"><h3>ACC for 100% as you level</h3><table class="mini">${lvRows}</table></div>${foldEnd(".mfoldbtn", "these numbers")}</div>`;
 }
 
 /* damage tab: how the (reliable) hits to kill drop as your damage grows — where you are and what the next step needs */
@@ -5263,7 +5290,8 @@ document.addEventListener("click", ev => {
     if (box){ box.classList.toggle("dmg", to === "dmg"); box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === to)); }
     setTimeout(() => { S.tab = to; renderAll(); }, 220); return; }
   else if (t.dataset.pin){ ev.stopPropagation(); if (S.pinned[t.dataset.pin]) delete S.pinned[t.dataset.pin]; else S.pinned[t.dataset.pin] = true; }
-  else if (t.dataset.quick){ if (t.dataset.quick === "100") S.status = S.status === "100" ? "all" : "100"; else S.elFilter = S.elFilter === t.dataset.quick ? "all" : t.dataset.quick;
+  else if (t.dataset.quick){ const here = !listState(); S.listTab = "mobs";   // Maps or Items was shown: switch to the monsters, and there a click only turns the filter on
+    if (t.dataset.quick === "100") S.status = here && S.status === "100" ? "all" : "100"; else S.elFilter = here && S.elFilter === t.dataset.quick ? "all" : t.dataset.quick;
     // go to the top of the monster list to see the result (below the sticky header)
     setTimeout(() => { const L = document.querySelector("#pageCalc .panel.list") || $("tbody"); if (!L) return; const h = document.querySelector("body > header"), off = (h ? h.getBoundingClientRect().bottom : 0) + 10;
       window.scrollTo({top: L.getBoundingClientRect().top + window.scrollY - off, behavior: "smooth"}); }, 60); }
@@ -5325,6 +5353,15 @@ $("cSkillDD").addEventListener("keydown", e => {
 document.addEventListener("pointerdown", e => { if (!$("cSkillList").hidden && !e.target.closest("#cSkillDD")) skillDDOpen(false); });
 $("cSkill").onchange = e => pickSkill(e.target.value);
 document.querySelectorAll("[data-cbfold]").forEach(b => b.onclick = () => { const k = b.dataset.cbfold; S.cbFold = {...S.cbFold, [k]:!cbShut(k)}; renderAll(); });
+// the line between Potions and Buffs: S.potW = the part of the width that Potions gets
+function potWidth(w){ if (w) S.potW = Math.max(.25, Math.min(.75, w)); const p = S.potW || .5, m = $("more").style; m.setProperty("--pw", 2 * p + "fr"); m.setProperty("--bw", 2 - 2 * p + "fr"); $("potDrag").setAttribute("aria-valuenow", Math.round(p * 100)); }
+{ const d = $("potDrag"); let off = null;
+  const at = ev => { const a = document.querySelector(".mpots").getBoundingClientRect(), b = document.querySelector(".mbuffs").getBoundingClientRect(), gap = b.left - a.right; return [(ev.clientX - a.left - gap / 2) / (b.right - a.left - gap), a.width / (a.width + b.width)]; };
+  d.onpointerdown = ev => { if (ev.button) return; const [x, w] = at(ev); off = w - x; d.setPointerCapture(ev.pointerId); };
+  d.onpointermove = ev => { if (off !== null) potWidth(at(ev)[0] + off); };
+  d.onlostpointercapture = () => { off = null; save(); };
+  d.ondblclick = () => { potWidth(.5); save(); };
+  d.onkeydown = ev => { const n = {ArrowLeft:-.05, ArrowRight:.05}[ev.key]; if (n){ ev.preventDefault(); potWidth((S.potW || .5) + n); save(); } }; }
 $("btnMore").onclick = () => { S.moreOpen = !S.moreOpen; renderAll(); };
 function addPotion(id){ const p = POTIONS.find(x => x[0] === id); if (!p) return;
   // same group (or a combined attack buff) replaces the old one, like in game
@@ -6286,7 +6323,7 @@ function renderImpBuffs(){
   box.innerHTML = `<div class="impbufbox"><button type="button" class="impbufbar open" data-impbufclose="1" aria-expanded="true">✨ ${seen ? "Were these buffs active?" : "Buffs active?"}<i class="impbufchev">▴</i></button><div class="impbufhead"><span class="note">${seen ? `The window showed ${[fx({magic:mb, acc:ab, wdef:wb, speed:spb}), red ? "a red ATTACK (a weapon attack buff)" : ""].filter(Boolean).join(" and ")} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
     <div class="impbuftabs">${cats.map(([c, l]) => { const n = list.filter(b => b.cat === c && st.sel.has(b.id)).length; return `<button type="button" class="${c === tab ? "on" : ""}" data-impbuftab="${c}">${l}${n ? ` <i>${n}</i>` : ""}</button>`; }).join("")}</div>
     <div class="impbuflist">${list.filter(b => b.cat === tab).map(row).join("")}</div>
-    <div class="impbufsum">${anyTot ? `Taken off your stats: <b>${fx(tot)}</b>` : "No buffs picked — the stats stay as scanned."}</div></div>`;
+    <div class="impbufsum">${anyTot ? `Taken off your stats: <b>${fx(tot)}</b>` : "No buffs picked — the stats stay as scanned."}</div>${foldEnd("[data-impbufclose]", "the buffs")}</div>`;
 }
 document.addEventListener("click", e => {
   if (e.target.closest("[data-impbufopen]")){ IMP_BUFFS.open = true; renderImpBuffs(); return; }
