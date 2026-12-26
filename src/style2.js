@@ -169,7 +169,7 @@
   function xmas(on){
     let el = document.getElementById("st9bg");
     if (on && !el){
-      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="gnd town2"></div><div class="gnd town"></div>';
+      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="far"></div><div class="gnd town2"></div><div class="gnd town"></div>';
       el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
       // back to front: northern lights (fixed), the islands and town (scroll with the page), falling snow (fixed)
       const au = document.createElement("canvas"); au.id = "st9aurora"; aurora(au);
