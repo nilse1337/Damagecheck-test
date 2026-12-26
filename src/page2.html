@@ -768,13 +768,13 @@ html.lite .cbsea *{animation-play-state:paused!important}@media (prefers-reduced
 .cb-grp.shut{align-self:start}.cb-grp.shut .gh{border-radius:11px}.cb-grp.shut .gb{display:none}
 .cb-grp .gg{display:grid;gap:12px;align-items:end;padding:12px 14px 14px}
 /* both boxes: the same two columns and three rows, so fields and figures line up in a box and between the boxes */
-.cb-grp .gg,:is(.cg-char,.cg-atk) .gr{grid-template-columns:repeat(2,minmax(0,1fr))}.cb-grp .gf-main{grid-column:1/-1}#cElem{display:flex;align-items:center;height:40px}
+.cb-grp .gg,.cg-atk .gr{grid-template-columns:repeat(2,minmax(0,1fr))}.cb-grp .gf-main{grid-column:1/-1}#cElem{display:flex;align-items:center;height:40px}
 .cb-grp .gg>div{min-width:0}.cb-grp select{width:100%}
 .cb-grp .lbl{display:flex;align-items:baseline;gap:6px;font-size:12.5px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}
 .cb-grp .srctag{margin:0 0 0 auto;font-size:11.5px}
 .cb-grp .gr{display:flex;margin:auto 0 0;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--gc) 22%,var(--line))}
 .cb-grp .gr>div{flex:1 1 0;min-width:0;padding:0 14px}.cb-grp .gr>div+div{border-left:1px solid color-mix(in srgb,var(--gc) 22%,var(--line))}
-.cb-grp .gr>.wide{flex-grow:1.6}:is(.cg-char,.cg-atk) .gr{display:grid;gap:12px;margin-top:0;padding:10px 14px}.cb-grp .gr>.gc.gc{padding:0;border:0}.cb-grp .gc small{margin:0}
+.cb-grp .gr>.wide{flex-grow:1.6}.cg-atk .gr{display:grid;gap:12px;margin-top:0;padding:10px 14px}.cb-grp .gr>.gc.gc{padding:0;border:0}.cb-grp .gc small{margin:0}
 .cb-grp dt{font-size:12px;font-weight:600;color:var(--muted);line-height:1.3}
 .cb-grp dd{margin:3px 0 0;font-size:17px;font-weight:800;line-height:1.35;color:var(--text);font-variant-numeric:tabular-nums}
 .cb-grp dd small{display:inline-block;margin-left:7px;font-size:11.5px;font-weight:600;line-height:1.3;color:var(--muted)}
@@ -2199,8 +2199,10 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
 
 
 .itgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-#potChips:not(.showev) .evt,#moreBuffs:not(.all) .bx{display:none}
-#moreBuffs{margin-top:8px}
+#potChips:not(.showev) .evt{display:none}@media (max-width:900px){#moreBuffs:not(.all) .bx{display:none}}@media (min-width:901px){#moreBuffs [data-buffall]{display:none}
+  .mbuffs{display:grid;grid-template:auto auto 1fr/minmax(0,1fr) minmax(0,2fr);column-gap:24px}.mbuffs > :not(#moreBuffs){grid-column:1}#moreBuffs{grid-area:1/2/4/3;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 24px;align-content:start}#moreBuffs .itgrid{align-content:start}}
+@media (max-width:900px){#moreBuffs > .itgrid{grid-column:1/-1}}   /* a big screen has room for every buff at once */
+@media (max-width:900px){#moreBuffs{margin-top:8px}}
 .itmore{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--accent);font:600 12.5px inherit;cursor:pointer;padding:4px 2px}
 .itgh{grid-column:1/-1;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:6px 0 -2px}
 .itgh:first-child{margin-top:0}
@@ -3246,8 +3248,7 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
             <div class="step"><button data-step="level:-1" aria-label="Level down">−</button><input id="inLevel" inputmode="numeric"><button data-step="level:1" aria-label="Level up">+</button></div></div>
           <div><label class="lbl" for="inAcc">Accuracy <span id="accSrc" class="srctag"></span></label>
             <div class="step"><button data-step="baseAcc:-1" aria-label="Accuracy down">−</button><input id="inAcc" inputmode="numeric"><button data-step="baseAcc:1" aria-label="Accuracy up">+</button></div></div>
-        </div>
-        <dl class="gr" id="charInfo"></dl></div></div>
+        </div></div></div>
       <div class="cb-grp cg-atk shut">
         <button type="button" class="gh" data-cbfold="atk" data-tip="<b>Attack</b><br>Pick the skill you attack with and its level. Every damage number and hits to kill on the site is worked out for this attack.<br>Below you see how hard it hits: <b>Skill damage</b> is the skill's own percentage, <b>Dmg before defense</b> is your lowest to highest hit before the monster's defense is taken off." aria-expanded="false" aria-controls="cb-atk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.5 15 4 7.2 11.8l5 5L20 9zM5.3 12.3l6.400 6.400-1.700 1.700-2-2-3.3 3.3-2.400-2.400L5.600 16l-2-2z"/></svg>Attack<span class="cbsum" id="skillSum"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
         <div class="gb" id="cb-atk">
@@ -3924,9 +3925,7 @@ function renderChar(){
   const list = skillsForJob();
   $("cSkill").innerHTML = list.map(s => `<option value="${s.k}" ${s.k===S.skill?'selected':''}>${esc(s.name)} · ${esc(s.job)}</option>`).join("");
   skillDD();
-  { const row = (t, v, sub) => `<div class="gc"><dt>${t}</dt><dd>${v}${sub ? ` <small>${sub}</small>` : ''}</dd></div>`, more = totalAcc() - S.baseAcc;
-    $("charInfo").innerHTML = row("Total accuracy", totalAcc(), more ? `${S.baseAcc} ${more > 0 ? '+' : '−'} ${Math.abs(more)} from extras` : '')
-      + row("Crit rate · damage", `${Math.max(0, Math.min(100, ch.critRate + potSum("critRate")))}% · ${Math.max(100, ch.critDmg + potSum("critDamage"))}%`);
+  { const row = (t, v, sub) => `<div class="gc"><dt>${t}</dt><dd>${v}${sub ? ` <small>${sub}</small>` : ''}</dd></div>`;
     $("cElem").innerHTML = elPill(sk.el);
     $("skillInfo").innerHTML = row("Skill damage", `${Math.round(at.S*100)}%${at.hits > 1 ? ` × ${at.hits}` : ''}`)
       + row("Dmg before defense", `${fmt(RR.min)} – ${fmt(RR.max)}`, [at.hits > 1 ? "per hit" : "", sk.note].filter(Boolean).join(" · "));
@@ -3960,9 +3959,9 @@ function renderChar(){
   { const tg = (JOBS[ch.job] || {}).tags || [], sub = (JOBS[ch.job] || {}).sub, ownMed = tg.includes("F/P") || tg.includes("I/L"),
       mine = w => !w || w === ch.cls || (w === "2nd" ? !!sub && ch.cls !== "magician" : w === "bow2" ? !!sub && ch.cls === "bowman" : w === "CLERIC" ? tg.includes("Cleric") : w === "SPEARMAN" && /SPEARMAN|DRAGON/.test(sub || "")),
       tile = ([k, n, , ic, fx]) => { const on = S.dmgBuffs[k]; return `<button type="button" class="ittile ${on ? 'on' : 'bx'}" data-dbuff="${k}">${itIcon(ic[JOBS[ch.job].weapons[0]] || ic, '⚡', 'skill')}<span><b>${n}</b><small>${fx}</small></span>${on ? '<i class="itok">✓</i>' : ''}</button>`; };
-    $("moreBuffs").innerHTML = '<div class="itgh bx">Party buffs</div>' + PARTY_BUFFS.filter(b => !(b[0] === "meditation" && ownMed)).map(tile).join("")
-      + '<div class="itgh bx">Your own skills</div>' + OWN_BUFFS.filter(b => mine(b[2])).map(tile).join("")
-      + `<div class="note bx" style="grid-column:1/-1">At the highest skill level. Speed, jump and defense don't change your numbers here.</div><button type="button" class="itmore" data-buffall="1" aria-expanded="${!!window.BUFF_ALL}">${window.BUFF_ALL ? 'Show less ▴' : 'Show all ▾'}</button>`;
+    $("moreBuffs").innerHTML = '<div class="itgrid bx"><div class="itgh">Party buffs</div>' + PARTY_BUFFS.filter(b => !(b[0] === "meditation" && ownMed)).map(tile).join("")
+      + '</div><div class="itgrid bx"><div class="itgh">Your own skills</div>' + OWN_BUFFS.filter(b => mine(b[2])).map(tile).join("")
+      + `</div><div class="note bx" style="grid-column:1/-1">At the highest skill level. Speed, jump and defense don't change your numbers here.</div><button type="button" class="itmore" data-buffall="1" aria-expanded="${!!window.BUFF_ALL}">${window.BUFF_ALL ? 'Show less ▴' : 'Show all ▾'}</button>`;
     $("moreBuffs").classList.toggle("all", !!window.BUFF_ALL); }
   // under every button: what you have now
   const using = (S.pots || []).map(id => (POTIONS.find(p => p[0] === id) || [])[1]).filter(Boolean), on = document.querySelectorAll(".mbuffs .ittile.on").length;
