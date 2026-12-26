@@ -20,7 +20,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  assert.equal((await names(p,'#moreBuffs .ittile')).length,0);await p.click('[data-buffall]');
  const all=(await names(p,'#moreBuffs .ittile')).join();for(const n of ['Rage','Meditation','Haste','Iron Body','Weapon Booster'])assert(all.includes(n),n);assert(!/Iron Will|Magic Guard|Soul/.test(all),all);
  const n0=await num(p);await p.click('[data-dbuff=haste]');assert.equal(await num(p),n0,'Haste changes no number');await p.click('[data-dbuff=rage]');assert.notEqual(await num(p),n0,'Rage counts');
- await p.click('[data-potadd=ham]').catch(async()=>{await p.click('[data-potev]');await p.click('[data-potadd=ham]');});
+ await p.click('[data-potadd=turkey]').catch(async()=>{await p.click('[data-potev]');await p.click('[data-potadd=turkey]');});
  await p.waitForTimeout(400);if(OUT)await p.locator('#charbar').screenshot({path:OUT+'/pc-open.png'});
  await p.click('[data-buffall]');assert.equal((await names(p,'#moreBuffs .ittile')).length,2,'what is on stays in sight');
  await p.click('[data-buff=bless]');assert((await num(p)).endsWith(acc),'Bless gives no accuracy');
@@ -34,4 +34,5 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  // Fire/Poison keeps its own Meditation tile, not a second one
  p=await open({viewport:{width:1500,height:1000}},{skill:'fire-arrow',theme:'light',char:{cls:'magician',job:'fpwizard'}});await p.click('[data-buffall]');assert.equal(await p.locator('[data-dbuff=meditation]').count(),1);
  if(OUT)await p.locator('#charbar').screenshot({path:OUT+'/pc-mage-licht.png'});
+ assert.equal(await p.locator('[data-potadd=ham],[data-potadd=pie],[data-potadd=fullmoon]').count(),0,'not confirmed, so not in the list');
  assert.deepEqual(errs,[]);console.log('ok');await b.close();})().catch(e=>{console.error(e);process.exit(1);});
