@@ -99,7 +99,7 @@ function framePic(f, part, fx, fy, side){
 /* Aqua Road (Niels, 26 Dec): fish that swim through the sea behind the border, very slowly, and let go of a bubble now and then (CSS .cbsea, pictures by scripts/build_skies.py sea-fish).
    Ludibrium (Niels, 26 Dec: they may move, 3 at most): a teddy bear and a robot that walk, a plane (clock-toys.webp); their height is from the ground, in px.
    kind (row of sea-fish.webp), seconds to cross, how far it is at the start (0-1), height in %, size, 1 = to the right */
-const FR_MOVE = {clock:[[0, 130, .4, 2, .8], [1, 150, .8, 2, .75, 1], [2, 100, .42, 86, .62]], sea:[[0, 255, .3, 30, .6], [1, 225, .57, 58, .55, 1], [3, 345, .36, 22, .7, 1], [4, 210, .13, 60, .7], [2, 322, .14, 36, .55, 1]]};
+const FR_MOVE = {clock:[[0, 130, .4, 2, .8], [1, 150, .8, 2, .75, 1], [2, 100, .42, 86, .62]], sea:[[0, 225, .57, 56, .6, 1], [1, 345, .72, 22, .7]]};
 const frameMove = k => !FR_MOVE[k] ? "" : `<span class="cbsea ${k}" aria-hidden="true">${FR_MOVE[k].map(([k, t, at, y, z, right]) => `<i${right ? ' class="r"' : ""} style="--k:${k};--t:${t}s;--at:${-t * at}s;--y:${y};--z:${z}"><b></b><u></u><u></u></i>`).join("")}</span>`;
 const FRAME_HTML = {}, frameOf = k => FRAMES.find(f => f.k === k);
 function frameHtml(k){

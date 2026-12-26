@@ -24,7 +24,7 @@ TOYS = {"clock": [(f"Map/Obj/acc4.img/toyCastle/{m}/0", *q) for m, *q in (
     ("artificiality/18", -640, .3), ("pet/3", -520, .7), ("nature/17", -455, .75), ("pet/7", -310, .5), ("nature/3", -150, .7),
     ("pet/5", 225, .62), ("nature/18", 380, .6), ("pet/6", 440, .55), ("artificiality/19", 575, .27), ("pet/1", 612, .7))]}
 # what moves through the picture: the pictures next to each other, one kind below the other. file: how many, size of one, in the middle or with its feet on the ground, the kinds
-MOVING = {"sea-fish": (6, 112, 72, 2, ["Mob/2230109.img/fly", "Mob/2230107.img/fly", "Mob/2230106.img/move", "Map/Obj/acc5.img/aquarium/foot/21", "Map/Obj/acc5.img/aquaRoad/fish/12"]),
+MOVING = {"sea-fish": (6, 112, 72, 2, ["Mob/2230107.img/fly", "Map/Obj/acc5.img/aquarium/foot/21"]),
     "clock-toys": (8, 84, 92, 1, ["Mob/3000005.img/move", "Mob/4230111.img/move", "Mob/3230303.img/fly"])}
 
 def get(region, path, img=False):   # {} or None: the map has nothing there
