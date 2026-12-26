@@ -759,7 +759,7 @@ html.lite .cbsea *{animation-play-state:paused!important}@media (prefers-reduced
 .mall.call{outline:2px solid var(--md3);outline-offset:2px;box-shadow:0 0 20px 7px color-mix(in srgb,var(--md3) 55%,transparent);animation:medglow .8s ease-in-out infinite alternate}
 .charbar .remind-slot.wide{margin:0 0 12px}
 /* Character and Attack: one card each. Coloured title bar, the fields you can change, and below the line what follows from them */
-.cb-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cb-groups{display:grid;grid-template-columns:minmax(0,var(--w1,1fr)) minmax(0,var(--w2,1fr));gap:18px}
 .cb-grp{--gc:var(--c-char);display:flex;flex-direction:column;min-width:0;border:1px solid color-mix(in srgb,var(--gc) 38%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--panel) 70%,transparent)}
 .cb-grp.cg-atk{--gc:var(--c-glance)}
 .cb-grp .gh{display:flex;align-items:center;gap:8px;width:100%;min-width:0;border:0;font-family:inherit;text-align:left;cursor:pointer;padding:8px 14px;border-radius:11px 11px 0 0;background:color-mix(in srgb,var(--gc) 20%,transparent);font-size:15px;font-weight:800;line-height:1.3;color:var(--text)}
@@ -784,17 +784,17 @@ html.lite .cbsea *{animation-play-state:paused!important}@media (prefers-reduced
 .cb-grp .gg .elpill{font-size:13px;vertical-align:2px}
 html body.day .cb-grp .gh svg{fill:color-mix(in srgb,var(--gc) 60%,#1a1430)}
 html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,var(--gc) 16%,transparent)!important;color:var(--text)!important}
-@media (max-width:900px){.cb-groups{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.cb-groups{grid-template-columns:minmax(0,1fr);gap:14px}}
 /* one button (#btnMore) opens the whole editor: Stats, Character and Attack next to each other, Potions and Buffs below. Up to 900 px everything stands under each other and Character and Attack fold */
 body:not(.cbopen) #charbar :is(.cb-groups,#more){display:none}
-.cb-right{display:contents}.cb-actions .btn{white-space:nowrap}.cb-grp .gh:disabled{cursor:default;filter:none}.gh:disabled :is(.gchev,.cbsum){display:none}
+.cb-right{display:contents}.cb-actions .btn{white-space:nowrap}.cb-grp .gh[aria-disabled=true]{cursor:default;filter:none}.gh[aria-disabled=true] :is(.gchev,.cbsum){display:none}
 @media (max-width:500px){.cbj{display:none}}
 .cb-groups .mstats{--gc:var(--c-mobs);display:flex;flex-direction:column;min-width:0;border:1px solid color-mix(in srgb,var(--gc) 38%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--panel) 70%,transparent)}
 .cb-groups .mstats h4{margin:0;padding:5px 5px 5px 14px;border-radius:11px 11px 0 0;background:color-mix(in srgb,var(--gc) 20%,transparent);font-size:15px;font-weight:800;color:var(--text)}.cb-groups .mstats h4 .note{font-weight:500}
 .cb-groups .statgrid{flex:1;align-content:space-evenly;gap:8px 12px;padding:8px 14px 12px}.cb-groups .statgrid .lbl{margin:0 0 3px;font-size:12.5px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}
 @media (max-width:1180px){.cb-groups .mstats{order:1;grid-column:1/-1}}
-@media (min-width:901px){.cb-groups .mstats h4{padding-block:0;height:36px}.cb-groups .updbtn{display:flex;align-items:center;min-height:0;height:26px;padding:0 9px}.gb>.ttclosew{display:none}}
-@media (min-width:1181px){.cb-groups{grid-template-columns:repeat(3,minmax(0,1fr))}.cb-groups .mstats h4 .note{display:none}}
+@media (min-width:901px){.cb-groups .mstats h4{padding-block:0;height:36px;flex-wrap:nowrap!important;white-space:nowrap}.cb-groups .mstats .updbtn{display:block;min-width:0;min-height:0;height:26px;padding:0 9px;line-height:24px;overflow:hidden;text-overflow:ellipsis}.gb>.ttclosew{display:none}}
+@media (min-width:1181px){.cb-groups{grid-template-columns:minmax(0,var(--w0,1fr)) minmax(0,var(--w1,1fr)) minmax(0,var(--w2,1fr))}.cb-groups .mstats h4 .note{display:none}}
 @media (max-width:760px){.cb-top{flex-wrap:wrap}.cb-actions{width:100%;justify-content:flex-start}.cb-grp dd small{display:block;margin:0}.cb-grp .gr>div{padding:0 10px}.cb-grp .gr>div:first-child{padding-left:14px}}
 
 /* ---- At a glance: one framed group, tiles with the same build: icon + title, value, line, button at the bottom ---- */
@@ -2068,11 +2068,19 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
   #toast{bottom:calc(var(--footH, 64px) + 12px)}
   body .savetoast.on ~ #toast{bottom:calc(var(--footH, 64px) + 86px)}
 }
-/* pc: Potions & food as tall as Stats / Buffs (plus a little), scrolling inside */
+/* Potions and Buffs start folded; the title opens them */
+#more .mgfold > h4{cursor:pointer;user-select:none;min-height:30px;display:flex;align-items:center}
+#more .mgfold > h4::after{content:"▾";margin-left:auto;color:var(--muted);font-size:13px;padding-left:10px}
+#more .mgfold.gopen > h4::after{content:"▴"}
+#more .mgfold:not(.gopen) > :not(h4,.potdrag){display:none!important}
+#more .mgfold:not(.gopen) > h4{margin:0}#more .mgfold:not(.gopen){align-self:start}
+#more .mgfold:not(.gopen) > h4 .note{display:none}
+/* pc: Potions & food as tall as Buffs (plus a little), scrolling inside */
 @media (min-width:901px){
   #more .more-grid{align-items:stretch}
-  #more .mpots{height:var(--potH, auto);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent) 50%,transparent) transparent}
-  #more .mpots > h4{position:sticky;top:-12px;z-index:2;margin:-12px -14px 10px!important;padding:12px 14px 8px;background:inherit;background-color:var(--panel2);border-radius:14px 14px 0 0}
+  #more .mpots.gopen{height:var(--potH, auto);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent) 50%,transparent) transparent}
+  #more .mpots.gopen > h4{position:sticky;top:-12px;z-index:2;min-height:42px;margin:-12px -14px 10px!important;padding:12px 14px 0;background:inherit;background-color:var(--panel2);border-radius:14px 14px 0 0}
+  #more .mpots > .ttclosew{position:sticky;bottom:-12px;z-index:2;margin:0 -14px -12px;padding:8px 0;background:linear-gradient(transparent,var(--panel2) 45%)}
   #more .mpots::-webkit-scrollbar{width:8px}#more .mpots::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 45%,transparent);border-radius:8px}
 }
 /* monster list: no scroll box — it unrolls with the page; a fade at the bottom while more is coming */
@@ -2094,16 +2102,9 @@ tr.mmore .mmorebtn{display:inline-flex;flex-direction:column;align-items:center;
 tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
 .mmore:not(tr),.lbl-s,.mfoldbtn,.sfs{display:none}.mfold{display:contents}
 @media (max-width:900px){
-  /* phone editor: Potions and Buffs folded (tap the title) */
   #charbar #more.open{display:flex!important;flex-direction:column;gap:12px}
   #charbar #more .more-grid{display:contents!important}
   #more .mpots{order:2}#more .mbuffs{order:3}
-  #more .mgfold > h4{cursor:pointer;user-select:none;min-height:30px;display:flex;align-items:center}
-  #more .mgfold > h4::after{content:"▾";margin-left:auto;color:var(--muted);font-size:13px;padding-left:10px}
-  #more .mgfold.gopen > h4::after{content:"▴"}
-  #more .mgfold:not(.gopen) > :not(h4){display:none!important}
-  #more .mgfold:not(.gopen) > h4{margin:0}
-  #more .mgfold:not(.gopen) > h4 .note{display:none}
   /* footer: always visible at the bottom of the screen, compact */
   body > .sitefoot{position:sticky!important;bottom:0;z-index:40!important;margin-top:16px;padding:6px 10px calc(4px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
   .sitefoot .sf-row{display:block;margin:0}
@@ -2646,11 +2647,11 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 @media (prefers-reduced-motion:reduce){.ttclose .tc1,.ttclose .tc2{animation:none!important}}
 /* the same button closes every window that folds out (foldBtn, foldUp) */
 .gb>.ttclosew{padding:2px 0 10px}#charbar #more>.ttclosew{order:4}.folding{overflow:clip!important;flex:none!important;min-height:0!important;pointer-events:none}
-@media (min-width:901px){:is(.mgfold,.mfold)>.ttclosew{display:none}}   /* these only fold on phones */
-/* the dots between Potions and Buffs: drag them (PC, where they stand next to each other) */
+@media (min-width:901px){.mfold>.ttclosew{display:none}}   /* only folds on phones */
+/* the dots between boxes that stand next to each other (PC): drag them to divide the width */
 .potdrag{display:none}
-@media (min-width:901px){.potdrag{display:block}}
-.mbuffs{position:relative}.potdrag{position:absolute;top:0;bottom:0;left:-19px;width:18px;cursor:col-resize;touch-action:none}
+@media (min-width:901px){.potdrag{display:block}}@media (max-width:1180px){.cg-char>.potdrag{display:none}}
+.mbuffs,.cb-grp{position:relative}.potdrag{position:absolute;top:0;bottom:0;left:-19px;width:18px;cursor:col-resize;touch-action:none}
 /* three dots, one under the other */
 .potdrag::before{content:"";position:absolute;left:7px;top:calc(50% - 12px);width:4px;height:4px;border-radius:50%;color:var(--muted);background:currentColor;box-shadow:0 10px,0 20px;transition:color .15s}
 .potdrag:is(:hover,:focus-visible,:active)::before{color:var(--accent)}.potdrag:focus{outline:none}
@@ -2981,9 +2982,9 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 .cgn{min-width:0}.cgn > b{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.cgn > span{font-size:13px;color:var(--muted)}.cgr{display:inline-block;margin-right:4px;padding:1px 9px;border-radius:7px;background:rgba(224,176,64,.22);color:var(--text)}
 .cgm{margin:3px 0 0;font-size:12.5px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:1150px) and (min-width:761px){.cb-guild{flex:none;max-width:225px}.cgm{display:none}.cb-guild:not([hidden]) ~ .cb-who{flex:1 1 180px}}
-/* the edit button in the top right corner; the medals left of it, or under it when there is less room */
-@media (min-width:761px){.cb-right{display:flex;align-items:flex-start;gap:14px;flex:none;align-self:flex-start;margin-left:auto}#charbar .cb-actions{position:relative;margin:0}.savechar{position:absolute;top:calc(100% + 6px);right:0;z-index:1;background:linear-gradient(rgba(16,185,129,.18) 0 0),var(--bg)}}   /* the Save button is there for 2 seconds: it hangs under the edit button and pushes nothing away */
-@media (min-width:761px) and (max-width:1150px){.cb-right{flex-direction:column-reverse;align-items:flex-end;gap:8px}#charbar .cb-actions{align-self:flex-end}}
+/* the medals right beside the character, the edit button in the top right corner; with less room the medals under the button */
+@media (min-width:761px){.cb-right{display:flex;align-items:flex-start;gap:14px;flex:1 0 auto;align-self:flex-start}#charbar .cb-actions{position:relative;margin:0 0 0 auto}.savechar{position:absolute;top:calc(100% + 6px);right:0;z-index:1;background:linear-gradient(rgba(16,185,129,.18) 0 0),var(--bg)}}   /* the Save button is there for 2 seconds: it hangs under the edit button and pushes nothing away */
+@media (min-width:761px) and (max-width:1050px){.cb-right{flex:none;margin-left:auto;flex-direction:column-reverse;align-items:flex-end;gap:8px}#charbar .cb-actions{align-self:flex-end}}
 /* phone: the character on the left, the text beside it, the guild hangs on the right (Niels, 26 Dec) */
 @media (max-width:760px){.cb-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:68px auto auto 1fr;gap:0 10px;align-items:start}.cb-ava{grid-area:1/1/5/2}.cb-who{grid-area:1/2/5/3}#charbar .cb-actions{grid-column:1/-1;margin-top:10px}#btnMore{flex:1 1 100%;justify-content:center}
 .cb-guild:not([hidden]),.cb-guild .cgn{display:contents}.cb-guild .gban{right:16px}.cgn > b,.cgn > span{grid-area:2/3;width:80px;text-align:center}.cgn > b{font-size:14px}.cgn > span{grid-row:3}.cgn .cgr{margin:0;padding:1px 5px;font-size:12px}#inName{max-width:100%;text-overflow:ellipsis}body:not(.cbopen) .cb-top:has(+ .remind-slot:empty){margin-bottom:0}.cgn > .cgm,.cgn > .cgt{grid-area:5/1/6/4;width:auto;margin-top:6px;text-align:left}.cgn > .btn{grid-area:3/3;margin-top:3px}}@media (max-width:350px){.cb-ava{margin:0 -8px 0 -14px}#inName{font-size:15px}}
@@ -3257,7 +3258,7 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
         </div>
         <dl class="gr" id="charInfo"></dl></div></div>
       <div class="cb-grp cg-atk shut">
-        <button type="button" class="gh" data-cbfold="atk" aria-expanded="false" aria-controls="cb-atk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.5 15 4 7.2 11.8l5 5L20 9zM5.3 12.3l6.400 6.400-1.700 1.700-2-2-3.3 3.3-2.400-2.400L5.600 16l-2-2z"/></svg>Attack<span class="cbsum" id="skillSum"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
+        <button type="button" class="gh" data-cbfold="atk" data-tip="<b>Attack</b><br>Pick the skill you attack with and its level. Every damage number and hits to kill on the site is worked out for this attack.<br>Below you see how hard it hits: <b>Skill damage</b> is the skill's own percentage, <b>Dmg before defense</b> is your lowest to highest hit before the monster's defense is taken off." aria-expanded="false" aria-controls="cb-atk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.5 15 4 7.2 11.8l5 5L20 9zM5.3 12.3l6.400 6.400-1.700 1.700-2-2-3.3 3.3-2.400-2.400L5.600 16l-2-2z"/></svg>Attack<span class="cbsum" id="skillSum"></span><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
         <div class="gb" id="cb-atk">
         <div class="gg">
           <div class="gf-main"><label class="lbl" for="cSkillBtn">Skill</label><div class="skdd" id="cSkillDD"><select id="cSkill" tabindex="-1" aria-hidden="true"></select><button type="button" class="skddbtn" id="cSkillBtn" aria-haspopup="listbox" aria-expanded="false"></button><div class="skddlist" id="cSkillList" role="listbox" hidden></div></div></div>
@@ -3269,15 +3270,14 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
     </div>
     <div class="more" id="more">
       <div class="more-grid">
-        <div class="group mgrp mpots mgfold"><h4>🧪 Potions &amp; food <span class="note">tap to use · one per kind</span></h4>
+        <div class="group mgrp mpots mgfold"><h4 role="button" tabindex="0" aria-expanded="false">🧪 Potions &amp; food <span class="note">tap to use · one per kind</span></h4>
           <select id="inPotion" hidden></select>
           <div id="potChips" class="itgrid"></div>
         </div>
-        <div class="group mgrp mbuffs mgfold"><h4>✨ Buffs <span class="note">tap to switch on</span></h4>
+        <div class="group mgrp mbuffs mgfold"><h4 role="button" tabindex="0" aria-expanded="false">✨ Buffs <span class="note">tap to switch on</span></h4>
           <div class="itgrid" id="buffChips"></div>
           <div class="itgrid" id="dmgBuffs" style="margin-top:8px"></div>
           <div class="itgrid" id="moreBuffs"></div>
-          <div class="potdrag" id="potDrag" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of Potions and Buffs" aria-valuemin="25" aria-valuemax="75" title="Drag to divide the width. Double-click: back to half and half"></div>
         </div>
       </div>
     </div>
@@ -3942,7 +3942,7 @@ function renderChar(){
     // a folded box says the most important things in its title bar
     $("charSum").innerHTML = `Lv ${S.level} · <span class="cbj">${esc(jobOf().label.replace(/ \((1st job|[23]\w\w)\)/, ""))} · </span>${totalAcc()} ACC`;   // cbj: this part goes on phones
     $("skillSum").innerHTML = `<span class="cbj">${esc(sk.name)} Lv ${S.skillLv} · </span>${fmt(RR.min)} – ${fmt(RR.max)}`;
-    document.querySelectorAll("[data-cbfold]").forEach(b => { const shut = cbShut(b.dataset.cbfold); b.parentElement.classList.toggle("shut", shut); b.setAttribute("aria-expanded", !shut); b.disabled = !CB_M.matches; }); }
+    document.querySelectorAll("[data-cbfold]").forEach(b => { const shut = cbShut(b.dataset.cbfold); b.parentElement.classList.toggle("shut", shut); b.setAttribute("aria-expanded", !shut); b.setAttribute("aria-disabled", !CB_M.matches); }); }
   const extra = totalAcc() - S.baseAcc;
   const sw = S.statWin, tag = (cur, ref, src, key) => {
     if (!sw) return "";
@@ -3973,7 +3973,7 @@ function renderChar(){
       + '<div class="itgh bx">Your own skills</div>' + OWN_BUFFS.filter(b => mine(b[2])).map(tile).join("")
       + `<div class="note bx" style="grid-column:1/-1">At the highest skill level. Speed, jump and defense don't change your numbers here.</div><button type="button" class="itmore" data-buffall="1" aria-expanded="${!!window.BUFF_ALL}">${window.BUFF_ALL ? 'Show less ▴' : 'Show all ▾'}</button>`;
     $("moreBuffs").classList.toggle("all", !!window.BUFF_ALL); }
-  document.body.classList.toggle("cbopen", !!S.moreOpen); $("more").classList.toggle("open", S.moreOpen); potWidth();
+  document.body.classList.toggle("cbopen", !!S.moreOpen); $("more").classList.toggle("open", S.moreOpen); boxWidths();
   $("btnMore").textContent = S.moreOpen ? "🧪 Close editor ▴" : "🧪 Edit character & buffs ▾"; $("btnMore").setAttribute("aria-expanded", !!S.moreOpen);
 }
 
@@ -4061,7 +4061,7 @@ function foldUp(b){
   const all = box.id === "more" ? [box, $("cbGroups")] : [box];
   const calm = document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches;
   const run = calm ? [] : all.map(e => { const c = getComputedStyle(e), h = e.offsetHeight, px = k => parseFloat(c[k]) || 0; e.classList.add("folding");
-    const to = e.contains(bar) ? {height:bar.offsetHeight + px("paddingTop") + px("paddingBottom") + px("borderTopWidth") * 2 + "px"} : {height:"0px", paddingTop:0, paddingBottom:0, marginTop:0, marginBottom:0, borderTopWidth:0, borderBottomWidth:0};
+    const r = e.getBoundingClientRect(), to = e.contains(bar) ? {height:(bar.getBoundingClientRect().bottom - r.top) * e.offsetWidth / r.width + px("paddingBottom") + px("borderBottomWidth") + "px"} : {height:"0px", paddingTop:0, paddingBottom:0, marginTop:0, marginBottom:0, borderTopWidth:0, borderBottomWidth:0};
     return e.animate([{height:h + "px"}, to], {duration:300, easing:"ease-in-out", fill:"forwards"}); });
   Promise.all(run.map(a => a.finished)).then(() => { bar.click(); run.forEach(a => a.cancel()); all.forEach(e => e.classList.remove("folding"));
     if (bar.isConnected && bar.getBoundingClientRect().top < 90) bar.scrollIntoView({block:"center", behavior:calm ? "instant" : "smooth"}); bar.focus({preventScroll:true}); });
@@ -5368,16 +5368,26 @@ $("cSkillDD").addEventListener("keydown", e => {
 });
 document.addEventListener("pointerdown", e => { if (!$("cSkillList").hidden && !e.target.closest("#cSkillDD")) skillDDOpen(false); });
 $("cSkill").onchange = e => pickSkill(e.target.value);
-document.querySelectorAll("[data-cbfold]").forEach(b => b.onclick = () => { const k = b.dataset.cbfold; S.cbFold = {...S.cbFold, [k]:!cbShut(k)}; renderAll(); });
-// the line between Potions and Buffs: S.potW = the part of the width that Potions gets
-function potWidth(w){ if (w) S.potW = Math.max(.25, Math.min(.75, w)); const p = S.potW || .5, m = $("more").style; m.setProperty("--pw", 2 * p + "fr"); m.setProperty("--bw", 2 - 2 * p + "fr"); $("potDrag").setAttribute("aria-valuenow", Math.round(p * 100)); }
-{ const d = $("potDrag"); let off = null;
-  const at = ev => { const a = document.querySelector(".mpots").getBoundingClientRect(), b = document.querySelector(".mbuffs").getBoundingClientRect(), gap = b.left - a.right; return [(ev.clientX - a.left - gap / 2) / (b.right - a.left - gap), a.width / (a.width + b.width)]; };
-  d.onpointerdown = ev => { if (ev.button) return; const [x, w] = at(ev); off = w - x; d.setPointerCapture(ev.pointerId); };
-  d.onpointermove = ev => { if (off !== null) potWidth(at(ev)[0] + off); };
+document.querySelectorAll("[data-cbfold]").forEach(b => b.onclick = () => { if (!CB_M.matches) return; const k = b.dataset.cbfold; S.cbFold = {...S.cbFold, [k]:!cbShut(k)}; renderAll(); });
+// the dots between boxes: what one box gets, the box next to it gives. Per device; every box keeps at least a part of the width
+const W3 = () => S.edW || [1, 1, 1], W2 = () => [2 * (S.potW || .5), 2 - 2 * (S.potW || .5)];   // S.edW = Stats, Character, Attack; S.potW = the part of Potions
+function boxWidths(){ W3().forEach((w, i) => $("cbGroups").style.setProperty("--w" + i, w + "fr")); W2().forEach((w, i) => $("more").style.setProperty(i ? "--bw" : "--pw", w + "fr"));
+  document.querySelectorAll(".potdrag").forEach(d => d.now()); }
+for (const [left, right, i, get, set, min, what] of [[".mstats", ".cg-char", 0, W3, w => S.edW = w, .6, "Stats and Character"], [".cg-char", ".cg-atk", 1, W3, w => S.edW = w, .6, "Character and Attack"], [".mpots", ".mbuffs", 0, W2, w => S.potW = w[0] / 2, .5, "Potions and Buffs"]]){
+  const a = document.querySelector(left), b = document.querySelector(right), d = document.createElement("div"); let off = null;
+  d.className = "potdrag"; d.tabIndex = 0; d.title = "Drag to divide the width. Double-click: back to equal"; b.append(d);
+  for (const [k, v] of [["role", "separator"], ["aria-orientation", "vertical"], ["aria-label", `Width of ${what}`]]) d.setAttribute(k, v);
+  const part = () => { const w = get(); return w[i] / (w[i] + w[i + 1]); };
+  d.now = () => d.setAttribute("aria-valuenow", Math.round(part() * 100));
+  const put = p => { const w = [...get()], sum = w[i] + w[i + 1]; w[i] = Math.max(min, Math.min(sum - min, p * sum)); w[i + 1] = sum - w[i]; set(w); boxWidths(); };
+  const at = ev => { const l = a.getBoundingClientRect(), r = b.getBoundingClientRect(), gap = r.left - l.right; return (ev.clientX - l.left - gap / 2) / (r.right - l.left - gap); };
+  d.onmousedown = ev => ev.preventDefault();   // no text selection
+  d.onpointerdown = ev => { if (!ev.button){ off = part() - at(ev); d.setPointerCapture(ev.pointerId); } };
+  d.onpointermove = ev => { if (off !== null) put(at(ev) + off); };
   d.onlostpointercapture = () => { off = null; save(); };
-  d.ondblclick = () => { potWidth(.5); save(); };
-  d.onkeydown = ev => { const n = {ArrowLeft:-.05, ArrowRight:.05}[ev.key]; if (n){ ev.preventDefault(); potWidth((S.potW || .5) + n); save(); } }; }
+  d.ondblclick = () => { set(get().map(() => 1)); boxWidths(); save(); };
+  d.onkeydown = ev => { const n = {ArrowLeft:-.05, ArrowRight:.05}[ev.key]; if (n){ ev.preventDefault(); put(part() + n); save(); } };
+}
 $("btnMore").onclick = () => { S.moreOpen = !S.moreOpen; renderAll(); if (S.moreOpen && CB_M.matches) setTimeout(() => $("cbGroups").scrollIntoView({behavior:"smooth", block:"start"}), 30); };
 function addPotion(id){ const p = POTIONS.find(x => x[0] === id); if (!p) return;
   // same group (or a combined attack buff) replaces the old one, like in game
@@ -5500,6 +5510,7 @@ function tourOpen(o){
   const folds = [...document.querySelectorAll("#summary .tile:not(.off) [data-ttfold]")].map(e => e.dataset.ttfold), top = o.top ? folds.includes("train") ? "train" : folds[0] : null;
   const now = {cbFold:{...S.cbFold, char:!o.char, atk:!o.atk}, moreOpen:!!(o.more || o.char || o.atk), listTab:o.list || tourWas.listTab, topList:top || null, topCollapsed:top !== "train"};
   if (Object.keys(now).some(k => JSON.stringify(now[k]) !== JSON.stringify(S[k]))){ Object.assign(S, now); renderAll(); }
+  document.querySelectorAll(".mgfold").forEach(e => e.classList.toggle("gopen", !!o.more && !CB_M.matches));   // Potions and Buffs start folded
   $("fPanel").classList.toggle("open", !!o.filt);
 }
 // cut the hole around the part (with its section title) and put the card under it; scroll = also bring the part to the top
@@ -5523,7 +5534,7 @@ function tourEnd(done){
   if (done) medalAdd("tour", 1);
   $("tour").classList.remove("on"); tourAt = -1; document.documentElement.classList.remove("touring", "tourstyle");
   S.tour = "off";   // shown once (first visit); it only comes back when switched on in Settings
-  if (tourWas){ Object.assign(S, tourWas); tourWas = null; } $("fPanel").classList.remove("open");
+  if (tourWas){ Object.assign(S, tourWas); tourWas = null; document.querySelectorAll(".mgfold").forEach(e => e.classList.remove("gopen")); } $("fPanel").classList.remove("open");
   if (!$("pageCalc").classList.contains("on")) location.hash = "#calc";   // back to the Monsters page
   save(); window.scrollTo({top:0}); renderAll();
 }
