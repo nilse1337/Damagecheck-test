@@ -3888,11 +3888,11 @@ function syncLightInv(){
 }
 new MutationObserver(syncLightInv).observe(document.body, {attributes:true, attributeFilter:["class"]});
 /* ---------- in-game pictures for potions (icons/<item id>.png) and buffs (icons/s<skill id>.png), Classic World's own from maplestory.io; an emoji when there's no known icon ---------- */
-const POT_ICON = {warrior:2002000, drake:2012000, cider:2022002, turkey:2020030, magicpot:2002001, sap:2012002, cranberry:2020031, ham:2020036, inkwell:2023002, sniper:2002002, ricecake:2020025, ssniper:2002011, sharp:2002013, keeneye:2023001, destruct:2002014, speedpot:2002004, dexpot:2002003, sdex:2002012, fullmoon:2020026, drakemeat:2012003, pie:2020027};
+const POT_ICON = {warrior:2002000, drake:2012000, cider:2022002, turkey:2020030, magicpot:2002001, sap:2012002, cranberry:2020031, inkwell:2023002, sniper:2002002, ricecake:2020025, ssniper:2002011, sharp:2002013, keeneye:2023001, destruct:2002014, speedpot:2002004, dexpot:2002003, sdex:2002012, drakemeat:2012003};
 const BUFF_ICON = {nimble:4000000, precise:1000002, focus:3001000, bless:2301003, mastery:1100000};
 const BUFF_EMO = {precise:"🎯", mastery:"📘"};
 const itIcon = (id, emo, kind) => id ? `<span class="itic"><img src="icons/${kind === "skill" ? "s" : ""}${id}.png" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${emo}'}))"></span>` : `<span class="itic"><i>${emo}</i></span>`;
-const potEffect = st => Object.entries(st).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v)} ${({watk:"W.ATK", matk:"M.ATK", acc:"ACC", critRate:"crit %", critDamage:"crit dmg %", speed:"Speed", evasion:"Evasion", wdef:"W.DEF", def:"Defense"})[k] || k}`).join(' · ');
+const potEffect = st => Object.entries(st).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v)} ${({watk:"W.ATK", matk:"M.ATK", acc:"ACC", critRate:"crit %", critDamage:"crit dmg %", speed:"Speed", evasion:"Evasion", wdef:"W.DEF"})[k] || k}`).join(' · ');
 /* ---------- render: character ---------- */
 const cbShut = k => (S.cbFold || {})[k] !== false;   // Character and Attack: folded until you open them
 function renderChar(){
