@@ -22,11 +22,13 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   const p=await open({width:1500,height:900});await p.click('#welcomeTry');await p.waitForTimeout(1500);assert.equal(await asks(p),3,'a character first: the questions stay');
   for(const [i,k] of [[0,'boss'],[1,'one'],[2,'lvl']])await p.click(`[data-tid=ask${i}] [data-tileask=${k}]`);
   assert.deepEqual((await tiles(p)).map(t=>t.k||t),['boss','train','lvl']);
-  await p.click('#tileReset');assert.equal(await asks(p),0,'with a character Reset = the standard tiles');
+  await p.click('#tileReset');assert.equal(await asks(p),3,'Reset = the questions again, also with a character');assert(await p.isDisabled('#tileReset'));
+  await p.reload();await p.waitForSelector('#summary .tile',{state:'attached'});assert.equal(await asks(p),3);await p.click('#tileBack');assert.deepEqual((await tiles(p)).map(t=>t.k||t),['boss','train','lvl'],'Restore = your own row');
   const q=await open({width:1500,height:900});await q.click('#welcomeClose');await q.click('[data-tid=ask0] .tamore');assert.equal(await q.locator('.tpcard:not(:disabled)').count(),await q.locator('.tpcard').count(),'everything can be chosen');
   await q.click('[data-tilekind=exph]');assert.equal((await tiles(q))[0],'train');for(const [i,k] of [[1,'exphr'],[2,'guild']])await q.click(`[data-tid=ask${i}] [data-tileask=${k}]`);assert.equal(await asks(q),0);
   assert(!p.errs.length&&!q.errs.length,p.errs+q.errs);console.log('other choices ok');};
  const own=async()=>{for(const S of [{tiles:['acc','train','weak','dmg']},{tiles:['dmg',{id:'abc',k:'boss'},'train','weak','acc'],tileMoved:1,charImported:1},{charImported:1}]){
-  const p=await open({width:1500,height:900},S);await p.waitForTimeout(500);assert.equal(await asks(p),0);const t=await tiles(p);assert.deepEqual(t,S.tiles||['acc','train','weak','dmg']);assert(!p.errs.length,p.errs.join());}console.log('existing rows ok');};
+  const p=await open({width:1500,height:900},S);await p.waitForTimeout(500);assert.equal(await asks(p),0);const t=await tiles(p);assert.deepEqual(t,S.tiles||['acc','train','weak','dmg']);
+  if(S.charImported){await p.click('#tileReset');assert.equal(await asks(p),3);await p.click('[data-tid=ask0] [data-tileask=boss]');await p.click('#tileBack');assert.deepEqual(await tiles(p),t,'Restore = the row from before the reset');}assert(!p.errs.length,p.errs.join());}console.log('existing rows ok');};
  await Promise.all([fresh('pc',{width:1500,height:900}),fresh('pc1001',{width:1001,height:800}),fresh('pc1250',{width:1250,height:800}),fresh('pc1366',{width:1366,height:768}),fresh('phone',{width:390,height:844}),fresh('phone320',{width:320,height:640}),rest(),own()]);
  await b.close();})().catch(e=>{console.error(e);process.exit(1)});
