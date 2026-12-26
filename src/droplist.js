@@ -112,16 +112,21 @@ const mapMobs = id => Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.fin
 /* every map with a name: the ones with monsters, and the towns, shops and other maps that only have NPCs (NPC_MAPS in spawns.js) */
 const mapName = id => MAP_NAMES[id] || NPC_MAPS[id];
 const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); };
-/* the map you train on right now, from Maple Classic Tracker: mapNow(their map id), mapNow(null) once you stop. It stays in memory, never saved or synced.
-   MAPS_KEEP: also keep the last three per character ({"windia/name": [[map id, ms], …]}, newest first), only in this browser. Off until the tracker's maker agrees: he asks to keep no history of where players were */
+/* Recent maps on top of the map list: the map you train on right now, then the maps you opened last on this site, three in all.
+   Kept only in this browser: {opened: [[map id, ms], …], "windia/name": [the same, for the maps you trained on]}, newest first.
+   mapNow(their map id) comes from Maple Classic Tracker, mapNow(null) once you stop; it stays in memory, never saved or synced.
+   MAPS_KEEP: also keep the maps you trained on; those then go before the opened ones. Off until the tracker's maker agrees: he asks to keep no history of where players were */
 const MAPS_KEEP = false, MAPS_KEY = "dc_maps_v1";
-let MAP_NOW = null;
+let MAP_NOW = null, MAPS_NEW = false;
 const mapNowOf = (id, k) => { id = String(id || "").padStart(9, "0"); return k && MAP_NAMES[id] ? {id, k} : null; };
 const mapsSeen = (L, id, t) => [[id, t], ...L.filter(r => r[0] !== id)].slice(0, 3);
-const mapsKept = () => { try { return MAPS_KEEP && JSON.parse(localStorage.getItem(MAPS_KEY)) || {}; } catch(e){ return {}; } };
+/* the three to show: [map id, ms, "now" | "Trained" | "Opened"] */
+const mapsTop = (now, trained, opened) => [...(now ? [[now, 0, "now"]] : []), ...trained.map(r => [...r, "Trained"]), ...opened.map(r => [...r, "Opened"])].filter((r, i, L) => L.findIndex(x => x[0] === r[0]) === i).slice(0, 3);
+const mapsKept = () => { try { return JSON.parse(localStorage.getItem(MAPS_KEY)) || {}; } catch(e){ return {}; } };
+const mapsAdd = (k, id) => { const R = mapsKept(); R[k] = mapsSeen(R[k] || [], id, Date.now()); try { localStorage.setItem(MAPS_KEY, JSON.stringify(R)); } catch(e){} };
 function mapNow(id){
   const n = mapNowOf(id, crKey()), same = JSON.stringify(n) === JSON.stringify(MAP_NOW); MAP_NOW = n;
-  if (n && MAPS_KEEP){ const R = mapsKept(); R[n.k] = mapsSeen(R[n.k] || [], n.id, Date.now()); try { localStorage.setItem(MAPS_KEY, JSON.stringify(R)); } catch(e){} }
+  if (n && MAPS_KEEP) mapsAdd(n.k, n.id);
   if (!same && S.listTab === "maps") renderList();
 }
 function renderMapList(){
@@ -132,20 +137,20 @@ function renderMapList(){
   listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 68px" : "minmax(200px,1.2fr) 142px minmax(140px,1fr) minmax(64px,90px) minmax(84px,130px)");
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => r.map.toLowerCase() === q ? -1 : MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // the map with exactly this name first; no monsters, or EXP tracked at another level: behind the rest
   // a map without monsters only shows up when you search for it or its NPCs
-  const rows = (q ? every : all).filter(r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !fCount(f)) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
-  const now = MAP_NOW && MAP_NOW.k === crKey() ? MAP_NOW.id : "", kept = mapsKept()[crKey()] || [], seen = new Map(now ? mapsSeen(kept, now, 0) : kept);   // map id -> when; now = 0
-  const rec = q ? [] : [...seen.keys()].map(id => rows.find(r => r.id === id)).filter(Boolean);
+  const fits = r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !fCount(f)) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit)), rows = (q ? every : all).filter(fits).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
+  const kept = mapsKept(), now = MAP_NOW && MAP_NOW.k === crKey() ? MAP_NOW.id : "", top = q ? [] : mapsTop(now, MAPS_KEEP && kept[crKey()] || [], kept.opened || []);
+  const when = new Map(top.map(([id, t, how]) => [id, how === "now" ? "🟢 Training now" : `${how} ${ago(t)}`])), rec = top.map(([id]) => every.find(r => r.id === id)).filter(r => r && fits(r));
   $("countNote").innerHTML = `${rows.length} of ${q ? every.length : all.length} maps${linkNote()}`;
-  if (!rows.length) return listEmpty("No maps match this search and these filters.");
+  if (!rows.length && !rec.length) return listEmpty("No maps match this search and these filters.");
   const more = L => `${esc(L[0])}${L.length > 1 ? ` <span class="dim">+${L.length - 1} more</span>` : ""}`;
   const npc = r => { const L = q ? r.npcs.filter(hit) : []; return L.length ? `<span class="npcf">🧑 ${more(L)}</span>` : ""; };
   const row = r => `<tr data-map="${r.id}" tabindex="0">
-      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}${MAPS_KEEP && rec.includes(r) ? ` <span class="rct">${r.id === now ? "🟢 Training now" : ago(seen.get(r.id))}</span>` : ""}</small>${npc(r)}</div></div></td>
+      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}${rec.includes(r) ? ` <span class="rct">${when.get(r.id)}</span>` : ""}</small>${npc(r)}</div></div></td>
       <td class="num c-lv">${!r.n ? '<span class="dim">—</span>' : `<span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}</span>`}</td>
       ${slim ? "" : `<td class="c-mobs">${r.n ? more(r.mobs.map(m => m.e.name)) : `<span class="dim">${NPC_MAPS[r.id] ? "No monsters" : "—"}</span>`}</td><td class="num c-n">${r.n || '<span class="dim">—</span>'}</td>`}
       <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`;
   // the framed ones are a table in one row, so they look and line up like every other row
-  const box = `<tr class="rcm"><td><div class="rch"><b>${MAPS_KEEP ? "🕘 Recent maps" : "🟢 Training now"}</b><small>From <a href="https://mapleclassictracker.app/" target="_blank" rel="noopener">Mapleclassictracker.app</a></small></div><table><tbody>${rec.map(row).join("")}</tbody></table></td></tr>`;
+  const box = `<tr class="rcm"><td><div class="rch"><b>🕘 Recent maps</b>${top.some(r => r[2] !== "Opened") ? '<small>From <a href="https://mapleclassictracker.app/" target="_blank" rel="noopener">Mapleclassictracker.app</a></small>' : ""}</div><table><tbody>${rec.map(row).join("")}</tbody></table></td></tr>`;
   listDraw(rec.length ? [box, ...rows.filter(r => !rec.includes(r))] : rows, r => r === box ? box : row(r), LIST_FIRST, "maps");
 }
 /* a level button in the panel: "20-29", or "me" = within 10 levels of yours */
@@ -232,6 +237,8 @@ function winOpen(k, id, from){
   winShow([...WINS.slice(0, keep), {k, id:String(id)}]); $(WIN_EL[k]).scrollTop = 0;
 }
 function winShow(L){
+  const m = L[L.length - 1]; if (m && m.k === "map" && !WINS.some(w => w.k === "map" && w.id === m.id)){ mapsAdd("opened", m.id); MAPS_NEW = true; }
+  else if (MAPS_NEW && !L.some(w => w.k === "map")){ MAPS_NEW = false; if (S.listTab === "maps") renderList(); }   // only once the map is closed: the rows must not move under your mouse
   WINS = L; shareSync(); MDRAWER = L.length > 0; document.body.classList.toggle("mdrawer", MDRAWER);
   if (!MDRAWER){ $("winBack").hidden = true; $("winLines").innerHTML = ""; document.body.classList.remove("mback", "mapfront"); Object.values(WIN_EL).forEach(x => $(x).classList.remove("on", "under", "linked")); return; }
   const mob = L.filter(w => w.k === "mob").pop();
