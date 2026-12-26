@@ -57,7 +57,8 @@ const MS_B = [1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10,10,10];
 SKILLS.forEach(s => { if (s.ms === "A") s.ms = MS_A; if (s.ms === "B") s.ms = MS_B; s.max = s.v.length; });
 const skillByKey = k => SKILLS.find(s => s.k === k) || SKILLS[0];
 
-const BUFFS = [["nimble","Nimble Body",15],["precise","Precise Strikes",20],["focus","Focus",20],["bless","Bless",20],["mastery","Weapon Mastery",20]];
+/* accuracy at the highest level, from the game's own skill texts (Classic World 3.1). Bless gives none here: 15% less damage taken */
+const BUFFS = [["nimble","Nimble Body",15],["precise","Precise Strikes",20],["focus","Focus",25],["bless","Bless",0],["mastery","Weapon Mastery",20]];
 const CLASSES = {
   warrior:{label:"Warrior",stat:"Total DEX",div:2.5,add:10},
   bowman:{label:"Bowman",stat:"Total DEX",div:4.8,add:20},
@@ -112,7 +113,6 @@ const classAcc = (cls, lv, prim, luk) => { const c=CLASSES[cls]; return Math.flo
 function ampMul(){ const j = (typeof JOBS !== "undefined" && JOBS[S.char.job]) || {}; const tags = j.tags || [];
   if (!S.dmgBuffs.amp || !(tags.includes("F/P Mage") || tags.includes("I/L Mage"))) return 1;
   const lv = Math.max(1, Math.min(30, +S.dmgBuffs.ampLv || 30)); return lv >= 30 ? 1.35 : (104 + lv) / 100; }
-const medOk = () => { const j = (typeof JOBS !== "undefined" && JOBS[S.char.job]) || {}; const t = j.tags || []; return t.includes("F/P") || t.includes("I/L"); };
 /* ---------- DAMAGE MATH (MeowDB MSCW damage formula) ---------- */
 function skillAt(sk, lv){
   lv = Math.max(1, Math.min(sk.max, lv || sk.max));
@@ -121,7 +121,7 @@ function skillAt(sk, lv){
 function rawRange(){
   const c = S.char, sk = skillByKey(S.skill), at = skillAt(sk, S.skillLv);
   if (sk.type === "magic"){
-    const MT = c.magic + (S.dmgBuffs.meditation && medOk() ? 25 : 0) + potSum("matk");
+    const MT = c.magic + (S.dmgBuffs.meditation ? 25 : 0) + potSum("matk");
     const m = (at.ms/10 + 0.1) * 0.7;
     const amp = ampMul();
     return {min: at.S*MT*(1 + c.int*m/125)*amp, max: at.S*MT*(1 + c.int/125)*amp, at, sk, type:"magic"};
@@ -218,7 +218,7 @@ function killOddsExact(dm){
 /* ---------- STATE ---------- */
 const KEY = "msacc-fire-ice-v4";
 const DEFAULTS = {
-  level:30, baseAcc:65, potion:0, extraAcc:0, element:"none", buffs:{}, darkness:0, mode:"mscw",
+  level:30, baseAcc:65, potion:0, element:"none", buffs:{}, darkness:0, mode:"mscw",
   bClass:"warrior", bPrimary:25, bLuk:4, bGear:0, weakMul:1.25, strongMul:0.75,
   char:{cls:"warrior", job:"warrior", str:132, dex:30, int:4, luk:4, atkMin:59, atkMax:172, magic:2, critRate:5, critDmg:120},
   skill:"power-strike", skillLv:20, dmgBuffs:{}, moreOpen:false, tab:"acc",
@@ -237,18 +237,28 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const pct = p => (p*100).toFixed(1) + "%";
 const fmt = n => Number.isFinite(n) ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "∞";   // same as toLocaleString("en-US"), much faster
 
-/* potions & food buffs (MeowDB, MSCW). Different groups stack; within a group the newest one counts */
+/* potions & food buffs (the game's own item texts, Classic World 3.1). Only what players could already get. Different groups stack; within a group the newest one counts */
 const POTIONS = [
   ["warrior","Warrior Potion","atk",{watk:10}],["drake","Drake's Blood","atk",{watk:12}],["cider","Cider","atk",{watk:15, acc:-5}],["turkey","Turkey Leg (event)","atk",{watk:30}],
   ["magicpot","Magic Potion","matk",{matk:10}],["sap","Sap of Ancient Tree","matk",{matk:12}],["cranberry","Cranberry Sauce (event)","matk",{matk:30}],
-  ["inkwell","Inkwell's Blessing (event)","both",{watk:50, matk:50}],
+  ["ham","Maplemas Ham (event)","both",{watk:15, matk:15}],["inkwell","Inkwell's Blessing (event)","both",{watk:50, matk:50}],
   ["sniper","Sniper Potion","acc",{acc:5}],["ricecake","Moon Bunny's Flower Rice Cake","acc",{acc:5}],["ssniper","Supreme Sniper Potion","acc",{acc:7}],
   ["sharp","Sharpness Potion","crit",{critRate:3}],["keeneye","GM's Blessing of the Keen Eye","crit",{critRate:10}],
-  ["destruct","Destructive Potion","critd",{critDamage:3}]];
-const POT_GROUPS = {atk:"Weapon attack", matk:"Magic attack", both:"Weapon + magic attack", acc:"Accuracy", crit:"Critical rate", critd:"Critical damage"};
-function potSum(k){ return (S.pots || []).reduce((t, id) => { const p = POTIONS.find(x => x[0] === id); return t + (p && p[3][k] || 0); }, 0); }
+  ["destruct","Destructive Potion","critd",{critDamage:3}],
+  ["speedpot","Speed Potion","speed",{speed:8}],
+  ["dexpot","Dexterity Potion","eva",{evasion:5}],["sdex","Supreme Dexterity Potion","eva",{evasion:7}],["fullmoon","Moon Bunny's Fullmoon Rice Cake (event)","eva",{evasion:5}],
+  ["drakemeat","Drake's Meat","def",{wdef:10}],["pie","Pumpkin Pie (event)","def",{def:50}]];
+const POT_GROUPS = {atk:"Weapon attack", matk:"Magic attack", both:"Weapon + magic attack", acc:"Accuracy", crit:"Critical rate", critd:"Critical damage", speed:"Speed", eva:"Evasion", def:"Defense"};
+function potSum(k){ return (S.pots || []).reduce((t, id) => { const p = POTIONS.find(x => x[0] === id); return t + (p && p[3][k] || 0); }, 0) + (k === "watk" && S.dmgBuffs.rage ? 40 : 0); }   // Rage counts like a potion
+/* "Show all" under Buffs: party buffs of every job, then your job's own skills [id, name, who (class or 2nd job tag; "" = everyone), skill id of the picture (per first weapon of the job), what it does].
+   At the highest level, from the game's own skill texts (Classic World 3.1). Only Rage and Meditation change a number on the site */
+const PARTY_BUFFS = [["rage","Rage","",1101004,"+40 W.ATK · −40 W.DEF"],["meditation","Meditation","",2101000,"+25 Magic"],["haste","Haste","",4101001,"+30 Speed · +10 Jump"]];
+const OWN_BUFFS = [["ironbody","Iron Body","warrior",1001000,"+40% W.DEF"],["ironwill","Iron Will","SPEARMAN",1301004,"+50 W.DEF · 35% no knockback"],
+  ["booster","Weapon Booster","2nd",{9:1101002, 15:1301002, 19:3101001, 20:3201001, 21:4201000, 22:4101000},"Attack speed +2 stages"],
+  ["mguard","Magic Guard","magician",2001000,"Damage goes to MP"],["marmor","Magic Armor","magician",2001001,"+120 W.DEF · +120 M.DEF"],["invincible","Invincible","CLERIC",2301002,"Less physical damage"],
+  ["soul","Soul Arrow","bow2",{19:3101003, 20:3201003},"No arrows used up"],["darksight","Dark Sight","thief",4001001,"Can't be hit, can't attack"],["nimblefeet","Nimble Feet","","0001002","+10 Speed for 30 sec"]];
 function buffSum(){ return BUFFS.reduce((s,[k,,v]) => s + (S.buffs[k] ? v : 0), 0); }
-function totalAcc(){ return Math.max(0, S.baseAcc + potSum("acc") + buffSum() + S.extraAcc); }
+function totalAcc(){ return Math.max(0, S.baseAcc + potSum("acc") + buffSum()); }
 
 function monsters(){
   const base = RAW.map(([id,name,level,avoid,region,flags,code,hp,pdef,mdef,exp]) => {

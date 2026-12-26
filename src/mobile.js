@@ -101,8 +101,8 @@
   /* phone editor: tap a folded section's title to open it */
   document.addEventListener("click", e => {
     if (!isM()) return;
-    const h = e.target.closest("#more .mgfold > h4, #moreBuild .bhead > b"); if (!h || e.target.closest("button:not(h4 *), a")) { if (!h) return; }
-    const box = h.closest(".mgfold") || document.getElementById("moreBuild"); box.classList.toggle("gopen");
+    const h = e.target.closest("#more .mgfold > h4"); if (!h || e.target.closest("button:not(h4 *), a")) { if (!h) return; }
+    const box = h.closest(".mgfold"); box.classList.toggle("gopen");
     if (box.classList.contains("gopen")) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
   });
 
@@ -112,7 +112,7 @@
     if (isM()){ m.style.removeProperty("--potH"); return; }
     const a = m.querySelector(".mstats"), b = m.querySelector(".mbuffs"); if (!m.offsetParent) return;   // Stats can stand up beside Character (cbPlace)
     const nat = el => { if (!el) return 0; const a0 = el.style.alignSelf; el.style.alignSelf = "start"; const v = el.offsetHeight; el.style.alignSelf = a0; return v; };
-    m.style.setProperty("--potH", Math.max(nat(a), nat(b)) + 60 + "px");
+    m.style.setProperty("--potH", Math.max(nat(a) + 60, nat(b) + 60, 290) + "px");
   }
   new MutationObserver(() => requestAnimationFrame(potH)).observe(document.body, {attributes:true, attributeFilter:["class"]});
   addEventListener("resize", potH); document.addEventListener("click", () => setTimeout(potH, 30));
