@@ -3,7 +3,10 @@ if (!S.gearView || S.gearView === "scrolled") S.gearView = S.gearView ? "set" : 
 S.scrollGrade = 60;                         // default per item (the global switch is gone)
 if (!S.slotGrade) S.slotGrade = {};        // per slot: 0 = no scrolls, 100 / 60 / 10; missing = global choice
 const gradeOf = slot => S.slotGrade[slot] !== undefined ? S.slotGrade[slot] : S.scrollGrade;
-const scrollsFor = (target, g) => SCROLLS.filter(x => x.target === target && x.rate === g && !x.destroy);
+const CHAOS = -10;                         // the choice "Chaos": also 10%, but a failed one can destroy the item, so it is never mixed with the normal 10%
+const scrollsFor = (target, g) => SCROLLS.filter(x => x.target === target && x.rate === Math.abs(g) && x.destroy === (g < 0));
+const gradeLbl = g => g < 0 ? "Chaos" : g + "%";
+const scRate = sc => (sc.destroy ? "Chaos " : "") + sc.rate + "%";
 const TWO_HANDED = [12,13,14,15,16,19,20,22];
 const SET_SLOTS = ["weapon","hat","overall","top","bottom","gloves","shoes","cape","shield","earrings"];
 const addSt = (a, b, k) => { const o = Object.assign({}, a); Object.keys(b || {}).forEach(x => o[x] = (o[x] || 0) + b[x]*(k === undefined ? 1 : k)); return o; };
@@ -149,10 +152,11 @@ function previewChar(load, model){
 
 /* ---------- render ---------- */
 const deltaLine = d => GSTATS.filter(([k]) => Math.abs(d[k] || 0) >= 0.05).map(([k,l]) => { const v = d[k]; const r = Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1); return `<span class="${v > 0 ? 'ok' : 'bad'}">${v > 0 ? '+' : ''}${r} ${l}</span>`; }).join(" · ");
+const CHAOS_TIP = "Chaos scrolls: 10% chance. When one fails, it can destroy the item.";
 function gradeBtns(slot, p){
   if (!SCROLLS.some(x => x.target === SCROLL_TARGET[p.sub])) return `<span class="bnoscroll" title="No attack, stat or ACC scrolls exist for ${SUBTYPES[p.sub].toLowerCase()}">no scrolls</span>`;
   const cur = gradeOf(slot);
-  return `<div class="bseg" title="Scroll this item's slots">${[[0,"–"],[100,"100"],[60,"60"],[10,"10"]].map(([v,l]) => `<button data-sgrade="${slot}:${v}" class="${cur===v?'on':''}" title="${v ? v + '% scrolls' : 'no scrolls'}">${l}${v ? '%' : ''}</button>`).join("")}</div>`;
+  return `<div class="bseg" title="Scroll this item's slots">${[[0,"–"],[100,"100"],[60,"60"],[10,"10"],...(scrollsFor(SCROLL_TARGET[p.sub], CHAOS).length ? [[CHAOS,"Chaos"]] : [])].map(([v,l]) => `<button data-sgrade="${slot}:${v}" class="${cur===v?'on':''}" title="${v < 0 ? CHAOS_TIP : v ? v + '% scrolls' : 'no scrolls'}">${l}${v > 0 ? '%' : ''}</button>`).join("")}</div>`;
 }
 /* short "why this set" text: build focus + what it adds over what you wear */
 function setWhy(R){
@@ -201,7 +205,7 @@ function setColumn(R){
       return `<span class="bchip ${cls}" title="${Math.abs(d) < 0.05 ? '' : 'vs now: ' + num(d)}">${l} ${num(scSt[k])}</span>`; }).join("") || '<span class="note">no attack stats</span>';
     const lost = p.keep ? [] : GSTATS.filter(([k]) => (curSt[k] || 0) > 0.05 && !(Math.abs(scSt[k] || 0) >= 0.05)).map(([k,l]) => `<span class="bchip down" title="you lose this">${l} −${num(curSt[k]).replace('+','')}</span>`);
     const w = p.it ? wearCheck(p.it, cur) : null;
-    const meta = [p.it ? `Lv ${p.it.lv}` : "", scrolled ? `${sr.free}× ${esc(sr.bestSc.sc.stat)} ${sr.g}%` : `${sr ? sr.free : p.slots} slots`].filter(Boolean).join(" · ");
+    const meta = [p.it ? `Lv ${p.it.lv}` : "", scrolled ? `${sr.free}× ${esc(sr.bestSc.sc.stat)} ${scRate(sr.bestSc.sc)}${sr.bestSc.sc.destroy ? " (a failed one can destroy it)" : ""}` : `${sr ? sr.free : p.slots} slots`].filter(Boolean).join(" · ");
     // kept items still gain from scrolling their free slots: show that gain too
     const one = p.keep && !scrolled ? 0 : evalLoadout({[slot]: R.loadScrolled[slot] || {st:p.st, sub:p.sub}}, R.model, R.mob, R.base).pct;
     const ico = iconImg(itemIconId(p.name), p.keep && IMGS[slot] && IMGS[slot].icon, "bimg");
@@ -271,7 +275,7 @@ function couldBe(it, cur){
   for (const [k] of GSTATS){ const b = it.st[k] || 0, c = cur.st[k] || 0; if (b > c + 0.1) return false; extra += c - b; }
   return extra <= (it.slots - (cur.slots || 0)) * 6 + 3;
 }
-function usefulList(R){
+function usefulList(R, max = 10){
   const model = R.model, mob = R.mob, base = R.base, out = [];
   // scrolls on or off for the whole list, and per row which scroll % (100 / 60 / 10) is counted
   const gradeFor = slot => S.usefulScroll === false ? 0 : ((S.usefulRowGrade || {})[slot] || 60), grade = S.usefulScroll === false ? 0 : 60;
@@ -375,7 +379,7 @@ function usefulList(R){
         const gC = cur.slots > 0 && curBest ? gainOf(Object.assign({}, extra, {[slot]: {st:curBest.to, sub:cur.sub}})) : 0;
         // how much the used slots actually gave, vs what they'd give if every scroll had worked
         // fewest successful scrolls that explain the extra stats (the in-game "+N" on the name): per stat, extra ÷ the biggest gain one scroll gives
-        const all = SCROLLS.filter(sc => sc.target === SCROLL_TARGET[base.sub] && !sc.destroy);
+        const all = SCROLLS.filter(sc => sc.target === SCROLL_TARGET[base.sub]);
         let succ = 0;
         if (Number.isFinite(cur.plus)) succ = cur.plus; else
         GSTATS.forEach(([k]) => { const ex = (cur.st[k] || 0) - (base.st[k] || 0); if (ex <= 0.1) return;
@@ -402,7 +406,7 @@ function usefulList(R){
       if (m > 0) out.push({kind:"stars", slot:"stars", g, raw:g, m, share:1, hit, goal:"Attack", name:bs[0], id:bs[2], d:{watk:bs[1] - c[1]}, sc:null}); }
   }
   // other goals: skip changes that cost more than 5% damage
-  return out.filter(x => x.g > 0.0005 && (S.usefulNew !== false || x.kind === "scroll")).sort((a,b) => b.m - a.m).slice(0, 10);   // a change that lowers damage is never useful
+  return out.filter(x => x.g > 0.0005 && (S.usefulNew !== false || x.kind === "scroll")).sort((a,b) => b.m - a.m).slice(0, max);   // a change that lowers damage is never useful
 }
 function goalValue(x, goal){
   const d = x.d || {}, f = v => (v > 0 ? '+' : '') + (Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1));
@@ -423,9 +427,9 @@ function setAsGear(R){
   }
   return g;
 }
-function usefulOnSet(R){
+function usefulOnSet(R, max){
   const keep = S.gear;
-  try { S.gear = setAsGear(R); const R2 = computeSets(); return usefulList(R2); }
+  try { S.gear = setAsGear(R); const R2 = computeSets(); return usefulList(R2, max); }
   finally { S.gear = keep; }
 }
 /* ---------- usual Free Market prices (Cozy Markets), fetched by a GitHub Action into prices.json ---------- */
@@ -510,7 +514,7 @@ function costChip(x, extra){
   const v = c.total != null ? c.total : (c.ip ? c.ip[0] : c.sp[0] * c.n);
   return `<a class="pzchip ucchip ${few ? 'few' : ''}" href="${url}" target="_blank" rel="noopener" data-tip="${esc(tip)}">💰 ~${fmtMz(v)}${c.total == null ? '+' : ''} total</a>`;
 }
-const scShort = sc => `${sc.n}× ${esc(sc.sc.target)} ${esc(sc.sc.stat)} ${sc.rate}%`;
+const scShort = sc => `${sc.n}× ${esc(sc.sc.target)} ${esc(sc.sc.stat)} ${scRate(sc.sc)}`;
 function splitLine(x){
   return x.sc && x.raw != null && !x.rebuy && x.kind === "item" ? `<span class="usplit"><span class="tg">item ${x.raw >= 0 ? '+' : '−'}${Math.abs(x.raw*100).toFixed(1)}%</span> · <span class="to">scrolls +${((x.g - x.raw)*100).toFixed(1)}%</span></span>` : '';
 }
@@ -538,19 +542,29 @@ function usefulColumn(R){
   const R2 = Object.assign({}, R, {mob:dummy, base:valueWith({}, R.model, dummy)});
   const onSet = S.gearView === "set", goal = S.usefulGoal || "damage";
   let L = [];
-  try { L = onSet ? usefulOnSet(R2) : usefulList(R2);
+  const list = () => (onSet ? usefulOnSet : usefulList)(R2, S.usefulFixed ? 99 : 10);
+  try { L = list();
     // a row whose picked scroll % has nothing for this goal mustn't vanish: show it with the % that does work, and say why
     const keepRG = S.usefulRowGrade || {};
     for (const [slot, g] of Object.entries(keepRG)){
       if (L.some(x => x.slot === slot)) continue;
-      for (const alt of [60, 10, 100].filter(v => v !== g)){
+      for (const alt of [60, 10, 100, CHAOS].filter(v => v !== g)){
         S.usefulRowGrade = Object.assign({}, keepRG, {[slot]: alt});
-        let L2 = []; try { L2 = onSet ? usefulOnSet(R2) : usefulList(R2); } finally { S.usefulRowGrade = keepRG; }
+        let L2 = []; try { L2 = list(); } finally { S.usefulRowGrade = keepRG; }
         const rows = L2.filter(x => x.slot === slot); if (rows.length){ rows.forEach(x => { x.noGrade = g; x.altGrade = alt; }); L = L.concat(rows).sort((a, b) => b.m - a.m); break; }
       }
     }
   } catch(e){ console.error(e); return `<div class="empty">Something went wrong working out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
+  if (S.usefulFixed) L = keepOrder(L, JSON.stringify([goal, onSet, S.usefulNew, S.level, Object.entries(S.gear).map(([k, g]) => [k, g.name, g.sub, g.slots])])).slice(0, 10);
   return usefulColumn0(R2, L, goal, onSet);
+}
+/* Sorting on Fixed: the rows stay where they are when you pick another scroll %. Another goal or other gear is a new list, so that sorts once more.
+   A row that wasn't there before comes right after the other row of its slot */
+function keepOrder(L, list){
+  const key = x => x.slot + (x.rebuy ? "+" : "|" + x.kind), o = S.usefulOrder && S.usefulOrder.list === list ? S.usefulOrder.keys : L.map(key);
+  L.forEach(x => { if (o.includes(key(x))) return; const at = o.findLastIndex(k => k.split(/[+|]/)[0] === x.slot); o.splice(at < 0 ? o.length : at + 1, 0, key(x)); });
+  S.usefulOrder = {list, keys:o};
+  return L.sort((a, b) => o.indexOf(key(a)) - o.indexOf(key(b)));
 }
 function usefulColumn0(R, L, goal, onSet){
   if (!L.length && onSet) return `<div class="empty">Nothing beats the best possible upgrades for this goal — try another goal or scroll % above.</div>`;
@@ -585,14 +599,14 @@ function rowGrades(x){
   const it = x.it || (x.name ? ITEMS.find(i => i.name === x.name) : null), cur = S.gear[x.slot];
   const free = x.kind === "scroll" ? (cur && cur.slots) || 0 : it ? it.slots : 0; if (!free) return "";
   const g = (S.usefulRowGrade || {})[x.slot] || 60, sub = it ? it.sub : cur && cur.sub;
-  const have = [100, 60, 10].filter(r => sub !== undefined && scrollsFor(SCROLL_TARGET[sub], r).length);
+  const have = [100, 60, 10, CHAOS].filter(r => sub !== undefined && scrollsFor(SCROLL_TARGET[sub], r).length);
   if (!have.length) return "";
-  const warn = x.noGrade ? `<div class="note" style="flex:1 1 100%;color:var(--warn,#f59e0b)">No ${x.noGrade}% scroll adds this for your ${esc(SLOTS.find(s2 => s2[0] === x.slot)[1].toLowerCase())} — shown with ${x.altGrade}%.</div>` : "";
-  return `<div class="urgrade">${warn}<span class="note">Scroll %:</span>${have.map(r => `<button type="button" class="rg r${r} ${r === g ? 'on' : ''}" data-rgrade="${x.slot}:${r}">${r}%</button>`).join("")}${x.sc ? `<span class="rgsc">${scrollImg(x.sc.sc, "rgimg")}<i class="r${x.sc.rate}">${x.sc.rate}%</i>${scrollEach(x.sc.sc)}</span>` : ''}</div>`;
+  const warn = x.noGrade ? `<div class="note" style="flex:1 1 100%;color:var(--warn,#f59e0b)">No ${gradeLbl(x.noGrade)} scroll adds this for your ${esc(SLOTS.find(s2 => s2[0] === x.slot)[1].toLowerCase())} — shown with ${gradeLbl(x.altGrade)}.</div>` : x.sc && x.sc.sc.destroy ? `<div class="note" style="flex:1 1 100%;color:var(--warn,#f59e0b)">A Chaos scroll that fails can destroy the item.</div>` : "";
+  return `<div class="urgrade">${warn}<span class="note">Scroll %:</span>${have.map(r => `<button type="button" class="rg r${Math.abs(r)} ${r === g ? 'on' : ''}" data-rgrade="${x.slot}:${r}"${r < 0 ? ` title="${CHAOS_TIP}"` : ""}>${gradeLbl(r)}</button>`).join("")}${x.sc ? `<span class="rgsc">${scrollImg(x.sc.sc, "rgimg")}<i class="r${x.sc.sc.rate}">${scRate(x.sc.sc)}</i>${scrollEach(x.sc.sc)}</span>` : ''}</div>`;
 }
 const altOpen = slot => !!(S.altOpen && S.altOpen[slot]);
 function altRow(a, goal, R, max){
-  const sc = a.sc ? `${a.sc.n}× ${esc(a.sc.sc.target)} ${esc(a.sc.sc.stat)} Scroll ${a.sc.rate}%` : "";
+  const sc = a.sc ? `${a.sc.n}× ${esc(a.sc.sc.target)} ${esc(a.sc.sc.stat)} Scroll ${scRate(a.sc.sc)}` : "";
   const w = wearCheck(a.it, S.gear[a.slot]);
   // what changes for you: yours → this item (with its scrolls), for the stats that differ
   const fmt = v => (v > 0 ? '+' : '') + (Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1));
@@ -720,10 +734,11 @@ function renderSets0(){
   $("colScrHead").innerHTML = `<div class="colhead uhead"><div><h3>Most useful upgrades</h3><div class="note">${S.gearView === "set" ? '<b style="color:var(--accent)">on top of the Best possible upgrades</b> · ' : ''}for the goal you pick — keeps going as far as you want</div>
     <div class="utool">
       <div class="uopt" id="goalRow"><span class="ulbl">Goal</span>${segs("ugoal", GOALS.map(([k, l]) => [k, goalLabel(k, l) + (k === adviceGoal(R) ? '<span class="gadv">Advice</span>' : '')]), (LAST_EG = {R, eg:{goal:S.usefulGoal || "damage"}}).eg.goal, goalTip)}</div>
-      <div class="uopt"><span class="ulbl">Scrolls</span>${segs("uscroll", [[1,"Yes"],[0,"No"]], S.usefulScroll === false ? 0 : 1, v => v ? 'Count scrolls (pick 100 / 60 / 10% per item below)' : 'Leave scrolls out')}</div>
+      <div class="uopt"><span class="ulbl">Scrolls</span>${segs("uscroll", [[1,"Yes"],[0,"No"]], S.usefulScroll === false ? 0 : 1, v => v ? 'Count scrolls (pick 100 / 60 / 10% or Chaos per item below)' : 'Leave scrolls out')}</div>
       <div class="uopt"><span class="ulbl">New items</span>${segs("unew", [[1,"Yes"],[0,"No"]], S.usefulNew === false ? 0 : 1)}</div>
     </div>
-    <div class="ufoot">${priceBar()}<span class="ulegend"><i class="ui"></i> item <i class="us"></i> scrolls</span></div></div></div>`;
+    <div class="ufoot">${priceBar()}<span class="ulegend"><i class="ui"></i> item <i class="us"></i> scrolls</span>
+      <div class="utool usort"><div class="uopt"><span class="ulbl">Sorting</span>${segs("usort", [[0,"Auto"],[1,"Fixed"]], S.usefulFixed ? 1 : 0, v => v ? 'Rows stay where they are when you pick another scroll %' : 'The biggest upgrade is always on top, also after you pick another scroll %')}</div></div></div></div></div>`;
   $("setList").innerHTML = setColumn(R);
   try { $("scrollList").innerHTML = S.gearShow === "useful" ? usefulColumn(R) : ""; } catch(e){ console.error(e); $("scrollList").innerHTML = `<div class="empty">Couldn't work out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
   $("setTotals").innerHTML = `<div class="note">Total change: ${deltaLine(R.withScrolls.d) || 'none'}</div>`;
@@ -733,6 +748,7 @@ function renderSets0(){
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-whytog]")){ S.whyOpen = !S.whyOpen; renderAll(); return; }
   const un = ev.target.closest("[data-unew]"); if (un){ S.usefulNew = un.dataset.unew === "1"; renderAll(); return; }
+  const us = ev.target.closest("[data-usort]"); if (us){ S.usefulFixed = us.dataset.usort === "1"; S.usefulOrder = null; save(); renderAll(); return; }
   const v = ev.target.closest("[data-gview]"); if (v){ S.gearView = v.dataset.gview; renderAll(); return; }
   const ugo = ev.target.closest("[data-ugoal]"); if (ugo){
     const k = ugo.dataset.ugoal, keep = S.usefulGoal; S.usefulGoal = k;
