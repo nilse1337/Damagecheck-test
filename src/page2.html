@@ -2985,10 +2985,10 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 .gemb{flex:none;width:17px;height:17px;zoom:2;background:center no-repeat;image-rendering:pixelated}.gdesc{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .xbar{position:relative;margin-top:auto;height:24px;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.35)}.xbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,#a3e635,#4d9a12)}.xbar span{position:relative;display:grid;place-items:center;height:100%;font:800 12.5px/1 Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 body.day .xrows > div{background:rgba(255,255,255,.38)}
-.hring{flex:1 1 150px;min-height:150px;max-height:230px;position:relative;margin:6px 0 4px}.hring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.hring{flex:1 1 180px;min-height:180px;max-height:230px;position:relative;margin:6px 0 4px}.hring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .hring line{stroke:#6ee7b7;stroke-width:4;stroke-linecap:round}.hring .ms line{stroke:#fb7185}body.lt .hring line{stroke:#059669}body.lt .hring .ms line{stroke:#e11d48}
-.hring g{cursor:pointer}.hring path{stroke:transparent;stroke-width:8}.hring g:hover line{stroke-width:7}.hring .hmob b{font-size:14px;line-height:1.15;max-width:108px;white-space:normal;text-align:center;margin-top:4px}.hring .hmob .no{color:var(--tred,#fda4af)}.hring .hmob .ok{color:var(--tgreen,#a7f3d0)}
-.hring > div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}.hring > div b{font-size:46px;line-height:1}.hring > div span{font-size:12.5px;color:var(--muted)}
+.hring g{cursor:pointer}.hring path{stroke:transparent;stroke-width:8}.hring g:hover line{stroke-width:7}.hring{container-type:size}#summary .hring .mobpic{width:58cqmin;height:48cqmin;min-height:0;margin-bottom:3px}.hring .mobpic img{width:100%;height:100%;max-width:none}.hring .hmob .no{color:var(--tred,#fda4af)}.hring .hmob .ok{color:var(--tgreen,#a7f3d0)}
+.hring > div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}.hring > div b{font-size:46px;line-height:1}.hring > div span{font-size:min(12.5px,6.4cqmin);color:var(--muted)}
 body.lt #summary .hring b{color:var(--tgreen);text-shadow:none}
 .hcap{text-align:center;font-size:13px}#summary .t-hit > :is(.v,.s):empty{display:none}
 /* the level graph on Your progress */
@@ -5272,7 +5272,7 @@ function renderAll(){
 document.addEventListener("pointerover", ev => { const g = ev.target.closest(".hring [data-hmob]"), r = document.querySelector(".hring"), d = r && r.lastElementChild; if (!d || !g && !d._was) return;
   if (!g){ d.innerHTML = d._was; d._was = ""; d.className = ""; return; }
   const e = BYID.get(g.dataset.hmob); if (!e) return;
-  d._was = d._was || d.innerHTML; d.className = "hmob"; d.innerHTML = `<span class="mppic">${mobPic(e)}</span><b>${esc(e.name)}</b><span>Lv ${e.level} · <span class="${e.raw >= 1 ? "ok" : "no"}">${e.raw >= 1 ? "always hit" : Math.floor(e.hit * 100) + "% hit"}</span></span>`; });
+  d._was = d._was || d.innerHTML; d.className = "hmob"; d.innerHTML = `${mobPic(e)}<span>Lv ${e.level} · <span class="${e.raw >= 1 ? "ok" : "no"}">${e.raw >= 1 ? "always hit" : Math.floor(e.hit * 100) + "% hit"}</span></span>`; });
 function goToMob(id){
   const e = BYID.get(id); if (!e) return; S.listTab = "mobs"; S.selectedId = id;
   if (!passFilters(e)){ $("btnResetFilters").click(); S.showSpecial = isSpecialMob(e); }   // hidden by your search or filters
