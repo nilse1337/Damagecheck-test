@@ -3476,7 +3476,8 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
       <div class="setgrid">
         <section class="setsec"><h4>Display</h4>
           <div class="setrow"><span id="themeLbl">Theme</span><div class="seg" role="group" aria-labelledby="themeLbl"><button type="button" data-theme-set="dark">🌙 Dark</button><button type="button" data-theme-set="light">☀ Light</button></div></div>
-          <label class="setrow tourtog"><span>Short tour<span class="note">Starts when you close Settings. The full tour is behind the ? at the top.</span></span><input type="checkbox" id="tourOn"></label></section>
+          <label class="setrow tourtog"><span>Short tour<span class="note">Starts when you close Settings. The full tour is behind the ? at the top.</span></span><input type="checkbox" id="tourOn"></label>
+          <div class="setrow"><span>Saved tile layout<span class="note">Reset tiles goes back to the tiles you picked first. Want other ones? Pick your 3 tiles again.</span></span><button type="button" class="btn small" id="btnTilePref">Choose new tiles</button></div></section>
         <section class="setsec" id="estBox"><h4>Don't know your ACC? Estimate it</h4>
           <div class="chips" id="classChips"></div>
           <div class="three">
@@ -4144,7 +4145,7 @@ function tilesOld(){
   if (!S.tileMoved && !off.length && (o === "hit,acc,train,weak" || o === "hit,train,weak,acc")){ S.tiles = ["dmg", ...T.filter(x => x !== "hit" && x.k !== "dmg")]; return; }
   S.tiles = T.map(x => x === "hit" ? {id:"hit0", k:"hit"} : x); S.tileOff = [...(S.tileOff || []), "dmg"]; S.tileMoved = 1;
 }
-/* a new visitor (no character, no saved row) starts with three tiles that ask "What do you want to do?", with three choices each: icon, text, key of TILE_KINDS or GTILE_KINDS. A pick turns that place into the tile. Everyone else keeps their own row, until they press Reset tiles: that brings the questions back */
+/* a new visitor (no character, no saved row) starts with three tiles that ask "What do you want to do?", with three choices each: icon, text, key of TILE_KINDS or GTILE_KINDS. A pick turns that place into the tile. Everyone else keeps their own row, until they press Reset tiles: the first time that asks the questions too */
 const TILE_ASK = [
   ["#e11d2e", [["💥", "Check my skill damage", "dmg"], ["⭐", "Check my EXP per hit", "exph"], ["👑", "Find a boss I can hit", "boss"]]],
   ["#16a34a", [["🗺️", "Find the best map for EXP", "exphr"], ["💰", "Find the best map for mesos", "mesos"], ["🎯", "Find a one-hit kill", "one"]]],
@@ -4157,17 +4158,26 @@ const myTiles = () => { tilesNew(); tilesOld(); let t = Array.isArray(S.tiles) ?
   // never dragged anything (S.tileMoved): the standard tiles follow the standard order, also when an older one was saved. Any other order without the mark was dragged before the mark existed
   if (!S.tileMoved){ const o = t.filter(x => typeof x === "string").join(), std = k => k.filter(x => !off.includes(x)), L = std(TILE_STD), OLD = [["dmg", "acc", "train", "weak"], ["dmg", "train", "weak", "acc"]]; if (o !== L.join() && !OLD.some(k => std(k).join() === o)) S.tileMoved = 1; else { let i = 0; t = t.map(x => typeof x === "string" ? L[i++] : x); } }
   return S.tiles = t; };
-/* ↺ behind "At a glance": back to the three questions, also with a character */
+/* ↺ behind "At a glance": back to the saved tile layout, or to the three questions as long as there is none */
 const TILE_KEYS = ["tiles", "tileMoved", "tileOff", "tileAt", "dmgT", "trainGoal", "hitsKill"];
 /* Reset tiles keeps the row it replaces, with every setting, in S.tileSaved (saved and synced): "Restore my tiles" stays until it is used. Restoring over a new row of your own swaps the two */
 const tileRowOwn = () => { const t = myTiles(); return t.length !== TILE_ASK.length || t.some(x => x.k !== "ask"); };   // anything but the three questions
 const tileSnap = () => { const o = {}; TILE_KEYS.forEach(k => { if (S[k] !== undefined) o[k] = JSON.parse(JSON.stringify(S[k])); }); return o; };
-function tileResetBtn(){ const b = $("tileReset"), r = $("tileBack"); if (!b) return; const same = !tileRowOwn() && !S.tileAt && !Object.values(S.dmgT || {}).some(Boolean) && (S.trainGoal || "exph") === "exph" && !S.hitsKill;
-  b.innerHTML = "↺<span> Reset tiles</span>"; b.setAttribute("aria-label", "Reset tiles"); b.disabled = same; b.title = same ? "Pick what you want to do on the tiles below" : "Start over: pick again what you want to do"; r.hidden = !S.tileSaved; }
+function tileResetBtn(){ const b = $("tileReset"), r = $("tileBack"); if (!b) return; const P = S.tilePref, same = P ? !S.tileAt && tileKey({...S, tiles:myTiles()}) === tileKey(P) : !tileRowOwn() && !S.tileAt && !Object.values(S.dmgT || {}).some(Boolean) && (S.trainGoal || "exph") === "exph" && !S.hitsKill;
+  b.innerHTML = "↺<span> Reset tiles</span>"; b.setAttribute("aria-label", "Reset tiles"); b.disabled = same; b.title = P ? same ? "This is your saved tile layout" : "Back to your saved tile layout. Choose a new one in Settings" : same ? "Pick what you want to do on the tiles below" : "Start over: pick what you want to do"; r.hidden = !S.tileSaved; }
 $("tileBack").onclick = () => { const old = S.tileSaved; if (!old) return; const now = tileRowOwn() ? tileSnap() : null; TILE_KEYS.forEach(k => { if (old[k] === undefined) delete S[k]; else S[k] = old[k]; });
   if (now) S.tileSaved = now; else delete S.tileSaved; S.topList = null; S.topCollapsed = true; renderAll(); toast(now ? "Your earlier tiles are back. Restore again to swap" : "Your own tiles are back"); };
-$("tileReset").onclick = () => { if (!S.tileSaved || tileRowOwn() && myTiles().join() !== TILE_STD.join()) S.tileSaved = tileSnap();   // the questions or an untouched standard row never replace the saved one
-  TILE_KEYS.forEach(k => delete S[k]); S.topList = null; S.topCollapsed = true; S.trainGoal = "exph"; S.hitsKill = 0; S.tileAt = 0; tilesAsk(); renderAll(); toast("✓ Pick again what you want to do. Restore my tiles brings yours back, any time"); };
+/* the saved tile layout: the row as it is once all three questions are answered, with its settings = S.tilePref. Reset tiles goes back to it from then on; only "Choose new tiles" in Settings forgets it and asks the questions again */
+const tileAsks = () => (S.tiles || []).some(x => x.k === "ask"), tileKey = o => JSON.stringify([o.tiles, [...(o.tileOff || [])].sort(), Object.entries(o.dmgT || {}).filter(x => x[1]).sort(), o.trainGoal || "exph", +o.hitsKill || 0]);
+function tilePrefSet(){ if (S.tilePref || tileAsks() || !tileCount()) return; S.tilePref = tileSnap(); S.tilePref.tileAt = 0; }
+function tilesReset(ask){
+  if (!S.tileSaved || tileRowOwn() && myTiles().join() !== TILE_STD.join()) S.tileSaved = tileSnap();   // the questions or an untouched standard row never replace the saved one
+  if (ask) delete S.tilePref; const P = S.tilePref && JSON.parse(JSON.stringify(S.tilePref));
+  TILE_KEYS.forEach(k => delete S[k]); S.topList = null; S.topCollapsed = true; S.trainGoal = "exph"; S.hitsKill = 0; S.tileAt = 0;
+  if (P) Object.assign(S, P); else tilesAsk();
+  renderAll(); toast(`✓ ${P ? "Your saved tile layout is back" : "Pick what you want to do"}. Restore my tiles brings the tiles you just had back`); }
+$("tileReset").onclick = () => tilesReset();
+$("btnTilePref").onclick = () => { $("setModal").classList.remove("open"); location.hash = "#calc"; tilesReset(true); setTimeout(() => $("glanceBox").scrollIntoView({block:"center"}), 200); };
 const tileId = x => typeof x === "string" ? x : x.id;
 /* no tile twice: this says what a tile shows (its Damage range doesn't make it another tile) */
 function tileSig(x){ const k = typeof x === "string" ? x : x.k; return k === "train" ? typeof x === "string" ? `train:${S.trainGoal || "exph"}:${S.hitsKill || 0}` : `train:${x.g || "exph"}:${x.hk || 0}` : k === "mob" ? "mob:" + x.mob : k === "ask" ? "ask:" + x.n : k; }
@@ -4279,7 +4289,7 @@ function tilePickOpen(o){
   $("tilePick").classList.add("open"); $("tpList").parentElement.scrollTop = 0;
 }
 function tileSet(def){
-  const o = TPICK; TPICK = null; if (!o || tileDup(def, o.id)) return;
+  const o = TPICK, ask = tileAsks(); TPICK = null; if (!o || tileDup(def, o.id)) return;
   let id = o.id; const sg = tileSig(def), back = tileOff().find(k => k !== tileOut() && tileSig(k) === sg);   // a standard tile you removed before: the real one comes back
   const put = back || Object.assign({id:Date.now().toString(36) + Math.random().toString(36).slice(2, 5)}, def);
   if (id && tileSig(tileById(id) || id) === sg) return;   // the same again
@@ -4289,7 +4299,7 @@ function tileSet(def){
     S.tileOff = tileOff().filter(k => k !== back); if (TILE_STD.includes(id)) S.tileOff.push(id); if (id) tileForget(id); id = tileId(put); }
   else if (id){ const t = tileById(id); if (!t) return; Object.keys(t).forEach(k => { if (k !== "id") delete t[k]; }); Object.assign(t, def); tileForget(id); }
   else { if (tileCount() >= TILE_MAX) return; id = put.id; if (o.side === "l"){ S.tiles.unshift(put); S.tileAt = (S.tileAt || 0) + 1; } else S.tiles.push(put); }
-  renderAll(); if (ownTiles() > 2) medalAdd("use", "tile");
+  if (ask) tilePrefSet(); renderAll(); if (ownTiles() > 2) medalAdd("use", "tile");
   const el = document.querySelector(`#summary .tile[data-tid="${id}"]`); if (el){ el.classList.add("tnew"); setTimeout(() => el.classList.remove("tnew"), 500); }
 }
 // a tile that goes away or shows something else: its list closes, and monsters skipped on it count for every tile again
@@ -4301,7 +4311,7 @@ document.addEventListener("click", ev => {
   if (b = q("[data-tileask]")){ ev.stopPropagation(); TPICK = {id:b.closest(".tile").dataset.tid}; tileSet({...tileKind(b.dataset.tileask)[4]}); return; }
   if (b = q("[data-tilechange]")){ ev.stopPropagation(); tilePickOpen({id:b.dataset.tilechange}); return; }
   if (b = q("[data-mobchange]")){ ev.stopPropagation(); TPICK = {id:b.dataset.mobchange, mob:true}; $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => $("mpSearch").focus(), 30); return; }
-  if (b = q("[data-tiledel]")){ ev.stopPropagation(); const id = b.dataset.tiledel, i = tilesOn().findIndex(x => tileId(x) === id); if (i < 0) return; S.tiles = S.tiles.filter(x => tileId(x) !== id); if (TILE_STD.includes(id)) S.tileOff = [...tileOff(), id]; if (i < S.tileAt) S.tileAt--; tileForget(id); renderAll(); return; }
+  if (b = q("[data-tiledel]")){ ev.stopPropagation(); const id = b.dataset.tiledel, i = tilesOn().findIndex(x => tileId(x) === id); if (i < 0) return; const ask = tileAsks(); S.tiles = S.tiles.filter(x => tileId(x) !== id); if (TILE_STD.includes(id)) S.tileOff = [...tileOff(), id]; if (i < S.tileAt) S.tileAt--; tileForget(id); if (ask) tilePrefSet(); renderAll(); return; }
   if ((b = q("[data-tilego]")) && !q(".gctl")){ ev.stopPropagation(); location.hash = b.dataset.tilego; return; }
   if (b = q("[data-tilekind]")){ ev.stopPropagation(); const def = tileKind(b.dataset.tilekind)[4]; $("tilePick").classList.remove("open");
     if (def.k !== "mob"){ tileSet({...def}); return; }
@@ -5430,7 +5440,7 @@ $("btnApplyEst").onclick = () => { S.baseAcc = classAcc(S.bClass, S.level, S.bPr
   $("blTip").dataset.tip = `<b>Hidden suggestions</b><ul><li>Monsters you removed with the ✕ (clicked twice) in a top 5 list or on an At a glance tile.</li><li>They still show in the monster list — only the suggestions skip them.</li><li>Click a name here to bring it back into the suggestions.</li></ul>`; }
 $("btnResetAll").addEventListener("click", ev => { ev.stopImmediatePropagation(); $("setModal").classList.remove("open"); $("resetModal").classList.add("open"); }, true);
 function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch(e){}   // a reset also forgets an unfinished scan
- window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); localStorage.removeItem(LISTS_KEY); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme, tiles:S.tiles, tileMoved:S.tileMoved, tileOff:S.tileOff, tileAt:S.tileAt}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
+ window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); localStorage.removeItem(LISTS_KEY); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme, tiles:S.tiles, tileMoved:S.tileMoved, tileOff:S.tileOff, tileAt:S.tileAt, tilePref:S.tilePref}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
 var NEWSCAN_NOTOUR = false, FROM_WELCOME = false;
 $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false;
   // "Add new character": the character you have now is saved first (unless you deleted it from your saved characters);
@@ -5458,7 +5468,7 @@ const TOURS = {short: [
   {page:"calc", char:1, sel:"#charbar", solo:1, t:"Borders", x:"Every 7 achievements you unlock a border around your character, with monsters, bosses and places from the game. Pick one, or change it, in the medals window on <b>My Profile</b>."},
   {page:"calc", sel:"#summary", t:"At a glance", x:"Each tile answers one question, such as which monster gives the best EXP per hit. Press the monster to open its page. <b>Skip</b> shows the next best one.", ask:"Each tile answers one question. Pick what you want to do, such as <b>Check my skill damage</b>, and that place turns into the tile for it."},
   {page:"calc", open:{top:1}, sel:"#summary .tile.open,#topTrain", solo:1, t:"Show more info", x:"<b>Show more info</b> opens the full answer. Here that is a top 5 where you choose what matters: level, EXP or mesos, in how many hits you want to kill, and your lowest, average or highest damage."},
-  {page:"calc", sel:"#summary .tadd:not(.off)", solo:1, t:"Make the tiles your own", x:"Press <b>+</b> to add a tile, like your guild, your friends or your next upgrade. At the top of a tile you can change it, remove it, or hold the dots to move it. <b>Reset tiles</b> lets you pick again from the start."},
+  {page:"calc", sel:"#summary .tadd:not(.off)", solo:1, t:"Make the tiles your own", x:"Press <b>+</b> to add a tile, like your guild, your friends or your next upgrade. At the top of a tile you can change it, remove it, or hold the dots to move it. <b>Reset tiles</b> goes back to your saved tile layout: the tiles you picked first."},
   {page:"calc", open:{list:"mobs"}, sel:"#layoutMain", t:"Monsters", x:"Every monster, with your own hit rate and hits to kill once you open it. Search by name, press a column title to sort, or press the ★ to keep a monster at the top."},
   {page:"calc", open:{list:"mobs", filt:1}, sel:"#layoutMain .mtool,#fPanel", solo:1, t:"Monster filters", x:"The buttons in the bar are quick filters, such as <b>100% hit</b> and <b>Near my level</b>. The funnel opens all of them: region, hit rate, element, monsters to hide, and which columns you see."},
   {page:"calc", open:{list:"maps"}, sel:"#layoutMain", t:"Maps", x:"Press <b>Maps</b> above the list. Search for a map, a monster or an NPC, or pick a town in the bar. Open a map to see it in large, with where everything spawns and which maps are next to it."},
