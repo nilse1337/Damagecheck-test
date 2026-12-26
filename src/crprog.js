@@ -113,21 +113,30 @@ function crRefresh(d){   // true = something changed
 }
 setTimeout(crDaily, 8e3); setInterval(crDaily, 60e3);
 /* When Maple Classic Tracker can't tell how far the character you have open is (not logged in, not there, hidden, no answer), ClassicRank is asked every hour
-   on top of the daily round, and only a higher level is taken (Niels, 26 Dec) */
-const CR_LV = 3600e3; let crLvName = "", crLvT = 0;
-async function crLevel(){
+   on top of the daily round while you are logged in, and by anyone with a click on the EXP bar (Niels, 26 Dec). Only a higher level is taken */
+const CR_LV = 3600e3; let crLvName = "", crLvT = 0, expAskT = 0;
+async function crLevel(click){   // true = ClassicRank answered
   const name = charKey(S.charName), w = cozyWorld(), k = w + "/" + name;
-  if (crDayBusy || !crFree() || !S.charImported || mctTries() || !/^[a-z0-9]{3,12}$/.test(name) || localStorage.getItem(CR_DAY) !== new Date().toDateString()) return;
+  if (crDayBusy || !crFree() || !S.charImported || mctTries() || !/^[a-z0-9]{3,12}$/.test(name) || !click && (!(window.__dcIn && window.__dcIn()) || localStorage.getItem(CR_DAY) !== new Date().toDateString())) return;
   if (mctBusy || mctFree() && Date.now() >= mctNext || mctMem || Date.now() - mctSeen < 2 * MCT_OFF) return;   // the tracker goes first
-  if (k === crLvName && Date.now() - crLvT < CR_LV) return;
+  if (!click && k === crLvName && Date.now() - crLvT < CR_LV) return;
   crLvName = k; crLvT = Date.now(); crDayBusy = true;
   try {
-    const d = (await crAsk([name], w) || []).find(x => charKey(x.name) === name); if (!d || !(+d.level > S.level)) return;
+    const d = (await crAsk([name], w) || []).find(x => charKey(x.name) === name); if (!d || !(+d.level > S.level)) return true;
     d.pic = await crAvatar(d.name, w, true);
     if (crFree() && !mctTries() && !mctMem && k === cozyWorld() + "/" + charKey(S.charName) && +d.level > S.level && crRefresh(d)){ histSave(); save(); renderAll(); renderHistory(); }
+    return true;
   } catch(e){} finally { crDayBusy = false; }
 }
-setInterval(crLevel, 20e3);
+setInterval(() => crLevel(), 20e3);
+async function expAsk(){   // a click on the EXP bar
+  if (mctTries()) return toast(`You are trying out Lv ${S.level}. Set it back to Lv ${S.statWin.level} to refresh.`);
+  if (Date.now() - expAskT < 60e3) return toast("Checked less than a minute ago.");
+  expAskT = Date.now(); toast("Checking your level and EXP…");
+  const who = S.charName, now = () => [S.level, S.exp, S.expPct].join(), was = now(); mctAsked = ""; mctNext = 0;
+  await mctTick(); const ok = await crLevel(true); if (who !== S.charName) return;
+  toast(now() !== was ? `🔄 ${esc(who)} is now Lv ${S.level}${Number.isFinite(S.expPct) && expFits() ? ` · ${S.expPct}%` : ""}` : ok || mctAsked || mctMem || mctSeen >= expAskT ? `✓ Nothing newer found for ${esc(who)}.` : "Couldn't check right now. Try again later.");
+}
 /* While you track on Maple Classic Tracker with the same Discord login, your level and EXP here follow along (Niels, 26 Dec). Asked through our own Worker
    (/tracker), only for the character you have open here. Only what you see yourself: S.statWin.scan stays, so pages, rankings and partners keep the scanned level */
 const MCT_ON = 60e3, MCT_OFF = 180e3;   // how often while you track, and while you don't
