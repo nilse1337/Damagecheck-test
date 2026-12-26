@@ -1778,7 +1778,10 @@ body.st9 #st9bg .xcloud{position:absolute;width:188px;height:70px;background:var
 body.st9 #st9bg .gnd{--pic:var(--snowzone);--sh:.18;height:calc(var(--w)*.24);clip-path:inset(4% 0 0 0)}body.st9 #st9bg .town{--w:3007px;bottom:-10px}
 @media (max-width:900px){body.st9 #st9bg .town{--w:1754px}}
 /* a second, distant row of the snow village behind the front one (mirrored, smaller, hazier) so the ground is less bare */
-body.st9 #st9bg .town2{--w:1804px;bottom:166px;transform:scaleX(-1);filter:brightness(.62) saturate(.75) hue-rotate(-6deg);opacity:.9}
+/* snowy mountains and a Christmas tree forest behind the town (scripts/build_xmasback.py); its foot is hidden by the ground of .town2 */
+body.st9 #st9bg .far{position:absolute;left:0;right:0;bottom:195px;height:600px;background:url("xmasback.webp?v=1") calc(50% + 230px) 0/auto 100% repeat-x}
+@media (max-width:900px){body.st9 #st9bg .far{bottom:114px;height:350px}}
+body.st9 #st9bg .town2{--w:1804px;bottom:166px;transform:scaleX(-1);filter:brightness(.62) saturate(.75) hue-rotate(-6deg)}
 @media (max-width:900px){body.st9 #st9bg .town2{--w:1052px;bottom:98px}}
 #st9snow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 #st9snow i{position:absolute;inset:-100% 0 0 0;background-repeat:repeat;will-change:transform;animation:st9fall linear infinite}
