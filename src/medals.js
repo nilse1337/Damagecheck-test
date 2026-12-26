@@ -160,7 +160,6 @@ function frameFit(){
 }
 { const o = new ResizeObserver(frameFit), bar = $("charbar"); for (const e of [bar, ...bar.previousElementSibling.children]) o.observe(e); }   // also when the block first shows, or the heading gets another font
 let frameAsk = null;   // unlocking takes two clicks: a choice can't be taken back
-const frameRedo = {};  // admins: borders asked to be redrawn, k: "…" (sending) / "✓" / "!" (failed)
 const frameAt = {};    // the border each theme shows; starts at the one you wear, else the last one you have
 // the achievement that starts again every time: counts all the others up to 7 and then lets you choose a border. No medal of its own, so it never counts itself
 const FRAME_NEXT = {at:[FRAME_PER], c:"#be185d", i:"xxxxxx|x....x|x.xx.x|x.xx.x|x....x|xxxxxx"};
@@ -178,7 +177,7 @@ function frameCards(){
       if (!(t in frameAt)) frameAt[t] = fresh >= 0 ? fresh : L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
       const at = Math.min(frameAt[t], L.length - 1), k = L[at], off = frameOff(k), left = off ? 0 : picks, f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
       return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"${glow("b-" + k)}><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox" style="${has || left ? `--pic:${frameSky(k)};` : ""}${f.mid ? "margin-top:126px" : ""}">${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : "Locked"}</small></button>
-        ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin ? `<button type="button" class="btn small fredo" data-fredo="${k}"${/[…✓]/.test(frameRedo[k]) ? " disabled" : ""}>${{"…":"Sending…", "✓":"✓ New version asked", "!":"Not sent. Try again"}[frameRedo[k]] || "↻ Ask for a new version"}</button> <button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}</div>`;
+        ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin ? `<button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}</div>`;
 }
 function frameClick(k){
   if (frameHas(k)) return frameSet(k);
@@ -251,8 +250,6 @@ $("medalModal").addEventListener("click", async ev => {
     return; }
   const fr = ev.target.closest("[data-frame]"); if (fr && fr.closest("#medalBody")){ frameClick(fr.dataset.frame); return; }
   if (ev.target.closest("[data-fall]")){ $("frameTitle").scrollIntoView({block:"start"}); return; }
-  const redo = ev.target.closest("[data-fredo]");
-  if (redo){ const k = redo.dataset.fredo; frameRedo[k] = "…"; medalWindow(); __dcPost("/admin/action", {action:"border", border:k}).then(r => r.ok, () => false).then(ok => { frameRedo[k] = ok ? "✓" : "!"; if (MED.admin) medalWindow(); }); return; }
   const sw = ev.target.closest("[data-foff]");   // admins: a border on or off for everyone
   if (sw){ const k = sw.dataset.foff, on = frameOff(k), key = "border-" + k; sw.disabled = true;
     __dcPost("/admin/action", {action:"borderoff", border:k, on}).then(r => r.ok, () => false).then(ok => {
