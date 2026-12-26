@@ -21,4 +21,6 @@ await go(V,{}); await p.evaluate(()=>__ev("S.level=99;renderAll();histSnapshot('
 const nm=man=>p.evaluate(man=>__ev(`(()=>{IMPW.man=${man};IMPW.cr=null;IMPW.manName="xEris";const cv=document.createElement("canvas");cv.width=cv.height=20;statShow({values:{level:45},name:"xEris"},cv,1,{job:"bandit",conf:1});IMPW.man=null;return $("impName").value})()`),man);
 assert.equal(await nm(null),"XEris"); assert.equal(await nm('"fill"'),"xEris");
 assert.equal(await p.evaluate(()=>__ev(`(async()=>{const old=crAvatar;crAvatar=async n=>n==="Iron"?"pic":null;S.charName="Lron";await crApply();crAvatar=old;return S.charName})()`)),"Iron");
+// changed to a small letter on purpose: a new scan, ClassicRank and older saves all keep it
+assert.deepEqual(await p.evaluate(()=>__ev(`(async()=>{S.charName="XEris";histSnapshot("x",true);const i=$("inName");i.value="xEris";i.dispatchEvent(new Event("change"));const old=crAvatar;crAvatar=async()=>"pic";await crApply();crAvatar=old;const r=[S.charName,HIST.snaps.at(-1).name];S.charName="Other";return [...r,nameCap("xEris"),nameCap("XEris"),nameCap("new")]})()`)),["xEris","xEris","xEris","xEris","New"]);
 await b.close(); console.log("client ok");})().catch(e=>{console.error(e);process.exit(1)});
