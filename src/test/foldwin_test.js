@@ -12,10 +12,10 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   await c.addInitScript(k=>{const t=localStorage.getItem('T');if(t){localStorage.setItem(k,t);localStorage.removeItem('T');}},K);await c.addInitScript(()=>addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('lite')));await p.reload();await p.waitForTimeout(1500);return p;};
  const W=(p,s)=>p.$eval(s,e=>e.getBoundingClientRect().width),H=(p,s)=>p.$eval(s,e=>e.offsetHeight),pic=async(p,s,n)=>{if(OUT)await p.locator(s).screenshot({path:OUT+'/'+n+'.png'});};
  // folds up in steps, not at once, and is gone at the end
- const fold=async(p,box,rest=0)=>{const h=await H(p,box);await p.click(box+'>.ttclosew button');await p.waitForTimeout(150);const mid=await H(p,box);await p.waitForTimeout(500);const end=await H(p,box);
+ const fold=async(p,box,rest=0)=>{const h=await H(p,box);await p.click(box+'>.ttclosew button');const mid=await(await p.waitForFunction(([q,h])=>{const v=document.querySelector(q).offsetHeight;return v&&v<h?v:0;},[box,h])).jsonValue();await p.waitForSelector('.folding',{state:'detached'});await p.waitForTimeout(100);const end=await H(p,box);
   assert(mid<h&&mid>end,`${box}: ${h} ${mid} ${end}`);assert(end<=rest,`${box} closed: ${end}`);assert.equal(await p.locator('.folding').count(),0);};
  for(const [vw,mouse] of [[1500,1],[1300,1],[1000,1]]){   // from 1366 px the page is 110%
-  const p=await open({viewport:{width:vw,height:1000}},{moreOpen:true,cbFold:{char:false,atk:false}});
+  const p=await open({viewport:{width:vw,height:1000}},{moreOpen:true,cbFold:{char:false,atk:false,pot:false,buff:false}});
   await pic(p,'#charbar','pc-alles-'+vw);
   if(await p.locator('.cb-up').count()||vw>1180){
    const a=await W(p,'.mpots'),d=await p.locator('#potDrag').boundingBox(),x=d.x+d.width/2,y=d.y+d.height/2;
@@ -25,13 +25,15 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
    await p.focus('#potDrag');await p.keyboard.press('ArrowLeft');assert(await W(p,'.mpots')<w);await p.dblclick('#potDrag');assert(Math.abs(await W(p,'.mpots')-a)<2,'back to half and half');
    const e=await p.locator('#potDrag').boundingBox();await p.mouse.move(e.x+9,y);await p.mouse.down();await p.mouse.move(5,y);await p.mouse.up();assert(await W(p,'.mpots')>200,'never too narrow');
   } else assert(!await p.isVisible('#potDrag'));
-  await fold(p,'#more');await fold(p,'#cb-atk');await fold(p,'#cb-char');assert.equal(await p.locator('.cb-st').count(),0);await pic(p,'#charbar','pc-dicht-'+vw);
-  await p.reload();await p.waitForTimeout(1200);assert.equal(await p.isVisible('#more'),false,'stays closed');await p.click('#btnMore');assert(await H(p,'#more')>200,'opens again');await p.context().close();}
+  await fold(p,'#cb-atk');await fold(p,'#cb-char');assert.equal(await p.locator('.cb-st').count(),0);await fold(p,'.mpots',70);await fold(p,'.mbuffs',70);await pic(p,'#charbar','pc-keuze-'+vw);
+  await fold(p,'#more');for(const s of ['#cbBars','#cbGroups','.mstats'])assert(!await p.isVisible(s),'the whole editor closes '+s);await pic(p,'#charbar','pc-dicht-'+vw);
+  await p.reload();await p.waitForTimeout(1200);assert.equal(await p.isVisible('#more'),false,'stays closed');await p.click('.cbedit');for(const k of ['char','atk','pot','buff']){assert.equal(await p.getAttribute(`[data-cbfold=${k}]`,'aria-expanded'),'false',k+' is yours to open');await p.click(`[data-cbfold=${k}]`);}assert(await H(p,'#more')>200,'opens again');
+  await p.click('.cbedit');for(const s of ['#more','.mstats','#cb-char'])assert(!await p.isVisible(s),'closed with '+s+' open');await p.context().close();}
  let p=await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true},{cbFold:{char:false,atk:true}});
  await p.click('.cbedit');for(const s of ['.mpots','.mbuffs'])await p.click(s+' > h4');await p.waitForTimeout(500);assert(!await p.isVisible('#potDrag'));await pic(p,'#charbar','telefoon');
  await fold(p,'.mpots',70);await fold(p,'.mbuffs',70);await fold(p,'#cb-char');await fold(p,'#more');assert(await p.isVisible('.cbedit'));assert(!await p.isVisible('#cbGroups'),'the whole editor closes');
  await p.click('#tbody tr');await p.waitForTimeout(600);const m=await p.locator('.mfoldbtn:visible').count();if(m){await p.locator('.mfoldbtn:visible').click();await p.waitForTimeout(500);await fold(p,'.mfold');}else console.log('monster page: no fold seen');
- p=await open({viewport:{width:1500,height:1000}},{moreOpen:true});await p.addStyleTag({content:'.medpop,.sitefoot,.kofi,[class*=kofi]{display:none!important}'});await p.waitForTimeout(300);await p.hover('#potDrag');await pic(p,'#charbar','venster');
+ p=await open({viewport:{width:1500,height:1000}},{moreOpen:true,cbFold:{pot:false,buff:false}});await p.addStyleTag({content:'.medpop,.sitefoot,.kofi,[class*=kofi]{display:none!important}'});await p.waitForTimeout(300);await p.hover('#potDrag');await pic(p,'#charbar','venster');
  await p.evaluate(()=>[...document.querySelectorAll('.sitefoot button,.sitefoot a')].find(e=>/Help/.test(e.textContent)).click());await p.waitForTimeout(400);await p.click('.hmore>summary');await fold(p,'.hmore',60);
  // animations off: closes at once
  p=await open({viewport:{width:1500,height:1000},reducedMotion:'reduce'},{moreOpen:true});await p.click('#more>.ttclosew button');await p.waitForTimeout(60);assert(!await p.isVisible('#more'));

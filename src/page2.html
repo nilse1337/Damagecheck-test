@@ -575,7 +575,6 @@ html body #topTrain .tthead .kxp > button{border-radius:7px 0 0 7px}html body #t
 .btn.resetf{background:color-mix(in srgb,var(--accent) 14%,transparent);border:1px solid var(--accent);color:var(--accent);font-weight:800}.btn.resetf:hover{background:var(--acfill,var(--accent));color:#1a1200}
 .vunit{font-size:13px;font-weight:600;color:var(--muted);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0}
 .previewbar+.sechead{margin-top:-2px!important}.sechead{display:flex;align-items:baseline;gap:8px;margin:12px 4px -4px;flex-wrap:wrap}.sechead:first-of-type{margin-top:6px}.sechead b{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--text)}.sh-ico{font-size:15px}.sh-sub{font-size:12px;color:var(--muted)}
-.btn.morebtn{border:1px solid var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:800}.btn.morebtn:hover{background:var(--acfill,var(--accent));color:#1a1200}
 .elc.ec-fire{background:var(--fireBg,rgba(239,68,68,.14))}.elc.ec-ice{background:var(--iceBg,rgba(56,189,248,.14))}.elc.ec-lightning{background:rgba(250,204,21,.12)}.elc.ec-holy{background:rgba(241,245,249,.12)}.elc.ec-poison{background:rgba(132,204,22,.12)}.elc.undead{background:rgba(168,85,247,.13)}
 .elc.ec-fire .h{color:var(--fire,#f87171)}.elc.ec-ice .h{color:var(--ice,#7dd3fc)}
 .elc.ec-fire{border-color:rgba(248,113,113,.6)}.elc.ec-ice{border-color:rgba(125,211,252,.6)}.elc.ec-lightning{border-color:rgba(250,204,21,.6)}.elc.ec-holy{border-color:rgba(241,245,249,.6)}.elc.ec-poison{border-color:rgba(163,230,53,.6)}.elc.undead{border-color:rgba(192,132,252,.6)}
@@ -1222,10 +1221,12 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .btn.savechar{border:1px solid color-mix(in srgb,#10b981 60%,var(--line2));color:var(--tgreen,#a7f3d0);background:rgba(16,185,129,.12);font-weight:700;animation:savein .3s ease-out}
 .btn.savechar:hover{background:rgba(16,185,129,.22)}
 @keyframes savein{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
-/* Potions & Buffs: a normal button with only a yellow accent along the top edge */
-.btn.morebtn{position:relative;overflow:hidden;border:1px solid var(--line2);color:var(--text);background:var(--panel2);font-weight:700}
-.btn.morebtn{border-top:2px solid var(--accent)}
-.btn.morebtn:hover{background:color-mix(in srgb,var(--accent) 10%,var(--panel2));color:var(--text);border-color:var(--line2);border-top-color:var(--accent)}
+/* Edit character & buffs: a normal button with only a yellow accent along the top edge */
+@media (min-width:901px){
+.btn.cbedit{position:relative;overflow:hidden;border:1px solid var(--line2);color:var(--text);background:var(--panel2);font-weight:700}
+.btn.cbedit{border-top:2px solid var(--accent)}
+.btn.cbedit:hover{background:color-mix(in srgb,var(--accent) 10%,var(--panel2));color:var(--text);border-color:var(--line2);border-top-color:var(--accent)}
+}
 .ttstat.kotwo b{color:var(--tamber,#fcd34d);white-space:nowrap}.ttstat .kopct{display:inline;font-size:.62em;opacity:.8;font-weight:700}
 .ftoggle{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin:0 0 10px;cursor:pointer;padding:8px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}.ftoggle input{accent-color:var(--accent);width:16px;height:16px}
 .logo img{display:block;image-rendering:pixelated;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
@@ -2064,7 +2065,8 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 /* pc: Potions & food as tall as Stats / Buffs (plus a little), scrolling inside */
 @media (min-width:901px){
   #more .more-grid{align-items:stretch}
-  #more .mpots{height:var(--potH, auto);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent) 50%,transparent) transparent}
+  #more .mgfold.shut{align-self:start}
+  #more .mpots:not(.shut){height:var(--potH, auto);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent) 50%,transparent) transparent}
   #more .mpots > h4{position:sticky;top:-12px;z-index:2;margin:-12px -14px 10px!important;padding:12px 14px 8px;background:inherit;background-color:var(--panel2);border-radius:14px 14px 0 0}
   #more .mpots::-webkit-scrollbar{width:8px}#more .mpots::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 45%,transparent);border-radius:8px}
 }
@@ -2085,18 +2087,19 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 tr.mmore{display:table-row}tr.mmore td{padding:10px 8px!important;text-align:center;border:0!important;background:none!important}
 tr.mmore .mmorebtn{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:260px;min-height:46px;font-weight:700;border-radius:12px}
 tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
-.cbedit,.mmore:not(tr),.lbl-s,.mfoldbtn,.sfs{display:none}.mfold{display:contents}
+.mmore:not(tr),.lbl-s,.mfoldbtn,.sfs{display:none}.mfold{display:contents}
+/* the character editor folds away behind its button; Potions and Buffs open one by one, like Character and Attack */
+body:not(.cbopen) #charbar :is(.cb-bars,.cb-groups,#more){display:none!important}
+#more .mgfold > h4 button{display:flex;align-items:center;gap:8px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;cursor:pointer}
+#more .mgfold > h4 button::after{content:"▴";margin-left:auto;color:var(--muted);font-size:13px;padding-left:10px}
+#more .mgfold.shut > h4 button::after{content:"▾"}
+#more .mgfold.shut > :not(h4),#more .mgfold.shut .note,#more .mpots.shut ~ .mbuffs .potdrag{display:none!important}
 @media (max-width:900px){
   /* phone editor: Character, Attack and Stats open one under the other; Potions and Buffs folded (tap the title) */
   #charbar #more.open{display:flex!important;flex-direction:column;gap:12px}
   #charbar #more .more-grid{display:contents!important}
   #more .mstats{order:1}#more .mpots{order:2}#more .mbuffs{order:3}
-  #more .mgfold > h4{cursor:pointer;user-select:none;min-height:30px;display:flex;align-items:center}
-  #more .mgfold > h4::after{content:"▾";margin-left:auto;color:var(--muted);font-size:13px;padding-left:10px}
-  #more .mgfold.gopen > h4::after{content:"▴"}
-  #more .mgfold:not(.gopen) > :not(h4){display:none!important}
-  #more .mgfold:not(.gopen) > h4{margin:0}
-  #more .mgfold:not(.gopen) > h4 .note{display:none}
+  #more .mgfold > h4 button{min-height:30px}
   /* footer: always visible at the bottom of the screen, compact */
   body > .sitefoot{position:sticky!important;bottom:0;z-index:40!important;margin-top:16px;padding:6px 10px calc(4px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
   .sitefoot .sf-row{display:block;margin:0}
@@ -2167,11 +2170,7 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   body > header .hbtns{order:3;flex:1 1 100%;margin-left:0;justify-content:space-between}
   body > header .hbtns .worldsel{flex:0 0 auto;margin-right:auto}}
   #topTrain,#charbar .cb-groups,.mmore{scroll-margin-top:var(--navH, 60px)}
-  /* character editor folds away */
-  .cbedit{display:inline-flex}
-  body:not(.cbopen) #charbar .cb-groups,body:not(.cbopen) #charbar #more{display:none!important}
-  #btnMore{display:none!important}
-  #charbar .cbedit{flex:1 1 100%;justify-content:center}
+  #charbar .cbedit{order:-1;flex:1 1 100%;justify-content:center}
   #charbar #more{margin-top:12px}
   #more .more-grid{display:flex;flex-direction:column;gap:12px}
   #charbar .cb-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -2210,6 +2209,7 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
 /* Potions & Buffs: tidy cards and picture tiles */
 #more .mgrp{background:color-mix(in srgb,var(--panel2) 70%,transparent);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 #more .mgrp h4{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+#more .mgfold.shut > h4{margin:0!important;padding:0!important;background:none!important}
 #more .mgrp h4 .note{font-weight:500;text-transform:none;letter-spacing:0}
 .itgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 #potChips:not(.showev) .evt,#moreBuffs:not(.all) .bx{display:none}
@@ -2643,7 +2643,7 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 @media (prefers-reduced-motion:reduce){.ttclose .tc1,.ttclose .tc2{animation:none!important}}
 /* the same button closes every window that folds out (foldBtn, foldUp) */
 .gb>.ttclosew{margin-top:auto;padding:2px 0 10px}#charbar #more>.ttclosew{order:4}.folding{overflow:clip!important;flex:none!important;min-height:0!important;pointer-events:none}.cb-grp:has(>.folding){align-self:start}
-@media (min-width:901px){:is(.mgfold,.mfold)>.ttclosew{display:none}}   /* these only fold on phones */
+@media (min-width:901px){.mfold>.ttclosew{display:none}}   /* this only folds on phones */
 /* the line between Potions and Buffs: drag it (PC, where they stand next to each other) */
 .potdrag{display:none}
 @media (min-width:901px){.cb-up~.more .potdrag{display:block}}@media (min-width:1181px){.potdrag{display:block}}
@@ -3221,7 +3221,7 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
       <div class="cb-medals" id="cbMedals" role="group" aria-label="Your medals"></div>
       <div class="cb-actions">
         <span id="saveSlotBox"></span>
-        <button class="btn small morebtn" id="btnMore">🧪 Potions &amp; Buffs ▾</button>
+        <button type="button" class="btn small cbedit" aria-expanded="false">✎ Edit character &amp; buffs <span>▾</span></button>
       </div>
       <div class="cb-bars" id="cbBars"></div>
       </div>
@@ -3265,11 +3265,11 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
             <div><label class="lbl">Crit damage %</label><input class="txt mono" data-char="critDmg" inputmode="numeric"></div>
           </div>
         </div>
-        <div class="group mgrp mpots mgfold"><h4>🧪 Potions &amp; food <span class="note">tap to use · one per kind</span></h4>
+        <div class="group mgrp mpots mgfold shut"><h4><button type="button" data-cbfold="pot" aria-expanded="false">🧪 Potions &amp; food <span class="note">tap to use · one per kind</span></button></h4>
           <select id="inPotion" hidden></select>
           <div id="potChips" class="itgrid"></div>
         </div>
-        <div class="group mgrp mbuffs mgfold"><h4>✨ Buffs <span class="note">tap to switch on</span></h4>
+        <div class="group mgrp mbuffs mgfold shut"><h4><button type="button" data-cbfold="buff" aria-expanded="false">✨ Buffs <span class="note">tap to switch on</span></button></h4>
           <div class="itgrid" id="buffChips"></div>
           <div class="itgrid" id="dmgBuffs" style="margin-top:8px"></div>
           <div class="itgrid" id="moreBuffs"></div>
@@ -3540,7 +3540,7 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
     <ul class="hkeys">
       <li>Nothing to install, no account needed. A scanned character gets its own public page.</li>
       <li>The site only reads pictures of your game window. It never touches the game.</li>
-      <li>Leveled up or new gear? Press <b>📷 Update stat window</b> in the <b>Stats</b> box: open <b>Character</b> (on a small screen: <b>Potions &amp; Buffs</b>, on a phone: <b>Edit character &amp; buffs</b>).</li>
+      <li>Leveled up or new gear? Press <b>📷 Update stat window</b> in the <b>Stats</b> box: open <b>Edit character &amp; buffs</b> (on a large screen also <b>Character</b>).</li>
       <li>Keyboard: <kbd>?</kbd> opens this help, <kbd>Esc</kbd> closes a window.</li>
     </ul>
     </details>
@@ -3910,7 +3910,7 @@ const BUFF_EMO = {precise:"🎯", mastery:"📘"};
 const itIcon = (id, emo, kind) => id ? `<span class="itic"><img src="icons/${kind === "skill" ? "s" : ""}${id}.png" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('i'),{textContent:'${emo}'}))"></span>` : `<span class="itic"><i>${emo}</i></span>`;
 const potEffect = st => Object.entries(st).map(([k, v]) => `${v > 0 ? '+' : '−'}${Math.abs(v)} ${({watk:"W.ATK", matk:"M.ATK", acc:"ACC", critRate:"crit %", critDamage:"crit dmg %", speed:"Speed", evasion:"Evasion", wdef:"W.DEF"})[k] || k}`).join(' · ');
 /* ---------- render: character ---------- */
-const cbShut = k => (S.cbFold || {})[k] !== false;   // Character and Attack: folded until you open them
+const cbShut = k => (S.cbFold || {})[k] !== false;   // Character, Attack, Potions and Buffs: folded until you open them
 function renderChar(){
   const ch = S.char, sk = RR.sk, at = RR.at;
   setVal("inLevel", S.level); setVal("inAcc", S.baseAcc); setVal("cSkillLv", S.skillLv);
@@ -3935,7 +3935,7 @@ function renderChar(){
     // a folded box says the most important things in its title bar
     $("charSum").innerHTML = `Lv ${S.level} · <span class="cbj">${esc(jobOf().label.replace(/ \((1st job|[23]\w\w)\)/, ""))} · </span>${totalAcc()} ACC`;   // cbj: this part goes when it doesn't fit (cbPlace)
     $("skillSum").innerHTML = `<span class="cbj">${esc(sk.name)} Lv ${S.skillLv} · </span>${fmt(RR.min)} – ${fmt(RR.max)}`;
-    document.querySelectorAll("[data-cbfold]").forEach(b => { const shut = cbShut(b.dataset.cbfold); b.parentElement.classList.toggle("shut", shut); b.setAttribute("aria-expanded", !shut); }); cbPlace(); }
+    document.querySelectorAll("[data-cbfold]").forEach(b => { const shut = cbShut(b.dataset.cbfold); b.closest(".cb-grp,.mgfold").classList.toggle("shut", shut); b.setAttribute("aria-expanded", !shut); }); cbPlace(); }
   const extra = totalAcc() - S.baseAcc;
   const sw = S.statWin, tag = (cur, ref, src, key) => {
     if (!sw) return "";
@@ -3967,7 +3967,7 @@ function renderChar(){
       + `<div class="note bx" style="grid-column:1/-1">At the highest skill level. Speed, jump and defense don't change your numbers here.</div><button type="button" class="itmore" data-buffall="1" aria-expanded="${!!window.BUFF_ALL}">${window.BUFF_ALL ? 'Show less ▴' : 'Show all ▾'}</button>`;
     $("moreBuffs").classList.toggle("all", !!window.BUFF_ALL); }
   $("more").classList.toggle("open", S.moreOpen); potWidth();
-  $("btnMore").textContent = S.moreOpen ? "🧪 Hide Potions & Buffs ▴" : "🧪 Potions & Buffs ▾";
+  if (innerWidth > 900) document.body.classList.toggle("cbopen", !!S.moreOpen);   // a phone always starts with the editor closed
 }
 
 /* Character and Attack: up in the row of the character when the medals, the buttons and both bars fit there, else below it */
@@ -3978,7 +3978,7 @@ function cbPlace(){
   const left = w($("cbGuild"), 270) + w($("cbAva")) + w(top.querySelector(".cb-who"), 300) + 3 * CB_GAP;
   const up = innerWidth > 900 && W - left >= Math.max(CB_BARS, line($("cbMedals"), 4) + 2 + line(top.querySelector(".cb-actions"), 8));
   top.classList.toggle("cb-up", up);
-  const on = document.activeElement, box = $(up ? "cbBars" : "cbGroups"), st = document.querySelector("#charbar .mstats"), stUp = up && !cbShut("char");
+  const on = document.activeElement, box = $(up ? "cbBars" : "cbGroups"), st = document.querySelector("#charbar .mstats"), stUp = up && !!S.moreOpen && !cbShut("char");
   top.classList.toggle("cb-st", stUp);
   if (stUp !== (st.parentElement === top)) stUp ? top.append(st) : document.querySelector("#more .more-grid").prepend(st);
   if (!box.children.length) box.append(...document.querySelectorAll("#charbar .cb-grp"));   // both together, open or not
@@ -4063,11 +4063,11 @@ const foldBtn = (at, what) => `<div class="ttclosew"><button type="button" class
 const TTCLOSE = foldBtn('data-ttclose="1"', "the list");
 /* every window that folds out ends with that button; it folds the window up and then does what a click on its own bar does. foldEnd = the css name of that bar */
 const foldEnd = (bar, what) => foldBtn(`data-foldup="${bar}"`, what);
-for (const [box, bar, what] of [["#cb-char", "[data-cbfold=char]", "Character"], ["#cb-atk", "[data-cbfold=atk]", "Attack"], ["#more", "#btnMore,.cbedit", "this window"], [".mpots", ".mpots>h4", "Potions"], [".mbuffs", ".mbuffs>h4", "Buffs"], [".hmore", ".hmore>summary", "the help"]])
+for (const [box, bar, what] of [["#cb-char", "[data-cbfold=char]", "Character"], ["#cb-atk", "[data-cbfold=atk]", "Attack"], ["#more", ".cbedit", "this window"], [".mpots", "[data-cbfold=pot]", "Potions"], [".mbuffs", "[data-cbfold=buff]", "Buffs"], [".hmore", ".hmore>summary", "the help"]])
   document.querySelector(box).insertAdjacentHTML("beforeend", foldEnd(bar, what));
 function foldUp(b){
   const box = b.parentElement.parentElement, bar = [...document.querySelectorAll(b.dataset.foldup)].find(e => e.offsetParent); if (!bar || box.classList.contains("folding")) return;
-  const all = [box], st = document.querySelector(".cb-st>.mstats"); if (box.id === "cb-char" && st) all.push(st); if (bar.matches(".cbedit")) all.push($("cbGroups"));   // what opened along with it
+  const all = [box], st = document.querySelector(".cb-st>.mstats"), ed = bar.matches(".cbedit"); if (st && (ed || box.id === "cb-char")) all.push(st); if (ed) all.push($(document.querySelector(".cb-up") ? "cbBars" : "cbGroups"));   // what opened along with it
   const calm = document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches;
   const run = calm ? [] : all.map(e => { const c = getComputedStyle(e), h = e.offsetHeight, px = k => parseFloat(c[k]) || 0; e.classList.add("folding");
     const to = e.contains(bar) ? {height:bar.offsetHeight + px("paddingTop") + px("paddingBottom") + px("borderTopWidth") * 2 + "px"} : {height:"0px", paddingTop:0, paddingBottom:0, marginTop:0, marginBottom:0, borderTopWidth:0, borderBottomWidth:0};
@@ -5357,7 +5357,8 @@ $("cSkillDD").addEventListener("keydown", e => {
 });
 document.addEventListener("pointerdown", e => { if (!$("cSkillList").hidden && !e.target.closest("#cSkillDD")) skillDDOpen(false); });
 $("cSkill").onchange = e => pickSkill(e.target.value);
-document.querySelectorAll("[data-cbfold]").forEach(b => b.onclick = () => { const k = b.dataset.cbfold; S.cbFold = {...S.cbFold, [k]:!cbShut(k)}; renderAll(); });
+document.querySelectorAll("[data-cbfold]").forEach(b => b.onclick = () => { const k = b.dataset.cbfold; S.cbFold = {...S.cbFold, [k]:!cbShut(k)}; renderAll();
+  const box = b.closest(".mgfold:not(.shut)"); if (box && innerWidth <= 900) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30); });
 // the line between Potions and Buffs: S.potW = the part of the width that Potions gets
 function potWidth(w){ if (w) S.potW = Math.max(.25, Math.min(.75, w)); const p = S.potW || .5, m = $("more").style; m.setProperty("--pw", 2 * p + "fr"); m.setProperty("--bw", 2 - 2 * p + "fr"); $("potDrag").setAttribute("aria-valuenow", Math.round(p * 100)); }
 { const d = $("potDrag"); let off = null;
@@ -5367,7 +5368,6 @@ function potWidth(w){ if (w) S.potW = Math.max(.25, Math.min(.75, w)); const p =
   d.onlostpointercapture = () => { off = null; save(); };
   d.ondblclick = () => { potWidth(.5); save(); };
   d.onkeydown = ev => { const n = {ArrowLeft:-.05, ArrowRight:.05}[ev.key]; if (n){ ev.preventDefault(); potWidth((S.potW || .5) + n); save(); } }; }
-$("btnMore").onclick = () => { S.moreOpen = !S.moreOpen; renderAll(); };
 function addPotion(id){ const p = POTIONS.find(x => x[0] === id); if (!p) return;
   // same group (or a combined attack buff) replaces the old one, like in game
   const clash = q => q[2] === p[2] || (p[2] === "both" && (q[2] === "atk" || q[2] === "matk")) || (q[2] === "both" && (p[2] === "atk" || p[2] === "matk"));
@@ -5445,7 +5445,7 @@ const TOURS = {short: [
   {page:"tools", tab:"#navTools", sel:"#pageTools", solo:1, t:"Tools", x:"Other free fan-made tools for MapleStory Classic World.<br><br>Want to know more? Press the <b>?</b> at the top and pick the <b>Full tour</b>."}
 ], full: [
   {page:"calc", sel:"#charbar", t:"Your character", x:"Everything on the site is calculated from this character.", n:"Your character comes here once you press <b>Get started</b>. Everything on the site is calculated from it. You can then change its stats, pick an attack, switch on buffs and collect medals."},
-  {page:"calc", char:1, open:{char:1}, sel:".cg-char,.mstats", solo:1, t:"Try other stats", x:"Under <b>Character</b> you change your job, level, accuracy and stats. Everything is worked out again right away, so you can see what a level or some extra accuracy does. <b>Update stat window</b> reads your real stats again."},
+  {page:"calc", char:1, open:{char:1}, sel:".cg-char,.mstats", solo:1, t:"Try other stats", x:"Press <b>Edit character & buffs</b> and open what you want to change. Under <b>Character</b> you change your job, level, accuracy and stats. Everything is worked out again right away, so you can see what a level or some extra accuracy does. <b>Update stat window</b> reads your real stats again."},
   {page:"calc", char:1, open:{atk:1}, sel:".cg-atk", solo:1, t:"Pick your attack", x:"Under <b>Attack</b> you pick a skill and its level. All damage on the site is for this attack. Below it you see how hard it hits before the monster's defense."},
   {page:"calc", char:1, open:{more:1}, sel:".mpots,.mbuffs", solo:1, t:"Potions & Buffs", x:"Switch on the potions, food and buffs you use. What changes your damage or accuracy counts in all your numbers."},
   {page:"calc", char:1, sel:"#charbar", solo:1, t:"Medals", x:"You earn medals as your character grows and by using the site. Click <b>Medals</b> in the menu of your account, or on <b>My Profile</b>, to see them all and your next goal, and to pick five for next to your character."},
@@ -5488,7 +5488,7 @@ function tourOpen(o){
   if (!tourWas) tourEdit = document.body.classList.contains("cbopen");
   tourWas = tourWas || {cbFold:S.cbFold, moreOpen:S.moreOpen, listTab:S.listTab, topList:S.topList, topCollapsed:S.topCollapsed};
   const folds = [...document.querySelectorAll("#summary .tile:not(.off) [data-ttfold]")].map(e => e.dataset.ttfold), top = o.top ? folds.includes("train") ? "train" : folds[0] : null;
-  const now = {cbFold:{...S.cbFold, char:!o.char, atk:!o.atk}, moreOpen:!!(o.more || window.innerWidth <= 900 && (o.char || o.atk)), listTab:o.list || tourWas.listTab, topList:top || null, topCollapsed:top !== "train"};
+  const now = {cbFold:{...S.cbFold, char:!o.char, atk:!o.atk, pot:!o.more, buff:!o.more}, moreOpen:!!(o.more || o.char || o.atk), listTab:o.list || tourWas.listTab, topList:top || null, topCollapsed:top !== "train"};
   if (Object.keys(now).some(k => JSON.stringify(now[k]) !== JSON.stringify(S[k]))){ Object.assign(S, now); renderAll(); }
   document.body.classList.toggle("cbopen", now.moreOpen); $("fPanel").classList.toggle("open", !!o.filt);
 }
