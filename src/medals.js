@@ -134,10 +134,12 @@ const FRAME_SECRET = ["cherry", "xmas", "tiger", "sakura", "horntail"], FRAME_PE
 const frameWon = () => FRAME_SECRET.find(k => !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" ? MED.ev.xmas : !MED.admin && frameHas(k)));
 const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !FRAME_SECRET.includes(f.k) && !frameOff(f.k) && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
 function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.now(); medalSave(); medalDraw(); }
+// what you see behind it (scripts/build_skies.py); Sakura Castle and Horntail have their own in page2.html. Only a border you wear or look at loads it
+const frameSky = k => k && !["sakura", "horntail"].includes(k) ? `url(borders/${k}-sky.webp)` : "none";
 function frameDraw(){
   const v = frameOf(MED.frame) && frameHas(MED.frame) ? MED.frame : "", bar = $("charbar"); if ((bar.dataset.frame || "") === v) return;
   bar.dataset.frame = v; const old = bar.querySelector(":scope > .cbframe"); if (old) old.remove();
-  if (v) bar.insertAdjacentHTML("beforeend", frameHtml(v)); bar.classList.toggle("framed", !!v); bar.previousElementSibling.dataset.sky = v; bar.previousElementSibling.classList.toggle("onsky", !!(frameOf(v) || {}).sky); frameFit();
+  if (v) bar.insertAdjacentHTML("beforeend", frameHtml(v)); bar.classList.toggle("framed", !!v); bar.previousElementSibling.dataset.sky = v; bar.previousElementSibling.classList.toggle("onsky", !!v); bar.style.setProperty("--pic", frameSky(v)); frameFit();
 }
 // the heading stands on the border as close as the other headings stand on their block; the things on the border go beside its text, never on it
 function frameFit(){
@@ -152,8 +154,9 @@ function frameFit(){
   const top = box(hd).top; gap += fits ? (frameOf(bar.dataset.frame).hi || 10) * fp : B.top - q.top + 4;   // the ground
   for (let i = 0; i < 2; i++) bar.style.marginTop = px(bar, "marginTop") + gap - box(bar).top + box(hd).bottom + "px";   // twice: margins can fall together
   if (low) bar.style.marginBottom = Math.max(px(bar, "marginBottom"), box(low).bottom - box(bar).bottom + 8) + "px";
-  if (fits || hd.matches(".onsky")) hd.style.setProperty("margin-top", px(hd, "marginTop") + Math.max(0, top - box(c).top) + (hd.matches(".onsky") ? 36 : 0) + "px", "important");
-  bar.style.setProperty("--sky", box(bar).top - Math.min(box(hd).top, box(c).top) + 36 + "px");
+  const sky = box(bar).top - Math.min(top, box(c).top) + 36, more = Math.max(0, (fp > 1 ? 150 : 100) - sky);   // what you see behind it: at least this high, also above a small thing
+  hd.style.setProperty("margin-top", px(hd, "marginTop") + Math.max(0, top - box(c).top) + 36 + more + "px", "important");
+  bar.style.setProperty("--sky", sky + more + "px");
 }
 { const o = new ResizeObserver(frameFit), bar = $("charbar"); for (const e of [bar, ...bar.previousElementSibling.children]) o.observe(e); }   // also when the block first shows, or the heading gets another font
 let frameAsk = null;   // unlocking takes two clicks: a choice can't be taken back
@@ -174,7 +177,7 @@ function frameCards(){
       const L = MED.admin ? all : all.filter(k => !frameOff(k)), fresh = L.findIndex(k => medalGlow.has("b-" + k)); if (!L.length) return "";
       if (!(t in frameAt)) frameAt[t] = fresh >= 0 ? fresh : L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
       const at = Math.min(frameAt[t], L.length - 1), k = L[at], off = frameOff(k), left = off || FRAME_SECRET.includes(k) ? 0 : picks, f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
-      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"${glow("b-" + k)}><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox"${f.mid ? ' style="margin-top:122px"' : ""}>${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : ["cherry", "tiger", "sakura", "horntail"].includes(k) ? "Locked: only for a few" : k === "xmas" ? "Locked: register or scan at Christmas" : "Locked"}</small></button>
+      return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"${glow("b-" + k)}><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox" style="${has || left ? `--pic:${frameSky(k)};` : ""}${f.mid ? "margin-top:126px" : ""}">${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : ["cherry", "tiger", "sakura", "horntail"].includes(k) ? "Locked: only for a few" : k === "xmas" ? "Locked: register or scan at Christmas" : "Locked"}</small></button>
         ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin ? `<button type="button" class="btn small fredo" data-fredo="${k}"${/[…✓]/.test(frameRedo[k]) ? " disabled" : ""}>${{"…":"Sending…", "✓":"✓ New version asked", "!":"Not sent. Try again"}[frameRedo[k]] || "↻ Ask for a new version"}</button> <button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}</div>`;
 }
 function frameClick(k){
