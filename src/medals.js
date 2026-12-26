@@ -267,7 +267,7 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-medals]"
   const a = ev.target.closest('a[href^="https://86hub.app"],a[href^="https://mapleclassictracker.app"]'); if (a) medalAdd(a.href.includes("86hub") ? "hub" : "mct"); });
 
 /* ---- a new rank or border: a card at the top left under the bar (computer), a small pill (phone). One at a time, never over a window; three or more at once become one.
-   A border notice flies to the Medals button on My Profile afterwards (from another page: to your account button, which leads there), so you see where to find it ---- */
+   A border notice flies to the Medals button on My Profile afterwards (from another page: to your account button, whose menu has Medals), so you see where to find it ---- */
 function medalFly(d, done){
   const box = e => e.getBoundingClientRect(), m = document.querySelector("#pageChar.on #profMedals .mall") || document.querySelector(".dcwrap .dcbtn"), b = m ? box(m) : {}, a = box(d), t = getComputedStyle(d).transform;
   if (!b.height || document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return done();
@@ -282,13 +282,14 @@ function medalPop(){
   const L = won ? ["b-" + won] : pick ? ["pick"] : medalQ.length > 2 ? medalQ.splice(0) : [medalQ.shift()], k = L[L.length - 1], r = medalRank(k), m = medalOf(k), many = L.length > 1;
   if (won){ medalNew.add(k); medalAdd("told", won); }
   const d = medalUp = document.createElement("button"); d.type = "button"; d.className = "medpop" + (won || pick ? " gift" : ""); d.setAttribute("role", "status");
-  d.innerHTML = won ? `${frameOf(won).img ? `<img src="borders/${won}-top.webp" alt="">` : ""}<span><b>${won === "xmas" ? "A heartfelt Merry Christmas from Damagecheck.IT" : "New border!"}</b><small>${won === "xmas" ? "Our gift: the" : "You unlocked the"} ${frameOf(won).n} border. Click to see it.</small></span>` : pick ? `${medalSvg(2, FRAME_NEXT, 1)}<span><b>New border!</b><small>You can choose ${pick > 1 ? pick + " borders" : "a border"} for your character. Click to choose.</small></span>` : `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}</small>`}</span>`;
+  d.innerHTML = won ? `${frameOf(won).img ? `<img src="borders/${won}-top.webp" alt="">` : ""}<span><b>${won === "xmas" ? "A heartfelt Merry Christmas from Damagecheck.IT" : "New border!"}</b><small>${won === "xmas" ? "Our gift: the" : "You unlocked the"} ${frameOf(won).n} border. Click to see it.</small></span>` : pick ? `${medalSvg(2, FRAME_NEXT, 1)}<span><b>New border!</b><small>You can choose ${pick > 1 ? pick + " borders" : "a border"} for your character. Click to choose.</small></span>` : `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}. Click to see ${many ? "them" : "it"}.</small>`}</span>`;
   const hd = document.querySelector("body > header"); d.style.top = Math.max(0, hd ? hd.getBoundingClientRect().bottom : 0) + (phone ? 6 : 14) + "px";
   document.body.appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
   const off = () => { d.classList.remove("on"); setTimeout(() => { d.remove(); medalUp = null; }, 350); },
     land = () => { if (d.isConnected && d.classList.contains("on")){ d.remove(); medalUp = null; MED.call = k; if (pick) MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); } },
     t = setTimeout(won || pick ? () => medalFly(d, land) : off, phone && !won && !pick ? 3500 : 7000);
-  d.onclick = () => { clearTimeout(t); off(); medalOpen(null, k); };
+  d.onclick = () => { clearTimeout(t); off();   // to the medals on My Profile, with the window open on what you got (Niels, 26 Dec)
+    location.hash = "#profile"; setTimeout(() => { const s = $("profMedals"); if (s) s.scrollIntoView({block:"center"}); medalOpen(null, k); }, 60); };
 }
 // after auth.js has started (it comes last in the build)
 setTimeout(() => { medalAdd("day"); medalCheck(); medalDraw(); medalSync(); setInterval(() => { medalPop(); frameDraw(); }, 1000); }, 0);

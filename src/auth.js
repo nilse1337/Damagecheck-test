@@ -266,7 +266,7 @@ body > header > .dcwrap{margin-left:8px}
 .dcmenu .dchead img{width:44px;height:44px;border-radius:50%}
 .dcmenu .dchead b{display:block;font-size:15px}.dcmenu .dchead small{color:var(--muted,#999)}
 .dcmenu .dcst{font-size:13px;margin:0 0 10px}.dcmenu .dcst.err{color:#ef4444}
-.dcmenu .dcrow{display:flex;gap:8px;flex-wrap:wrap}.dcmenu [data-dc="profile"]{position:relative}
+.dcmenu .dcrow{display:flex;gap:8px;flex-wrap:wrap}.dcmenu [data-dc="profile"],.dcmenu [data-dc="medals"]{position:relative}
 .dcmenu .note{font-size:12px;color:var(--muted,#999);margin:10px 0 0;line-height:1.4}
 .dcmenu .dcdel{background:none;border:0;padding:0;margin-top:8px;color:var(--muted,#999);font-size:12px;text-decoration:underline;cursor:pointer}
 .dcmenu .dcdel.sure{color:#ef4444;font-weight:700}
@@ -298,7 +298,7 @@ body > header > .dcwrap{margin-left:8px}
     menu.innerHTML = `
         <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span><button type="button" class="dcbtn dcinb" data-dc="inbox" title="Inbox" aria-label="Inbox${unread ? `, ${unread} new` : ""}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>${unread ? `<i class="dcnum">${unread}</i>` : ""}</button></div>
         <p class="dcst${state === "err" ? " err" : ""}">${st}</p>
-        <div class="dcrow"><button type="button" class="btn primary" data-dc="profile">My Profile${called ? '<i class="dcnum">1</i>' : ""}</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites</button><button type="button" class="btn" data-dc="out">Log out</button></div>
+        <div class="dcrow"><button type="button" class="btn primary" data-dc="profile">My Profile</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites${called ? '<i class="dcnum">1</i>' : ""}</button><button type="button" class="btn" data-dc="out">Log out</button></div>
         <p class="note">Your character and character history are saved to your account and loaded on every device you log in on. Your characters have a public page: choose what others see on My Profile.</p>
         <button type="button" class="dcdel${delSure ? " sure" : ""}" data-dc="del">${delSure ? "Sure? Click again to delete everything saved online" : "Delete my saved data"}</button>`;
     show();
