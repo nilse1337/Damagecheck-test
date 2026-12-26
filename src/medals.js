@@ -223,7 +223,7 @@ function medalOpen(at, k){
   if (k === "pick"){ $("frameTitle").scrollIntoView({block:"start"}); return; }
   const g = medalAt === null && $("medalBody").querySelector(k ? `[data-glow="${k}"]` : "[data-glow]"); if (g) g.scrollIntoView({block:"center"});
 }
-const medalLink = () => MED.code ? location.origin + location.pathname + "?invite=" + MED.code : "";   // your own; the Worker makes the code
+const medalLink = () => MED.code || !(window.__dcIn && __dcIn()) ? location.origin + location.pathname + (MED.code ? "?invite=" + MED.code : "") : "";   // your own; the Worker makes the code. Never logged in: the plain address, which counts for nobody (Niels, 26 Dec: always show a link)
 async function medalShare(box, share){
   const url = medalLink();
   try { if (share) await navigator.share({title:"MS Classic Damage Check", url}); else { await navigator.clipboard.writeText(url); toast("✓ Link copied. Thanks for sharing!"); } medalAdd("share"); }
@@ -231,16 +231,15 @@ async function medalShare(box, share){
 }
 function medalWindow(){
   const row = medalRow(), inn = window.__dcIn && __dcIn();
-  $("medalInv").innerHTML = inn ? `<b>Invite link</b><input readonly value="${esc(medalLink())}" placeholder="Getting your link…" aria-label="Your invite link"><button type="button" class="btn small primary" data-mshare ${MED.code ? "" : "disabled"}>${navigator.share && matchMedia("(hover:none)").matches ? "Share" : "Copy"}</button>`
-    : `<button type="button" class="btn small primary" data-dcgo>Log in with Discord for your invite link</button>`;
+  $("medalInv").innerHTML = `<b>Invite link</b><input readonly value="${esc(medalLink())}" placeholder="Getting your link…" aria-label="Your invite link"><button type="button" class="btn small primary" data-mshare ${medalLink() ? "" : "disabled"}>${navigator.share && matchMedia("(hover:none)").matches ? "Share" : "Copy"}</button>`;
   $("medalBody").innerHTML = `
     ${medalAt !== null ? `<p class="note mpick">Pick the medal for place ${medalAt + 1} next to your character.</p>` : ""}
     ${[0, 1].map(x => `${x ? `${frameCards()}<h4 class="mext">Other tools</h4>` : ""}<div class="mgrid">${x ? "" : frameNext()}${MEDALS.filter(m => !m.ext === !x).map(m => { const r = medalRank(m.k), v = medalVal(m), next = m.at[r], on = row.includes(m.k);
       return `<div class="mcard${r ? "" : " no"}"${glow(m.k)}>${medalPic(m.k)}<div><b>${m.n}</b>${r ? `<span class="mrk r${medalTier(m, r)}">${medalName(m, r)}</span>` : ""}<small>${next ? m.d(next) + (m.at.length > 1 ? ` for ${MEDAL_RANKS[r]}` : "") : m.at.length > 1 ? "Highest rank reached" : m.d(m.at[0])}</small>${m.x ? `<small>${m.x}</small>` : ""}
         ${next > 1 && !m.steps ? `<div class="mbar" role="progressbar" aria-valuenow="${Math.min(v, next)}" aria-valuemax="${next}" aria-label="${m.n}"><i style="transform:scaleX(${Math.min(1, v / next)})"></i></div><small class="mnum">${Math.min(v, next)} / ${next}</small>` : ""}
-        </div>${r ? `<button type="button" class="btn small mput${on ? " on" : ""}" data-mput="${m.k}" title="${on ? "Next to your character. Click to take it off" : "Show next to your character"}" aria-label="${m.n}: ${on ? "selected, take off" : "show next to your character"}">${on ? "Selected" : "+"}</button>` : ""}</div>`; }).join("")}</div>`).join("")}
+        </div>${r ? `<button type="button" class="btn small mput${on ? " on" : ""}" data-mput="${m.k}" title="${on ? "Next to your character. Click to take it off" : "Show next to your character"}" aria-label="${m.n}: ${on ? "selected, take off" : "show next to your character"}">${on ? "Selected" : "+"}</button>` : ""}</div>`; }).join("")}</div>${x || inn ? "" : `<p class="mlog"><button type="button" class="btn small primary" data-dcgo>Log in with Discord to save your progress</button></p>`}`).join("")}
     ${MED.row ? `<button type="button" class="btn small mauto" data-mauto>Show my newest five again</button>` : ""}
-    <p class="note">${inn ? "Your medals are saved with your account." : "Your medals are kept in this browser. Log in with Discord to keep them on every device."}</p>`;
+    ${inn ? `<p class="note">Your medals are saved with your account.</p>` : ""}`;
 }
 $("medalModal").addEventListener("click", async ev => {
   const p = ev.target.closest("[data-mput]");
