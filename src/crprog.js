@@ -99,7 +99,7 @@ function crRefresh(d){   // true = something changed
   if (old.lv === now.lv && old.job === job && old.fame === fame && old.pic === pic) return false;
   if (d.pic) HIST.pics[pic] = d.pic;
   if (cur){
-    if (job !== S.char.job){ setJob(job); if (S.statWin) Object.assign(S.statWin, {job, cls:S.char.cls}); }
+    mctAgain(); if (job !== S.char.job){ setJob(job); if (S.statWin) Object.assign(S.statWin, {job, cls:S.char.cls}); }
     applyCinfo({pic:d.pic, level:now.lv, fame});
     if (old.lv !== now.lv || old.job !== job) toast(`🔄 ${esc(d.name)} is now Lv ${now.lv}${old.job !== job ? ` · ${esc(JOBS[job].label)}` : ""} (from ClassicRank)`);
   }
@@ -114,22 +114,51 @@ setTimeout(crDaily, 8e3); setInterval(crDaily, 60e3);
 /* While you track on Maple Classic Tracker with the same Discord login, your level and EXP here follow along (Niels, 26 Dec). Asked through our own Worker
    (/tracker), only for the character you have open here. Only what you see yourself: S.statWin.scan stays, so pages, rankings and partners keep the scanned level */
 const MCT_ON = 60e3, MCT_OFF = 180e3;   // how often while you track, and while you don't
-let mctNext = 0, mctBusy = false, mctUp = 0, mctDirty = false;
+var mctNext = 0, mctBusy = false, mctUp = 0, mctDirty = false;
 const mctFree = () => !(window.__siteOff || []).includes("mctexp") && !document.hidden && !window.__newUser && !!S.charImported && !!window.__dcIn && window.__dcIn() && window.__dcSync.settled() && !document.querySelector(".modal.open, .gcam");
 async function mctTick(){
+  if (mctMem && Date.now() - mctMem.t > 20 * 3600e3){ mctDrop(); mctAsked = ""; renderAll(); }
   if (mctBusy || Date.now() < mctNext || !mctFree()) return;
-  mctBusy = true; let wait = MCT_OFF;
-  try { const d = await window.__dcGet("/tracker"); if (d.ok && d.playing) wait = MCT_ON; if (d.ok) mapNow(d.playing && charKey(d.name) === charKey(S.charName) && Date.now() - d.at < 10 * 60e3 ? d.map : null); if (d.ok && d.playing && mctFree()) mctApply(d); } catch(e){}
+  mctBusy = true; let wait = MCT_OFF; const name = charKey(S.charName), ask = name !== mctAsked || Date.now() - mctAskT > MCT_NAME;
+  try { const d = await window.__dcGet("/tracker" + (ask ? "?name=" + encodeURIComponent(name) : "")); if (d.last !== undefined && name === charKey(S.charName) && mctFree()){ mctAsked = name; mctAskT = Date.now(); mctLast(d.last); }
+    if (d.ok && d.playing) wait = MCT_ON; if (d.ok) mapNow(d.playing && charKey(d.name) === charKey(S.charName) && Date.now() - d.at < 10 * 60e3 ? d.map : null); if (d.ok && d.playing && mctFree()) mctApply(d); } catch(e){}
   mctNext = Date.now() + wait; mctBusy = false;
 }
 function mctApply(d){
-  const lv = d.level, tries = S.statWin && S.level !== S.statWin.level;   // tries = you are trying out another level
-  if (charKey(d.name) !== charKey(S.charName) || !(d.at > S.charImported) || tries || !(lv >= S.level && lv <= 200)) return;
+  const lv = d.level;
+  if (charKey(d.name) !== charKey(S.charName) || !(d.at > S.charImported) || mctTries() || !(lv >= S.level && lv <= 200)) return;
   if (lv > S.level + 1 && mctUp !== lv){ mctUp = lv; return; }   // several levels at once: only when the next answer says the same, one could be misread
+  mctDrop();
   const up = lv > S.level, e = Number.isFinite(d.pct) && d.pct >= 0 && d.pct < 100 ? {lv, pct:d.pct, n:d.exp === null ? undefined : d.exp} : null;
   if (up){ expSet(null); applyCinfo({level:lv}); }
   if (e && (e.pct !== S.expPct || e.n !== S.exp)){ expSet(e); mctDirty = true; }
   if (up){ mctSave(); renderAll(); toast(`🔄 ${esc(S.charName)} is now Lv ${lv} (from Maple Classic Tracker)`); } else renderCharHead();
+}
+/* Not tracking: how far this character was when the tracker last read it, asked by its name when you open the page and every half hour. Its maker allows keeping
+   that for a day at most, so it is only shown: the page never saves it. mctMem = what it is laid over; saves and snapshots (mctReal) get the values under it */
+const MCT_NAME = 30 * 60e3, mctTries = () => !!S.statWin && S.level !== S.statWin.level;   // you are trying out another level
+var mctMem = null, mctAsked = "", mctAskT = 0;   // var: a snapshot can be made before this line has run
+function mctReal(){   // a value you changed since then is your own
+  const m = mctMem, sw = S.statWin, now = {level:S.level, exp:S.exp, expPct:S.expPct, expOf:S.expOf}; if (!m || m.s !== S) return {...now, statWin:sw};
+  return {...(S.exp === m.exp && S.expPct === m.expPct && S.expOf === m.expOf ? m.old : now), level:S.level === m.level ? m.old.level : S.level, statWin:sw && sw.level === m.level ? {...sw, level:m.old.swLevel} : sw};
+}
+function mctDrop(){
+  const m = mctMem; if (!m || m.s !== S) return;
+  const {level, exp, expPct, expOf, statWin} = mctReal(); mctMem = null; delete S.toJSON;
+  S.level = level; if (statWin) S.statWin.level = statWin.level; for (const [k, v] of Object.entries({exp, expPct, expOf})) if (v === undefined) delete S[k]; else S[k] = v;
+}
+function mctAgain(){ mctDrop(); mctAsked = ""; mctNext = 0; }   // a scan or another character: ask anew
+function mctLast(c){
+  const had = mctMem; mctDrop(); const pct = c && Number.isFinite(c.pct) && c.pct >= 0 && c.pct < 100 ? c.pct : null, sn = HIST.snaps.find(x => x.id === S.curSnap), since = Math.min(S.charImported, sn ? sn.t : Infinity);
+  // it doesn't say when it was read, so only what is further than you are here; and not further than anyone can get in that time, then it is someone else
+  const up = c && c.level > S.level && c.level <= Math.min(200, maxLevelAfter(S.level, Date.now() - since)), on = c && c.level === S.level && pct !== null && !(expFits() && S.expPct >= pct);
+  if ((up || on) && !mctTries()){
+    const old = {level:S.level, exp:S.exp, expPct:S.expPct, expOf:S.expOf, swLevel:S.statWin && S.statWin.level};
+    S.level = c.level; if (S.statWin) S.statWin.level = c.level; expSet(pct === null ? null : {lv:c.level, pct, n:c.exp === null ? undefined : c.exp});
+    mctMem = {s:S, t:Date.now(), old, level:S.level, exp:S.exp, expPct:S.expPct, expOf:S.expOf};
+    Object.defineProperty(S, "toJSON", {configurable:true, value(){ const {swLevel, ...r} = mctReal(); return {...S, ...r}; }});   // every save goes through JSON
+  }
+  if (had || mctMem) renderAll();
 }
 /* EXP alone is saved when you leave the page: every save goes to your account, and your other open devices load it again */
 function mctSave(){ if (mctDirty){ mctDirty = false; save(); } }
