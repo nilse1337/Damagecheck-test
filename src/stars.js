@@ -31,7 +31,7 @@ function openStarPop(cell){
   const r = cell.getBoundingClientRect(), cur = curStar();
   const pop = document.createElement("div"); pop.id = "starPop"; pop.className = "starpop2";
   pop.innerHTML = `<div class="starhint">Which ${ammoKind() === "stars" ? "throwing stars" : "arrows"} do you use?</div>` + AMMO().map(x => `<button data-star="${esc(x[0])}" class="${x[0] === cur[0] && S[ammoKey()] ? 'on' : ''}"><img src="icons/${x[2]}.png" referrerpolicy="no-referrer" alt=""><span>${esc(x[0].replace(" Throwing Stars","").replace(/ for (Cross)?[Bb]ows/,"").trim() || x[0].replace(" Throwing Knives"," Knives"))}</span><b>+${x[1]}</b></button>`).join("")
-    + `<div class="starhint" style="margin-top:4px">or paste a screenshot of their tooltip (Ctrl+V)<button type="button" class="shotq" data-shot="gear" title="How to take a screenshot" aria-label="How to take a screenshot">?</button></div>`;
+    + `<div class="starhint" style="margin-top:4px">or paste a screenshot of their tooltip (Ctrl+V)${shotBtn("gear")}</div>`;
   document.body.appendChild(pop);
   const w = pop.offsetWidth, h = pop.offsetHeight;
   let left = Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w)), top = r.bottom + 6;
