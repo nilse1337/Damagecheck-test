@@ -3655,9 +3655,9 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
 /*__GEAR__*/
 
 const TIP_EXPH = `<b>EXP / Mob — how it's ranked</b><ul><li>Only the monster's <b>EXP per kill</b> counts: the most EXP first.</li><li>Ties: the one you kill in fewer hits wins.</li><li>Pick <b>EXP / Hit</b> to also weigh how fast you kill it.</li></ul>`;
-const TIP_XPHR = `<b>EXP / Hr — how it's ranked</b><ul><li>The <b>EXP per hour players really get</b> on the monster's best map, the most first.</li><li>Your own class when enough of them trained there, else the average of all classes.</li><li>Maps with data around your level come first, then maps only tracked at other levels. Monsters you need more than 10 hits for come last.</li><li>Each map is listed once, with the monster there that gives you the most EXP / hit.</li></ul>`;
+const TIP_XPHR = `<b>EXP / Hr — how it's ranked</b><ul><li>The <b>EXP per hour players really get</b> on the monster's best map, the most first.</li><li>Your own class when enough of them trained there, else the average of all classes.</li><li>Maps with data around your level come first, then maps only tracked at other levels. Monsters you need more than 10 hits for come last.</li><li>A map's number only counts for the monsters that bring in much of it. Any other monster gets our own estimate (<b>~</b>) and ranks below the tracked ones.</li><li>Each map is listed once, with the monster there that gives you the most EXP / hour.</li></ul>`;
 const TIP_EXP = `<b>EXP — how it's ranked</b><ul><li><b>EXP / hit</b> = the monster's EXP ÷ the hits you need to kill it (using the damage range you picked: lowest, average or highest hit).</li><li>Hits to kill include your skill, the monster's defense (M.DEF / P.DEF), element and level difference.</li><li><b>EXP</b> is the base EXP per kill from MeowDB — no party bonus, EXP coupons or events.</li><li><b>Without potions</b> (unless you switched some on under Settings → Potions): attack/magic potions would lower your hits to kill and raise EXP / hit.</li></ul>`;
-const TIP_MESOS = `<b>Mesos — how it's estimated</b><ul><li><b>Mesos / kill</b> = average of the min–max drop players reported on MeowDB × the drop chance. A <b>~</b> means no reports yet: estimated at ≈ 2.15 × the monster's level.</li><li><b>Mesos / hr</b> = what players really pick up on that map: your class, else the average. Maps tracked around your level rank first, each map once; monsters you need more than 10 hits for come last.</li><li>No data for a map (shown with <b>~</b>): estimated as mesos per kill × kills per hour. Kills per hour: your hits to kill × ≈0.8 s per attack (0.9 s for spells) + 1 s to move and loot, more for mobbing skills, capped by how fast your share of the map respawns (party size, ≈7 s respawn × map rate).</li><li>The estimate is a rough guide: no meso-up, no Pickpocket and <b>no potion use</b> (no attack potions unless you turned them on under Settings → Potions, and no time or mesos spent on HP/MP potions).</li></ul>`;
+const TIP_MESOS = `<b>Mesos — how it's estimated</b><ul><li><b>Mesos / kill</b> = average of the min–max drop players reported on MeowDB × the drop chance. A <b>~</b> means no reports yet: estimated at ≈ 2.15 × the monster's level.</li><li><b>Mesos / hr</b> = what players really pick up on that map: your class, else the average. Maps tracked around your level rank first, each map once; monsters you need more than 10 hits for come last.</li><li>A map's number only counts for the monsters that bring in much of it. Any other monster gets our own estimate (<b>~</b>) and ranks below the tracked ones.</li><li>The estimate (<b>~</b>) is mesos per kill × kills per hour. Kills per hour: your hits to kill × ≈0.8 s per attack (0.9 s for spells) + 1 s to move and loot, more for mobbing skills, capped by how fast your share of the map respawns (party size, ≈7 s respawn × map rate).</li><li>The estimate is a rough guide: no meso-up, no Pickpocket and <b>no potion use</b> (no attack potions unless you turned them on under Settings → Potions, and no time or mesos spent on HP/MP potions).</li></ul>`;
 const EXCLUDES = [["boss","👑 Bosses", e => e.isBoss],["undead","💀 Undead", e => e.isUndead],["pq","🎯 PQ / Job Test", e => e.isPQ],["fly","🪽 Flying", e => e.isFly],
   ["fh","🌲 Forgotten Hollow", e => e.region === "Forgotten Hollow"],["fw","🔥 Weak to fire", e => e.fire === 1],["iw","❄ Weak to ice", e => e.ice === 1],["hw","✨ Weak to holy", e => e.el && e.el.holy === 1],
   ["fs","🔥 Resists fire", e => e.fire === -1],["is","❄ Resists ice", e => e.ice === -1],["miss","❌ Can't hit 100%", e => e.raw < 1],["hit","✅ Can hit 100%", e => e.raw >= 1],["hidden","✕ Hidden by you", e => (S.blacklist || []).includes(e.id)]];
@@ -4398,10 +4398,10 @@ function renderSummary(){
   const xrOf = new Map(), xrKey = e => { if (!xrOf.has(e)){ const x = mapExpRate(mobMap(e)); xrOf.set(e, x ? [x.near ? 2 : 1, x.exp] : [0, 0]); } return xrOf.get(e); };
   const mrOf = new Map(), mrKey = e => { if (!mrOf.has(e)){ const x = mapMesoRate(mobMap(e)); mrOf.set(e, x ? [x.near ? 2 : 1, x.mesos] : [0, 0]); } return mrOf.get(e); };   // mesos / hr: the same order
   const byMr = (a, b) => mrKey(b)[0] - mrKey(a)[0] || mrKey(b)[1] - mrKey(a)[1];
-  const oneMap = (L, key = xrKey) => { const seen = new Set(); return L.filter(e => { const m = mobMap(e), k = m && key(e)[0] ? m.map + "~" + m.street : null; if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; }); };   // the rate belongs to the map: list each map once, with the monster that gives you the most EXP / hit
+  const oneMap = (L, key = xrKey) => { const seen = new Set(); return L.filter(e => { const m = mobMap(e), k = m && key(e)[0] ? m.map + "~" + m.street : null; if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; }); };   // the rate belongs to the map: list each map once, with the monster that comes first here
   const slow = (a, b, ko) => (ko(a) > 10) - (ko(b) > 10), ko1 = e => e._ko, ko2 = e => wInfo.get(e).ko;   // a map's rate says little when you need more than 10 hits per kill there: those come last
   const byXr = (a, b) => xrKey(b)[0] - xrKey(a)[0] || xrKey(b)[1] - xrKey(a)[1];
-  if (tg === "exphr") pool.sort((a,b) => slow(a, b, ko1) || byXr(a, b) || (b.exp / b._ko) - (a.exp / a._ko) || a._ko - b._ko);
+  if (tg === "exphr") pool.sort((a,b) => slow(a, b, ko1) || byXr(a, b) || b._eph - a._eph || a._ko - b._ko);
   else if (tg === "mesos") pool.sort((a,b) => slow(a, b, ko1) || byMr(a, b) || b._mph - a._mph || a._ko - b._ko);
   else if (tg === "exp") pool.sort((a,b) => b.exp - a.exp || a._ko - b._ko);   // just the most EXP per kill
   else pool.sort((a,b) => (b.exp / b._ko) - (a.exp / a._ko) || a._ko - b._ko || b.exp - a.exp);
@@ -4414,13 +4414,13 @@ function renderSummary(){
   const kofW = e => koN(e, wkm, wcr);
   const wInfo = new Map();
   let weakSorted = weakPool.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name)) && Number.isFinite(kofW(e))).filter(e => {
-    const ko = kofW(e), mz = mobMesos(e), pl = trainPlan(e); wInfo.set(e, {ko, mz, mph: mz.avg * killsPerHour(e, ko, pl)});
+    const ko = kofW(e), mz = mobMesos(e), pl = trainPlan(e); wInfo.set(e, {ko, mz, mph: mz.avg * killsPerHour(e, ko, pl), eph: e.exp * killsPerHour(e, ko, pl)});
     if (!whk) return true; const ki = wkm === "low" ? koInfo(e, wcr) : null, lo = ki && ki.two ? ki.lowN : ko;
     return whk >= 3 ? ko >= 3 : (lo === whk || ko === whk); });
   { const W = e => wInfo.get(e);
     if (wtg === "mesos") weakSorted.sort((a,b) => slow(a, b, ko2) || byMr(a, b) || W(b).mph - W(a).mph || W(a).ko - W(b).ko);
     else if (wtg === "exp") weakSorted.sort((a,b) => b.exp - a.exp || W(a).ko - W(b).ko);
-    else if (wtg === "exphr") weakSorted.sort((a,b) => slow(a, b, ko2) || byXr(a, b) || (b.exp / W(b).ko) - (a.exp / W(a).ko) || W(a).ko - W(b).ko);
+    else if (wtg === "exphr") weakSorted.sort((a,b) => slow(a, b, ko2) || byXr(a, b) || W(b).eph - W(a).eph || W(a).ko - W(b).ko);
     else if (wtg === "exph") weakSorted.sort((a,b) => (b.exp / W(b).ko) - (a.exp / W(a).ko) || W(a).ko - W(b).ko);
     const seen = new Set(); weakSorted = weakSorted.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; }); }
   if (wtg === "exphr") weakSorted = oneMap(weakSorted); else if (wtg === "mesos") weakSorted = oneMap(weakSorted, mrKey);
@@ -4429,10 +4429,10 @@ function renderSummary(){
   const xRank = t => { const g = t.g || "exph", hk = t.hk || 0, md = t.ko || "low", weak = t.k === "weak", tc = weak ? wOpts(t.cr) : opts(t.cr, t.el);
     const kf = e => koN(e, md, tc);
     const I = new Map(), W = e => I.get(e), ko = e => I.get(e).ko, src = weak ? weakPool.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name))) : all.filter(e => okMob(e) && elOk(e, tc) && e.level <= S.level + 15);
-    let L = src.filter(e => Number.isFinite(kf(e))).filter(e => { const n = kf(e), mz = mobMesos(e); I.set(e, {ko:n, mz, mph:mz.avg * killsPerHour(e, n, trainPlan(e))});
+    let L = src.filter(e => Number.isFinite(kf(e))).filter(e => { const n = kf(e), mz = mobMesos(e); I.set(e, {ko:n, mz, mph:mz.avg * killsPerHour(e, n, trainPlan(e)), eph:e.exp * killsPerHour(e, n, trainPlan(e))});
       if (!hk) return true; const ki = md === "low" ? koInfo(e, tc) : null, lo = ki && ki.two ? ki.lowN : n; return hk >= 3 ? n >= 3 : (lo === hk || n === hk); });
     const perHit = (a, b) => b.exp / ko(b) - a.exp / ko(a) || ko(a) - ko(b);
-    L.sort(g === "level" ? (a, b) => b.level - a.level : g === "mesos" ? (a, b) => slow(a, b, ko) || byMr(a, b) || W(b).mph - W(a).mph || ko(a) - ko(b) : g === "exp" ? (a, b) => b.exp - a.exp || ko(a) - ko(b) : g === "exphr" ? (a, b) => slow(a, b, ko) || byXr(a, b) || perHit(a, b) : perHit);
+    L.sort(g === "level" ? (a, b) => b.level - a.level : g === "mesos" ? (a, b) => slow(a, b, ko) || byMr(a, b) || W(b).mph - W(a).mph || ko(a) - ko(b) : g === "exp" ? (a, b) => b.exp - a.exp || ko(a) - ko(b) : g === "exphr" ? (a, b) => slow(a, b, ko) || byXr(a, b) || W(b).eph - W(a).eph || ko(a) - ko(b) : perHit);
     const seen = new Set(); L = L.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; });
     if (g === "exphr") L = oneMap(L); else if (g === "mesos") L = oneMap(L, mrKey);
     return {L, W}; };
@@ -4459,12 +4459,12 @@ function renderSummary(){
   const cvRow = (l, v, tip, c = "mn") => `<span class="cvr ${c}"${tip ? ` title="${esc(tip)}"` : ""}><small>${l}</small><b${c === "mn" ? ` class="dval" style="--n:${String(v).length}"` : ""}>${v}</b></span>`;
   const tileLv = m => { const W = monsterWeak(m); return `<span class="cvf">` + cvRow("Lv", `${m.isUndead ? '<span class="cvwk" style="--ec:#a78bfa" title="Undead: Heal damages it">undead</span>' : ""}<span>${m.level}</span>`, "", "lv")
     + cvRow("Weak to", W.length ? W.map(([k]) => `<span class="cvwk" style="--ec:${WKC[k]}" title="Takes extra damage from ${k}">${k}</span>`).join("") : '<i class="cvno">nothing</i>', "", "wk") + "</span>"; };
+  const estHr = v => "~" + fmt(Math.round(v / 100) * 100);   // our own estimate, when no tracked map stands for the monster
   // the one number a training tile is about
   const tileRate = (m, ko, g) => { const x = (v, l, f) => cvRow(l, v, f);
     if (g === "exph") return x(fmt(Math.round(m.exp / ko)), "EXP / hit"); if (g === "exp") return x(fmt(m.exp), "EXP / kill");
-    const mp = mobMap(m), xr = g === "mesos" ? mapMesoRate(mp) : mapExpRate(mp);
-    if (g === "exphr") return xr ? x(fmt(xr.exp), "EXP / hr", rateFrom(xr)) : "";
-    return xr ? x(fmt(xr.mesos), "mesos / hr", rateFrom(xr)) : x("~" + fmt(Math.round(mobMesos(m).avg * killsPerHour(m, Number.isFinite(ko) ? ko : 99, trainPlan(m)) / 100) * 100), "mesos / hr", "estimate"); };
+    const mp = mobMap(m), ms = g === "mesos", xr = ms ? mapMesoRate(mp) : mapExpRate(mp), u = ms ? "mesos / hr" : "EXP / hr";
+    return xr ? x(fmt(ms ? xr.mesos : xr.exp), u, rateFrom(xr)) : x(estHr((ms ? mobMesos(m).avg : m.exp) * killsPerHour(m, Number.isFinite(ko) ? ko : 99, trainPlan(m))), u, "estimate"); };
   const tileExp = m => Number.isFinite(m.dmg.ko) ? tileRate(m, koInfo(m).n, "exph") : tileRate(m, 1, "exp");
   // the element of the monster on the tile (what it resists): colours the tile. No element: silver, so red always means fire
   const TILE_EL = {fire:"#ef3b3b", ice:"#38bdf8", lightning:"#e0ac0c", holy:"#c9b98a", poison:"#74b01c", none:"#8c9bb8"};
@@ -4624,13 +4624,13 @@ function renderSummary(){
         const mTitle = `<b>Mesos / kill: ${est}${fmt(Math.round(mz.avg))}</b> (${mz.est ? 'no player reports on MeowDB yet: estimated from level' : `MeowDB reports ${mz.min}–${mz.max}`})`;
         const mm = mobMap(e), mr = mapMesoRate(mm);   // tracked mesos per hour on the map, else our own estimate (~)
         const cMph = mr ? `<span class="ttstat ttmph ${mr.own ? 'own' : ''}" data-tip="${esc(mesoRateTip(mm, mr) + '<br>' + mTitle)}"><b>${fmt(mr.mesos)}</b><small><u>mesos / hr</u>${rateFrom(mr)}</small></span>`
-          : `<span class="ttstat ttmph" data-tip="${esc(mTitle + '<br>' + TIP_MESOS)}"><b>~${fmt(Math.round(mph / 100) * 100)}</b><small><u>mesos / hr</u>estimate</small></span>`;
+          : `<span class="ttstat ttmph" data-tip="${esc(mTitle + '<br>' + TIP_MESOS)}"><b>${estHr(mph)}</b><small><u>mesos / hr</u>estimate</small></span>`;
         const cEh = `<span class="ttstat" data-tip="${esc(TIP_EXP)}"><b>${fmt(Math.round(e.exp / e._ko))}</b><small><u>EXP / hit</u></small></span>`;
         const kc = km === 'low' ? koCell(e) : {txt:String(e._ko), tip:''};
         const cKo = `<span class="ttstat ${kc.two ? 'kotwo' : ''}" title="${kc.tip ? kc.tip + ' · ' : ''}low ${koInfo(e, cr).n} · avg ${koN(e, "avg", cr)} · high ${koTop(e, cr)}"><b>${kc.txt}</b><small><u>hits to kill</u></small></span>`;
         const cE = `<span class="ttstat ttmob" data-tip="${esc(TIP_EXP)}"><b>${fmt(e.exp)}</b><small><u>EXP</u></small></span>`;
         const xm = mobMap(e), xr = mapExpRate(xm);   // EXP per hour on the map (your class, else the average)
-        const cXr = xr ? `<span class="ttstat ttxr ${xr.own ? 'own' : ''}" data-tip="${esc(expRateTip(xm, xr))}"><b>${fmt(xr.exp)}</b><small><u>EXP / hr</u>${rateFrom(xr)}</small></span>` : `<span class="ttstat ttxr" data-tip="Nobody tracked enough EXP on this map yet."><b>—</b><small><u>EXP / hr</u></small></span>`;
+        const cXr = xr ? `<span class="ttstat ttxr ${xr.own ? 'own' : ''}" data-tip="${esc(expRateTip(xm, xr))}"><b>${fmt(xr.exp)}</b><small><u>EXP / hr</u>${rateFrom(xr)}</small></span>` : `<span class="ttstat ttxr" data-tip="${esc(TIP_XPHR)}"><b>${estHr(e.exp * killsPerHour(e, e._ko, trainPlan(e)))}</b><small><u>EXP / hr</u>estimate</small></span>`;
         const cell = {exph:cEh, exphr:cXr, exp:cE, mesos:cMph, ko:cKo};
         const four = [...new Set([colSel === "level" ? "ko" : colSel, "ko", "exphr", "mesos", "exph"])].slice(0, 4);   // phones show these four in a strip under the name
         return colKeys().map(k => four.includes(k) ? cell[k].replace('class="ttstat', `class="ttstat m4${k === colSel ? ' mpk' : ''}`) : cell[k]).join(""); })()}
@@ -5000,7 +5000,7 @@ function renderInspector(){
   // maps, best average EXP / hr first. Maps with few of this monster, or tracked only around another level than the best one, come after that (also high to low); without data last
   const maps0 = MOB_MAPS[String(e.id).replace(/^m/, "")] || [], bm = mobMap(e), bmId = bm && bm.best ? mapId(bm) : null, bmN = maps0.length ? maps0[0][1] : 0;
   const maps = maps0.map(([id, n]) => { const nm = MAP_NAMES[id] || [id, ""], m = {map:nm[0], street:nm[1], id}, x = bmId && mapExpRate(m); return {id, n, nm, m, x, avg:x ? (x.all ? x.all[0] : x.exp) : 0}; });
-  { const b = maps.find(q => q.id === bmId); maps.forEach(q => q.g = !b ? 0 : q === b ? 0 : !q.x ? 3 : q.n * 2 >= bmN && q.x.near === b.x.near ? 1 : 2); if (b) maps.sort((a, c) => a.g - c.g || c.avg - a.avg || c.n - a.n); }
+  { const b = maps.find(q => q.id === bmId); maps.forEach(q => q.g = !b ? 0 : q === b ? 0 : !q.x ? 3 : q.n * 2 >= bmN && q.x.near === b.x.near && mobMain(e, q.id, q.n) ? 1 : 2); if (b) maps.sort((a, c) => a.g - c.g || c.avg - a.avg || c.n - a.n); }
   const EL = [["fire","🔥","Fire"],["ice","❄","Ice"],["lightning","⚡","Lightning"],["holy","✨","Holy"],["poison","☠","Poison"]];
   const ev = k => k === "fire" ? e.fire : k === "ice" ? e.ice : (e.el && e.el[k]) || 0;
   const elChips = EL.filter(([k]) => ev(k)).map(([k, ic, nm]) => { const x = ev(k), kind = x === 1 ? "weak" : x === -2 ? "immune" : "resist";
@@ -5024,7 +5024,7 @@ function renderInspector(){
       const chip = (q, i) => { const {id, n, nm, x} = q, best = id === bmId, lv = x && x.far ? ` <small>Lv ${x.lv}</small>` : "";
         return `<a class="imap${best ? " imbest" : ""}${i > 2 ? " imx" : ""}" href="${mapHref(id)}" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.` : ""}${x ? `<br><br>${expRateTip(q.m, x)}` : ""}<br>Click to see the whole map.`)}"><span class="imnm"><i class="impin">${mapMark(id)}</i>${esc(nm[0])}</span><span class="imapn">👾 <b>${n}</b></span>${bmId ? `<span class="imxr">${x ? `<b>${fmt(q.avg)}</b>${best ? `/hr <em>AVG EXP</em>` : " EXP/hr"}${lv}` : "—"}</span>` : ""}</a>`; };
       const more = maps.length - 3, cut = maps.findIndex(q => q.g === 2);
-      return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((q, i) => (i === cut ? `<div class="imsep${i > 2 ? " imx" : ""}">Few spawns, or EXP tracked at another level</div>` : "") + chip(q, i)).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}</div>`; })() : ''}
+      return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((q, i) => (i === cut ? `<div class="imsep${i > 2 ? " imx" : ""}">Few spawns, mostly other monsters, or EXP tracked at another level</div>` : "") + chip(q, i)).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}</div>`; })() : ''}
     ${WIDE.matches ? "" : `<div class="tabs sw ${S.tab==='dmg'?'dmg':''}" title="Switch between accuracy and damage"><button data-tab="acc" class="${S.tab==='acc'?'on':''}">🎯 Accuracy</button><span class="swhint">⇄</span><button data-tab="dmg" class="${S.tab==='dmg'?'on':''}">⚔ Damage</button></div>
     ${S.tab === "dmg" ? dmgTab(e) : accTab(e)}`}
     ${editBox(e)}`;
