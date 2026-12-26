@@ -38,7 +38,7 @@ const MEDALS = [
 const CR_TOP = [10000, 5000, 1000, 100];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
-// call: a border notice flew to the Medals button on My Profile, which glows (and your account button has a 1) until you chose a border ("pick") or saw the one you got (b-<key>) · picked: how many border choices you were told about
+// call: a border notice flew to the All borders button on My Profile, which glows (and your account button has a 1) until you chose a border ("pick") or saw the one you got (b-<key>) · picked: how many border choices you were told about
 // row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code, admin: from the login Worker
 let MED = {ev:{}, got:{}, row:null, rowT:0};
 try { MED = Object.assign(MED, JSON.parse(localStorage.getItem(MEDAL_KEY) || "{}")); } catch(e){}
@@ -118,7 +118,7 @@ function medalSvg(shape, k, rank){
 }
 const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k === k), k, rank);
 
-/* ---- the five places next to the character (computer); the button to the medals window is on My Profile (charpage.js) ---- */
+/* ---- the five places next to the character (computer); the buttons to the medals window are on My Profile (charpage.js) ---- */
 const medalWon = () => MEDALS.filter(m => medalRank(m.k)).map(m => m.k).sort((a, b) => Math.max(...MED.got[b]) - Math.max(...MED.got[a]));
 const medalRow = () => { const L = (MED.row || medalWon()).slice(0, 5).map(k => medalRank(k) ? k : null); while (L.length < 5) L.push(null); return L; };
 // the border around the character block: MED.frame, saved and synced like the row. Every 7 achievements (each rank of each medal is one) you choose
@@ -215,10 +215,10 @@ function medalDraw(){
 
 /* ---- the window: every medal with its rank and the next goal, and the link to invite players ---- */
 let medalAt = null;   // the place you clicked: a medal you pick goes there
-// what's new glows, and the window opens there (k = the one from the notice you clicked)
+// what's new glows, and the window opens there (k = the one from the notice you clicked, "pick" = at the borders, "all" = at the top; a waiting border keeps waiting then)
 function medalOpen(at, k){
   frameAsk = null; medalAt = Number.isInteger(at) ? at : null;
-  if (medalAt === null){ k = k || MED.call; if (k) medalNew.add(k); if (MED.call !== "pick") MED.call = null; MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); }
+  if (medalAt === null && k !== "all"){ k = k || MED.call; if (k) medalNew.add(k); if (MED.call !== "pick") MED.call = null; MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); }
   medalGlow = medalNew; medalNew = new Set(); for (const t in frameAt) delete frameAt[t];
   $("medalModal").classList.add("open"); medalWindow();
   if (k === "pick"){ $("frameTitle").scrollIntoView({block:"start"}); return; }
@@ -263,11 +263,11 @@ $("medalModal").addEventListener("click", async ev => {
   if (ev.target.closest("[data-mauto]")){ medalSetRow(null); return; }
   if (ev.target.closest("[data-mshare]")) medalShare($("medalInv"), navigator.share && matchMedia("(hover:none)").matches);
 });
-document.addEventListener("click", ev => { if (ev.target.closest("[data-medals]")) medalOpen();
+document.addEventListener("click", ev => { const m = ev.target.closest("[data-medals]"); if (m) medalOpen(null, m.dataset.medals === "all" ? "all" : MED.call || "pick");
   const a = ev.target.closest('a[href^="https://86hub.app"],a[href^="https://mapleclassictracker.app"]'); if (a) medalAdd(a.href.includes("86hub") ? "hub" : "mct"); });
 
 /* ---- a new rank or border: a card at the top left under the bar (computer), a small pill (phone). One at a time, never over a window; three or more at once become one.
-   A border notice flies to the Medals button on My Profile afterwards (from another page: to your account button, whose menu has Medals), so you see where to find it ---- */
+   A border notice flies to the All borders button on My Profile afterwards (from another page: to your account button, whose menu has Medals), so you see where to find it ---- */
 function medalFly(d, done){
   const box = e => e.getBoundingClientRect(), m = document.querySelector("#pageChar.on #profMedals .mall") || document.querySelector(".dcwrap .dcbtn"), b = m ? box(m) : {}, a = box(d), t = getComputedStyle(d).transform;
   if (!b.height || document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return done();

@@ -1,4 +1,4 @@
-// The 7th achievement: the notice about a new border flies to the account button, which gets a 1; on My Profile it flies to the Medals button, which glows until you chose a border. A click on the notice of a medal opens the medals window on My Profile. Without a login. Run after a build: node src/test/borderfly_test.js [screenshot folder]
+// The 7th achievement: the notice about a new border flies to the account button, which gets a 1; on My Profile it flies to the All borders button, which glows until you chose a border. A click on the notice of a medal opens the medals window on My Profile. Without a login. Run after a build: node src/test/borderfly_test.js [screenshot folder]
 const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs'),path=require('path');
 const R=path.join(__dirname,'../..'),OUT=process.argv[2],KEY='dc_medals_v1';
 const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'image/webp',png:'image/png',woff2:'font/woff2'};
@@ -22,6 +22,8 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   await p.waitForSelector('.dcwrap > .dcnum'); assert(await one()); assert.equal(await pop.count(),0); if(OUT) await p.screenshot({path:`${OUT}/${name}-2.png`});
   if(away){await p.click('.dcwrap .dcbtn');await p.click('.dcmenu [data-dc=profile]');}
   await p.reload(); await p.waitForSelector('#profMedals .mall.call'); await p.waitForTimeout(3000); assert.equal(await p.locator('.medpop.gift').count(),0,'told once');
+  await p.click('[data-medals=all]'); await p.waitForSelector('#medalModal.open'); await p.waitForTimeout(400); assert(await p.evaluate(()=>document.querySelector('#medalBody .mcard').getBoundingClientRect().top>0&&document.getElementById('frameTitle').getBoundingClientRect().top>innerHeight*.6),'All medals opens at the medals'); if(OUT) await p.screenshot({path:`${OUT}/${name}-0.png`});
+  await p.click('[data-close=medalModal]'); assert(await p.locator('.mall.call').count(),'the border still waits');
   await btn.click(); await p.waitForSelector('#medalModal.open'); await p.waitForTimeout(400); assert(await one(),'stays until you chose');
   const top=await p.evaluate(()=>document.getElementById('frameTitle').getBoundingClientRect().top); assert(top>-5&&top<300,'opens at the borders: '+top); if(OUT) await p.screenshot({path:`${OUT}/${name}-3.png`});
   const f=p.locator('#medalBody [data-frame]').first(),k=await f.getAttribute('data-frame'); await f.click(); await p.locator(`[data-frame="${k}"]`).click();
