@@ -35,7 +35,7 @@ const FRAMES = [
   {k:"horny", n:"Horny Mushroom", img:[300, 104, 10]},
   {k:"rotten", n:"Rotten Mushroom", img:[260, 122, 10]},
   {k:"zombie", n:"Zombie Mushroom", img:[248, 116, 8]},
-  {k:"horntail", n:"Horntail", sky:1, mid:1, hi:16, img:[340, 183, 10, 344, 44, 0]},   // sky = something behind it (page2.html), mid = always in the middle: the heading makes room
+  {k:"horntail", n:"Horntail", mid:1, hi:16, img:[340, 183, 10, 344, 44, 0]},   // mid = always in the middle: the heading makes room
   {k:"pinkbean", n:"Pink Bean", img:[268, 96, 6]},
   /* the towns of Victoria Island (Henesys = garden, above) */
   {k:"lith", n:"Lith Harbor", img:[290, 120, 7]},
@@ -43,7 +43,7 @@ const FRAMES = [
   {k:"perion", n:"Perion", img:[210, 92, 8]},
   {k:"kerning", n:"Kerning City", img:[222, 96, 8]},
   {k:"sleepy", n:"Sleepywood", img:[278, 119, 10]},
-  {k:"sakura", n:"Sakura Castle", sky:1, hi:45, img:[370, 128, 22]},   // hi = how high its upper side is (a fence), when that is not 10
+  {k:"sakura", n:"Sakura Castle", hi:45, img:[370, 128, 22]},   // hi = how high its upper side is (a fence), when that is not 10
   {k:"cherry", n:"Cherry blossom", rail:["shine", {s:"#ec6a9c", S:"#ffc8dc", D:"#b4386c"}], c:{m:"#ec6a9c", p:"#ff9cc0", P:"#ffc6da", Q:"#e05a90", H:"#fff0f6", E:"#c02c68", y:"#ffd23a", w:"#ffe8f0", S:"#f8b8d0", t:"#a8603c", T:"#d8946a", M:"#6e3420"},
     corner:[["t", "12,-3 13,0 4,2 2,4 1,13 -3,12 -3,4 0,-1 4,-3"], ["T", "11,-2 3,-1 -1,4 -1.6,11 -2.4,11 -2,3 1,-1.6 4,-2.4"], ...frPuff(17, -5, .8), ...frPuff(-6, 17, .8), ...frLeaf(8, -5, 7, 30, "pPQH"), ...frLeaf(-5, 9, 7, -120, "pPQH"), ...frBud(11, -6, 3.2, "pPQ"), ...frBud(-6, 11, 3.2, "pPQ"), ...frBlossom(-3.6, -3.6, 9.6, -45)],
     crest:[...frLeaf(39, -11, 7, 60, "pPQH"), ...frLeaf(46, -18, 6, 100, "pPQH"), ...frLeaf(28, -20, 6, 20, "pPQH"), ...frPuff(33, -2, .9), ...frPuff(23, -4, 1.3), ...FR_SOLO(frBlossom(0, -15, 19))]},
