@@ -166,16 +166,16 @@ function gBuildTips(){
 
 /* ---------- the tiles themselves ---------- */
 const gSel = (t, k, lbl, L, cur) => `<label class="gsel"${k === "mx" ? ' title="What you want to spend in total, on items and scrolls together. Only things with a known price count"' : ""}><span>${lbl}</span><select data-gopt="${t.id}:${k}">${L.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
-const G_SC = [[0, "None"], [100, "100%"], [60, "60%"], [10, "10%"]], G_MAX = [[0, "Any"], [100e6, "100m"], [50e6, "50m"], [25e6, "25m"], [10e6, "10m"], [5e6, "5m"], [1e6, "1m"], [3e5, "300k"]];
+const G_SC = [[0, "None"], [100, "100%"], [60, "60%"], [10, "10%"], [CHAOS, "Chaos"]], G_MAX = [[0, "Any"], [100e6, "100m"], [50e6, "50m"], [25e6, "25m"], [10e6, "10m"], [5e6, "5m"], [1e6, "1m"], [3e5, "300k"]];
 const gGrade = t => G_SC.some(x => x[0] === t.sg) ? t.sg : 60, gMax = t => G_MAX.some(x => x[0] === t.mx) ? t.mx : 0;
 const gRow = (l, v, tip, sub) => `<div${tip ? ` title="${esc(tip)}"` : ""}${sub ? ' class="g2"' : ""}><span class="gl">${l}</span><b>${v}</b>${sub || ""}</div>`;
 const gStat = s => esc({"Magic Attack":"M.ATK", Attack:"W.ATK"}[s] || s);
 const gRank = n => `<i class="grk">${n || ""}</i>`, gFresh = (slot, name) => (S.gear[slot] || {}).name === name;
 const gMixRow = (t, x, n, g) => { if (x.why) return `<div class="gmr zero gwhy" data-slot="${x.slot}"><span class="gl" title="${esc(x.name)}">${gRank()}${esc(x.name)}</span><b>${gPc(x.g)}</b><small class="gl">${gRank()}${x.why}</small></div>`;
-  const sc = x.sc ? `${gStat(x.sc)} ${g}%` : "", b = (d, s, a, off) => `<button type="button" data-gstep="${t.id}:${x.slot}:${d}" aria-label="${a}: ${esc(x.name || x.label)}"${off ? " disabled" : ""}>${s}</button>`;
+  const sc = x.sc ? `${gStat(x.sc)} ${gradeLbl(g)}` : "", b = (d, s, a, off) => `<button type="button" data-gstep="${t.id}:${x.slot}:${d}" aria-label="${a}: ${esc(x.name || x.label)}"${off ? " disabled" : ""}>${s}</button>`;
   return `<div data-slot="${x.slot}" class="gmr${x.n > 0 || x.n === 0 && x.name ? "" : " zero"}"><span class="gl" title="${esc(x.name || `Your ${x.label.toLowerCase()}`)}">${gRank(n)}${x.name ? `${x.again ? "Fresh " : ""}${esc(x.name)}` : `${x.label} ${sc}`}</span><span class="gstep gctl">${b(-1, "−", "One less", x.n <= x.lo)}<b>${x.n < 0 ? "✕" : x.hi ? x.n : 1}</b>${b(1, "+", "One more", x.n >= x.hi)}</span><b>${x.g > 0.00005 ? `<i class="up">${gPc(x.g)}</i>` : "—"}</b>
     <small class="gl">${gRank()}${x.n < 0 ? "Not buying it" : x.name ? sc ? `${sc}: +${(x.each * 100).toFixed(1)}% each` : x.label : `+${(x.each * 100).toFixed(1)}% each · ~${fmtMz(Math.round(x.unit))}`}</small><small>${x.cost ? `~${fmtMz(Math.round(x.cost))}` : ""}</small></div>`; };
-const gBit = x => x.sc && x.sc.sc ? `${x.sc.n}× ${esc({"Magic Attack":"M.ATK", Attack:"W.ATK"}[x.sc.sc.stat] || x.sc.sc.stat)} ${x.sc.rate}%` : "";
+const gBit = x => x.sc && x.sc.sc ? `${x.sc.n}× ${esc({"Magic Attack":"M.ATK", Attack:"W.ATK"}[x.sc.sc.stat] || x.sc.sc.stat)} ${scRate(x.sc.sc)}` : "";
 /* how many scrolls, and what every one that works adds (the item itself left out) */
 const gEach = x => { const v = (x.g - (x.raw || 0)) / x.sc.n; return v > 0.00005 ? `+${(v * 100).toFixed(v < 0.001 ? 2 : 1)}%` : ""; };
 const gScr = x => { const b = gBit(x), e = b && gEach(x); return b ? `<small class="gl">${b} scroll${x.sc.n === 1 ? "" : "s"}</small><small>${e ? `${e} each` : ""}</small>` : ""; };
