@@ -27,7 +27,7 @@ const FRAMES = [
   {k:"diamond", n:"Diamond king", img:[230, 81, 12]},
   {k:"garden", n:"Henesys", img:[276, 113, 10]},
   {k:"sea", n:"Aqua Road", img:[234, 82, 8]},
-  {k:"clock", n:"Ludibrium clock", img:[230, 91, 6, 338, 48, -1]},
+  {k:"clock", n:"Ludibrium clock", img:[230, 91, 6]},
   {k:"bat", n:"Balrog", img:[266, 134, 19]},
   /* the Slime and four mushrooms */
   {k:"slime", n:"Slime", img:[256, 98, 10]},
@@ -96,15 +96,16 @@ function framePic(f, part, fx, fy, side){
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges"><g transform="${["translate(0 14)", "matrix(0 1 -1 0 4 0)", "matrix(1 0 0 -1 0 4)", "matrix(0 1 1 0 14 0)"][side]}">${Object.entries(D).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join("")}</g></svg>`; }
   return `<svg class="fr-${part}${fx ? " fx" : ""}${fy ? " fy" : ""}" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" shape-rendering="crispEdges" style="width:calc(${(x1 - x0) / q}*var(--fp));height:calc(${(y1 - y0) / q}*var(--fp));margin:calc(${y0 / q}*var(--fp)) 0 0 calc(${x0 / q}*var(--fp))">${Object.entries(D).map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join("")}</svg>`;
 }
-/* Aqua Road (Niels, 26 Dec): fish that swim through the sea behind the border, very slowly, and let go of a bubble now and then (CSS .cbsea, pictures by scripts/build_skies.py fish).
+/* Aqua Road (Niels, 26 Dec): fish that swim through the sea behind the border, very slowly, and let go of a bubble now and then (CSS .cbsea, pictures by scripts/build_skies.py sea-fish).
+   Ludibrium (Niels, 26 Dec: they may move, 3 at most): a teddy bear and a robot that walk, a plane (clock-toys.webp); their height is from the ground, in px.
    kind (row of sea-fish.webp), seconds to cross, how far it is at the start (0-1), height in %, size, 1 = to the right */
-const FR_FISH = [[0, 255, .3, 30, .6], [1, 225, .57, 58, .55, 1], [3, 345, .36, 22, .7, 1], [4, 210, .13, 60, .7], [2, 322, .14, 36, .55, 1]];
-const frameSea = () => `<span class="cbsea" aria-hidden="true">${FR_FISH.map(([k, t, at, y, z, right]) => `<i${right ? ' class="r"' : ""} style="--k:${k};--t:${t}s;--at:${-t * at}s;--y:${y}%;--z:${z}"><b></b><u></u><u></u></i>`).join("")}</span>`;
+const FR_MOVE = {clock:[[0, 130, .4, 2, .8], [1, 150, .8, 2, .75, 1], [2, 100, .42, 86, .62]], sea:[[0, 255, .3, 30, .6], [1, 225, .57, 58, .55, 1], [3, 345, .36, 22, .7, 1], [4, 210, .13, 60, .7], [2, 322, .14, 36, .55, 1]]};
+const frameMove = k => !FR_MOVE[k] ? "" : `<span class="cbsea ${k}" aria-hidden="true">${FR_MOVE[k].map(([k, t, at, y, z, right]) => `<i${right ? ' class="r"' : ""} style="--k:${k};--t:${t}s;--at:${-t * at}s;--y:${y};--z:${z}"><b></b><u></u><u></u></i>`).join("")}</span>`;
 const FRAME_HTML = {}, frameOf = k => FRAMES.find(f => f.k === k);
 function frameHtml(k){
   const f = frameOf(k); if (!f) return "";
   if (f.img){ const [w, h, up, bw, bh, drop] = f.img, u = x => `calc(${x / 2}*var(--fp))`, pic = (p, w, h, at) => `<img class="fr-${p === "top" ? "crest" : "base"}" src="borders/${k}-${p}.webp" alt="" style="width:${u(w)};height:${u(h)};margin-left:${u(-w / 2)};${at}">`,   // pictures of the game: the sides and corners as one border-image,
       T = pic("top", w, h, `bottom:calc(100% + ${u(up)})`) + (bw ? pic("base", bw, bh, `margin-top:${u(drop)}`) : ""), I = `<i style="border-image-source:url(borders/${k}.webp)"></i>`;   // the things on top and below as others, with their feet behind the ground (front: before it)
-    return `${k === "sea" ? frameSea() : ""}<span class="cbframe" aria-hidden="true">${f.front ? I + T : T + I}</span>`; }
+    return `${frameMove(k)}<span class="cbframe" aria-hidden="true">${f.front ? I + T : T + I}</span>`; }
   return FRAME_HTML[k] = FRAME_HTML[k] || `<span class="cbframe" aria-hidden="true">${frameRail(f)}${framePic(f, "side")}${framePic(f, "side", 1)}${framePic(f, "corner")}${framePic(f, "corner", 1)}${framePic(f, "corner", 0, 1)}${framePic(f, "corner", 1, 1)}${framePic(f, "base")}${framePic(f, "crest")}</span>`;
 }
