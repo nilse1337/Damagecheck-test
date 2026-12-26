@@ -13,6 +13,7 @@
 //   CLASSICRANK_KEY        optional: ClassicRank API key (secret, put here by the "Deploy workers" Action from the repository secret with the same
 //                          name), for the level history on the Your progress tile
 //   HUB86_KEY              optional: 86Hub API key (secret, put here by the same Action from the repository secret with the same name), for the guild tiles
+//   MCT_KEY                optional: Maple Classic Tracker key (secret, put here by the same Action), for the level and EXP while you track there
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
 const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -61,6 +62,7 @@ export default {
         if (!await isAdmin(env, user.id)) return out({ok: false, error: "not allowed"}, 403);
         return await admin(req, url, env, user, out);
       }
+      if (url.pathname === "/tracker" && req.method === "GET") return await tracker(env, user, out);
       if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0, admin: await isAdmin(env, user.id), owner: isOwner(env, user.id)});
       if (url.pathname === "/data" && req.method === "GET"){
         const r = await env.DB.prepare("SELECT data, updated FROM users WHERE id = ?").bind(user.id).first();
@@ -156,6 +158,7 @@ const SWITCHES = [
   {k: "test-statrec", group: "Test site · GitHub Actions", name: "Retrain phone stat model", when: "every 50 debug photos", what: "Trains the phone scanner's stat model on the debug-camera photos; a better model goes on the test site."},
   {k: "workers", group: "Test site · GitHub Actions", name: "Deploy workers", when: "when their code changes", what: "Puts new Cloudflare Worker code live. Code pushed while this is off is not deployed by itself later: switch it on, then run the Action by hand on GitHub."},
   {k: "crdaily", group: "Outside GitHub · both sites", name: "Daily ClassicRank refresh", when: "daily per visitor", what: "Refreshes a visitor's characters from ClassicRank when they open the site."},
+  {k: "mctexp", group: "Outside GitHub · both sites", name: "Level and EXP from Maple Classic Tracker", when: "every minute while a player tracks", what: "Asks Maple Classic Tracker, by Discord id, for the level and EXP of a logged-in visitor who has the site open."},
   {k: "scans", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
   {k: "whatsapp", group: "Outside GitHub · both sites", name: "WhatsApp messages", when: "with every comment", what: "Sends feedback and contact form comments to WhatsApp."},
   ...(HUB_POWER ? [{k: "hubpower", group: "Outside GitHub · both sites", name: "Gear scores to 86Hub", when: "after a scan by a logged-in player", what: "Sends the gear score of a claimed character to 86Hub, and tells players so."}] : []),
@@ -220,6 +223,18 @@ async function levels(origin, url, env, out){
   if (!R.length && !(old && old.id)) R = await crFindRows(env, world, d.name, Math.floor(Date.parse(d.first_seen) / 1000));
   const L = R.map(o => [Date.parse(o.reached_at), +o.level]).filter(x => x[0] > 0 && x[1] >= 1 && x[1] <= 200).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(-220);
   await keepIt(R.length ? R[0].id : null, L); return out({ok: true, levels: L});
+}
+
+/* /tracker (login needed): the character you are tracking right now on Maple Classic Tracker, found by your Discord id. Their call gives the map too and asks
+   not to keep a history of it: it is left out here, and nothing of the answer is stored. Their limit: 300 a minute for everybody together. */
+let mctWait = 0;   // after a 429: no new calls before this time
+async function tracker(env, user, out){
+  if (!env.MCT_KEY) return out({ok: false, error: "not set up"}, 503);
+  if (Date.now() < mctWait || (await offKeys(env)).includes("mctexp")) return out({ok: false, error: "paused"}, 503);
+  const r = await fetch("https://mapleclassictracker.app/api/partner/current-map", {method: "POST", headers: {"X-Partner-Key": env.MCT_KEY, "Content-Type": "application/json", "User-Agent": "damagecheck.it/1.0"}, body: JSON.stringify({discord_id: String(user.id)})});
+  if (r.status === 429) mctWait = Date.now() + (+r.headers.get("Retry-After") || 60) * 1000;
+  if (!r.ok){ console.log("tracker", r.status); return out({ok: false, error: "tracker " + r.status}, 502); }
+  const d = await r.json(); return out(d.playing ? {ok: true, playing: true, name: d.character, level: d.level, exp: d.exp, pct: d.exp_percent, at: Date.parse(d.at)} : {ok: true, playing: false});
 }
 
 const crMark = G => (/\/(\d+)-(\d+)-(\d+)-(\d+)@/.exec(G.emblem) || []).slice(1).map(Number);
