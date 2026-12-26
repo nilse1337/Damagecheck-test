@@ -1,7 +1,7 @@
 // node src/test/droplist_test.js : drops.json turned into items, and which windows fit next to each other
 const fs = require("fs"), assert = require("assert"), rd = f => fs.readFileSync(__dirname + "/../" + f, "utf8"), src = rd("droplist.js"), ms = rd("mapspawns.js");
-const {dropIndex, winFit, dropCat} = new Function(ms.match(/function dropCat[\s\S]*?\n}/)[0] + src.match(/function dropIndex[\s\S]*?\n}/)[0] + src.match(/const WIN_EL = .*/)[0] + src.match(/function winFit[\s\S]*?\n}/)[0] + "; return {dropIndex, winFit, dropCat}")();
-const by = dropIndex({1:[[7, "1302000", "Sword", "E", 3, 1]], 2:[[7, "1302000", "Sword", "E", 9, 0], [8, "4000001", "Shell", "O", 1, 0]]});
+const {dropIndex, winFit, dropCat, dropMerge} = new Function(ms.match(/const mctKey = .*/)[0] + ms.match(/const DROP_SAME = .*\nconst dropRank = .*\nfunction dropMerge[\s\S]*?\n}/)[0] + ms.match(/function dropCat[\s\S]*?\n}/)[0] + src.match(/function dropIndex[\s\S]*?\n}/)[0] + src.match(/const WIN_EL = .*/)[0] + src.match(/function winFit[\s\S]*?\n}/)[0] + "; return {dropIndex, winFit, dropCat, dropMerge}")();
+const by = dropIndex({1:[[7, "1302000", "Sword", "E", 0, 1]], 2:[[7, "1302000", "Sword", "E", 9, 1], [8, "4000001", "Shell", "O", 0, 0]]});
 assert.deepEqual([...by.keys()], [7, 8]); assert.deepEqual(by.get(7).by.map(b => b[0]), ["2", "1"]); assert.equal(by.get(7).cat, 0);
 const W = (...k) => k.map(k => ({k})), fit = (L, w, ph) => winFit(L, w - 32, ph).map(v => v[0]);
 assert.deepEqual(fit(W("mob", "item"), 1905), [0, 1]);
@@ -27,7 +27,11 @@ console.log("ok", real.size);
 { // the last maps: newest first, each once, the fourth pushes the oldest out
   const seen = new Function(src.match(/const mapsSeen = .*/)[0] + "; return mapsSeen")(); let L = []; for (const [id, t] of [["a", 1], ["b", 2], ["a", 3], ["c", 4], ["d", 5]]) L = seen(L, id, t); assert.deepEqual(L, [["d", 5], ["c", 4], ["a", 3]]);
 }
-{ // the kills per drop from Maple Classic Tracker go by item name
-  const {mctIndex, mctKey} = new Function(ms.match(/const mctKey = .*/)[0] + ms.match(/const mctIndex = .*/)[0] + "; return {mctIndex, mctKey}")();
-  assert(mctIndex(JSON.parse(rd("../mctdrops.json")).m)[38][mctKey("White Potion")][1] > 0);
+{ // the drops: Maple Classic Tracker first, MeowDB for what is missing there
+  const meow = {1:[[7, "1302000", "Hunter’s Bow", "E", 9, 0], [8, "4000001", "Shell", "O", 5, 0]], 2:[[9, "4000002", "Fur", "O", 1, 0]], 26:[[8, "4000001", "Shell", "O", 5, 0]]};
+  const m = dropMerge(meow, {1:{"Hunter's Bow":[1, 40], Fur:[1, 0], Coin:[1, 3]}, 2:{Shell:[0, 5], Hat:[1, 7]}, 3:{Shell:[1, 2]}, 27:{Fur:[1, 0]}, 28:{Fur:[1, 6]}}, n => n === "Hat" ? "1002000" : null);
+  assert.deepEqual(m[1].map(r => [r[0], r[4], r[5]]), [[7, 40, 1], [9, 0, 1], [8, 0, 0]], "fewest kills, then the rest of the tracker, then MeowDB; an item we know nothing of stays out");
+  assert.deepEqual(m[2].map(r => r.slice(0, 5)), [[1002000, "1002000", "Hat", "E", 7], [9, "4000002", "Fur", "O", 0]], "only likely: not in the list"); assert.equal(m[3][0][0], 8);
+  assert.deepEqual([m[26].map(r => [r[0], r[4]]), m[27]], [[[9, 6], [8, 0]], undefined], "the three Fairies");
+  const a = JSON.parse(rd("../drops.json")).m, all = dropMerge(a, JSON.parse(rd("../mctdrops.json")).m); for (const id in a) assert(all[id].length >= a[id].length, id); assert(all[38].find(r => r[2] === "White Potion")[4] > 0);
 }
