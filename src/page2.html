@@ -3046,7 +3046,7 @@ body.day .xrows > div{background:rgba(255,255,255,.38)}
 .lvscan button:hover,.lvscan label:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}.lvscan .sel{box-shadow:inset 0 0 0 2px var(--accent)}
 .lvscan .qico{font-size:19px;line-height:1.1}.lvscan + .xbar{flex:none;margin-top:8px}
 .lvscan kbd{display:inline-block;padding:0 4px;border:1px solid currentColor;border-bottom-width:2px;border-radius:4px;font:700 11px/1.4 system-ui}
-.cbtip{display:none}@media (hover:hover) and (pointer:fine){.cbtip{display:inline}.charbar:not(.noch) .cb-top{cursor:pointer}}
+@media (hover:hover) and (pointer:fine){.charbar:not(.noch) .cb-top{cursor:pointer}}
 .charbar.pasting{outline:2px solid var(--accent);outline-offset:2px}.charbar.pasting::after{content:"📋 Now press Ctrl+V to paste your stat window";position:absolute;z-index:4;top:-20px;left:50%;transform:translateX(-50%);padding:4px 14px;border:2px solid var(--accent);border-radius:99px;background:var(--panel);color:var(--text);font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none}
 body.day .gearbox.split.lvscan{background:rgba(255,255,255,.38);border-color:rgba(0,0,0,.4)}body.day .lvscan > * + *{border-color:rgba(0,0,0,.4)!important}
 @media (min-width:1001px){
@@ -3202,7 +3202,7 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
 <main class="page" id="pageCalc">
   <div id="previewBar" class="previewbar" style="display:none"></div>
   <!-- 1. CHARACTER -->
-  <div class="sechead" data-c="char"><b>Character</b><span class="sh-sub">level, accuracy, job &amp; skill — everything below is calculated from this<span class="cbtip"> · click your character and press Ctrl+V to update your stats</span></span></div>
+  <div class="sechead" data-c="char"><b>Character</b><span class="sh-sub">level, accuracy, job &amp; skill</span></div>
   <section class="panel charbar" id="charbar">
     <div class="cempty">
       <div class="ce-txt"><b>No character yet</b><span class="note">Press Get started! at the top right, or try the site with a random example character.</span></div>
