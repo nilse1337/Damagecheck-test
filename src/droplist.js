@@ -112,24 +112,11 @@ const mapMobs = id => Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.fin
 /* every map with a name: the ones with monsters, and the towns, shops and other maps that only have NPCs (NPC_MAPS in spawns.js) */
 const mapName = id => MAP_NAMES[id] || NPC_MAPS[id];
 const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); };
-/* Recent maps on top of the map list, always three: the maps you opened last on this site, kept only in this browser ({opened: [[map id, ms], …]}, newest first).
-   While you train with Maple Classic Tracker, and until 10 minutes after, that one map takes the first place (Niels, 26 Dec).
-   mapNow(their map id, ms) comes from the tracker, mapNow(null) once you stop. Only the last one, only in memory: the tracker's maker asks to keep no history of where players were */
-const MAPS_KEY = "dc_maps_v1", MAP_STAY = 10 * 60e3;
-let MAP_NOW = null, mapNowEnd = 0, MAPS_NEW = false;
-const mapNowOf = (id, k) => { id = String(id || "").padStart(9, "0"); return k && MAP_NAMES[id] ? {id, k} : null; };
-const mapNowRow = (m, k, now) => m && m.k === k && now - m.t < MAP_STAY ? [m.id, m.t, m.on ? "now" : "Trained"] : null;
+/* Recent maps on top of the map list: the three maps you opened last on this site, kept only in this browser ({opened: [[map id, ms], …]}, newest first) */
+const MAPS_KEY = "dc_maps_v1"; let MAPS_NEW = false;
 const mapsSeen = (L, id, t) => [[id, t], ...L.filter(r => r[0] !== id)].slice(0, 3);
-/* the three to show: [map id, ms, "now" | "Trained" | "Opened"] */
-const mapsTop = (now, opened) => [...(now ? [now] : []), ...opened.filter(r => !now || r[0] !== now[0]).map(r => [...r, "Opened"])].slice(0, 3);
 const mapsOpened = () => { try { return JSON.parse(localStorage.getItem(MAPS_KEY)).opened || []; } catch(e){ return []; } };
 const mapsAdd = id => { try { localStorage.setItem(MAPS_KEY, JSON.stringify({opened:mapsSeen(mapsOpened(), id, Date.now())})); } catch(e){} };
-function mapNow(id, t){
-  const n = mapNowOf(id, crKey()), old = MAP_NOW, draw = () => { if (S.listTab === "maps") renderList(); };
-  MAP_NOW = n ? {...n, t, on:true} : old && Date.now() - old.t < MAP_STAY ? {...old, on:false} : null;
-  clearTimeout(mapNowEnd); if (MAP_NOW) mapNowEnd = setTimeout(() => { MAP_NOW = null; draw(); }, MAP_NOW.t + MAP_STAY - Date.now());
-  if (["id", "k", "on"].some(x => (old || {})[x] !== (MAP_NOW || {})[x])) draw();
-}
 function renderMapList(){
   const every = Object.entries({...NPC_MAPS, ...MAP_NAMES}).map(([id, [map, street]]) => { const mobs = mapMobs(id), n = mobs.reduce((t, q) => t + q.n, 0), L = mobs.map(q => q.e.level);
     return {id, map, street, area:mapArea(id), mobs, n, lv:n && mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, npcs:(MAP_NPCS[id] || []).map(q => q[1]), lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }), all = every.filter(r => r.n), q = MLS.q.trim().toLowerCase(), hit = t => t.toLowerCase().includes(q);
@@ -139,19 +126,19 @@ function renderMapList(){
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => r.map.toLowerCase() === q ? -1 : MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // the map with exactly this name first; no monsters, or EXP tracked at another level: behind the rest
   // a map without monsters only shows up when you search for it or its NPCs
   const fits = r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !fCount(f)) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit)), rows = (q ? every : all).filter(fits).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
-  const top = q ? [] : mapsTop(mapNowRow(MAP_NOW, crKey(), Date.now()), mapsOpened());
-  const when = new Map(top.map(([id, t, how]) => [id, how === "now" ? "🟢 Training now" : `${how} ${ago(t)}`])), rec = top.map(([id]) => every.find(r => r.id === id)).filter(r => r && fits(r));
+  const top = q ? [] : mapsOpened();
+  const when = new Map(top), rec = top.map(([id]) => every.find(r => r.id === id)).filter(r => r && fits(r));
   $("countNote").innerHTML = `${rows.length} of ${q ? every.length : all.length} maps${linkNote()}`;
   if (!rows.length && !rec.length) return listEmpty("No maps match this search and these filters.");
   const more = L => `${esc(L[0])}${L.length > 1 ? ` <span class="dim">+${L.length - 1} more</span>` : ""}`;
   const npc = r => { const L = q ? r.npcs.filter(hit) : []; return L.length ? `<span class="npcf">🧑 ${more(L)}</span>` : ""; };
   const row = r => `<tr data-map="${r.id}" tabindex="0">
-      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}${rec.includes(r) ? ` <span class="rct">${when.get(r.id)}</span>` : ""}</small>${npc(r)}</div></div></td>
+      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}${rec.includes(r) ? ` <span class="rct">Opened ${ago(when.get(r.id))}</span>` : ""}</small>${npc(r)}</div></div></td>
       <td class="num c-lv">${!r.n ? '<span class="dim">—</span>' : `<span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}</span>`}</td>
       ${slim ? "" : `<td class="c-mobs">${r.n ? more(r.mobs.map(m => m.e.name)) : `<span class="dim">${NPC_MAPS[r.id] ? "No monsters" : "—"}</span>`}</td><td class="num c-n">${r.n || '<span class="dim">—</span>'}</td>`}
       <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`;
   // the framed ones are a table in one row, so they look and line up like every other row
-  const box = `<tr class="rcm"><td><div class="rch"><b>🕘 Recent maps</b>${top.some(r => r[2] !== "Opened") ? '<small>From <a href="https://mapleclassictracker.app/" target="_blank" rel="noopener">Mapleclassictracker.app</a></small>' : ""}</div><table><tbody>${rec.map(row).join("")}</tbody></table></td></tr>`;
+  const box = `<tr class="rcm"><td><div class="rch"><b>🕘 Recent maps</b></div><table><tbody>${rec.map(row).join("")}</tbody></table></td></tr>`;
   listDraw(rec.length ? [box, ...rows.filter(r => !rec.includes(r))] : rows, r => r === box ? box : row(r), LIST_FIRST, "maps");
 }
 /* a level button in the panel: "20-29", or "me" = within 10 levels of yours */

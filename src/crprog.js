@@ -121,7 +121,7 @@ async function mctTick(){
   if (mctBusy || Date.now() < mctNext || !mctFree()) return;
   mctBusy = true; let wait = MCT_OFF; const name = charKey(S.charName), ask = name !== mctAsked || Date.now() - mctAskT > MCT_NAME;
   try { const d = await window.__dcGet("/tracker" + (ask ? "?name=" + encodeURIComponent(name) : "")); if (d.last !== undefined && name === charKey(S.charName) && mctFree()){ mctAsked = name; mctAskT = Date.now(); mctLast(d.last); }
-    if (d.ok && d.playing) wait = MCT_ON; if (d.ok) mapNow(d.playing && charKey(d.name) === charKey(S.charName) && Date.now() - d.at < MAP_STAY ? d.map : null, d.at); if (d.ok && d.playing && mctFree()) mctApply(d); } catch(e){}
+    if (d.ok && d.playing) wait = MCT_ON; if (d.ok && d.playing && mctFree()) mctApply(d); } catch(e){}
   mctNext = Date.now() + wait; mctBusy = false;
 }
 function mctApply(d){
