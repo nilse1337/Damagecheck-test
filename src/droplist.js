@@ -112,22 +112,23 @@ const mapMobs = id => Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.fin
 /* every map with a name: the ones with monsters, and the towns, shops and other maps that only have NPCs (NPC_MAPS in spawns.js) */
 const mapName = id => MAP_NAMES[id] || NPC_MAPS[id];
 const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); };
-/* Recent maps on top of the map list: the map you train on right now, then the maps you opened last on this site, three in all.
-   Kept only in this browser: {opened: [[map id, ms], …], "windia/name": [the same, for the maps you trained on]}, newest first.
-   mapNow(their map id) comes from Maple Classic Tracker, mapNow(null) once you stop; it stays in memory, never saved or synced.
-   MAPS_KEEP: also keep the maps you trained on; those then go before the opened ones. Off until the tracker's maker agrees: he asks to keep no history of where players were */
-const MAPS_KEEP = false, MAPS_KEY = "dc_maps_v1";
-let MAP_NOW = null, MAPS_NEW = false;
+/* Recent maps on top of the map list, always three: the maps you opened last on this site, kept only in this browser ({opened: [[map id, ms], …]}, newest first).
+   While you train with Maple Classic Tracker, and until 10 minutes after, that one map takes the first place (Niels, 26 Dec).
+   mapNow(their map id, ms) comes from the tracker, mapNow(null) once you stop. Only the last one, only in memory: the tracker's maker asks to keep no history of where players were */
+const MAPS_KEY = "dc_maps_v1", MAP_STAY = 10 * 60e3;
+let MAP_NOW = null, mapNowEnd = 0, MAPS_NEW = false;
 const mapNowOf = (id, k) => { id = String(id || "").padStart(9, "0"); return k && MAP_NAMES[id] ? {id, k} : null; };
+const mapNowRow = (m, k, now) => m && m.k === k && now - m.t < MAP_STAY ? [m.id, m.t, m.on ? "now" : "Trained"] : null;
 const mapsSeen = (L, id, t) => [[id, t], ...L.filter(r => r[0] !== id)].slice(0, 3);
 /* the three to show: [map id, ms, "now" | "Trained" | "Opened"] */
-const mapsTop = (now, trained, opened) => [...(now ? [[now, 0, "now"]] : []), ...trained.map(r => [...r, "Trained"]), ...opened.map(r => [...r, "Opened"])].filter((r, i, L) => L.findIndex(x => x[0] === r[0]) === i).slice(0, 3);
-const mapsKept = () => { try { return JSON.parse(localStorage.getItem(MAPS_KEY)) || {}; } catch(e){ return {}; } };
-const mapsAdd = (k, id) => { const R = mapsKept(); R[k] = mapsSeen(R[k] || [], id, Date.now()); try { localStorage.setItem(MAPS_KEY, JSON.stringify(R)); } catch(e){} };
-function mapNow(id){
-  const n = mapNowOf(id, crKey()), same = JSON.stringify(n) === JSON.stringify(MAP_NOW); MAP_NOW = n;
-  if (n && MAPS_KEEP) mapsAdd(n.k, n.id);
-  if (!same && S.listTab === "maps") renderList();
+const mapsTop = (now, opened) => [...(now ? [now] : []), ...opened.filter(r => !now || r[0] !== now[0]).map(r => [...r, "Opened"])].slice(0, 3);
+const mapsOpened = () => { try { return JSON.parse(localStorage.getItem(MAPS_KEY)).opened || []; } catch(e){ return []; } };
+const mapsAdd = id => { try { localStorage.setItem(MAPS_KEY, JSON.stringify({opened:mapsSeen(mapsOpened(), id, Date.now())})); } catch(e){} };
+function mapNow(id, t){
+  const n = mapNowOf(id, crKey()), old = MAP_NOW, draw = () => { if (S.listTab === "maps") renderList(); };
+  MAP_NOW = n ? {...n, t, on:true} : old && Date.now() - old.t < MAP_STAY ? {...old, on:false} : null;
+  clearTimeout(mapNowEnd); if (MAP_NOW) mapNowEnd = setTimeout(() => { MAP_NOW = null; draw(); }, MAP_NOW.t + MAP_STAY - Date.now());
+  if (["id", "k", "on"].some(x => (old || {})[x] !== (MAP_NOW || {})[x])) draw();
 }
 function renderMapList(){
   const every = Object.entries({...NPC_MAPS, ...MAP_NAMES}).map(([id, [map, street]]) => { const mobs = mapMobs(id), n = mobs.reduce((t, q) => t + q.n, 0), L = mobs.map(q => q.e.level);
@@ -138,7 +139,7 @@ function renderMapList(){
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => r.map.toLowerCase() === q ? -1 : MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // the map with exactly this name first; no monsters, or EXP tracked at another level: behind the rest
   // a map without monsters only shows up when you search for it or its NPCs
   const fits = r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !fCount(f)) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit)), rows = (q ? every : all).filter(fits).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
-  const kept = mapsKept(), now = MAP_NOW && MAP_NOW.k === crKey() ? MAP_NOW.id : "", top = q ? [] : mapsTop(now, MAPS_KEEP && kept[crKey()] || [], kept.opened || []);
+  const top = q ? [] : mapsTop(mapNowRow(MAP_NOW, crKey(), Date.now()), mapsOpened());
   const when = new Map(top.map(([id, t, how]) => [id, how === "now" ? "🟢 Training now" : `${how} ${ago(t)}`])), rec = top.map(([id]) => every.find(r => r.id === id)).filter(r => r && fits(r));
   $("countNote").innerHTML = `${rows.length} of ${q ? every.length : all.length} maps${linkNote()}`;
   if (!rows.length && !rec.length) return listEmpty("No maps match this search and these filters.");
@@ -237,7 +238,7 @@ function winOpen(k, id, from){
   winShow([...WINS.slice(0, keep), {k, id:String(id)}]); $(WIN_EL[k]).scrollTop = 0;
 }
 function winShow(L){
-  const m = L[L.length - 1]; if (m && m.k === "map" && !WINS.some(w => w.k === "map" && w.id === m.id)){ mapsAdd("opened", m.id); MAPS_NEW = true; }
+  const m = L[L.length - 1]; if (m && m.k === "map" && !WINS.some(w => w.k === "map" && w.id === m.id)){ mapsAdd(m.id); MAPS_NEW = true; }
   else if (MAPS_NEW && !L.some(w => w.k === "map")){ MAPS_NEW = false; if (S.listTab === "maps") renderList(); }   // only once the map is closed: the rows must not move under your mouse
   WINS = L; shareSync(); MDRAWER = L.length > 0; document.body.classList.toggle("mdrawer", MDRAWER);
   if (!MDRAWER){ $("winBack").hidden = true; $("winLines").innerHTML = ""; document.body.classList.remove("mback", "mapfront"); Object.values(WIN_EL).forEach(x => $(x).classList.remove("on", "under", "linked")); return; }
