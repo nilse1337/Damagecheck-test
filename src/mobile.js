@@ -116,6 +116,7 @@
   }
   new MutationObserver(() => requestAnimationFrame(potH)).observe(document.body, {attributes:true, attributeFilter:["class"]});
   addEventListener("resize", potH); document.addEventListener("click", () => setTimeout(potH, 30));
+  new ResizeObserver(() => requestAnimationFrame(potH)).observe(document.querySelector("#more .mbuffs"));   // dragging the line next to it
 
   function all(){ potH(); LISTS.forEach(watch); LISTS.forEach(page); cbButton(); cbSync(); hdr(); }
   MQ.addEventListener("change", all);
