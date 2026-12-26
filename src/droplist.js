@@ -108,6 +108,11 @@ const mapFits = (r, f) => r.mobs.reduce((t, q) => t + (mapMobFits(q.e, f) ? q.n 
 const mapMobs = id => Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.find(q => q[0] === id) || [0, 0])[1], e:BYID.get("m" + mob)})).filter(q => q.n && q.e && (S.showSpecial || !isSpecialMob(q.e))).sort((a, b) => b.n - a.n);
 /* every map with a name: the ones with monsters, and the towns, shops and other maps that only have NPCs (NPC_MAPS in spawns.js) */
 const mapName = id => MAP_NAMES[id] || NPC_MAPS[id];
+const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); };
+/* the last three maps you trained on, per character: S.recentMaps = {"windia/name": [[map id, ms], …]}, newest first.
+   mapSeen() is for the answer of Maple Classic Tracker (it only tells the map you are on now); nothing calls it yet, so the list stays away */
+const mapsSeen = (L, id, t) => [[id, t], ...L.filter(r => r[0] !== id)].sort((a, b) => b[1] - a[1]).slice(0, 3);
+function mapSeen(id, t){ const k = crKey(); if (!k || !MAP_NAMES[id]) return; const R = S.recentMaps || {}, old = (R[k] || []).find(r => r[0] === id); if (old && old[1] >= t) return; S.recentMaps = {...R, [k]:mapsSeen(R[k] || [], id, t)}; save(); if (S.listTab === "maps") renderList(); }
 function renderMapList(){
   const every = Object.entries({...NPC_MAPS, ...MAP_NAMES}).map(([id, [map, street]]) => { const mobs = mapMobs(id), n = mobs.reduce((t, q) => t + q.n, 0), L = mobs.map(q => q.e.level);
     return {id, map, street, area:mapArea(id), mobs, n, lv:n && mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, npcs:(MAP_NPCS[id] || []).map(q => q[1]), lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }), all = every.filter(r => r.n), q = MLS.q.trim().toLowerCase(), hit = t => t.toLowerCase().includes(q);
@@ -117,12 +122,13 @@ function renderMapList(){
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => r.map.toLowerCase() === q ? -1 : MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // the map with exactly this name first; no monsters, or EXP tracked at another level: behind the rest
   // a map without monsters only shows up when you search for it or its NPCs
   const rows = (q ? every : all).filter(r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !fCount(f)) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
+  const rec = q ? [] : ((S.recentMaps || {})[crKey()] || []).flatMap(([id, t]) => { const r = rows.find(r => r.id === id); return r ? [{...r, t}] : []; });
   $("countNote").innerHTML = `${rows.length} of ${q ? every.length : all.length} maps${linkNote()}`;
   if (!rows.length) return listEmpty("No maps match this search and these filters.");
   const more = L => `${esc(L[0])}${L.length > 1 ? ` <span class="dim">+${L.length - 1} more</span>` : ""}`;
   const npc = r => { const L = q ? r.npcs.filter(hit) : []; return L.length ? `<span class="npcf">🧑 ${more(L)}</span>` : ""; };
-  listDraw(rows, r => `<tr data-map="${r.id}" tabindex="0">
-      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}</small>${npc(r)}</div></div></td>
+  listDraw(rec.length ? [{head:1}, ...rec, ...rows.filter(r => !rec.some(x => x.id === r.id))] : rows, r => r.head ? `<tr class="rcm rch"><td><b>🕘 Recent maps</b><small>Trained with Maple Classic Tracker</small></td></tr>` : `<tr data-map="${r.id}" tabindex="0"${r.t ? ` class="rcm${r.id === rec[rec.length - 1].id ? " rcl" : ""}"` : ""}>
+      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}${r.t ? ` <span class="rct">${ago(r.t)}</span>` : ""}</small>${npc(r)}</div></div></td>
       <td class="num c-lv">${!r.n ? '<span class="dim">—</span>' : `<span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}</span>`}</td>
       ${slim ? "" : `<td class="c-mobs">${r.n ? more(r.mobs.map(m => m.e.name)) : `<span class="dim">${NPC_MAPS[r.id] ? "No monsters" : "—"}</span>`}</td><td class="num c-n">${r.n || '<span class="dim">—</span>'}</td>`}
       <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`, LIST_FIRST, "maps");
