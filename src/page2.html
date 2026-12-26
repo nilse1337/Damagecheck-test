@@ -5147,7 +5147,17 @@ const TOOLS = [
       ["💰 Guild money", ["Monthly fee and entry fee per member, and who still has to pay", "Donations, top contributors and the guild bank", "Contribution store"]],
       ["🌍 Guilds", ["Find a guild, verified guilds and guild emblems", "Guild gallery and guild log", "Discord bot and reading screenshots (still being built)"]]
     ],
-    extra: "Still a work in progress. Its server sleeps when nobody uses it, so logging in can take one to three minutes the first time." }
+    extra: "Still a work in progress. Its server sleeps when nobody uses it, so logging in can take one to three minutes the first time." },
+  { name: "ClassicRank", url: "https://classicrank.com/", host: "classicrank.com", ico: "🏆",
+    tag: "Player & guild rankings", img: "tools/classicrank-home.webp",
+    blurb: "Rankings of the characters and guilds in Windia and Zenith. Search a name to see that character's picture, level, job, fame, guild and rank, and how they changed over time. Its scanner moves through the maps in the game and keeps the levels up to date.",
+    chips: ["Free", "Runs in your browser", "No install", "Look up anyone without login"],
+    groups: [
+      ["🏆 Rankings", ["Overall, fame, class and region, per world or both together", "Islanders and permanent beginners", "Jump quest clear times"]],
+      ["👤 Characters", ["Rank history and levels gained per week", "An estimate of when the next level comes", "Rivals right above and below in the ranking"]],
+      ["🏰 Guilds & stats", ["Guild ranking by power, average level and levels this week", "Guild recruitment board and emblem studio", "Class distribution and the most-worn Cash Shop items"]]
+    ],
+    extra: "Log in with Discord only if you want to claim your character or update it with a screenshot. The Scanner page shows which map and channel the scanner is in now, so you can walk by to get updated." }
 ];
 function renderTools(){
   const el = $("toolList"); if (!el || el.dataset.done) return; el.dataset.done = "1";
@@ -5408,7 +5418,7 @@ const TOURS = {short: [
   {page:"gear", sel:"#sets3 > .col:first-child", t:"Your gear", x:"What you wear now. Press a slot to see or change the item. To add gear, paste a screenshot of the item's tooltip or select a picture."},
   {page:"gear", sel:"#gearPick,#scrColP,#setCol", t:"Upgrades", x:"<b>Most useful upgrades</b> lists the items and scrolls that add the most, with market prices. <b>Best possible upgrades</b> shows the best item for every slot at your level."},
   {page:"hist", sel:"#histBody", t:"Characters", x:"Every import is saved here. Pick a character to see its saves and how it grew, and switch to use it on every page."},
-  {page:"tools", sel:"#toolList", t:"Tools", x:"Other free fan-made tools that work well next to this one, such as an EXP tracker and a guild manager."},
+  {page:"tools", sel:"#toolList", t:"Tools", x:"Other free fan-made tools that work well next to this one, such as an EXP tracker, a guild manager and player rankings."},
   {page:"calc", sel:".hbtns,.dcbtn", t:"The buttons at the top", x:"Pick your <b>world</b> for the right item prices. <b>Add new character</b> imports another one, <b>↺</b> starts over and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device.", n:"Pick your <b>world</b> for the right item prices. <b>Get started</b> imports your character and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device."},
   {page:"calc", sel:".dbgstyle", solo:1, t:"Make it yours", x:"The <b>Style</b> tab has 8 different looks. The light and dark version is at the bottom of the page. You can start a tour again with the <b>?</b> at the top."}
 ]};
