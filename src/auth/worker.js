@@ -38,7 +38,6 @@ export default {
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
       if (url.pathname === "/online" || url.pathname === "/chars") ctx.waitUntil(fillChars(env).catch(e => console.log("fill", e.message)));
       if (url.pathname === "/online") return await online(origin, env, out);
-      if (url.pathname === "/borders") return out({ok: true, asks: (await env.DB.prepare("SELECT k, t FROM borderasks ORDER BY t DESC").all()).results});   // which borders an admin wants redrawn: only names and times, read by whoever draws them
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
       if (url.pathname === "/char") return await charNow(origin, url, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
@@ -670,7 +669,6 @@ async function ensure(env){
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS letters (id INTEGER PRIMARY KEY AUTOINCREMENT, sugg TEXT, admin INTEGER, msg TEXT, t INTEGER, readt INTEGER)"),   // the conversation about a suggestion; admin 1 = from us, 0 = from its sender
     env.DB.prepare("CREATE INDEX IF NOT EXISTS letters_sugg ON letters(sugg)"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS borderasks (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS invited_by ON invited(by)"),
@@ -881,10 +879,6 @@ async function admin(req, url, env, me, out){
         db.prepare("UPDATE chars SET level = ?1, job = ?2, lvby = ?3, fault = ?4, score = NULL, data = json_set(data, '$.st', json(?5), '$.exp', ?6) WHERE name = ?7 AND t >= ?8 - 600000").bind(s.lv, s.job, s.by, s.fault, JSON.stringify(s.st), s.exp ?? null, name, row.t),
         ...(s.fault ? [] : [db.prepare("INSERT OR IGNORE INTO charlevels (world, name, level, t) SELECT world, name, level, ?2 FROM chars WHERE name = ?1 AND t >= ?2 - 600000").bind(name, row.t)])]); }
       await log(a, row.char, V ? `Lv ${s.lv}, ${s.job}` : "correction taken back"); return out({ok: true});
-    }
-    if (a === "border"){   // redraw this border, please
-      if (!/^[a-z]{2,20}$/.test(b.border)) return out({ok: false, error: "no such border"}, 400);
-      await db.prepare("INSERT OR REPLACE INTO borderasks (k, t) VALUES (?, ?)").bind(b.border, now).run(); await log(a, b.border, "new version asked"); return out({ok: true});
     }
     if (a === "borderoff"){   // take a border off the site for everyone, or put it back: kept with the switches, so /online tells the page
       if (!/^[a-z]{2,20}$/.test(b.border) || typeof b.on !== "boolean") return out({ok: false, error: "no such border"}, 400);
