@@ -3474,7 +3474,7 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
         <section class="setsec"><h4>Display</h4>
           <div class="setrow"><span id="themeLbl">Theme</span><div class="seg" role="group" aria-labelledby="themeLbl"><button type="button" data-theme-set="dark">🌙 Dark</button><button type="button" data-theme-set="light">☀ Light</button></div></div>
           <label class="setrow tourtog"><span>Short tour<span class="note">Starts when you close Settings. The full tour is behind the ? at the top.</span></span><input type="checkbox" id="tourOn"></label>
-          <div class="setrow"><span>Saved tile layout<span class="note">Reset tiles goes back to the tiles you picked first. Want other ones? Pick your 3 tiles again.</span></span><button type="button" class="btn small" id="btnTilePref">Choose new tiles</button></div></section>
+          <div class="setrow"><span>Saved tile layout<span class="note">Reset tiles goes back to the tiles you picked first. Want other ones? Pick your 3 tiles again.</span></span><button type="button" class="btn small" id="btnTilePref">Reset</button></div></section>
         <section class="setsec" id="estBox"><h4>Don't know your ACC? Estimate it</h4>
           <div class="chips" id="classChips"></div>
           <div class="three">
@@ -4164,7 +4164,7 @@ function tileResetBtn(){ const b = $("tileReset"), r = $("tileBack"); if (!b) re
   b.innerHTML = "↺<span> Reset tiles</span>"; b.setAttribute("aria-label", "Reset tiles"); b.disabled = same; b.title = P ? same ? "This is your saved tile layout" : "Back to your saved tile layout. Choose a new one in Settings" : same ? "Pick what you want to do on the tiles below" : "Start over: pick what you want to do"; r.hidden = !S.tileSaved; }
 $("tileBack").onclick = () => { const old = S.tileSaved; if (!old) return; const now = tileRowOwn() ? tileSnap() : null; TILE_KEYS.forEach(k => { if (old[k] === undefined) delete S[k]; else S[k] = old[k]; });
   if (now) S.tileSaved = now; else delete S.tileSaved; S.topList = null; S.topCollapsed = true; renderAll(); toast(now ? "Your earlier tiles are back. Restore again to swap" : "Your own tiles are back"); };
-/* the saved tile layout: the row as it is once all three questions are answered, with its settings = S.tilePref. Reset tiles goes back to it from then on; only "Choose new tiles" in Settings forgets it and asks the questions again */
+/* the saved tile layout: the row as it is once all three questions are answered, with its settings = S.tilePref. Reset tiles goes back to it from then on; only Reset in Settings forgets it and asks the questions again */
 const tileAsks = () => (S.tiles || []).some(x => x.k === "ask"), tileKey = o => JSON.stringify([o.tiles, [...(o.tileOff || [])].sort(), Object.entries(o.dmgT || {}).filter(x => x[1]).sort(), o.trainGoal || "exph", +o.hitsKill || 0]);
 function tilePrefSet(){ if (S.tilePref || tileAsks() || !tileCount()) return; S.tilePref = tileSnap(); S.tilePref.tileAt = 0; }
 function tilesReset(ask){
