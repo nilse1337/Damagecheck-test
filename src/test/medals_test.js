@@ -41,5 +41,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   const ch = (world, user, by) => db.prepare("INSERT OR REPLACE INTO chars (world, name, shown, level, job, t, user, lvby, data) VALUES (?, 'mitrandir', 'Mitrandir', 46, 'ilwizard', 1, ?, ?, '{}')").bind(world, user, by).run(), sakura = async id => (await call(id, {mitrandir: true})).mitrandir;
   await ch("windia", "55555", "cr"); await ch("zenith", "66666", "scan"); assert.deepEqual([await sakura("55555"), await sakura("66666")], [false, false]);
   await ch("windia", "55555", "scan"); assert.deepEqual([await sakura("55555"), await sakura("77777")], [true, false]);
+  await db.prepare("INSERT INTO chars (world, name, shown, level, job, t, user, lvby, data) VALUES ('windia', 'inakula', 'INakula', 37, 'hunter', 1, '77777', 'scan', '{}')").run();   // Horntail: the same for iNakula
+  assert.deepEqual(await Promise.all(["55555", "77777"].map(async id => (({mitrandir, inakula}) => [mitrandir, inakula])(await call(id, {inakula: true})))), [[true, false], [false, true]]);
   console.log("medals ok"); await mf.dispose();
 })().catch(e => { console.error(e); process.exit(1); });
