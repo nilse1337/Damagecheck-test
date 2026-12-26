@@ -62,12 +62,12 @@ const expFits = () => !S.expOf || S.expOf === S.level;
 function expSet(e){ delete S.expPct; delete S.exp; delete S.expOf; if (e && e.lv === S.level){ S.expPct = e.pct; if (Number.isFinite(e.n)){ S.exp = e.n; S.expOf = e.lv; } } }
 /* the current character as a snapshot (not saved) — also used to see if anything changed since the loaded one */
 function snapNow(why){
-  const c = S.char, gear = {};
+  const c = S.char, gear = {}, R = mctReal();   // R: without what may not be saved (crprog.js)
   for (const [k, g] of Object.entries(S.gear || {})) if (g) gear[k] = JSON.parse(JSON.stringify(g));
   let pic = ""; if (S.charPic){ pic = picKey(S.charPic); HIST.pics[pic] = S.charPic; }
-  const snap = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:Date.now(), why:why || "", name:S.charName || "", world:S.cozyWorld, pic, lv:S.level, scan:S.statWin ? S.statWin.scan === undefined ? S.statWin.level : S.statWin.scan : null, job:c.job, fame:S.fame,
+  const snap = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:Date.now(), why:why || "", name:S.charName || "", world:S.cozyWorld, pic, lv:R.level, scan:R.statWin ? R.statWin.scan === undefined ? R.statWin.level : R.statWin.scan : null, job:c.job, fame:S.fame,
     st:{str:c.str, dex:c.dex, int:c.int, luk:c.luk, acc:S.baseAcc, atkMin:c.atkMin, atkMax:c.atkMax, magic:c.magic, critRate:c.critRate, critDmg:c.critDmg}, gear, builds:S.builds ? JSON.parse(JSON.stringify(S.builds)) : null, buildPick:S.buildPick ? {...S.buildPick} : null, build:curBuildLabel(), skill:S.skill, skillLv:S.skillLv};
-  if (Number.isFinite(S.expPct) && expFits()) snap.exp = {pct:S.expPct, n:S.exp, lv:S.level};
+  if (Number.isFinite(R.expPct) && (!R.expOf || R.expOf === R.level)) snap.exp = {pct:R.expPct, n:R.exp, lv:R.level};
   return snap;
 }
 /* the level of a save as far as it's real: from a scan or from ClassicRank, not typed. null = only typed. Saves from before 25 Dec don't say, so those count */
@@ -115,7 +115,7 @@ function histAuto(){
 /* make a saved character (snapshot) the one every page uses */
 function histUse(id){
   const sn = HIST.snaps.find(x => x.id === id); if (!sn) return;
-  const c = S.char, st = sn.st || {};
+  mctAgain(); const c = S.char, st = sn.st || {};
   { const was = HIST.snaps.find(x => x.id === S.curSnap); if (was && was.name === S.charName && was.lv === S.level && S.expOf === S.level){ was.exp = {pct:S.expPct, n:S.exp, lv:S.level}; histSave(); } }   // the EXP of the one you leave (saves from before EXP was kept)
   S.charName = sn.name || ""; S.charPic = sn.pic && HIST.pics[sn.pic] || null; S.charLook = null;
   if (JOBS[sn.job]) setJob(sn.job);
