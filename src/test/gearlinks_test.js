@@ -11,9 +11,11 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  const p=await c.newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load/.test(m.text()))errs.push(m.text())});
  await p.goto('https://damagecheck.it/#gear');await p.waitForTimeout(2500);const ev=s=>p.evaluate(s=>window.__ev(s),s);
  await ev('dropItems();0');await p.waitForTimeout(1500);   // drops.json comes in
- const missing=await ev(`[...ITEMS.map(i=>i.name),...SCROLLS,...STAR_LIST.map(s=>s[0])].filter(k=>!itemLink(k,'x').startsWith('<a')).map(k=>k.target?k.target+' '+k.stat+' '+k.grade:k)`);
+ const missing=await ev(`[...ITEMS.filter(i=>!i.off).map(i=>i.name),...SCROLLS,...STAR_LIST.map(s=>s[0])].filter(k=>!itemLink(k,'x').startsWith('<a')).map(k=>k.target?k.target+' '+k.stat+' '+k.grade:k)`);
  console.log('without a link',missing);assert.equal(missing.length,0);
- assert.equal(await ev(`ITEMS.filter(i=>{const x=dropItems().get(DIX.ids.get(pnorm(i.name)));return pnorm(x.it?x.it.name:x.name)!==pnorm(i.name)}).length+SCROLLS.filter(s=>dropItems().get(DIX.ids.get(s)).sc!==s).length`),0);
+ assert.equal(await ev(`ITEMS.filter(i=>!i.off).filter(i=>{const x=dropItems().get(DIX.ids.get(pnorm(i.name)));return pnorm(x.it?x.it.name:x.name)!==pnorm(i.name)}).length+SCROLLS.filter(s=>dropItems().get(DIX.ids.get(s)).sc!==s).length`),0);
+ // items nothing confirms: not in the list, not advised for any job, a scan still knows them
+ assert.deepEqual(await ev(`(()=>{const o=ITEMS.filter(i=>i.off);return [o.length===UNSEEN.size,o.filter(i=>itemLink(i.name,'x').startsWith('<a')||[...dropItems().values()].some(x=>x.name===i.name)||['warrior','magician','bowman','thief'].some(c=>usable(i,c))).map(i=>i.name)]})()`),[true,[]]);
  const g=(sub,st,slots,name='')=>({name,sub,st,slots});
  await ev(`(()=>{setJob('ilwizard');Object.assign(S.char,{str:6,dex:9,int:235,luk:46,atkMin:43,atkMax:58,magic:293,critRate:9,critDmg:124});S.level=48;S.baseAcc=126;S.charImported=Date.now();S.charTemplate=0;S.charName='Tester';S.tour='done';S.importDone=true;S.gearShow='useful';
   const it=ITEMS.find(i=>i.sub===4&&i.slots===5&&usable(i,'magician'))||ITEMS.find(i=>i.sub===4&&i.slots>=5);

@@ -126,7 +126,7 @@ function computeSets(opt){
     }
     // no scroll changes the damage (e.g. ACC on a hat): still apply the useful one you picked
     if (!bestSc && opts.length && free > 0){
-      const pref = ["Accuracy","Crit","Attack","Magic Attack","STR","DEX","INT","LUK"];
+      const pref = ["Accuracy","Crit","Crit. Damage","Attack","Magic Attack","STR","DEX","INT","LUK"];
       const sc = opts.slice().sort((a,b) => pref.indexOf(a.stat) - pref.indexOf(b.stat))[0];
       bestSc = {sc, g:0, noDmg:true};
     }
