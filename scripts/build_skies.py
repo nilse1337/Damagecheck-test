@@ -25,7 +25,7 @@ TOYS = {"clock": [(f"Mob/{m}/0" if m[0].isdigit() else f"Map/Obj/acc4.img/toyCas
     ("3230400.img/stand", 150, .8), ("pet/5", 225, .62), ("3230305.img/stand", 320, .62), ("nature/18", 380, .6), ("pet/6", 440, .55), ("4230111.img/stand", 520, .75), ("artificiality/19", 575, .27), ("pet/1", 612, .7), ("3000005.img/stand", 655, .8),
     ("3230304.img/fly", 255, .6, 88), ("3230303.img/fly", -240, .6, 92))]}
 # what swims in Aqua Road's sea: 6 pictures next to each other, one kind below the other
-FISH = ["Mob/2230109.img/fly", "Mob/2230107.img/fly", "Mob/3230104.img/fly", "Mob/2230106.img/move", "Map/Obj/acc5.img/aquarium/foot/21", "Map/Obj/acc5.img/aquaRoad/fish/12", "Map/Obj/acc5.img/aquaRoad/fish/19"]
+FISH = ["Mob/2230109.img/fly", "Mob/2230107.img/fly", "Mob/2230106.img/move", "Map/Obj/acc5.img/aquarium/foot/21", "Map/Obj/acc5.img/aquaRoad/fish/12"]
 
 def get(region, path, img=False):   # {} or None: the map has nothing there
     f = os.path.join(CACHE, f"{region}/{path}".replace("/", "_") + (".png" if img else ".json"))
