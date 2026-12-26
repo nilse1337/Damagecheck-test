@@ -131,16 +131,19 @@ function renderMapList(){
   // a map without monsters only shows up when you search for it or its NPCs
   const rows = (q ? every : all).filter(r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !fCount(f)) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit))).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
   const now = MAP_NOW && MAP_NOW.k === crKey() ? MAP_NOW.id : "", kept = mapsKept()[crKey()] || [], seen = new Map(now ? mapsSeen(kept, now, 0) : kept);   // map id -> when; now = 0
-  const rec = q ? [] : [...seen.keys()].map(id => rows.find(r => r.id === id)).filter(Boolean), last3 = rec[rec.length - 1];
+  const rec = q ? [] : [...seen.keys()].map(id => rows.find(r => r.id === id)).filter(Boolean);
   $("countNote").innerHTML = `${rows.length} of ${q ? every.length : all.length} maps${linkNote()}`;
   if (!rows.length) return listEmpty("No maps match this search and these filters.");
   const more = L => `${esc(L[0])}${L.length > 1 ? ` <span class="dim">+${L.length - 1} more</span>` : ""}`;
   const npc = r => { const L = q ? r.npcs.filter(hit) : []; return L.length ? `<span class="npcf">🧑 ${more(L)}</span>` : ""; };
-  listDraw(rec.length ? [{head:1}, ...rec, ...rows.filter(r => !rec.includes(r))] : rows, r => r.head ? `<tr class="rcm rch"><td><b>${MAPS_KEEP ? "🕘 Recent maps" : "🟢 Training now"}</b><small>From Maple Classic Tracker</small></td></tr>` : `<tr data-map="${r.id}" tabindex="0"${rec.includes(r) ? ` class="rcm${r === last3 ? " rcl" : ""}"` : ""}>
+  const row = r => `<tr data-map="${r.id}" tabindex="0">
       <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}${MAPS_KEEP && rec.includes(r) ? ` <span class="rct">${r.id === now ? "🟢 Training now" : ago(seen.get(r.id))}</span>` : ""}</small>${npc(r)}</div></div></td>
       <td class="num c-lv">${!r.n ? '<span class="dim">—</span>' : `<span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}</span>`}</td>
       ${slim ? "" : `<td class="c-mobs">${r.n ? more(r.mobs.map(m => m.e.name)) : `<span class="dim">${NPC_MAPS[r.id] ? "No monsters" : "—"}</span>`}</td><td class="num c-n">${r.n || '<span class="dim">—</span>'}</td>`}
-      <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`, LIST_FIRST, "maps");
+      <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`;
+  // the framed ones are a table in one row, so they look and line up like every other row
+  const box = `<tr class="rcm"><td><div class="rch"><b>${MAPS_KEEP ? "🕘 Recent maps" : "🟢 Training now"}</b><small>From Maple Classic Tracker</small></div><table><tbody>${rec.map(row).join("")}</tbody></table></td></tr>`;
+  listDraw(rec.length ? [box, ...rows.filter(r => !rec.includes(r))] : rows, r => r === box ? box : row(r), LIST_FIRST, "maps");
 }
 /* a level button in the panel: "20-29", or "me" = within 10 levels of yours */
 const mapLv = b => b.dataset.mlv === "me" ? [Math.max(1, S.level - 10), S.level + 10] : b.dataset.mlv.split("-").map(v => +v || "");
