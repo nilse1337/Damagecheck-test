@@ -2656,13 +2656,13 @@ html body #summary .tile.has-skip:has(.tundo) .th{padding-right:124px!important}
 /* the same button closes every window that folds out (foldBtn, foldUp) */
 .gb>.ttclosew{margin-top:auto;padding:2px 0 10px}#charbar #more>.ttclosew{order:4}.folding{overflow:clip!important;flex:none!important;min-height:0!important;pointer-events:none}.cb-grp:has(>.folding){align-self:start}
 @media (min-width:901px){:is(.mgfold,.mfold)>.ttclosew{display:none}}   /* these only fold on phones */
-/* the line between Potions and Buffs: drag it (PC, where they stand next to each other) */
+/* the dots between Potions and Buffs: drag them (PC, where they stand next to each other) */
 .potdrag{display:none}
 @media (min-width:901px){.cb-up~.more .potdrag{display:block}}@media (min-width:1181px){.potdrag{display:block}}
 .mbuffs{position:relative}.potdrag{position:absolute;top:0;bottom:0;left:-19px;width:18px;cursor:col-resize;touch-action:none}
-.potdrag::before{content:"";position:absolute;inset:0 8px;border-radius:2px;background:var(--line2);transition:background .15s}
-.potdrag::after{content:"";position:absolute;left:5px;top:calc(50% - 20px);width:8px;height:40px;border-radius:5px;border:1px solid var(--line2);background:var(--panel2);transition:background .15s}
-.potdrag:is(:hover,:focus-visible,:active)::before,.potdrag:is(:hover,:focus-visible,:active)::after{background:var(--accent)}.potdrag:focus{outline:none}
+/* three dots, one under the other */
+.potdrag::before{content:"";position:absolute;left:7px;top:calc(50% - 12px);width:4px;height:4px;border-radius:50%;color:var(--muted);background:currentColor;box-shadow:0 10px,0 20px;transition:color .15s}
+.potdrag:is(:hover,:focus-visible,:active)::before{color:var(--accent)}.potdrag:focus{outline:none}
 /* reset (bring hidden monsters back): the same pill as Undo, its arrow turns once on hover and once after a Skip */
 .blreset.blreset,#topTrain .tthead .blreset.blreset{height:30px;min-height:30px;width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 11px 0 9px;border:1px solid var(--line2);border-radius:8px;background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text);font:800 13px/1 Nunito,system-ui,sans-serif;cursor:pointer;transition:background .2s,border-color .2s}
 .blreset.blreset:hover,#topTrain .tthead .blreset.blreset:hover{background:color-mix(in srgb,var(--text) 14%,transparent);border-color:var(--accent)}
