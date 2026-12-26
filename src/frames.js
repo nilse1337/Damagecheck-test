@@ -98,7 +98,7 @@ function framePic(f, part, fx, fy, side){
 }
 /* Aqua Road (Niels, 26 Dec): fish that swim through the sea behind the border, very slowly, and let go of a bubble now and then (CSS .cbsea, pictures by scripts/build_skies.py fish).
    kind (row of sea-fish.webp), seconds to cross, how far it is at the start (0-1), height in %, size, 1 = to the right */
-const FR_FISH = [[0, 255, .3, 30, .6], [1, 225, .62, 58, .55, 1], [4, 345, .74, 24, .7, 1], [2, 300, .8, 52, .55], [5, 210, .45, 66, .7], [3, 322, .12, 40, .55, 1], [6, 188, .9, 38, .8, 1], [1, 278, .55, 20, .5], [6, 240, .2, 70, .7]];
+const FR_FISH = [[0, 255, .3, 30, .6], [1, 225, .57, 58, .55, 1], [3, 345, .36, 22, .7, 1], [4, 210, .13, 60, .7], [2, 322, .14, 36, .55, 1]];
 const frameSea = () => `<span class="cbsea" aria-hidden="true">${FR_FISH.map(([k, t, at, y, z, right]) => `<i${right ? ' class="r"' : ""} style="--k:${k};--t:${t}s;--at:${-t * at}s;--y:${y}%;--z:${z}"><b></b><u></u><u></u></i>`).join("")}</span>`;
 const FRAME_HTML = {}, frameOf = k => FRAMES.find(f => f.k === k);
 function frameHtml(k){
