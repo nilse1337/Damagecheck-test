@@ -82,7 +82,7 @@
     const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false; try { if (typeof LIVE !== "undefined" && LIVE.stream) return false; } catch(e){} return true; }
   // the other open sessions follow: every 45 s a tiny check (only the save time) and a load when the account has something newer
   setInterval(async () => { if (!auth || busy || pushT || document.hidden || !quiet()) return;
-    try { const me = await api("/me" + myStyle()); if (me.ok && me.updated && me.updated !== meta.base && !busy) pull("tick"); } catch(e){} }, 45e3);
+    try { const me = await api("/me" + myStyle()); if (me.ok) setUnread(me.unread); if (me.ok && me.updated && me.updated !== meta.base && !busy) pull("tick"); } catch(e){} }, 45e3);
   // the other device's newer data: a small bar with Load (the account menu has the same button)
   function offer(r){
     newer = r; state = "newer"; draw();
@@ -136,6 +136,18 @@
     }
     setTimeout(() => box.remove(), 3500);
   }
+  /* ---- inbox: the messages an admin wrote with your judged suggestion (only for a logged-in account) ---- */
+  let unread = 0;
+  const setUnread = n => { if ((n = n || 0) !== unread){ unread = n; draw(); } };
+  async function inboxOpen(){
+    const box = $("inList"); box.innerHTML = '<p class="note">Loading…</p>'; $("inboxModal").classList.add("open"); setTimeout(() => $("inboxModal").querySelector("[data-close]").focus(), 30);
+    try {
+      const r = await api("/inbox", "POST", {}); if (!r.ok) throw 0; const L = r.letters, fresh = L.filter(m => !m.readt).map(m => m.id);
+      box.innerHTML = L.map(m => `<article class="inmsg${m.readt ? "" : " new"}"><div class="inh"><b>Damage Check</b><span class="inst${m.status === "accepted" ? "" : " no"}">${m.status === "accepted" ? "✓ Suggestion accepted" : "Suggestion declined"}</span><small>${m.readt ? "" : "New · "}${esc(ago(m.replyt))}</small></div><p>${esc(m.reply)}</p><p class="note">You wrote: ${esc(m.msg)}</p></article>`).join("")
+        || '<p class="note" style="margin:0">No messages yet. When we answer a suggestion you sent while logged in, you find the answer here.</p>';
+      if (fresh.length && (await api("/inbox", "POST", {seen: fresh})).ok) setUnread(0);
+    } catch(e){ if (box.querySelector(".inmsg")) return; box.innerHTML = '<p class="note" style="margin:0">Couldn\'t load your messages. Try again in a moment.</p>'; }
+  }
   let thankT = 0;
   async function thank(){
     const ids = rd(SUGG_KEY, []), free = () => !document.hidden && !document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.updtoast");
@@ -145,9 +157,10 @@
       const r = await sugg("/thanks", {ids}), L = r.ok && r.thanks || []; if (!L.length) return;
       if (!free()){ thankT = 0; return; }   // something opened meanwhile: at the next look
       const d = document.createElement("div"); d.className = "updtoast dcthank"; d.setAttribute("role", "status");
-      d.innerHTML = `<span class="ui">🎉</span><div><b>Your suggestion${L.length > 1 ? "s were" : " was"} accepted!</b><small>The Damage Check admins would like to thank you for your help by submitting ${L.length > 1 ? "your suggestions" : "a suggestion"}!</small></div><button class="updx" aria-label="Close">✕</button>`;
+      d.innerHTML = `<span class="ui">🎉</span><div><b>Your suggestion${L.length > 1 ? "s were" : " was"} accepted!</b><small>The Damage Check admins would like to thank you for your help by submitting ${L.length > 1 ? "your suggestions" : "a suggestion"}!${r.letter ? " We also wrote you a message." : ""}</small></div>${r.letter ? '<button class="btn small" data-inbox>Read it</button>' : ""}<button class="updx" aria-label="Close">✕</button>`;
       document.body.appendChild(d); requestAnimationFrame(() => d.classList.add("on"));
-      d.querySelector(".updx").onclick = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 300); };
+      const bye = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 300); }; d.querySelector(".updx").onclick = bye;
+      if (r.letter) d.querySelector("[data-inbox]").onclick = () => { bye(); inboxOpen(); };
       confetti(); L.forEach(id => medalAdd("ok", id)); suggIds(ids.filter(i => !L.includes(i))); await sugg("/thanks", {seen: L});
     } catch(e){}
   }
@@ -228,6 +241,7 @@
 .dcbtn img{width:100%;height:100%;object-fit:cover;display:block}
 .dcbtn.dcout{background:#5865f2;border-color:#5865f2;color:#fff}.dcbtn.dcout svg{width:20px;height:20px}
 .dcbtn.sync{border-color:#5865f2}.dcbtn.err{border-color:#ef4444}
+.dcbtn.dcinb{overflow:visible;margin-right:8px;color:var(--text)}.dcinb svg{width:18px;height:18px}.dcinb i{position:absolute;right:-6px;top:-6px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#dc2626;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center}
 .dcbtn .dot{position:absolute;right:0;bottom:0;width:9px;height:9px;border-radius:50%;background:#f59e0b;border:2px solid var(--bg)}
 .dclogin{display:flex;align-items:center;gap:6px;background:#5865f2;border-color:#5865f2;color:#fff}
 .dclogin svg{width:18px;height:18px;flex:0 0 auto}
@@ -268,7 +282,7 @@ body > header > .dcwrap{margin-left:8px}
       return show();
     }
     const st = state === "sync" ? "Saving…" : state === "err" ? "Couldn't reach the server — will try again." : state === "newer" ? "Your other device saved newer data." : meta.base ? `Saved · ${ago(meta.base)}` : "Not saved yet";
-    wrap.innerHTML = `<button type="button" class="dcbtn${state === "sync" ? " sync" : state === "err" ? " err" : ""}" data-dc="menu" title="${u ? esc(u.name) + " — your account" : "Your account"}">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : DC}${state === "newer" ? '<span class="dot"></span>' : ""}</button>`;
+    wrap.innerHTML = `<button type="button" class="dcbtn dcinb" data-dc="inbox" title="Inbox" aria-label="Inbox${unread ? `, ${unread} new` : ""}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>${unread ? `<i>${unread}</i>` : ""}</button><button type="button" class="dcbtn${state === "sync" ? " sync" : state === "err" ? " err" : ""}" data-dc="menu" title="${u ? esc(u.name) + " — your account" : "Your account"}">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : DC}${state === "newer" ? '<span class="dot"></span>' : ""}</button>`;
     menu.innerHTML = `
         <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span></div>
         <p class="dcst${state === "err" ? " err" : ""}">${st}</p>
@@ -286,14 +300,15 @@ body > header > .dcwrap{margin-left:8px}
     if (a === "menu"){ menuOpen = !menuOpen; delSure = false; draw(); return; }
     if (a === "go"){ login(); return; }
     if (a === "profile"){ menuOpen = false; draw(); location.hash = "#profile"; return; }
+    if (a === "inbox"){ menuOpen = false; draw(); inboxOpen(); return; }
     if (a === "medals"){ menuOpen = false; draw(); medalOpen(); return; }
     if (a === "sync"){ await push(true); if (state === "ok") pull(); return; }
     if (a === "load" && newer){ menuOpen = false; apply(newer.data, newer.updated); return; }
-    if (a === "out"){ if (pushT) await push(true); try { await api("/logout", "POST"); } catch(e){} auth = null; meta = {gone: meta.gone || []}; save1(); keep(); menuOpen = false; state = ""; draw(); renderCharPage(); return; }
+    if (a === "out"){ if (pushT) await push(true); try { await api("/logout", "POST"); } catch(e){} auth = null; unread = 0; meta = {gone: meta.gone || []}; save1(); keep(); menuOpen = false; state = ""; draw(); renderCharPage(); return; }
     if (a === "del"){
       if (!delSure){ delSure = true; draw(); return; }
       try { const r = await api("/account", "DELETE"); if (!r.ok) throw 0; } catch(e){ state = "err"; draw(); return; }
-      auth = null; meta = {}; save1(); keep(); menuOpen = false; delSure = false; state = "";
+      auth = null; unread = 0; meta = {}; save1(); keep(); menuOpen = false; delSure = false; state = "";
       draw(); renderCharPage(); if (typeof toast === "function") toast("Your saved data is deleted. Everything on this device stays."); return;
     }
   };
@@ -306,6 +321,7 @@ body > header > .dcwrap{margin-left:8px}
   draw(); renderCharPage();   // opened on a character page: the login is known now
 
   if (auth){
+    api("/me" + myStyle()).then(me => { if (me.ok) setUnread(me.unread); }).catch(() => {});
     if (meta.adopt){ delete meta.adopt; keep(); lastPull = Date.now(); state = "ok"; draw(); setTimeout(seen, 1500); }   // just loaded: only what the site adds on start-up (e.g. an automatic snapshot) is saved back
     else { seenSig = sigOf(local()); pull("load"); }
   }

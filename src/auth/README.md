@@ -70,5 +70,6 @@ get anything back; the Worker checks this on every call, so the page itself (whi
   can switch. A new one: add it to `SWITCHES` in `worker.js` and let the job look for its key in `off` from `/online` (see the `switch` job in `drops.yml`).
 - **Owners and admins**: the ids in `ADMIN_IDS` are owners (can't be changed from the page). An owner can press **⭐ Make this user admin** on an account (they must have logged in once); admins can do everything except manage other admins or touch owners. Listed under **Admins**. **🔨 Ban account** logs them out everywhere and stops them logging in (and takes away admin).
 - **Requests**: suggestions from the site's form (`POST /suggest`, table `suggestions`), grouped by topic (`TOPICS` in `worker.js`, guessed from the words). After **Accept** the sender
-  gets one thank-you on the site (`POST /thanks`): matched on the logged-in account or on the random id the sending browser got back, never on the character name. Test: `test/suggestions_test.js`.
+  gets one thank-you on the site (`POST /thanks`): matched on the logged-in account or on the random id the sending browser got back, never on the character name. An admin can send a personal message along with Accept or Decline (columns `reply`, `replyt`, `readt`);
+  the sender reads it in the inbox next to the account button (`POST /inbox`, unread count in `/me`). Only for suggestions sent while logged in. Test: `test/suggestions_test.js`.
 - New tables (`bans`, `admins`, `reports`, `audit`) are made by the Worker itself; `schema.sql` doesn't have to be run again.
