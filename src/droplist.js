@@ -20,21 +20,24 @@ function dropIndex(m){
   for (const x of by.values()) x.by.sort((a, b) => (b[1] - b[2]) - (a[1] - a[2]));
   return by;
 }
-const DIX = {d:null, by:new Map()};
+const DIX = {d:null, by:new Map(), ids:new Map()};
 function dropItems(){
   loadDrops(); if (!DROPS.d || DIX.d === DROPS.d) return DIX.by;
   const key = n => n.toLowerCase().replace(/’/g, "'"), scName = s => `${SC_T[s.target] || s.target} ${SC_S[s.stat] || s.stat} Scroll: ${s.grade}`, it = new Map(ITEMS.map(i => [key(i.name), i])), sc = new Map(SCROLLS_ALL.map(s => [key(scName(s)), s]));
   DIX.d = DROPS.d; DIX.by = dropIndex(DROPS.d.m);
-  const ico = new Map(ITEMS.map(i => [itemIconId(i.name), i]));
-  for (const x of DIX.by.values()){ x.it = it.get(key(x.name)) || ico.get(x.ico); x.sc = sc.get(key(x.name)); }
+  const ico = new Map(ITEMS.map(i => [itemIconId(i.name), i])), scIco = new Map(SCROLLS.map(s => [scrollIconId(s), s]));
+  for (const x of DIX.by.values()){ x.it = it.get(key(x.name)) || ico.get(x.ico); x.sc = sc.get(key(x.name)) || scIco.get(x.ico); }
   // everything else in the game goes under its picture id, 7 digits, which no drop has
   const has = new Set([...DIX.by.values()].flatMap(x => [x.it || x.ico, key(x.name)]));
   const add = (id, name, t, i, s) => { if (id && !has.has(i || id) && (i || !has.has(key(name)))) DIX.by.set(+id, {id:+id, ico:id, name, cat:dropCat([0, id, name, t]), by:[], it:i, sc:s}); };
   for (const [id, i] of ico) add(id, i.name, "E", i);
   for (const s of SCROLLS) add(scrollIconId(s), scName(s), "U", null, s);
   for (const r of MORE_ITEMS.split("|")){ const [id, n] = r.split("="); add(id, n, {2:"U", 3:"S"}[id[0]] || "O", null, sc.get(key(n))); }
+  DIX.ids = new Map([...DIX.by.values()].flatMap(x => [[pnorm(x.name), x.id], [x.sc, x.id], [pnorm(x.it ? x.it.name : x.name), x.id]]));
   return DIX.by;
 }
+/* the name of an item (or a scroll: its line from SCROLLS) as a link that opens the item window; plain text when it isn't in the list */
+const itemLink = (k, html) => { dropItems(); const id = DIX.ids.get(typeof k === "string" ? pnorm(k) : k); return id ? `<a class="itlink" data-item="${id}" href="#drops/item-${id}">${html}</a>` : html; };
 const dropMobs = x => x.by.map(([id, up, down]) => ({e:BYID.get("m" + id), up, down})).filter(q => q.e && (S.showSpecial || !isSpecialMob(q.e)));
 const itemPic = x => `<span class="dlpic">${x.ico ? `<img src="icons/${esc(x.ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.remove()">` : ""}</span>`;
 /* the level an equip needs, as "Lv 30"; other items have none */
@@ -290,7 +293,7 @@ document.addEventListener("click", ev => {   // capture: before the row or tile 
   if (b = q("#tbody tr[data-item]")){ winOpen("item", b.dataset.item); return; }
   if (b = q("#tbody tr[data-map]")){ winOpen("map", b.dataset.map); return; }
   // map links, and links to an item (data-item), open our own window (ctrl or middle click: in a new tab)
-  b = q("#pageCalc a[data-item],#pageCalc a[href^='#maps/map-']");
+  b = q(":is(#pageCalc,#pageGear) a[data-item],#pageCalc a[href^='#maps/map-']");
   if (!b || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
   const id = b.dataset.item || b.href.split("-").pop(), k = b.dataset.item ? "item" : "map";
   if (k === "map" ? !mapName(id) : !dropItems().has(+id)) return;
