@@ -36,20 +36,20 @@
     if (old && html.startsWith(old)) box.insertAdjacentHTML("beforeend", html.slice(old.length)); else box.innerHTML = html; box._html = html; }
   function forestLayout(el){
     const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
-    const T = 600, rows = Math.ceil(H / T); let html = "";
-    for (let k = 1; k < rows; k++){   // one cluster per tile row, alternating sides, so the page always has a ledge in view
+    const T = 600, end = H - el.querySelector(".town").offsetHeight - 40, stones = el.offsetWidth < 500 ? 0 : 3; let html = "";   // nothing half behind the town; a narrow screen has no room for the stones
+    for (let k = 1; k * T + 110 < end; k++){   // one cluster per tile row, alternating sides, so the page always has a ledge in view
       const y = k * T - 90, left = k % 2 === 1, j = (k * 53) % 7;
       const big = k % 3 === 0 ? "plain" : (k % 2 ? "vineA" : "vineB");
       html += piece(big, left ? `calc(${1 + j}% )` : `calc(${97 - j}% - 232px)`, y, !left);
-      for (let s = 0; s < 3; s++) html += piece("stone", left ? `calc(${1 + j}% + ${250 + s * 70}px)` : `calc(${97 - j}% - ${300 + s * 70}px)`, y - 50 - s * 55);
-      html += piece("plain", left ? `calc(${96 - j}% - 228px)` : `calc(${3 + j}%)`, y + 300, left);
+      for (let s = 0; s < stones; s++) html += piece("stone", left ? `calc(${1 + j}% + ${250 + s * 70}px)` : `calc(${97 - j}% - ${300 + s * 70}px)`, y - 50 - s * 55);
+      if (y + 420 < end) html += piece("plain", left ? `calc(${96 - j}% - 228px)` : `calc(${3 + j}%)`, y + 300, left);
     }
     setPieces(el.querySelector(".plats"), html);
   }
   function forest(on){
     let el = document.getElementById("st7bg");
     if (on && !el){
-      el = document.createElement("div"); el.id = "st7bg"; el.innerHTML = '<div class="plats"></div><div class="town"></div>';
+      el = document.createElement("div"); el.id = "st7bg"; el.innerHTML = '<div class="plats"></div><div class="gnd town"></div>';
       el.style.setProperty("--pat", `url("${PAT}")`); el.style.setProperty("--town", `url("${TOWN}")`);
       document.body.prepend(el);
       const re = () => { cancelAnimationFrame(fraf); fraf = requestAnimationFrame(() => forestLayout(el)); };
@@ -62,7 +62,7 @@
   // the two islands overlap in the picture: the outline (px in the piece) leaves out what belongs to a neighbour
   const KPIECES = {hoof:[3472,0,1068,580,"0 0,100% 0,100% 100%,28px 100%,28px 562px,0 562px"],
     mart:[2880,392,806,820,"0 0,585px 0,585px 150px,620px 184px,620px 190px,100% 190px,100% 700px,600px 700px,600px 100%,0 100%"]};
-  function kpiece(k, sc, side, x, y){ const [px,py,w,h,cut] = KPIECES[k]; return `<i class="p" style="${side}:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:scale(${sc});transform-origin:${side} top"><b style="background-position:-${px}px -${py}px;clip-path:polygon(${cut})"></b></i>`; }
+  function kpiece(k, sc, side, x, y, W){ const [px,py,w,h,cut] = KPIECES[k]; sc = Math.min(sc, W * .92 / w); return `<i class="p" style="${side}:${x}%;top:${y}px;width:${w}px;height:${h}px;transform:scale(${sc});transform-origin:${side} top"><b style="background-position:-${px}px -${py}px;clip-path:polygon(${cut})"></b></i>`; }
   // clouds cut from Niels's sunset sheet (kclouds.webp): [x, y, w, h]
   const KCLOUDS = [[12,12,791,273],[41,352,367,82],[27,463,326,86],[30,595,575,198],[27,830,417,272],[470,977,241,116],[324,1133,498,262],[21,1153,291,160],[20,1435,682,550]];
   let kL = 0;
@@ -75,8 +75,8 @@
       const c = KCLOUDS[(rnd() * KCLOUDS.length) | 0], sc = sc0 * (.6 + rnd() * .6), y = Math.pow(rnd(), 1.5) * kL * .62 - 60;
       html += `<b class="cl" style="left:calc(${(rnd() * 100).toFixed(1)}% - ${(c[2] * sc / 2) | 0}px);top:${y | 0}px;width:${c[2]}px;height:${c[3]}px;background-position:-${c[0]}px -${c[1]}px;transform:scale(${sc.toFixed(2)});opacity:${(.6 + rnd() * .4).toFixed(2)};animation-duration:${(50 + rnd() * 70) | 0}s;animation-delay:-${(rnd() * 50) | 0}s"></b>`;
     }
-    for (let k = 0, y = vh * .45; y < kL - 1544 * KSC / .85 - 720; k++, y += vh * .8 + rnd() * 200){   // floating brick islands, alternating sides
-      html += kpiece(k % 2 ? "hoof" : "mart", KSC, k % 2 ? "right" : "left", -((narrow ? 120 : 60 + rnd() * 120) | 0), y | 0);   // same scale as the street at the bottom
+    for (let k = 0, y = vh * .45; y < kL - el.querySelector(".street").offsetHeight - 720; k++, y += vh * .8 + rnd() * 200){   // floating brick islands, alternating sides
+      html += kpiece(k % 2 ? "hoof" : "mart", KSC, k % 2 ? "right" : "left", 1 + rnd() * 2, y | 0, el.offsetWidth);   // whole on the page, same scale as the street at the bottom
     }
     setPieces(el.querySelector(".deco"), html); kerningScroll(el);
   }
@@ -101,21 +101,18 @@
       kro = new ResizeObserver(kOnScroll); kro.observe(document.body); el._re = re; re();
     } else if (!on && el){ kP = -1; if (kro) kro.disconnect(); kro = null; removeEventListener("resize", el._re); removeEventListener("scroll", kOnScroll); el.remove(); }
   }
-  // style 9: Christmas — snow, northern lights, snowy islands from "The Hill of Christmas" and "Extra Frosty Snow Zone", the snow zone at the bottom (all maplestory.io)
+  // style 9: Christmas — snow, northern lights, snowy islands from "The Hill of Christmas", "Extra Frosty Snow Zone" at the bottom (all maplestory.io)
   const XSNOW = MSIO + "209080000/render/plain", XHILL = MSIO + "209000001/render/plain";
   let xro = null, xraf = 0;
-  // the whole snow zone picture; it reaches so far off the page that only one natural end shows
-  const xisland = (sc, side, x, y) => `<i class="isl" style="${side}:${x}px;top:${y}px;width:3007px;height:522px;transform:scale(${sc});transform-origin:${side} top"></i>`;
-  const xhill = (sc, side, x, y) => `<i class="isl hill" style="${side}:${x}px;top:${y}px;width:1251px;height:712px;transform:scale(${sc});transform-origin:${side} top"></i>`;
+  const xhill = (sc, side, x, y) => `<i class="isl" style="${side}:${x}%;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   const xcloud = (sc, side, x, y) => `<i class="xcloud" style="${side}:${x}px;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   function xmasLayout(el){
     const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
-    const narrow = innerWidth < 900, sc = narrow ? .5 : .85, town = narrow ? 420 : 722; let html = "", r = 11;
+    const narrow = innerWidth < 900, sc = Math.min(.7, el.offsetWidth * .92 / 1251), town = narrow ? 420 : 722; let html = "", r = 11;
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let k = 0, y = 460; y < H - town - 620; k++, y += 950 + ((rnd() * 320) | 0)){
-      const side = k % 2 ? "right" : "left", vis = narrow ? 170 : 300 + ((rnd() * 120) | 0);   // how far it reaches into view; the rest runs on behind the page
-      if (k % 3 === 1) html += xhill(sc, side, -Math.round(1251 * sc - vis - 60), y - 120);
-      else html += xisland(sc, side, -Math.round(3007 * sc - vis), y);
+      const side = k % 2 ? "right" : "left";
+      html += xhill(sc * (1 - rnd() * .2), side, 1 + rnd() * 3, y);   // the whole island on the page
       // now and then a small snow cloud drifts nearby
       if (rnd() < .7) html += xcloud(narrow ? .6 : 1, side, (narrow ? 20 : 30 + ((rnd() * 140) | 0)), y - 150 - ((rnd() * 120) | 0));
     }
@@ -170,7 +167,7 @@
   function xmas(on){
     let el = document.getElementById("st9bg");
     if (on && !el){
-      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="town2"></div><div class="town"></div>';
+      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="gnd town2"></div><div class="gnd town"></div>';
       el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
       // back to front: northern lights (fixed), the islands and town (scroll with the page), falling snow (fixed)
       const au = document.createElement("canvas"); au.id = "st9aurora"; aurora(au);
