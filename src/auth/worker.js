@@ -162,7 +162,7 @@ const SWITCHES = [
   {k: "mctexp", group: "Outside GitHub · both sites", name: "Level and EXP from Maple Classic Tracker", when: "every minute while a player tracks", what: "Asks Maple Classic Tracker, by Discord id, for the level and EXP of a logged-in visitor who has the site open."},
   {k: "scans", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
   {k: "whatsapp", group: "Outside GitHub · both sites", name: "WhatsApp messages", when: "with every comment", what: "Sends feedback and contact form comments to WhatsApp."},
-  {k: "backup", group: "Outside GitHub · both sites", name: "Backup of the GitHub repos", when: "daily", what: "Saves a full copy of the three repos, with their history, in the private project files; the last 7 are kept."},
+  {k: "backup", group: "Outside GitHub · both sites", name: "Backup of the GitHub repos", when: "daily", what: "Saves a full copy of the three repos, with their history, in the private project files; the last 3 are kept."},
   ...(HUB_POWER ? [{k: "hubpower", group: "Outside GitHub · both sites", name: "Gear scores to 86Hub", when: "after a scan by a logged-in player", what: "Sends the gear score of a claimed character to 86Hub, and tells players so."}] : []),
 ];
 const offKeys = async env => (await env.DB.prepare("SELECT k FROM offswitches").all()).results.map(r => r.k);

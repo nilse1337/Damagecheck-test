@@ -1,10 +1,10 @@
 #!/bin/bash
 # Full backup of the three GitHub repos (every branch, every pull request, the whole history) outside GitHub.
 #   src/deploy/backup.sh [folder]     default: the project files, folder backup/
-# Makes <folder>/<date_time>/<repo>.bundle, checks each one by restoring it, and keeps the last 7 backups.
+# Makes <folder>/<date_time>/<repo>.bundle, checks each one by restoring it, and keeps the last 3 backups.
 # Restore: git clone --mirror <repo>.bundle <repo>.git && git -C <repo>.git push --mirror <url of a new, empty repo>
 set -euo pipefail
-OUT=${1:-/mnt/project-files/backup}; KEEP=7
+OUT=${1:-/mnt/project-files/backup}; KEEP=3
 REPOS="Mob-Filer Damagecheck-test damagecheck-debug"
 if curl -fsS -m 20 --retry 2 -H "Origin: https://damagecheck.it" https://damagecheck-auth.damagecheck.workers.dev/online | grep -q '"backup"'; then
   echo "Switched off on the admin page"; exit 0
@@ -27,13 +27,12 @@ bad=0; for r in $REPOS; do wait "${P[$r]}" || { echo "FAILED: $r"; bad=1; }; don
 # the copy only gets its real name once every byte has been read back correctly
 rm -rf "$OUT/.busy"; cp -r "$T/new" "$OUT/.busy"
 (cd "$OUT/.busy" && sha256sum -c --quiet SHA256SUMS)
-PREV=$(ls -d "$OUT"/20*/ 2>/dev/null | tail -1 || true)
 mv "$OUT/.busy" "$OUT/$NAME"
 echo "Backup OK: $OUT/$NAME"; du -h "$OUT/$NAME"/*.bundle
 
-# a repo that suddenly lost much (wiped or emptied) must not push the good backups out
-if [ -n "$PREV" ]; then for r in $REPOS; do
-  a=$(stat -c %s "$PREV/$r.bundle"); b=$(stat -c %s "$OUT/$NAME/$r.bundle")
-  [ $((b * 10)) -ge $((a * 9)) ] || { echo "WARNING: $r is much smaller than in $PREV, no old backups removed"; exit 2; }
-done; fi
+# a repo that suddenly lost much (wiped or emptied) must not push the good backups out: compare with the largest one kept
+for r in $REPOS; do
+  a=$(stat -c %s "$OUT"/20*/"$r.bundle" | sort -n | tail -1); b=$(stat -c %s "$OUT/$NAME/$r.bundle")
+  [ $((b * 10)) -ge $((a * 9)) ] || { echo "WARNING: $r is much smaller than in an earlier backup, no old backups removed"; exit 2; }
+done
 ls -d "$OUT"/20*/ | head -n -$KEEP | while read -r d; do rm -rf "$d"; done
