@@ -225,8 +225,8 @@ async function levels(origin, url, env, out){
   await keepIt(R.length ? R[0].id : null, L); return out({ok: true, levels: L});
 }
 
-/* /tracker (login needed): the character you are tracking right now on Maple Classic Tracker, found by your Discord id. Their call gives the map too and asks
-   not to keep a history of it: it is left out here, and nothing of the answer is stored. Their limit: 300 a minute for everybody together. */
+/* /tracker (login needed): the character you are tracking right now on Maple Classic Tracker, found by your Discord id. They ask
+   not to keep a history of the map: nothing of the answer is stored here. Their limit: 300 a minute for everybody together. */
 let mctWait = 0;   // after a 429: no new calls before this time
 async function tracker(env, user, out){
   if (!env.MCT_KEY) return out({ok: false, error: "not set up"}, 503);
@@ -234,7 +234,7 @@ async function tracker(env, user, out){
   const r = await fetch("https://mapleclassictracker.app/api/partner/current-map", {method: "POST", headers: {"X-Partner-Key": env.MCT_KEY, "Content-Type": "application/json", "User-Agent": "damagecheck.it/1.0"}, body: JSON.stringify({discord_id: String(user.id)})});
   if (r.status === 429) mctWait = Date.now() + (+r.headers.get("Retry-After") || 60) * 1000;
   if (!r.ok){ console.log("tracker", r.status); return out({ok: false, error: "tracker " + r.status}, 502); }
-  const d = await r.json(); return out(d.playing ? {ok: true, playing: true, name: d.character, level: d.level, exp: d.exp, pct: d.exp_percent, at: Date.parse(d.at)} : {ok: true, playing: false});
+  const d = await r.json(); return out(d.playing ? {ok: true, playing: true, name: d.character, level: d.level, exp: d.exp, pct: d.exp_percent, map: d.map && d.map.id, at: Date.parse(d.at)} : {ok: true, playing: false});
 }
 
 const crMark = G => (/\/(\d+)-(\d+)-(\d+)-(\d+)@/.exec(G.emblem) || []).slice(1).map(Number);
