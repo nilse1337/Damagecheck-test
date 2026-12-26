@@ -104,17 +104,19 @@
   // style 9: Christmas — snow, northern lights, snowy islands from "The Hill of Christmas", "Extra Frosty Snow Zone" at the bottom (all maplestory.io)
   const XSNOW = MSIO + "209080000/render/plain", XHILL = MSIO + "209000001/render/plain";
   let xro = null, xraf = 0;
-  const xhill = (sc, side, x, y) => `<i class="isl" style="${side}:${x}%;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
+  // the island is stuck to the side of the page (mirrored on the right): `cut` = the column of the picture at the edge, where only ground or fence stands (225: with the big tree, 905: the last two trees)
+  const xhill = (sc, side, cut, y) => { const x = Math.round(cut * sc); return `<i class="isl" style="left:${side === "left" ? -x + "px" : `calc(100% + ${x}px)`};top:${y}px;transform:scale(${side === "left" ? sc : -sc},${sc});transform-origin:left top"></i>`; };
   const xcloud = (sc, side, x, y) => `<i class="xcloud" style="${side}:${x}px;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   function xmasLayout(el){
     const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
-    const narrow = innerWidth < 900, sc = Math.min(.7, el.offsetWidth * .92 / 1251), town = narrow ? 420 : 722; let html = "", r = 11;
+    const narrow = innerWidth < 900, sc = narrow ? .5 : .75, town = narrow ? 420 : 722; let html = "", r = 11;
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let k = 0, y = 460; y < H - town - 620; k++, y += 950 + ((rnd() * 320) | 0)){
       const side = k % 2 ? "right" : "left";
-      html += xhill(sc * (1 - rnd() * .2), side, 1 + rnd() * 3, y);   // the whole island on the page
-      // now and then a small snow cloud drifts nearby
-      if (rnd() < .7) html += xcloud(narrow ? .6 : 1, side, (narrow ? 20 : 30 + ((rnd() * 140) | 0)), y - 150 - ((rnd() * 120) | 0));
+      const s = sc * (1 - rnd() * .2);
+      html += k % 3 === 1 ? xhill(Math.min(s, el.offsetWidth * .9 / 983), side, 225, y) : xhill(s, side, 905, y);
+      // now and then a small snow ledge above it, stuck to the same side
+      if (rnd() < .7) html += xcloud(narrow ? .6 : 1, side, -30 - ((rnd() * 40) | 0), y - 150 - ((rnd() * 120) | 0));
     }
     setPieces(el.querySelector(".deco"), html);
   }
