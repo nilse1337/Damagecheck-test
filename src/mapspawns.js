@@ -123,12 +123,13 @@ function mobPic(e){
 }
 
 /* ---------- monster animations: idle on a loop, the death animation when you point at (or tap) the monster.
+   On an At a glance tile (Niels, 26 Dec): still until the mouse is on that tile, death only through Skip; always still on touch screens.
    One sprite sheet (mobs/sprites.webp + .json, built from maplestory.io by scripts/build_mob_sprites.py).
    Every .mobpic with a data-mob that the sheet knows gets a sprite over its picture; a single timer moves
    the frames of the ones on screen. Without the sheet (or with reduced motion) the still pictures stay.
    The monster list (#tbody), the top 5 lists under the tiles (#topTrain) and the monster picker keep still pictures. Self-contained: damagecheck.it gets
    this part as its own script. ---------- */
-const MOBSPR = {d:null, vis:new WeakSet(), on:[], n:0};
+const MOBSPR = {hover:typeof matchMedia === "function" && matchMedia("(hover:hover)"), d:null, vis:new WeakSet(), on:[], n:0};
 function mobSprStart(){
   if (MOBSPR.started) return; MOBSPR.started = true;
   MOBSPR.off = true;   // no sprites (yet): nothing to wait for
@@ -141,7 +142,7 @@ function mobSprStart(){
       MOBSPR.d = d; MOBSPR.url = img.src;
       MOBSPR.io = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? MOBSPR.vis.add(x.target) : MOBSPR.vis.delete(x.target)));
       MOBSPR.ro = new ResizeObserver(es => es.forEach(x => { if (x.target._spr) x.target._spr.fit = 0; }));
-      document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el && !el.closest(".dmpic")) mobSprHover(el, ev.pointerType); mobSprSkip(ev, 1); });
+      document.addEventListener("pointerover", ev => { const el = ev.target.closest && ev.target.closest(".mobpic.spr"); if (el && !el.closest("#summary, .dmpic")) mobSprDie(el); mobSprSkip(ev, 1); });
       document.addEventListener("pointerout", ev => mobSprSkip(ev, 0));
       document.addEventListener("click", ev => mobSprSkip(ev, 2), true);
       document.addEventListener("click", ev => { const z = ev.target.closest && ev.target.closest("[data-zoompic]"); if (z) setTimeout(() => mobSprZoom(z), 0); }, true);
@@ -159,8 +160,6 @@ function mobSprZoom(z){
   sp.title = "Point at it to see it die"; sp.style.width = m.i[2] * k + "px"; sp.style.height = m.i[3] * k + "px";
   img.replaceWith(sp);
 }
-/* on a tile the monster stands right next to Skip: the mouse has to rest on it for a moment, passing over it does nothing */
-function mobSprHover(el, by){ if (by === "touch" || !el.closest("#summary")) mobSprDie(el); else setTimeout(() => { if (el.matches(":hover")) mobSprDie(el); }, 180); }
 function mobSprDie(el){ const s = el._spr; if (s && s.m.d && s.mode === "i") { s.mode = "d"; s.t0 = performance.now(); } }
 /* Skip on an At a glance tile: pointing at it shows the first death frame (moving away = back to normal);
    clicking it plays the whole death while the monster falls out of the tile */
@@ -203,6 +202,7 @@ function mobSprTick(){
       s.sp.style.bottom = s.bot + "px"; s.sp.style.backgroundSize = `${D.W * s.sc}px ${D.H * s.sc}px`;
       s.sp.classList.toggle("px", s.sc > 1.2);
     }
+    const tl = s.mode === "i" && el.closest("#summary .tile"); if (tl && !(MOBSPR.hover.matches && tl.matches(":hover"))) s.t0 = now;   // stands still on its first frame
     let a = s.m[s.mode], k = mobSprFrame(a, now - s.t0, s.mode === "i");
     if (s.hold && s.mode === "d") k = 0;   // pointing at Skip: the first death frame
     else if (k === null && s.skip){ s.sp.classList.add("gone"); continue; }   // skipped: stays gone until the tile is redrawn
