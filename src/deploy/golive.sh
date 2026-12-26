@@ -46,7 +46,7 @@ mkdir -p "$O"; rm -rf "$O"/{monster,item,map}; cp drops.json "$L/"; ln -sfn ../o
 (cd "$L/src" && python3 build.py)
 rm -rf monster item map
 cp -r "$O"/{index.html,scan.js,price_names.json,mscw_icons.json,pages.css,sitemap.xml,monster,item,map} .
-for d in maps borders mobs fonts icons ocr; do [ ! -d "$L/$d" ] || { rm -rf "$d"; cp -r "$L/$d" .; }; done
+for d in maps borders mobs fonts icons ocr tools; do [ ! -d "$L/$d" ] || { rm -rf "$d"; cp -r "$L/$d" .; }; done
 cp "$L/admin.html" .
 git add -A
 stamp(){ sed -E 's/\b1[0-9]{9}\b/0/g'; }
@@ -63,6 +63,6 @@ fi
 commit -m "Go live: test PR $*"
 
 A=$T/../artifact; rm -rf "$A"; mkdir -p "$A"
-cp --parents index.html scan.js drops.json exprates.json $(git diff --name-only --diff-filter=d HEAD^ -- mobs borders maps/mark) "$A/"
+cp --parents index.html scan.js drops.json exprates.json $(git diff --name-only --diff-filter=d HEAD^ -- mobs borders maps/mark tools) "$A/"
 sed -i -E 's#href="(monster|item|map)/"#href="https://damagecheck.it/\1/"#g' "$A/index.html"
 say "Next: 1. check the site in $M  2. there: git push -f origin HEAD:<your branch>, PR, merge  3. git -C $L push origin live  4. publish $A to the artifact"
