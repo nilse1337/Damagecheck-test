@@ -1,0 +1,37 @@
+// The Potions & Buffs window: potions per class, Show all, no build block, the old extra accuracy no longer counts. Run after a build: node src/test/potions_test.js [site folder] [screenshot folder]
+const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs'),path=require('path');
+const R=path.join(__dirname,'../..'),B=process.argv[2]||R,OUT=process.argv[3],K='msacc-fire-ice-v4';
+const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'image/webp',png:'image/png',woff2:'font/woff2'};
+(async()=>{const b=await chromium.launch(),errs=[];
+ const open=async(o,set)=>{const c=await b.newContext({deviceScaleFactor:2,...o});c.setDefaultTimeout(8000);
+  await c.route('**/*',async r=>{const u=new URL(r.request().url());
+   if(u.hostname!=='damagecheck.it')return r.abort();
+   const f=u.pathname==='/'?'/index.html':u.pathname,p=[B+f,R+f].find(x=>fs.existsSync(x));return p?r.fulfill({body:fs.readFileSync(p),contentType:mime[p.split('.').pop()]||'application/octet-stream'}):r.fulfill({status:404,body:''});});
+  const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));await p.goto('https://damagecheck.it/');await p.click('#welcomeTry');await p.waitForTimeout(1500);
+  await p.evaluate(([k,set])=>{const S=JSON.parse(localStorage.getItem(k));Object.assign(S,{charTemplate:false,charImported:true,charName:'Test',tour:'done',moreOpen:true,pots:[],buffs:{},dmgBuffs:{},statWin:null,...set});S.char={...S.char,...set.char};window.onbeforeunload=null;localStorage.setItem('T',JSON.stringify(S));},[K,set]);
+  await c.addInitScript(k=>{const t=localStorage.getItem('T');if(t){localStorage.setItem(k,t);localStorage.removeItem('T');}},K);await p.reload();await p.waitForTimeout(1500);return p;};
+ const num=p=>p.evaluate(()=>document.querySelector('#skillInfo .gc:nth-child(2) dd').textContent+document.querySelector('#charInfo dd').textContent),names=(p,s)=>p.$$eval(s,L=>L.filter(e=>e.offsetParent).map(e=>e.textContent));
+ // physical: attack, accuracy, crit, speed, evasion, defense; not magic
+ let p=await open({viewport:{width:1500,height:1000}},{extraAcc:7,skill:'power-strike',char:{cls:'warrior',job:'fighter'}});
+ const acc=await p.inputValue('#inAcc');assert((await num(p)).endsWith(acc),'the old extra accuracy no longer counts');
+ assert.equal(await p.locator('#moreBuild,#inExtra').count(),0);assert.equal(await p.locator('.mpots .itic i,.mbuffs .itic i').count(),0,'every tile has its own picture');assert.match(await p.textContent('#btnMore'),/Potions & Buffs/);
+ let g=(await names(p,'#potChips .itgh')).join();assert.equal(g,'Weapon attack,Accuracy,Critical rate,Critical damage,Speed,Evasion,Defense');
+ if(OUT)await p.locator('#charbar').screenshot({path:OUT+'/pc-dicht.png'});
+ assert.equal((await names(p,'#moreBuffs .ittile')).length,0);await p.click('[data-buffall]');
+ const all=(await names(p,'#moreBuffs .ittile')).join();for(const n of ['Rage','Meditation','Haste','Iron Body','Weapon Booster'])assert(all.includes(n),n);assert(!/Iron Will|Magic Guard|Soul/.test(all),all);
+ const n0=await num(p);await p.click('[data-dbuff=haste]');assert.equal(await num(p),n0,'Haste changes no number');await p.click('[data-dbuff=rage]');assert.notEqual(await num(p),n0,'Rage counts');
+ await p.click('[data-potadd=ham]').catch(async()=>{await p.click('[data-potev]');await p.click('[data-potadd=ham]');});
+ await p.waitForTimeout(400);if(OUT)await p.locator('#charbar').screenshot({path:OUT+'/pc-open.png'});
+ await p.click('[data-buffall]');assert.equal((await names(p,'#moreBuffs .ittile')).length,2,'what is on stays in sight');
+ await p.click('[data-buff=bless]');assert((await num(p)).endsWith(acc),'Bless gives no accuracy');
+ // magician: magic, no weapon attack; Meditation from the party counts for a cleric
+ p=await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true},{skill:'holy-arrow',char:{cls:'magician',job:'cleric'}});
+ await p.click('.cbedit');for(const s of ['.mpots','.mbuffs'])await p.click(s+' > h4');
+ g=(await names(p,'#potChips .itgh')).join();assert.equal(g,'Magic attack,Accuracy,Speed,Evasion,Defense');
+ await p.click('[data-buffall]');const m0=await num(p);await p.click('[data-dbuff=meditation]');assert.notEqual(await num(p),m0);assert((await names(p,'#moreBuffs .ittile')).join().includes('Invincible'));
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'fits the phone');
+ if(OUT)await p.locator('#more').screenshot({path:OUT+'/telefoon.png'});
+ // Fire/Poison keeps its own Meditation tile, not a second one
+ p=await open({viewport:{width:1500,height:1000}},{skill:'fire-arrow',theme:'light',char:{cls:'magician',job:'fpwizard'}});await p.click('[data-buffall]');assert.equal(await p.locator('[data-dbuff=meditation]').count(),1);
+ if(OUT)await p.locator('#charbar').screenshot({path:OUT+'/pc-mage-licht.png'});
+ assert.deepEqual(errs,[]);console.log('ok');await b.close();})().catch(e=>{console.error(e);process.exit(1);});

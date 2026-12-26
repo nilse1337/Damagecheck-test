@@ -277,7 +277,7 @@ function mapMesoRate(m){
   return null;
 }
 /* what a per-hour number stands for, shown right under it: your class or the average, plus the level when it isn't yours */
-const rateFrom = r => `${r.own || '<em class="avgt">map average</em>'}${r.far ? `${r.own ? ' ' : '<br>'}Lv ${r.lv}` : ''}`;
+const rateFrom = r => `${r.own ? `map average<br>for ${r.own}` : '<em class="avgt">map average</em>'}${r.far ? `<br>Lv ${r.lv}` : ''}`;
 function mesoRateTip(m, r){
   const row = (n, v, pl, on) => `<tr${on ? ' class="on"' : ''}><td>${n}</td><td>${v != null ? `${fmt(v)} / hr` : "too few players"}</td><td>${v != null ? `${pl} players` : ""}</td></tr>`;
   return `<b>Mesos per hour on ${esc(m.map)}</b><br>Players around level ${r.lv}${r.far ? ` (too little data at your level ${S.level})` : ""}:`
