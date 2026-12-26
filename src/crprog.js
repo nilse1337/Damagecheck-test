@@ -119,7 +119,7 @@ const mctFree = () => !(window.__siteOff || []).includes("mctexp") && !document.
 async function mctTick(){
   if (mctBusy || Date.now() < mctNext || !mctFree()) return;
   mctBusy = true; let wait = MCT_OFF;
-  try { const d = await window.__dcGet("/tracker"); if (d.ok && d.playing) wait = MCT_ON; if (d.ok && d.playing && mctFree()) mctApply(d); } catch(e){}
+  try { const d = await window.__dcGet("/tracker"); if (d.ok && d.playing) wait = MCT_ON; if (d.ok) mapNow(d.playing && charKey(d.name) === charKey(S.charName) && Date.now() - d.at < 10 * 60e3 ? d.map : null); if (d.ok && d.playing && mctFree()) mctApply(d); } catch(e){}
   mctNext = Date.now() + wait; mctBusy = false;
 }
 function mctApply(d){
