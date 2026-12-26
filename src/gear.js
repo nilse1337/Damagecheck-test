@@ -115,7 +115,7 @@ function rangeWith(d, model){
   const c = S.char, at = RR.at, sk = RR.sk;
   if (sk.type === "magic"){
     const INT = c.int + (d.int || 0);
-    const MT = c.magic + (Math.floor(INT/2) - Math.floor(c.int/2)) + (d.matk || 0) + (S.dmgBuffs.meditation && medOk() ? 25 : 0);
+    const MT = c.magic + (Math.floor(INT/2) - Math.floor(c.int/2)) + (d.matk || 0) + (S.dmgBuffs.meditation ? 25 : 0);
     const mm = (at.ms/10 + 0.1) * 0.7, amp = ampMul();
     return {min: at.S*MT*(1 + INT*mm/125)*amp, max: at.S*MT*(1 + INT/125)*amp};
   }
