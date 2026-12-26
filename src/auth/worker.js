@@ -63,7 +63,7 @@ export default {
         return await admin(req, url, env, user, out);
       }
       if (url.pathname === "/inbox" && req.method === "POST") return await inbox(req, env, user, out);
-      if (url.pathname === "/tracker" && req.method === "GET") return await tracker(env, user, out);
+      if (url.pathname === "/tracker" && req.method === "GET") return await tracker(env, user, url.searchParams.get("name") || "", out);
       if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0, admin: await isAdmin(env, user.id), owner: isOwner(env, user.id), unread: (await env.DB.prepare("SELECT COUNT(*) AS n FROM suggestions s JOIN letters l ON l.sugg = s.id WHERE s.user = ? AND l.admin = 1 AND l.readt IS NULL").bind(user.id).first()).n});
       if (url.pathname === "/data" && req.method === "GET"){
         const r = await env.DB.prepare("SELECT data, updated FROM users WHERE id = ?").bind(user.id).first();
@@ -229,13 +229,26 @@ async function levels(origin, url, env, out){
 /* /tracker (login needed): the character you are tracking right now on Maple Classic Tracker, found by your Discord id. They ask
    not to keep a history of the map: nothing of the answer is stored here. Their limit: 300 a minute for everybody together. */
 let mctWait = 0;   // after a 429: no new calls before this time
-async function tracker(env, user, out){
+/* &name=…: when you aren't tracking that character, how far it was when the tracker last read it (last: null = not there or hidden). Their limit: 60 a minute.
+   They ask to keep an answer at most a day: here 5 minutes in memory, and the page never saves it */
+const MCT_LAST = new Map(); let mctLastWait = 0;
+async function mctLast(env, name){
+  const k = name.toLowerCase(), old = MCT_LAST.get(k); if (old && Date.now() - old.t < 300e3) return old.v;
+  if (Date.now() < mctLastWait) return undefined;
+  const r = await fetch("https://mapleclassictracker.app/api/v1/characters.json?name=" + encodeURIComponent(name), {headers: {"X-Partner-Key": env.MCT_KEY, "User-Agent": "damagecheck.it/1.0"}});
+  if (r.status === 429) mctLastWait = Date.now() + (+r.headers.get("Retry-After") || 60) * 1000;
+  if (!r.ok){ console.log("tracker name", r.status); return undefined; }
+  const L = ((await r.json()).characters || []).filter(c => String(c.name).toLowerCase() === k), v = L.length === 1 ? {level: L[0].level, exp: L[0].exp, pct: L[0].exp_percent} : null;   // two of that name (one in each world): no telling which
+  if (MCT_LAST.size > 500) MCT_LAST.clear(); MCT_LAST.set(k, {t: Date.now(), v}); return v;
+}
+async function tracker(env, user, name, out){
   if (!env.MCT_KEY) return out({ok: false, error: "not set up"}, 503);
   if (Date.now() < mctWait || (await offKeys(env)).includes("mctexp")) return out({ok: false, error: "paused"}, 503);
   const r = await fetch("https://mapleclassictracker.app/api/partner/current-map", {method: "POST", headers: {"X-Partner-Key": env.MCT_KEY, "Content-Type": "application/json", "User-Agent": "damagecheck.it/1.0"}, body: JSON.stringify({discord_id: String(user.id)})});
   if (r.status === 429) mctWait = Date.now() + (+r.headers.get("Retry-After") || 60) * 1000;
   if (!r.ok){ console.log("tracker", r.status); return out({ok: false, error: "tracker " + r.status}, 502); }
-  const d = await r.json(); return out(d.playing ? {ok: true, playing: true, name: d.character, level: d.level, exp: d.exp, pct: d.exp_percent, map: d.map && d.map.id, at: Date.parse(d.at)} : {ok: true, playing: false});
+  const d = await r.json(), last = /^[A-Za-z0-9]{3,12}$/.test(name) && !(d.playing && String(d.character).toLowerCase() === name.toLowerCase()) ? await mctLast(env, name).catch(() => undefined) : undefined;
+  return out(d.playing ? {ok: true, playing: true, name: d.character, level: d.level, exp: d.exp, pct: d.exp_percent, map: d.map && d.map.id, at: Date.parse(d.at), last} : {ok: true, playing: false, last});
 }
 
 const crMark = G => (/\/(\d+)-(\d+)-(\d+)-(\d+)@/.exec(G.emblem) || []).slice(1).map(Number);
