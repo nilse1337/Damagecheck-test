@@ -1,8 +1,15 @@
 /* best map per monster (MeowDB map data: spawns of that monster / all spawns on the map, respawn rate) */
 const MOB_MAP = {}; "Snail=Snail Hunting Ground I~Maple Road~40~40~0.7|Blue Snail=Snail Hunting Ground III~Maple Road~21~42~0.8|Shroom=Mushroom Garden~Rainbow Street~23~35~1|Red Snail=The Field West of Amherst~Rainbow Street~24~66~0.5|Stump=The Tree That Grew II~Victoria Road~28~70~1|Slime=The Tree That Grew II~Victoria Road~30~70~1|Pig=Thicket Around the Beach II~Victoria Road~18~48~1|Orange Mushroom=Mushroom Garden~Hidden Street~15~34~1.3|Ribbon Pig=L Forest I~Victoria Road~21~73~1|Dark Stump=West Domain of Perion~Victoria Road~21~65~1|Octopus=Damp Tree-Forest~Dungeon~19~46~0.8|Green Mushroom=West Rocky Mountain III~Victoria Road~32~67~0.9|Bubbling=Line 1 <Area 1>~Kerning City Subway~64~64~0.8|Axe Stump=The Forest North of Ellinia~Victoria Road~13~69~1|Blue Mushroom=The Blue Mushroom Forest~Hidden Street~16~32~1|Ghost Stump=Excavation Site I~Victoria Road~23~33~1.2|Stirge=Transfer Area~Kerning City Subway~38~38~0.7|Mano=Thicket Around the Beach III~Victoria Road~1~35~1.5|Jr. Necki=Dangerous Croko I~Warning Street~27~54~1|Horny Mushroom=Ant Tunnel IV~Dungeon~41~64~0.6|Dark Axe Stump=East Rocky Mountain V~Victoria Road~25~51~1.2|Wooden Mask=Excavation Site II~Victoria Road~30~53~0.8|Zombie Mushroom=Ant Tunnel III~Dungeon~61~99~0.6|Rocky Mask=Excavation Site III~Victoria Road~17~25~1.2|Wild Boar=The Land of Wild Boar II~Hidden Street~23~33~1|Evil Eye=The Cave of Evil Eye III~Dungeon~38~40~1.1|Iron Hog=Pig Park II~Hidden Street~22~22~0.7|Fairy=Lingering Regret~Deep Passage~5~42~0.5|King Clang=The King's Sandbar~Hidden Street~1~16~0.9|Ligator=The Swamp of Despair I~Warning Street~41~63~1|Fire Boar=The Burnt Land V~Warning Street~26~48~0.9|Curse Eye=Tree Dungeon, Forest Up North IX~Victoria Road~20~20~0.8|Jr. Wraith=Line 2 <Area 1>~Kerning City Subway~83~97~0.9|Jr. Boogie 1=The Valley of Death~Hidden Street~3~26~0.8|Jr. Boogie 2=Perilous Descent I~Deep Passage~3~23~0.5|Stumpy=Parched Land~Victoria Road~1~10~1|Lupin=Monkey Swamp I~Hidden Street~28~31~1|Lorang=A Look-Out Shed Around the Beach~Florina Road~36~63~1|Glowshroom=Hanging Gardens of Rot~Hidden Street~21~69~0.5|Cold Eye=The Tunnel That Lost Light I~Dungeon~32~52~0.8|Raffle=Forgotten Entrance II~Shallow Passage~14~32~0.8|Mushmom=Someone Else's House~Hidden Street~1~16~1.3|Zombie Lupin=Monkey Swamp III~Hidden Street~31~37~1.1|Golden Stirge=Primeval Forest II~Shallow Passage~6~19~1|Aqumander=Hanging Gardens of Rot~Hidden Street~29~69~0.5|Skeledog=Remains <Tomb> I~Victoria Road~16~23~1.1|Copper Drake=East Rocky Mountain VII~Victoria Road~22~57~0.8|Echopus=Lingering Regret~Deep Passage~16~42~0.5|Tortie=Hot Sand~Florina Road~25~38~1|Rafflesia=Hanging Gardens of Rot~Hidden Street~19~69~0.5|Mummydog=Remains <Tomb> III~Victoria Road~15~21~1.4|Wraith=Line 2 <Area 3>~Kerning City Subway~68~68~0.9|Shade=Cabin of the Forsaken~Hidden Street~1~1~1|Clang=Lorang and Clang~Florina Road~29~47~0.9|Drake=Drake's Meal Table~Dungeon~23~56~0.6|Duskmander=Rotting Shaft II~Deep Passage~14~23~0.8|Croco=Dangerous Croko II~Warning Street~24~54~1|Myewood=Lingering Regret~Deep Passage~21~42~0.5|Malady=The Forest of Evil II~Hidden Street~23~39~1|Zombie Mushmom=The Grave of Mushmom~Dungeon~1~16~1|Stone Golem=Golem's Temple III~Victoria Road~10~23~1.3|Rotten Mushroom=Precipice of Darkness~Deep Passage~17~38~0.6|Skeleton Soldier=Camp 1~Victoria Road~20~25~1|Dark Stone Golem=Sleepy Dungeon V~Dungeon~19~88~0.4|Sporewood=Dilapidated Tomb~Deep Passage~7~24~0.6|Red Drake=Dangerous Valley II~Hidden Street~17~30~1|Rotten Mushmom=Someone Else's Grave~Hidden Street~1~8~1|Wild Kargo=Wild Kargo's Area~Dungeon~14~31~1|Officer Skeleton=Camp 3~Victoria Road~14~20~1.1|Tauromacis=Sanctuary Entrance I~Dungeon~4~17~0.8|Commander Skeleton=Remains <Cliff>~Victoria Road~14~17~0.6|Taurospear=Sanctuary Entrance IV~Dungeon~5~12~0.8|Jr. Balrog=The Cursed Sanctuary~Dungeon~1~1~0.8".split("|").forEach(p => { const i = p.indexOf("="), [map, street, n, total, rate] = p.slice(i+1).split("~"); MOB_MAP[p.slice(0, i)] = {map, street, n:+n, total:+total, rate:+rate}; });
 const mapId = m => m && (m.id || MAP_IDS[m.map + "~" + m.street]);
+/* a map's EXP and mesos per hour come from every monster on it. They only stand for a monster that gives at least half as much of both (spawns x per kill) as the one that gives the most there:
+   a level 4 Red Snail is not worth what the boars around it pay */
+const MAP_TOP = new Map();   // map id -> [EXP, mesos] of the monster that gives the most
+function mobMain(e, id, n){
+  if (!MAP_TOP.has(id)) MAP_TOP.set(id, RAW.filter(x => !(x[5] & 1)).reduce((t, x) => { const q = (MOB_MAPS[x[0].slice(1)] || []).find(q => q[0] === id); return q ? [Math.max(t[0], q[1] * x[10]), Math.max(t[1], q[1] * mobMesos({id:x[0], name:x[1], level:x[2]}).avg)] : t; }, [0, 0]));
+  const t = MAP_TOP.get(id); return n * e.exp * 2 >= t[0] && n * mobMesos(e).avg * 2 >= t[1];
+}
 /* the map to train a monster on: the one with the best average EXP / hr (Maple Classic Tracker, around your level),
-   out of the maps with at least half as many of that monster as its fullest map. No tracker data: the fullest map */
+   out of the maps with at least half as many of that monster as its fullest map where it is a main monster (mobMain). None tracked: the fullest map, without a rate (side) */
 const MM = {d:0, lv:0, c:new Map()};
 function mobMap(e){
   const base = MOB_MAP[e.name] || MOB_MAP[String(e.name).replace(/\s*\(.*\)$/, "")] || null;
@@ -11,13 +18,13 @@ function mobMap(e){
   if (MM.c.has(e.id)) return MM.c.get(e.id);
   let best = base, bk = [-1, -1];
   for (const [id, n] of MOB_MAPS[String(e.id).replace(/^m/, "")] || []){
-    if (n * 2 < base.n || !MAP_NAMES[id]) continue;
+    if (n * 2 < base.n || !MAP_NAMES[id] || !mobMain(e, id, n)) continue;
     const [map, street] = MAP_NAMES[id], x = mapExpRate({map, street, id}); if (!x) continue;
     const k = [x.near ? 1 : 0, x.all ? x.all[0] : x.exp];
     if (k[0] > bk[0] || k[0] === bk[0] && k[1] > bk[1]){ bk = k;
       best = id === mapId(base) ? base : {map, street, id, n, total:Object.values(MOB_MAPS).reduce((t, L) => t + ((L.find(q => q[0] === id) || [0, 0])[1]), 0), rate:(Object.values(MOB_MAP).find(q => q.map === map && q.street === street) || base).rate}; }
   }
-  if (bk[0] >= 0) best = {...best, best:1};
+  best = bk[0] >= 0 ? {...best, best:1} : {...base, side:1};
   MM.c.set(e.id, best); return best;
 }
 /* the ideal way to train on a monster for YOUR class: map, solo/party size, spawns per person
@@ -232,7 +239,7 @@ if (typeof window !== "undefined") setTimeout(loadExpRates, 0);   // before the 
 const EXPR_CLS = {Warrior:"Warriors", Magician:"Magicians", Bowman:"Bowmen", Thief:"Thieves"};   // the tracker knows the class, not the job
 /* the rate for your level (steps of 5): your own class first, else the average player of any class; nobody near your level: the closest level there is */
 function mapExpRate(m){
-  loadExpRates();
+  loadExpRates(); if (m && m.side) return null;
   const id = mapId(m), R = EXPR.d && EXPR.d.r; if (!id || !R) return null;
   const c = jobOf().cls, cls = c[0].toUpperCase() + c.slice(1), near = Math.round(S.level / 5) * 5;
   const at = (k, lv) => (R[k] && R[k][lv] && R[k][lv][+id]) || null;
@@ -253,7 +260,7 @@ function expRateTip(m, r){
 }
 /* mesos per hour players really pick up on the map, same idea: your class, else the average of the other classes (weighted by players; the API has no all-class number), else the closest level */
 function mapMesoRate(m){
-  loadExpRates();
+  loadExpRates(); if (m && m.side) return null;
   const id = mapId(m), R = EXPR.d && EXPR.d.r; if (!id || !R) return null;
   const c = jobOf().cls, cls = c[0].toUpperCase() + c.slice(1), near = Math.round(S.level / 5) * 5, K = Object.keys(EXPR_CLS);
   const at = (k, lv) => { const x = R[k] && R[k][lv] && R[k][lv][+id]; return x && x[2] != null ? x : null; };
