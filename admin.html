@@ -132,7 +132,8 @@ h3{margin:0 0 10px;font-size:16px}
 .req{border-top:1px solid var(--line);padding:9px 0;width:min(760px,calc(100vw - 84px))}.req summary{cursor:pointer;display:flex;gap:10px;align-items:baseline}
 .req summary .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.req[open] summary .t{visibility:hidden}.req summary::before{content:"▸";color:var(--muted)}.req[open] summary::before{content:"▾"}
 .req summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.req .note{max-width:none;margin:8px 0 12px}.req select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:14px}
-.req textarea{width:100%;height:92px;font:inherit;font-size:14px;resize:vertical;margin:4px 0}.reqmsg{margin-top:12px}.reqmsg label{font-weight:600;font-size:14px}
+.req textarea{width:100%;height:92px;font:inherit;font-size:14px;resize:vertical;margin:4px 0}.talk{display:flex;flex-direction:column;gap:8px;margin-top:12px}.talk div{max-width:85%;border-radius:10px;padding:8px 12px;background:var(--panel2);align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.talk .us{align-self:flex-end;background:rgba(88,101,242,.22)}.talk small{display:block;color:var(--muted);font-size:12px;white-space:normal}.talk small button{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}.newre{background:#dc2626;color:#fff;border-radius:9px;padding:1px 8px;font-size:12px;font-weight:700}
+.reqmsg{margin-top:12px}.reqmsg label{font-weight:600;font-size:14px}
 .acttab td:nth-child(3){max-width:520px}
 textarea{width:min(900px,90vw);height:55vh;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
 a{color:#8ab4ff}
@@ -696,43 +697,47 @@ async function showAdmins(){
     <p class="muted small">${j.owner ? "Make someone admin from their account page (⭐ Make this user admin). They have to have logged in once." : "Only an owner can add or remove admins."}</p>`;
 }
 /* ---- suggestions from the site's form, per topic: open, judge, and after "Accept" the sender gets one thank-you on the site ---- */
-const REQST = [["new", "New"], ["accepted", "Accepted"], ["declined", "Declined"]];
+const REQST = [["new", "New"], ["accepted", "Accepted"], ["declined", "Declined"], ["replies", "Replies"]];   // Replies: the conversations a player wrote back in
+const answers = r => r.letters.filter(l => !l.admin), unreadRe = r => answers(r).filter(l => !l.readt).length, OPENREQ = new Set();
 let REQ = null, reqView = "new";
 const DRAFT = {};   // messages being typed: the list is drawn again after every click
 // one suggestion with its buttons: on the Requests tab and on the profile of the account that sent it
 function reqItem(r, topics){
   const acts = r => [["accepted", "✓ Accept", "acc"], ["declined", "Decline", "red"], ["new", "Back to new", ""]].filter(x => x[0] !== r.status).map(([s, l, c]) => `<button class="btn ${c}" data-st="${s}">${l}</button>`).join("");
-  return `<details class="req" data-id="${esc(r.id)}">
-      <summary><span class="t">${esc(r.msg)}</span><span class="muted small" title="${esc(when(r.t))}">${ago(r.t)}</span></summary>
+  return `<details class="req" data-id="${esc(r.id)}"${OPENREQ.has(r.id) ? " open" : ""}>
+      <summary><span class="t">${esc(r.msg)}</span>${unreadRe(r) ? `<span class="newre">${unreadRe(r)} new</span>` : ""}<span class="muted small" title="${esc(when(r.t))}">${ago(r.t)}</span></summary>
       <p class="note">${esc(r.msg)}</p>
       <div class="kv small"><span>Sent</span><span>${esc(when(r.t))} · ${esc(r.site)} site</span>
         <span>Linked to</span><span>${r.user ? `Discord account <a href="#user=${esc(r.user)}">${esc(r.uname || r.user)}</a> and the browser it was sent from` : "The browser it was sent from (not logged in)"}</span>
         ${r.char ? `<span>Character</span><span>${esc(r.char)} <span class="muted">(as shown on their page)</span></span>` : ""}${r.sender ? `<span>Name in form</span><span>${esc(r.sender)}</span>` : ""}
         ${r.decided ? `<span>${r.status === "accepted" ? "Accepted" : "Declined"}</span><span>${esc(when(r.decided))}</span>` : ""}
-        ${r.seen || r.status === "accepted" ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}
-        ${r.reply && r.status !== "new" ? `<span>Message</span><span>sent ${esc(when(r.replyt))} · ${r.readt ? "read " + esc(when(r.readt)) : "not read yet"}</span>` : ""}</div>
-      <div class="reqmsg">${r.user ? `<label for="m-${esc(r.id)}">Message to ${esc(r.uname || r.user)} (optional)</label><textarea id="m-${esc(r.id)}" maxlength="2000">${esc(DRAFT[r.id] ?? r.reply ?? "")}</textarea>
-        <p class="muted small" style="margin:0">They read it in their inbox on the site, from "Damage Check". ${r.status === "new" ? "It is sent when you click Accept or Decline." : "Send it empty to take it back."}</p>`
+        ${r.seen || r.status === "accepted" ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
+      ${r.letters.length ? `<div class="talk">${r.letters.map(l => `<div class="${l.admin ? "us" : ""}"><small>${l.admin ? "Damage Check" : esc(r.uname || r.user)} · ${esc(when(l.t))}${l.admin ? ` · ${l.readt ? "read" : "not read yet"} · <button data-drop="${l.id}">Take back</button>` : ""}</small>${esc(l.msg)}</div>`).join("")}</div>` : ""}
+      <div class="reqmsg">${r.user ? `<label for="m-${esc(r.id)}">Message to ${esc(r.uname || r.user)}</label><textarea id="m-${esc(r.id)}" maxlength="2000">${esc(DRAFT[r.id] || "")}</textarea>
+        <p class="muted small" style="margin:0">They read it in their inbox on the site, from "Damage Check", and can write back. Accept and Decline also send what you typed here.</p>`
         : `<p class="muted small" style="margin:0">✉ No message possible: this was sent without logging in, so there is no inbox.</p>`}</div>
-      <div class="row" style="margin-top:12px">${r.user && r.status !== "new" ? `<button class="btn" data-msg>✉ ${r.reply ? "Update" : "Send"} message</button>` : ""}${acts(r)}<select aria-label="Topic">${topics.map(x => `<option value="${esc(x.k)}"${x.k === r.topic ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></details>`;
+      <div class="row" style="margin-top:12px">${r.user ? `<button class="btn" data-msg>✉ Send message</button>` : ""}${acts(r)}<select aria-label="Topic">${topics.map(x => `<option value="${esc(x.k)}"${x.k === r.topic ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></details>`;
 }
 function bindReqs(list, done){
   main.querySelectorAll(".req").forEach(d => {
     const r = list.find(x => x.id === d.dataset.id);
     const save = async (el, ch, msg) => { el.disabled = true;
-      try { const j = await api("/admin/action", "POST", {action: "request", request: r.id, ...ch}); for (const k in j) if (k !== "ok") r[k] = j[k]; if (ch.reply !== undefined) delete DRAFT[r.id]; toast(msg); done(); }
+      try { const j = await api("/admin/action", "POST", {action: "request", request: r.id, ...ch}); for (const k in j) if (k !== "ok") r[k] = j[k]; if (ch.reply) delete DRAFT[r.id]; toast(msg); done(); }
       catch (e) { el.disabled = false; toast("Failed: " + e.message); } };
     const T = d.querySelector("textarea"), text = () => T.value.trim(); if (T) T.oninput = () => { DRAFT[r.id] = T.value; };
-    d.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { const s = b.dataset.st, reply = T && s !== "new" && (text() || r.reply) ? {reply: text()} : {};
+    d.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { const s = b.dataset.st, reply = T && s !== "new" && text() ? {reply: text()} : {};
       save(b, {status: s, ...reply}, (s === "accepted" && !r.seen ? "Accepted. They see a thank-you on the site" : "Saved") + (reply.reply ? ", message sent" : "")); });
-    const M = d.querySelector("[data-msg]"); if (M) M.onclick = () => text() || r.reply ? save(M, {reply: text()}, text() ? "Message sent" : "Message taken back") : T.focus();
+    const M = d.querySelector("[data-msg]"); if (M) M.onclick = () => text() ? save(M, {reply: text()}, "Message sent") : T.focus();
+    d.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => save(b, {drop: b.dataset.drop}, "Message taken back"));
+    d.ontoggle = () => { OPENREQ[d.open ? "add" : "delete"](r.id); if (!d.open || !unreadRe(r)) return;   // opened = their answers are read
+      const L = answers(r); api("/admin/action", "POST", {action: "request", request: r.id, read: L[L.length - 1].id}).then(() => { L.forEach(l => l.readt = l.readt || Date.now()); if (REQN) REQN -= r.status !== "new"; nav(); }).catch(() => {}); };
     d.querySelector("select").onchange = e => save(e.target, {topic: e.target.value}, "Topic changed");
   });
 }
 async function showRequests(){ REQ = await api("/admin/requests"); drawRequests(); }
 function drawRequests(){
-  const n = s => REQ.requests.filter(r => r.status === s).length, L = REQ.requests.filter(r => r.status === reqView); REQN = n("new"); nav();
-  main.innerHTML = `<nav class="scanview" style="margin-bottom:16px">${REQST.map(([k, l]) => `<button data-rv="${k}" class="${reqView === k ? "on" : ""}">${l} (${n(k)})</button>`).join("")}</nav>`
+  const of = s => REQ.requests.filter(r => s === "replies" ? answers(r).length : r.status === s), n = s => of(s).length, L = of(reqView), re = REQ.requests.filter(unreadRe).length; REQN = REQ.requests.filter(r => r.status === "new" || unreadRe(r)).length; nav();
+  main.innerHTML = `<nav class="scanview" style="margin-bottom:16px">${REQST.map(([k, l]) => `<button data-rv="${k}" class="${reqView === k ? "on" : ""}">${l} (${n(k)})${k === "replies" && re ? ` <span class="newre">${re} new</span>` : ""}</button>`).join("")}</nav>`
     + (REQ.topics.map(t => [t, L.filter(r => r.topic === t.k)]).filter(x => x[1].length).map(([t, R]) => `<div class="card"><h3>${esc(t.name)} (${R.length})</h3>${R.map(r => reqItem(r, REQ.topics)).join("")}</div>`).join("")
     || `<div class="card"><p class="muted" style="margin:0">Nothing here.</p></div>`)
     + `<p class="muted small">The topic is guessed from the words in the text; change it with the list if it is wrong. Only suggestions sent since this page exists are here.</p>`;
