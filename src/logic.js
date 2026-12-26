@@ -58,7 +58,10 @@ SKILLS.forEach(s => { if (s.ms === "A") s.ms = MS_A; if (s.ms === "B") s.ms = MS
 const skillByKey = k => SKILLS.find(s => s.k === k) || SKILLS[0];
 
 /* accuracy at the highest level, from the game's own skill texts (Classic World 3.1). Bless gives none here: 15% less damage taken */
-const BUFFS = [["nimble","Nimble Body",15],["precise","Precise Strikes",20],["focus","Focus",25],["bless","Bless",0],["mastery","Weapon Mastery",20]];
+const BUFFS = [["nimble","Nimble Body",15],["precise","Precise Strikes",20],["focus","Focus",25],["bless","Bless",0],["mastery","Sword Mastery",20]];
+/* who gets them. Of all weapon masteries only Sword Mastery gives accuracy: Fighter, Page and what they become, with a sword in hand (9, 12; an unknown weapon counts as one) */
+const BUFF_JOBS = {nimble:["thief"], focus:["bowman"], precise:["warrior"], mastery:["fighter","crusader","page","whiteknight"]};
+const buffFits = (k, job, weapon) => !BUFF_JOBS[k] || (BUFF_JOBS[k].includes(job) || BUFF_JOBS[k].includes((JOBS[job] || {}).cls)) && !(k === "mastery" && weapon && ![9, 12].includes(weapon.sub));
 const CLASSES = {
   warrior:{label:"Warrior",stat:"Total DEX",div:2.5,add:10},
   bowman:{label:"Bowman",stat:"Total DEX",div:4.8,add:20},
@@ -257,7 +260,7 @@ const OWN_BUFFS = [["ironbody","Iron Body","warrior",1001000,"+40% W.DEF"],["iro
   ["booster","Weapon Booster","2nd",{9:1101002, 15:1301002, 19:3101001, 20:3201001, 21:4201000, 22:4101000},"Attack speed +2 stages"],
   ["mguard","Magic Guard","magician",2001000,"Damage goes to MP"],["marmor","Magic Armor","magician",2001001,"+120 W.DEF · +120 M.DEF"],["invincible","Invincible","CLERIC",2301002,"Less physical damage"],
   ["soul","Soul Arrow","bow2",{19:3101003, 20:3201003},"No arrows used up"],["darksight","Dark Sight","thief",4001001,"Can't be hit, can't attack"],["nimblefeet","Nimble Feet","","0001002","+10 Speed for 30 sec"]];
-function buffSum(){ return BUFFS.reduce((s,[k,,v]) => s + (S.buffs[k] ? v : 0), 0); }
+function buffSum(){ return BUFFS.reduce((s,[k,,v]) => s + (S.buffs[k] && buffFits(k, S.char.job, (S.gear || {}).weapon) ? v : 0), 0); }
 function totalAcc(){ return Math.max(0, S.baseAcc + potSum("acc") + buffSum()); }
 
 function monsters(){

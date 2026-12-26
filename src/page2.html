@@ -3936,13 +3936,13 @@ function renderChar(){
   $("accNote").innerHTML = `Total ACC <b class="mono" style="color:var(--accent2)">${totalAcc()}</b>${extra ? ` <span class="note">(${S.baseAcc} + ${extra} from potions/buffs)</span>` : ''}`;
   document.querySelectorAll("[data-char]").forEach(el => { if (document.activeElement !== el) el.value = ch[el.dataset.char]; });
   // only the buffs your class can get: its own skills, plus Bless (a party buff from a Cleric)
-  const BUFF_FOR = {nimble:["thief"], focus:["bowman"], precise:["warrior"], mastery:["warrior","bowman","thief"]};
-  { let chg = false; BUFFS.forEach(([k]) => { if (BUFF_FOR[k] && !BUFF_FOR[k].includes(ch.cls) && S.buffs[k]){ S.buffs[k] = false; chg = true; } });
+  const canBuff = k => buffFits(k, ch.job, (S.gear || {}).weapon);
+  { let chg = false; BUFFS.forEach(([k]) => { if (S.buffs[k] && !canBuff(k)){ S.buffs[k] = false; chg = true; } });
     const magic = RR && RR.type === "magic", okG = g => magic ? !["atk", "crit", "critd"].includes(g) : g !== "matk";
     const keep = (S.pots || []).filter(id => { const p = POTIONS.find(x => x[0] === id); return p && okG(p[2]); });
     if (keep.length !== (S.pots || []).length){ S.pots = keep; chg = true; }
     if (chg) setTimeout(() => renderAll(), 0); }   // another class: drop buffs and potions it can't use
-  $("buffChips").innerHTML = BUFFS.filter(([k]) => !BUFF_FOR[k] || BUFF_FOR[k].includes(ch.cls)).map(([k,n,v]) => `<button type="button" class="ittile ${S.buffs[k]?'on':''}" data-buff="${k}">${itIcon(BUFF_ICON[k], BUFF_EMO[k] || '✨', 'skill')}<span><b>${n}</b><small>${v ? `+${v} ACC` : '−15% damage taken'}</small></span>${S.buffs[k] ? '<i class="itok">✓</i>' : ''}</button>`).join("");
+  $("buffChips").innerHTML = BUFFS.filter(([k]) => canBuff(k)).map(([k,n,v]) => `<button type="button" class="ittile ${S.buffs[k]?'on':''}" data-buff="${k}">${itIcon(BUFF_ICON[k], BUFF_EMO[k] || '✨', 'skill')}<span><b>${n}</b><small>${v ? `+${v} ACC${k === 'mastery' ? ' with a sword' : ''}` : '−15% damage taken'}</small></span>${S.buffs[k] ? '<i class="itok">✓</i>' : ''}</button>`).join("");
   $("dmgBuffs").innerHTML = ch.cls === "magician"
     ? (() => { const tg = (JOBS[ch.job] || {}).tags || [], fpil = tg.includes("F/P") || tg.includes("I/L"), third = tg.includes("F/P Mage") || tg.includes("I/L Mage"), alv = +S.dmgBuffs.ampLv || 30;
         const il = tg.includes("I/L") || tg.includes("I/L Mage");
@@ -6216,8 +6216,7 @@ function impBuffList(job){
   if (!mage) out.push({id:"rage", cat:"skill", name:job === "fighter" ? "Rage" : "Rage (party)", icon:itIcon(1101004, "😤", "skill"), lv:30});
   if (job === "spearman") out.push({id:"ironwill", cat:"skill", name:"Iron Will", icon:itIcon(1301004, "🛡", "skill"), lv:30});
   out.push({id:"haste", cat:"skill", name:cls === "thief" && j.sub ? "Haste" : "Haste (party)", icon:itIcon(4101001, "💨", "skill"), lv:20});
-  const OWN = {nimble:["thief"], focus:["bowman"], precise:["warrior"], mastery:["warrior", "bowman", "thief"]};
-  BUFFS.filter(([k]) => OWN[k] && OWN[k].includes(cls)).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", name:n, icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
+  BUFFS.filter(([k, , v]) => v && buffFits(k, job)).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", name:n, icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
   // potions: magic for a magician, accuracy for the others; "(event)" ones under event
   // (W.ATK ones for the others too: they turn the ATTACK red like Rage, but leave W.Def alone)
   POTIONS.filter(p => mage ? p[3].matk : p[2] === "acc" || p[3].watk).forEach(p => out.push({id:"pot_" + p[0], cat:/\(event\)/.test(p[1]) ? "event" : "potion", name:p[1].replace(/ \(event\)/, ""), icon:itIcon(POT_ICON[p[0]], "🧪", "item"), magic:mage ? p[3].matk || 0 : 0, acc:mage ? 0 : p[3].acc || 0, watk:mage ? 0 : p[3].watk || 0}));
