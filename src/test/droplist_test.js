@@ -24,6 +24,11 @@ console.log("ok", real.size);
   for (const id in MAP_NPCS){ assert((names[id] || NPC_MAPS[id]) && MOB_SPAWNS[id] && at(`small/${id}.webp`), id); for (const q of MAP_NPCS[id]) assert(q[1] && at(`npc/${q[0]}.webp`), q[1]); }
   console.log("npcs ok", Object.keys(MAP_NPCS).length);
 }
+{ // recent maps: newest first, each map once, at most three; an older time never pushes a newer one down
+  const seen = new Function(src.match(/const mapsSeen = .*/)[0] + "; return mapsSeen")();
+  let L = []; for (const [id, t] of [["a", 1], ["b", 2], ["a", 3], ["c", 4], ["d", 5]]) L = seen(L, id, t);
+  assert.deepEqual(L, [["d", 5], ["c", 4], ["a", 3]]); assert.deepEqual(seen(L, "e", 2), L);
+}
 { // the kills per drop from Maple Classic Tracker go by item name
   const {mctIndex, mctKey} = new Function(ms.match(/const mctKey = .*/)[0] + ms.match(/const mctIndex = .*/)[0] + "; return {mctIndex, mctKey}")();
   assert(mctIndex(JSON.parse(rd("../mctdrops.json")).m)[38][mctKey("White Potion")][1] > 0);

@@ -255,7 +255,6 @@ body > header > .dcwrap{margin-left:8px}
   const place = () => { if (!menuOpen) return; const r = wrap.getBoundingClientRect(); menu.style.top = Math.round(r.bottom + 8) + "px"; menu.style.right = Math.max(12, Math.round(innerWidth - r.right)) + "px"; };
   addEventListener("resize", place); addEventListener("scroll", place, {passive: true});
   let menuOpen = false, delSure = false;
-  const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); };
   function draw(){
     const u = auth && auth.user;
     window.mfDiscord = u ? {id: u.id, name: u.name} : null;   // the scanner's debug reports say who sent them
