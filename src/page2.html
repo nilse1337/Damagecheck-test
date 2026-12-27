@@ -794,6 +794,13 @@ body:not(.cbopen) #edBox{display:none}.edbox{position:relative}.edq{display:bloc
 #potChips>.itgrid,#moreBuffs>.itgrid{position:relative}#potChips>.itgrid::before{content:"";position:absolute;inset:-7px auto -7px -14px;border-left:1px solid var(--line2)}#potChips .itgh{margin-top:0}.edin p{margin:0 0 10px}
 .edwin:not([data-ed=char]) .cb-groups,.edwin:not([data-ed=pots]) .mpots,.edwin:not([data-ed=buffs]) .mbuffs,.edwin:not([data-ed=""]) ~ .ttclosew{display:none}
 @media (max-width:760px){.edbtns{gap:8px}.edb{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:5px;padding:10px 6px;text-align:center}.edb i{grid-row:auto}.edb b{font-size:13px}.edb small{display:none}.edin{padding:12px 10px 8px}}
+/* TRIAL (pc only): three ways to get there in one click. 1 = the buttons always stand under the character, 2 = small in the bottom right corner next to the character, 3 = the edit button opens the part you used last */
+.edtry{display:none}
+@media (min-width:901px){.edtry{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font:700 12.5px Nunito,system-ui,sans-serif;color:var(--text)}.edtry button{min-width:30px;height:28px;border:1px solid var(--line2);border-radius:8px;background:var(--panel2);color:var(--text);font:inherit;cursor:pointer}.edtry button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  body[data-edv] :is(.edq,.edbox > .ttclosew){display:none}
+  body:is([data-edv="1"],[data-edv="2"]) #edBox.edbox{display:block}body:is([data-edv="1"],[data-edv="2"]) #btnMore{display:none}
+  body[data-edv="2"] .cb-top{min-height:104px}body[data-edv="2"] .edbox{margin-top:-58px;pointer-events:none}body[data-edv="2"] .edbox > *{pointer-events:auto}
+  body[data-edv="2"] .edbtns{width:fit-content;margin-left:auto;grid-template-columns:repeat(3,auto);gap:8px}body[data-edv="2"] .edb{gap:0 8px;padding:9px 14px}body[data-edv="2"] .edb i{grid-row:auto;font-size:18px}body[data-edv="2"] .edb small{display:none}body[data-edv="2"] .edb b{font-size:14px}}
 .cb-right{display:contents}.cb-actions .btn{white-space:nowrap}.cb-grp .gh[aria-disabled=true]{cursor:default;filter:none}.gh[aria-disabled=true] :is(.gchev,.cbsum){display:none}
 @media (max-width:500px){.cbj{display:none}}
 .cb-groups .mstats{--gc:var(--c-mobs);display:flex;flex-direction:column;min-width:0;border:1px solid color-mix(in srgb,var(--gc) 38%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--panel) 70%,transparent)}
@@ -5382,9 +5389,10 @@ for (const [left, right, i, get, set, min, what] of [[".mstats", ".cg-char", 0, 
   d.onkeydown = ev => { const n = {ArrowLeft:-.05, ArrowRight:.05}[ev.key]; if (n){ ev.preventDefault(); put(part() + n); save(); } };
 }
 /* "What do you want to edit?": k = the picked window (char, pots, buffs) or null. The window flows out from under its button, or from one height to the next; one line runs around both (ttDraw) */
-let ED = null;
-const edLine = () => ttDraw($("edWin"), $("edBtns"), $("edBox"), ED && S.moreOpen ? $("edBtns").querySelector(".open") : null);
-function edSet(k){ ED = k; $("edWin").dataset.ed = k || ""; $("edBtns").querySelectorAll(".edb").forEach(b => { const on = b.dataset.ed === k; b.classList.toggle("open", on); b.setAttribute("aria-expanded", on); }); edLine(); }
+let ED = null, EDLAST = "char";
+const edV = () => CB_M.matches ? "" : document.body.dataset.edv;
+const edLine = () => ttDraw($("edWin"), $("edBtns"), $("edBox"), ED && $("edBox").offsetParent ? $("edBtns").querySelector(".open") : null);
+function edSet(k){ ED = k; if (k) EDLAST = k; $("edWin").dataset.ed = k || ""; $("edBtns").querySelectorAll(".edb").forEach(b => { const on = b.dataset.ed === k; b.classList.toggle("open", on); b.setAttribute("aria-expanded", on); }); edLine(); }
 function edShow(k){
   const w = $("edWin"), h0 = w.offsetHeight, end = () => { w.classList.remove("folding"); if (!k) edSet(null); edLine(); };
   w.getAnimations().forEach(a => a.cancel()); w.classList.remove("folding"); if (k) edSet(k);
@@ -5396,10 +5404,14 @@ function edShow(k){
   w.animate([{height:h0 + "px", marginTop:m(h0)}, {height:h1 + "px", marginTop:m(h1)}], {duration:T, easing:k ? "cubic-bezier(.22,1,.36,1)" : "ease-in-out"}).onfinish = end;
 }
 $("edBtns").onclick = ev => { const b = ev.target.closest(".edb"); if (b) edShow(ED === b.dataset.ed ? null : b.dataset.ed); };
-document.addEventListener("click", ev => { if (ev.target.closest("[data-edclose]")){ edShow(null); $("edBtns").querySelector(".open").focus({preventScroll:true}); } });
+document.addEventListener("click", ev => { if (ev.target.closest("[data-edclose]")){ if (edV() === "3"){ foldUp($("edBox").querySelector(":scope > .ttclosew button")); return; } edShow(null); $("edBtns").querySelector(".open").focus({preventScroll:true}); } });
 $("edWin").firstElementChild.insertAdjacentHTML("beforeend", foldBtn('data-edclose="1"', "this part"));
+// TRIAL: the switch between the three examples
+{ const h = $("charbar").previousElementSibling, set = v => { document.body.dataset.edv = v; try { localStorage.setItem("proef_editor", v); } catch(e){} edSet(null); S.moreOpen = false; if (RR) renderChar(); h.querySelectorAll(".edtry button").forEach(b => b.classList.toggle("on", b.textContent === v)); };
+  h.insertAdjacentHTML("beforeend", '<span class="edtry">Example <button type="button">1</button><button type="button">2</button><button type="button">3</button></span>');
+  h.querySelector(".edtry").onclick = ev => { if (ev.target.tagName === "BUTTON") set(ev.target.textContent); }; let v; try { v = localStorage.getItem("proef_editor"); } catch(e){} set(v || "1"); }
 { const ro = new ResizeObserver(edLine); ro.observe($("edWin")); ro.observe($("edBtns")); }
-$("btnMore").onclick = () => { S.moreOpen = !S.moreOpen; edSet(null); renderAll(); if (S.moreOpen && CB_M.matches) setTimeout(() => $("edBox").scrollIntoView({behavior:"smooth", block:"nearest"}), 30); };
+$("btnMore").onclick = () => { S.moreOpen = !S.moreOpen; edSet(null); renderAll(); if (S.moreOpen && edV() === "3") edShow(EDLAST); if (S.moreOpen && CB_M.matches) setTimeout(() => $("edBox").scrollIntoView({behavior:"smooth", block:"nearest"}), 30); };
 function addPotion(id){ const p = POTIONS.find(x => x[0] === id); if (!p) return;
   // same group (or a combined attack buff) replaces the old one, like in game
   const clash = q => q[2] === p[2] || (p[2] === "both" && (q[2] === "atk" || q[2] === "matk")) || (q[2] === "both" && (p[2] === "atk" || p[2] === "matk"));
