@@ -21,7 +21,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  await ed(p,'buffs');assert(!await p.isVisible('[data-buffall]'),'a big screen shows every buff at once');
  const all=(await names(p,'#moreBuffs .ittile')).join();for(const n of ['Rage','Meditation','Haste','Iron Body','Weapon Booster'])assert(all.includes(n),n);assert(!/Iron Will|Magic Guard|Soul/.test(all),all);
  const n0=await num(p);await p.click('[data-dbuff=haste]');assert.equal(await num(p),n0,'Haste changes no number');await p.click('[data-dbuff=rage]');assert.notEqual(await num(p),n0,'Rage counts');
- assert.equal(await p.textContent('.edb[data-ed=buffs] small'),'2 on');await ed(p,'pots');await p.click('[data-potev]');await p.click('[data-potadd=turkey]');assert.match(await p.textContent('.edb[data-ed=pots] small'),/Turkey/);
+ assert.equal(await p.textContent('.edb[data-ed=buffs] small'),'2 on');await ed(p,'pots');await p.click('[data-potev]');await p.evaluate(()=>window.__pics=[...document.querySelectorAll('#edWin .itic img')]);await p.click('[data-potadd=turkey]');assert(await p.evaluate(()=>__pics.length&&__pics.every(i=>i.isConnected)),'a click makes no picture again (they blinked)');assert.match(await p.textContent('.edb[data-ed=pots] small'),/Turkey/);
  await p.waitForTimeout(400);if(OUT)await p.locator('#charbar').screenshot({path:OUT+'/pc-open.png'});
  await ed(p,'buffs');
  await p.click('[data-buff=bless]');assert((await num(p)).endsWith(acc),'Bless gives no accuracy');
