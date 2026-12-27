@@ -224,7 +224,7 @@ const DEFAULTS = {
   level:30, baseAcc:65, potion:0, element:"none", buffs:{}, darkness:0, mode:"mscw",
   bClass:"warrior", bPrimary:25, bLuk:4, bGear:0, weakMul:1.25, strongMul:0.75,
   char:{cls:"warrior", job:"warrior", str:132, dex:30, int:4, luk:4, atkMin:59, atkMax:172, magic:2, critRate:5, critDmg:120},
-  skill:"power-strike", skillLv:20, dmgBuffs:{}, moreOpen:false, tab:"acc",
+  skill:"power-strike", skillLv:20, dmgBuffs:{}, tab:"acc",
   search:"", region:"all", status:"all", elFilter:"all", sort:"level:1",
   selectedId:"m19", pinned:{}, overrides:{}, customMobs:[], theme:"dark"
 };
