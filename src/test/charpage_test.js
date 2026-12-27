@@ -134,7 +134,9 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
     const shot = async (p, k) => { assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), k + " too wide"); if (OUT) await p.screenshot({path: `${OUT}/${n}-${k}.png`, fullPage: true}); };
     // a visitor without a character of their own: the page, no welcome window over it, nothing to release
     let {c, p} = await open(null, "#char/windia/Owner");
-    assert(await p.locator("#charBody h2", {hasText: "Owner"}).isVisible()); assert(!await p.locator("#welcome.on").count()); assert(!await p.locator("[data-cprelease]").count()); assert(await p.locator(".cpsec .lvc").count()); assert.equal(await p.locator(".cpsec .heq").count(), 2); await shot(p, "bezoeker");
+    assert(await p.locator("#charBody h2", {hasText: "Owner"}).isVisible()); assert(!await p.locator("#welcome.on").count()); assert(!await p.locator("[data-cprelease]").count()); assert(await p.locator(".cpsec .lvc").count());
+    const dot = p.locator(".cpsec .lvh").nth(2); await dot.hover(); await p.waitForTimeout(300); assert.deepEqual(await dot.locator("text").evaluate(e => [e.textContent, getComputedStyle(e).opacity]), ["40", "1"], "the level under the dot"); if (OUT) await p.locator(".cpsec .lvc").screenshot({path: `${OUT}/${n}-level.png`}); await p.mouse.move(0, 0);
+    assert.equal(await p.locator(".cpsec .heq").count(), 2); await shot(p, "bezoeker");
     await p.evaluate(() => { location.hash = "#char/windia/Nobody"; }); await p.waitForTimeout(600); assert(/no page for Nobody/.test(await p.locator("#charBody").innerText())); await shot(p, "geen-pagina");
     await p.evaluate(() => { location.hash = "#profile"; }); await p.waitForTimeout(600); assert(await p.locator("#charBody [data-dcgo]").isVisible()); assert(await p.locator("#profMedals .mall").isVisible()); await shot(p, "uitgelogd"); await c.close();
     // logged in: My Profile from the menu, switching between your characters, releasing one
