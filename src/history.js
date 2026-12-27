@@ -143,6 +143,8 @@ function histNextIn(sel, key, v){ const L = [...document.querySelectorAll(sel)].
 function histForget(name){ const k = charKey(name); HIST.snaps = HIST.snaps.filter(s => charKey(s.name) !== k); const used = new Set(HIST.snaps.map(s => s.pic)); for (const p in HIST.pics) if (!used.has(p)) delete HIST.pics[p]; histSave(); }
 function histClear(){ HIST = {snaps:[], pics:{}}; histSave(); }
 const HST = [["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],["acc","ACC"],["magic","Magic"],["critRate","Crit rate"],["critDmg","Crit dmg"]];
+const dayKey = d => `d${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const dayShut = k => { const v = (S.histShut || {})[histDayKey(k)]; return v == null ? k !== dayKey(new Date()) : !!v; };   // only today starts open (Niels); S.histShut keeps what you changed: 1 = folded, 0 = open
 const histDayKey = k => (S.histView === "list" ? "" : S.histChar) + "|" + k;   // each character folds its own days
 function renderHistory(){
   const box = $("histBody"); if (!box) return;
@@ -187,8 +189,8 @@ function renderHistory(){
       ${full ? histPanels(s, ref, prev) + foldEnd(`[data-histfold='${s.id}']`, "this save") : `<div class="hsb" data-histopen="${s.id}" title="Show the details">${picOf(s)}<div class="hst">${stats}</div>${histIcons(s, changed)}</div>`}
     </div>`; });
   // a block per day; its heading folds it (S.histShut: 1 = folded, goes along with the account)
-  const days = new Map(); list.forEach((s, i) => { const d = new Date(s.t), k = `d${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; if (!days.has(k)) days.set(k, {t:s.t, rows:[]}); days.get(k).rows.push(rows[i]); });
-  const blocks = [...days].map(([k, d]) => { const n = d.rows.length, shut = !!(S.histShut || {})[histDayKey(k)];
+  const days = new Map(); list.forEach((s, i) => { const d = new Date(s.t), k = dayKey(d); if (!days.has(k)) days.set(k, {t:s.t, rows:[]}); days.get(k).rows.push(rows[i]); });
+  const blocks = [...days].map(([k, d]) => { const n = d.rows.length, shut = dayShut(k);
     return `<div class="hdayg ${shut ? 'shut' : ''}"><h4><button type="button" class="hday" data-histday="${k}" aria-expanded="${!shut}">${dayOf(d.t)}<i></i><span>${n} save${n === 1 ? '' : 's'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button></h4>${d.rows.join("")}${n > 1 ? foldEnd(`[data-histday=${k}]`, "this day") : ''}</div>`; }).join("");
   const shown = latestOf(S.histChar), saves = `<section class="panel hsaves">${blocks}</section>`;
   box.innerHTML = flat ? head("Character history", "every save of all your characters, newest first, click a bar to fold it", viewSw) + saves
@@ -214,7 +216,7 @@ document.addEventListener("click", ev => {
     const id = hx.dataset.histdel2, dk = HIST.snaps.find(s => s.id === id), dkk = dk && skey(dk), wasCur = dk && isCurKey(dkk), sel = id === S.curSnap, nextId = sel ? histNextIn("[data-histdel2]", "histdel2", id) : null; HIST.snaps = HIST.snaps.filter(s => s.id !== id); if (dk) noAutoIfGone(wasCur, dkk); [S.histFav, S.histShut].forEach(m => m && delete m[id]); histSave(); save();
     if (nextId && HIST.snaps.some(s => s.id === nextId)) return histUse(nextId);   // the selected save is gone: the save below it is selected
     renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
-  const hy = ev.target.closest("[data-histday]"); if (hy){ const k = histDayKey(hy.dataset.histday), shut = hy.closest(".hdayg").classList.toggle("shut"); S.histShut = S.histShut || {}; if (shut) S.histShut[k] = 1; else delete S.histShut[k]; hy.setAttribute("aria-expanded", !shut); save(); return; }
+  const hy = ev.target.closest("[data-histday]"); if (hy){ const k = histDayKey(hy.dataset.histday), shut = hy.closest(".hdayg").classList.toggle("shut"); S.histShut = S.histShut || {}; if (shut === (hy.dataset.histday !== dayKey(new Date()))) delete S.histShut[k]; else S.histShut[k] = shut ? 1 : 0; hy.setAttribute("aria-expanded", !shut); save(); return; }
   const hc = ev.target.closest("[data-histchar]"); if (hc){ S.histChar = hc.dataset.histchar; save(); renderHistory(); return; }
   // a save: its bar folds it to one line (1), a click on its stats opens the details (2); unfolding shows it in the picked view again
   const ho = ev.target.closest("[data-histopen]"); if (ho){ (S.histShut = S.histShut || {})[ho.dataset.histopen] = 2; save(); renderHistory(); return; }
