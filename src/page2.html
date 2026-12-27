@@ -1346,6 +1346,8 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .hchr>.hdel{position:absolute;top:10px;right:10px}
 .hopts{display:flex;gap:8px;margin-left:auto}.sechead .hopts{align-self:center}.hopts .seg button{padding:5px 12px;font-size:12.5px}
 .hsaves{display:grid;gap:10px;padding:12px;margin-top:10px}
+.hday{display:flex;align-items:center;gap:8px;margin:8px 4px 0;font:600 13.5px/1.3 inherit;font-family:inherit;color:var(--muted)}.hday:first-child{margin-top:0}.hday b{font-size:16px;color:var(--text)}.hday::after{content:"";flex:1;height:1px;background:var(--line2,var(--line))}
+.hnewest{align-self:center;padding:2px 8px;border-radius:999px;background:var(--text);color:var(--bg);font:800 11.5px/1.4 inherit;font-family:inherit;font-style:normal}
 #pageHist :is(.hsaves,.sechead:has(.hopts)){box-sizing:border-box;max-width:880px;margin-inline:auto}   /* as wide as a save needs and in the middle (Niels) */
 .hsv.now{--gc:var(--good)}.hsv>.gh{flex-wrap:nowrap;gap:12px;padding:6px 8px 6px 10px}.hsv .hsh{flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}.hsv .hsh>span{font-size:13px;font-weight:600}.hsv .hsh .hdate{color:var(--muted)}
 .hsv .up{color:var(--good);font-style:normal}.hsv .down{color:var(--bad);font-style:normal}.hsv .hsh b i{font-size:13px;margin-left:6px}
