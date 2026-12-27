@@ -455,7 +455,7 @@ async function charLevels(env, world, list, own){   // puts levels on the rows o
 }
 /* ---------- characters from before there were pages (Niels, 25 Dec: all of them, by themselves) ----------
    From the scans in reports, and from the accounts: a character saved there belongs to that account at once. Typed in (the account never sent a scan and
-   nobody scanned that name): others see only name, level and job (hide has "auto"), until the owner shows more or scans it. ClassicRank says which world; a name it doesn't know was misread, except the character an account uses now. Runs along with visits, at most once an hour;
+   nobody scanned that name): others see only name, level and job (hide has "auto"), until the owner shows more or scans it. ClassicRank says which world; a name it doesn't know was misread, except the character an account uses now. Runs along with visits, at most once a day;
    with user = only that account's, for My Profile. Two accounts with the same character: the first logged-in scan, else the first save. Released: not again */
 const REAL = "r.kind = 'stats' AND r.char IS NOT NULL AND r.id NOT LIKE '%\\_debug%' ESCAPE '\\'", FILL_N = 60, MISS_KEEP = 3 * 864e5;
 // every character saved in an account: v = its newest save (SQLite: next to a single MAX() the other columns come from that row), first = when it was first saved, cur = in use now
@@ -527,7 +527,7 @@ async function crLevels(env, now){
 let fillAt = 0;
 async function fillChars(env, user, hand){   // hand = the button on the Ranking tab: one group now ("count": only how many there are), answers {left, made, none: [[name, known on ClassicRank]]}, or {busy} / {off}
   const now = Date.now(), db = env.DB;
-  if (!user && !hand){ if (now - fillAt < 36e5) return; fillAt = now; if (!(await db.prepare("UPDATE charmiss SET t = ?1 WHERE name = '' AND t < ?1 - 3600000").bind(now).run()).meta.changes) return; }
+  if (!user && !hand){ if (now - fillAt < 864e5) return; fillAt = now; if (!(await db.prepare("UPDATE charmiss SET t = ?1 WHERE name = '' AND t < ?1 - 86400000").bind(now).run()).meta.changes) return; }
   if (!env.CLASSICRANK_KEY || (await offKeys(env)).includes("scans")) return {off: true};
   if (hand !== "count") await crLevels(env, now);
   const miss = new Set((await db.prepare("SELECT name FROM charmiss WHERE t > ?").bind(now - MISS_KEEP).all()).results.map(r => r.name)), L = new Map();
