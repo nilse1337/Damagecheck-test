@@ -165,8 +165,8 @@ const frameAt = {};    // the border each theme shows; starts at the one you wea
 const FRAME_NEXT = {at:[FRAME_PER], c:"#be185d", i:"xxxxxx|x....x|x.xx.x|x.xx.x|x....x|xxxxxx"};
 function frameNext(){
   const picks = framePicks(), n = picks ? FRAME_PER : medalTotal() % FRAME_PER;
-  return `<div class="mcard"${picks && medalGlow.size ? ` data-glow="next"` : ""}>${medalSvg(2, FRAME_NEXT, picks ? 1 : 0)}<div><b>New border</b><small>${picks ? `You can unlock ${picks > 1 ? picks + " borders" : "a border"} for your character` : `Earn ${FRAME_PER} achievements to choose a border. Each rank of a medal is one, then it starts again`}</small>
-        <div class="mbar" role="progressbar" aria-valuenow="${n}" aria-valuemax="${FRAME_PER}" aria-label="New border"><i style="transform:scaleX(${n / FRAME_PER})"></i></div><small class="mnum">${n} / ${FRAME_PER}</small></div>${picks ? `<button type="button" class="btn small primary" data-fall>Choose</button>` : ""}</div>`;
+  return `<div class="mcard"${picks && medalGlow.size ? ` data-glow="next"` : ""}>${medalSvg(2, FRAME_NEXT, picks ? 1 : 0)}<div>${picks ? `<button type="button" class="btn small primary" data-fall>Choose</button>` : ""}<b>New border</b><small>${picks ? `You can unlock ${picks > 1 ? picks + " borders" : "a border"} for your character` : `Earn ${FRAME_PER} achievements to choose a border. Each rank of a medal is one, then it starts again`}</small>
+        <div class="mbar" role="progressbar" aria-valuenow="${n}" aria-valuemax="${FRAME_PER}" aria-label="New border"><i style="transform:scaleX(${n / FRAME_PER})"></i></div><small class="mnum">${n} / ${FRAME_PER}</small></div></div>`;
 }
 function frameCards(){
   const picks = framePicks();
@@ -235,9 +235,9 @@ function medalWindow(){
   $("medalBody").innerHTML = `
     ${medalAt !== null ? `<p class="note mpick">Pick the medal for place ${medalAt + 1} next to your character.</p>` : ""}
     ${[0, 1].map(x => `${x ? `${frameCards()}<h4 class="mext">Other tools</h4>` : ""}<div class="mgrid">${x ? "" : frameNext()}${MEDALS.filter(m => !m.ext === !x).map(m => { const r = medalRank(m.k), v = medalVal(m), next = m.at[r], on = row.includes(m.k);
-      return `<div class="mcard${r ? "" : " no"}"${glow(m.k)}>${medalPic(m.k)}<div><b>${m.n}</b>${r ? `<span class="mrk r${medalTier(m, r)}">${medalName(m, r)}</span>` : ""}<small>${next ? m.d(next) + (m.at.length > 1 ? ` for ${MEDAL_RANKS[r]}` : "") : m.at.length > 1 ? "Highest rank reached" : m.d(m.at[0])}</small>${m.x ? `<small>${m.x}</small>` : ""}
+      return `<div class="mcard${r ? "" : " no"}"${glow(m.k)}>${medalPic(m.k)}<div>${r ? `<button type="button" class="btn small mput${on ? " on" : ""}" data-mput="${m.k}" title="${on ? "Next to your character. Click to take it off" : "Show next to your character"}" aria-label="${m.n}: ${on ? "selected, take off" : "show next to your character"}">${on ? "Selected" : "+"}</button>` : ""}<b>${m.n}</b>${r ? `<span class="mrk r${medalTier(m, r)}">${medalName(m, r)}</span>` : ""}<small>${next ? m.d(next) + (m.at.length > 1 ? ` for ${MEDAL_RANKS[r]}` : "") : m.at.length > 1 ? "Highest rank reached" : m.d(m.at[0])}</small>${m.x ? `<small>${m.x}</small>` : ""}
         ${next > 1 && !m.steps ? `<div class="mbar" role="progressbar" aria-valuenow="${Math.min(v, next)}" aria-valuemax="${next}" aria-label="${m.n}"><i style="transform:scaleX(${Math.min(1, v / next)})"></i></div><small class="mnum">${Math.min(v, next)} / ${next}</small>` : ""}
-        </div>${r ? `<button type="button" class="btn small mput${on ? " on" : ""}" data-mput="${m.k}" title="${on ? "Next to your character. Click to take it off" : "Show next to your character"}" aria-label="${m.n}: ${on ? "selected, take off" : "show next to your character"}">${on ? "Selected" : "+"}</button>` : ""}</div>`; }).join("")}</div>${x || inn ? "" : `<p class="mlog"><button type="button" class="btn small primary" data-dcgo>Log in with Discord to save your progress</button></p>`}`).join("")}
+        </div></div>`; }).join("")}</div>${x || inn ? "" : `<p class="mlog"><button type="button" class="btn small primary" data-dcgo>Log in with Discord to save your progress</button></p>`}`).join("")}
     ${MED.row ? `<button type="button" class="btn small mauto" data-mauto>Show my newest five again</button>` : ""}
     ${inn ? `<p class="note">Your medals are saved with your account.</p>` : ""}`;
 }
