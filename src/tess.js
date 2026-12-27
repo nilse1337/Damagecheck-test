@@ -495,8 +495,8 @@ async function tessStat(c, res){
     let a = col.indexOf(true); if (a < 0) return r; let b = a, gap = 0;
     for (let x = a; x < w; x++){ if (col[x]){ b = x; gap = 0; } else if (++gap > h * 0.6) break; }
     const m = Math.round(h * 0.15); return {x0:r.x0 + Math.max(0, a - m), x1:r.x0 + Math.min(w - 1, b + m), y0:r.y0, y1:r.y1}; };
-  const cut = r0 => { const r = trim(r0), pad = 1, w = r.x1 - r.x0 + 1 + pad*2, h = r.y1 - r.y0 + 1; const o = document.createElement("canvas"); o.width = w + 8; o.height = h + 8;
-    const x = o.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, o.width, o.height); x.drawImage(c, r.x0 - pad, r.y0, w, h, 4, 4, w, h); return o; };
+  const cut = (r0, src) => { const r = trim(r0), pad = 1, w = r.x1 - r.x0 + 1 + pad*2, h = r.y1 - r.y0 + 1; const o = document.createElement("canvas"); o.width = w + 8; o.height = h + 8;
+    const x = o.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, o.width, o.height); x.drawImage(src || c, r.x0 - pad, r.y0, w, h, 4, 4, w, h); return o; };
   const lh = Object.entries(res.cells).filter(([k]) => k !== "job").map(([, r]) => r.y1 - r.y0 + 1).sort((a, b) => a - b), mh = lh[lh.length >> 1] || 14;
   const sc = Math.max(1.5, Math.min(6, 40 / mh));   // ~40 px tall lines read best
   const NUMWL = "0123456789()+-/%";
@@ -507,7 +507,11 @@ async function tessStat(c, res){
     } catch(e){}
   }
   for (const [k, t] of Object.entries(txt)) if (k !== "name" && k !== "job") statCellVals(k, t, out);
-  try { const a = res.cells.attack; if (a && inkRed(c, a.x0, a.y0, a.x1 + 1, a.y1 + 1)) out.attackRed = true; } catch(e){}
+  // red cells (statDeRed turned them grey): the bracket "(+68)" behind the value reads better in its own red, so the buffs come from the first picture
+  if (res.c0 && res.redCells) for (const k of res.redCells){ const r = res.cells[k]; if (!r) continue; const o = {};
+    try { statCellVals(k, ((await tessText(cut(r, res.c0), {scale:sc, invert:false, psm:7, wl:NUMWL})) || "").trim(), o); } catch(e){}
+    if (o[k + "Buff"] !== undefined) out[k + "Buff"] = o[k + "Buff"]; else delete out[k + "Buff"]; }
+  try { const a = res.cells.attack; if ((res.redCells || []).includes("attack") || (a && inkRed(c, a.x0, a.y0, a.x1 + 1, a.y1 + 1))) out.attackRed = true; } catch(e){}
   // soft capture: the name read at a few sizes, with and without the trim; the read closest to all the others wins
   if (res.soft && res.cells.name && typeof nameMedoid === "function"){ const R = [], r = res.cells.name, NWL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     for (const [f, tr] of [[1,1],[0.7,1],[1.35,1],[1,0],[0.7,0],[1.35,0]]){
