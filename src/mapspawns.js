@@ -308,7 +308,7 @@ function dropMerge(meow, mct, icon){
 function loadDrops(){
   if (DROPS.st !== "idle") return; DROPS.st = "loading";
   const get = async f => { for (const u of [f, "https://damagecheck.it/" + f]){ try { const r = await fetch(u, {cache:"no-cache"}), d = r.ok && await r.json(); if (d && d.m) return d.m; } catch(x){} } return null; };
-  Promise.all([get("drops.json"), get("mctdrops.json")]).then(([a, b]) => { if (a){ DROPS.d = {m:dropMerge(a, b || {}, itemIconId)}; DROPS.st = "ok"; renderSoon(); } else DROPS.st = "none"; });
+  Promise.all([get("drops.json"), get("mctdrops.json")]).then(([a, b]) => { if (a){ DROPS.d = {m:dropMerge(a, b || {}, itemIconId)}; DROPS.st = "ok"; renderSoon(); } else DROPS.st = "none"; if (S.listTab === "drops") renderList(); });   // the items list right away: renderSoon waits on phones for all the other files
 }
 var DROPS_OPEN = false;
 const DROP_SHOW = 4, DROP_T = {E:"Equip", U:"Use", S:"Setup", O:"Etc"};

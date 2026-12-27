@@ -1034,6 +1034,10 @@ body.mdrawer #pageCalc .rcol.on{transform:none;opacity:1;visibility:visible;poin
 .sclear{position:absolute;right:7px;top:50%;transform:translateY(-50%) scale(.6);width:30px;height:30px;border-radius:50%;border:1px solid color-mix(in srgb,var(--bad) 55%,var(--line2));background:color-mix(in srgb,var(--bad) 18%,var(--panel2));color:var(--tred,#fca5a5);font-size:14px;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s}
 .msearch.has .sclear{opacity:1;pointer-events:auto;transform:translateY(-50%) scale(1)}
 .sclear:hover{background:var(--bad);color:#fff}
+/* in the search field: nothing found, and a turning circle while the list still loads */
+.snone{position:absolute;right:calc(var(--qw) + 48px);top:50%;transform:translateY(-50%);padding:3px 9px;border-radius:99px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}.snone:empty{display:none}
+@media (max-width:760px){.snone{top:21px;right:43px}}
+.mtool .msearch.busy::before{content:"";box-sizing:border-box;width:18px;height:18px;margin-top:-9px;transform:none;opacity:1;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:lspin .8s linear infinite}
 
 /* ---- weakness rows: colour bands + flat icon pattern ---- */
 #tbody tr.elrow{border-color:var(--line);background:var(--panel2);box-shadow:none}
@@ -2732,7 +2736,7 @@ body.mdrawer .dbgstyle{display:none!important}
 @media (min-width:761px){.list.maps .qbar{max-width:calc(100% - 10px);box-sizing:border-box}.list:is(.maps,.drops) .fwrap{order:1}.list:is(.maps,.drops) .qreset{order:2}.list.maps .msearch #inSearch{padding-right:min(var(--qw) + 50px,100% - 60px)}}
 @media (min-width:761px) and (max-width:1150px){.list.maps .qbar{top:5px;transform:none;align-items:flex-start;border-radius:9px}.list.maps .qbar:has(.open){background:var(--qb,var(--bg));box-shadow:0 0 0 5px var(--qb,var(--bg))}.list.maps .qchips.open{flex-wrap:wrap;justify-content:flex-end}}
 @media (max-width:760px){.qchips:not(.open) .qx{display:none}}
-@media (min-width:761px) and (max-width:900px){.list.drops .msearch::before,.list.drops .msearch .sclear{top:21px!important}.list.drops .msearch #inSearch{padding-right:46px}.list.drops .msearch .sclear{right:7px}.list.drops .qbar{position:static;transform:none;border:0;padding:0;margin-top:8px}}   /* seven kinds: a line of their own, or nothing is left to type in */
+@media (min-width:761px) and (max-width:900px){.list.drops .msearch::before,.list.drops .msearch .sclear{top:21px!important}.list.drops .msearch #inSearch{padding-right:46px}.list.drops .msearch .sclear{right:7px}.list.drops .snone{top:21px;right:43px}.list.drops .qbar{position:static;transform:none;border:0;padding:0;margin-top:8px}}   /* seven kinds: a line of their own, or nothing is left to type in */
 #tbody tr:is([data-item],[data-map]){cursor:pointer}
 .dlpic{flex:none;display:grid;place-items:center;width:40px;height:36px}.dlpic img{max-width:34px;max-height:34px;object-fit:contain;image-rendering:pixelated}
 .idrop small{flex:none;font-size:10.5px;font-weight:700;color:var(--muted)}
@@ -2743,6 +2747,7 @@ body.mdrawer .dbgstyle{display:none!important}
 .rch{padding:7px 14px 3px;white-space:normal;font-size:14.5px}
 #tbody .rct{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;color:var(--text);background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .mmark{width:19px;height:19px;margin-right:5px;vertical-align:-5px}.ipic .mmark{width:57px;height:57px;margin:0;image-rendering:pixelated}.pchip .mmark{margin:0 1px 0 -3px}
+.dlst{display:flex;flex-wrap:wrap;gap:0 10px;max-height:2.8em;overflow:hidden;line-height:1.4;font-size:12.5px;font-weight:600}.dlst>span{white-space:nowrap}#mobTable th.c-stats{cursor:default}   /* two lines; a stat that doesn't fit is left out whole */
 .dlkind{font-size:11.5px;font-weight:700;color:color-mix(in srgb,var(--qc) 70%,var(--text))}
 #mobWins{display:contents}
 #winLines{position:fixed;inset:0;width:100%;height:100%;z-index:72;pointer-events:none}.wll{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}.wlf{fill:color-mix(in srgb,var(--accent) 12%,var(--panel2))}
@@ -3348,7 +3353,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
   <section class="layout" id="layoutMain">
     <div class="panel list">
       <div class="toolbar mtool">
-        <div class="msearch"><input class="txt" id="inSearch" placeholder="Search monster…" autocomplete="off"><button type="button" class="sclear" id="btnSearchClear" title="Clear search (Esc)" aria-label="Clear search">✕</button><div class="qbar">
+        <div class="msearch"><input class="txt" id="inSearch" placeholder="Search monster…" autocomplete="off"><button type="button" class="sclear" id="btnSearchClear" title="Clear search (Esc)" aria-label="Clear search">✕</button><span class="snone" id="sNone" role="status"></span><div class="qbar">
 <div class="fwrap"><button class="fbtn qfun" id="btnFilters" type="button" title="All filters and columns" aria-label="All filters"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 2h13l-5 6.2V13l-3 1.5V8.2z"/></svg><b id="fCount"></b></button>
           <div class="fpanel" id="fPanel">
             <div class="fsec"><h4>Filter</h4>
@@ -3890,16 +3895,14 @@ document.addEventListener("click", ev => {
 document.addEventListener("click", ev => { if (ev.target.closest("[data-unbl-all]")){ S.blacklist = []; renderAll(); renderBlacklist(); } });
 // Tutorial monsters (Tutorial Jr. Sentinel) only matter to a Beginner, so for any other job they count as special too
 const isSpecialMob = e => /\(alt\d*\)|job test/i.test(e.name) || (/^tutorial /i.test(e.name) && (S.char.job || S.char.cls) !== "beginner");
+const mobFound = (e, q) => { const hay = [e.name, e.region, e.isBoss?"boss":"", e.isUndead?"undead":"", e.fire===1?"fire":"", e.ice===1?"ice":"", e.el && e.el.holy===1?"holy":""].join(" ").toLowerCase(); return q.split(/\s+/).every(t => hay.includes(t)); };
 function passFilters(e){
   if (!S.showSpecial && isSpecialMob(e)) return false;   // hidden unless you turn them on under Filters
   const ex = S.exclude || [];
   if (S.exMode === "show"){ if (ex.length && !EXCLUDES.some(([k,, f]) => ex.includes(k) && f(e))) return false; }   // show mode: only the ticked kinds
   else for (const [k,, f] of EXCLUDES) if (ex.includes(k) && f(e)) return false;
   const q = S.search.trim().toLowerCase();
-  if (q){
-    const hay = [e.name, e.region, e.isBoss?"boss":"", e.isUndead?"undead":"", e.fire===1?"fire":"", e.ice===1?"ice":"", e.el && e.el.holy===1?"holy":""].join(" ").toLowerCase();
-    if (!q.split(/\s+/).every(t => hay.includes(t))) return false;
-  }
+  if (q && !mobFound(e, q)) return false;
   switch (S.region){
     case "mv": if (!(e.region === "Maple Island" || e.region === "Victoria Island")) return false; break;
     case "fh": if (e.region !== "Forgotten Hollow") return false; break;
@@ -4837,7 +4840,7 @@ function renderList(){
   const rows0 = EVAL.filter(passFilters).sort(sorter()), rows = [...rows0.filter(e => S.pinned[e.id]), ...rows0.filter(e => !S.pinned[e.id])];   // pinned ★ monsters first
   const nSpec = S.showSpecial ? 0 : EVAL.filter(isSpecialMob).length;
   $("countNote").innerHTML = `${rows.length} of ${EVAL.length} monsters${nSpec ? ` · ${nSpec} job test / tutorial / (alt) hidden` : ''}${rows.length < EVAL.length ? ' · <a href="#" data-resetf="1" style="color:var(--accent)">show all</a>' : ''}${linkNote()}`;
-  if (!rows.length){ $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">No monsters match these filters.</td></tr>`; return; }
+  if (!rows.length) return listEmpty("monster", S.search.trim(), EVAL.some(e => mobFound(e, S.search.trim().toLowerCase())));
   const mine = myElements(), ELK = ["fire","ice","lightning","holy","poison"];
   const isW = (m, k) => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1);
   const rowHtml = e => {
@@ -4866,6 +4869,7 @@ function renderList(){
 }
 /* only the first rows are built straight away; the rest follows as soon as the visitor starts scrolling (once per visit) */
 function listDraw(rows, rowHtml, n, what){
+  searchState();
   const first = LIST_FULL ? rows.length : n;
   const html = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more ${what}…</td></tr>` : "");
   const tb = $("tbody"); if (!window.__phone1 || tb._html !== html || !tb.querySelector("tr[data-id],tr[data-item],tr[data-map]")){ tb.innerHTML = html; tb._html = html; }   // phones: the same rows stay, drawing them again blinks

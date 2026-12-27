@@ -10,6 +10,10 @@ const DROP_COL = ["#f97316", "#60a5fa", "#c084fc", "#34d399", "#facc15", "#94a3b
 const MORE_ITEMS = "2000005=Power Elixir|2000006=Mana Elixir|2002011=Supreme Sniper Potion|2002012=Supreme Dexterity Potion|2002013=Sharpness Potion|2002014=Destructive Potion|2010001=Apple|2010002=Egg|2010003=Meat|2010006=Watermelon|2020000=Salad|2020001=Fried Chicken|2020002=Cake|2020003=Pizza|2020005=Hot Dog|2020007=Dried Squid|2020008=Fat Sausage|2020009=Orange Juice|2020012=Ice Cream Pop|2020013=Red Bean Sundae|2020024=Moon Bunny's Rice Cake|2022000=Pure Water|2022003=Unagi|2030000=Return Scroll - Nearest Town|2030001=Return Scroll to Lith Harbor|2030002=Return Scroll to Ellinia|2030003=Return Scroll to Perion|2030004=Return Scroll to Henesys|2030005=Return Scroll to Kerning City|2030006=Return Scroll to Sleepywood|2030007=Return Scroll to Forgotten Hollow|2040003=Hat Accuracy Scroll: Chaos|2040303=Earring STR Scroll: Chaos|2040307=Earring DEX Scroll: Chaos|2040311=Earring INT Scroll: Chaos|2040315=Earring LUK Scroll: Chaos|2040507=Overall Armor STR Scroll: Chaos|2040511=Overall Armor DEX Scroll: Chaos|2040515=Overall Armor INT Scroll: Chaos|2040907=Shield Accuracy Scroll: Chaos|2041011=Cape STR Scroll: Chaos|2041015=Cape DEX Scroll: Chaos|2041019=Cape INT Scroll: Chaos|2041023=Cape LUK Scroll: Chaos|2041027=Cape Accuracy Scroll: Chaos|2043003=One-Handed Sword Attack Scroll: Chaos|2043103=One-Handed Axe Attack Scroll: Chaos|2043203=One-Handed Blunt Weapon Attack Scroll: Chaos|2043303=Dagger Attack Scroll: Chaos|2043703=Wand Magic Attack Scroll: Chaos|2043803=Staff Magic Attack Scroll: Chaos|2044003=Two-handed Sword Attack Scroll: Chaos|2044102=Two-handed Axe Attack Scroll: Greater|2044103=Two-handed Axe Attack Scroll: Chaos|2044203=Two-handed Blunt Weapon Attack Scroll: Chaos|2044303=Spear Attack Scroll: Chaos|2044403=Polearm Attack Scroll: Chaos|2044503=Bow Attack Scroll: Chaos|2044603=Crossbow Attack Scroll: Chaos|2044703=Claw Attack Scroll: Chaos|2060001=Bronze Arrows for Bows|2060002=Iron Arrows for Bows|2061001=Bronze Arrows for Crossbows|2061002=Iron Arrows for Crossbows|2070000=Subi Throwing Stars|2070008=Snowball|2120000=Pet Food|2430005=Leaf Points (5,000) Exchange Coupon|2430047=Adventurer's Journal|3000000=Oak Window|3000001=Cherry Lattice Window|3000002=Flower Bud Ceiling Light|3000003=Brass Candlestick|3000004=Cherry Bookshelf|3000005=Cherry Bed|3000006=Cherry Wardrobe|3000007=Oak Bench|3000008=Cherry Bench|3000009=Potted Sunflower|3000010=Steel Milk Can|3000012=Rope-Wrapped Jug|3000013=Corked Storage Jar|3000014=Assorted Pottery Set|3000015=Oak Barrel|3000020=Tomato Tree|3000021=Strawberry Patch|3000022=Tall Sunflower|3000023=Little Sunflower|3000024=Yellow Butterfly|3000025=Small Garden Plot|3000027=Metal Window|3000028=Metal Ceiling Light|3000029=Metal Wall Light|3000031=Rustic Bed|3000032=Metal Wardrobe|3000034=Purple Barstool|3000036=Small Potted Vine|3000046=Metal Trash Can|3000050=Little Bug|3000054=Lakelis Statue|3000081=Glowspore Pendant Lights|3000082=Fairy Crystal Ball|3000083=Fairy Tapestry|3010000=The Green Relaxer|3010003=Sky-blue Wooden Chair|3010005=Red Chair|3020000=Worn Wooden Chest|3020002=Rusty Safe|3030000=Anvil|3030001=Weaponcrafting Station|3030002=Sewing Machine|3030003=Woodworking Station|3030004=Leatherworking Station|3030005=Arcane Station|4003000=Screw|4003001=Processed Wood|4003004=Piece of Ice|4003005=Fairy Wing|4003006=Processed Leather|4003007=Spool of Thread|4003008=Processed Cloth|4003009=Processed Parchment|4010100=Bronze Ingot|4010101=Iron Ingot|4010102=Mithril Ingot|4010103=Adamantium Ingot|4010104=Silver Ingot|4010105=Orihalcon Ingot|4010106=Gold Ingot|4010107=Moon Rock|4020100=Garnet|4020101=Amethyst|4020102=Aquamarine|4020103=Emerald|4020104=Opal|4020105=Sapphire|4020106=Topaz|4020107=Diamond|4020108=Black Crystal|4020109=Star Rock|4080000=Slime & Mushroom Omok Set|4080100=Set of Match Cards|5050100=AP Reset Scroll";
 const STAT_LBL = [...GSTATS, ...EXSTATS];
 const stText = st => STAT_LBL.filter(([k]) => st[k]).map(([k, l]) => `${st[k] > 0 ? "+" : ""}${st[k]} ${l}`).join(", ");
+/* the defence of equips without a main stat that items.json has none for (maplestory.io, MCW 3.1); only shown, the scanner keeps comparing with items.json */
+const DEF_ST = Object.fromEntries("Cat’s Eye=f30|Black Headband=e6|Green Headband=e6|Yellow Headband=e6|Brown Ghetto Beanie=e15|Brown Baseball Cap=e22|Brown Bamboo Hat=e24|Brown Tiberian=e24|Ribboned Pig Headband=e26|Juno=e9|Work Gloves=e6|Steel Fingerless Gloves=e12|Black Cat Gloves=e15|White Fingerless Gloves=e18|Orihalcon Missel=e21|Dark Briggon=e24|Dark Knuckle=e27|Dark Clench=e39|Old Raggedy Cape=e12f5|Yellow Icarus Cape=e21f9|White Napoleon=e22|Yellow Square=f22|Red Cross Earrings=f24|Faded Maple Leaf Earrings=f26|Emerald Earrings=f27|Star Earrings=f27|Pansy Earrings=f35|Red-Hearted Earrings=f38|Henesys Earrings=f42|Kerning City Earrings=f42|Pink-Flowered Earrings=f44".split("|").map(r => { const [n, c] = r.split("="); return [n, parseCode(c)]; }));
+/* the Stats column: the main stats first, without those the defence first, then the rest */
+const statList = st => { const L = STAT_LBL.filter(([k]) => st[k]), def = ([k]) => k === "wdef" || k === "mdef"; return (REQ_KEYS.some(k => st[k]) ? L : [...L.filter(def), ...L.filter(q => !def(q))]).map(([k, l]) => `${st[k] > 0 ? "+" : ""}${st[k]} ${l.replace("DEF", "Def")}`); };
 /* the drops turned around: every item once, with the monsters that drop it (fewest kills first) */
 function dropIndex(m){
   const by = new Map();
@@ -33,6 +37,7 @@ function dropItems(){
   for (const [id, i] of ico) if (!i.off) add(id, i.name, "E", i);
   for (const s of SCROLLS) add(scrollIconId(s), scName(s), "U", null, s);
   for (const r of MORE_ITEMS.split("|")){ const [id, n] = r.split("="); add(id, n, {2:"U", 3:"S"}[id[0]] || "O", null, sc.get(key(n))); }
+  for (const x of DIX.by.values()) if (x.it) x.st = {...x.it.st, ...DEF_ST[x.it.name]};
   DIX.ids = new Map([...DIX.by.values()].flatMap(x => [[pnorm(x.name), x.id], [x.sc, x.id], [pnorm(x.it ? x.it.name : x.name), x.id]]));
   return DIX.by;
 }
@@ -61,7 +66,7 @@ function listTop(L, chips, cols, widths){
   $("qChips").innerHTML = chips.map(([n, col], c) => `<button type="button" class="qchip ${L.cat === c ? "on" : ""}" data-dcat="${c}" style="--qc:${col}" aria-pressed="${L.cat === c}"><i></i>${n}</button>`).join("");
   qFold();
   $("mobTable").style.setProperty("--mcols", widths);
-  $("thead").innerHTML = cols.map(([k, l]) => `<th data-dsort="${k}" class="c-${k} ${L.sort === k ? "sorted" : ""}">${l} ${L.sort === k ? `<span class="arr${L.dir > 0 ? "" : " dn"}"></span>` : ""}</th>`).join("");
+  $("thead").innerHTML = cols.map(([k, l]) => `<th ${k === "stats" ? "" : `data-dsort="${k}"`} class="c-${k} ${L.sort === k ? "sorted" : ""}">${l} ${L.sort === k ? `<span class="arr${L.dir > 0 ? "" : " dn"}"></span>` : ""}</th>`).join("");
 }
 /* the towns above the map list: three, or as many as fit in a bit less than half of the search bar; the picked one always shows */
 function qFold(){
@@ -72,28 +77,36 @@ function qFold(){
 }
 for (const [t, on] of [["pointerenter", true], ["pointerleave", false]]) $("qChips").addEventListener(t, ev => { if (ev.pointerType === "mouse" && S.listTab === "maps") $("qChips").classList.toggle("open", on); });
 document.addEventListener("click", ev => { const c = $("qChips"); if (ev.target.closest(".qmore")) c.classList.add("open"); else if (!ev.composedPath().includes(c)) c.classList.remove("open"); });
-const listEmpty = t => { $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">${t}</td></tr>`; $("tbody")._html = ""; LIST_REST = null; };
+/* what stands in the search field: a turning circle for the magnifying glass while the list loads, or that nothing was found */
+const searchState = (t, busy) => { document.querySelector(".msearch").classList.toggle("busy", !!busy); $("sNone").textContent = t || ""; };
+/* a list without rows; what = item, map or monster, there = the search does find something, but the picked filters hide it */
+const listEmpty = (what, q, there) => { searchState(q && (there ? "Filtered out" : "Not found"));
+  $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">${!q ? `No ${what}s match these filters.` : there ? `Your filters hide what matches “${esc(q)}”.` : `No ${what} found for “${esc(q)}”.`}</td></tr>`; $("tbody")._html = ""; LIST_REST = null; };
+const listBusy = t => { searchState("", true); $("tbody").innerHTML = `<tr class="listload"><td colspan="99"><span class="spin"></span> ${t}</td></tr>`; $("tbody")._html = ""; LIST_REST = null; };
 /* the stats an equip or scroll gives; scrolls we have no numbers for: from their name */
 const SCR_ST = [["hp", / HP /], ["mp", / MP /], ["wdef", / DEF |Weapon Def/], ["mdef", /Magic Def/], ["avoid", /Evasion/], ["speed", /Speed/], ["jump", /Jump/], ["critDamage", /Crit\. Damage/]];
-const dropGives = (x, k) => x.it ? x.it.st[k] > 0 : x.sc ? x.sc.st[k] > 0 : x.cat === 2 && SCR_ST.some(([s, re]) => s === k && re.test(x.name));
+const dropGives = (x, k) => x.it ? x.st[k] > 0 : x.sc ? x.sc.st[k] > 0 : x.cat === 2 && SCR_ST.some(([s, re]) => s === k && re.test(x.name));
 const dropFits = ({x, mobs, lv, p}, f) => (!f.lo || lv >= f.lo) && (!f.hi || lv && lv <= f.hi) && (!f.hit || mobs.some(q => q.e.raw >= 1)) && (!f.job || x.it && jobFits(x.it, f.job === "me" ? S.char.cls : f.job))
   && (!f.boss || (f.boss === "yes" ? mobs.length && mobs.every(q => q.e.isBoss) : mobs.some(q => !q.e.isBoss))) && (!f.sub || x.it && "e" + x.it.sub === f.sub) && (!f.st || dropGives(x, f.st)) && (!f.rate || x.cat === 2 && x.name.endsWith(": " + f.rate)) && (!f.price || p && p[0] >= f.price);
 $("fSub").insertAdjacentHTML("beforeend", SUBTYPES.map((n, i) => `<option value="e${i}">${n}</option>`).join(""));
 $("fSt").insertAdjacentHTML("beforeend", STAT_LBL.map(([k, l]) => `<option value="${k}">${l}</option>`).join(""));
 /* the search: the name, or for a scroll its success rate with words of the name in any order ("60% gloves attack", "overall dex 10"); halfway typed counts too, "10%" is not 100% */
 const SC_RATE = {Lesser:100, Intermediate:60, Greater:10, Chaos:10};
-const dropHit = (name, q) => { const n = name.toLowerCase(), r = SC_RATE[name.split(" Scroll: ")[1]] + "%"; return n.includes(q) || q.split(/\s+/).some(w => /^\d+%?$/.test(w)) && q.split(/\s+/).every(w => /^\d+%?$/.test(w) ? r.startsWith(w) : n.includes(w)); };
+const dropHit = (name, q) => { q = q.replace(/’/g, "'"); const n = name.toLowerCase().replace(/’/g, "'"), r = SC_RATE[name.split(" Scroll: ")[1]] + "%"; return n.includes(q) || q.split(/\s+/).some(w => /^\d+%?$/.test(w)) && q.split(/\s+/).every(w => /^\d+%?$/.test(w) ? r.startsWith(w) : n.includes(w)); };
 function renderDropList(){
   const every = [...dropItems().values()].map(x => ({x, mobs:dropMobs(x), lv:x.it ? x.it.lv : 0, p:priceOf(x.name)})), q = DLS.q.trim().toLowerCase(), all = every.filter(r => r.mobs.length || !r.x.by.length);
-  const slim = matchMedia("(max-width:759px)").matches, cols = [["name", "Item"], ["lv", slim ? "Lv" : "Item level"], ["mobs", slim ? "Mobs" : "Dropped by"], ["price", "Price"]];
-  listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), cols, slim ? "minmax(110px,1fr) 44px 60px 64px" : "minmax(200px,1.2fr) 108px minmax(180px,1fr) 120px");
+  const slim = matchMedia("(max-width:759px)").matches, wide = matchMedia("(min-width:1000px)").matches, cols = [["name", "Item"], ["lv", slim ? "Lv" : "Item level"], ...(wide ? [["stats", "Stats"]] : []), ["mobs", slim ? "Mobs" : "Dropped by"], ["price", "Price"]];
+  listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), cols, slim ? "minmax(110px,1fr) 44px 60px 64px" : wide ? "minmax(200px,1.2fr) 108px minmax(170px,1fr) minmax(150px,1fr) 110px" : "minmax(200px,1.2fr) 108px minmax(180px,1fr) 120px");
+  const stats = x => { const w = STAR_LIST.find(s => s[0] === x.name), L = statList(x.it ? x.st : x.sc ? x.sc.st : w ? {watk:w[1]} : {}); return L.length ? `<span class="dlst" title="${L.join(", ")}">${L.map(t => `<span>${t}</span>`).join("")}</span>` : wide ? '<span class="dim">—</span>' : ""; };
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, price:r => r.p ? r.p[0] : 0}[DLS.sort], nm = (a, b) => a.x.name.localeCompare(b.x.name);
   const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || dropHit(r.x.name, q)) && dropFits(r, DLS.f)).sort((a, b) => DLS.sort === "lv" && !a.lv !== !b.lv ? !a.lv - !b.lv : val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
   $("countNote").innerHTML = DROPS.d ? `${rows.length} of ${all.length} items${linkNote()}` : "";
-  if (!rows.length) return listEmpty(DROPS.d ? "No items match this search and these filters." : DROPS.st === "none" ? "The items could not be loaded. Try again later." : "Loading items…");
+  if (!DROPS.d && DROPS.st !== "none") return listBusy("Loading items…");
+  if (!rows.length){ listEmpty("item", DLS.q.trim(), all.some(r => dropHit(r.x.name, q))); if (!DROPS.d){ searchState(); $("tbody").querySelector("td").textContent = "The items could not be loaded. Try again later."; } return; }
   const rowHtml = ({x, mobs, lv, p}) => `<tr data-item="${x.id}" tabindex="0">
-      <td class="mcell c-name"><div class="mc">${itemPic(x)}<div class="mtxt"><div class="mline"><span class="mname">${esc(x.name)}</span></div><small class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</small></div></div></td>
+      <td class="mcell c-name"><div class="mc">${itemPic(x)}<div class="mtxt"><div class="mline"><span class="mname">${esc(x.name)}</span></div><small class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</small>${wide ? "" : stats(x)}</div></div></td>
       <td class="num c-lv">${lv ? `<span class="lvpill ${lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${lv}</span>` : '<span class="dim">—</span>'}</td>
+      ${wide ? `<td class="c-stats">${stats(x)}</td>` : ""}
       <td class="c-mobs">${slim ? mobs.length : !mobs.length ? '<span class="dim">No known monster</span>' : `${esc(mobs[0].e.name)}${mobs.length > 1 ? ` <span class="dim">+${mobs.length - 1} more</span>` : ""}`}</td>
       <td class="num c-price">${p ? `<span class="mz">~${fmtMz(p[0])}</span>` : '<span class="dim">—</span>'}</td></tr>`;
   listDraw(rows, rowHtml, LIST_FIRST, "drops");
@@ -128,11 +141,11 @@ function renderMapList(){
   listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 68px" : "minmax(200px,1.2fr) 142px minmax(140px,1fr) minmax(64px,90px) minmax(84px,130px)");
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => r.map.toLowerCase() === q ? -1 : MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // the map with exactly this name first; no monsters, or EXP tracked at another level: behind the rest
   // a map without monsters only shows up when you search for it or its NPCs
-  const fits = r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !fCount(f)) && (!q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit)), rows = (q ? every : all).filter(fits).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
+  const found = r => !q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit), fits = r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !fCount(f)) && found(r), rows = (q ? every : all).filter(fits).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
   const top = q ? [] : mapsOpened();
   const when = new Map(top), rec = top.map(([id]) => every.find(r => r.id === id)).filter(r => r && fits(r));
   $("countNote").innerHTML = `${rows.length} of ${q ? every.length : all.length} maps${linkNote()}`;
-  if (!rows.length && !rec.length) return listEmpty("No maps match this search and these filters.");
+  if (!rows.length && !rec.length) return listEmpty("map", MLS.q.trim(), every.some(found));
   const more = L => `${esc(L[0])}${L.length > 1 ? ` <span class="dim">+${L.length - 1} more</span>` : ""}`;
   const npc = r => { const L = q ? r.npcs.filter(hit) : []; return L.length ? `<span class="npcf">🧑 ${more(L)}</span>` : ""; };
   const row = r => `<tr data-map="${r.id}" tabindex="0">
@@ -159,8 +172,8 @@ function itemHtml(id){
   const {it, sc} = x, B = [], K = [], star = STAR_LIST.find(s => s[0] === x.name), fx = USE_FX[x.name], pet = /^Pet Equip (\w+) Scroll: (\w+)/.exec(x.name);
   if (it){
     const req = REQ_LBL.map((l, i) => ["Needs " + l, it.req[i]]).filter(q => q[1]), jobs = Object.entries(JOB_BIT).filter(([, b]) => b && it.job & b).map(([k]) => k[0].toUpperCase() + k.slice(1));
-    const wpn = SUB_TO_SLOT(it.sub) === "weapon", mag = it.st.matk > (it.st.watk || 0) ? "matk" : "watk", hi = it.lv > S.level;
-    const st = STAT_LBL.filter(([k]) => it.st[k]).map(([k, l]) => [l, `${it.st[k] > 0 && !wpn ? "+" : ""}${it.st[k]}`, "", it.st[k] < 0 ? "bad" : "ok", k]);
+    const wpn = SUB_TO_SLOT(it.sub) === "weapon", mag = x.st.matk > (x.st.watk || 0) ? "matk" : "watk", hi = it.lv > S.level;
+    const st = STAT_LBL.filter(([k]) => x.st[k]).map(([k, l]) => [l, `${x.st[k] > 0 && !wpn ? "+" : ""}${x.st[k]}`, "", x.st[k] < 0 ? "bad" : "ok", k]);
     if (wpn) st.sort((a, b) => (b[4] === mag) - (a[4] === mag));
     if (it.spd) st.splice(1, 0, ["Attack speed", it.spd <= 3 ? "Faster" : it.spd <= 5 ? "Fast" : it.spd === 6 ? "Normal" : it.spd <= 8 ? "Slow" : "Slower", `speed ${it.spd}`, it.spd <= 6 ? "ok" : it.spd <= 8 ? "near" : "bad"]);
     if (it.slots) st.push(["Upgrade slots", it.slots, "", "ok"]);
