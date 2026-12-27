@@ -866,7 +866,7 @@ window.__mf = {computeSets, usefulColumn, usefulList, setJob, histSnapshot, rend
     {
       if (!tip){ tip = document.createElement("div"); tip.className = "ftip"; document.body.appendChild(tip); }
       tip.innerHTML = html || el.dataset.tip; tip.style.display = "block"; tip.classList.toggle("live", !!tip.querySelector("[data-spawntog]"));
-      const r = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, w = Math.min(340, vw - 20);   // without the scrollbar
+      const r = el.getBoundingClientRect(), vw = document.body.getBoundingClientRect().right, w = Math.min(340, vw - 20);   // body, not the window: the scrollbar strip covers the rest
       tip.style.width = w + "px";
       tip.style.left = Math.max(10, Math.min(vw - w - 10, r.left + r.width/2 - w/2)) + "px";
       // below the thing it explains; above it only when there's no room below AND that doesn't cover the site's header
