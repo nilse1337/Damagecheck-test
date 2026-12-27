@@ -114,19 +114,19 @@ function crRefresh(d){   // true = something changed
   return true;
 }
 setTimeout(crDaily, 8e3); setInterval(crDaily, 60e3);
-/* When Maple Classic Tracker can't tell how far the character you have open is (not logged in, not there, hidden, no answer), ClassicRank is asked every hour
+/* Next to Maple Classic Tracker, ClassicRank is asked how far the character you have open is: every hour
    on top of the daily round while you are logged in, and by anyone with a click on the EXP bar (Niels, 26 Dec). Only a higher level is taken */
 const CR_LV = 3600e3; let crLvName = "", crLvT = 0, expAskT = 0;
 async function crLevel(click){   // true = ClassicRank answered
   const name = charKey(S.charName), w = cozyWorld(), k = w + "/" + name;
   if (crDayBusy || !crFree() || !S.charImported || mctTries() || !/^[a-z0-9]{3,12}$/.test(name) || !click && (!(window.__dcIn && window.__dcIn()) || localStorage.getItem(CR_DAY) !== new Date().toDateString())) return;
-  if (mctBusy || mctFree() && Date.now() >= mctNext || mctMem || Date.now() - mctSeen < 2 * MCT_OFF) return;   // the tracker goes first
+  if (mctBusy || mctFree() && Date.now() >= mctNext) return;   // the tracker is asked first, the highest level leads (Niels, 27 Dec)
   if (!click && k === crLvName && Date.now() - crLvT < CR_LV) return;
   crLvName = k; crLvT = Date.now(); crDayBusy = true;
   try {
     const d = (await crAsk([name], w) || []).find(x => charKey(x.name) === name); if (!d || !(+d.level > S.level)) return true;
     d.pic = await crAvatar(d.name, w, true);
-    if (crFree() && !mctTries() && !mctMem && k === cozyWorld() + "/" + charKey(S.charName) && +d.level > S.level && crRefresh(d)){ histSave(); save(); renderAll(); renderHistory(); }
+    if (crFree() && !mctTries() && k === cozyWorld() + "/" + charKey(S.charName) && +d.level > S.level && crRefresh(d)){ histSave(); save(); renderAll(); renderHistory(); }
     return true;
   } catch(e){} finally { crDayBusy = false; }
 }
