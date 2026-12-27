@@ -52,12 +52,12 @@ const row = (name, level, job, fame) => ({world:"windia", name, level, job, fame
     r[0].level = 37; r[0].last_checked = new Date(NOW + DAY).toISOString(); await t.p.clock.fastForward(DAY); await up(); await t.run(62e3); s = await t.state(); assert.deepEqual([s.lv, by("cra").lv], [37, 37], "ClassicRank is higher"); }
   t = await open(rows, {off:["crdaily"]}); await t.run(70e3); assert.equal(t.asked.length, 0, "switched off");
   t = await open(rows); await t.ev(() => $("impModal").classList.add("open")); await t.run(70e3); assert.equal(t.asked.length, 0, "during a scan");
-  // later that day, logged in: only the open character, every hour, only upwards, and not while Maple Classic Tracker knows more
+  // later that day, logged in: only the open character, every hour, only upwards, also when Maple Classic Tracker knows something
   const later = [row("Mainy", 34, "Hunter", 1)]; t = await open(later, {dc:1}); await t.run(12e3); const jump = async ms => { await t.p.clock.fastForward(ms); await t.run(25e3); };
   await t.run(25e3); assert.deepEqual(t.asked.slice(1), ["mainy"]); later[0].level = 36; await jump(20 * 60e3); assert.equal(t.asked.length, 2, "not yet an hour"); await jump(45 * 60e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [3, 36]);
   later[0].level = 35; await jump(61 * 60e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [4, 36], "never down"); later[0].level = 37;
   await t.ev(() => { S.level = 30; }); await jump(61 * 60e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [4, 30], "trying out a level"); await t.ev(() => { S.level = 36; });
-  await t.ev(() => mctLast({level:36, exp:5, pct:50})); await jump(61 * 60e3); assert.equal(t.asked.length, 4, "the tracker knows"); await t.ev(() => mctLast(null)); await t.run(25e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [5, 37], "hidden there: ClassicRank");
+  await t.ev(() => mctLast({level:36, exp:5, pct:50})); later[0].level = 35; await jump(61 * 60e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [5, 36], "the tracker is higher"); later[0].level = 37; await jump(61 * 60e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [6, 37], "ClassicRank is higher than the tracker");
   // not logged in: once a day, and with a click on the EXP bar
   later[0].level = 34; t = await open(later); await t.run(12e3); await jump(61 * 60e3); assert.equal(t.asked.length, 1, "not every hour"); later[0].level = 35;
   await t.ev(() => { expSet({lv:34, pct:20, n:9}); renderCharHead(); }); const click = async () => { await t.p.click("#cbExp"); await t.run(500); return t.ev(() => $("toast").textContent); };
