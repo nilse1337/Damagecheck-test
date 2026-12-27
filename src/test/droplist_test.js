@@ -35,3 +35,7 @@ console.log("ok", real.size);
   assert.deepEqual([m[26].map(r => [r[0], r[4]]), m[27]], [[[9, 6], [8, 0]], undefined], "the three Fairies");
   const a = JSON.parse(rd("../drops.json")).m, all = dropMerge(a, JSON.parse(rd("../mctdrops.json")).m); for (const id in a) assert(all[id].length >= a[id].length, id); assert(all[38].find(r => r[2] === "White Potion")[4] > 0);
 }
+{ // scrolls by success rate and name
+  const hit = new Function(src.match(/const SC_RATE = .*\nconst dropHit = .*/)[0] + "; return dropHit")(), S = ["Gloves Attack Scroll: Chaos", "Gloves Attack Scroll: Greater", "Gloves Attack Scroll: Intermediate", "Gloves Attack Scroll: Lesser", "Overall Armor DEX Scroll: Intermediate", "Vaulter 2000", "Red Potion"], f = q => S.flatMap((n, i) => hit(n, q) ? [i] : []);
+  assert.deepEqual([f("10%"), f("10"), f("60% gloves"), f("gloves attack 60%"), f("overall dex 60"), f("gloves 100%"), f("gloves 30%"), f("vaulter 2000"), f("gloves attack"), f("potion red")], [[0, 1], [0, 1, 3], [2], [2], [4], [3], [], [5], [0, 1, 2, 3], []]);
+}

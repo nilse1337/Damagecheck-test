@@ -80,12 +80,15 @@ const dropFits = ({x, mobs, lv, p}, f) => (!f.lo || lv >= f.lo) && (!f.hi || lv 
   && (!f.boss || (f.boss === "yes" ? mobs.length && mobs.every(q => q.e.isBoss) : mobs.some(q => !q.e.isBoss))) && (!f.sub || x.it && "e" + x.it.sub === f.sub) && (!f.st || dropGives(x, f.st)) && (!f.rate || x.cat === 2 && x.name.endsWith(": " + f.rate)) && (!f.price || p && p[0] >= f.price);
 $("fSub").insertAdjacentHTML("beforeend", SUBTYPES.map((n, i) => `<option value="e${i}">${n}</option>`).join(""));
 $("fSt").insertAdjacentHTML("beforeend", STAT_LBL.map(([k, l]) => `<option value="${k}">${l}</option>`).join(""));
+/* the search: the name, or for a scroll its success rate with words of the name in any order ("60% gloves attack", "overall dex 10"); halfway typed counts too, "10%" is not 100% */
+const SC_RATE = {Lesser:100, Intermediate:60, Greater:10, Chaos:10};
+const dropHit = (name, q) => { const n = name.toLowerCase(), r = SC_RATE[name.split(" Scroll: ")[1]] + "%"; return n.includes(q) || q.split(/\s+/).some(w => /^\d+%?$/.test(w)) && q.split(/\s+/).every(w => /^\d+%?$/.test(w) ? r.startsWith(w) : n.includes(w)); };
 function renderDropList(){
   const every = [...dropItems().values()].map(x => ({x, mobs:dropMobs(x), lv:x.it ? x.it.lv : 0, p:priceOf(x.name)})), q = DLS.q.trim().toLowerCase(), all = every.filter(r => r.mobs.length || !r.x.by.length);
   const slim = matchMedia("(max-width:759px)").matches, cols = [["name", "Item"], ["lv", slim ? "Lv" : "Item level"], ["mobs", slim ? "Mobs" : "Dropped by"], ["price", "Price"]];
   listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), cols, slim ? "minmax(110px,1fr) 44px 60px 64px" : "minmax(200px,1.2fr) 108px minmax(180px,1fr) 120px");
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, price:r => r.p ? r.p[0] : 0}[DLS.sort], nm = (a, b) => a.x.name.localeCompare(b.x.name);
-  const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || r.x.name.toLowerCase().includes(q)) && dropFits(r, DLS.f)).sort((a, b) => DLS.sort === "lv" && !a.lv !== !b.lv ? !a.lv - !b.lv : val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
+  const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || dropHit(r.x.name, q)) && dropFits(r, DLS.f)).sort((a, b) => DLS.sort === "lv" && !a.lv !== !b.lv ? !a.lv - !b.lv : val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
   $("countNote").innerHTML = DROPS.d ? `${rows.length} of ${all.length} items${linkNote()}` : "";
   if (!rows.length) return listEmpty(DROPS.d ? "No items match this search and these filters." : DROPS.st === "none" ? "The items could not be loaded. Try again later." : "Loading items…");
   const rowHtml = ({x, mobs, lv, p}) => `<tr data-item="${x.id}" tabindex="0">
@@ -164,7 +167,7 @@ function itemHtml(id){
     B.push(...st.splice(0, 2));   // a weapon: its attack and speed; other items: their first two stats
     K.push(["Item level", hi ? `<span class="bad" title="${it.lv - S.level} above you">${it.lv}</span>` : it.lv || "Any"], ...st.map(q => q.slice(0, 2)), ...req, ["Job", jobs.join(", ") || "All", jobs.length > 1]);
   } else if (sc) B.push(["Effect", stText(sc.st), `on ${esc(sc.target)}`, "ok"], ["Success", sc.rate + "%", sc.destroy ? "can destroy the item" : "", sc.rate >= 60 ? "ok" : sc.rate >= 30 ? "near" : "bad"]);
-  else if (pet) B.push(["Effect", `+${{Lesser:1, Intermediate:2, Greater:3}[pet[2]]} ${pet[1]}`, "on Pet Equip", "ok"], ["Success", {Lesser:100, Intermediate:60, Greater:10}[pet[2]] + "%", "", pet[2] === "Greater" ? "bad" : "ok"]);
+  else if (pet) B.push(["Effect", `+${{Lesser:1, Intermediate:2, Greater:3}[pet[2]]} ${pet[1]}`, "on Pet Equip", "ok"], ["Success", SC_RATE[pet[2]] + "%", "", pet[2] === "Greater" ? "bad" : "ok"]);
   else if (star) B.push(["W.ATK", star[1], "", "ok"]);
   else if (fx) B.push(["Effect", ...fx.split(/, (?=\d+ min$)/).concat("").slice(0, 2), "ok"]);
   // the maps: every map one of these monsters spawns on, most of them first
