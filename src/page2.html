@@ -1355,7 +1355,7 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 #pageHist :is(.hsaves,.sechead:has(.hopts)){box-sizing:border-box;max-width:880px;margin-inline:auto}   /* as wide as a save needs and in the middle (Niels) */
 .hsv.now{--gc:var(--good)}.hsv>.gh{flex-wrap:nowrap;gap:12px;padding:6px 8px 6px 10px}.hsv .hsh{flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}.hsv .hsh>span{font-size:13px;font-weight:600}.hsv .hsh .hdate{color:var(--muted)}
 .hsv .up{color:var(--good);font-style:normal}.hsv .down{color:var(--bad);font-style:normal}.hsv .hsh b i{font-size:13px;margin-left:6px}
-.hsv:not(.open) .gh .gchev{transform:none}
+.hsv.shut>:not(.gh){display:none!important}.hsv>.gh:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.hsv>.ttclosew{padding:0 0 10px}
 .hsv .hpanels.hpanels{padding:12px}.hsv .hpanels .hpanel{border-color:color-mix(in srgb,var(--gc) 25%,var(--line))}
 .hfav{all:unset;box-sizing:border-box;flex:none;width:28px;height:30px;display:grid;place-items:center;font-size:18px;cursor:pointer;color:color-mix(in srgb,var(--text) 40%,transparent)}.hfav:hover,.hfav.on{color:var(--accent2)}.hfav:focus-visible{outline:2px solid var(--accent);border-radius:6px}
 .hsb{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px 14px;align-items:center;padding:10px 14px;cursor:pointer}
@@ -1375,6 +1375,7 @@ body.st10 .hsv>.gh :is(.hdate,.hbuild,.hdel,.hin){color:#fff}body.st10 .hsv>.gh 
   .sechead .hopts{flex:1 0 100%;margin:4px 0 0}.hopts .seg{flex:1;flex-wrap:nowrap}.hsaves{padding:8px}
   .husebtn .hth{display:none}.hsv>.gh{gap:4px;padding:6px}.hsv .hsh .hdate,.hsv .hsh .hbuild{flex:1 0 100%;font-size:12px}.hdel{height:40px}#pageHist .btn.husebtn{min-height:40px}
   .hsb{grid-template-columns:56px minmax(0,1fr);align-items:start;gap:10px;padding:10px}.hsb .hpict{width:56px;height:68px}.hsb .hicons{grid-column:1/-1}
+  .hsv.shut .hsh{flex-wrap:nowrap;white-space:nowrap}.hsv.shut .hsh>span:not(.hdate){display:none}.hsv.shut .hsh .hdate{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* folded = one line, also on phones */
   .hst{grid-template-columns:1fr}.hst>dl{gap:0 18px}}
 /* opened history row: stat tiles (like the monster details), item cards, a compact character card */
 .hpanels{grid-template-columns:minmax(250px,1fr) minmax(340px,1.6fr) minmax(220px,.9fr)!important;gap:10px;align-items:start!important}
@@ -5802,7 +5803,7 @@ document.addEventListener("paste", e => {
   });
 });
 // switching page closes the open history panels (stats / equipment / info) and the open "See top 5" list
-window.addEventListener("hashchange", () => { S.histPanels = {}; S.topList = null; S.histOpen = null; try { save(); } catch(e){} shareGo(); });
+window.addEventListener("hashchange", () => { S.histPanels = {}; S.topList = null; try { save(); } catch(e){} shareGo(); });
 $("btnManualGear").onclick = () => {   // open the fill-in form on the selected (or first empty) slot
   const order = ["weapon","hat","overall","top","bottom","gloves","shoes","cape","shield","earrings"];
   const sl = S.gearSel && order.includes(S.gearSel) && !S.gear[S.gearSel] ? S.gearSel : (order.find(k => !S.gear[k] && !((k === "top" || k === "bottom") && S.gear.overall) && !(k === "overall" && (S.gear.top || S.gear.bottom))) || S.gearSel || "weapon");

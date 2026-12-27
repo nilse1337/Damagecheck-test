@@ -134,7 +134,7 @@ function histUse(id){
   delete S.skLvs; if (sn.skill) S.skill = sn.skill; if (sn.skillLv) S.skillLv = sn.skillLv;
   S.charImported = S.charImported || Date.now(); S.importDone = true; S.gearAt = sn.t;
   { const G = gearSums(), base = {}; MAINST.forEach(k => base[k] = st[k] != null ? st[k] - G[k] : null); S.statRef = {t: Date.now(), base, gear: G}; } S.gearLv = sn.lv; S.histChar = skey(sn);
-  S.histChar = S.curSlot = skey(sn); S.curSnap = sn.id; S.histOpen = null;
+  S.histChar = S.curSlot = skey(sn); S.curSnap = sn.id;
   save(); renderAll(); renderHistory();
   try { toast(`✓ Switched to ${sn.name || "this character"} · Lv ${sn.lv} on every page`); } catch(e){}
 }
@@ -169,41 +169,41 @@ function renderHistory(){
   const loadedSn = HIST.snaps.find(x => x.id === S.curSnap);
   const dlt = d => d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${fmt(d)}</small>` : '';
   const rows = list.map((s, i) => {
-    const prev = prevOf(s), ref = loadedSn && loadedSn.id !== s.id ? loadedSn : null, open = S.histOpen === s.id, now = s.id === S.curSnap;
+    const prev = prevOf(s), ref = loadedSn && loadedSn.id !== s.id ? loadedSn : null, fold = (S.histShut || {})[s.id], shut = fold === 1, full = adv || fold === 2, now = s.id === S.curSnap;
     const dOf = k => ref && ref.st[k] != null ? s.st[k] - ref.st[k] : 0, lvD = ref ? s.lv - ref.lv : 0;
     const main = histMain(s), row = ([k, l]) => s.st[k] == null ? '' : `<div class="${k === main ? 'main' : ''}"><dt>${l}</dt><dd>${dlt(dOf(k))}${s.st[k]}${/^crit/.test(k) ? '%' : ''}</dd></div>`;
     const stats = (s.st.atkMax ? `<div class="hrng" title="Attack range (stat window)"><span>Attack range</span><b>${fmt(s.st.atkMin || 0)}–${fmt(s.st.atkMax)}</b>${dlt(dOf("atkMax"))}</div>` : '')
       + [HST.slice(0, 4), HST.slice(4)].map(g => `<dl>${g.map(row).join("")}</dl>`).join("");
     const changed = prev ? Object.keys(s.gear || {}).filter(k => !prev.gear[k] || prev.gear[k].name !== s.gear[k].name || JSON.stringify(prev.gear[k].st) !== JSON.stringify(s.gear[k].st)) : [];
     const bChg = s.build && prev && prev.build && buildName(prev.build) !== buildName(s.build);
-    return `<div class="cb-grp hsv ${open ? 'open' : ''} ${now ? 'now' : ''}">
-      <div class="gh" data-histopen="${s.id}">
+    return `<div class="cb-grp hsv ${shut ? 'shut' : ''} ${now ? 'now' : ''}">
+      <div class="gh" data-histfold="${s.id}" role="button" tabindex="0" aria-expanded="${!shut}">
         <button type="button" class="hfav ${favOf(s) ? 'on' : ''}" data-histfav="${s.id}" aria-pressed="${favOf(s)}" title="${favOf(s) ? 'Remove from favourites' : 'Mark as favourite'}">★</button>
         <div class="hsh">${flat ? `<b>${esc(s.name || "Unnamed")}</b>` : ''}<b>Lv ${s.lv}${lvD ? `<i class="${lvD > 0 ? 'up' : 'down'}">${lvD > 0 ? '+' : ''}${lvD}</i>` : ''}</b>${i ? '' : '<em class="hnewest">Newest</em>'}<span>${jobN(s)}${s.fame != null ? ` · Fame ${s.fame}` : ''}</span>${s.build ? `<span class="hbuild ${bChg ? 'chg' : ''}" title="${bChg ? esc(`Build changed: ${buildName(prev.build)} → ${buildName(s.build)}`) : 'Build'}">${esc(buildName(s.build))}${bChg ? ' <i>changed</i>' : ''}</span>` : ''}<span class="hdate">${fmtT(s.t)}${s.why ? ' · ' + esc(s.why) : ''}</span></div>
         ${now ? '<span class="hin">● Selected</span>' : `<button type="button" class="btn husebtn" data-histuse="${s.id}" title="Use this character on every page">⇄ Use<span class="hth"> this</span></button>`}
         <button type="button" class="hdel" data-histdel2="${s.id}" title="Delete this snapshot" aria-label="Delete this snapshot">✕</button>
         <svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg>
       </div>
-      ${adv || open ? histPanels(s, ref, prev) : `<div class="hsb" data-histopen="${s.id}">${picOf(s)}<div class="hst">${stats}</div>${histIcons(s, changed)}</div>`}
+      ${full ? histPanels(s, ref, prev) + foldEnd(`[data-histfold='${s.id}']`, "this save") : `<div class="hsb" data-histopen="${s.id}" title="Show the details">${picOf(s)}<div class="hst">${stats}</div>${histIcons(s, changed)}</div>`}
     </div>`; });
-  // a block per day; its heading folds it (S.histShut, per device)
+  // a block per day; its heading folds it (S.histShut: 1 = folded, goes along with the account)
   const days = new Map(); list.forEach((s, i) => { const d = new Date(s.t), k = `d${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; if (!days.has(k)) days.set(k, {t:s.t, rows:[]}); days.get(k).rows.push(rows[i]); });
   const blocks = [...days].map(([k, d]) => { const n = d.rows.length, shut = !!(S.histShut || {})[histDayKey(k)];
     return `<div class="hdayg ${shut ? 'shut' : ''}"><h4><button type="button" class="hday" data-histday="${k}" aria-expanded="${!shut}">${dayOf(d.t)}<i></i><span>${n} save${n === 1 ? '' : 's'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button></h4>${d.rows.join("")}${n > 1 ? foldEnd(`[data-histday=${k}]`, "this day") : ''}</div>`; }).join("");
   const shown = latestOf(S.histChar), saves = `<section class="panel hsaves">${blocks}</section>`;
-  box.innerHTML = flat ? head("Character history", "every save of all your characters, newest first, click one for its details", viewSw) + saves
-    : head("Your characters", "pick one to see its saves, switch to use it on every page") + chars + head(`Saves of ${esc(shown.name || "Unnamed")}`, "newest first, click one for its details", viewSw) + saves;
+  box.innerHTML = flat ? head("Character history", "every save of all your characters, newest first, click a bar to fold it", viewSw) + saves
+    : head("Your characters", "pick one to see its saves, switch to use it on every page") + chars + head(`Saves of ${esc(shown.name || "Unnamed")}`, "newest first, click a bar to fold it", viewSw) + saves;
 }
 document.addEventListener("click", ev => {
   const hu0 = ev.target.closest("[data-histuse]"); if (hu0){ histUse(hu0.dataset.histuse); return; }
-  const hv = ev.target.closest("[data-histview]"); if (hv){ S.histView = hv.dataset.histview; S.histOpen = null; save(); renderHistory(); return; }
+  const hv = ev.target.closest("[data-histview]"); if (hv){ S.histView = hv.dataset.histview; save(); renderHistory(); return; }
   const hd2 = ev.target.closest("[data-histdetail]"); if (hd2){ S.histDetail = hd2.dataset.histdetail; save(); renderHistory(); return; }
   const hp = ev.target.closest("[data-histpanel]"); if (hp){ const [id, k] = hp.dataset.histpanel.split(":"); S.histPanels = S.histPanels || {}; const o = S.histPanels[id] = S.histPanels[id] || {}; o[k] = !o[k]; save(); renderHistory(); return; }
   const hsd = ev.target.closest("[data-histslotdel]"); if (hsd){   // two clicks: ✕ → "Delete all N?" → the whole character is gone
     const k = hsd.dataset.histslotdel, n = HIST.snaps.filter(s => skey(s) === k).length;
     if (!hsd.classList.contains("sure")){ document.querySelectorAll("[data-histslotdel].sure").forEach(x => { x.classList.remove("sure"); x.textContent = "✕"; }); hsd.classList.add("sure"); hsd.innerHTML = `✕ Delete ${n === 1 ? 'it' : 'all ' + n}?`; clearTimeout(hsd._t); hsd._t = setTimeout(() => { hsd.classList.remove("sure"); hsd.textContent = "✕"; }, 3500); return; }
     const nextK = histNextIn("[data-histchar]", "histchar", k);   // the character tab next to it, taken over when this one was selected
-    const wasCur = isCurKey(k), ids = new Set(HIST.snaps.filter(s => skey(s) === k).map(s => s.id)); HIST.snaps = HIST.snaps.filter(s => !ids.has(s.id)); if (S.histFav) ids.forEach(id => delete S.histFav[id]);
+    const wasCur = isCurKey(k), ids = new Set(HIST.snaps.filter(s => skey(s) === k).map(s => s.id)); HIST.snaps = HIST.snaps.filter(s => !ids.has(s.id)); [S.histFav, S.histShut].forEach(m => m && ids.forEach(id => delete m[id]));
     const used = new Set(HIST.snaps.map(s => s.pic)); for (const p in HIST.pics) if (!used.has(p)) delete HIST.pics[p];
     noAutoIfGone(wasCur, k); histSave(); S.histChar = null; save();
     if (wasCur && nextK){ const all = HIST.snaps.filter(s => skey(s) === nextK).sort((x, y) => (y.t || 0) - (x.t || 0)); if (all[0]) return histUse(all[0].id); }
@@ -211,17 +211,23 @@ document.addEventListener("click", ev => {
   const hf = ev.target.closest("[data-histfav]"); if (hf){ S.histFav = S.histFav || {}; if (S.histFav[hf.dataset.histfav]) delete S.histFav[hf.dataset.histfav]; else S.histFav[hf.dataset.histfav] = 1; save(); renderHistory(); return; }
   const hx = ev.target.closest("[data-histdel2]"); if (hx){   // two clicks: ✕ → "✕ Delete?" → gone
     if (!hx.classList.contains("sure")){ document.querySelectorAll("[data-histdel2].sure").forEach(x => { x.classList.remove("sure"); x.textContent = "✕"; }); hx.classList.add("sure"); hx.textContent = "✕ Delete?"; clearTimeout(hx._t); hx._t = setTimeout(() => { hx.classList.remove("sure"); hx.textContent = "✕"; }, 3500); return; }
-    const id = hx.dataset.histdel2, dk = HIST.snaps.find(s => s.id === id), dkk = dk && skey(dk), wasCur = dk && isCurKey(dkk), sel = id === S.curSnap, nextId = sel ? histNextIn("[data-histdel2]", "histdel2", id) : null; HIST.snaps = HIST.snaps.filter(s => s.id !== id); if (dk) noAutoIfGone(wasCur, dkk); if (S.histFav) delete S.histFav[id]; histSave(); save();
+    const id = hx.dataset.histdel2, dk = HIST.snaps.find(s => s.id === id), dkk = dk && skey(dk), wasCur = dk && isCurKey(dkk), sel = id === S.curSnap, nextId = sel ? histNextIn("[data-histdel2]", "histdel2", id) : null; HIST.snaps = HIST.snaps.filter(s => s.id !== id); if (dk) noAutoIfGone(wasCur, dkk); [S.histFav, S.histShut].forEach(m => m && delete m[id]); histSave(); save();
     if (nextId && HIST.snaps.some(s => s.id === nextId)) return histUse(nextId);   // the selected save is gone: the save below it is selected
     renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
   const hy = ev.target.closest("[data-histday]"); if (hy){ const k = histDayKey(hy.dataset.histday), shut = hy.closest(".hdayg").classList.toggle("shut"); S.histShut = S.histShut || {}; if (shut) S.histShut[k] = 1; else delete S.histShut[k]; hy.setAttribute("aria-expanded", !shut); save(); return; }
-  const hc = ev.target.closest("[data-histchar]"); if (hc){ S.histChar = hc.dataset.histchar; S.histOpen = null; save(); renderHistory(); return; }
-  const ho = ev.target.closest("[data-histopen]"); if (ho){ S.histOpen = S.histOpen === ho.dataset.histopen ? null : ho.dataset.histopen; save(); renderHistory(); return; }
+  const hc = ev.target.closest("[data-histchar]"); if (hc){ S.histChar = hc.dataset.histchar; save(); renderHistory(); return; }
+  // a save: its bar folds it to one line (1), a click on its stats opens the details (2); unfolding shows it in the picked view again
+  const ho = ev.target.closest("[data-histopen]"); if (ho){ (S.histShut = S.histShut || {})[ho.dataset.histopen] = 2; save(); renderHistory(); return; }
+  const hl = ev.target.closest("[data-histfold]"); if (hl){ const id = hl.dataset.histfold, m = S.histShut = S.histShut || {};
+    if (m[id] !== 1){ m[id] = 1; hl.parentElement.classList.add("shut"); hl.setAttribute("aria-expanded", false); }
+    else { delete m[id]; renderHistory(); document.querySelector(`[data-histfold="${id}"]`).focus({preventScroll:true}); }
+    save(); return; }
   const hu = ev.target.closest("[data-histuse]"); if (hu){ histUse(hu.dataset.histuse); return; }
   const hs = ev.target.closest("[data-histsave]"); if (hs){ const sn = histSnapshot("Saved by hand", true); if (sn) S.histChar = skey(sn); save(); renderHistory(); return; }
   const hd = ev.target.closest("[data-histdel]"); if (hd){ HIST.snaps = HIST.snaps.filter(s => s.id !== hd.dataset.histdel); histSave(); renderHistory(); return; }
 });
 
+document.addEventListener("keydown", ev => { if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches("#histBody [role=button]")){ ev.preventDefault(); ev.target.click(); } });
 /* ---------- history rows: Simple = item icons with stats on hover · Advanced = stats / equipment / info panels ---------- */
 const histGearTip = (lab, g) => `<b>${esc(g.name || lab)}</b><br>${esc(lab)}${statLine(g.st) ? '<br>' + esc(statLine(g.st)) : ''}${g.slots != null ? `<br><span style="color:var(--muted)">${g.slots} upgrade slot${g.slots === 1 ? '' : 's'} left</span>` : ''}`;
 const histGearIcon = (k, g) => { const lab = (SLOTS.find(x => x[0] === k) || [k, k, "•"]); const ic = g && g.name ? iconImg(itemIconId(g.name), "") : ""; return ic || `<span class="hgemo">${lab[2]}</span>`; };
