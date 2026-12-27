@@ -45,6 +45,10 @@ const StatOCR = (function(){
       if (i){ const gap = b.y0 - best[i-1].y1 - gMed; const missing = Math.round(gap / (hMed + gMed)); for (let k=0;k<missing && k<5;k++) out.push(null); }
       out.push(b);
     });
+    // pink: the JOB label is the tall one (two lines). When the window's top is off the screen the NAME row is missing and
+    // every pink row would slide up one (LEVEL read as HP…): line the rows up on JOB, the 2nd pink row
+    if (color === "pink"){ const j = out.findIndex(b => b && b.h > hMed * 1.6);
+      if (j === 0) out.unshift(null); else if (j > 1 && out.slice(0, j - 1).every(b => !b)) out.splice(0, j - 1); }
     return out;
   }
 
