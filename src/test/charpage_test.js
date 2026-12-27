@@ -157,6 +157,7 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
     // the medals are here, also the button to their window; releasing asks first
     assert(await p.locator("#profMedals .cpmed > div").count()); await p.locator("#profMedals [data-medals=all]").click(); await p.waitForSelector("#medalModal.open"); await p.keyboard.press("Escape");
     const own = async () => (await db.prepare("SELECT user FROM chars WHERE shown = ?").bind(nm).first()).user, rel = p.locator("[data-cprelease]");
+    if (n === "pc"){ await rel.hover(); await p.waitForTimeout(1500); assert(await p.getByText("no longer linked to your account").isVisible()); assert(await p.evaluate(() => document.querySelector(".ftip").getBoundingClientRect().right <= document.body.getBoundingClientRect().right), "tooltip under the scrollbar"); if (OUT) await p.screenshot({path: `${OUT}/${n}-release-tip.png`}); }
     await rel.click(); assert(/Do you really want to unclaim this character\?/.test(await p.locator("#releaseModal").innerText())); if (OUT) await p.screenshot({path: `${OUT}/${n}-release.png`}); await p.locator("#releaseModal .btn", {hasText: "Cancel"}).click(); await p.waitForTimeout(400); assert.equal(await own(), "44444");
     await rel.click(); await p.locator("#relOk").click(); await p.waitForTimeout(900); assert.equal(await own(), null); await c.close();
     console.log(n, "ok");
