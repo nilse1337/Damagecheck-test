@@ -38,7 +38,6 @@ export default {
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
       if (url.pathname === "/online" || url.pathname === "/chars") ctx.waitUntil(fillChars(env).catch(e => console.log("fill", e.message)));
       if (url.pathname === "/online") return await online(origin, env, out);
-      if (url.pathname === "/borders") return out({ok: true, asks: (await env.DB.prepare("SELECT k, t FROM borderasks ORDER BY t DESC").all()).results});   // which borders an admin wants redrawn: only names and times, read by whoever draws them
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
       if (url.pathname === "/char") return await charNow(origin, url, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
@@ -170,10 +169,13 @@ const offKeys = async env => (await env.DB.prepare("SELECT k FROM offswitches").
 // plus "N scans" = how many stat window scans have been saved, and off = the switches that are off (the site and the GitHub Actions read it here).
 async function online(origin, env, out){
   if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
-  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires > ?").bind(Date.now()).first();
-  // scans: every stat window scan saved so far (the relay lists each one in reports, kind "stats"), shown next to it as a rolling counter
-  let scans = null; try { const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE kind = 'stats'").first(); scans = c ? c.n : 0; } catch (e) {}   // no reports table yet
-  const off = await offKeys(env); return out({ok: true, n: r ? r.n : 0, scans, off, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
+  // both counts read every row, and every open page asks each minute: counted once per 5 minutes for all visitors (D1's free plan allows 5 million rows a day), kept in the answers table hub86
+  const now = Date.now(), old = await env.DB.prepare("SELECT data FROM hub86 WHERE k = 'online' AND t > ?").bind(now - 3e5).first();
+  let c = old && JSON.parse(old.data);
+  if (!c){
+    c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans").bind(now).first();
+    await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('online', ?, ?)").bind(JSON.stringify(c), now).run(); }
+  const off = await offKeys(env); return out({ok: true, ...c, off, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
 }
 
 /* ---------- /levels?world=windia&name=…: every level of a character with the date it got it, from ClassicRank (Premium Partner key) ----------
@@ -453,7 +455,7 @@ async function charLevels(env, world, list, own){   // puts levels on the rows o
 }
 /* ---------- characters from before there were pages (Niels, 25 Dec: all of them, by themselves) ----------
    From the scans in reports, and from the accounts: a character saved there belongs to that account at once. Typed in (the account never sent a scan and
-   nobody scanned that name): others see only name, level and job (hide has "auto"), until the owner shows more or scans it. ClassicRank says which world; a name it doesn't know was misread, except the character an account uses now. Runs along with visits, at most every 2 minutes;
+   nobody scanned that name): others see only name, level and job (hide has "auto"), until the owner shows more or scans it. ClassicRank says which world; a name it doesn't know was misread, except the character an account uses now. Runs along with visits, at most once a day;
    with user = only that account's, for My Profile. Two accounts with the same character: the first logged-in scan, else the first save. Released: not again */
 const REAL = "r.kind = 'stats' AND r.char IS NOT NULL AND r.id NOT LIKE '%\\_debug%' ESCAPE '\\'", FILL_N = 60, MISS_KEEP = 3 * 864e5;
 // every character saved in an account: v = its newest save (SQLite: next to a single MAX() the other columns come from that row), first = when it was first saved, cur = in use now
@@ -525,7 +527,7 @@ async function crLevels(env, now){
 let fillAt = 0;
 async function fillChars(env, user, hand){   // hand = the button on the Ranking tab: one group now ("count": only how many there are), answers {left, made, none: [[name, known on ClassicRank]]}, or {busy} / {off}
   const now = Date.now(), db = env.DB;
-  if (!user && !hand){ if (now - fillAt < 12e4) return; fillAt = now; if (!(await db.prepare("UPDATE charmiss SET t = ?1 WHERE name = '' AND t < ?1 - 120000").bind(now).run()).meta.changes) return; }
+  if (!user && !hand){ if (now - fillAt < 864e5) return; fillAt = now; if (!(await db.prepare("UPDATE charmiss SET t = ?1 WHERE name = '' AND t < ?1 - 86400000").bind(now).run()).meta.changes) return; }
   if (!env.CLASSICRANK_KEY || (await offKeys(env)).includes("scans")) return {off: true};
   if (hand !== "count") await crLevels(env, now);
   const miss = new Set((await db.prepare("SELECT name FROM charmiss WHERE t > ?").bind(now - MISS_KEEP).all()).results.map(r => r.name)), L = new Map();
@@ -670,7 +672,6 @@ async function ensure(env){
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS letters (id INTEGER PRIMARY KEY AUTOINCREMENT, sugg TEXT, admin INTEGER, msg TEXT, t INTEGER, readt INTEGER)"),   // the conversation about a suggestion; admin 1 = from us, 0 = from its sender
     env.DB.prepare("CREATE INDEX IF NOT EXISTS letters_sugg ON letters(sugg)"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS borderasks (k TEXT PRIMARY KEY, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS invited_by ON invited(by)"),
@@ -685,6 +686,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
   for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_char ON reports(LOWER(char), t)").run();   // without it every saved character reads all reports (fillChars)
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
   for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
@@ -881,10 +883,6 @@ async function admin(req, url, env, me, out){
         db.prepare("UPDATE chars SET level = ?1, job = ?2, lvby = ?3, fault = ?4, score = NULL, data = json_set(data, '$.st', json(?5), '$.exp', ?6) WHERE name = ?7 AND t >= ?8 - 600000").bind(s.lv, s.job, s.by, s.fault, JSON.stringify(s.st), s.exp ?? null, name, row.t),
         ...(s.fault ? [] : [db.prepare("INSERT OR IGNORE INTO charlevels (world, name, level, t) SELECT world, name, level, ?2 FROM chars WHERE name = ?1 AND t >= ?2 - 600000").bind(name, row.t)])]); }
       await log(a, row.char, V ? `Lv ${s.lv}, ${s.job}` : "correction taken back"); return out({ok: true});
-    }
-    if (a === "border"){   // redraw this border, please
-      if (!/^[a-z]{2,20}$/.test(b.border)) return out({ok: false, error: "no such border"}, 400);
-      await db.prepare("INSERT OR REPLACE INTO borderasks (k, t) VALUES (?, ?)").bind(b.border, now).run(); await log(a, b.border, "new version asked"); return out({ok: true});
     }
     if (a === "borderoff"){   // take a border off the site for everyone, or put it back: kept with the switches, so /online tells the page
       if (!/^[a-z]{2,20}$/.test(b.border) || typeof b.on !== "boolean") return out({ok: false, error: "no such border"}, 400);

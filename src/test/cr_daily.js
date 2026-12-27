@@ -14,6 +14,7 @@ const row = (name, level, job, fame) => ({world:"windia", name, level, job, fame
     await p.route(/classicrank\.com\/api\/v1\/characters\?/, r => { asked.push(new URL(r.request().url()).searchParams.get("names")); r.fulfill({json:{data:rows}, headers:{"Access-Control-Allow-Origin":"*"}}); });
     await p.route(/classicrank\.com\/api\/avatar/, r => r.fulfill({body:PNG, contentType:"image/png", headers:{"Access-Control-Allow-Origin":"*"}}));
     await p.route(/workers\.dev\/online/, r => r.fulfill({json:{ok:true, n:1, scans:1, off:o.off || []}, headers:{"Access-Control-Allow-Origin":"*"}}));
+    if (o.dc) await p.addInitScript(() => { let f; Object.defineProperty(window, "__dcIn", {get:() => f && (() => true), set:x => f = x}); });   // as if logged in
     await p.route(URL_, async r => { const x = await r.fetch(); r.fulfill({response:x, body:(await x.text()).replace('"use strict";', '"use strict";window.__ev = s => eval(s);')}); });
     const snaps = [snap("a", "Mainy", 34, "hunter", NOW - 5 * DAY), snap("b", "Alty", 28, "bowman", NOW - 5 * DAY), snap("c", "Wrongy", 40, "cleric", NOW - 5 * DAY), snap("d", "Lowy", 50, "hunter", NOW - 5 * DAY)];
     const S = {welcomeSeen:true, tour:"done", charName:"Mainy", charImported:NOW - 5 * DAY, level:34, fame:1, baseAcc:90, gear, gearAt:NOW - 5 * DAY, gearLv:34, curSnap:"a", char:Object.assign({cls:"bowman", job:"hunter"}, st), statWin:{level:34, acc:90, cls:"bowman", job:"hunter"}};
@@ -34,16 +35,27 @@ const row = (name, level, job, fame) => ({world:"windia", name, level, job, fame
   assert.deepEqual([by("crb").lv, by("crb").job, by("crb").st.dex, by("crb").gear.weapon.st], [31, "hunter", 150, {atk:60}]);
   assert(!by("crc"), "another class"); assert(!by("crd"), "a lower level");
   assert.equal(s.H.length, 6);
-  await t.run(120e3); assert.equal(t.asked.length, 1, "once a day");
+  await t.run(120e3); const days = () => t.asked.filter(x => x.includes(",")).length; assert.equal(days(), 1, "once a day");
   assert.equal((await t.state()).H.length, 6, "no extra automatic save");
   await t.ev(() => { S.char.dex = 155; renderAll(); }); await t.run(4e3); assert.equal(new Set(await t.ev(() => HIST.snaps.filter(x => x.name === "Mainy").map(skey))).size, 1, "still one character");
   await t.ev(() => { HIST.snaps = HIST.snaps.filter(x => !x.auto); S.char.dex = 150; S.curSnap = "cra"; histSave(); });
   rows[0].level = 38; rows[0].last_checked = new Date(NOW + DAY).toISOString(); await t.p.clock.fastForward(DAY); await t.run(62e3); s = await t.state();
-  assert.equal(t.asked.length, 2, "the next day again"); assert.deepEqual([s.lv, s.H.length, by("cra").lv], [38, 6, 38], "the same row");
+  assert.equal(days(), 2, "the next day again"); assert.deepEqual([s.lv, s.H.length, by("cra").lv], [38, 6, 38], "the same row");
   // saved again seconds before the refresh: still the same character
   t = await open(rows); await t.ev(() => { S.char.dex = 160; renderAll(); }); await t.run(12e3); s = await t.state(); assert.deepEqual([s.lv, s.dex], [38, 160]);
   assert.equal(new Set(await t.ev(() => HIST.snaps.filter(x => x.name === "Mainy").map(skey))).size, 1, "not split");
   t = await open(rows, {off:["crdaily"]}); await t.run(70e3); assert.equal(t.asked.length, 0, "switched off");
   t = await open(rows); await t.ev(() => $("impModal").classList.add("open")); await t.run(70e3); assert.equal(t.asked.length, 0, "during a scan");
+  // later that day, logged in: only the open character, every hour, only upwards, and not while Maple Classic Tracker knows more
+  const later = [row("Mainy", 34, "Hunter", 1)]; t = await open(later, {dc:1}); await t.run(12e3); const jump = async ms => { await t.p.clock.fastForward(ms); await t.run(25e3); };
+  await t.run(25e3); assert.deepEqual(t.asked.slice(1), ["mainy"]); later[0].level = 36; await jump(20 * 60e3); assert.equal(t.asked.length, 2, "not yet an hour"); await jump(45 * 60e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [3, 36]);
+  later[0].level = 35; await jump(61 * 60e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [4, 36], "never down"); later[0].level = 37;
+  await t.ev(() => { S.level = 30; }); await jump(61 * 60e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [4, 30], "trying out a level"); await t.ev(() => { S.level = 36; });
+  await t.ev(() => mctLast({level:36, exp:5, pct:50})); await jump(61 * 60e3); assert.equal(t.asked.length, 4, "the tracker knows"); await t.ev(() => mctLast(null)); await t.run(25e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [5, 37], "hidden there: ClassicRank");
+  // not logged in: once a day, and with a click on the EXP bar
+  later[0].level = 34; t = await open(later); await t.run(12e3); await jump(61 * 60e3); assert.equal(t.asked.length, 1, "not every hour"); later[0].level = 35;
+  await t.ev(() => { expSet({lv:34, pct:20, n:9}); renderCharHead(); }); const click = async () => { await t.p.click("#cbExp"); await t.run(500); return t.ev(() => $("toast").textContent); };
+  assert.match(await click(), /Mainy is now Lv 35/); assert.deepEqual([t.asked.length, (await t.state()).lv], [2, 35]); await t.ev(() => { expSet({lv:35, pct:1, n:9}); renderCharHead(); });
+  assert.match(await click(), /less than a minute/); assert.equal(t.asked.length, 2); await t.p.clock.fastForward(61e3); assert.match(await click(), /Nothing newer/); assert.equal(t.asked.length, 3);
   assert.deepEqual(errs, []); await b.close(); console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

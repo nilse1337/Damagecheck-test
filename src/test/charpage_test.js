@@ -4,7 +4,7 @@ const {Miniflare, Response} = require("miniflare"), {chromium} = require("playwr
 const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "text/html", js: "text/javascript", json: "application/json", webp: "image/webp", png: "image/png", woff2: "font/woff2"};
 (async () => {
   const src = fs.readFileSync(path.join(ROOT, "src/auth/worker.js"), "utf8"), CRANK = {windia: [["OldOne", 34, "Magician"], ["First", 40, "Thief"], ["Alt", 41, "Thief"], ["Both", 40, "Thief"], ["Typed", 40, "Thief"], ["Anon1", 40, "Thief"], ["Oldthief", 41, "Thief"], ["Oldzen", 41, "Warrior"]], zenith: [["Newer", 31, "Magician"], ["First", 20, "Thief"], ["Oldzen", 42, "Thief"]]};
-  const opt = script => ({modules: true, script: script.replace("now - fillAt < 12e4", "false").replace("t < ?1 - 120000", "t < ?1"), outboundService: r => { const u = new URL(r.url), q = u.searchParams; assert.equal(u.hostname, "classicrank.com"); const N = q.get("names").split(",");
+  const opt = script => ({modules: true, script: script.replace("now - fillAt < 864e5", "false").replace("t < ?1 - 86400000", "t < ?1"), outboundService: r => { const u = new URL(r.url), q = u.searchParams; assert.equal(u.hostname, "classicrank.com"); const N = q.get("names").split(",");
     return Response.json({data: CRANK[q.get("world")].filter(x => N.includes(x[0].toLowerCase())).map(([name, level, family]) => ({name, level, family}))}); }, compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", CLASSICRANK_KEY: "k"}});
   assert(src.includes("const CHARS_PUBLIC = "));
   const make = async pub => {
@@ -153,7 +153,7 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
     assert.equal(await p.locator('[data-cphide="gear"]').getAttribute("aria-pressed"), "false"); assert(!await p.locator('[data-cphide="score"]').isVisible()); await p.locator(".cpshow summary").click(); await p.locator('[data-cphide="score"]').click(); await p.waitForSelector('[data-cphide="score"][aria-pressed="false"]'); assert(/Gear score/.test(await p.locator(".cpfacts").innerText()));
     assert(await p.locator(".cpshow[open]").count(), "stays open"); const nm = await p.locator("#charBody h2").innerText(); assert.equal((await db.prepare("SELECT hide FROM chars WHERE shown = ?").bind(nm).first()).hide, ",score,gear,"); await shot(p, "zelf-kiezen");
     // the medals are here, also the button to their window; releasing asks first
-    assert(await p.locator("#profMedals .cpmed > div").count()); await p.locator("#profMedals .mall").click(); await p.waitForSelector("#medalModal.open"); await p.keyboard.press("Escape");
+    assert(await p.locator("#profMedals .cpmed > div").count()); await p.locator("#profMedals [data-medals=all]").click(); await p.waitForSelector("#medalModal.open"); await p.keyboard.press("Escape");
     const own = async () => (await db.prepare("SELECT user FROM chars WHERE shown = ?").bind(nm).first()).user, rel = p.locator("[data-cprelease]");
     await rel.click(); assert(/Do you really want to unclaim this character\?/.test(await p.locator("#releaseModal").innerText())); if (OUT) await p.screenshot({path: `${OUT}/${n}-release.png`}); await p.locator("#releaseModal .btn", {hasText: "Cancel"}).click(); await p.waitForTimeout(400); assert.equal(await own(), "44444");
     await rel.click(); await p.locator("#relOk").click(); await p.waitForTimeout(900); assert.equal(await own(), null); await c.close();

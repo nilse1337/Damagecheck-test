@@ -69,6 +69,7 @@ function lvProgress(){
 const CR_DAY = "dc_crday_v1", CR_WHY = "Updated from ClassicRank";
 const crFree = () => !(window.__siteOff || []).includes("crdaily") && !document.hidden && !document.querySelector(".modal.open, .gcam") && (!window.__dcSync || window.__dcSync.settled());   // not during a scan, and never before a newer save of your other device is in
 let crDayBusy = false;
+async function crAsk(names, w){ const r = await fetch(`${CR_API.slice(0, -1)}?names=${names.join(",")}&world=${w}&fields=name,level,job,fame,last_checked,overall_rank,claimed`, {referrerPolicy:"no-referrer"}); return r.ok ? (await r.json()).data : null; }
 async function crDaily(){
   const day = new Date().toDateString(); if (crDayBusy || !crFree() || localStorage.getItem(CR_DAY) === day) return;
   const names = [...new Set([...HIST.snaps.map(s => s.name), S.charImported ? S.charName : ""].map(charKey))].filter(n => /^[a-z0-9]{3,12}$/.test(n)); if (!names.length) return;
@@ -77,8 +78,8 @@ async function crDaily(){
     const rows = [], w = cozyWorld();
     for (let i = 0; i < names.length; i += 20){   // 20 names a request is what they allow without a key
       if (i) await new Promise(r => setTimeout(r, 1100));
-      const r = await fetch(`${CR_API.slice(0, -1)}?names=${names.slice(i, i + 20).join(",")}&world=${w}&fields=name,level,job,fame,last_checked,overall_rank,claimed`, {referrerPolicy:"no-referrer"}); if (!r.ok) return;
-      rows.push(...(await r.json()).data); }
+      const L = await crAsk(names.slice(i, i + 20), w); if (!L) return;
+      rows.push(...L); }
     if (rows.length) medalAdd("rank", 1);
     for (const d of rows) d.pic = await crAvatar(d.name, w, true);
     if (!crFree()) return;
@@ -111,10 +112,35 @@ function crRefresh(d){   // true = something changed
   return true;
 }
 setTimeout(crDaily, 8e3); setInterval(crDaily, 60e3);
+/* When Maple Classic Tracker can't tell how far the character you have open is (not logged in, not there, hidden, no answer), ClassicRank is asked every hour
+   on top of the daily round while you are logged in, and by anyone with a click on the EXP bar (Niels, 26 Dec). Only a higher level is taken */
+const CR_LV = 3600e3; let crLvName = "", crLvT = 0, expAskT = 0;
+async function crLevel(click){   // true = ClassicRank answered
+  const name = charKey(S.charName), w = cozyWorld(), k = w + "/" + name;
+  if (crDayBusy || !crFree() || !S.charImported || mctTries() || !/^[a-z0-9]{3,12}$/.test(name) || !click && (!(window.__dcIn && window.__dcIn()) || localStorage.getItem(CR_DAY) !== new Date().toDateString())) return;
+  if (mctBusy || mctFree() && Date.now() >= mctNext || mctMem || Date.now() - mctSeen < 2 * MCT_OFF) return;   // the tracker goes first
+  if (!click && k === crLvName && Date.now() - crLvT < CR_LV) return;
+  crLvName = k; crLvT = Date.now(); crDayBusy = true;
+  try {
+    const d = (await crAsk([name], w) || []).find(x => charKey(x.name) === name); if (!d || !(+d.level > S.level)) return true;
+    d.pic = await crAvatar(d.name, w, true);
+    if (crFree() && !mctTries() && !mctMem && k === cozyWorld() + "/" + charKey(S.charName) && +d.level > S.level && crRefresh(d)){ histSave(); save(); renderAll(); renderHistory(); }
+    return true;
+  } catch(e){} finally { crDayBusy = false; }
+}
+setInterval(() => crLevel(), 20e3);
+async function expAsk(){   // a click on the EXP bar
+  if (mctTries()) return toast(`You are trying out Lv ${S.level}. Set it back to Lv ${S.statWin.level} to refresh.`);
+  if (Date.now() - expAskT < 60e3) return toast("Checked less than a minute ago.");
+  expAskT = Date.now(); toast("Checking your level and EXP…");
+  const who = S.charName, now = () => [S.level, S.exp, S.expPct].join(), was = now(); mctAsked = ""; mctNext = 0;
+  await mctTick(); const ok = await crLevel(true); if (who !== S.charName) return;
+  toast(now() !== was ? `🔄 ${esc(who)} is now Lv ${S.level}${Number.isFinite(S.expPct) && expFits() ? ` · ${S.expPct}%` : ""}` : ok || mctAsked || mctMem || mctSeen >= expAskT ? `✓ Nothing newer found for ${esc(who)}.` : "Couldn't check right now. Try again later.");
+}
 /* While you track on Maple Classic Tracker with the same Discord login, your level and EXP here follow along (Niels, 26 Dec). Asked through our own Worker
    (/tracker), only for the character you have open here. Only what you see yourself: S.statWin.scan stays, so pages, rankings and partners keep the scanned level */
 const MCT_ON = 60e3, MCT_OFF = 180e3;   // how often while you track, and while you don't
-var mctNext = 0, mctBusy = false, mctUp = 0, mctDirty = false;
+var mctNext = 0, mctBusy = false, mctUp = 0, mctDirty = false, mctSeen = 0;   // mctSeen = when it last said you are tracking this character
 const mctFree = () => !(window.__siteOff || []).includes("mctexp") && !document.hidden && !window.__newUser && !!S.charImported && !!window.__dcIn && window.__dcIn() && window.__dcSync.settled() && !document.querySelector(".modal.open, .gcam");
 async function mctTick(){
   if (mctMem && Date.now() - mctMem.t > 20 * 3600e3){ mctDrop(); mctAsked = ""; renderAll(); }
@@ -127,6 +153,7 @@ async function mctTick(){
 function mctApply(d){
   const lv = d.level;
   if (charKey(d.name) !== charKey(S.charName) || !(d.at > S.charImported) || mctTries() || !(lv >= S.level && lv <= 200)) return;
+  mctSeen = Date.now();
   if (lv > S.level + 1 && mctUp !== lv){ mctUp = lv; return; }   // several levels at once: only when the next answer says the same, one could be misread
   mctDrop();
   const up = lv > S.level, e = Number.isFinite(d.pct) && d.pct >= 0 && d.pct < 100 ? {lv, pct:d.pct, n:d.exp === null ? undefined : d.exp} : null;
