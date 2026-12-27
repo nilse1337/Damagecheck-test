@@ -866,9 +866,9 @@ window.__mf = {computeSets, usefulColumn, usefulList, setJob, histSnapshot, rend
     {
       if (!tip){ tip = document.createElement("div"); tip.className = "ftip"; document.body.appendChild(tip); }
       tip.innerHTML = html || el.dataset.tip; tip.style.display = "block"; tip.classList.toggle("live", !!tip.querySelector("[data-spawntog]"));
-      const r = el.getBoundingClientRect(), w = Math.min(340, window.innerWidth - 20);
+      const r = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, w = Math.min(340, vw - 20);   // without the scrollbar
       tip.style.width = w + "px";
-      tip.style.left = Math.max(10, Math.min(window.innerWidth - w - 10, r.left + r.width/2 - w/2)) + "px";
+      tip.style.left = Math.max(10, Math.min(vw - w - 10, r.left + r.width/2 - w/2)) + "px";
       // below the thing it explains; above it only when there's no room below AND that doesn't cover the site's header
       // (title, tabs, buttons). It never takes clicks (pointer-events: none), so it can't block a button.
       const place = () => { const h = tip.offsetHeight, hd = document.querySelector("body > header"), hb = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0, inHd = hd && hd.contains(el);
