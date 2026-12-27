@@ -65,7 +65,7 @@ function lvProgress(){
   const a = D[0], b = D[D.length - 1]; return {svg, gain:b.lv - a.lv, sub:`${b.lv > a.lv ? `Level <b>${a.lv}</b> → <b>${b.lv}</b>` : `Level <b>${b.lv}</b>`} since ${crDay(a.t)}`};
 }
 /* Once a day (Niels, 23 Dec) every saved character gets its level, job, fame and picture from ClassicRank. Stats and gear stay as you scanned
-   them: ClassicRank doesn't know your stats or scrolls. The new state is its own row in the history, and the next days update that same row */
+   them: ClassicRank doesn't know your stats or scrolls. Another level, job or fame is its own row in the history, and the next days update that same row */
 const CR_DAY = "dc_crday_v1", CR_WHY = "Updated from ClassicRank";
 const crFree = () => !(window.__siteOff || []).includes("crdaily") && !document.hidden && !document.querySelector(".modal.open, .gcam") && (!window.__dcSync || window.__dcSync.settled());   // not during a scan, and never before a newer save of your other device is in
 let crDayBusy = false;
@@ -88,6 +88,7 @@ async function crDaily(){
     rows.forEach(medalCR);
   } catch(e){} finally { crDayBusy = false; }
 }
+const crPics = () => { const used = new Set(HIST.snaps.map(s => s.pic)); for (const k in HIST.pics) if (!used.has(k)) delete HIST.pics[k]; };   // pictures no save uses any more
 function crRefresh(d){   // true = something changed
   const {chains, map} = histChains(), now = {name:d.name, lv:+d.level, t:Date.now()};
   const fits = (a, t) => now.lv >= (a.lv || 0) && sameCharLater({name:a.name, lv:a.lv, job:a.job, t}, Object.assign(now, {job:crJob(d.job) || a.job}));   // same class, no lower level, not faster than possible: else the name was misread and this is someone else
@@ -97,8 +98,9 @@ function crRefresh(d){   // true = something changed
   if (!base && !cur) return false;
   const old = cur ? snapNow(CR_WHY) : JSON.parse(JSON.stringify(base)); if (cur && !fits(old, t0)) return false;
   const job = crJob(d.job) || old.job, fame = d.fame != null && Date.parse(d.last_checked) > (base ? base.t : S.charImported) ? d.fame : old.fame, pic = d.pic ? picKey(d.pic) : old.pic;
-  if (old.lv === now.lv && old.job === job && old.fame === fame && old.pic === pic) return false;
+  const same = old.lv === now.lv && old.job === job && old.fame === fame; if (same && old.pic === pic) return false;
   if (d.pic) HIST.pics[pic] = d.pic;
+  if (same){ if (cur) S.charPic = d.pic; if (base) base.pic = pic; crPics(); return true; }   // only another picture: into the save you have, not a new one (Niels, 27 Dec)
   if (cur){
     mctAgain(); if (job !== S.char.job){ setJob(job); if (S.statWin) Object.assign(S.statWin, {job, cls:S.char.cls}); }
     applyCinfo({pic:d.pic, level:now.lv, fame});
@@ -107,7 +109,7 @@ function crRefresh(d){   // true = something changed
   if (base){   // the same id on every device, so a synced history gets one row and not one per device
     const sn = Object.assign(cur ? snapNow(CR_WHY) : old, {id:base.cr ? base.id : "cr" + base.id, cr:1, t:now.t, why:CR_WHY, lv:now.lv, job, fame, pic}); delete sn.auto;
     HIST.snaps = [...HIST.snaps.filter(s => s.id !== sn.id), sn].slice(-200); if (cur) S.curSnap = sn.id;
-    const used = new Set(HIST.snaps.map(s => s.pic)); for (const k in HIST.pics) if (!used.has(k)) delete HIST.pics[k];
+    crPics();
   }
   return true;
 }

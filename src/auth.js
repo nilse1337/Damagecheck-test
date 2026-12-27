@@ -62,6 +62,7 @@
     const st = Object.assign({}, nw.S);
     if (old.S && old.S.histFav && typeof old.S.histFav === "object" && !Array.isArray(old.S.histFav)) st.histFav = Object.assign({}, old.S.histFav, st.histFav || {});
     if (st.histFav && !Array.isArray(st.histFav)) gone.forEach(id => delete st.histFav[id]);
+    if (st.histShut) gone.forEach(id => delete st.histShut[id]);
     return {v: 1, S: st, H: {snaps, pics}, gone: [...gone].slice(-500), t: Math.max(a.t || 0, b.t || 0)};
   }
   // put data on this device and start again with it
