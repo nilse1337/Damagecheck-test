@@ -1361,8 +1361,8 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .hnewest{align-self:center;padding:2px 8px;border-radius:999px;background:var(--text);color:var(--bg);font:800 11.5px/1.4 inherit;font-family:inherit;font-style:normal}
 /* this page is centred (Niels): titles, the row of characters, and the saves as wide as a save needs */
 #pageHist .hsaves{box-sizing:border-box;max-width:880px;margin-inline:auto}
-/* both titles start on one vertical line (Niels): the widest one stands in the middle, the other lines up with it */
-#histBody{display:grid;grid-template-columns:minmax(0,1fr) fit-content(100%) minmax(0,1fr)}#histBody>*{grid-column:1/-1;min-width:0}#histBody>.sechead{grid-column:2;justify-content:flex-start;background:none}#pageHist .hsaves{width:100%}#histBody>.hopts{width:100%;max-width:880px;margin:8px auto 10px}body.st5 #histBody>.sechead{grid-column:1/-1;justify-content:center}
+/* both titles start where the saves block starts, the buttons end where it ends (Niels) */
+#histBody>:is(.sechead,.hopts){box-sizing:border-box;max-width:880px;margin-inline:auto}#histBody>.sechead{padding-inline:0;background:none}#histBody>.hopts{margin-block:8px 10px}body.st2 #histBody>.sechead{padding-left:12px}
 /* the characters: a carousel as wide as the top bar, --n cards fit, the picked one in the middle, the rest falls away at the sides */
 @property --hf{syntax:"<number>";inherits:true;initial-value:1}
 .hcar{--n:1.15;--pk:0px;--cw:calc((100cqw - 2*var(--pk) - (var(--n) - 1)*12px)/var(--n));container-type:inline-size;position:relative;margin-top:4px}
