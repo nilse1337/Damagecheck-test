@@ -430,7 +430,7 @@ function statCellVals(k, t, out){
       // no "4" left of the "(+": the biggest sensible value, the rest (2–3 digits, no leading 0, not more than it) the buff
       for (let i = Math.min(4, d.length - 2); i >= 2; i--){ const v = +d.slice(0, i), rest = d.slice(i);
         if (v <= MAXV[k] && v >= 10 && rest.length >= 2 && rest.length <= 3 && rest[0] !== "0" && +rest <= v){ out[k] = v; out[k + "Buff"] = +rest; return; } } }
-    if (nums[0] !== undefined) out[k] = nums[0]; const bf = t.match(/^\d+\(([+\-])(\d+)\)?/); if (bf) out[k + "Buff"] = (bf[1] === "-" ? -1 : 1) * +bf[2]; return; }
+    if (nums[0] !== undefined) out[k] = k === "fame" && /^-\d/.test(t) ? -nums[0] : nums[0]; const bf = t.match(/^\d+\(([+\-])(\d+)\)?/); if (bf) out[k + "Buff"] = (bf[1] === "-" ? -1 : 1) * +bf[2]; return; }
   if (["str","dex","int","luk"].includes(k)){
     // the "(" read as a 1 ("5 (4+1)" → "5104+1)"): the 1 where total = base + bonus is the bracket
     { const z = t.match(/^(\d+)\+(\d+)\)?$/); if (z) for (let i = 1; i < z[1].length - 1; i++) if (z[1][i] === "1"){ const tot = +z[1].slice(0, i), bs = +z[1].slice(i + 1), bo = +z[2];
@@ -584,6 +584,7 @@ function mergeStat(res, tv){
     const okA = ok(k, a[k], a), okB = ok(k, b[k], b), okC = ok(k, c3[k], c3);
     const take = src => { v[k] = src[k]; if (src[k+"Base"] !== undefined){ v[k+"Base"] = src[k+"Base"]; v[k+"Bonus"] = src[k+"Bonus"]; } };
     if (okA && okB && a[k] === b[k]) continue;
+    if (k === "fame" && okA && a[k] < 0 && (b[k] === -a[k] || (c3[k] === -a[k]))) continue;   // Tesseract drops the minus of "-12"; the pixel reader sees it
     if (res.soft && tv.soft && tv.soft[k] && ok(k, tv.soft[k][k], tv.soft[k])){ take(tv.soft[k]); continue; }   // soft capture: what most reads agree on
     if (okA) continue;                                   // otherwise the pixel read, if it passes the checks
     if (["str","dex","int","luk"].includes(k) && a[k] !== undefined && b[k+"Base"] === undefined && c3[k+"Base"] === undefined) continue;   // no (base+bonus) to back Tesseract up
@@ -1323,6 +1324,8 @@ async function statBarRead(c){
   try { const NWL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", R = [];
     for (const k of [1, 0.75, 1.3]){ const o = cut(g.r - 1.32 * P, g.r - 0.1 * P, Math.max(0, g.top - Math.round(P * 0.03)), th, false);
       const t = o ? ((await tessText(o, {scale:sc * k, invert:false, psm:7, wl:NWL})) || "").replace(/[^A-Za-z0-9]/g, "") : ""; if (t.length >= 2) R.push(t); }
+    // a read with more digits than letters or "EXP" in it is the EXP text, not a name (the bar's layout can differ: habers 27 Dec)
+    R.splice(0, R.length, ...R.filter(t => !/EXP/i.test(t) && (t.match(/\d/g) || []).length <= (t.match(/[A-Za-z]/g) || []).length));
     txt.nameReads = R; if (R.length) txt.name = typeof nameMedoid === "function" ? nameMedoid(R) : R[0]; } catch(e){}
   const pair = t => { const m = (t || "").replace(/[,.]/g, "").match(/(\d{1,6})\s*\/\s*(\d{1,6})/); return m ? [+m[1], +m[2]] : null; };
   const hp = pair(txt.hp), mp = pair(txt.mp);
