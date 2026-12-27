@@ -12,7 +12,7 @@ function lvChart(P){
   const xs = [[t0, "start"], ...(days >= 4 ? [[mid, "middle"]] : []), [t1, "end"]];
   // every day gets a strip as wide as half the way to its neighbours, so you don't have to hit the dot
   const hit = D.map((p, i) => { const x = X(p.t), l = i ? (X(D[i - 1].t) + x) / 2 : L - 6, r = i < D.length - 1 ? (X(D[i + 1].t) + x) / 2 : W, d = i ? p.lv - D[i - 1].lv : 0;
-    return `<g class="lvh" data-tip="${esc(`<b>Level ${p.lv}</b>${d ? ` (${d > 0 ? "+" : "−"}${Math.abs(d)})` : ""}<br>${crDay(p.t, true)}`)}"><rect x="${l}" y="0" width="${Math.max(1, r - l).toFixed(1)}" height="${H}"/><line x1="${x}" x2="${x}" y1="${T}" y2="${base}"/><circle cx="${x}" cy="${Y(p.lv)}" r="4"/></g>`; }).join("");
+    return `<g class="lvh" data-tip="${esc(`<b>Level ${p.lv}</b>${d ? ` (${d > 0 ? "+" : "−"}${Math.abs(d)})` : ""}<br>${crDay(p.t, true)}`)}"><rect x="${l}" y="0" width="${Math.max(1, r - l).toFixed(1)}" height="${H}"/><line x1="${x}" x2="${x}" y1="${T}" y2="${base}"/><circle cx="${x}" cy="${Y(p.lv)}" r="4"/><text x="${x}" y="${Y(p.lv) + (Y(p.lv) + 18 > base ? -9 : 17)}" text-anchor="middle">${p.lv}</text></g>`; }).join("");   // the level under the dot (Niels, 28 Dec), above it where the dates are in the way
   return `<div class="lvc gctl"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Level ${D[0].lv} on ${crDay(t0, true)}, level ${end.lv} on ${crDay(t1, true)}`)}">
     ${ys.map(v => `<line class="g" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
     ${xs.map(([t, an]) => `<text x="${an === "end" ? W - 2 : X(t)}" y="${H - 4}" text-anchor="${an}">${crDay(t)}</text>`).join("")}
