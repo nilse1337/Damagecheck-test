@@ -14,9 +14,7 @@
   document.body.appendChild(box);
   let cv = null, raf = 0;
   const FONTS = {"10":"family=Lexend:wght@500;600;700;800", "2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
-  let f500 = false;   // style 9 also uses the 500 weight of the page's own fonts (page2.html)
-  function fonts(v){ if (v === "9" && !f500){ f500 = true; ["Nunito", "Fredoka"].forEach(n => document.fonts.add(new FontFace(n, `url(fonts/${n.toLowerCase()}.woff2)`, {weight:"500", display:"swap"}))); }
-    if (!FONTS[v] || document.getElementById("stfonts" + v)) return; const l = document.createElement("link"); l.id = "stfonts" + v; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + FONTS[v] + "&display=swap"; document.head.appendChild(l); }
+  function fonts(v){ if (!FONTS[v] || document.getElementById("stfonts" + v)) return; const l = document.createElement("link"); l.id = "stfonts" + v; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + FONTS[v] + "&display=swap"; document.head.appendChild(l); }
   // style 6: a sunset sun and a moving neon grid floor behind the page
   function synth(on){ let el = document.getElementById("st6bg"); if (on && !el){ el = document.createElement("div"); el.id = "st6bg"; el.innerHTML = '<div class="sun"></div><div class="grid"></div>'; document.body.prepend(el); } else if (!on && el) el.remove(); }
   // the spinning point silhouette in the background: an egg shape of glowing dots, drawn without perspective
