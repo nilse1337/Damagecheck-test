@@ -4785,7 +4785,7 @@ function renderSummary(){
 function renderList(){
   const L = listState(), tab = L ? S.listTab : "mobs", sw = document.querySelector(".listsw"); shareSync();
   document.querySelector("#layoutMain > .list").classList.toggle("drops", tab === "drops"); document.querySelector("#layoutMain > .list").classList.toggle("maps", tab === "maps"); sw.querySelectorAll("button").forEach(b => { const on = b.dataset.listtab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
-  $("inSearch").placeholder = {mobs:"Search monster…", maps:"Search map, monster or NPC…", drops:"Search item…"}[tab]; document.querySelector(".msearch").classList.toggle("has", !!(L ? L.q : S.search));
+  $("inSearch").placeholder = {mobs:"Search monster…", maps:"Search map, monster or NPC…", drops:"Search item or scroll 60%…"}[tab]; document.querySelector(".msearch").classList.toggle("has", !!(L ? L.q : S.search));
   if (L) return L === DLS ? renderDropList() : renderMapList();
   { const on = mobCols().map(c => c[0]); $("colChips").innerHTML = MCOLS.map(([k, l]) => `<button type="button" class="colchip ${on.includes(k) ? 'on' : ''}" data-mcol="${k}">${on.includes(k) ? '✓' : '+'} ${l}</button>`).join("");
     $("fSpecial").checked = !!S.showSpecial;
