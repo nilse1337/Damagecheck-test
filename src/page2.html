@@ -5496,8 +5496,9 @@ $("qChips").onclick = e => { const b = e.target.closest("[data-qf]"); if (!b) re
   if (k === "region"){ $("fRegion").value = S.region === v ? "all" : v; $("fRegion").onchange({target: $("fRegion")}); return; }
   S[k] = S[k] === v ? "all" : v; fUse(k, S[k]); renderAll(); };
 $("fElement").onchange = e => { S.elFilter = e.target.value; fUse("elFilter", S.elFilter); renderAll(); };
-$("inSearch").addEventListener("input", e => { const L = listState(); if (L){ L.q = e.target.value; renderList(); return; } S.search = e.target.value; renderAll(); if (S.search.trim().length > 2) medalAdd("use", "mob"); });
-const clearSearch = () => { const L = listState(); if (L) L.q = ""; else S.search = ""; $("inSearch").value = ""; renderAll(); $("inSearch").focus(); };
+// the search only changes the list: drawing the whole page again for every letter made typing lag
+$("inSearch").addEventListener("input", e => { const L = listState(); if (L){ L.q = e.target.value; renderList(); return; } S.search = e.target.value; renderList(); save(); if (S.search.trim().length > 2) medalAdd("use", "mob"); });
+const clearSearch = () => { const L = listState(); if (L) L.q = ""; else S.search = ""; $("inSearch").value = ""; renderList(); save(); $("inSearch").focus(); };
 $("btnSearchClear").onclick = clearSearch;
 $("inSearch").addEventListener("keydown", e => { if (e.key === "Escape" && $("inSearch").value){ e.stopPropagation(); clearSearch(); } });
 ["inWeakMul","inStrongMul"].forEach((id, i) => $(id).addEventListener("input", e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0){ S[i ? "strongMul" : "weakMul"] = v; renderAll(); } }));
