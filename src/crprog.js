@@ -96,7 +96,7 @@ function crRefresh(d){   // true = something changed
   const ch = chains.filter(c => fits(c.last, since(c))).sort((a, b) => b.last.t - a.last.t)[0], base = ch && ch.last, t0 = base ? since(ch) : S.charImported;
   const cur = !!S.charImported && charKey(S.charName) === charKey(d.name) && (!ch || curKey() === ch.key);
   if (!base && !cur) return false;
-  const old = cur ? snapNow(CR_WHY) : JSON.parse(JSON.stringify(base)); if (cur && !fits(old, t0)) return false;
+  const old = cur ? snapNow(CR_WHY) : JSON.parse(JSON.stringify(base)); if (cur && (!fits(old, t0) || now.lv < S.level)) return false;   // the highest level leads: Maple Classic Tracker may already show a higher one than your save (Niels, 27 Dec)
   const job = crJob(d.job) || old.job, fame = d.fame != null && Date.parse(d.last_checked) > (base ? base.t : S.charImported) ? d.fame : old.fame, pic = d.pic ? picKey(d.pic) : old.pic;
   const same = old.lv === now.lv && old.job === job && old.fame === fame; if (same && old.pic === pic) return false;
   if (d.pic) HIST.pics[pic] = d.pic;
