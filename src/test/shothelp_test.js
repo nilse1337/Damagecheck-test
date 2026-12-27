@@ -6,6 +6,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
 (async()=>{const b=await chromium.launch(),c=await b.newContext({viewport:{width:1440,height:900},deviceScaleFactor:OUT?2:1});
  await c.route('**/*',r=>{const u=new URL(r.request().url()); if(u.hostname!=='damagecheck.it') return r.abort();
   const f=u.pathname==='/'?'/index.html':u.pathname, p=[B+f,R+f].find(p=>fs.existsSync(p)); return p?r.fulfill({body:fs.readFileSync(p),contentType:mime[p.split('.').pop()]||'application/octet-stream'}):r.fulfill({status:404,body:''});});
+ await c.addInitScript(()=>localStorage.setItem('dc_scantut_v1','1'));   // the explanation before a scan: statshut_test.js
  const p=await c.newPage(); p.on('pageerror',e=>{ console.log('ERR',e.message); process.exitCode=1; });
  await p.goto('https://damagecheck.it/'); await p.click('#welcomeTry'); await p.waitForTimeout(1500);
  const isOpen=id=>p.evaluate(i=>document.getElementById(i).classList.contains('open'),id), tabs=()=>p.$$eval('#shotBody [data-shottab]',e=>e.map(x=>x.dataset.shottab+(x.getAttribute('aria-pressed')==='true'?'*':'')).join());
