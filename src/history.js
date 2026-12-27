@@ -159,7 +159,7 @@ function renderHistory(){
   const viewSw = `<div class="hopts">${phone ? "" : `<div class="seg" title="How much each row shows">${[["simple","Simple"],["advanced","Advanced"]].map(([k, l]) => `<button data-histdetail="${k}" class="${(adv ? 'advanced' : 'simple') === k ? 'on' : ''}">${l}</button>`).join("")}</div>`}<div class="seg">${[["slots","Per character"],["list","One list"]].map(([k, l]) => `<button data-histview="${k}" class="${(flat ? 'list' : 'slots') === k ? 'on' : ''}">${l}</button>`).join("")}</div></div>`;
   const picOf = s => { const p = s.pic && HIST.pics[s.pic]; return `<div class="hpict">${p ? `<img src="${p}" alt="">` : '<span aria-hidden="true">🧍</span>'}</div>`; }, jobN = s => esc((JOBS[s.job] || {}).label || s.job || "—");
   const arr = (d, l, p) => `<button type="button" class="hcarr ${l}" data-histgo="${d}" aria-label="Show the character on the ${l}"><svg viewBox="0 0 24 60" aria-hidden="true"><path d="${p}"/></svg></button>`;
-  const chars = flat ? '' : `<div class="hcar">${arr(-1, "left", "M19 6 5 30l14 24")}<div class="hcslide">${names.map(n => { const isCur = n === curKey(), ld = isCur && HIST.snaps.find(x => x.id === S.curSnap && skey(x) === n), l = ld || latestOf(n), cnt = all.filter(s => skey(s) === n).length;
+  const chars = flat ? '' : `<div class="hcar ${names.length > 1 ? "ov" : ""}">${arr(-1, "left", "M19 6 5 30l14 24")}<div class="hcslide">${histOrder(names).map(n => { const isCur = n === curKey(), ld = isCur && HIST.snaps.find(x => x.id === S.curSnap && skey(x) === n), l = ld || latestOf(n), cnt = all.filter(s => skey(s) === n).length;
     return `<div class="panel hchr ${n === S.histChar ? 'on' : ''}" data-histchar="${esc(n)}" role="button" tabindex="0">${picOf(l)}<div><h3>${esc(l.name || "Unnamed")}</h3><p><b>Lv ${l.lv}</b> · ${jobN(l)}</p>${l.build ? `<p>${esc(buildName(l.build))}</p>` : ''}</div>
       <button type="button" class="hdel" data-histslotdel="${esc(n)}" title="Delete this character and all its saves" aria-label="Delete this character and all its saves">✕</button>
       <div class="hcfoot"><span>${cnt} save${cnt === 1 ? '' : 's'}</span>${isCur ? '<span class="hin">● Selected</span>' : `<button type="button" class="btn husebtn" data-histuse="${l.id}" title="Use ${esc(l.name || 'this character')} on every page">⇄ Switch</button>`}</div></div>`; }).join("")}</div>${arr(1, "right", "M5 6l14 24L5 54")}</div>`;
@@ -194,27 +194,32 @@ function renderHistory(){
   const blocks = [...days].map(([k, d]) => { const n = d.rows.length, shut = dayShut(k);
     return `<div class="hdayg ${shut ? 'shut' : ''}"><h4><button type="button" class="hday" data-histday="${k}" aria-expanded="${!shut}">${dayOf(d.t)}<i></i><span>${n} save${n === 1 ? '' : 's'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button></h4>${d.rows.join("")}${n > 1 ? foldEnd(`[data-histday=${k}]`, "this day") : ''}</div>`; }).join("");
   const shown = latestOf(S.histChar), saves = `<section class="panel hsaves">${blocks}</section>`;
-  const was = histRow() ? histRow().scrollLeft : 0;
+  // where the picked card was on the screen, so it slides to the middle from there
+  const row0 = histRow(), c0 = row0 && [...row0.children].find(c => c.dataset.histchar === S.histChar), from = c0 && !c0.classList.contains("on") ? c0.offsetLeft - row0.scrollLeft : null, hot = row0 && row0.parentElement.matches(":hover,.hot");
   box.innerHTML = flat ? head("Character history", "every save of all your characters, newest first, click a bar to fold it", viewSw) + saves
     : head("Your characters", "pick one to see its saves, switch to use it on every page") + chars + head(`Saves of ${esc(shown.name || "Unnamed")}`, "newest first, click a bar to fold it", viewSw) + saves;
   const row = histRow(); if (!row || !row.clientWidth) return;   // not on this page now: done when it opens
-  row.scrollLeft = was; if (histShown !== S.histChar){ histShown = S.histChar; const c = row.querySelector(".on"), a = c.offsetLeft - row.scrollLeft; if (a < 0 || a + c.offsetWidth > row.clientWidth) row.scrollLeft = c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2; }
-  histArrows();
+  const c = row.querySelector(".on"); if (from == null) histMid(); else { row.scrollLeft = c.offsetLeft - from; histMid(true); }
+  if (hot){ row.parentElement.classList.add("hot"); addEventListener("pointermove", () => row.parentElement.classList.remove("hot"), {once:true}); }   // the mouse is still on the new row
 }
-/* your characters: one row you go through with the arrows (mouse) or a swipe (touch), like the tiles on Home */
-let histShown = null, histTo = null;
+/* your characters: a carousel (Niels). The picked character is always in the middle, the others go round; the arrows (mouse) or a swipe (touch) pick the next one */
 const histRow = () => document.querySelector("#histBody .hcslide");
-function histArrows(){ const r = histRow(); if (!r || !r.clientWidth) return; const max = r.scrollWidth - r.clientWidth, [a, b] = r.parentElement.querySelectorAll(".hcarr");
-  r.parentElement.classList.toggle("ov", max > 2); a.disabled = r.scrollLeft < 3; b.disabled = r.scrollLeft > max - 3; }
-document.addEventListener("scroll", ev => { if (ev.target === histRow()) histArrows(); }, {capture:true, passive:true});
-document.addEventListener("scrollend", ev => { if (ev.target === histRow()) histTo = null; }, true);
-addEventListener("resize", histArrows);
-function histGo(d){ const r = histRow(), step = r.children[1].offsetLeft - r.children[0].offsetLeft, max = r.scrollWidth - r.clientWidth;
-  histTo = Math.max(0, Math.min(max, (histTo == null ? r.scrollLeft : histTo) + d * step));   // clicks while it still moves add up
-  r.scrollTo({left:histTo, behavior:document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches ? "instant" : "smooth"}); }
+const histOrder = L => { const n = L.length, i = L.indexOf(S.histChar) - (n >> 1) + n; return L.map((_, j) => L[(i + j) % n]); };
+function histMid(slide){ const r = histRow(), c = r && r.querySelector(".on"); if (!c || !r.clientWidth) return;
+  r.scrollTo({left:c.offsetLeft - (r.clientWidth - c.offsetWidth) / 2, behavior:slide && !document.documentElement.classList.contains("lite") && !matchMedia("(prefers-reduced-motion:reduce)").matches ? "smooth" : "instant"}); }
+function histPick(k){ histUser = false; clearTimeout(histT); S.histChar = k; save(); renderHistory(); }
+let histT = 0, histTouch = false, histUser = false;   // histUser: moved by hand, so not by our own slide
+["touchstart", "touchend", "touchcancel"].forEach(t => document.addEventListener(t, ev => { histTouch = ev.touches.length > 0; if (histRow() && histRow().contains(ev.target)) histUser = true; if (!histTouch) histSettle(); }, {passive:true}));
+// the row stands still after a swipe: the card nearest to the middle is the picked one
+document.addEventListener("wheel", ev => { if (ev.target.closest(".hcslide")) histUser = true; }, {passive:true});
+function histSettle(){ clearTimeout(histT); if (!histUser) return; histT = setTimeout(() => { const r = histRow(); if (histTouch || !r || !r.clientWidth) return;
+  const off = c => Math.abs(c.offsetLeft + c.offsetWidth / 2 - r.scrollLeft - r.clientWidth / 2), c = [...r.children].reduce((a, b) => off(b) < off(a) ? b : a);
+  if (c.dataset.histchar !== S.histChar) histPick(c.dataset.histchar); else if (off(c) > 2) histMid(true); }, 140); }
+document.addEventListener("scroll", ev => { if (ev.target === histRow()) histSettle(); }, {capture:true, passive:true});
+addEventListener("resize", () => histMid());
 document.addEventListener("click", ev => {
   const hu0 = ev.target.closest("[data-histuse]"); if (hu0){ histUse(hu0.dataset.histuse); return; }
-  const hg = ev.target.closest("[data-histgo]"); if (hg){ histGo(+hg.dataset.histgo); return; }
+  const hg = ev.target.closest("[data-histgo]"); if (hg){ const d = hg.dataset.histgo, L = [...histRow().children].map(c => c.dataset.histchar), n = L.length; histPick(L[(L.indexOf(S.histChar) + +d + n) % n]); if (!ev.detail) document.querySelector(`[data-histgo="${d}"]`).focus({preventScroll:true}); return; }
   const hv = ev.target.closest("[data-histview]"); if (hv){ S.histView = hv.dataset.histview; save(); renderHistory(); return; }
   const hd2 = ev.target.closest("[data-histdetail]"); if (hd2){ S.histDetail = hd2.dataset.histdetail; save(); renderHistory(); return; }
   const hp = ev.target.closest("[data-histpanel]"); if (hp){ const [id, k] = hp.dataset.histpanel.split(":"); S.histPanels = S.histPanels || {}; const o = S.histPanels[id] = S.histPanels[id] || {}; o[k] = !o[k]; save(); renderHistory(); return; }
@@ -234,7 +239,7 @@ document.addEventListener("click", ev => {
     if (nextId && HIST.snaps.some(s => s.id === nextId)) return histUse(nextId);   // the selected save is gone: the save below it is selected
     renderHistory(); try { renderSaveSlot(); } catch(e){} return; }
   const hy = ev.target.closest("[data-histday]"); if (hy){ const k = histDayKey(hy.dataset.histday), shut = hy.closest(".hdayg").classList.toggle("shut"); S.histShut = S.histShut || {}; if (shut === (hy.dataset.histday !== dayKey(new Date()))) delete S.histShut[k]; else S.histShut[k] = shut ? 1 : 0; hy.setAttribute("aria-expanded", !shut); save(); return; }
-  const hc = ev.target.closest("[data-histchar]"); if (hc){ S.histChar = hc.dataset.histchar; save(); renderHistory(); return; }
+  const hc = ev.target.closest("[data-histchar]"); if (hc){ histPick(hc.dataset.histchar); return; }
   // a save: its bar folds it to one line (1), a click on its stats opens the details (2); unfolding shows it in the picked view again
   const ho = ev.target.closest("[data-histopen]"); if (ho){ (S.histShut = S.histShut || {})[ho.dataset.histopen] = 2; save(); renderHistory(); return; }
   const hl = ev.target.closest("[data-histfold]"); if (hl){ const id = hl.dataset.histfold, m = S.histShut = S.histShut || {};
