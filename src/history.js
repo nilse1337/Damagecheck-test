@@ -142,7 +142,7 @@ function histUse(id){
 function histNextIn(sel, key, v){ const L = [...document.querySelectorAll(sel)].map(x => x.dataset[key]).filter((x, i, A) => A.indexOf(x) === i), i = L.indexOf(v); return i < 0 ? null : L[i + 1] || L[i - 1] || null; }
 function histForget(name){ const k = charKey(name); HIST.snaps = HIST.snaps.filter(s => charKey(s.name) !== k); const used = new Set(HIST.snaps.map(s => s.pic)); for (const p in HIST.pics) if (!used.has(p)) delete HIST.pics[p]; histSave(); }
 function histClear(){ HIST = {snaps:[], pics:{}}; histSave(); }
-const HST = [["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],["acc","ACC"],["magic","Magic"],["critRate","Crit %"],["critDmg","Crit dmg %"]];
+const HST = [["str","STR"],["dex","DEX"],["int","INT"],["luk","LUK"],["acc","ACC"],["magic","Magic"],["critRate","Crit rate"],["critDmg","Crit dmg"]];
 function renderHistory(){
   const box = $("histBody"); if (!box) return;
   const names = [...new Set([...HIST.snaps].sort((a, b) => a.t - b.t).map(s => skey(s)))];
@@ -164,12 +164,13 @@ function renderHistory(){
   const prevOf = s => list.slice(list.indexOf(s) + 1).find(x => skey(x) === skey(s));
   const fmtD = t => new Date(t).toLocaleString("en-GB", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"});
   const loadedSn = HIST.snaps.find(x => x.id === S.curSnap);
-  const dlt = d => d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${fmt(d)}</small>` : '<small></small>';
+  const dlt = d => d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${fmt(d)}</small>` : '';
   const rows = list.map(s => {
     const prev = prevOf(s), ref = loadedSn && loadedSn.id !== s.id ? loadedSn : null, open = S.histOpen === s.id, now = s.id === S.curSnap;
     const dOf = k => ref && ref.st[k] != null ? s.st[k] - ref.st[k] : 0, lvD = ref ? s.lv - ref.lv : 0;
-    const stats = (s.st.atkMax ? `<div class="wide" title="Attack range (stat window)"><dt>Range</dt><dd>${fmt(s.st.atkMin || 0)}–${fmt(s.st.atkMax)}${dlt(dOf("atkMax"))}</dd></div>` : '')
-      + HST.filter(([k]) => s.st[k] != null).map(([k, l]) => `<div><dt>${l}</dt><dd>${s.st[k]}${dlt(dOf(k))}</dd></div>`).join("");
+    const main = histMain(s), row = ([k, l]) => s.st[k] == null ? '' : `<div class="${k === main ? 'main' : ''}"><dt>${l}</dt><dd>${dlt(dOf(k))}${s.st[k]}${/^crit/.test(k) ? '%' : ''}</dd></div>`;
+    const stats = (s.st.atkMax ? `<div class="hrng" title="Attack range (stat window)"><span>Attack range</span><b>${fmt(s.st.atkMin || 0)}–${fmt(s.st.atkMax)}</b>${dlt(dOf("atkMax"))}</div>` : '')
+      + [HST.slice(0, 4), HST.slice(4)].map(g => `<dl>${g.map(row).join("")}</dl>`).join("");
     const changed = prev ? Object.keys(s.gear || {}).filter(k => !prev.gear[k] || prev.gear[k].name !== s.gear[k].name || JSON.stringify(prev.gear[k].st) !== JSON.stringify(s.gear[k].st)) : [];
     const bChg = s.build && prev && prev.build && buildName(prev.build) !== buildName(s.build);
     return `<div class="cb-grp hsv ${open ? 'open' : ''} ${now ? 'now' : ''}">
@@ -180,7 +181,7 @@ function renderHistory(){
         <button type="button" class="hdel" data-histdel2="${s.id}" title="Delete this snapshot" aria-label="Delete this snapshot">✕</button>
         <svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg>
       </div>
-      ${adv || open ? histPanels(s, ref, prev) : `<div class="hsb" data-histopen="${s.id}">${picOf(s)}<dl class="gr">${stats}</dl>${histIcons(s, changed)}</div>`}
+      ${adv || open ? histPanels(s, ref, prev) : `<div class="hsb" data-histopen="${s.id}">${picOf(s)}<div class="hst">${stats}</div>${histIcons(s, changed)}</div>`}
     </div>`; }).join("");
   const shown = latestOf(S.histChar), saves = `<section class="panel hsaves">${rows}</section>`;
   box.innerHTML = flat ? head("Character history", "every save of all your characters, click one for its details", viewSw) + saves

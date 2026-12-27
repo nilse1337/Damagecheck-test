@@ -1348,26 +1348,30 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .hchr>.hdel{position:absolute;top:10px;right:10px}
 .hopts{display:flex;gap:8px;margin-left:auto}.sechead .hopts{align-self:center}.hopts .seg button{padding:5px 12px;font-size:12.5px}
 .hsaves{display:grid;gap:10px;padding:12px;margin-top:10px}
-#pageHist :is(.hsaves,.sechead:has(.hopts)){box-sizing:border-box;max-width:880px}   /* as wide as a save needs, so one look takes in the whole save (Niels) */
+#pageHist :is(.hsaves,.sechead:has(.hopts)){box-sizing:border-box;max-width:880px;margin-inline:auto}   /* as wide as a save needs and in the middle (Niels) */
 .hsv.now{--gc:var(--good)}.hsv>.gh{flex-wrap:nowrap;gap:12px;padding:6px 8px 6px 10px}.hsv .hsh{flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}.hsv .hsh>span{font-size:13px;font-weight:600}.hsv .hsh .hdate{color:var(--muted)}
 .hsv .up{color:var(--good);font-style:normal}.hsv .down{color:var(--bad);font-style:normal}.hsv .hsh b i{font-size:13px;margin-left:6px}
 .hsv:not(.open) .gh .gchev{transform:none}
 .hsv .hpanels.hpanels{padding:12px}.hsv .hpanels .hpanel{border-color:color-mix(in srgb,var(--gc) 25%,var(--line))}
 .hfav{all:unset;box-sizing:border-box;flex:none;width:28px;height:30px;display:grid;place-items:center;font-size:18px;cursor:pointer;color:color-mix(in srgb,var(--text) 40%,transparent)}.hfav:hover,.hfav.on{color:var(--accent2)}.hfav:focus-visible{outline:2px solid var(--accent);border-radius:6px}
 .hsb{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px 14px;align-items:center;padding:10px 14px;cursor:pointer}
-.hsv .hsb .gr{margin:0;padding:0;border:0}.hsv .gr>div{padding:0 10px}.hsv .gr>.wide{flex-grow:2}.hsv .gr dd{white-space:nowrap}.hsv .gr dd small{display:block;margin:0;min-height:15px}
+/* stats of a save: the attack range big, then two small tables (label left, number right), the job's own stat lit up */
+.hst{display:grid;grid-template-columns:150px 1fr 1fr;gap:6px 24px;align-items:center}.hst>dl{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;margin:0}
+.hrng span{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}.hrng b{font-size:22px;line-height:1.25;white-space:nowrap}.hst small{font-size:12px;font-weight:700}.hrng small{margin-left:6px}
+.hst dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--gc) 18%,var(--line))}.hst dl>div:nth-last-child(-n+2){border-bottom:0}
+.hst dt{font-size:13px;white-space:nowrap}.hst dd{margin:0;font-size:15px;font-weight:700;white-space:nowrap}.hsv .hst dd small{display:inline;margin:0 6px 0 0}.hst .main :is(dt,dd){color:var(--accent2)}
 .hicons{display:flex;flex-wrap:wrap;gap:5px}
 .hbuild{font-size:12.5px;font-weight:700;color:var(--muted)}.hbuild.chg{color:var(--warn)}.hbuild i{font-style:normal;opacity:.8}
 .hci{display:flex;gap:12px;align-items:center;margin-bottom:8px}.hcit{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12.5px;color:var(--muted)}.hcit b{font-size:16px;color:var(--text)}
 body.day :is(.hin,.hsv .up,.hsv .heqsl){color:var(--good)}body.day .hsv :is(.hfav.on,.hbuild.chg){color:var(--warn)}body.day .hsv .down{color:var(--bad)}:is(body.day,body.st10.light,body.light:not([class*="st"])) .heqc .gchip.mn{color:var(--text)}
 body.st10 .hsv>.gh :is(.hdate,.hbuild,.hdel,.hin){color:#fff}body.st10 .hsv>.gh .hin{background:rgba(255,255,255,.18)}body.st10 .hsv>.gh .hfav{color:rgba(255,255,255,.45)}body.st10 .hsv>.gh .hfav.on{color:#ffd95e}body.st10 .hsv>.gh .down{color:#ffb3b3}body.st10 .hsv>.gh .up{color:#b8f08a}
-@media (min-width:901px){.hsb .hpict{grid-row:1/3}.hsb .hicons{padding-left:10px}.hsv .hsb .gr>div{min-width:max-content}.hsv .hsh .hdate{margin-left:auto}}
+@media (min-width:901px){.hsb .hpict{grid-row:1/3}.hsv .hsh .hdate{margin-left:auto}}
 @media (hover:hover){.hsv:not(:hover,:focus-within) .husebtn{opacity:0}.hsv .husebtn{transition:opacity .15s}}   /* "Use this" only while pointing at a save; touch screens always show it */
 @media (max-width:900px){.panel.hchr{grid-template-columns:56px minmax(0,1fr);gap:0 12px;padding:10px 12px}.hchr .hpict{width:56px;height:68px;grid-row:1/3}.hcfoot{grid-column:2;margin:0;padding:0;border:0}
   .sechead .hopts{flex:1 0 100%;margin:4px 0 0}.hopts .seg{flex:1;flex-wrap:nowrap}.hsaves{padding:8px}
   .husebtn .hth{display:none}.hsv>.gh{gap:4px;padding:6px}.hsv .hsh .hdate,.hsv .hsh .hbuild{flex:1 0 100%;font-size:12px}.hdel{height:40px}#pageHist .btn.husebtn{min-height:40px}
   .hsb{grid-template-columns:56px minmax(0,1fr);align-items:start;gap:10px;padding:10px}.hsb .hpict{width:56px;height:68px}.hsb .hicons{grid-column:1/-1}
-  .hsv .hsb .gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 0}.hsv .gr>div,.hsv .gr>div:first-child{padding:0 4px 0 0;border:0!important}.hsv .gr dd{font-size:14.5px}.hsv .gr dd small{min-height:0}}
+  .hst{grid-template-columns:1fr}.hst>dl{gap:0 18px}}
 /* opened history row: stat tiles (like the monster details), item cards, a compact character card */
 .hpanels{grid-template-columns:minmax(250px,1fr) minmax(340px,1.6fr) minmax(220px,.9fr)!important;gap:10px;align-items:start!important}
 .hpanels .hpanel{background:color-mix(in srgb,var(--panel) 85%,transparent);border-color:var(--line);padding:10px 12px}
