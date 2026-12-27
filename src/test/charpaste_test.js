@@ -14,10 +14,10 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  const sel=()=>p.evaluate(()=>document.getElementById('charbar').classList.contains('pasting')),paste=()=>p.evaluate(b64=>{const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(b64),x=>x.charCodeAt(0))],'s.png',{type:'image/png'}));document.body.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}));},IMG);
  if(OUT) await p.screenshot({path:OUT+'/rust.png'});
  for(const q of ['#cbAva','#inName','#cbSub']){await p.click(q,{position:{x:4,y:4}});assert(await sel(),q);await p.click('.sechead[data-c=char] b');assert(!await sel(),'click elsewhere '+q);}
- // the editor under the character is not the paste spot; it opens and closes with one button
- await p.click('#btnMore');assert(!await sel(),'the button only opens');for(const s of ['.cg-char .gb','.cg-atk .gb','.mstats','.mpots','.mbuffs'])assert(await p.isVisible(s),s);
+ // the editor under the character is not the paste spot; every button there opens its own window
+ for(const [k,L] of [['pots',['.mpots']],['buffs',['.mbuffs']],['char',['.cg-char .gb','.cg-atk .gb','.mstats']]]){await p.click(`.edb[data-ed=${k}]`);await p.waitForTimeout(500);assert(!await sel(),'the button only opens');for(const s of L)assert(await p.isVisible(s),s);}
  await p.fill('.mstats [data-char=str]','123');assert(!await sel(),'typing a stat');
- assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).char.str,K),123);await p.click('#btnMore');assert(!await p.isVisible('.mstats'));
+ assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).char.str,K),123);await p.click('.edb[data-ed=char]');await p.waitForTimeout(500);assert(!await p.isVisible('.mstats'));
  await p.click('#cbAva',{position:{x:4,y:4}});if(OUT) await p.screenshot({path:OUT+'/gekozen.png'});
  const a=await st();await paste();await p.waitForSelector('#impModal.open');assert(!await sel());await p.waitForSelector('#impResult',{state:'visible',timeout:60000});await p.waitForTimeout(3000);
  if(OUT) await p.screenshot({path:OUT+'/gelezen.png'});
