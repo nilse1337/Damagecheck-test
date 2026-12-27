@@ -1357,7 +1357,20 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .hday{all:unset;box-sizing:border-box;width:100%;min-height:40px;padding:0 10px;border-radius:var(--rb);display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}.hday b{font-size:16px;color:var(--text)}.hday i{flex:1;height:1px;background:var(--line2,var(--line))}
 .hday:hover{background:color-mix(in srgb,var(--text) 8%,transparent)}.hday:focus-visible{outline:2px solid var(--accent)}.hday svg{width:20px;height:20px;fill:currentColor;transform:rotate(180deg);transition:transform .15s}.shut>h4 .hday svg{transform:none}
 .hnewest{align-self:center;padding:2px 8px;border-radius:999px;background:var(--text);color:var(--bg);font:800 11.5px/1.4 inherit;font-family:inherit;font-style:normal}
-#pageHist :is(.hsaves,.sechead:has(.hopts)){box-sizing:border-box;max-width:880px}   /* as wide as a save needs, on the left in line with Your characters (Niels) */
+/* this page is centred (Niels): titles, the row of characters, and the saves as wide as a save needs */
+#pageHist .hsaves{box-sizing:border-box;max-width:880px;margin-inline:auto}#pageHist .sechead{justify-content:center;background:none}#pageHist .sechead .hopts{flex:1 0 100%;justify-content:center;margin:6px 0 0}
+/* the characters in one row as wide as the top bar: --n of them fit, the rest falls away at the sides */
+.hcar{--n:1.15;--pk:0px;position:relative;margin-top:4px}
+.hcslide{position:relative;display:flex;justify-content:safe center;gap:12px;padding:6px var(--pk) 16px;overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.hcslide>.hchr{flex:none;box-sizing:border-box;width:calc((100% - (var(--n) - 1)*12px)/var(--n));scroll-snap-align:center}
+.hcarr{display:none}
+@media (min-width:701px){.hcar{--n:2}}@media (min-width:901px){.hcar{--n:3}}@media (min-width:1001px){.hcar{--n:4}}
+@media (min-width:901px) and (max-width:1249px){.hcslide>.hchr{grid-template-columns:56px minmax(0,1fr);gap:4px 10px;padding:12px}.hcslide .hpict{width:56px;height:68px}.hcslide h3{font-size:17px}}
+@media (hover:hover){.hcar{--pk:46px}.hcslide>.hchr{scroll-snap-align:none}.hcslide{scroll-snap-type:none}
+  .ov>.hcslide{-webkit-mask:linear-gradient(90deg,transparent,#000 var(--pk),#000 calc(100% - var(--pk)),transparent);mask:linear-gradient(90deg,transparent,#000 var(--pk),#000 calc(100% - var(--pk)),transparent)}
+  .ov>.hcarr{all:unset;box-sizing:border-box;position:absolute;top:0;bottom:10px;z-index:2;width:var(--pk);display:grid;place-items:center;color:var(--text);cursor:pointer;opacity:.45;transition:opacity .2s}.hcarr.left{left:0}.hcarr.right{right:0}
+  .hcarr svg{width:36px;height:90px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 5px rgba(0,0,0,.6))}
+  .ov>.hcarr:is(:hover,:focus-visible){opacity:1}.ov>.hcarr:focus-visible{outline:2px solid var(--accent);border-radius:8px}.ov>.hcarr:disabled{opacity:.08;cursor:default}}
 .hsv.now{--gc:var(--good)}.hsv>.gh{flex-wrap:nowrap;gap:12px;padding:6px 8px 6px 10px}.hsv .hsh{flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}.hsv .hsh>span{font-size:13px;font-weight:600}.hsv .hsh .hdate{color:var(--muted)}
 .hsv .up{color:var(--good);font-style:normal}.hsv .down{color:var(--bad);font-style:normal}.hsv .hsh b i{font-size:13px;margin-left:6px}
 .hsv.shut>:not(.gh){display:none!important}.hsv>.gh:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.hsv>.ttclosew{padding:0 0 10px}
