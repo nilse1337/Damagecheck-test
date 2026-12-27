@@ -1348,19 +1348,21 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .hchr>.hdel{position:absolute;top:10px;right:10px}
 .hopts{display:flex;gap:8px;margin-left:auto}.sechead .hopts{align-self:center}.hopts .seg button{padding:5px 12px;font-size:12.5px}
 .hsaves{display:grid;gap:10px;padding:12px;margin-top:10px}
+#pageHist :is(.hsaves,.sechead:has(.hopts)){box-sizing:border-box;max-width:880px}   /* as wide as a save needs, so one look takes in the whole save (Niels) */
 .hsv.now{--gc:var(--good)}.hsv>.gh{flex-wrap:nowrap;gap:12px;padding:6px 8px 6px 10px}.hsv .hsh{flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}.hsv .hsh>span{font-size:13px;font-weight:600}.hsv .hsh .hdate{color:var(--muted)}
 .hsv .up{color:var(--good);font-style:normal}.hsv .down{color:var(--bad);font-style:normal}.hsv .hsh b i{font-size:13px;margin-left:6px}
 .hsv:not(.open) .gh .gchev{transform:none}
 .hsv .hpanels.hpanels{padding:12px}.hsv .hpanels .hpanel{border-color:color-mix(in srgb,var(--gc) 25%,var(--line))}
 .hfav{all:unset;box-sizing:border-box;flex:none;width:28px;height:30px;display:grid;place-items:center;font-size:18px;cursor:pointer;color:color-mix(in srgb,var(--text) 40%,transparent)}.hfav:hover,.hfav.on{color:var(--accent2)}.hfav:focus-visible{outline:2px solid var(--accent);border-radius:6px}
-.hsb{display:grid;grid-template-columns:72px minmax(0,1fr) 312px;gap:10px 14px;align-items:center;padding:10px 14px;cursor:pointer}
+.hsb{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px 14px;align-items:center;padding:10px 14px;cursor:pointer}
 .hsv .hsb .gr{margin:0;padding:0;border:0}.hsv .gr>div{padding:0 10px}.hsv .gr>.wide{flex-grow:2}.hsv .gr dd{white-space:nowrap}.hsv .gr dd small{display:block;margin:0;min-height:15px}
 .hicons{display:flex;flex-wrap:wrap;gap:5px}
 .hbuild{font-size:12.5px;font-weight:700;color:var(--muted)}.hbuild.chg{color:var(--warn)}.hbuild i{font-style:normal;opacity:.8}
 .hci{display:flex;gap:12px;align-items:center;margin-bottom:8px}.hcit{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12.5px;color:var(--muted)}.hcit b{font-size:16px;color:var(--text)}
 body.day :is(.hin,.hsv .up,.hsv .heqsl){color:var(--good)}body.day .hsv :is(.hfav.on,.hbuild.chg){color:var(--warn)}body.day .hsv .down{color:var(--bad)}:is(body.day,body.st10.light,body.light:not([class*="st"])) .heqc .gchip.mn{color:var(--text)}
 body.st10 .hsv>.gh :is(.hdate,.hbuild,.hdel,.hin){color:#fff}body.st10 .hsv>.gh .hin{background:rgba(255,255,255,.18)}body.st10 .hsv>.gh .hfav{color:rgba(255,255,255,.45)}body.st10 .hsv>.gh .hfav.on{color:#ffd95e}body.st10 .hsv>.gh .down{color:#ffb3b3}body.st10 .hsv>.gh .up{color:#b8f08a}
-@media (max-width:1560px){.hsb{grid-template-columns:72px minmax(0,1fr)}.hsb .hicons{grid-column:2}}
+@media (min-width:901px){.hsb .hpict{grid-row:1/3}.hsb .hicons{padding-left:10px}.hsv .hsb .gr>div{min-width:max-content}.hsv .hsh .hdate{margin-left:auto}}
+@media (hover:hover){.hsv:not(:hover,:focus-within) .husebtn{opacity:0}.hsv .husebtn{transition:opacity .15s}}   /* "Use this" only while pointing at a save; touch screens always show it */
 @media (max-width:900px){.panel.hchr{grid-template-columns:56px minmax(0,1fr);gap:0 12px;padding:10px 12px}.hchr .hpict{width:56px;height:68px;grid-row:1/3}.hcfoot{grid-column:2;margin:0;padding:0;border:0}
   .sechead .hopts{flex:1 0 100%;margin:4px 0 0}.hopts .seg{flex:1;flex-wrap:nowrap}.hsaves{padding:8px}
   .husebtn .hth{display:none}.hsv>.gh{gap:4px;padding:6px}.hsv .hsh .hdate,.hsv .hsh .hbuild{flex:1 0 100%;font-size:12px}.hdel{height:40px}#pageHist .btn.husebtn{min-height:40px}
@@ -3186,6 +3188,10 @@ html body.st9 #summary .tile.tile.tile.tile:not(.tadd){border:1px solid color-mi
 body.st9 #mobDrawer .panel{border:1px solid var(--line2)!important;box-shadow:0 8px 22px rgba(0,0,20,.5)!important;background:var(--mwin,rgba(13,23,45,.9))}
 body.st9:not(.light) #mobDrawer{--good:#4ade80}
 body.st9.light #mobDrawer{--mwin:rgba(46,78,130,.93)}
+/* Characters page: ice blue = not in use, green = in use */
+body.st9 #pageHist :is(.hsv:not(.now),.hchr){--gc:#6cb2f5}body.st9 #pageHist .hchr:has(.hin){--gc:var(--good)}
+body.st9 #pageHist .hchr{border-color:color-mix(in srgb,var(--gc) 38%,var(--line))!important;box-shadow:none;background:linear-gradient(color-mix(in srgb,var(--gc) 12%,transparent) 0 0),var(--panel)}
+body.st9 #pageHist .hchr.on::after{box-shadow:inset 0 0 0 2px var(--gc)}
 body.st9 #mobDrawer .imap:hover{border-color:var(--accent2)}
 .ei{font-style:normal}
 body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow:hidden;text-indent:-99em;background:currentColor;vertical-align:-.25em;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}   /* line icons: Phosphor (MIT, github.com/phosphor-icons/core) */
