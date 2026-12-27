@@ -158,10 +158,11 @@ function renderHistory(){
   const phone = matchMedia("(max-width:900px)").matches, adv = S.histDetail === "advanced" && !phone;   // phones: always Simple, no switch (Niels); a tap on a row still opens everything
   const viewSw = `<div class="hopts">${phone ? "" : `<div class="seg" title="How much each row shows">${[["simple","Simple"],["advanced","Advanced"]].map(([k, l]) => `<button data-histdetail="${k}" class="${(adv ? 'advanced' : 'simple') === k ? 'on' : ''}">${l}</button>`).join("")}</div>`}<div class="seg">${[["slots","Per character"],["list","One list"]].map(([k, l]) => `<button data-histview="${k}" class="${(flat ? 'list' : 'slots') === k ? 'on' : ''}">${l}</button>`).join("")}</div></div>`;
   const picOf = s => { const p = s.pic && HIST.pics[s.pic]; return `<div class="hpict">${p ? `<img src="${p}" alt="">` : '<span aria-hidden="true">🧍</span>'}</div>`; }, jobN = s => esc((JOBS[s.job] || {}).label || s.job || "—");
-  const chars = flat ? '' : `<div class="hchars">${names.map(n => { const isCur = n === curKey(), ld = isCur && HIST.snaps.find(x => x.id === S.curSnap && skey(x) === n), l = ld || latestOf(n), cnt = all.filter(s => skey(s) === n).length;
+  const arr = (d, l, p) => `<button type="button" class="hcarr ${l}" data-histgo="${d}" aria-label="Show the character on the ${l}"><svg viewBox="0 0 24 60" aria-hidden="true"><path d="${p}"/></svg></button>`;
+  const chars = flat ? '' : `<div class="hcar">${arr(-1, "left", "M19 6 5 30l14 24")}<div class="hcslide">${names.map(n => { const isCur = n === curKey(), ld = isCur && HIST.snaps.find(x => x.id === S.curSnap && skey(x) === n), l = ld || latestOf(n), cnt = all.filter(s => skey(s) === n).length;
     return `<div class="panel hchr ${n === S.histChar ? 'on' : ''}" data-histchar="${esc(n)}" role="button" tabindex="0">${picOf(l)}<div><h3>${esc(l.name || "Unnamed")}</h3><p><b>Lv ${l.lv}</b> · ${jobN(l)}</p>${l.build ? `<p>${esc(buildName(l.build))}</p>` : ''}</div>
       <button type="button" class="hdel" data-histslotdel="${esc(n)}" title="Delete this character and all its saves" aria-label="Delete this character and all its saves">✕</button>
-      <div class="hcfoot"><span>${cnt} save${cnt === 1 ? '' : 's'}</span>${isCur ? '<span class="hin">● Selected</span>' : `<button type="button" class="btn husebtn" data-histuse="${l.id}" title="Use ${esc(l.name || 'this character')} on every page">⇄ Switch</button>`}</div></div>`; }).join("")}</div>`;
+      <div class="hcfoot"><span>${cnt} save${cnt === 1 ? '' : 's'}</span>${isCur ? '<span class="hin">● Selected</span>' : `<button type="button" class="btn husebtn" data-histuse="${l.id}" title="Use ${esc(l.name || 'this character')} on every page">⇄ Switch</button>`}</div></div>`; }).join("")}</div>${arr(1, "right", "M5 6l14 24L5 54")}</div>`;
   const favOf = s => !!(S.histFav && S.histFav[s.id]);
   const list = (flat ? all : all.filter(s => skey(s) === S.histChar));   // always newest first (Niels), a favourite ★ keeps its place in time
   const prevOf = s => list.slice(list.indexOf(s) + 1).find(x => skey(x) === skey(s));
@@ -193,11 +194,27 @@ function renderHistory(){
   const blocks = [...days].map(([k, d]) => { const n = d.rows.length, shut = dayShut(k);
     return `<div class="hdayg ${shut ? 'shut' : ''}"><h4><button type="button" class="hday" data-histday="${k}" aria-expanded="${!shut}">${dayOf(d.t)}<i></i><span>${n} save${n === 1 ? '' : 's'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button></h4>${d.rows.join("")}${n > 1 ? foldEnd(`[data-histday=${k}]`, "this day") : ''}</div>`; }).join("");
   const shown = latestOf(S.histChar), saves = `<section class="panel hsaves">${blocks}</section>`;
+  const was = histRow() ? histRow().scrollLeft : 0;
   box.innerHTML = flat ? head("Character history", "every save of all your characters, newest first, click a bar to fold it", viewSw) + saves
     : head("Your characters", "pick one to see its saves, switch to use it on every page") + chars + head(`Saves of ${esc(shown.name || "Unnamed")}`, "newest first, click a bar to fold it", viewSw) + saves;
+  const row = histRow(); if (!row || !row.clientWidth) return;   // not on this page now: done when it opens
+  row.scrollLeft = was; if (histShown !== S.histChar){ histShown = S.histChar; const c = row.querySelector(".on"), a = c.offsetLeft - row.scrollLeft; if (a < 0 || a + c.offsetWidth > row.clientWidth) row.scrollLeft = c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2; }
+  histArrows();
 }
+/* your characters: one row you go through with the arrows (mouse) or a swipe (touch), like the tiles on Home */
+let histShown = null, histTo = null;
+const histRow = () => document.querySelector("#histBody .hcslide");
+function histArrows(){ const r = histRow(); if (!r || !r.clientWidth) return; const max = r.scrollWidth - r.clientWidth, [a, b] = r.parentElement.querySelectorAll(".hcarr");
+  r.parentElement.classList.toggle("ov", max > 2); a.disabled = r.scrollLeft < 3; b.disabled = r.scrollLeft > max - 3; }
+document.addEventListener("scroll", ev => { if (ev.target === histRow()) histArrows(); }, {capture:true, passive:true});
+document.addEventListener("scrollend", ev => { if (ev.target === histRow()) histTo = null; }, true);
+addEventListener("resize", histArrows);
+function histGo(d){ const r = histRow(), step = r.children[1].offsetLeft - r.children[0].offsetLeft, max = r.scrollWidth - r.clientWidth;
+  histTo = Math.max(0, Math.min(max, (histTo == null ? r.scrollLeft : histTo) + d * step));   // clicks while it still moves add up
+  r.scrollTo({left:histTo, behavior:document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches ? "instant" : "smooth"}); }
 document.addEventListener("click", ev => {
   const hu0 = ev.target.closest("[data-histuse]"); if (hu0){ histUse(hu0.dataset.histuse); return; }
+  const hg = ev.target.closest("[data-histgo]"); if (hg){ histGo(+hg.dataset.histgo); return; }
   const hv = ev.target.closest("[data-histview]"); if (hv){ S.histView = hv.dataset.histview; save(); renderHistory(); return; }
   const hd2 = ev.target.closest("[data-histdetail]"); if (hd2){ S.histDetail = hd2.dataset.histdetail; save(); renderHistory(); return; }
   const hp = ev.target.closest("[data-histpanel]"); if (hp){ const [id, k] = hp.dataset.histpanel.split(":"); S.histPanels = S.histPanels || {}; const o = S.histPanels[id] = S.histPanels[id] || {}; o[k] = !o[k]; save(); renderHistory(); return; }
