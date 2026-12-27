@@ -83,13 +83,11 @@
     if (on) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
   });
 
-  /* phone editor: tap a folded section's title to open it */
-  document.addEventListener("click", e => {
-    if (!isM()) return;
-    const h = e.target.closest("#more .mgfold > h4"); if (!h || e.target.closest("button:not(h4 *), a")) { if (!h) return; }
-    const box = h.closest(".mgfold"); box.classList.toggle("gopen");
-    if (box.classList.contains("gopen")) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
-  });
+  /* editor: the title of Potions and of Buffs opens and folds them */
+  for (const h of document.querySelectorAll("#more .mgfold > h4")){
+    h.onclick = () => { const box = h.parentElement, on = box.classList.toggle("gopen"); h.setAttribute("aria-expanded", on); if (on) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30); };
+    h.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); h.click(); } };
+  }
 
   /* pc: Potions & food box height follows the Buffs box (+ a bit), the rest scrolls */
   function potH(){

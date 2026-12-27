@@ -13,28 +13,36 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  const W=(p,s)=>p.$eval(s,e=>e.getBoundingClientRect().width),H=(p,s)=>p.$eval(s,e=>e.offsetHeight),pic=async(p,s,n)=>{if(OUT)await p.locator(s).screenshot({path:OUT+'/'+n+'.png'});};
  const corner=p=>p.evaluate(()=>{const c=document.querySelector('#charbar').getBoundingClientRect(),n=document.querySelector('#btnMore').getBoundingClientRect();return n.top-c.top<30&&c.right-n.right<30;});
  // folds up in steps, not at once, and is gone at the end
- const fold=async(p,box,rest=0)=>{const h=await H(p,box);await p.click(box+'>.ttclosew button');await p.waitForTimeout(150);const mid=await H(p,box);await p.waitForTimeout(500);const end=await H(p,box);
-  assert(mid<h&&mid>end,`${box}: ${h} ${mid} ${end}`);assert(end<=rest,`${box} closed: ${end}`);assert.equal(await p.locator('.folding').count(),0);};
+ const fold=async(p,box,rest=0)=>{const h=await H(p,box);await p.evaluate(s=>{const e=document.querySelector(s),L=window.__hs=[],f=()=>{L.push(e.offsetHeight);L.length<90&&requestAnimationFrame(f);};f();},box);await p.click(box+'>.ttclosew button');await p.waitForTimeout(650);const end=await H(p,box),mid=await p.evaluate(()=>window.__hs);
+  assert(mid.some(x=>x<h&&x>end),`${box}: ${h} ${mid} ${end}`);assert(end<=rest,`${box} closed: ${end}`);assert.equal(await p.locator('.folding').count(),0);};
  for(const [vw,mouse] of [[1500,1],[1300,1],[1000,1]]){   // from 1366 px the page is 110%
   const p=await open({viewport:{width:vw,height:1000}},{moreOpen:true,cbFold:{char:false,atk:false}});
+  assert(!await p.isVisible('#potChips')&&!await p.isVisible('#buffChips'),'Potions and Buffs start folded');await pic(p,'#charbar','pc-begin-'+vw);
+  // the dots between Character and Attack (and Stats, when the three stand next to each other)
+  for(const [l,r] of [...(vw>1180?[['.mstats','.cg-char']]:[]),['.cg-char','.cg-atk']]){const d=await p.locator(r+'>.potdrag').boundingBox(),x=d.x+9,y=d.y+d.height/2,w=await W(p,l),w2=await W(p,r);
+   await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x-50,y,{steps:4});await p.mouse.up();assert(Math.abs(w-50-await W(p,l))<2&&Math.abs(w2+50-await W(p,r))<2,l+r);}
+  assert.equal(await p.isVisible('.cg-char>.potdrag'),vw>1180);await pic(p,'#charbar','pc-verdeeld-'+vw);
+  if(vw>1180){await p.dblclick('.cg-atk>.potdrag');assert(Math.abs(await W(p,'.mstats')-await W(p,'.cg-atk'))<2,'equal again');assert.equal(await p.evaluate(()=>String(getSelection())),'','no text selected');}
+  await p.hover('[data-cbfold=atk]');await p.waitForTimeout(1300);assert(/Pick the skill you attack with/.test(await p.textContent('.ftip.on')),'what Attack does');if(OUT)await p.screenshot({path:OUT+'/pc-tip-'+vw+'.png'});await p.mouse.move(5,5);await p.waitForTimeout(400);
+  const openPB=async()=>{for(const s of ['.mpots','.mbuffs'])await p.click(s+' > h4');};await openPB();await p.waitForTimeout(400);
   await pic(p,'#charbar','pc-alles-'+vw);
   {
-   await p.$eval('#potDrag',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await p.waitForTimeout(150);
-   const a=await W(p,'.mpots'),d=await p.locator('#potDrag').boundingBox(),x=d.x+d.width/2,y=d.y+d.height/2;
-   await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+60,y);await p.mouse.move(x+120,y,{steps:4});const l=await p.locator('#potDrag').boundingBox();
+   await p.$eval('.mbuffs>.potdrag',e=>e.scrollIntoView({block:'center',behavior:'instant'}));await p.waitForTimeout(150);
+   const a=await W(p,'.mpots'),d=await p.locator('.mbuffs>.potdrag').boundingBox(),x=d.x+d.width/2,y=d.y+d.height/2;
+   await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+60,y);await p.mouse.move(x+120,y,{steps:4});const l=await p.locator('.mbuffs>.potdrag').boundingBox();
    assert(Math.abs(l.x-d.x-120)<2,`the line stays under the mouse: ${l.x-d.x}`);await p.mouse.up();await p.waitForTimeout(100);await pic(p,'#charbar','pc-gesleept-'+vw);
-   const w=await W(p,'.mpots');assert(w-a>100);await p.reload();await p.waitForTimeout(1200);assert(Math.abs(await W(p,'.mpots')-w)<2,'the width is kept');
-   await p.focus('#potDrag');await p.keyboard.press('ArrowLeft');assert(await W(p,'.mpots')<w);await p.dblclick('#potDrag');assert(Math.abs(await W(p,'.mpots')-a)<2,'back to half and half');
-   const e=await p.locator('#potDrag').boundingBox(),z=e.y+e.height/2;await p.mouse.move(e.x+9,z);await p.mouse.down();await p.mouse.move(5,z);await p.mouse.up();assert(await W(p,'.mpots')>200,'never too narrow');
+   const w=await W(p,'.mpots');assert(w-a>100);await p.reload();await p.waitForTimeout(1200);await openPB();await p.waitForTimeout(400);assert(Math.abs(await W(p,'.mpots')-w)<2,'the width is kept');
+   await p.focus('.mbuffs>.potdrag');await p.keyboard.press('ArrowLeft');assert(await W(p,'.mpots')<w);await p.dblclick('.mbuffs>.potdrag');assert(Math.abs(await W(p,'.mpots')-a)<2,'back to half and half');
+   const e=await p.locator('.mbuffs>.potdrag').boundingBox(),z=e.y+e.height/2;await p.mouse.move(e.x+9,z);await p.mouse.down();await p.mouse.move(5,z);await p.mouse.up();assert(await W(p,'.mpots')>200,'never too narrow');
   }
-  assert(await p.isDisabled('[data-cbfold=char]'),'the boxes stay open on pc');assert(!await p.isVisible('#cb-char .ttclose'));await fold(p,'#more');assert(!await p.isVisible('#cbGroups'),'the whole editor closes');
-  assert(await corner(p),'the button is in the top right corner');await pic(p,'#charbar','pc-dicht-'+vw);
-  await p.reload();await p.waitForTimeout(1200);assert.equal(await p.isVisible('#more'),false,'stays closed');await p.click('#btnMore');assert(await H(p,'#more')>200,'opens again');await p.context().close();}
+  assert(await p.isDisabled('[data-cbfold=char]'),'the boxes stay open on pc');assert(!await p.isVisible('#cb-char .ttclose'));await fold(p,'.mpots',70);await fold(p,'.mbuffs',70);await fold(p,'#more');assert(!await p.isVisible('#cbGroups'),'the whole editor closes');
+  assert(await corner(p),'the button is in the top right corner');if(vw>1050)assert(await p.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return r('#cbMedals').left-r('.cb-who').right<30;}),'the medals stand beside the character');await pic(p,'#charbar','pc-dicht-'+vw);
+  await p.reload();await p.waitForTimeout(1200);assert.equal(await p.isVisible('#more'),false,'stays closed');await p.click('#btnMore');assert(await H(p,'#more')>100,'opens again');await p.context().close();}
  let p=await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true},{cbFold:{char:false,atk:true}});
- await p.click('#btnMore');for(const s of ['.mpots','.mbuffs'])await p.click(s+' > h4');await p.waitForTimeout(500);assert(!await p.isVisible('#potDrag'));await pic(p,'#charbar','telefoon');
+ await p.click('#btnMore');for(const s of ['.mpots','.mbuffs'])await p.click(s+' > h4');await p.waitForTimeout(500);assert(!await p.isVisible('.mbuffs>.potdrag'));await pic(p,'#charbar','telefoon');
  await fold(p,'.mpots',70);await fold(p,'.mbuffs',70);await fold(p,'#cb-char');await fold(p,'#more');assert(await p.isVisible('#btnMore'));assert(!await p.isVisible('#cbGroups'),'the whole editor closes');
  await p.click('#tbody tr');await p.waitForTimeout(600);const m=await p.locator('.mfoldbtn:visible').count();if(m){await p.locator('.mfoldbtn:visible').click();await p.waitForTimeout(500);await fold(p,'.mfold');}else console.log('monster page: no fold seen');
- p=await open({viewport:{width:1500,height:1000}},{moreOpen:true});await p.addStyleTag({content:'.medpop,.sitefoot,.kofi,#kofi,.savechar,[class*=kofi]{display:none!important}'});await p.waitForTimeout(300);await p.hover('#potDrag');await pic(p,'#charbar','venster');
+ p=await open({viewport:{width:1500,height:1000}},{moreOpen:true});await p.addStyleTag({content:'.medpop,.sitefoot,.kofi,#kofi,.savechar,[class*=kofi]{display:none!important}'});await p.waitForTimeout(300);await p.hover('.mbuffs>.potdrag');await pic(p,'#charbar','venster');
  await p.evaluate(()=>[...document.querySelectorAll('.sitefoot button,.sitefoot a')].find(e=>/Help/.test(e.textContent)).click());await p.waitForTimeout(400);await p.click('.hmore>summary');await fold(p,'.hmore',60);
  p=await open({viewport:{width:800,height:1000}},{});{assert(await corner(p),'corner, narrow');}await pic(p,'#charbar','smal-dicht');await p.click('#btnMore');await p.waitForTimeout(600);assert(!await p.isVisible('#cb-char'),'folded on a small screen');await p.click('[data-cbfold=char]');assert(await p.isVisible('#cb-char'));await pic(p,'#charbar','smal-open');
  await p.setViewportSize({width:1500,height:1000});await p.waitForTimeout(300);assert(await p.isVisible('#cb-atk'),'wider: everything open');
