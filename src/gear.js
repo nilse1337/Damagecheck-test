@@ -629,6 +629,7 @@ function readTipCanvas0(c, forceSlot, res, live, tv){
       // a character stat window? apply it directly
       let sv = null;
       if (!r.lines.length && !live){ try { sv = StatOCR.read(x.getImageData(0, 0, c.width, c.height)); } catch(e){} }
+      if (statShut(sv)){ res({ok:false, shut:true}); return; }
       if (sv && Object.keys(sv.values).length >= 5){ applyStat(sv); IMGS.stat = {src:snapshot(c), t:Date.now()}; saveImgs(); res({ok:true, stat:true}); return; }
       const g = gearFromTip(r); if (g) tessNameInto(g, r);
       if (g){ const slot = placeGear(g, forceSlot && SLOT_SUBS[forceSlot].includes(g.sub) ? forceSlot : null); if (!slot){ res({ok:false, job:true}); return; } IMGS[slot] = {src:snapshot(c), icon:iconCrop(cc, r.icon), t:Date.now()}; if (slot === "overall"){ delete IMGS.top; delete IMGS.bottom; } if (slot === "top" || slot === "bottom") delete IMGS.overall; saveImgs(); res({ok:true, slot, g}); }
@@ -911,7 +912,8 @@ function liveTick(){
     if (LIVE.mode === "stat"){   // looking for the CHARACTER STAT window: accept a read once two frames agree
       let got = null; try { got = statRead(f, W, H); } catch(e){}
       const v = got ? got.res.values || {} : {};
-      if (Object.keys(v).length >= 8 && v.level !== undefined){
+      if (got && LIVE.shut !== statShut(got.res) && Object.keys(v).length >= 8){ LIVE.shut = !LIVE.shut; renderLive(); }   // DETAIL not clicked: ask for it and keep looking
+      if (Object.keys(v).length >= 8 && v.level !== undefined && !LIVE.shut){
         const dj = detectJob(got.res.job, v), sig = JSON.stringify([dj.job, ...IMP_FIELDS.map(([k]) => v[k])]);
         const L = LIVE.sreads = (LIVE.sreads || []).concat([sig]).slice(-8);
         if (L.filter(x => x === sig).length >= 2 || L.length >= 6){
@@ -1006,7 +1008,7 @@ function liveTick(){
   } catch(e){ console.error(e); LIVE.busy = false; }
 }
 async function liveStart(mode){
-  LIVE.mode = mode || "gear"; LIVE.statOk = 0; LIVE.sreads = [];
+  LIVE.mode = mode || "gear"; LIVE.shut = false; LIVE.statOk = 0; LIVE.sreads = [];
   if (mode === "stat"){ IMPW.live = true; IMPW.step = "stat"; IMPW.slots = {}; IMPW.gearKept = false; LIVE.tipDone = []; }
   if (LIVE.stream){ if (LIVE.mode === "gear") pipOpen(); renderLive(); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ alert("Your browser can't share a screen here. Use Chrome or Edge on a computer."); return; }
@@ -2376,7 +2378,7 @@ function statWarn(on){
   const cv = $("impCanvas"); if (!cv) return; const wrap = cv.parentElement; let w = wrap.querySelector(".statwarn");
   if (!on){ if (w) w.remove(); return; } if (w) return;
   wrap.classList.add("swrap"); w = document.createElement("div"); w.className = "statwarn";
-  w.innerHTML = `<b>⚠ Couldn't read your stat window</b>
+  w.innerHTML = `<b>⚠ ${IMPW.shut ? "Your stat window is closed" : "Couldn't read your stat window"}</b>
     <div class="swmock" aria-hidden="true"><div class="swsel"><span class="swcut">✂ Windows+Shift+S</span>
       <div class="swl"><div class="swt">CHARACTER STAT</div><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="g"></i><i class="g"></i><i class="g"></i><div class="swdet">DETAIL ▸</div></div>
       <div class="swr"><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i><i class="b"></i></div></div></div>
@@ -2439,12 +2441,12 @@ async function qPaste(kind, files){
     if (kind === "stat"){
       impLast = {}; const im = await qImg(files[0]); statFromImage(im, im.naturalWidth, im.naturalHeight);
       const t0 = Date.now(); let n = 0;   // the photo route reads a little later: wait for it
-      while (Date.now() - t0 < 9000){ n = IMP_FIELDS.filter(([k]) => impLast[k] !== undefined).length; if (n >= 8) break; await new Promise(r => setTimeout(r, 300)); }
+      while (Date.now() - t0 < 9000){ n = IMP_FIELDS.filter(([k]) => impLast[k] !== undefined).length; if (n >= 8 || IMPW.shut) break; await new Promise(r => setTimeout(r, 300)); }
       const v = impLast, J = JOBS[($("impCls") || {}).value];
-      statWarn(n < 8);
-      q.stat = n >= 8 ? {st:"ok", txt:`Read ${n} values${v.level ? " · Lv " + v.level : ""}${J ? " · " + esc(J.label) : ""} — check them below`} : {st:"bad", txt:"Couldn't read the stat window — is DETAIL ▸ open and the whole window in the picture?"};
-      if (n >= 8 && q.sel === "stat") q.sel = null;
-      if (n >= 8) qCrCheck();
+      const ok = n >= 8 && !IMPW.shut; statWarn(!ok);
+      q.stat = ok ? {st:"ok", txt:`Read ${n} values${v.level ? " · Lv " + v.level : ""}${J ? " · " + esc(J.label) : ""} — check them below`} : {st:"bad", txt:IMPW.shut ? "The right half is closed. Click DETAIL ▸ in the game and paste a new screenshot" : "Couldn't read the stat window — is DETAIL ▸ open and the whole window in the picture?"};
+      if (ok && q.sel === "stat") q.sel = null;
+      if (ok) qCrCheck();
     } else if (kind === "cinfo"){
       const im = await qImg(files[0]), c = shrinkCanvas(im, 0, 0, im.naturalWidth, im.naturalHeight, 2200);
       let found = false; for (const deg of [0, 180, 90, 270]){ const f = photoCharInfoFind(turnCanvas(c, deg)); if (f && f.lx){ found = true; break; } }
@@ -2564,6 +2566,7 @@ function renderImp(){
   }
   if (st === "stat") set("impLive", `<div class="impbig"><div style="flex:1"><h4>👉 Now open your CHARACTER STAT window in MapleStory</h4>
       <ol><li>Go to the MapleStory window and open the CHARACTER STAT window.</li><li>Click <b>DETAIL ▸</b> so the right part with Attack, Magic and Accuracy shows.</li><li>Keep it in view — it's read automatically, then you come back here.</li></ol>
+      ${LIVE.shut ? `<div class="impwarn" role="status">${SHUT_MSG.replace("make a new scan", "it is scanned again by itself")}</div>` : ""}
       <div class="look"><span class="livedot"></span> Looking for your stat window… <button class="btn small" id="liveStop" style="margin-left:8px">Stop sharing</button></div></div>
       <div class="swmock" aria-hidden="true"><div class="swt">CHARACTER STAT</div><div class="swb"><div class="swc"><div class="r"></div><div class="r"></div><div class="r"></div><div class="r w"></div><div class="r g"></div><div class="r g"></div><div class="r g"></div><div class="r g"></div></div><div class="swc"><div class="r b"></div><div class="r b"></div><div class="r b"></div><div class="r b"></div><div class="r b"></div><div class="r b"></div><div class="r b"></div></div></div><div class="swf"><span>ABILITY POINT</span><span class="swdet">DETAIL ▸</span></div></div></div>`);
   if (st === "check") set("impLive", `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>Stats read — please check</b><div class="note">Compare them with your game. Fix anything that's off, then press <b>Looks good</b>.</div></div></div>`);
@@ -2823,6 +2826,7 @@ async function handleGearFiles(files, forceSlot, step){
     scanToast(r);
     if (r.stars){ msgs.push(r.ok ? `<span class="ok">✓</span> ${ammoName()}: ${esc(curStar()[0])} (W.ATK +${curStar()[1]})${r.amb ? ' — two kinds have this W.ATK, click that slot to switch' : ''}` : `<span class="bad">✕ Couldn't read the stars from that screenshot.</span> Pick them from the list under the inventory.`); continue; }
     if (r.ok && r.stat){ msgs.push(`<span class="ok">✓</span> Character updated from your stat window: ${esc(jobOf().label)}, Lv ${S.level}`); continue; }
+    if (r.shut){ msgs.push(`<span class="bad">✕</span> ${SHUT_MSG}`); continue; }
     if (r.ok){ const g = S.gear[r.slot]; msgs.push(`<span class="ok">✓</span> ${SLOTS.find(s => s[0] === r.slot)[1]}: ${statLine(g.st)}${g.slots ? ` · ${g.slots} slots` : ''}`); }
     else if (r.job) msgs.push(`<span class="bad">✕ Not added:</span> that item is not for a ${esc(CLASS_LABEL[S.char.cls])}.`);
     else msgs.push(`<span class="bad">✕ Couldn't read that tooltip.</span> Use an uncropped PNG screenshot with the whole tooltip visible.`);

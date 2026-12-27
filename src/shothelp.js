@@ -22,6 +22,7 @@ function shotKinds(k){
 }
 function shotNow(k){ if (k !== "imp") return k; if (IMPW.only) return IMPW.only; const s = IMPW.step; return s === "gear" ? "gear" : /^cinfo/.test(s) ? "cinfo" : IMPW.qview ? qTarget() : "stat"; }
 function shotDraw(k, L){
+  $("shotTitle").textContent = "✂ How to take a screenshot";
   const x = SHOT[k], step = (n, t, d, pic) => `<li><div class="shs" aria-hidden="true">${pic}</div><div class="shx"><span class="wn">${n}</span><div><b>${t}</b><p>${d}</p></div></div></li>`;
   $("shotBody").innerHTML = (L.length > 1 ? `<div class="shtabs" role="group" aria-label="What do you want to capture?">${L.map(i => `<button type="button" class="btn small${i === k ? " primary" : ""}" aria-pressed="${i === k}" data-shottab="${i}">${SHOT[i].tab}</button>`).join("")}</div>` : "")
     + `<ol class="shsteps">${step(1, "Open it in the game", x.open, x.pic(""))}
@@ -32,7 +33,7 @@ function shotDraw(k, L){
       ${k === "gear" ? "<li><b>The info box is gone:</b> keep the mouse still on the item while you press the keys. Once the screen is darker, the picture stands still and you can move.</li>" : ""}
       <li><b>The keys do nothing:</b> open the Windows Start menu, type <b>Snipping Tool</b>, open it and click <b>New</b>.</li>
       <li><b>Pasting does nothing:</b> click once on an empty part of this page and press <kbd>Ctrl</kbd> + <kbd>V</kbd> again.</li>
-      <li><b>It can't be read:</b> make sure nothing covers the window and no edge is cut off.</li></ul></div>`;
+      <li><b>It can't be read:</b> make sure nothing covers the window and no edge is cut off.${k === "stat" ? ' <button type="button" class="btn small" data-scantut="1">See right and wrong</button>' : ""}</li></ul></div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-shot],[data-shottab]"); if (!b) return; ev.preventDefault(); ev.stopPropagation();   // the box under the ? doesn't get the click
@@ -42,3 +43,27 @@ document.addEventListener("click", ev => {
 }, true);
 // a screenshot pasted while the explanation is open goes to the window (or page) under it
 document.addEventListener("paste", ev => { if ([...((ev.clipboardData || {}).items || [])].some(i => /^image\//.test(i.type))) $("shotModal").classList.remove("open"); }, true);
+/* ---------- before the first stat window scan: how the window has to be on the screen, right and wrong (Niels, 27 Dec). Opens by itself once per browser ---------- */
+const SCANTUT_KEY = "dc_scantut_v1";
+function scanTut(next){   // next: what the last button goes on with
+  try { localStorage.setItem(SCANTUT_KEY, "1"); } catch(e){}
+  const bar = `<div class="shui"><b>LV. 17</b><span>HP<i></i></span><span>MP<i></i></span><span>EXP<i></i></span></div>`;
+  const card = (cls, ok, t, d) => `<li><div class="shs shgame ${cls}" aria-hidden="true">${bar}${SHOT.stat.pic("")}</div><div class="shx"><span class="shmark ${ok ? "yes" : "no"}">${ok ? "✓" : "✕"}</span><div><b>${t}</b><p>${d}</p></div></div></li>`;
+  $("shotTitle").textContent = "📷 Before you scan";
+  $("shotBody").innerHTML = `<ol class="shsteps">
+      ${card("", true, "Right: everything in view", "Both halves of <b>CHARACTER STAT</b> are open and nothing covers them.")}
+      ${card("shut", false, "Wrong: the right half is closed", "Click <b>DETAIL ▸</b> in the window. Your attack, magic and accuracy are in that half.")}
+      ${card("low", false, "Wrong: over the bar at the bottom", "Drag the window up, so it doesn't cover the bar with your level, HP, MP and EXP.")}
+      ${card("cut", false, "Wrong: partly off the screen", "Drag the window to the middle, so every edge is on your screen.")}</ol>
+    <div class="shgo"><button type="button" class="btn primary" data-scantutok="1">Got it</button></div>`;
+  const M = $("shotModal"), ok = M.querySelector("[data-scantutok]"); ok.onclick = () => { M.classList.remove("open"); if (next) next(); };
+  M.classList.add("open"); M.scrollTop = 0; setTimeout(() => ok.focus({preventScroll:true}), 30);
+}
+const scanTutNew = () => { try { return !localStorage.getItem(SCANTUT_KEY); } catch(e){ return false; } };
+document.addEventListener("click", ev => {
+  if (ev.target.closest("[data-scantut]")) return scanTut();
+  if (ev.target.closest("#shotModal")) return;
+  setTimeout(() => { if (scanTutNew() && !matchMedia("(max-width:900px)").matches && $("impModal").classList.contains("open") && IMPW.only !== "gear" && !IMPW.lvl && IMPW.step === "stat" && !LIVE.stream && $("impResult").style.display === "none") scanTut(); }, 0);
+});
+// phones: only when you go for a picture of the stat window (typing it in needs no explanation)
+document.addEventListener("click", ev => { const l = ev.target.closest("label"), i = l && l.querySelector('[data-mphoto="stat"]'); if (!i || !scanTutNew()) return; ev.preventDefault(); ev.stopPropagation(); scanTut(() => i.click()); }, true);
