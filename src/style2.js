@@ -1,4 +1,4 @@
-/* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest, 8 = Kerning dusk, 9 = Christmas, 10 = game window) ---------- */
+/* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest, 8 = Kerning dusk, 9 = Christmas, 10 = game window, 11 = arcade, made with the UI/UX Pro Max skill) ---------- */
 (() => {
   const KEY = "msacc-style";
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
@@ -9,8 +9,9 @@
     if (!ny && !localStorage.getItem("msacc-xmas26")){ cur = "9"; localStorage.setItem("msacc-xmas26", "1"); localStorage.setItem(KEY, cur); }
     if (ny && !localStorage.getItem("msacc-ny27")){ if (cur === "9") cur = "1"; localStorage.setItem("msacc-ny27", "1"); localStorage.setItem(KEY, cur); }
   } catch(e){}
+  try { if (!localStorage.getItem("msacc-proef11")){ cur = "11"; localStorage.setItem("msacc-proef11", "1"); localStorage.setItem(KEY, cur); } } catch(e){}   // TRIAL only: everyone starts on style 11 once; take this line out before a merge
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
-  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button><button data-st="10">8</button><i class="stmin" title="Hide the style picker" role="button" aria-label="Hide">‹</i>`;
+  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button><button data-st="10">8</button><button data-st="11">9</button><i class="stmin" title="Hide the style picker" role="button" aria-label="Hide">‹</i>`;
   document.body.appendChild(box);
   let cv = null, raf = 0;
   const FONTS = {"10":"family=Lexend:wght@500;600;700;800", "2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
@@ -210,7 +211,7 @@
   function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
   function apply(v){
     cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
-    requestAnimationFrame(() => { const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim(); document.documentElement.style.backgroundColor = bg || ""; }); document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9"); document.body.classList.toggle("st10", v === "10");
+    requestAnimationFrame(() => { const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim(); document.documentElement.style.backgroundColor = bg || ""; }); document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9"); document.body.classList.toggle("st10", v === "10"); document.body.classList.toggle("st11", v === "11");
     box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
     fonts(v);
     // light version (no hardware acceleration): skip every animated / layered background
