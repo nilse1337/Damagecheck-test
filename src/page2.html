@@ -3206,7 +3206,11 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
 .shbar{display:flex;gap:4px;padding:4px;border-radius:8px;background:#23262d}.shbar i{display:grid;place-items:center;width:28px;height:24px;border-radius:5px;color:#fff;font:400 14px/1 system-ui}.shbar .on{background:#3b82f6;box-shadow:0 0 0 2px #fbbf24}
 .shok{padding:5px 14px;border-radius:99px;background:#15803d;color:#fff;font:800 14px/1.4 system-ui}
 @media (prefers-reduced-motion:reduce){.shsel{animation:none}}html.lite .shsel{animation:none}
-@media (max-width:700px){.shsteps{grid-template-columns:1fr}}
+/* right and wrong before a scan: the game's screen with its bar at the bottom */
+.shgame .shg{position:absolute;left:50%;top:14px;zoom:.86;translate:-50% 0}.shgame.shut .shr{display:none}.shgame.low .shg{top:auto;bottom:4px;z-index:1}.shgame.cut .shg{top:-62px}
+.shui{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;background:linear-gradient(#4a4f58,#23262d);color:#fff}.shui span{flex:1}.shui i{display:block;height:6px;margin-top:2px;border-radius:2px;background:#d21f1f}.shui span:nth-of-type(2) i{background:#2f8fe0}.shui span:nth-of-type(3) i{background:#a9c81f}
+.shmark{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#15803d;color:#fff;font-weight:900}.shmark.no{background:#c0262d}.shgo{display:flex;justify-content:flex-end;margin-top:14px}
+@media (max-width:700px){.shsteps{grid-template-columns:1fr}.shgo{position:sticky;bottom:0}.shgo .btn{flex:1;min-height:44px}}
 /* style 9, picked by Niels from the UI/UX Pro Max trial (27 Dec): the font, the thin tile borders in the tile's own colour, and the calm monster window. Colours and backgrounds stay those of style 9 */
 html body.st9 :is(header :is(.nav a,.btn,.worldsel button,.seg button,.lbl),#summary *,#topTrain *,.tundo,.blreset,.gnav,.prt,.nearpic b,#charbar .gscore *,#summary .tile.tile .th .lbl){font-family:"Chakra Petch",system-ui,sans-serif!important}
 html body.st9 #summary .tile.tile.tile .tvname{font-family:"Russo One","Chakra Petch",sans-serif!important;font-weight:400!important}
@@ -5818,6 +5822,7 @@ document.addEventListener("paste", e => {
     const m = $("gearMsg").textContent;
     if (/Character updated/.test(m)) toast(`✓ Character updated from your stat window: ${esc(jobOf().label)}, Lv ${S.level}`);
     else if (location.hash !== "#gear" && /✓/.test(m)) { location.hash = "#gear"; toast("✓ Item added to your gear"); }
+    else if (/window is closed/.test(m)) toast(SHUT_MSG);
     else if (location.hash !== "#gear") toast("Couldn't read that screenshot. Paste the CHARACTER STAT window or an item tooltip (PNG).");
   });
 });
@@ -5926,6 +5931,11 @@ function statSane(v){
   if (v.critDamage !== undefined && (v.critDamage < 100 || v.critDamage > 400)) return false;
   return true;
 }
+/* the stat window without its right half (DETAIL not clicked): no attack, magic or accuracy to read. All 10 blue labels are there when it is open, whatever the numbers look like;
+   a stray blue spot on the map can count as one or two. On 27 Dec right on all 404 saved reports: only the 3 closed ones */
+function statShut(r){ const f = r && r.found, v = r && r.values || {}; return !!f && f.pink >= 6 && f.green >= 3 && f.blue < 3 && v.level !== undefined && Object.keys(v).length >= 8 && v.attackMax === undefined && v.magic === undefined && v.accuracy === undefined; }
+const impShut = () => IMPW.shut && !["attackMax","magic"].some(k => (document.querySelector(`[data-imp="${k}"]`) || {}).value);   // half a window, and the missing half not typed in either
+const SHUT_MSG = "<b>Your stat window is closed: the right half is missing.</b> Click <b>DETAIL ▸</b> in the game and make a new scan.";
 window.__statFromImage = (...a) => statFromImage(...a);
 window.__statLive = {read:(...a) => statRead(...a), show:(...a) => statShow(...a), dbl:(...a) => statDoubleCheck(...a), tess:(...a) => tessStat(...a)};   // test hook: the PC live scan steps
 /* a photo too blurry or too bright to trust: say so and ask for a new one ("" clears it) */
@@ -5938,7 +5948,7 @@ function statFromImage(src, W, H, load){
   const end = p => { if (load) Promise.resolve(p).catch(() => {}).then(() => { try { impLoading(false); } catch(e){} }); };
   let r; try { r = statRead(src, W, H); } catch(e){ end(); throw e; }
   const ok = statShow(r.res, r.c, r.sc);
-  if (ok >= 8 && statSane(r.res.values)){ end(statDoubleCheck(r, null));
+  if (IMPW.shut || ok >= 8 && statSane(r.res.values)){ end(statDoubleCheck(r, null));
     try { if (r.c){ window.__scanDebug = {source:"screenshot", session:scanSession(true), pixelReader:r.res.values, soft:!!r.res.soft, photos:[{pic:r.c, values:r.res.values, job:r.res.job}]}; scanDebugBtn(); } } catch(e){}   // test site: 🐞 for screenshots too
     return ok; }
   // few values: probably a photo of a screen → read it the photo way (label colours + text recognition)
@@ -6156,10 +6166,10 @@ function statShow(res, pic, sc, djIn){
     const c = $("impCanvas"); c.width = pic.width; c.height = pic.height; c.getContext("2d").drawImage(pic, 0, 0);
     if (IMPW.man === "fill" && !IMPW.cr) res.name = IMPW.manName;   // the name you typed beats the one on the picture
     if (IMPW.man && IMPW.cr){ const c = IMPW.cr; res.name = c.name; if (!res.job && !djIn && c.job) djIn = {job:c.job, conf:1}; if (res.values.level === undefined) res.values.level = c.level; }   // found on ClassicRank
-    const v = res.values, n = IMP_FIELDS.filter(([k]) => v[k] !== undefined).length;
-    impLast = v;
+    const v = res.values, n = IMP_FIELDS.filter(([k]) => v[k] !== undefined).length, was = IMPW.shut;
+    impLast = v; IMPW.shut = statShut(res);
     const dj = djIn || detectJob(res.job, v);
-    $("impStatus").innerHTML = n ? `<span class="ok">Read ${n} of ${IMP_FIELDS.length} values.</span>${sc && sc < 0.93 ? ' <span class="near">Your stat window looks smaller than normal size, so some numbers may be off — please check.</span>' : ''}` : `<span class="bad">Couldn't find the stat window.</span> Use an uncropped screenshot with the CHARACTER STAT window and DETAIL panel fully visible.`;
+    $("impStatus").innerHTML = IMPW.shut ? `<span class="bad">${SHUT_MSG}</span>` : n ? `<span class="ok">Read ${n} of ${IMP_FIELDS.length} values.</span>${sc && sc < 0.93 ? ' <span class="near">Your stat window looks smaller than normal size, so some numbers may be off — please check.</span>' : ''}` : `<span class="bad">Couldn't find the stat window.</span> Use an uncropped screenshot with the CHARACTER STAT window and DETAIL panel fully visible.`;
     $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}${window.__statPics && window.__statPics.length ? ' <button type="button" class="btn small nmre" data-nmre title="Read the name from the photo again">↻ Read again</button>' : ''}</label><input class="txt" id="impName" value="${esc((IMPW.man ? res.name : nameCap(res.name)) || IMPW.hub || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${!n || !(res.job || djIn) ? '<option value="" selected>— pick your job —</option>' + jobOptions("") : jobOptions(dj.job)}</select></div>` +
       IMP_FIELDS.map(([k,l]) => { const ph = k === "level" && v.level === undefined ? (levelFromStats(v) ? "≈" + levelFromStats(v) + " (from stats)" : "") : k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) === null ? "auto from stats" : "";
         if (k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) !== null) return `<div><label>${l} <span class="note">(from your stats)</span></label><input class="txt mono" data-imp="accuracy" value="${accFromStatsV(v, dj.job)}" inputmode="numeric"></div>`;
@@ -6168,6 +6178,7 @@ function statShow(res, pic, sc, djIn){
     IMP_BUFFS = null; try { renderImpBuffs(); } catch(e){}
     try { impMageFields(); } catch(e){}
     try { renderImpCheck(); } catch(e){}
+    if (IMPW.shut ? !matchMedia("(max-width:900px)").matches : was) statWarn(IMPW.shut);
     return n;
 }
 /* sanity check of the read values against level, job and the other stats: flags numbers that look too high or too low */
@@ -6207,6 +6218,7 @@ function statSanity(v, jobId){
 window.__statSanity = (v, j) => statSanity(v, j);
 function renderImpCheck(){
   const box = $("impCheck"); if (!box) return;
+  if (impShut()){ box.innerHTML = `<div class="impwarn">${SHUT_MSG}</div>`; return; }
   const v = {}; ["str","dex","int","luk"].forEach(k => { if (impLast && impLast[k + "Base"] !== undefined) v[k + "Base"] = impLast[k + "Base"]; });
   document.querySelectorAll("[data-imp]").forEach(el => { const n = parseInt(el.value, 10); if (Number.isFinite(n)) v[el.dataset.imp] = n; });
   ["str","dex","int","luk"].forEach(k => { if (impLast && v[k] !== impLast[k]) delete v[k + "Base"]; });
@@ -6483,6 +6495,8 @@ function renderCharHead(){
 }
 function gearReminder(){
   if (!S.charImported) return null;
+  // one player's scan of 27 Dec with the right half closed (name misread too, no login, so no inbox): asked here until the next scan (Niels)
+  if (S.charName === "115EXPS601671748341" && S.charImported < Date.UTC(2026, 11, 27, 0, 30)) return {k:"shut", u:"stat", t:"Please scan your stat window again", x:"The right half was closed, so your attack, magic and accuracy are missing. Click DETAIL ▸ in the CHARACTER STAT window first."};
   const n = Object.values(S.gear || {}).filter(Boolean).length;
   if (!n) return {k:"none", t:"No equipment scanned yet", x:"Scan your gear so damage, hits to kill and upgrades use your real items."};
   if (S.gearLv && S.level > S.gearLv) return {k:"lv" + S.level, t:`You levelled up since your last gear scan (Lv ${S.gearLv} → ${S.level})`, x:"New items or scrolls? Update your gear so everything stays right."};
@@ -6492,7 +6506,7 @@ function gearReminder(){
 }
 function renderRemind(){
   const r = gearReminder(), show = r && S.remindHide !== r.k;
-  const h = show ? `<div class="remind"><span style="font-size:17px">⏰</span><div><b>${esc(r.t)}</b><div class="note">${esc(r.x)}</div></div><button class="btn small primary" data-update="gear">🛡 Update gear</button><button class="x" data-remindhide="${r.k}" title="Hide this reminder">✕</button></div>` : "";
+  const h = show ? `<div class="remind"><span style="font-size:17px">⏰</span><div><b>${esc(r.t)}</b><div class="note">${esc(r.x)}</div></div><button class="btn small primary" data-update="${r.u || "gear"}">${r.u ? "📷 Scan again" : "🛡 Update gear"}</button><button class="x" data-remindhide="${r.k}" title="Hide this reminder">✕</button></div>` : "";
   ["remindCalc","remindGear"].forEach(id => { const e = $(id); if (e && e.innerHTML !== h) e.innerHTML = h; });
 }
 document.addEventListener("click", ev => {
@@ -6506,6 +6520,7 @@ function impReady(){
   const need = ["level","str","dex","int","luk"], miss = need.filter(k => { const el = document.querySelector(`[data-imp="${k}"]`); return !el || !Number.isFinite(parseInt(el.value, 10)); });
   const jobEl = $("impCls"), noJob = jobEl && !jobEl.value; if (jobEl) jobEl.classList.toggle("miss", noJob);
   if (noJob && !miss.length){ const box = $("impCheck"); if (box) box.innerHTML = `<div class="impwarn"><b>⚠ Pick your job first</b></div>`; jobEl.scrollIntoView({behavior:"smooth", block:"center"}); return false; }
+  if (!miss.length && impShut()){ const box = $("impCheck"); renderImpCheck(); box.scrollIntoView({behavior:"smooth", block:"center"}); return false; }
   if (!miss.length) return true;
   miss.forEach(k => { const el = document.querySelector(`[data-imp="${k}"]`); if (el){ el.classList.add("miss"); } });
   const box = $("impCheck"); if (box) box.innerHTML = `<div class="impwarn"><b>⚠ Not enough to save yet</b><ul><li>Fill in at least your level and STR, DEX, INT and LUK (red fields), or try another picture of your CHARACTER STAT window.</li></ul></div>`;
