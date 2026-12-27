@@ -32,10 +32,10 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   for(const [k,on,off] of [['pots','.mpots','.mbuffs,#cbGroups'],['buffs','.mbuffs','.mpots,#cbGroups'],['char','#cbGroups','.mpots,.mbuffs']]){await ed(p,k);assert(await p.isVisible(on),k);assert.equal(await p.locator(off).filter({visible:true}).count(),0,k);assert.equal(await p.getAttribute(`.edb[data-ed=${k}]`,'aria-expanded'),'true');assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await pic(p,'#charbar','pc-'+k+'-'+vw);}
   assert(await p.isDisabled('[data-cbfold=char]'),'the boxes stay open on pc');assert(!await p.isVisible('#cb-char .ttclose'));await fold(p,'#edWin');assert(!await p.isVisible('#cbGroups'));assert.equal(await p.locator('#edBox>.ttsvg').count(),0,'the line goes too');
   await ed(p,'pots');await ed(p,'pots');assert(!await p.isVisible('#edWin'),'the button itself closes too');
-  // closing from the bottom with the buttons off the screen: what stands under the window hardly moves, no jump in between, and the buttons are back in view
-  await ed(p,'pots');await p.evaluate(()=>scrollTo({top:edWin.getBoundingClientRect().bottom+scrollY-250,behavior:'instant'}));await p.waitForTimeout(150);
-  await p.evaluate(()=>{const L=window.__y=[],f=()=>{L.push(glanceBox.getBoundingClientRect().top);L.length<60&&requestAnimationFrame(f);};document.querySelector('[data-edclose]').click();f();});await p.waitForTimeout(1200);
-  {const L=await p.evaluate(()=>window.__y),b=await p.evaluate(()=>edBtns.getBoundingClientRect().top-document.querySelector('body>header').offsetHeight);assert(b>=0&&b<250,'buttons in view '+b);assert(L.every((y,i)=>!i||Math.abs(y-L[i-1])<60)&&Math.abs(L[0]-L.at(-1))<130,'no jump '+L.map(Math.round));}
+  // the page itself never scrolls: not on opening (also on a low screen), not on closing from the bottom
+  await p.setViewportSize({width:vw,height:700});for(const k of ['char','pots','buffs'])for(const go of [`.edb[data-ed=${k}]`,'[data-edclose]']){
+   await p.evaluate(c=>scrollTo({top:c?edWin.getBoundingClientRect().bottom+scrollY-250:0,behavior:'instant'}),go==='[data-edclose]');await p.waitForTimeout(150);
+   const L=await p.evaluate(async s=>{const L=[scrollY];document.querySelector(s).click();for(const t0=performance.now();performance.now()-t0<600;){await new Promise(requestAnimationFrame);L.push(scrollY);}return L;},go);assert(L.every(y=>y===L[0]),k+go+' scrolls '+L);}
   if(vw>1050)assert(await p.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return r('#cbMedals').left-r('.cb-who').right<30;}),'the medals stand beside the character');await p.context().close();}
  let p=await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true},{cbFold:{char:false,atk:true}});
  for(const k of ['pots','buffs','char']){await ed(p,k);await pic(p,'#charbar','telefoon-'+k);}assert(!await p.isVisible('.potdrag'));

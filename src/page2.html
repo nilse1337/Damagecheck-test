@@ -5449,15 +5449,10 @@ function edShow(k){
   const w = $("edWin"), h0 = w.offsetHeight, end = () => { w.classList.remove("folding"); if (!k) edSet(null); edLine(); };
   w.getAnimations().forEach(a => a.cancel()); w.classList.remove("folding"); if (k) edSet(k);
   if (document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return end();
-  const h1 = k ? w.offsetHeight : 0, T = k ? 420 : 340, m = h => h ? "12px" : "0px", ft = document.querySelector("body > .sitefoot");
-  // PC: the whole window in view, but never its buttons off the top of the screen
-  if (k && !CB_M.matches){ const y = Math.min(w.getBoundingClientRect().bottom + 10 + ft.offsetHeight - innerHeight, $("edBox").getBoundingClientRect().top - document.querySelector("body > header").offsetHeight - 16); if (y > 0) ttScroll(scrollY + y, T); }
-  // closed from the bottom, with the buttons off the screen: the page goes along with the fold, so what you see stays in place and the buttons come back into view
-  const d = k ? 0 : Math.min(document.querySelector("body > header").offsetHeight + 16 - $("edBtns").getBoundingClientRect().top, w.getBoundingClientRect().height + 12), y0 = scrollY, root = document.documentElement.style;
-  root.overflowAnchor = "none"; w.classList.add("folding");   // the browser's own correction made the page jump
-  const an = w.animate([{height:h0 + "px", marginTop:m(h0)}, {height:h1 + "px", marginTop:m(h1)}], {duration:T, easing:k ? "cubic-bezier(.22,1,.36,1)" : "ease-in-out"});
-  const go = () => { if (d > 0) scrollTo({top:y0 - d * (1 - w.offsetHeight / h0), behavior:"instant"}); }, step = () => { if (an.playState === "running"){ go(); requestAnimationFrame(step); } }; step();
-  an.onfinish = () => { end(); go(); requestAnimationFrame(() => root.overflowAnchor = ""); };
+  const h1 = k ? w.offsetHeight : 0, T = k ? 420 : 340, m = h => h ? "12px" : "0px";
+  // the page itself never scrolls here (Niels), also not by the browser's own correction
+  const root = document.documentElement.style; root.overflowAnchor = "none"; w.classList.add("folding");
+  w.animate([{height:h0 + "px", marginTop:m(h0)}, {height:h1 + "px", marginTop:m(h1)}], {duration:T, easing:k ? "cubic-bezier(.22,1,.36,1)" : "ease-in-out"}).onfinish = () => { end(); requestAnimationFrame(() => root.overflowAnchor = ""); };
 }
 $("edBtns").onclick = ev => { const b = ev.target.closest(".edb"); if (b) edShow(ED === b.dataset.ed ? null : b.dataset.ed); };
 document.addEventListener("click", ev => { if (ev.target.closest("[data-edclose]")){ $("edBtns").querySelector(".open").focus({preventScroll:true}); edShow(null); } });
