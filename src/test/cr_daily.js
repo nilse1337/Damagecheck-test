@@ -47,6 +47,9 @@ const row = (name, level, job, fame) => ({world:"windia", name, level, job, fame
   // ClassicRank says the same as your saves: no new save, only the picture is filled in
   t = await open([row("Mainy", 34, "Hunter", 1), row("Alty", 28, "Archer", 1)]); await t.run(12e3); s = await t.state(); assert.equal(t.asked.length, 1);
   assert.deepEqual([s.H.map(x => [x.id, x.t]), s.cur, s.pic, by("a").why], [["a", "b", "c", "d"].map(i => [i, NOW - 5 * DAY]), "a", true, ""], "nothing changed"); assert(by("a").pic && by("b").pic && !by("c").pic);
+  // Maple Classic Tracker shows a higher level: ClassicRank leaves it alone until it is higher itself
+  { const r = [row("Mainy", 35, "Hunter", 1)]; t = await open(r); const up = () => t.ev(() => mctLast({level:36, exp:5, pct:50})); await up(); await t.run(12e3); s = await t.state(); assert.deepEqual([t.asked.length, s.lv, s.H.length, by("a").lv], [1, 36, 4, 34], "the tracker is higher");
+    r[0].level = 37; r[0].last_checked = new Date(NOW + DAY).toISOString(); await t.p.clock.fastForward(DAY); await up(); await t.run(62e3); s = await t.state(); assert.deepEqual([s.lv, by("cra").lv], [37, 37], "ClassicRank is higher"); }
   t = await open(rows, {off:["crdaily"]}); await t.run(70e3); assert.equal(t.asked.length, 0, "switched off");
   t = await open(rows); await t.ev(() => $("impModal").classList.add("open")); await t.run(70e3); assert.equal(t.asked.length, 0, "during a scan");
   // later that day, logged in: only the open character, every hour, only upwards, and not while Maple Classic Tracker knows more
