@@ -162,16 +162,18 @@
     if (r.ok){ delete talkDraft[to]; toast("Message sent"); return inboxLoad(); }
     b.disabled = false; toast(r.error === "too many" ? "That's a lot of messages. Try again in an hour." : "Not sent. Try again in a moment."); });
   let thankT = 0;
+  const thankBox = window.__dcThank = (n, letter) => {
+    const d = document.createElement("div"); d.className = "updtoast dcthank"; d.setAttribute("role", "status");
+    d.innerHTML = `<span class="ui">🎉</span><div><b>Your suggestion${n > 1 ? "s were" : " was"} accepted!</b><small>The Damage Check admins would like to thank you for your help by submitting ${n > 1 ? "your suggestions" : "a suggestion"}!${letter ? " We also wrote you a message." : ""}</small></div>${letter ? '<button class="btn small" data-inbox>Read it</button>' : ""}<button class="updx" aria-label="Close">✕</button>`;
+    document.body.appendChild(d); return d; };
   async function thank(){
-    const ids = rd(SUGG_KEY, []), free = () => !document.hidden && !document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.updtoast");
-    if (!auth && !ids.length || Date.now() - thankT < 5 * 60e3 || !free()) return;
+    const ids = rd(SUGG_KEY, []), free = () => !document.hidden && !document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.updtoast,.annpop");
+    if (!auth && !ids.length || Date.now() - thankT < 5 * 60e3 || !free() || !annOwn("thanks")) return;
     thankT = Date.now();
     try {
       const r = await sugg("/thanks", {ids}), L = r.ok && r.thanks || []; if (!L.length) return;
       if (!free()){ thankT = 0; return; }   // something opened meanwhile: at the next look
-      const d = document.createElement("div"); d.className = "updtoast dcthank"; d.setAttribute("role", "status");
-      d.innerHTML = `<span class="ui">🎉</span><div><b>Your suggestion${L.length > 1 ? "s were" : " was"} accepted!</b><small>The Damage Check admins would like to thank you for your help by submitting ${L.length > 1 ? "your suggestions" : "a suggestion"}!${r.letter ? " We also wrote you a message." : ""}</small></div>${r.letter ? '<button class="btn small" data-inbox>Read it</button>' : ""}<button class="updx" aria-label="Close">✕</button>`;
-      document.body.appendChild(d); requestAnimationFrame(() => d.classList.add("on"));
+      const d = thankBox(L.length, r.letter); requestAnimationFrame(() => d.classList.add("on"));
       const bye = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 300); }; d.querySelector(".updx").onclick = bye;
       if (r.letter) d.querySelector("[data-inbox]").onclick = () => { bye(); inboxOpen(); };
       confetti(); L.forEach(id => medalAdd("ok", id)); suggIds(ids.filter(i => !L.includes(i))); await sugg("/thanks", {seen: L});

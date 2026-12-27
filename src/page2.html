@@ -639,7 +639,7 @@ html body #topTrain .tthead .kxp > button{border-radius:7px 0 0 7px}html body #t
 .tspot{position:absolute;border-radius:14px;box-shadow:0 0 0 3px var(--accent);pointer-events:none}.tspot[hidden]{display:none}
 html.touring body > header{z-index:20!important}
 html.tourstyle .dbgstyle.dbgstyle{display:flex!important;z-index:44;pointer-events:none}   /* the tour points at the Style tab */
-html.touring :is(#toast,.medpop),html[data-win~="impModal"] .wcard{display:none!important}
+html.touring :is(#toast,.medpop,.annpop),html[data-win~="impModal"] .wcard{display:none!important}
 .tcard{position:absolute;width:380px;max-width:calc(100% - 20px);background:linear-gradient(var(--panel),var(--panel)),var(--bg);border:1px solid var(--accent);border-radius:14px;padding:16px 16px 12px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
 .tcard h4{margin:4px 0 6px;font-size:17px}.tcard .ttext{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--text)}
 .tstep{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
@@ -1278,6 +1278,11 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 .sf-brand{font-weight:800;color:var(--text)}
 .sf-links{display:flex;gap:6px 18px;flex-wrap:wrap}.sf-links button{background:none;border:0;padding:0;font:inherit;color:var(--muted);cursor:pointer}.sf-links button:hover{color:var(--accent)}.sf-list{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.6}.sf-list b{color:var(--text)}
 .sf-legal{margin-top:10px;font-size:11.5px;line-height:1.5;opacity:.8}
+/* an announcement from the admin page (announce.js): the look is in the frame, the link and the close button lie over it */
+.annpop{position:fixed;z-index:49;left:0;right:0;margin:0 auto;width:max-content;opacity:0;transition:opacity .3s,transform .35s;visibility:hidden}.annpop.on{opacity:1;visibility:visible;transform:none!important}.annpop iframe{display:block;border:0;background:none;color-scheme:normal;pointer-events:none}
+.annpop[data-pos=left]{top:var(--top);left:14px;right:auto;transform:translateX(-40px)}.annpop[data-pos=top]{top:var(--top);transform:translateY(-20px)}.annpop[data-pos=middle]{top:50%;translate:0 -50%;transform:scale(.94)}.annpop[data-pos=bottom]{bottom:calc(var(--footH,0px) + 14px);transform:translateY(20px)}
+.annhit{position:absolute;inset:0;border-radius:14px}.annx{position:absolute;top:4px;right:4px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(0,0,0,.45);background-clip:content-box;padding:5px;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer}.annx:hover{background-color:rgba(0,0,0,.75)}.annhit:focus-visible,.annx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.annsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (max-width:900px){.annpop[data-pos=left]{left:0;right:0}}@media (prefers-reduced-motion:reduce){.annpop{transition:none}}
 .updtoast{position:fixed;top:14px;right:14px;z-index:10050;display:flex;align-items:center;gap:12px;max-width:min(420px,calc(100vw - 28px));padding:12px 12px 12px 14px;border-radius:14px;background:var(--popbg,#0f1522);border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line2));box-shadow:0 14px 40px rgba(0,0,0,.5);opacity:0;transform:translateY(-10px);transition:opacity .3s,transform .3s}
 .updtoast.on{opacity:1;transform:none}.updtoast .ui{font-size:22px;background:none}.updtoast b{display:block;font-size:13.5px}.updtoast small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .updtoast.dcthank.dcthank.dcthank{left:0;right:0;margin:0 auto;width:max-content;max-width:min(460px,calc(100vw - 28px));padding:16px 14px 16px 18px;gap:14px;background:#1e4fa3!important;border:1px solid #4f83dc!important;color:#fff!important;box-shadow:0 14px 40px rgba(0,0,0,.45)!important}
@@ -5173,7 +5178,7 @@ function renderSettings(){
 const BUILD_VER = "__BUILDVER__";
 let updShown = false;
 async function checkUpdate(){
-  if (updShown || !/^https?:$/.test(location.protocol)) return;
+  if (updShown || !annOwn("update") || !/^https?:$/.test(location.protocol)) return;
   try {
     const r = await fetch(location.href.split("#")[0].split("?")[0] + "?_v=" + Date.now(), {cache:"no-store"}); if (!r.ok) return;
     const m = (await r.text()).match(/const BUILD_VER = "(\d+)"/);
@@ -6448,7 +6453,7 @@ function applyImpFields(){
   const v = {}; ["str","dex","int","luk"].forEach(k => { if (impLast[k+"Base"] !== undefined) v[k+"Base"] = impLast[k+"Base"]; });
   document.querySelectorAll("[data-imp]").forEach(el => { const n = parseInt(el.dataset.imp === "exp" ? el.value.replace(/\D/g, "") : el.value, 10); if (Number.isFinite(n)) v[el.dataset.imp] = n; });
   ["str","dex","int","luk"].forEach(k => { if (v[k] !== impLast[k]) delete v[k+"Base"]; });
-  const lvs = lvScanned(v.level); medalLevel(v, $("impCls").value, IMPW.scanLv); const scoreOk = IMPW.scanLv > 0 && v.level === IMPW.scanLv && medalScoreOk(v, $("impCls").value, impLast);
+  const lvs = lvScanned(v.level); if (IMPW.scanLv) ANN.scan = true; medalLevel(v, $("impCls").value, IMPW.scanLv); const scoreOk = IMPW.scanLv > 0 && v.level === IMPW.scanLv && medalScoreOk(v, $("impCls").value, impLast);
   impBuffTake(v, $("impCls").value);
   applyStatValues(v, $("impCls").value); S.statWin.scan = lvs; if (scoreOk) medalScore();
   const nm = $("impName"); if (nm){ const n = nm.value.trim(); if (n !== (S.charName || "")) nameSet(n); }
@@ -6590,7 +6595,7 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
   let last = 0;
   const get = () => { last = Date.now();
     fetch(API, {cache: "no-store"}).then(r => r.json()).then(d => {
-      if (!d || !d.ok) return; window.__siteOff = d.off || []; document.documentElement.classList.toggle("hubpower", !!d.hub);   // switched off on the admin page
+      if (!d || !d.ok) return; window.__siteOff = d.off || []; window.__annT = d.ann || 0; document.documentElement.classList.toggle("hubpower", !!d.hub);   // switched off on the admin page
       if (d.n > 0){ onl.querySelector("em").textContent = fmt(d.n); onl.title = fmt(d.n) + (d.n === 1 ? " person" : " people") + " logged in on damagecheck.it"; onl.hidden = false; el.hidden = false; }
       if (typeof d.scans === "number") setScans(d.scans);
     }).catch(() => {}); };

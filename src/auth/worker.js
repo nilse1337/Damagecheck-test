@@ -10,6 +10,8 @@
 //                          name; fine-grained, only Damagecheck-test, Actions read and write) for the admin button that starts the stat model training
 //   CLAUDE_ROUTINE_TOKEN   optional: the API token of the Claude task that trains the stat model (secret, from claude.ai/code/routines;
 //                          put here by the "Deploy workers" Action from the repository secret with the same name). Without it Train now starts the GitHub Action
+//   CLAUDE_ANNOUNCE_TOKEN  optional: the API token of the Claude task that designs announcements (secret, put here by the same Action). Without it an
+//                          announcement keeps the standard look
 //   CLASSICRANK_KEY        optional: ClassicRank API key (secret, put here by the "Deploy workers" Action from the repository secret with the same
 //                          name), for the level history on the Your progress tile
 //   HUB86_KEY              optional: 86Hub API key (secret, put here by the same Action from the repository secret with the same name), for the guild tiles
@@ -20,6 +22,7 @@ const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.g
 const STATREC_REPO = "nilse1337/Damagecheck-test", STATREC_AT = 50;
 // Niels (24 Dec): "Train now" starts a Claude task (it reads the photos itself, then trains) — the scheduled task "Train phone stat model"
 const STATREC_ROUTINE = "trig_01TKvPkokLtfd79g5sdqPoY6";   // where the stat model Action lives, and how many new debug photos start it
+const ANN_ROUTINE = "trig_01JToKTwpDVjLE6ErREjnHmk";   // the scheduled task "Design an announcement": Claude makes the look of a notice on the site (announce below)
 const SESSION_DAYS = 30, MAX_DATA = 1.5e6, STATE_MIN = 10;
 const okOrigin = o => ORIGINS.some(r => r.test(o || ""));
 
@@ -38,6 +41,8 @@ export default {
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
       if (url.pathname === "/online" || url.pathname === "/chars") ctx.waitUntil(fillChars(env).catch(e => console.log("fill", e.message)));
       if (url.pathname === "/online") return await online(origin, env, out);
+      if (url.pathname === "/announcements") return await announcements(origin, env, out);
+      if (url.pathname === "/announce-look" && req.method === "POST") return await announceLook(req, env, out);   // from Claude, with the one-time key of that request
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
       if (url.pathname === "/char") return await charNow(origin, url, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
@@ -175,7 +180,72 @@ async function online(origin, env, out){
   if (!c){
     c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans").bind(now).first();
     await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('online', ?, ?)").bind(JSON.stringify(c), now).run(); }
-  const off = await offKeys(env); return out({ok: true, ...c, off, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
+  const off = await offKeys(env), ann = (await env.DB.prepare("SELECT MAX(t) AS t FROM announcements").first()).t || 0;   // ann: changed = the page fetches /announcements again
+  return out({ok: true, ...c, off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
+}
+
+/* ---------- announcements: the notices on the site (announce.js), managed on the admin page. One row each, everything in data (JSON). t = version, always goes up ----------
+   The ones the site makes itself (ANN_OWN) only have a row once an owner changed something: on/off, for whom, from when until when.
+   An own one: title, text and button, plus the look Claude made: html + css, shown in a frame where no script can run, with {{title}}, {{text}} and {{button}} in it.
+   next = a newer design that waits for a yes. ask = Claude is busy; it answers through /announce-look with a key that works once, for that announcement only. */
+const ANN_OWN = ["xmas", "border", "medal", "thanks", "update"], ANN_KEY = 2 * 3600e3;
+const oneOf = (v, L) => L.includes(v) ? v : L[0], annT = v => Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+const annConf = b => ({who: oneOf(b.who, ["all", "in", "out", "new", "char", "admin"]), cls: ["beginner", "warrior", "magician", "bowman", "thief"].filter(c => Array.isArray(b.cls) && b.cls.includes(c)),
+  lvMin: cNum(b.lvMin, 200) || null, lvMax: cNum(b.lvMax, 200) || null, dev: oneOf(b.dev, ["all", "pc", "phone"]), from: annT(b.from), to: annT(b.to)});
+const annShow = b => ({at: oneOf(b.at, ["open", "scan"]), freq: oneOf(b.freq, ["once", "day", "visit"]), pos: oneOf(b.pos, ["left", "top", "middle", "bottom"]), secs: oneOf(b.secs, [0, 8, 15]),
+  link: /^(#[\w\/=?&%.,-]{1,300}|https:\/\/[^\s"'<>]{4,300})$/.test(b.link || "") ? b.link : ""});
+const annText = b => ({title: plain(b.title, 80), text: plain(b.text, 400), button: plain(b.button, 30)});
+const annRow = async (env, id) => { const r = await env.DB.prepare("SELECT data, t FROM announcements WHERE id = ?").bind(id).first(); return r && {t: r.t, d: JSON.parse(r.data)}; };
+// change one: f gets the data and returns the new data (or null: leave it). Somebody else saved in between: once more on the new data
+async function annEdit(env, id, f){
+  for (let i = 0; i < 4; i++){ const r = await annRow(env, id); if (!r) return null; const d = f(r.d); if (!d) return null;
+    if ((await env.DB.prepare("UPDATE announcements SET data = ?, t = ? WHERE id = ? AND t = ?").bind(JSON.stringify(d), Math.max(Date.now(), r.t + 1), id, r.t).run()).meta.changes) return d; }
+  throw new Error("busy, try again");
+}
+// for the site: what is on (and what the site makes itself, also when off), without what only the admin page needs
+async function announcements(origin, env, out){
+  if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
+  const L = (await env.DB.prepare("SELECT id, data FROM announcements ORDER BY made").all()).results.map(r => ({id: r.id, ...JSON.parse(r.data), next: undefined, ask: undefined}));
+  return out({ok: true, list: L.filter(a => ANN_OWN.includes(a.id) || a.on && !(a.to && a.to < Date.now()))});
+}
+async function announceLook(req, env, out){
+  const t = await req.text(); let b; try { b = JSON.parse(t); } catch (e) {} if (t.length > 60000 || !b || typeof b !== "object") return out({ok: false, error: "bad json or over 60 KB"}, 400);
+  const hash = await sha(String(b.key)), look = {html: String(b.html || ""), css: String(b.css || ""), w: Math.round(b.w)}, words = annText(b);
+  const wrong = !words.title ? "title is missing" : !(look.w >= 220 && look.w <= 640) ? "w must be 220 to 640" : ["{{title}}", "{{text}}"].some(x => !look.html.includes(x)) ? "html needs {{title}} and {{text}}"
+    : /<\s*(script|iframe|object|embed|form|input|link|meta|base)\b|\son\w+\s*=|javascript:/i.test(look.html) || /<|@import/i.test(look.css) ? "no scripts, frames, forms, event attributes, @import or < in the css" : null;
+  let known = false;
+  const d = await annEdit(env, String(b.id), a => { known = !!a.ask && a.ask.key === hash && Date.now() - a.ask.t < ANN_KEY; if (!known || wrong) return null;
+    const got = {...words, look}; return {...a, ...(a.look || a.on ? {next: got} : got), ask: null}; });   // the first design goes straight in, unless people see it already
+  return d ? out({ok: true}) : out({ok: false, error: known ? wrong : "this key doesn't work (any more)"}, known ? 400 : 403);
+}
+async function announce(b, env, me, out, log){
+  if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can change announcements"}, 403);
+  const id = String(b.id || ""), now = Date.now(), own = ANN_OWN.includes(id), add = (id, d) => env.DB.prepare("INSERT OR IGNORE INTO announcements (id, data, t, made) VALUES (?1, ?2, ?3, ?3)").bind(id, JSON.stringify(d), now).run();
+  if (b.op === "new"){
+    const id = "a" + rand(9); await add(id, {on: false, ...annConf({}), ...annShow({}), title: "New announcement", text: "", button: ""}); await log("announce", id, "made"); return out({ok: true, id}); }
+  if (own) await add(id, {on: true, ...annConf({})});
+  if (b.op === "delete"){ if (own) return out({ok: false, error: "this one is part of the site, turn it off instead"}, 400); await env.DB.batch([env.DB.prepare("DELETE FROM announcements WHERE id = ?").bind(id),
+    env.DB.prepare("UPDATE announcements SET t = MAX(?, t + 1) WHERE id = (SELECT id FROM announcements LIMIT 1)").bind(now)]); await log("announce", id, "deleted"); return out({ok: true}); }   // the second: open pages see that something changed
+  let f, what = b.op, key;
+  if (b.op === "on" && typeof b.on === "boolean"){ if (b.on && !own && !((await annRow(env, id)) || {d: {}}).d.text) return out({ok: false, error: "it has no text yet"}, 400); f = a => ({...a, on: b.on}); what = b.on ? "on" : "off"; }
+  if (b.op === "save"){ if (!own && !annText(b).title) return out({ok: false, error: "it needs a title"}, 400); if (annT(b.from) && annT(b.to) && b.to <= b.from) return out({ok: false, error: "it ends before it starts"}, 400);
+    if (+b.lvMin && +b.lvMax && +b.lvMax < +b.lvMin) return out({ok: false, error: "the highest level is below the lowest"}, 400);
+    f = a => ({...a, ...annConf(b), ...(own ? {} : {...annShow(b), ...annText(b)})}); }
+  if (b.op === "use" && !own) f = a => a.next ? {...a, ...a.next, next: null} : null;
+  if (b.op === "drop" && !own) f = a => ({...a, next: null});
+  if (b.op === "ask" && !own){ const wish = plain(b.wish, 1500); if (wish.length < 5) return out({ok: false, error: "tell Claude what you want"}, 400);
+    if (!env.CLAUDE_ANNOUNCE_TOKEN || !ANN_ROUTINE) return out({ok: false, error: "Claude isn't connected yet (CLAUDE_ANNOUNCE_TOKEN)"}, 400);
+    key = rand(32); const h = await sha(key); f = a => ({...a, ask: {t: now, wish, key: h}}); what = "asked Claude: " + wish; }
+  if (!f) return out({ok: false, error: "bad request"}, 400);
+  const d = await annEdit(env, id, f); if (!d) return out({ok: false, error: "no such announcement"}, 404);
+  if (key){
+    const r = await fetch(`https://api.anthropic.com/v1/claude_code/routines/${ANN_ROUTINE}/fire`, {method: "POST", headers: {"Authorization": `Bearer ${env.CLAUDE_ANNOUNCE_TOKEN}`, "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
+      body: JSON.stringify({text: JSON.stringify({id, key, wish: d.ask.wish, now: {title: d.title, text: d.text, button: d.button, look: d.look || null}, place: d.pos, link: d.link})})}).catch(e => ({ok: false, status: e.message, json: async () => ({})}));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok){ await annEdit(env, id, a => ({...a, ask: null})); return out({ok: false, error: "Claude: " + ((j.error && j.error.message) || r.status)}, 502); }
+    await annEdit(env, id, a => a.ask ? {...a, ask: {...a.ask, url: /^https:\/\/claude\.ai\//.test(j.claude_code_session_url) ? j.claude_code_session_url : ""}} : null);
+  }
+  await log("announce", id, what); return out({ok: true});
 }
 
 /* ---------- /levels?world=windia&name=…: every level of a character with the date it got it, from ClassicRank (Premium Partner key) ----------
@@ -667,6 +737,7 @@ async function ensure(env){
     env.DB.prepare("DELETE FROM crpace WHERE m < ?").bind(Math.floor(Date.now() / 60e3) - 60),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS hub86 (k TEXT PRIMARY KEY, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS announcements (id TEXT PRIMARY KEY, data TEXT, t INTEGER, made INTEGER)"),
     env.DB.prepare("DELETE FROM offswitches WHERE k LIKE 'border-%' AND t < 1798071760000"),   // turned off before 24 Dec 2026 00:22:40 UTC: the ten old drawings, replaced since (Niels wants the new ones on)
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
@@ -848,6 +919,9 @@ async function admin(req, url, env, me, out){
     const [flagged, scans] = await Promise.all([get("reports/flagged.txt"), get("reports/scans.txt")]);
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, flagged, scans});
   }
+  if (p === "announcements" && req.method === "GET"){
+    const list = (await db.prepare("SELECT id, data FROM announcements ORDER BY made DESC").all()).results.map(r => { const d = JSON.parse(r.data); if (d.ask) delete d.ask.key; return {id: r.id, ...d}; });
+    return out({ok: true, list, owner: isOwner(env, me.id), claude: !!(env.CLAUDE_ANNOUNCE_TOKEN && ANN_ROUTINE)}); }
   if (p === "action" && req.method === "POST"){
     let b; try { b = await req.json(); } catch (e) { return out({ok: false, error: "bad json"}, 400); }
     const a = String(b.action || ""), id = String(b.id || "");
@@ -884,6 +958,7 @@ async function admin(req, url, env, me, out){
         ...(s.fault ? [] : [db.prepare("INSERT OR IGNORE INTO charlevels (world, name, level, t) SELECT world, name, level, ?2 FROM chars WHERE name = ?1 AND t >= ?2 - 600000").bind(name, row.t)])]); }
       await log(a, row.char, V ? `Lv ${s.lv}, ${s.job}` : "correction taken back"); return out({ok: true});
     }
+    if (a === "announce") return await announce(b, env, me, out, log);
     if (a === "borderoff"){   // take a border off the site for everyone, or put it back: kept with the switches, so /online tells the page
       if (!/^[a-z]{2,20}$/.test(b.border) || typeof b.on !== "boolean") return out({ok: false, error: "no such border"}, 400);
       const k = "border-" + b.border; await (b.on ? db.prepare("DELETE FROM offswitches WHERE k = ?").bind(k) : db.prepare("INSERT OR IGNORE INTO offswitches (k, t) VALUES (?, ?)").bind(k, now)).run();
