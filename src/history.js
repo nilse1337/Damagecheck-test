@@ -160,12 +160,14 @@ function renderHistory(){
       <button type="button" class="hdel" data-histslotdel="${esc(n)}" title="Delete this character and all its saves" aria-label="Delete this character and all its saves">✕</button>
       <div class="hcfoot"><span>${cnt} save${cnt === 1 ? '' : 's'}</span>${isCur ? '<span class="hin">● Selected</span>' : `<button type="button" class="btn husebtn" data-histuse="${l.id}" title="Use ${esc(l.name || 'this character')} on every page">⇄ Switch</button>`}</div></div>`; }).join("")}</div>`;
   const favOf = s => !!(S.histFav && S.histFav[s.id]);
-  const list = (flat ? all : all.filter(s => skey(s) === S.histChar)).slice().sort((a, b) => favOf(b) - favOf(a));   // ★ favourites on top
+  const list = (flat ? all : all.filter(s => skey(s) === S.histChar));   // always newest first (Niels), a favourite ★ keeps its place in time
   const prevOf = s => list.slice(list.indexOf(s) + 1).find(x => skey(x) === skey(s));
-  const fmtD = t => new Date(t).toLocaleString("en-GB", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"});
+  const fmtT = t => new Date(t).toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit"});
+  const dayOf = t => { const d = new Date(t), y = new Date(); y.setDate(y.getDate() - 1); const w = d.toDateString() === new Date().toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString("en-GB", {weekday:"long"});
+    return `<b>${w}</b> ${d.toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"})}`; };
   const loadedSn = HIST.snaps.find(x => x.id === S.curSnap);
   const dlt = d => d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${fmt(d)}</small>` : '';
-  const rows = list.map(s => {
+  const rows = list.map((s, i) => {
     const prev = prevOf(s), ref = loadedSn && loadedSn.id !== s.id ? loadedSn : null, open = S.histOpen === s.id, now = s.id === S.curSnap;
     const dOf = k => ref && ref.st[k] != null ? s.st[k] - ref.st[k] : 0, lvD = ref ? s.lv - ref.lv : 0;
     const main = histMain(s), row = ([k, l]) => s.st[k] == null ? '' : `<div class="${k === main ? 'main' : ''}"><dt>${l}</dt><dd>${dlt(dOf(k))}${s.st[k]}${/^crit/.test(k) ? '%' : ''}</dd></div>`;
@@ -173,10 +175,11 @@ function renderHistory(){
       + [HST.slice(0, 4), HST.slice(4)].map(g => `<dl>${g.map(row).join("")}</dl>`).join("");
     const changed = prev ? Object.keys(s.gear || {}).filter(k => !prev.gear[k] || prev.gear[k].name !== s.gear[k].name || JSON.stringify(prev.gear[k].st) !== JSON.stringify(s.gear[k].st)) : [];
     const bChg = s.build && prev && prev.build && buildName(prev.build) !== buildName(s.build);
-    return `<div class="cb-grp hsv ${open ? 'open' : ''} ${now ? 'now' : ''}">
+    const day = dayOf(s.t);
+    return `${i && dayOf(list[i - 1].t) === day ? '' : `<h4 class="hday">${day}</h4>`}<div class="cb-grp hsv ${open ? 'open' : ''} ${now ? 'now' : ''}">
       <div class="gh" data-histopen="${s.id}">
-        <button type="button" class="hfav ${favOf(s) ? 'on' : ''}" data-histfav="${s.id}" aria-pressed="${favOf(s)}" title="${favOf(s) ? 'Remove from favourites' : 'Favourite: keep it at the top'}">★</button>
-        <div class="hsh">${flat ? `<b>${esc(s.name || "Unnamed")}</b>` : ''}<b>Lv ${s.lv}${lvD ? `<i class="${lvD > 0 ? 'up' : 'down'}">${lvD > 0 ? '+' : ''}${lvD}</i>` : ''}</b><span>${jobN(s)}${s.fame != null ? ` · Fame ${s.fame}` : ''}</span>${s.build ? `<span class="hbuild ${bChg ? 'chg' : ''}" title="${bChg ? esc(`Build changed: ${buildName(prev.build)} → ${buildName(s.build)}`) : 'Build'}">${esc(buildName(s.build))}${bChg ? ' <i>changed</i>' : ''}</span>` : ''}<span class="hdate">${fmtD(s.t)}${s.why ? ' · ' + esc(s.why) : ''}</span></div>
+        <button type="button" class="hfav ${favOf(s) ? 'on' : ''}" data-histfav="${s.id}" aria-pressed="${favOf(s)}" title="${favOf(s) ? 'Remove from favourites' : 'Mark as favourite'}">★</button>
+        <div class="hsh">${flat ? `<b>${esc(s.name || "Unnamed")}</b>` : ''}<b>Lv ${s.lv}${lvD ? `<i class="${lvD > 0 ? 'up' : 'down'}">${lvD > 0 ? '+' : ''}${lvD}</i>` : ''}</b>${i ? '' : '<em class="hnewest">Newest</em>'}<span>${jobN(s)}${s.fame != null ? ` · Fame ${s.fame}` : ''}</span>${s.build ? `<span class="hbuild ${bChg ? 'chg' : ''}" title="${bChg ? esc(`Build changed: ${buildName(prev.build)} → ${buildName(s.build)}`) : 'Build'}">${esc(buildName(s.build))}${bChg ? ' <i>changed</i>' : ''}</span>` : ''}<span class="hdate">${fmtT(s.t)}${s.why ? ' · ' + esc(s.why) : ''}</span></div>
         ${now ? '<span class="hin">● Selected</span>' : `<button type="button" class="btn husebtn" data-histuse="${s.id}" title="Use this character on every page">⇄ Use<span class="hth"> this</span></button>`}
         <button type="button" class="hdel" data-histdel2="${s.id}" title="Delete this snapshot" aria-label="Delete this snapshot">✕</button>
         <svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg>
@@ -184,8 +187,8 @@ function renderHistory(){
       ${adv || open ? histPanels(s, ref, prev) : `<div class="hsb" data-histopen="${s.id}">${picOf(s)}<div class="hst">${stats}</div>${histIcons(s, changed)}</div>`}
     </div>`; }).join("");
   const shown = latestOf(S.histChar), saves = `<section class="panel hsaves">${rows}</section>`;
-  box.innerHTML = flat ? head("Character history", "every save of all your characters, click one for its details", viewSw) + saves
-    : head("Your characters", "pick one to see its saves, switch to use it on every page") + chars + head(`Saves of ${esc(shown.name || "Unnamed")}`, "click one for its details", viewSw) + saves;
+  box.innerHTML = flat ? head("Character history", "every save of all your characters, newest first, click one for its details", viewSw) + saves
+    : head("Your characters", "pick one to see its saves, switch to use it on every page") + chars + head(`Saves of ${esc(shown.name || "Unnamed")}`, "newest first, click one for its details", viewSw) + saves;
 }
 document.addEventListener("click", ev => {
   const hu0 = ev.target.closest("[data-histuse]"); if (hu0){ histUse(hu0.dataset.histuse); return; }
