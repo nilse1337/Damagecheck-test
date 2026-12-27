@@ -7,7 +7,7 @@
   const on = /^(www\.)?damagecheck\.it$/i.test(location.hostname) || /github\.io$/i.test(location.hostname) && /damagecheck-test/i.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   if (!on) return;
   const TOK_KEY = "dc_auth_v1", META_KEY = "dc_sync_v1";
-  const UI_ONLY = ["tab", "search", "moreOpen", "potW", "edW", "cbFold", "histShut", "topCollapsed", "topList", "sort", "region", "status", "elFilter", "selectedId", "tileAt", "rnd"];   // per device, not synced
+  const UI_ONLY = ["tab", "search", "moreOpen", "potW", "edW", "cbFold", "topCollapsed", "topList", "sort", "region", "status", "elFilter", "selectedId", "tileAt", "rnd"];   // per device, not synced
   const MAX_SEND = 1.4e6, PUSH_WAIT = 30e3;
   const rd = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch(e){ return d; } };
   let auth = rd(TOK_KEY, null);          // {token, user:{id,name,avatar}}
@@ -62,6 +62,7 @@
     const st = Object.assign({}, nw.S);
     if (old.S && old.S.histFav && typeof old.S.histFav === "object" && !Array.isArray(old.S.histFav)) st.histFav = Object.assign({}, old.S.histFav, st.histFav || {});
     if (st.histFav && !Array.isArray(st.histFav)) gone.forEach(id => delete st.histFav[id]);
+    if (st.histShut) gone.forEach(id => delete st.histShut[id]);
     return {v: 1, S: st, H: {snaps, pics}, gone: [...gone].slice(-500), t: Math.max(a.t || 0, b.t || 0)};
   }
   // put data on this device and start again with it
