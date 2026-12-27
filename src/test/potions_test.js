@@ -14,7 +14,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  // physical: attack, accuracy, crit, speed, evasion, defense; not magic
  let p=await open({viewport:{width:1500,height:1000}},{extraAcc:7,skill:'power-strike',char:{cls:'warrior',job:'fighter'}});
  const acc=await p.inputValue('#inAcc');assert((await num(p)).endsWith(acc),'the old extra accuracy no longer counts');
- assert.equal(await p.locator('#moreBuild,#inExtra').count(),0);assert.equal(await p.locator('.mpots .itic i,.mbuffs .itic i').count(),0,'every tile has its own picture');assert.match(await p.textContent('#btnMore'),/Potions & Buffs/);
+ assert.equal(await p.locator('#moreBuild,#inExtra').count(),0);assert.equal(await p.locator('.mpots .itic i,.mbuffs .itic i').count(),0,'every tile has its own picture');assert.match(await p.textContent('#btnMore'),/Close editor/);
  let g=(await names(p,'#potChips .itgh')).join();assert.equal(g,'Weapon attack,Accuracy,Critical rate,Critical damage,Speed,Evasion,Defense');
  if(OUT)await p.locator('#charbar').screenshot({path:OUT+'/pc-dicht.png'});
  assert.equal((await names(p,'#moreBuffs .ittile')).length,0);await p.click('[data-buffall]');
@@ -31,7 +31,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  for(let i=0;i<swords.length;i+=5)await Promise.all(swords.slice(i,i+5).map(one));
  // magician: magic, no weapon attack; Meditation from the party counts for a cleric
  p=await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true},{skill:'holy-arrow',char:{cls:'magician',job:'cleric'}});
- await p.click('.cbedit');for(const s of ['.mpots','.mbuffs'])await p.click(s+' > h4');
+ await p.click('#btnMore');for(const s of ['.mpots','.mbuffs'])await p.click(s+' > h4');
  g=(await names(p,'#potChips .itgh')).join();assert.equal(g,'Magic attack,Accuracy,Speed,Evasion,Defense');
  await p.click('[data-buffall]');const m0=await num(p);await p.click('[data-dbuff=meditation]');assert.notEqual(await num(p),m0);assert((await names(p,'#moreBuffs .ittile')).join().includes('Invincible'));
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'fits the phone');
