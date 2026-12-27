@@ -29,5 +29,9 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f, "worker.js"), "ut
   assert.match((await sw("scans", false, tok("b"))).error, /owner/);  // an admin can look, not switch
   assert.equal((await call("/admin/switches", tok("b"))).owner, false);
   assert.equal((await call("/admin/switches", tok("c"))).error, "not allowed");
+  // the counts are kept for 5 minutes, the switches never
+  const scans = async () => (await call("/online", tok("a"))).scans; assert.equal(await scans(), 0);
+  await db.prepare("INSERT INTO reports (id, kind) VALUES ('r1', 'stats')").run(); assert.equal(await scans(), 0);
+  await db.prepare("UPDATE hub86 SET t = t - 300001 WHERE k = 'online'").run(); assert.equal(await scans(), 1);
   console.log("switches ok"); await mf.dispose();
 })().catch(e => { console.error(e); process.exit(1); });
