@@ -85,7 +85,11 @@ html.boot1 body::after{content:"";position:fixed;left:50%;top:50%;width:38px;hei
 @font-face{font-family:Nunito;font-weight:800;font-display:swap;src:url(fonts/nunito.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-weight:600;font-display:swap;src:url(fonts/fredoka.woff2) format("woff2")}
 @font-face{font-family:Fredoka;font-weight:700;font-display:swap;src:url(fonts/fredoka.woff2) format("woff2")}
-@font-face{font-family:"Press Start 2P";font-display:swap;src:url(fonts/press-start-2p.woff2) format("woff2")}</style>
+@font-face{font-family:"Press Start 2P";font-display:swap;src:url(fonts/press-start-2p.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-weight:500;font-display:swap;src:url(fonts/chakra-petch-500.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-weight:600;font-display:swap;src:url(fonts/chakra-petch-600.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-weight:700;font-display:swap;src:url(fonts/chakra-petch-700.woff2) format("woff2")}
+@font-face{font-family:"Russo One";font-display:swap;src:url(fonts/russo-one.woff2) format("woff2")}</style>
 <style>
 :root{
   --bg:#0c0f15;--panel:#131824;--panel2:#1a2030;--line:#252d3e;--line2:#323c52;
@@ -1764,7 +1768,7 @@ body.nodata #btnNewScan::after{content:"";box-shadow:0 0 22px rgba(255,200,60,.7
 /* style 9 (button 7): Happyville at Christmas — night sky, falling snow, snowy islands, the town at the bottom (maplestory.io) */
 body.st9{--bg:#0b1428;--panel:rgba(14,24,46,.9);--panel2:rgba(22,36,66,.92);--line:#23385f;--line2:#2f4a7a;--text:#f2f6ff;--muted:#b9c8e6;--dim:#7e90b4;
   --accent:#e8434a;--accent2:#f5c542;--good:#4cc77a;--warn:#f5c542;--bad:#ff5d5d;--c-char:#f5c542;--c-glance:#e8434a;--c-mobs:#4cc77a;
-  font-family:Nunito,system-ui,sans-serif;background:#0b1428}
+  --mono:"Chakra Petch",ui-monospace,monospace;font-family:"Chakra Petch",system-ui,sans-serif;font-weight:500;font-variant-numeric:tabular-nums;background:#0b1428}
 body.st9{background:linear-gradient(180deg,#03060e 0%,#0a1530 26%,#18305c 55%,#2d5189 80%,#4a77b2 100%) fixed!important}
 body.st9 #st9bg{position:absolute;top:0;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,transparent 0,transparent calc(100% - 900px),rgba(42,70,119,.55) calc(100% - 300px),rgba(74,111,165,.7))}
 body.st9 #st9bg .stars{position:absolute;inset:0 0 40% 0;opacity:.8;background:
@@ -1794,7 +1798,7 @@ body.st9 #st9bg .town2{--w:1804px;bottom:166px;transform:scaleX(-1);filter:brigh
 @media (prefers-reduced-motion:reduce){#st9snow i{animation:none}}
 body.st9 main,body.st9 header,body.st9 footer{position:relative;z-index:1}
 body.st9 main{background:none}
-body.st9 h1,body.st9 h2,body.st9 h3,body.st9 .sechead b,body.st9 .title b,body.st9 .tile .v,body.st9 .dval{font-family:Fredoka,Nunito,sans-serif!important;font-weight:700;letter-spacing:.01em}
+body.st9 h1,body.st9 h2,body.st9 .sechead b,body.st9 .cb-name{font-family:"Russo One","Chakra Petch",sans-serif!important;font-weight:400;letter-spacing:.01em}
 body.st9 header{background:linear-gradient(180deg,rgba(10,18,38,.97),rgba(14,24,48,.95));border-bottom:3px solid transparent;border-image:repeating-linear-gradient(135deg,#e8434a 0 12px,#fff 12px 24px) 3}
 body.st9 .sechead{background:none!important}
 body.st9 .sechead b{color:#fff;text-shadow:0 2px 0 #0a1226,0 0 14px rgba(245,197,66,.45)}
@@ -3175,6 +3179,18 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
 .shok{padding:5px 14px;border-radius:99px;background:#15803d;color:#fff;font:800 14px/1.4 system-ui}
 @media (prefers-reduced-motion:reduce){.shsel{animation:none}}html.lite .shsel{animation:none}
 @media (max-width:700px){.shsteps{grid-template-columns:1fr}}
+/* style 9, picked by Niels from the UI/UX Pro Max trial (27 Dec): the font, the thin tile borders in the tile's own colour, and the calm monster window. Colours and backgrounds stay those of style 9 */
+html body.st9 :is(header :is(.nav a,.btn,.worldsel button,.seg button,.lbl),#summary *,#topTrain *,.tundo,.blreset,.gnav,.prt,.nearpic b,#charbar .gscore *,#summary .tile.tile .th .lbl){font-family:"Chakra Petch",system-ui,sans-serif!important}
+html body.st9 #summary .tile.tile.tile .tvname{font-family:"Russo One","Chakra Petch",sans-serif!important;font-weight:400!important}
+html body.st9 #summary .tile.tile.tile.tile:not(.tadd){border:1px solid color-mix(in srgb,var(--tc) 60%,var(--line))!important;box-shadow:none!important}
+body.st9 #mobDrawer .panel{border:1px solid var(--line2)!important;box-shadow:0 8px 22px rgba(0,0,20,.5)!important;background:var(--mwin,rgba(13,23,45,.9))}
+body.st9:not(.light) #mobDrawer{--good:#4ade80}
+body.st9.light #mobDrawer{--mwin:rgba(46,78,130,.93)}
+body.st9 #mobDrawer .imap:hover{border-color:var(--accent2)}
+.ei{font-style:normal}
+body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow:hidden;text-indent:-99em;background:currentColor;vertical-align:-.25em;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}   /* line icons: Phosphor (MIT, github.com/phosphor-icons/core) */
+.ei.sword{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216%2C28H152a12%2C12%2C0%2C0%2C0-9.33%2C4.45L79.5%2C110.51l-4.66-4.65a20%2C20%2C0%2C0%2C0-28.29%2C0L29.86%2C122.55a20%2C20%2C0%2C0%2C0%2C0%2C28.29h0L45%2C166%2C23.86%2C187.17a20%2C20%2C0%2C0%2C0%2C0%2C28.28l16.69%2C16.69a20%2C20%2C0%2C0%2C0%2C28.28%2C0L90%2C211l15.17%2C15.16a20%2C20%2C0%2C0%2C0%2C28.29%2C0l16.69-16.69a20%2C20%2C0%2C0%2C0%2C0-28.3l-4.65-4.65%2C78.06-63.17A12%2C12%2C0%2C0%2C0%2C228%2C104V40A12%2C12%2C0%2C0%2C0%2C216%2C28ZM54.69%2C212.34l-11-11L62%2C183l11%2C11Zm64.61-6L49.65%2C136.7l11.05-11%2C69.65%2C69.65ZM204%2C98.27l-75.58%2C61.17L121%2C152l47.51-47.5a12%2C12%2C0%2C0%2C0-17-17L104%2C135l-7.45-7.44L157.73%2C52H204Z'/%3E%3C/svg%3E")}
+.ei.crosshair{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M232%2C116h-4.72A100.21%2C100.21%2C0%2C0%2C0%2C140%2C28.72V24a12%2C12%2C0%2C0%2C0-24%2C0v4.72A100.21%2C100.21%2C0%2C0%2C0%2C28.72%2C116H24a12%2C12%2C0%2C0%2C0%2C0%2C24h4.72A100.21%2C100.21%2C0%2C0%2C0%2C116%2C227.28V232a12%2C12%2C0%2C0%2C0%2C24%2C0v-4.72A100.21%2C100.21%2C0%2C0%2C0%2C227.28%2C140H232a12%2C12%2C0%2C0%2C0%2C0-24Zm-92%2C87v-3a12%2C12%2C0%2C0%2C0-24%2C0v3a76.15%2C76.15%2C0%2C0%2C1-63-63h3a12%2C12%2C0%2C0%2C0%2C0-24H53a76.15%2C76.15%2C0%2C0%2C1%2C63-63v3a12%2C12%2C0%2C0%2C0%2C24%2C0V53a76.15%2C76.15%2C0%2C0%2C1%2C63%2C63h-3a12%2C12%2C0%2C0%2C0%2C0%2C24h3A76.15%2C76.15%2C0%2C0%2C1%2C140%2C203ZM128%2C84a44%2C44%2C0%2C1%2C0%2C44%2C44A44.05%2C44.05%2C0%2C0%2C0%2C128%2C84Zm0%2C64a20%2C20%2C0%2C1%2C1%2C20-20A20%2C20%2C0%2C0%2C1%2C128%2C148Z'/%3E%3C/svg%3E")}
 </style>
 <button type="button" class="skiplink" id="skipLink">Skip to content</button>
 <header>
@@ -5046,11 +5062,11 @@ function renderInspector(){
         return `<a class="imap${best ? " imbest" : ""}${i > 2 ? " imx" : ""}" href="${mapHref(id)}" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.` : ""}${x ? `<br><br>${expRateTip(q.m, x)}` : ""}<br>Click to see the whole map.`)}"><span class="imnm"><i class="impin">${mapMark(id)}</i>${esc(nm[0])}</span><span class="imapn">👾 <b>${n}</b></span>${bmId ? `<span class="imxr">${x ? `<b>${fmt(q.avg)}</b>${best ? `/hr <em>AVG EXP</em>` : " EXP/hr"}${lv}` : "—"}</span>` : ""}</a>`; };
       const more = maps.length - 3, cut = maps.findIndex(q => q.g === 2);
       return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((q, i) => (i === cut ? `<div class="imsep${i > 2 ? " imx" : ""}">Few spawns, mostly other monsters, or EXP tracked at another level</div>` : "") + chip(q, i)).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}</div>`; })() : ''}
-    ${WIDE.matches ? "" : `<div class="tabs sw ${S.tab==='dmg'?'dmg':''}" title="Switch between accuracy and damage"><button data-tab="acc" class="${S.tab==='acc'?'on':''}">🎯 Accuracy</button><span class="swhint">⇄</span><button data-tab="dmg" class="${S.tab==='dmg'?'on':''}">⚔ Damage</button></div>
+    ${WIDE.matches ? "" : `<div class="tabs sw ${S.tab==='dmg'?'dmg':''}" title="Switch between accuracy and damage"><button data-tab="acc" class="${S.tab==='acc'?'on':''}"><i class="ei crosshair">🎯</i> Accuracy</button><span class="swhint">⇄</span><button data-tab="dmg" class="${S.tab==='dmg'?'on':''}"><i class="ei sword">⚔</i> Damage</button></div>
     ${S.tab === "dmg" ? dmgTab(e) : accTab(e)}`}
     ${editBox(e)}`;
-  { const dp = $("dmgPanel"); if (dp){ if (WIDE.matches){ dp.hidden = false; dp.innerHTML = `<h3 class="ptitle">🎯 Accuracy <small>${esc(e.name)}</small></h3>${accTab(e)}`; } else { dp.hidden = true; dp.innerHTML = ""; } } }
-  $("dmgBox").hidden = !WIDE.matches; $("dmgBox").innerHTML = WIDE.matches ? `<h3 class="ptitle">⚔ Damage <small>${esc(e.name)}</small></h3><div id="dmgSlot" class="dslot"></div>` : "";
+  { const dp = $("dmgPanel"); if (dp){ if (WIDE.matches){ dp.hidden = false; dp.innerHTML = `<h3 class="ptitle"><i class="ei crosshair">🎯</i> Accuracy <small>${esc(e.name)}</small></h3>${accTab(e)}`; } else { dp.hidden = true; dp.innerHTML = ""; } } }
+  $("dmgBox").hidden = !WIDE.matches; $("dmgBox").innerHTML = WIDE.matches ? `<h3 class="ptitle"><i class="ei sword">⚔</i> Damage <small>${esc(e.name)}</small></h3><div id="dmgSlot" class="dslot"></div>` : "";
   { const dr = $("dropPanel"); if (dr){ const h = dropsHtml(e); dr.hidden = !h; dr.innerHTML = h; } }
   bindInspector(e);
   // the damage block (kill odds, chart) is the heavy part: draw it right after the drawer is on screen
