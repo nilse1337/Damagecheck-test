@@ -1,0 +1,3 @@
+Source: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill, folder `.claude/skills/ui-ux-pro-max`, commit 6ee57c6a2942d0ab868b022229f5a20c306e9f9a (26 Dec 2026, version 2.15.0). MIT, see LICENSE.
+
+The files here are unchanged. Left out, because searching does not need them: `scripts/tests/`, `scripts/validate_data.py`, and `data/google-font-licenses.json`, `data/phosphor-icons-upstream.json`, `data/data-provenance.json` and `data/catalog-summary.json`. The plugin, its installer (`cli/`) and its six other skills (banner-design, brand, design, design-system, slides, ui-styling) were left out too. Nothing runs automatically.
