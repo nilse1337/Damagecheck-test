@@ -346,6 +346,7 @@ const StatOCR = (function(){
     const first = k => nums(t(k))[0];
     const cut = (k, re) => { const m = t(k).replace(/\s+/g,"").match(re); return m ? m[0] : t(k); };
     ["level","fame","wdef","magic","mdef","accuracy","evasion","critRate","critDamage","speed","jump"].forEach(k => { const n = first(k); if (n !== undefined) v[k] = n; });
+    if (v.fame !== undefined && /^\s*-\s*\d/.test(t("fame"))) v.fame = -v.fame;   // fame can be below zero ("-12")
     ["str","dex","int","luk"].forEach(k => { const n = nums(cut(k, /^\d+(\(\d+[+%]\d+\))?/)); if (n.length){ v[k] = n[0]; if (n.length >= 3){ v[k+"Base"] = n[1]; v[k+"Bonus"] = n[2]; } } });
     const hp = nums(cut("hp", /^\d+\/\d+/)); if (hp.length >= 2){ v.hp = hp[0]; v.maxHp = hp[1]; }
     const mp = nums(cut("mp", /^\d+\/\d+/)); if (mp.length >= 2){ v.mp = mp[0]; v.maxMp = mp[1]; }
