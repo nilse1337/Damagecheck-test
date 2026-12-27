@@ -749,7 +749,7 @@ html.lite .cbsea *{animation-play-state:paused!important}@media (prefers-reduced
 .minv input{width:270px}.minv input{min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:9px;padding:7px 10px;font:inherit;font-size:13px}@media (max-width:700px){#medalModal .mhead{flex-wrap:wrap}#medalModal .mhead [data-close]{margin-left:auto}.minv{order:3;width:100%;margin:10px 0 0}.minv b{display:none}.minv input{flex:1}}.mlog{margin:0 0 18px;text-align:center}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:18px 22px;margin-bottom:14px}.mcard{display:flex;gap:12px;align-items:flex-start}.mcard>div{flex:1;min-width:0}.mcard.no b{color:var(--muted)}
 /* the button in the top right corner of its card, all equally wide; text and bar go on under it, so all bars are equally long */
-.mcard .btn.small{float:right;width:74px;margin:-3px 0 2px 10px;padding-left:0;padding-right:0;text-align:center}@media (min-width:701px){.minv{align-items:stretch}.minv b{align-self:center}#medalModal .mhead [data-close]{align-self:stretch}}
+.mcard .btn.small{float:right;width:74px;margin:-3px 0 2px 10px;padding-left:0;padding-right:0;text-align:center}@media (min-width:701px){.minv{align-items:stretch}.minv b{align-self:center;white-space:nowrap}.minv>:not(b),#medalModal .mhead [data-close]{box-sizing:border-box;min-height:37px}#medalModal .mhead{margin-bottom:16px}}
 .mrk{font-size:12px;font-weight:700;margin-left:8px;padding:1px 8px;border-radius:99px;color:var(--mdin);background:var(--md1)}.mrk.r2{background:var(--md2)}.mrk.r3{background:var(--md3)}.mrk.r4{background:var(--md4)}
 .mbar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 14%,transparent);overflow:hidden;margin:6px 0 2px}.mbar i{display:block;height:100%;background:var(--good);transform-origin:0 50%}.btn.mput.on{color:var(--good);border-color:var(--good)}
 .medpop{position:fixed;left:14px;z-index:49;display:flex;align-items:center;gap:14px;max-width:min(360px,calc(100vw - 28px));padding:12px 20px 12px 14px;border:2px solid var(--md3);border-radius:16px;background:linear-gradient(120deg,#17305c,#0f5a63);color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.45);opacity:0;transform:translateX(-40px) scale(.92);transition:opacity .25s,transform .35s cubic-bezier(.2,1.500,.4,1)}
@@ -1353,14 +1353,16 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 #pageHist .btn.husebtn{min-height:30px;padding:0 12px;font-size:12.5px;white-space:nowrap}
 .hdel{min-width:30px;height:30px;padding:0 8px;border:0;border-radius:var(--rc);background:none;color:var(--muted);font:700 13px/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer}.hdel:hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}.hdel.sure{color:#fff;background:#b4232c}
 .hchr>.hdel{position:absolute;top:10px;right:10px}
-.hopts{display:flex;gap:8px;margin-left:auto}.sechead .hopts{align-self:center}.hopts .seg button{padding:5px 12px;font-size:12.5px}
+.hopts{display:flex;gap:8px;justify-content:center}.hopts .seg button{padding:5px 12px;font-size:12.5px}
 .hsaves{display:grid;gap:10px;padding:12px;margin-top:10px}
 .hdayg{display:grid;gap:10px}.hdayg.shut>:not(h4){display:none}.hdayg h4{margin:0}.hdayg>.ttclosew{padding:0}
 .hday{all:unset;box-sizing:border-box;width:100%;min-height:40px;padding:0 10px;border-radius:var(--rb);display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}.hday b{font-size:16px;color:var(--text)}.hday i{flex:1;height:1px;background:var(--line2,var(--line))}
 .hday:hover{background:color-mix(in srgb,var(--text) 8%,transparent)}.hday:focus-visible{outline:2px solid var(--accent)}.hday svg{width:20px;height:20px;fill:currentColor;transform:rotate(180deg);transition:transform .15s}.shut>h4 .hday svg{transform:none}
 .hnewest{align-self:center;padding:2px 8px;border-radius:999px;background:var(--text);color:var(--bg);font:800 11.5px/1.4 inherit;font-family:inherit;font-style:normal}
 /* this page is centred (Niels): titles, the row of characters, and the saves as wide as a save needs */
-#pageHist .hsaves{box-sizing:border-box;max-width:880px;margin-inline:auto}#pageHist .sechead{justify-content:center;background:none}#pageHist .sechead .hopts{flex:1 0 100%;justify-content:center;margin:6px 0 0}
+#pageHist .hsaves{box-sizing:border-box;max-width:880px;margin-inline:auto}
+/* both titles start on one vertical line (Niels): the widest one stands in the middle, the other lines up with it */
+#histBody{display:grid;grid-template-columns:minmax(0,1fr) fit-content(100%) minmax(0,1fr)}#histBody>*{grid-column:1/-1;min-width:0}#histBody>.sechead{grid-column:2;justify-content:flex-start;background:none}#pageHist .hsaves{width:100%}#histBody>.hopts{margin:8px 0 10px}body.st5 #histBody>.sechead{grid-column:1/-1;justify-content:center}
 /* the characters: a carousel as wide as the top bar, --n cards fit, the picked one in the middle, the rest falls away at the sides */
 @property --hf{syntax:"<number>";inherits:true;initial-value:1}
 .hcar{--n:1.15;--pk:0px;--cw:calc((100cqw - 2*var(--pk) - (var(--n) - 1)*12px)/var(--n));container-type:inline-size;position:relative;margin-top:4px}
@@ -1396,7 +1398,7 @@ body.st10 .hsv>.gh :is(.hdate,.hbuild,.hdel,.hin){color:#fff}body.st10 .hsv>.gh 
 @media (min-width:901px){.hsb .hpict{grid-row:1/3}.hsv .hsh .hdate{margin-left:auto}}
 @media (hover:hover){.hsv:not(:hover,:focus-within) .husebtn{opacity:0}.hsv .husebtn{transition:opacity .15s}}   /* "Use this" only while pointing at a save; touch screens always show it */
 @media (max-width:900px){.panel.hchr{grid-template-columns:56px minmax(0,1fr);gap:0 12px;padding:10px 12px}.hchr .hpict{width:56px;height:68px;grid-row:1/3}.hcfoot{grid-column:2;margin:0;padding:0;border:0}
-  .sechead .hopts{flex:1 0 100%;margin:4px 0 0}.hopts .seg{flex:1;flex-wrap:nowrap}.hsaves{padding:8px}
+  .hopts .seg{flex:1;flex-wrap:nowrap}.hsaves{padding:8px}
   .husebtn .hth{display:none}.hsv>.gh{gap:4px;padding:6px}.hsv .hsh .hdate,.hsv .hsh .hbuild{flex:1 0 100%;font-size:12px}.hdel{height:40px}#pageHist .btn.husebtn{min-height:40px}
   .hsb{grid-template-columns:56px minmax(0,1fr);align-items:start;gap:10px;padding:10px}.hsb .hpict{width:56px;height:68px}.hsb .hicons{grid-column:1/-1}
   .hsv.shut .hsh{flex-wrap:nowrap;white-space:nowrap}.hsv.shut .hsh>span:not(.hdate){display:none}.hsv.shut .hsh .hdate{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* folded = one line, also on phones */
@@ -3024,7 +3026,7 @@ body.lt #summary .hring b{color:var(--tgreen);text-shadow:none}
 .lvc{margin-top:10px;padding:4px 4px 2px;border-radius:9px;background:rgba(0,0,0,.24)}.lvc svg{display:block;width:100%;height:auto;overflow:visible}.lvc text{font:700 11px Nunito,system-ui,sans-serif;fill:currentColor;opacity:.85}
 .lvc .g{stroke:currentColor;opacity:.16}.lvc .l{fill:none;stroke:#8df0a8;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.lvc .a{fill:#8df0a8;opacity:.16}.lvc .e{fill:#8df0a8}
 
-.lvh rect{fill:transparent}.lvh line{stroke:currentColor;opacity:0}.lvh circle{fill:#fff;opacity:0}.lvh:hover line{opacity:.5}.lvh:hover circle{opacity:1}.lvh text{font-size:13px;opacity:0;pointer-events:none;stroke:var(--popbg,#17120f);stroke-width:4px;stroke-linejoin:round;paint-order:stroke}.lvh:hover text{opacity:1}
+.lvh rect{fill:transparent}.lvh path{stroke:currentColor;opacity:0}.lvh circle{fill:#fff;opacity:0}.lvh:hover path{opacity:.5}.lvh:hover circle{opacity:1}.lvh text{font-size:13px;opacity:0;pointer-events:none}.lvh:hover text{opacity:1}
 .tlback{margin-left:auto}.tlback[hidden]{display:none}.tlback:not([hidden]) + .tlreset{margin-left:8px}@media (max-width:520px){.tlback:not([hidden]) span,.tlback:not([hidden]) + .tlreset span{display:none}}.tlreset{margin-left:auto}.tlreset:disabled{opacity:.45;cursor:default}
 /* the Damage per hit tile: the average hit big in the middle (next to the monster you selected), lowest and highest under it, the switches at the bottom */
 .dmgx{display:flex;flex-direction:column;flex:1 1 auto;gap:6px}
@@ -3478,7 +3480,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
   </form>
 </div></div>
 <div class="modal" id="medalModal" role="dialog" aria-modal="true" aria-labelledby="medalTitle"><div class="panel wide">
-  <div class="mhead"><h3 id="medalTitle">Your medals</h3><div class="minv" id="medalInv"></div><button class="btn small" data-close="medalModal" aria-label="Close">✕</button></div>
+  <div class="mhead"><div><h3 id="medalTitle">Your medals</h3><small class="mpick note">Choose which ones to show on your character page</small></div><div class="minv" id="medalInv"></div><button class="btn small" data-close="medalModal" aria-label="Close">✕</button></div>
   <div id="medalBody"></div>
 </div></div>
 <div class="modal" id="sfAbout"><div class="panel" style="max-width:480px">
