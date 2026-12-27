@@ -63,6 +63,11 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.equal((await call("/suggest", {msg: "short"})).error, "no message");
   for (let i = 0; i < 3; i++) assert((await call("/suggest", {msg: "Another suggestion " + i})).ok);
   assert.equal((await call("/suggest", {msg: "One suggestion too many"})).error, "too many");
+  // feedback from Quester: its own site and topics, no thank-you, an answer goes to the inbox
+  const q1 = (await call("/suggest", {app: "quester", part: "route", msg: "The scanner route is wrong"}, B, "4")).id, q2 = (await call("/suggest", {app: "quester", part: "nope", msg: "Something is not right"}, null, "4")).id;
+  const all = await call("/admin/requests", null, A); R = all.requests; assert.deepEqual([q1, q2].map(i => [by(i).site, by(i).topic, by(i).user]), [["quester", "route", "22222"], ["quester", "other", null]]); assert(all.qtopics.some(t => t.k === "route"));
+  assert.equal(by(l1).site, "live"); assert((await judge(q1, {topic: "supplies"})).ok); assert(!(await judge(q1, {topic: "design"})).ok); assert(!(await judge(l1, {topic: "route"})).ok);
+  assert((await judge(q1, {status: "accepted", reply: "Fixed"})).ok); assert((await judge(q2, {status: "accepted"})).ok); assert(!(await open([q1, q2], B)).some(i => i === q1 || i === q2)); assert((await said()).some(k => k[0] === q1));
   await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {Origin: "https://damagecheck.it", Authorization: "Bearer " + B}});
   R = (await call("/admin/requests", null, A)).requests; assert.equal(by(mine).user, null); assert.equal(by(mine).char, null); assert.deepEqual(by(l1).letters, []);
   console.log("suggestions ok"); await mf.dispose();
