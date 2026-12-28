@@ -410,13 +410,16 @@ const TOPICS = [["scanner", "Scanner & import", /\b(scan\w*|ocr|screenshots?|imp
   ["account", "Account & characters", /\b(accounts?|log ?in|discord|sync\w*|sav(e|ed|ing)|history|characters?|profiles?)\b/gi],
   ["other", "Other", null]];
 const topicList = () => TOPICS.map(([k, name]) => ({k, name}));
+// feedback from Quester (the quest planner, feedback.js there): the same table with site = "quester"; its topic is the part of the site the sender picked. No thank-you on damagecheck.it
+const QUESTER_PARTS = [["quests", "Pick quests"], ["route", "Route"], ["supplies", "Supplies"], ["here", "Where am I?"], ["scan", "Scan game"], ["sync", "Sync quests"], ["account", "Login & My Profile"], ["other", "Something else"]];
+const questerList = () => QUESTER_PARTS.map(([k, name]) => ({k, name}));
 const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
 const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
 // an account is deleted: its medals, invites and claimed characters go, its suggestions stay without a name
 const forget = (env, id) => ["DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?"].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
-  const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(); if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
+  const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(), qu = !!b && b.app === "quester"; if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
   // at most 5 an hour from one address and 200 a day in all; the address is only kept (hashed) for that hour
   const ip = await sha("sugg" + (req.headers.get("CF-Connecting-IP") || "?")), id = rand(16);
   await env.DB.prepare("DELETE FROM suggrate WHERE t < ?").bind(now - 36e5).run();
@@ -424,7 +427,7 @@ async function suggest(req, env, user, origin, out){
   if (c.one >= 5 || c.every >= 200) return out({ok: false, error: "too many"}, 429);
   await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
     env.DB.prepare("INSERT INTO suggestions (id, user, uname, char, sender, msg, topic, site, status, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)").bind(id, user ? user.id : null, user ? user.name : null,
-      plain(b.char, 60) || null, plain(b.from, 80) || null, msg, topicOf(msg), /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
+      plain(b.char, 60) || null, plain(b.from, 80) || null, msg, qu ? (QUESTER_PARTS.some(x => x[0] === b.part) ? b.part : "other") : topicOf(msg), qu ? "quester" : /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
   return out({ok: true, id});
 }
 // {ids: the ids this browser has}: its accepted suggestions, plus those of the logged-in account, not thanked yet. {seen: ids}: the thank-you was shown
@@ -432,7 +435,7 @@ async function thanks(req, env, user, out){
   const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
   const seen = list(b.seen), ids = list(b.ids);
   if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
-  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
   return out({ok: true, thanks: results.map(r => r.id), letter: !!user && results.some(r => r.letter && r.user === user.id)});   // letter: there is an unread personal message with it, in the inbox
 }
 // the inbox: the conversations an admin started about a suggestion, only those of the logged-in account. {seen: id}: read up to this message; {to: suggestion, msg}: write back
@@ -807,7 +810,7 @@ async function admin(req, url, env, me, out){
     const requests = await withLetters(db, "WHERE user = ? ORDER BY t DESC LIMIT 100", id);
     const audit = (await db.prepare("SELECT t, action, detail, (SELECT name FROM users WHERE id = admin) AS by FROM audit WHERE target = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
-    return out({ok: true, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, requests, topics: topicList(), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
+    return out({ok: true, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, requests, topics: topicList(), qtopics: questerList(), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
   }
   if (p === "reports" && req.method === "GET"){
     const {results} = await db.prepare(REP + " ORDER BY t DESC LIMIT 300").all();
@@ -883,7 +886,7 @@ async function admin(req, url, env, me, out){
     const scans = ids.map(id => ({id, changed: changed[id] || null, user: who[id] && who[id].user || null, uname: who[id] && who[id].user ? who[id].name || "" : "", created: who[id] && who[id].t || null}));
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
   }
-  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), requests: await withLetters(db, "ORDER BY t DESC LIMIT 1000")});
+  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), requests: await withLetters(db, "ORDER BY t DESC LIMIT 1000")});
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
   if (p === "statrec" && req.method === "GET"){
@@ -928,8 +931,9 @@ async function admin(req, url, env, me, out){
     if (a === "delreport"){ await db.prepare("DELETE FROM reports WHERE id = ?").bind(String(b.report || "")).run(); await log(a, b.report); return out({ok: true}); }
     if (a === "request"){   // judge a suggestion, move it to another topic, or write to its sender (reply), alone or together; drop: take one of our messages back; read: their answers up to this one were read. Already thanked stays thanked: never twice
       const rid = String(b.request || ""), topic = b.topic !== undefined, status = b.status !== undefined, text = plain(b.reply, 2000), set = [];
-      if (!(topic || status || text || b.drop || b.read) || topic && !TOPICS.some(x => x[0] === b.topic) || status && !["new", "accepted", "declined"].includes(b.status)) return out({ok: false, error: "bad request"}, 400);
-      const r = await db.prepare("SELECT user FROM suggestions WHERE id = ?").bind(rid).first(); if (!r) return out({ok: false, error: "no such suggestion"}, 404);
+      if (!(topic || status || text || b.drop || b.read) || status && !["new", "accepted", "declined"].includes(b.status)) return out({ok: false, error: "bad request"}, 400);
+      const r = await db.prepare("SELECT user, site FROM suggestions WHERE id = ?").bind(rid).first(); if (!r) return out({ok: false, error: "no such suggestion"}, 404);
+      if (topic && !(r.site === "quester" ? QUESTER_PARTS : TOPICS).some(x => x[0] === b.topic)) return out({ok: false, error: "bad request"}, 400);
       if (text && !r.user) return out({ok: false, error: "sent without logging in, so there is no inbox"}, 400);
       if (b.read){ await db.prepare("UPDATE letters SET readt = ? WHERE sugg = ? AND admin = 0 AND readt IS NULL AND id <= ?").bind(now, rid, +b.read || 0).run(); return out({ok: true}); }
       if (topic) set.push(["topic", b.topic]);
