@@ -797,10 +797,12 @@ html.lite .cbsea *{animation-play-state:paused!important}@media (prefers-reduced
 html body.day .cb-grp .gh svg{fill:color-mix(in srgb,var(--gc) 60%,#1a1430)}
 html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,var(--gc) 16%,transparent)!important;color:var(--text)!important}
 @media (max-width:900px){.cb-groups{grid-template-columns:minmax(0,1fr);gap:14px}}
-/* three buttons under the character behind a hatch: shut shows them down to their name, fading into the block, with a double arrow to open it (edLid); the picked one runs over into its window (edShow), like a tile into its list */
-.edbox{position:relative}.edlid{box-sizing:border-box;height:46px;position:relative;pointer-events:none}.edlid button{pointer-events:auto}.edwin:not([data-ed=""])+.edlid{display:none}
-.edbox.shut .edbtns{margin-bottom:-52px;-webkit-mask-image:linear-gradient(#000 calc(100% - 38px),transparent calc(100% - 12px));mask-image:linear-gradient(#000 calc(100% - 38px),transparent calc(100% - 12px))}
-.edbox.shut .edb :is(small,svg){opacity:0}.edbox.shut .edlid{align-items:flex-end;padding:0}.edbox.shut .edlid button{position:relative;padding:0 24px;border:0;background:none}.edbox.shut .edlid button::after{content:"";position:absolute;inset:-4px -20px -14px}.edbox.shut .edlid svg{width:22px;height:22px;transform:rotate(180deg)}.edbox.shut .edlid span{display:none}
+/* three buttons under the character: without a window (.shut, edLid) you see them down to their name, fading into the block, and the one under the mouse rises until its second line shows; the picked one runs over into its window (edShow), like a tile into its list */
+.edbox{position:relative}.edbox.shut .edbtns{margin-bottom:-18px}
+.edbox.shut .edb{position:relative;-webkit-mask:linear-gradient(#000 calc(100% - 32px),transparent calc(100% - 10px)) 0 0/100% 100%;mask:linear-gradient(#000 calc(100% - 32px),transparent calc(100% - 10px)) 0 0/100% 100%;transition:transform .25s,-webkit-mask-size .25s,mask-size .25s,background .2s,border-color .2s}
+.edb :is(small,svg){transition:opacity .25s,transform .3s}.edbox.shut .edb :is(small,svg){opacity:0}
+@media (hover:hover){.edbox.shut .edb:hover{transform:translateY(-16px);-webkit-mask-size:100% calc(100% + 22px);mask-size:100% calc(100% + 22px)}.edbox.shut .edb:hover::after{content:"";position:absolute;inset:0 0 -18px}.edbox.shut .edb:hover :is(small,svg){opacity:1}}
+.edbox.shut .edb:focus-visible{transform:translateY(-16px);-webkit-mask:none;mask:none}.edbox.shut .edb:focus-visible :is(small,svg){opacity:1}
 .edbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .edb{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;align-content:center;gap:0 12px;padding:12px 16px;border:2px solid color-mix(in srgb,var(--tc) 45%,var(--line2));border-radius:14px;background:color-mix(in srgb,var(--tc) 16%,var(--panel2));color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:opacity .3s,background .2s,border-color .2s}
 .edb:hover{border-color:var(--tc);background:color-mix(in srgb,var(--tc) 28%,var(--panel2))}.edb i{grid-row:1/3;font-style:normal;font-size:24px;line-height:1}
@@ -5476,32 +5478,30 @@ for (const [left, right, i, get, set, min, what] of [[".mstats", ".cg-char", 0, 
 /* the three buttons under the character: k = the picked window (char, pots, buffs) or null. The window flows out from under its button, or from one height to the next; one line runs around both (ttDraw) */
 let ED = null;
 const edLine = () => ttDraw($("edWin"), $("edBtns"), $("edBox"), ED ? $("edBtns").querySelector(".open") : null);
-function edSet(k){ ED = k; if (k) edLid(true, true); $("edWin").dataset.ed = k || ""; $("edBtns").querySelectorAll(".edb").forEach(b => { const on = b.dataset.ed === k; b.classList.toggle("open", on); b.setAttribute("aria-expanded", on); }); edLine(); }
-// the hatch over the three buttons; now = without the animation
+function edSet(k){ ED = k; edLid(!!k, true); $("edWin").dataset.ed = k || ""; $("edBtns").querySelectorAll(".edb").forEach(b => { const on = b.dataset.ed === k; b.classList.toggle("open", on); b.setAttribute("aria-expanded", on); }); edLine(); }
+// the three buttons whole (a window is open) or only their tops; now = without the animation
 function edLid(open, now){
-  const box = $("edBox"), g = $("edBtns"), b = box.querySelector(".edlid button"), h = box.offsetHeight, mask = {}; if (open !== box.classList.contains("shut")) return;
-  g.getAnimations().forEach(a => a.cancel()); if (open) mask.maskImage = getComputedStyle(g).maskImage;
-  box.classList.toggle("shut", !open); b.setAttribute("aria-expanded", open); b.setAttribute("aria-label", open ? "Close these buttons" : "Show these buttons");
+  const box = $("edBox"), g = $("edBtns"), B = [...g.children], look = () => B.map(b => { const c = getComputedStyle(b); return {transform:c.transform, maskImage:c.maskImage, maskSize:c.maskSize}; });
+  if (open !== box.classList.contains("shut")) return;
+  const m = getComputedStyle(g).marginBottom, was = look(); box.classList.toggle("shut", !open);
   if (now || document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-  const cs = getComputedStyle(g), m = parseFloat(cs.marginBottom); if (!open) mask.maskImage = cs.maskImage;
-  const seen = "100% calc(100% + 40px)", fade = "100% 100%", root = document.documentElement.style; root.overflowAnchor = "none";   // the page never scrolls here either
-  g.animate([{...mask, maskSize:open ? fade : seen, marginBottom:m + h - box.offsetHeight + "px"}, {...mask, maskSize:open ? seen : fade, marginBottom:m + "px"}], {duration:open ? 420 : 340, easing:open ? "cubic-bezier(.22,1,.36,1)" : "ease-in-out"}).onfinish = () => requestAnimationFrame(() => root.overflowAnchor = "");
+  const T = {duration:open ? 420 : 240, easing:"cubic-bezier(.22,1,.36,1)"}, seen = "100% calc(100% + 40px)", root = document.documentElement.style; root.overflowAnchor = "none";   // the page never scrolls here either
+  B.forEach((b, i) => { const {maskImage} = open ? was[i] : getComputedStyle(b); b.animate(open ? [was[i], {transform:"none", maskImage, maskSize:seen}] : [{maskImage, maskSize:seen}, {maskImage, maskSize:"100% 100%"}], T); });
+  g.animate([{marginBottom:m}, {marginBottom:getComputedStyle(g).marginBottom}], T).onfinish = () => requestAnimationFrame(() => root.overflowAnchor = "");
 }
 function edShow(k){
   if (k) edLid(true);
-  const w = $("edWin"), h0 = w.offsetHeight || 46, end = () => { w.classList.remove("folding"); if (!k) edSet(null); edLine(); };
+  const w = $("edWin"), h0 = w.offsetHeight, end = () => { w.classList.remove("folding"); if (!k){ edLid(false); edSet(null); } edLine(); };
   w.getAnimations().forEach(a => a.cancel()); w.classList.remove("folding"); if (k) edSet(k);
   if (document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return end();
-  const h1 = k ? w.offsetHeight : 46, T = k ? 420 : 340, m = h => h > 46 ? "12px" : "0px";   // 46 = the height of .edlid, which stands here without a window
+  const h1 = k ? w.offsetHeight : 0, T = k ? 420 : 340, m = h => h ? "12px" : "0px";
   // the page itself never scrolls here (Niels), also not by the browser's own correction
   const root = document.documentElement.style; root.overflowAnchor = "none"; w.classList.add("folding");
-  w.animate([{height:h0 + "px", marginTop:m(h0)}, {height:h1 + "px", marginTop:m(h1)}], {duration:T, easing:k ? "cubic-bezier(.22,1,.36,1)" : "ease-in-out"}).onfinish = () => { end(); requestAnimationFrame(() => root.overflowAnchor = ""); };
+  w.animate([{height:h0 + "px", marginTop:m(h0)}, {height:h1 + "px", marginTop:m(h1)}], {duration:T, easing:k ? "cubic-bezier(.22,1,.36,1)" : "ease-in-out"}).onfinish = () => { end(); if (k) requestAnimationFrame(() => root.overflowAnchor = ""); };   // closing: edLid goes on and gives it back
 }
 $("edBtns").onclick = ev => { const b = ev.target.closest(".edb"); if (b) edShow(ED === b.dataset.ed ? null : b.dataset.ed); };
 document.addEventListener("click", ev => { if (ev.target.closest("[data-edclose]")){ $("edBtns").querySelector(".open").focus({preventScroll:true}); edShow(null); } });
 $("edWin").firstElementChild.insertAdjacentHTML("beforeend", foldBtn('data-edclose="1"', "this part"));
-$("edWin").insertAdjacentHTML("afterend", foldBtn('aria-expanded="false" aria-controls="edBtns"', "these buttons").replace("ttclosew", "ttclosew edlid").replace('aria-label="Close', 'aria-label="Show'));
-$("edBox").querySelector(".edlid button").onclick = () => edLid($("edBox").classList.contains("shut"));
 { const ro = new ResizeObserver(edLine); ro.observe($("edWin")); ro.observe($("edBtns")); }
 function addPotion(id){ const p = POTIONS.find(x => x[0] === id); if (!p) return;
   // same group (or a combined attack buff) replaces the old one, like in game
@@ -5648,7 +5648,7 @@ function tourEnd(done){
   if (done) medalAdd("tour", 1);
   $("tour").classList.remove("on"); tourAt = -1; document.documentElement.classList.remove("touring", "tourstyle");
   S.tour = "off";   // shown once (first visit); it only comes back when switched on in Settings
-  if (tourWas){ Object.assign(S, tourWas); tourWas = null; edSet(null); edLid(false, true); } $("fPanel").classList.remove("open");
+  if (tourWas){ Object.assign(S, tourWas); tourWas = null; edSet(null); } $("fPanel").classList.remove("open");
   if (!$("pageCalc").classList.contains("on")) location.hash = "#calc";   // back to the Monsters page
   save(); window.scrollTo({top:0}); renderAll();
 }
