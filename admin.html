@@ -58,7 +58,7 @@ main{padding:16px 24px 30px}
 }
 .btn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 14px;cursor:pointer;font:inherit;font-size:14px;white-space:nowrap;transition:border-color .15s,background .15s,transform .05s}
 .btn:hover{border-color:#3b4a6e;background:#1d2945}.btn:active{transform:translateY(1px)}
-.fill{margin:8px 0 14px;max-width:760px}.fill p{margin:0 0 6px;overflow-wrap:anywhere}.fill progress{width:100%;height:12px;accent-color:var(--acc)}
+.fill{margin:8px 0 14px;max-width:760px}.fill p{margin:0 0 6px;overflow-wrap:anywhere}.fill progress{width:100%;height:12px;accent-color:var(--acc)}.askc .fill{margin:12px 0 0;max-width:none}
 .btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}.btn.acc:hover{background:#4752c4}
 .btn.red{color:#fca5a5;border-color:#5b2330}.btn.red.sure{background:var(--red);border-color:var(--red);color:#fff}
 .btn.big{padding:10px 18px;font-weight:600}
@@ -938,12 +938,14 @@ function annNew(){
 function annWindow(id){
   const own = !!OWN[id], d = annOpen = dialog(`<div class="dh"><h2></h2><span class="asw"></span>${ANNS.owner ? `<button class="ico" data-cog aria-label="Configure" title="Configure">${svg("M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z")}</button>` : ""}${X}</div>
     <div class="db"><nav class="scanview"><button data-dev="pc">PC</button><button data-dev="phone">Phone</button></nav><div class="pv"><iframe title="Preview" tabindex="-1"></iframe><p class="muted">Loading the preview…</p></div><div class="fr"></div>
-    ${own || !ANNS.owner ? "" : `<div class="askc"><label for="awish2">Ask Claude for a new look or text</label><textarea id="awish2" maxlength="1500" placeholder="For example: more snow, and make the title shorter"></textarea><div class="row"><button class="btn" data-ask${ANNS.claude ? "" : " disabled"}>Make a new version</button><span class="muted small ast"></span></div></div>`}</div>`);
+    ${own || !ANNS.owner ? "" : `<div class="askc"><label for="awish2">Ask Claude for a new look or text</label><textarea id="awish2" maxlength="1500" placeholder="For example: more snow, and make the title shorter"></textarea><div class="row"><button class="btn" data-ask${ANNS.claude ? "" : " disabled"}>Make a new version</button>${ANNS.claude ? "" : `<span class="muted small">Claude isn't connected yet: the secret CLAUDE_ANNOUNCE_TOKEN is missing.</span>`}</div><div class="fill ast" role="status"></div></div>`}</div>`);
   d.dataset.id = id; d.addEventListener("close", () => { if (annOpen === d) annOpen = null; setTimeout(() => sessionStorage.clear(), 50); });   // what the preview kept
   d.addEventListener("click", async e => { const t = e.target.closest("[data-dev],[data-cog],[data-ask],[data-use]"); if (!t) return;
     if (t.dataset.dev){ annDev = t.dataset.dev; return annDraw(); } if ("cog" in t.dataset) return annConfig(id);
     const ta = d.querySelector("textarea"), op = t.dataset.use || "ask", wish = ta.value.trim(); if (op === "ask" && wish.length < 5) return toast("Tell Claude what you want first");
-    t.disabled = true; try { await annDo(op, id, {wish}); if (op === "ask") ta.value = ""; } catch (x) { toast("Failed: " + x.message); } t.disabled = false; if (annOpen) annDraw(); });
+    const a = annGet(id), was = a.ask; if (op === "ask"){ a.ask = {t: Date.now()}; annDraw(); }   // the bar is there at the click
+    t.disabled = true; try { await annDo(op, id, {wish}); if (op === "ask") ta.value = ""; } catch (x) { a.ask = was; toast("Failed: " + x.message); } t.disabled = false; if (annOpen) annDraw(); });
+  const tick = setInterval(() => d.isConnected ? annBar(d) : clearInterval(tick), 1000);
   annSite(d); annDraw();
 }
 // the site itself in the frame, as a Debug view (its own empty storage); one at a time with the hidden ones of siteScores
@@ -952,12 +954,18 @@ function annSite(d){
   SITE = SITE.catch(() => {}).then(async () => { if (!d.isConnected) return; localStorage.setItem("dc_newuser", Date.now()); f.src = "./?newuser=1";
     try { for (let i = 0; i < 100; i++){ await new Promise(r => setTimeout(r, 200)); if (!d.isConnected) return; if (f.contentWindow.__annPreview){ f.ready = true; p.remove(); return annDraw(); } } p.textContent = "The preview didn't load. Close this and try again."; } finally { sessionStorage.clear(); } });
 }
+// how far Claude is: an estimate from the time since you asked (Claude only says when it is done; the first runs took 1 to 3 minutes), so it slows down and never fills up by itself
+function annBar(d){
+  const e = d.querySelector(".ast"), ask = annGet(d.dataset.id).ask, min = ask ? (Date.now() - ask.t) / 6e4 : 0, k = !ask ? "" : min > 30 ? "late" : "busy"; if (!e) return;
+  if (e.dataset.k !== k){ e.dataset.k = k; e.innerHTML = k === "busy" ? `<p>Claude is making it. This takes a few minutes, and you can close this window meanwhile.</p><progress max="100" aria-label="Claude is making it"></progress>` : k ? "<p>No answer from Claude after half an hour. Ask again.</p>" : ""; }
+  if (k === "busy") e.querySelector("progress").value = Math.min(95, 100 * (1 - Math.exp(-min / 1.3)));
+}
 function annDraw(){
   const d = annOpen, id = d.dataset.id, a = annGet(id), f = d.querySelector("iframe"), [w, h] = annDev === "pc" ? [1280, 640] : [390, 640], room = Math.min(innerWidth - 64, 900), k = Math.min(1, room / w);
   d.querySelector("h2").textContent = annName(a); d.querySelector(".asw").innerHTML = annSw(a); d.querySelectorAll("[data-dev]").forEach(b => { b.classList.toggle("on", b.dataset.dev === annDev); b.setAttribute("aria-pressed", b.dataset.dev === annDev); });
   Object.assign(f.style, {width: w + "px", height: h + "px", transform: `scale(${k})`}); Object.assign(d.querySelector(".pv").style, {width: Math.round(w * k) + "px", height: Math.round(h * k) + "px"});
   d.querySelector(".fr").innerHTML = a.next && ANNS.owner ? `<div class="fresh"><span>This is Claude's new version. Visitors still get the old one.</span><button class="btn acc" data-use="use">Use this one</button><button class="btn" data-use="drop">Keep the old one</button></div>` : "";
-  const st = d.querySelector(".ast"); if (st) st.innerHTML = a.ask ? `Claude is working on it, asked ${esc(ago(a.ask.t))}.${/^https:\/\/claude\.ai\//.test(a.ask.url || "") ? ` <a href="${esc(a.ask.url)}" target="_blank" rel="noopener">Follow it</a>` : ""}` : ANNS.claude ? "" : "Claude isn't connected yet: the secret CLAUDE_ANNOUNCE_TOKEN is missing.";
+  annBar(d);
   const show = {id, ...a, ...a.next}, sig = JSON.stringify([annDev, show.title, show.text, show.button, show.look, show.pos, show.link]);
   f.classList.toggle("hit", ["xmas", "border", "medal"].includes(id) || !!show.link);   // a click there shows where it takes a visitor
   if (f.ready && f.dataset.sig !== sig){ f.dataset.sig = sig; requestAnimationFrame(() => f.contentWindow && f.contentWindow.__annPreview(show)); }

@@ -63,8 +63,10 @@ const R = path.join(__dirname, "../.."), PART = process.argv[2], OUT = process.a
     await p.click("[data-cog]"); await p.waitForTimeout(200); await shot(p, n + "-instellen"); await p.selectOption("[name=dev]", "all"); await p.selectOption("[name=pos]", "top"); await p.click("dialog form .btn.acc"); await p.waitForFunction(() => document.querySelectorAll("dialog").length === 1);
     assert.equal((await one(id)).pos, "top"); await p.waitForTimeout(900); assert.equal(await PV(p).locator(".annpop").getAttribute("data-pos"), "top");
     await p.click("dialog [data-x]"); await p.waitForTimeout(200); assert.equal(await p.evaluate(() => sessionStorage.length), 0); await p.click("[data-anew]"); await p.waitForTimeout(200); await shot(p, n + "-nieuw");
-    if (n === "pc"){ await p.fill("#awish", "a new year wish"); await p.click("[data-go=ask]"); await p.waitForSelector(".ast a"); const f = fired.at(-1); assert.equal(f.wish, "a new year wish"); await p.waitForTimeout(3000); await send({...look, title: "Happy 2027", id: f.id, key: f.key});
-      await p.waitForFunction(() => document.querySelector("dialog h2").textContent === "Happy 2027", null, {timeout: 15000}); await act("delete", f.id); }
+    if (n === "pc"){ await p.fill("#awish", "a new year wish"); await p.click("[data-go=ask]"); await p.waitForSelector(".ast progress"); const v = await p.locator(".ast progress").evaluate(e => e.value); await p.waitForTimeout(2200); assert(await p.locator(".ast progress").evaluate(e => e.value) > v); await shot(p, n + "-bezig"); assert.equal(await p.locator(".ast a").count(), 0); const f = fired.at(-1); assert.equal(f.wish, "a new year wish"); await p.waitForTimeout(3000); await send({...look, title: "Happy 2027", id: f.id, key: f.key});
+      await p.waitForFunction(() => document.querySelector("dialog h2").textContent === "Happy 2027", null, {timeout: 15000}); assert.equal(await p.locator(".ast progress").count(), 0);
+      refuse = true; await p.fill("#awish2", "make it red"); await p.click("[data-ask]"); await p.waitForSelector(".ast progress"); await p.waitForFunction(() => !document.querySelector(".ast progress")); refuse = false;
+      await act("delete", f.id); }
     await p.context().close();
   }
   if (PART !== "site"){ await b.close(); await mf.dispose(); return console.log(PART, "ok"); }
