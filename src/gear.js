@@ -1050,6 +1050,7 @@ const pipIcon = slot => IMGS[slot] && IMGS[slot].icon ? `<img src="${IMGS[slot].
 const pipCount = slot => { const c = LIVE.cnt && LIVE.cnt[slot]; return c ? `<b class="stcnt">Scanned ${c.n}×</b>` : ""; };
 const pipBtn = () => window.documentPictureInPicture && !PIP && LIVE.stream ? '<button type="button" class="btn small" data-pipopen="1">Show scan pop-up over the game</button>' : "";
 function liveStop(){
+  if (LIVE.stream && IMPW.only === "gear" && Object.keys(IMPW.slots).length) IMPW.held = true;   // stopped (by you, or by Looks good) while updating the gear: the window stays as it is, with the items that were read
   pipClose();
   clearInterval(LIVE.timer); LIVE.timer = null;
   if (LIVE.stream) LIVE.stream.getTracks().forEach(t => t.stop());
@@ -1071,7 +1072,7 @@ function renderLive(){
 }
 /* update only the stats or only the gear, with the same import window */
 function openUpdate(what){
-  IMPW.only = what; IMPW.from = Date.now(); IMPW.lvl = false; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false; IMPW.man = IMPW.cr = null; LIVE.tipDone = [];
+  IMPW.only = what; IMPW.held = false; IMPW.from = Date.now(); IMPW.lvl = false; IMPW.fromName = null; IMPW.crUsed = false; IMPW.slots = {}; IMPW.edit = null; IMPW.choose = null; IMPW.gearKept = false; IMPW.man = IMPW.cr = null; LIVE.tipDone = [];
   if (what === "gear"){ IMPW.live = true; IMPW.step = "gear"; if (LIVE.stream){ impNextGear(); } }
   else { IMPW.step = "stat"; IMPW.noob = null; IMPW.gearStash = null; if (LIVE.stream){ liveStart("stat"); } else IMPW.live = false; }
   $("impModal").classList.add("open"); try { renderLive(); } catch(e){}
@@ -2478,7 +2479,7 @@ function renderImp(){
   if ($("impModal").classList.contains("open") && !IMPW.live) scanSave({});   // where you are in the import, for after a sleeping phone
   const show = (id, on) => { const e = $(id); if (e) e.style.display = on ? "" : "none"; };
   const set = (id, h) => { const e = $(id); if (e && e.innerHTML !== h) e.innerHTML = h; };
-  const live = IMPW.live && !!LIVE.stream;
+  const live = IMPW.live && (!!LIVE.stream || IMPW.held);
   set("impTitle", IMPW.only === "gear" ? "🛡 Update your gear" : IMPW.only === "stat" ? "📷 Update your stat window" : "📷 Import your character stats");
   { const nx = $("impNext"); if (nx){ const q = IMPW.q, boxes = !live && !IMPW.only && (IMPW.step === "stat" || IMPW.step === "check") && !matchMedia("(max-width:900px)").matches;
       const all = q && q.stat && q.stat.st === "ok" && qCinfoDone() && q.gear && q.gear.n > 0;
@@ -2597,12 +2598,12 @@ function renderImp(){
     const head = !got.length && !seen.length && shotFull ? ''   // nothing read yet: the scan block above already says what to do next
       : !got.length
       ? `<div class="impcheck" style="border-color:var(--accent)"><span class="livedot"></span><div><b>${seen.length ? `Found your equipment window — ${seen.length} item${seen.length > 1 ? 's' : ''} recognised` : 'Waiting for your items…'}</b><div class="note">${shotFull ? 'Add a photo or screenshot of each item tooltip (hover the item in game first). Each item shows up here.' : seen.length ? 'Now hover each item in MapleStory so its exact stats (scrolls included) are read.' : 'Hover each item in your EQUIPMENT inventory in MapleStory.'}</div></div></div>`
-      : `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>${got.length} item${got.length > 1 ? 's' : ''} ${IMPW.cr ? 'from ClassicRank' : 'read'} — please check</b><div class="note">${IMPW.cr ? 'These are the normal stats of your items: ClassicRank doesn\'t know your scrolls. Tap <b>✎ Edit</b> to put in your own numbers, or add a screenshot of the item.' : shotFull ? 'Add more items, or the same item again to fix it.' : 'Hover more items to add them. Click an item on the left to change it.'}${LIVE.msg ? '<br>' + esc(LIVE.msg) : ''}</div></div></div>`;
+      : `<div class="impcheck"><span style="font-size:24px">🔎</span><div><b>${got.length} item${got.length > 1 ? 's' : ''} ${IMPW.cr ? 'from ClassicRank' : 'read'} — please check</b><div class="note">${IMPW.cr ? 'These are the normal stats of your items: ClassicRank doesn\'t know your scrolls. Tap <b>✎ Edit</b> to put in your own numbers, or add a screenshot of the item.' : shotFull ? 'Add more items, or the same item again to fix it.' : (IMPW.held && !LIVE.stream ? 'Your screen is no longer shared.' : 'Hover more items to add them.') + ' Click an item on the left to change it.'}${LIVE.msg ? '<br>' + esc(LIVE.msg) : ''}</div></div></div>`;
     set("impGear", `<div class="impgearwrap ${shotFull && !got.length ? 'noeq' : ''}">${shotFull && !got.length ? '' : `<div class="impeq ${seen.length ? 'lit' : ''} ${got.length ? 'pick' : ''}">${(() => {
         // items recognised in the game's EQUIPMENT window light up here with their own pictures; before that: example starter gear
         const sg = {}; seen.forEach(([k, v]) => { const it = ITEMS.find(i => i.name === v.name); sg[k] = {name:v.name, sub:it ? it.sub : 0, st:{}, pic:v.pic}; });
         return got.length ? equipWindow(null, sg) : seen.length ? equipWindow(sg) : equipWindow(IMPW.noob || (IMPW.noob = noobGear())); })()}${!got.length && !seen.length && !shotFull ? `<div class="impov"><div><b>${seen.length ? "✓ Equipment window found — now hover your items" : "👉 Open your EQUIPMENT inventory in MapleStory"}</b><div class="note">Press <kbd>E</kbd> in game, then hover your mouse over your items one by one${usesStars() ? ` (and your ${ammoName().toLowerCase()})` : ''}.<br>Each one is read and shows up here.</div></div></div>` : ''}</div>`}
-      <div>${PIP ? '<div class="note" style="margin-bottom:8px">Can\'t see the scan pop-up over your game? Some full screen modes hide it: set MapleStory to windowed mode.</div>' : pipBtn().replace("<button", '<button style="margin-bottom:8px"')}${choosePanel || head}${TESS.state === 'loading' ? '<div class="note" style="margin:6px 2px">⏳ Loading the precise scanner (about 4 MB, only the first time)…</div>' : ''}<div class="impitems">${items}${seenRows}</div>${got.length ? (() => {   // everything your equipment adds up to
+      <div>${PIP ? '<div class="note" style="margin-bottom:8px">Can\'t see the scan pop-up over your game? Some full screen modes hide it: set MapleStory to windowed mode.</div>' : IMPW.held && !LIVE.stream ? '<button type="button" class="btn small" style="margin-bottom:8px" data-liveupdgear="1">Share Maple screen again</button>' : pipBtn().replace("<button", '<button style="margin-bottom:8px"')}${choosePanel || head}${TESS.state === 'loading' ? '<div class="note" style="margin:6px 2px">⏳ Loading the precise scanner (about 4 MB, only the first time)…</div>' : ''}<div class="impitems">${items}${seenRows}</div>${got.length ? (() => {   // everything your equipment adds up to
         const gs = Object.values(S.gear).filter(Boolean), tot = {}, ex = {};
         gs.forEach(g => { Object.entries(g.st || {}).forEach(([k, v]) => tot[k] = (tot[k] || 0) + v); Object.entries(g.ex || {}).forEach(([k, v]) => ex[k] = (ex[k] || 0) + v); });
         if (usesStars() && got.includes("stars")) tot.watk = (tot.watk || 0) + curStar()[1];
@@ -2658,6 +2659,7 @@ document.addEventListener("click", ev => {
     if (st === "gear"){ impNextGear(); return; }
     if (st === "done" || st === "build") LIVE.mode = "idle";
     if (st === "done" && IMPW.only === "stat") renderAll();
+    if (st === "done" && IMPW.only === "gear") liveStop();   // all read: sharing is no longer needed
     renderLive(); return; }
   if (ev.target.closest("[data-cinforetry]")){ IMPW.step = "cinfo"; IMPW.cinfo = null; LIVE.mode = "cinfo"; renderLive(); return; }
   if (ev.target.closest("[data-cinfook]")){ applyCinfo(IMPW.cinfo); if (IMPW.only === "stat"){ IMPW.step = "done"; LIVE.mode = "idle"; renderAll(); renderLive(); } else impNextGear(); return; }
