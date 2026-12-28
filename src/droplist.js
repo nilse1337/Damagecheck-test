@@ -196,11 +196,15 @@ const mapFits = (r, f) => r.mobs.reduce((t, q) => t + (mapMobFits(q.e, f) ? q.n 
 let MAP_MOBS = null;   // map id -> [[monster, spawns]]: looking through every monster for every map made opening the list slow
 const mapMobs = id => { if (!MAP_MOBS){ MAP_MOBS = {}; for (const mob in MOB_MAPS) for (const [map, n] of MOB_MAPS[mob]) (MAP_MOBS[map] = MAP_MOBS[map] || []).push([mob, n]); }
   return (MAP_MOBS[id] || []).map(([mob, n]) => ({mob, n, e:BYID.get("m" + mob)})).filter(q => q.n && q.e && (S.showSpecial || !isSpecialMob(q.e))).sort((a, b) => b.n - a.n); };
+const mapRate = (m, ok) => { const mobs = mapMobs(m.id), L = mobs.map(q => q.e.level); return {...m, mobs, n:mobs.reduce((t, q) => t + q.n, 0), good:mobs.reduce((t, q) => t + (ok(q.e) ? q.n : 0), 0), lvs:[...new Set([Math.min(...L), Math.max(...L)])].join("–")}; };
 /* the maps that pay you the most EXP or mesos per hour (g). At least half of what spawns there must be a monster you can train on (ok);
    maps tracked around your level first, and none where only players more than 10 levels above you were tracked */
 const mapRank = (g, ok) => Object.entries(MAP_NAMES).map(([id, [map, street]]) => ({id, map, street, r:(g === "mesos" ? mapMesoRate : mapExpRate)({map, street, id})})).filter(m => m.r && m.r.lv <= S.level + 10)
-  .map(m => { const mobs = mapMobs(m.id), L = mobs.map(q => q.e.level); return {...m, mobs, v:g === "mesos" ? m.r.mesos : m.r.exp, n:mobs.reduce((t, q) => t + q.n, 0), good:mobs.reduce((t, q) => t + (ok(q.e) ? q.n : 0), 0), lvs:[...new Set([Math.min(...L), Math.max(...L)])].join("–")}; })
+  .map(m => ({...mapRate(m, ok), v:g === "mesos" ? m.r.mesos : m.r.exp}))
   .filter(m => m.n && m.good * 2 >= m.n).sort((a, b) => b.r.near - a.r.near || b.v - a.v);
+/* the maps that are not in the game yet: no one has a rate there, so by the EXP one hit gives on average (ko = hits to kill), with the same rule about half of the spawns */
+const mapNew = (ok, ko) => Object.entries(SOON.maps).map(([id, [map, street]]) => mapRate({id, map, street, soon:true}, ok)).filter(m => m.n && m.good * 2 >= m.n)
+  .map(m => ({...m, v:m.mobs.reduce((t, q) => t + (ok(q.e) ? q.n * q.e.exp / ko(q.e) : 0), 0) / m.n})).sort((a, b) => b.v - a.v);
 /* every map with a name: the ones with monsters, and the towns, shops and other maps that only have NPCs (NPC_MAPS in spawns.js) */
 const mapName = id => MAP_NAMES[id] || NPC_MAPS[id];
 const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); };
