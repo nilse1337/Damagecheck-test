@@ -69,3 +69,24 @@ document.addEventListener("click", ev => {
 });
 // phones: only when you go for a picture of the stat window (typing it in needs no explanation)
 document.addEventListener("click", ev => { const l = ev.target.closest("label"), i = l && l.querySelector('[data-mphoto="stat"]'); if (!i || !scanTutNew()) return; ev.preventDefault(); ev.stopPropagation(); scanTut(() => i.click()); }, true);
+/* ---------- before the phone's camera scan: hold it straight, what the coloured lines mean, what comes next (Niels, 28 Dec). Opens on every "Try it" ----------
+   kind: "stat", "cinfo" or "gear"; the colours and words are the ones of statCam and gearCam in gear.js */
+function camTut(kind, next){
+  const gear = kind === "gear", what = gear ? "the item's info box" : kind === "cinfo" ? "the CHARACTER INFO window" : "the CHARACTER STAT window", pic = SHOT[kind].pic("");
+  const cam = (cls, c = "") => `<div class="shcam ${cls}" style="--c:${c}">${pic}</div>`, mark = ok => `<span class="shmark ${ok ? "" : "no"}">${ok ? "✓" : "✕"}</span>`;
+  const col = (c, t, d) => `<span class="shcol"><i style="--c:${c}"></i><span><b>${t}</b> ${d}</span></span>`, W = "#fff", O = "#f97316", G = "#22c55e", R = "#ef4444";
+  const step = (n, t, d, p) => `<li><div class="shs" aria-hidden="true">${p}</div><div class="shx"><span class="wn">${n}</span><div><b>${t}</b><p>${d}</p></div></div></li>`;
+  $("shotTitle").textContent = "📱 How to scan with your phone";
+  $("shotBody").innerHTML = `<ol class="shsteps shphone ${kind}">
+      ${step(1, "Hold your phone straight in front of it", `${gear ? "In the game, rest your mouse on an item so its info box shows." : kind === "cinfo" ? "In the game, double-click your character." : "In the game, open <b>CHARACTER STAT</b> and click <b>DETAIL ▸</b>."} Then hold your phone flat in front of ${what}, as straight as you can. From an angle, numbers are easily misread.`,
+        `<div class="shpair"><div>${cam("ph")}${mark(1)}</div><div>${cam("ph tilt")}${mark(0)}</div></div>`)}
+      ${step(2, "Watch the colour of the lines", gear
+        ? col(W, "White:", "still looking. Get the whole info box inside the outline.") + col(O, "Orange:", "found. Hold still.") + col(G, "Green:", "the photos are taken by themselves. Don't move yet.")
+        : col(W, "White:", "still looking. Get the whole window inside the outline.") + col(R, "Red:", "something is off. The text at the top says what to do.") + col(G, "Green:", `found. Hold still, the photo${kind === "cinfo" ? " is" : "s are"} taken by ${kind === "cinfo" ? "itself" : "themselves"}.`),
+        `<div class="shpair">${[W, gear ? O : R, G].map(c => cam("ln", c)).join("")}</div>`)}
+      ${gear ? step(3, "Wait for ✓ Scanned, then the next item", "Scan all your items like this and tap <b>Continue</b>. Your items are read then, and you check every one before it is added.", `<div class="shscd"><i>✓</i><b>Scanned</b></div>`)
+        : step(3, "Put your phone down and check", kind === "cinfo" ? "You see the photo first. Accept it and your level, job and fame are read." : "Your stats are read right away. Check every value, the scanner still makes mistakes.", `<div class="shscd"><i>✓</i><b>${kind === "cinfo" ? "Got it!" : "Reading… 100%"}</b></div>`)}</ol>
+    <div class="shgo"><button type="button" class="btn primary" data-camtutok="1">📱 Start scanning</button></div>`;
+  const M = $("shotModal"), ok = M.querySelector("[data-camtutok]"); ok.onclick = () => { M.classList.remove("open"); next(); };
+  M.classList.add("open"); M.scrollTop = 0; setTimeout(() => ok.focus({preventScroll:true}), 30);
+}

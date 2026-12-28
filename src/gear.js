@@ -704,7 +704,7 @@ function findTooltip(c){
   while (y1 - y > 80 && frac(x, y1, x1, y1) < 0.45) y1--;
   return {x, y, w: x1 - x + 1, h: y1 - y + 1, n: best.n};
 }
-window.__mfGear = {S: () => S, statLater: pics => statCam("stat", pics), crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), tipPrint: c => tipPrint(c), tipSame: (a, b) => tipSame(a, b), trimTip: c => trimTip(c), tipBest: c => tipBest(c), eqLearn: () => equipLearn(), eqLearned: () => equipLearned(), encFeat: f => encodeFeat(f), decFeat: s => decodeFeat(s)};
+window.__mfGear = {S: () => S, crFind: n => crFind(n), photoItem: tv => photoItem(tv), imp: () => IMPW, live: () => LIVE, renderImp: () => renderImp(), nextGear: () => impNextGear(), noobWin: () => equipWindow(noobGear()), findTooltip: c => findTooltip(c), tipPrint: c => tipPrint(c), tipSame: (a, b) => tipSame(a, b), trimTip: c => trimTip(c), tipBest: c => tipBest(c), eqLearn: () => equipLearn(), eqLearned: () => equipLearned(), encFeat: f => encodeFeat(f), decFeat: s => decodeFeat(s)};
 /* ---------- EQUIPMENT INVENTORY window: find it on the shared screen and name every worn item from its picture.
    Stats are NOT taken from here — only from the tooltip when you hover an item. ---------- */
 // cell (row, column) of each slot in the 5-wide grid; 33 px per cell at the game's own size
@@ -1101,19 +1101,21 @@ function impNextGear(){
   // stays out of the window and the totals). Skipping the step puts the old gear back.
   // Back to this step later ("Change" on Equipment, after Continue): the items read in this import stay, to fix or add to
   if (IMPW.only !== "gear" && !IMPW.gearStash && !IMPW.gearKept){ IMPW.gearStash = S.gear || {}; S.gear = {}; S.gearOff = {}; IMPW.slots = {}; LIVE.tipDone = []; if (IMPW.cr) crGearFill(); }
-  IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; if (LIVE.stream) pipOpen(); renderAll(); renderLive();
-  if (IMPW.gearReview){ const r = IMPW.gearReview; IMPW.gearReview = null; gearCam({found:r.found, review:true}); } }
-/* phones: no screen sharing. The ways to import, best one first (Niels, 23 Dec). "Live scan" only shows where phoneScanOn() (test site). "Take a photo" is gone; its button had data-mphelp="${kind}" */
+  IMPW.step = "gear"; LIVE.mode = "gear"; LIVE.last = ""; LIVE.msg = ""; if (LIVE.stream) pipOpen(); renderAll(); renderLive(); }
+/* phones: no screen sharing. The ways to import, best one first (Niels, 23 Dec). "Phone scan" = the camera (betaCard, live since 28 Dec); its photos for training only where phoneScanOn() (test site). "Take a photo" is gone; its button had data-mphelp="${kind}" */
 const IMPBACK = `<button type="button" class="btn impback" data-close="impModal">◂ Back</button>`;   // first step: back to where you came from (the welcome window, or the page)
-const liveScanOn = () => phoneScanOn() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+const liveScanOn = () => navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+/* the framed "in testing" card; btn: its button. Phones: data-statcam / data-gearcam open the explanation first (camTut) */
+const betaCard = btn => `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value — and please be patient if you decide to use this.</small>${btn}</div>`;
+const camCard = kind => liveScanOn() ? betaCard(`<button type="button" class="btn" ${kind === "gear" ? 'data-gearcam="1"' : `data-statcam="${kind}"`}>Try it</button>`) : "";
 function phoneShot(kind, next){
   const what = kind === "gear" ? "Screenshots of your item tooltips" : kind === "cinfo" ? "Screenshot of your CHARACTER INFO window" : "Stat window screenshot, DETAIL open";
   const opt = (ico, t, sub) => `<span class="mpico" aria-hidden="true">${ico}</span><span class="mptxt"><b>${t}</b><small>${sub}</small></span>`;
   return `<div class="mphoto${next ? " mpnext" : ""}">${next ? `<span class="mpstep">✓ Stats done · Step 3 · Equipment</span><b>🛡 Next: add your equipment</b>` : kind === "cinfo" ? "" : `<b>Choose how to import</b>`}
     ${kind === "cinfo" ? "" : `<button type="button" class="btn primary mpopt" data-impman="${kind}">${opt("✏️", kind === "gear" ? "Input equipment manually" : "Input all settings manually", kind === "gear" ? "Pick your items and their stats" : "Start with your character name")}</button>`}
     <label class="btn mpopt">${opt("🖼", "From gallery", what)}<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label>
-    ${liveScanOn() ? `<button type="button" class="btn mpopt" ${kind === "gear" ? 'data-gearcam="1"' : `data-statcam="${kind}"`}>${opt("🎥", "Live scan", "Point your camera at " + (kind === "gear" ? "your item tooltips" : kind === "cinfo" ? "your CHARACTER INFO window" : "your stat window, DETAIL open"))}</button>` : ""}
-    ${kind === "stat" && liveScanOn() ? `<button type="button" class="btn mpopt" data-statcam="statdbg">${opt("🐞", "Debug: stat window photos", "Only photos (camera or gallery), Done sends them for training")}</button>` : ""}
+    ${camCard(kind)}
+    ${kind === "stat" && phoneScanOn() && liveScanOn() ? `<button type="button" class="btn mpopt" data-statcam="statdbg">${opt("🐞", "Debug: stat window photos", "Only photos (camera or gallery), Done sends them for training")}</button>` : ""}
     ${kind === "cinfo" ? '<small class="mptip">The window is found by its pink LEVEL / JOB / FAME labels — just keep the whole window in the picture.</small>' : ''}${kind === "stat" ? IMPBACK : ""}</div>`;
 }
 /* "Input manually" on phones. Stats: first your name (IMPW.man "ask"), ClassicRank fills in what it knows (IMPW.cr), then the check form
@@ -1143,9 +1145,9 @@ function manCard(){
     <div class="mpbtns"><button type="button" class="btn" data-man="back">◂ Back</button><button type="button" class="btn primary" data-man="find" ${IMPW.manBusy ? "disabled" : ""}>${IMPW.manBusy ? "Looking you up…" : "Next ▸"}</button></div></div>`;
   const n = c ? Object.keys(c.gear).length : 0;
   return `<div class="mphoto">${c ? `<div class="crfound"><img src="https://classicrank.com/api/avatar/${w}/${encodeURIComponent(c.name)}" alt="" onerror="this.remove()"><div><b>${esc(c.name)}</b><small>Found on <a href="https://classicrank.com" target="_blank" rel="noopener" style="color:inherit;font-weight:700">classicrank.com</a></small><br><small>Lv ${c.level}${c.job ? ` · ${esc(JOBS[c.job].label)}` : ""}${n ? ` · ${n} item${n > 1 ? "s" : ""}` : ""}</small></div></div>` : ""}
-    <b>${c ? "Now the rest" : "Your stats"}</b>${IMPW.manMsg ? `<small class="near" role="status">${esc(IMPW.manMsg)}</small>` : ""}<small>Fill in the empty fields below, or add ${liveScanOn() ? "a screenshot or live scan" : "a screenshot"} of your CHARACTER STAT window (with DETAIL open).</small>
+    <b>${c ? "Now the rest" : "Your stats"}</b>${IMPW.manMsg ? `<small class="near" role="status">${esc(IMPW.manMsg)}</small>` : ""}<small>Fill in the empty fields below, or add ${liveScanOn() ? "a screenshot or phone scan" : "a screenshot"} of your CHARACTER STAT window (with DETAIL open).</small>
     <label class="btn go">🖼 Add stat window screenshot<input type="file" accept="image/*" hidden data-mphoto="stat"></label>
-    ${liveScanOn() ? `<button type="button" class="btn go" data-statcam="stat">🎥 Live scan your stat window</button>` : ""}
+    ${camCard("stat")}
     <button type="button" class="btn" data-man="ask">◂ Other character</button></div>`;
 }
 function manFill(){   // the check form with what ClassicRank knows; the rest is empty
@@ -1413,8 +1415,6 @@ function camWatch(ov, v, getStream, restart){
   const stopWatch = () => { clearInterval(iv); document.removeEventListener("visibilitychange", vis); };
   return stopWatch;
 }
-/* later: photos of the window taken earlier in this scan (Niels, 23 Dec: first everything is scanned, the stat window and
-   then the items, and only then is it all read): no camera, straight to the reading card */
 /* 🐞 debug photos (test site; Niels 24 Dec): only photos, nothing is read on the phone. Take them with the shutter button and/or
    add them from the gallery (many at once); Done sends them all to the debug repo, 4 per report (the relay takes 8 MB / 8 photos).
    The training reads them later on GitHub (src/train/statrec): the values most photos of one series agree on become the labels */
@@ -1476,8 +1476,8 @@ function dbgCam(){
     if (b.dataset.dc === "done" && photos.length && !busy && !sending) send(); });
   ov.querySelector('input[type="file"]').addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) gallery(f); });
 }
-function statCam(kind, later){
-  if (kind === "statdbg" && !later) return dbgCam();   // debug photos: only photos, nothing read here
+function statCam(kind){
+  if (kind === "statdbg") return dbgCam();   // debug photos: only photos, nothing read here
   // Niels (23 Dec), test site: "statdbg" = photos of the stat window only, as many as you like; Done → read, check, and all
   // photos with the checked values go to the debug repo (training material for the stat model, src/train/statrec)
   const dbgM = kind === "statdbg"; if (dbgM) kind = "stat";
@@ -1511,7 +1511,7 @@ function statCam(kind, later){
   const unwatch = camWatch(ov, v, () => stream, () => { stop(); statCam(kind); });
   // the stat window's small digits need pixels: ask for 4K video (phones that can't give it take the best they have)
   const big = ci ? {width:{ideal:1920}, height:{ideal:1080}} : {width:{ideal:3840}, height:{ideal:2160}};
-  if (!later) navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:{ideal:"environment"}}, big), audio:false})
+  navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:{ideal:"environment"}}, big), audio:false})
     .then(st => { stream = st; v.srcObject = st; v.play().catch(() => {}); timer = setInterval(tick, 420); })
     .catch(e => say("bad", "Couldn't open the camera", `${esc(e && e.name || "blocked")} — allow camera access for this site, or use "From gallery".`));
   // the part of the video under the guide box, and a margin around it (PADF of its size on each side, as far as the video
@@ -1680,7 +1680,7 @@ function statCam(kind, later){
       } };
     // 1) three sharp photos while you hold the phone on the window (a blurry one is taken again); each is read as soon as
     //    it's taken, one after the other, while the next photo is being made
-    const N = 3, shots = later ? later.map(pic => ({pic, sh:camSharpness(pic)})) : []; let tries = 0, fault = null, queue = Promise.resolve();
+    const N = 3, shots = []; let tries = 0, fault = null, queue = Promise.resolve();
     const status = () => `${nSure()} of ${keys.length} values sure`;
     // every cut-out the reader read and what it made of it, for the 🐞 report (training pairs: picture → text)
     const logged = async (pic, opt) => { window.__tessLog = []; let pv = null; try { pv = await photoStat(pic, opt); } catch(e){} const log = window.__tessLog || []; window.__tessLog = null; return {pv, log}; };
@@ -1725,10 +1725,6 @@ function statCam(kind, later){
         if (!manual) await new Promise(ok => setTimeout(ok, 900)); }
     }
     if (closed) return;
-    // a whole import: the photos wait, the items are scanned first; both are read at the end (Continue on the items)
-    if (!later && !dbgM && shots.length && !ci && IMPW.only !== "stat" && typeof gearCam === "function"){
-      try { navigator.vibrate && navigator.vibrate(60); } catch(e){}
-      IMPW.statLater = shots.map(x => x.pic); stop(); impNextGear(); gearCam({statLater:true}); return; }
     // debug photos: the 3 sharpest are read for the check (reading all would take minutes); every photo is sent
     const toRead = manualDbg ? shots : dbgM ? shots.slice().sort((a, b) => b.sh - a.sh).slice(0, 3) : shots;
     const readBlob = x => { queue = queue.then(async () => { if (closed) return; let pv = null; try { pv = await photoStat(await blobPic(x), {fast:true}); } catch(e){}
@@ -1738,7 +1734,7 @@ function statCam(kind, later){
     if (!shots.length && dbgM && dbgDone){ stop(); return; }   // Done before any photo: just close
     if (!shots.length){ card.remove(); frame.classList.remove("reading"); paused = false; steady = 0; lastBox = null; say("bad", fault === "bright" ? "The photos are too bright" : "Couldn't get a sharp photo", fault === "bright" ? "Dim your screen or tilt your phone a little." : "Hold the phone still on the window."); return; }
     // 2) camera off: only the reading is left, the card with the fields shows up now
-    const vidInfo = later ? {video:[0, 0], crop:Math.round(later[0].width), later:true} : {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
+    const vidInfo = {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
     camOff(); ov.classList.add("camoff"); frame.appendChild(card); frame.classList.add("reading");
     prog(15 * pics.length, 15 * Math.min(N, pics.length + 1), "You can put your phone down.");
     await queue; if (closed) return;
@@ -1793,14 +1789,14 @@ function statCam(kind, later){
     await new Promise(ok => setTimeout(ok, 700)); if (closed) return;
     if (ns < 4 && !manualDbg){ stop(); statCam(kind); toast("Couldn't read the window — come a bit closer and hold still"); return; }
     stop(); statFromPhoto(out, best ? best.pic : null, null);
+    $("impResult").scrollIntoView({block:"start"});   // the ways to import stand above it: without this it looks as if nothing was read
     const s2 = $("impStatus"); if (s2) s2.insertAdjacentHTML("beforeend", ` <span class="note">· ${pics.length} photos, ${ns} of ${keys.length} values sure</span>`);
   }
   ov.addEventListener("click", e => { const b = e.target.closest("[data-sc]"); if (b && b.dataset.sc === "close") stop();
     if (b && b.dataset.sc === "shut" && shutOk){ try { navigator.vibrate && navigator.vibrate(30); } catch(x){} shutOk(); }
     if (b && b.dataset.sc === "done"){ b.disabled = true; dbgDone = true; if (shutOk) shutOk(); if (!dbgCap) stop(); } });
-  if (later){ ov.classList.add("camoff"); say("good", "Reading your stat window…", ""); setTimeout(() => { if (!closed) multiRead(); }, 0); }
 }
-document.addEventListener("click", e => { const b = e.target.closest("[data-statcam]"); if (b) statCam(b.dataset.statcam); });
+document.addEventListener("click", e => { const b = e.target.closest("[data-statcam]"); if (!b) return; const k = b.dataset.statcam; k === "statdbg" ? statCam(k) : camTut(k, () => statCam(k)); });
 /* a picture of the CHARACTER INFO window (photo, screenshot or camera) → the check step with your picture, level, job and fame */
 async function handleCinfoPhoto(c){
   const im = $("impLive"); if (im) im.insertAdjacentHTML("beforeend", '<div class="note" id="ciRead" style="flex:1 1 100%;margin-top:8px">⏳ Reading your character info…</div>');
@@ -1888,7 +1884,7 @@ function gearCam(resume){
     <div class="gctop"><button type="button" class="btn small" data-gc="close" aria-label="Close">✕</button>
       <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
-    <div class="gchint">${resume && resume.statLater ? "<b>✓ Stat window scanned</b> — now your items. " : ""}Hover an item, hold still a moment — at <b>Scan next</b>, go on to the next item.</div>
+    <div class="gchint">Hover an item, hold still a moment — at <b>✓ Scanned</b>, go on to the next item.</div>
     <div class="gcstrip"></div>
     <div class="gcbot"><div class="gczoom" hidden><button type="button" data-zf="1">1×</button><button type="button" data-zf="3">3×</button><button type="button" data-zf="6">6×</button></div><button type="button" class="btn go" data-gc="check">Continue</button></div>
     <div class="gcrev" hidden></div>`;
@@ -2002,7 +1998,7 @@ function gearCam(resume){
   const close = (keep) => { unshape(); clearInterval(timer); clearInterval(tipTimer); camStop(); ov.remove(); unwatch(); guard.done(); if (!keep) scanSave({cam:null}); };
   const guard = camGuard(ov, () => close());
   // paused by the phone: start again with the items scanned so far
-  const unwatch = camWatch(ov, v, () => paused ? null : stream, () => { persist(true); close(true); gearCam({found}); });
+  const unwatch = camWatch(ov, v, () => paused ? null : stream, () => { persist(true); close(true); gearCam({found, groups}); });
   // the camera is off while you check your items (Niels): back on with "Scan more" / "Scan again"; reading goes on meanwhile
   const camStop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; v.srcObject = null; };
   const camStart = () => { if (stream) return; navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false})
@@ -2097,21 +2093,16 @@ function gearCam(resume){
   // (a blurry one is skipped), "Scan next" shows, and the item gets a card that says Processing… while its photos are read
   // in the background, one item after the other. Its photos vote together; still not clear after all of them: it stays,
   // marked to check (the check step at the end shows it)
-  const groups = []; let finishing = false;
+  const groups = resume && resume.groups || []; let finishing = false;   // photos not read yet from before the camera was paused
+  groups.forEach(gp => strip.append(gp.ph));
   // Check items: the camera stops, every scanned item is read now (with a percentage), then the check list shows
   async function finish(){
     if (finishing) return; finishing = true; paused = true; camStop();
-    const total = groups.length + (busy ? 1 : 0); if (!total){ finishing = false; return afterRead(); }
+    const total = groups.length + (busy ? 1 : 0); if (!total){ finishing = false; return showReview(); }
     const pc = document.createElement("div"); pc.className = "gcproc"; ov.appendChild(pc);
     const upd = () => { const left = groups.length + (busy ? 1 : 0); pc.innerHTML = `<b>Processing your items… ${Math.round(100 * (total - left) / total)}%</b><small>${total - left} of ${total} read</small>`; };
     upd(); while ((groups.length || busy) && ov.isConnected){ await new Promise(r => setTimeout(r, 250)); upd(); }
-    pc.remove(); finishing = false; if (ov.isConnected) afterRead(); }
-  // everything is read: the stat photos taken before the items now too (the stat check first, then this item check)
-  function afterRead(){
-    const pics = IMPW.statLater; if (!pics) return showReview();
-    IMPW.statLater = null; IMPW.gearReview = {found:Object.assign({}, found)}; persist(true); close(true); scanSave({cam:{found, review:true}});
-    IMPW.step = "stat"; LIVE.mode = "idle"; try { renderAll(); renderLive(); } catch(e){}   // the stat check shows on the stats step
-    statCam("stat", pics); }
+    pc.remove(); finishing = false; if (ov.isConnected) showReview(); }
   async function workGroup(gp){
     for (let i = 0; i < gp.pics.length; i++){ if (!ov.isConnected) return;
       for (let w = 0; capBusy && w < 100; w++) await new Promise(r => setTimeout(r, 100));   // the next item's 3 photos come first, then reading goes on
@@ -2240,7 +2231,7 @@ function gearCam(resume){
     const d = e.target.closest("[data-rdel]"); if (d){ readReview(); delete found[d.dataset.rdel]; persist(); const t = strip.querySelector(`.gcth[data-slot="${d.dataset.rdel}"]`); if (t) t.remove(); count(); showReview(); return; }
     const b = e.target.closest("[data-gc]"); if (!b) return;
     const a = b.dataset.gc;
-    if (a === "close") return close();
+    if (a === "close") return groups.length || Object.keys(found).length ? guard.ask() : close();
     if (a === "check") return groups.length || busy ? finish() : showReview();
     if (a === "back"){ readReview(); scanSave({cam:{found}}); rev.hidden = true; ov.classList.remove("reviewing"); paused = false; camStart(); Object.entries(found).forEach(([slot, f]) => { const t = strip.querySelector(`.gcth[data-slot="${slot}"] small`); if (t) t.innerHTML = tLabel(f); }); return; }
     if (a === "apply") return apply();
@@ -2324,7 +2315,7 @@ function flyIn(cards){
     a.onfinish = () => { im.remove(); cell.classList.remove("flyhide"); cell.classList.add("land"); setTimeout(() => cell.classList.remove("land"), 600); };
   }));
 }
-document.addEventListener("click", e => { if (e.target.closest("[data-gearcam]")) gearCam(); });
+document.addEventListener("click", e => { if (e.target.closest("[data-gearcam]")) camTut("gear", () => gearCam()); });
 if (window.__tess) window.__tess.item = tv => photoItem(tv);   // test hook: a tooltip read → the item
 document.addEventListener("click", e => { const b = e.target.closest("[data-mphelp]"); if (b) photoHelp(b.dataset.mphelp); });
 /* a gallery picture is being read (phones take a while): the fields stay hidden behind a loader until the values are in */
@@ -2402,7 +2393,7 @@ function gpBoxFlash(rs){
 document.addEventListener("click", ev => { const l = ev.target.closest("[data-gsel3]"); if (l) l.classList.add("sel"); else if (!ev.target.closest("#gpPaste")){ const s0 = document.querySelector("#gpPaste .gpleft.sel"); if (s0) s0.classList.remove("sel"); } });
 function gearFlash(rs){ const q = qState(); q.gflash = Date.now(); q.gsel = false;
   const r = (rs || []).filter(x => x && x.ok && x.slot).pop(); q.glast = r ? {slot:(SLOTS.find(z => z[0] === r.slot) || [, r.slot])[1], name:(S.gear[r.slot] || {}).name || ""} : null; renderLive(); setTimeout(() => { try { renderLive(); } catch(e){} }, 1700); }
-/* phone scanning (scan from the PC with your phone, and the live camera scanner) is still in testing: only on the test site for now */
+/* scanning from the PC with your phone (QR code) and the debug camera are still in testing: only on the test site for now. The phone's own camera scan: liveScanOn */
 function phoneScanOn(){ return typeof openRemote === "function" && (/github\.io$/i.test(location.hostname) && /damagecheck-test/i.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)); }
 function qState(){ return IMPW.q || (IMPW.q = {sel:null, stat:{}, cinfo:{}, gear:{n:0}}); }
 function qslotsHtml(){
@@ -2501,7 +2492,7 @@ function renderImp(){
     if (opts && IMPW.qview){ im.className = "implive qview"; im.innerHTML = qslotsHtml(); }
     else if (opts){ im.className = "implive scopts";
       im.innerHTML = `<div class="scopt main"><span class="scbig">🖥</span><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small><button class="btn go" data-livestat="1">Share screen</button></div>`
-        + (phoneScanOn() ? `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value — and please be patient if you decide to use this.</small><button class="btn" data-remotescan="1">Try it</button></div>` : "")
+        + (phoneScanOn() ? betaCard('<button class="btn" data-remotescan="1">Try it</button>') : "")
         + `<div class="scopt paste" data-qopen="1">${shotBtn("imp")}<span class="scbig">🖼</span><b>Paste Screenshots</b><small>Paste your stat window, character info and item tooltips with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</small><button class="btn" data-qopen="1">Open</button></div>` + IMPBACK;
     }
     else if (phone && IMPW.man) set("impLive", manCard());
