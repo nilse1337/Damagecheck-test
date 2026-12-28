@@ -15,5 +15,5 @@ for (const m of PAGES.monster[1]){ assert(m.pic, "no picture: " + m.name); asser
 const onMap = new Set(H.NODES.map(n => n[0])), pair = (a, b) => [a, b].sort().join(), roads = new Set(H.ROADS.map(r => pair(r[0], r[1]))), doors = new Set();
 for (const [a, L] of Object.entries(MAP_LINKS)) for (const [b] of L) if (onMap.has(a) && onMap.has(b)) doors.add(pair(a, b));
 assert.deepStrictEqual([...roads].sort(), [...doors].sort());
-for (const q of HOLLOW.matchAll(/href="#([^"]+)"/g)) assert(q[1] === "all" || HOLLOW.includes(`id="${q[1]}"`) || HOLLOW.includes(`data-mob="${q[1].slice(4)}"`), q[1]);
+for (const q of HOLLOW.matchAll(/href="#([^"]+)"/g)) assert(q[1] === "all" || HOLLOW.includes(`id="${q[1]}"`), q[1]);
 console.log("ok", Object.entries(PAGES).map(([k, q]) => `${k} ${q[1].length}`).join(", "));
