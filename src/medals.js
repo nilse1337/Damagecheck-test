@@ -43,8 +43,8 @@ const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_med
 // row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code, admin: from the login Worker
 let MED = {ev:{}, got:{}, row:null, rowT:0};
 try { MED = Object.assign(MED, JSON.parse(localStorage.getItem(MEDAL_KEY) || "{}")); } catch(e){}
-// what an admin changed for this account (admin.html): min / max = ranks given or held back per medal. Kept apart: got stays what you earned yourself
-const medalFix = w => (MED.fix || {})[w] || {};
+// what an admin changed for this account (admin.html): min / max = ranks given or held back per medal, give = borders unlocked for them. Kept apart: got stays what you earned yourself
+const medalFix = w => (MED.fix || {})[w] || {}, frameGiven = () => (MED.fix || {}).give || [];
 const medalDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const medalRank = k => medalOf(k) ? Math.min(medalFix("max")[k] ?? 9, Math.max((MED.got[k] || []).length, medalFix("min")[k] || 0)) : 0, medalTier = (m, r) => m.at.length > 1 ? r : 3, medalName = (m, r) => MEDAL_RANKS[medalTier(m, r) - 1], medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
 // your saves, without the random example characters · their levels, per character
@@ -133,9 +133,9 @@ const frameOff = k => (window.__siteOff || []).includes("border-" + k);
 const FRAME_SECRET = ["cherry", "xmas", "tiger", "sakura", "horntail"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k)),
   framePlays = n => [S, ...HIST.snaps].some(x => (x.charName || x.name || "").toLowerCase() === n),
   frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && GUILD.mine.includes("EightySix"),
-  frameHas = k => !frameOff(k) && (!!MED.admin || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : k === "sakura" ? !!MED.mitrandir : k === "horntail" ? !!MED.inakula : (MED.ev.border || []).includes(k)));
-// a secret border you just got and weren't told about yet
-const frameWon = () => FRAME_SECRET.find(k => annOwn(k === "xmas" ? "xmas" : "border") && !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" ? MED.ev.xmas : !MED.admin && frameHas(k)));
+  frameHas = k => !frameOff(k) && (!!MED.admin || frameGiven().includes(k) || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : k === "sakura" ? !!MED.mitrandir : k === "horntail" ? !!MED.inakula : (MED.ev.border || []).includes(k)));
+// a secret border you just got, or one an admin unlocked for you, and weren't told about yet
+const frameWon = () => [...FRAME_SECRET, ...frameGiven()].find(k => annOwn(k === "xmas" ? "xmas" : "border") && !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" && !frameGiven().includes(k) ? MED.ev.xmas : !MED.admin && frameHas(k)));
 const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !FRAME_SECRET.includes(f.k) && !frameOff(f.k) && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
 function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 // what you see behind it (scripts/build_skies.py); Sakura Castle and Horntail have their own in page2.html. Only a border you wear or look at loads it
