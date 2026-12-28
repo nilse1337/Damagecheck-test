@@ -4931,12 +4931,12 @@ function renderList(){
   listDraw(rows, rowHtml, "monsters");
 }
 /* the three lists come in small steps: the first rows straight away, then LIST_STEP more every time the end comes near the screen.
-   Items and maps stop at LIST_CAP, "Load more" goes on for as many again. Another list, search, filter or order starts at the top again */
-const LIST_FIRST = 12, LIST_STEP = 25, LIST_CAP = 100; let LIST = null;
+   They stop at LIST_CAP (Niels: 40), "Load more" goes on for as many again. Another list, search, filter or order starts at the top again */
+const LIST_FIRST = 12, LIST_STEP = 28, LIST_CAP = 40; let LIST = null;
 const LIST_IO = new IntersectionObserver(es => { if (es[es.length - 1].isIntersecting) listMore(); }, {rootMargin:"1000px"});
 function listDraw(rows, rowHtml, what){
   searchState();
-  const L = listState(), key = JSON.stringify([what, L ? [L.q, L.cat, L.f, L.sort, L.dir] : [S.search, S.sort, S.region, S.status, S.elFilter, S.exclude, S.exMode, S.showSpecial]]), was = LIST && LIST.key === key ? LIST : {n:LIST_FIRST, cap:L ? LIST_CAP : 1e9};
+  const L = listState(), key = JSON.stringify([what, L ? [L.q, L.cat, L.f, L.sort, L.dir] : [S.search, S.sort, S.region, S.status, S.elFilter, S.exclude, S.exMode, S.showSpecial]]), was = LIST && LIST.key === key ? LIST : {n:LIST_FIRST, cap:LIST_CAP};
   LIST = {key, rows, rowHtml, what, cap:was.cap, n:Math.min(was.n, rows.length)}; LIST.h = rows.slice(0, LIST.n).map(rowHtml).join("");
   const tb = $("tbody"); if (tb._html !== LIST.h || !tb.querySelector("tr[data-id],tr[data-item],tr[data-map]")){ tb.innerHTML = LIST.h; tb._html = LIST.h; } else tb.querySelector(":scope > :is(.listload,.lmore)")?.remove();   // the same rows stay: drawing them again costs time and blinks on phones
   listEnd();
@@ -4957,7 +4957,7 @@ function listMore(to = 0){
   const {rows, rowHtml, n} = LIST, h = rows.slice(n, LIST.n = Math.min(rows.length, Math.max(to, Math.min(n + LIST_STEP, LIST.cap)))).map(rowHtml).join(""), tb = $("tbody");
   tb.querySelector(":scope > :is(.listload,.lmore)")?.remove(); tb.insertAdjacentHTML("beforeend", h); tb._html = LIST.h += h; listEnd();
 }
-$("tbody").addEventListener("click", ev => { if (!ev.target.closest("#listMore")) return; const n = LIST.n; LIST.cap += LIST_CAP; listMore(); $("tbody").children[n]?.focus({preventScroll:true}); });
+$("tbody").addEventListener("click", ev => { if (!ev.target.closest("#listMore")) return; const n = LIST.n; LIST.cap = n + LIST_CAP; listMore(); $("tbody").children[n]?.focus({preventScroll:true}); });
 function mobBestMap(e){ const mp = (MOB_MAPS[String(e.id).replace(/^m/, "")] || [])[0]; return mp ? (MAP_NAMES[mp[0]] || [""])[0] : ""; }
 
 /* weakness colours: one per element, used everywhere */
