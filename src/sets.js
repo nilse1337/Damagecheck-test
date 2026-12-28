@@ -592,7 +592,7 @@ function usefulColumn0(R, L, goal, onSet){
     const hitUp = x.hit != null && R.base.hitP != null && x.hit - R.base.hitP > 0.004 ? `<span class="uhit">🎯 hit rate ${(R.base.hitP*100).toFixed(1)}% → ${(x.hit*100).toFixed(1)}%</span>` : '';
     const extra = x.kind === "scroll" ? `Tip: a ${esc(x.name)} that's already scrolled like this may be cheaper on the Free Market.` : '';
     const it = x.g * (x.share === undefined ? 1 : x.share), scp = x.g - it;
-    return `<div class="urow"><div class="urank">${i+1}</div><div class="uic">${x.kind === "scroll" ? scrollImg(x.sc.sc) : iconImg(x.id, "")}</div>
+    return `<div class="urow"><div class="urank">${i+1}</div><div class="uic" data-tip="${esc(gameTip(x))}">${x.kind === "scroll" ? scrollImg(x.sc.sc) : iconImg(x.id, "")}</div>
       <div class="umain"><div class="utitle"><b>${title}</b><span class="ugoal g-${x.goal.toLowerCase()}" title="What this upgrade mainly improves">${x.goal}</span></div>
         <div class="ufacts">${facts}</div>
         ${rowGrades(x)}
@@ -627,7 +627,7 @@ function altRow(a, goal, R, max){
   const ch = GSTATS.filter(([k]) => Math.abs(((a.to || {})[k] || 0) - ((a.from || {})[k] || 0)) >= 0.05)
     .map(([k, l]) => { const f = (a.from || {})[k] || 0, t = (a.to || {})[k] || 0; return `<span class="${t > f ? 'ok' : 'bad'}">${l} ${fmt(f)} → ${fmt(t)}</span>`; }).join(" · ");
   const it = a.g * (a.share === undefined ? 1 : a.share), scp = a.g - it;
-  return `<div class="ualt"><div class="sname">${iconImg(a.id, "")}<b>${buyName(a)}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
+  return `<div class="ualt"><div class="sname"><span data-tip="${esc(gameTip(a))}">${iconImg(a.id, "")}</span><b>${buyName(a)}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
     <div class="ufacts">${ch || 'same stats'}${a.sc ? ' · with ' + scShort(a.sc) + ' ' + scrollEach(a.sc.sc) : ''}</div>
     <div class="ufacts">${[a.sc ? splitLine(Object.assign({kind:"item"}, a)) : '', reqLine(a.it, w), a.hit != null && R.base.hitP != null && a.hit - R.base.hitP > 0.004 ? `🎯 hit rate ${(R.base.hitP*100).toFixed(1)}% → ${(a.hit*100).toFixed(1)}%` : ''].filter(Boolean).join(' · ')}</div>
     <div class="ubar">${it > 0 ? `<i class="ui" style="width:${it/max*100}%"></i>` : ''}${scp > 0 ? `<i class="us" style="width:${Math.max(2, scp/max*100)}%"></i>` : ''}</div></div>`;
@@ -863,13 +863,13 @@ window.__mf = {computeSets, usefulColumn, usefulList, setJob, histSnapshot, rend
     if (tip && tip.classList.contains("live") && tip.classList.contains("on") && !el){ clearTimeout(grace); grace = setTimeout(hide, 300); return; }   // give time to move into it
     clearTimeout(grace); hide(); if (!el || !el.dataset.tip) return;
     cur = el;
-    timer = setTimeout(() => showNow(el), 850);   // not too eager: only when you really rest on it
+    timer = setTimeout(() => showNow(el), el.dataset.tip.startsWith('<div class="mtip"') ? 60 : 850);   // not too eager: only when you really rest on it; the game's item tooltip comes at once, like in the game
   });
   function showNow(el, html){
     {
       if (!tip){ tip = document.createElement("div"); tip.className = "ftip"; document.body.appendChild(tip); }
-      tip.innerHTML = html || el.dataset.tip; tip.style.display = "block"; tip.classList.toggle("live", !!tip.querySelector("[data-spawntog]"));
-      const r = el.getBoundingClientRect(), vw = document.body.getBoundingClientRect().right, w = Math.min(340, vw - 20);   // body, not the window: the scrollbar strip covers the rest
+      tip.innerHTML = html || el.dataset.tip; tip.style.display = "block"; tip.classList.toggle("live", !!tip.querySelector("[data-spawntog]")); const game = !!tip.querySelector(".mtip"); tip.classList.toggle("mt", game);
+      const r = el.getBoundingClientRect(), vw = document.body.getBoundingClientRect().right, w = game ? 236 : Math.min(340, vw - 20);   // body, not the window: the scrollbar strip covers the rest
       tip.style.width = w + "px";
       tip.style.left = Math.max(10, Math.min(vw - w - 10, r.left + r.width/2 - w/2)) + "px";
       // below the thing it explains; above it only when there's no room below AND that doesn't cover the site's header
