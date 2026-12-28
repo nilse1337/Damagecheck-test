@@ -556,7 +556,9 @@ body .ftip.mt.mt.mt.mt{padding:0!important;border:0!important;background:none!im
 .tag.t-fly{background:color-mix(in srgb,#7dd3fc 18%,transparent);color:var(--tblue,#7dd3fc)}
 .ttpic{display:flex;align-items:center;justify-content:center;align-self:stretch}.mobpic{display:flex;align-items:center;justify-content:center;width:64px;height:100%;min-height:56px}.mobpic img{height:50px;width:auto;max-width:62px;object-fit:contain;image-rendering:pixelated}.mobpic.none{display:none}
 /* monster animations (mapspawns.js mobSpr*): sprite over the still picture, which keeps its place */
-.mobpic.spr{position:relative;visibility:visible!important}.mobpic.spr>img{visibility:hidden!important}
+.mobpic.spr{position:relative;visibility:visible!important}.mobpic.spr:not(.sprin)>img{visibility:hidden!important}
+/* the sheet comes in after the page: the sprite fades in over the still picture, which goes when it is there. The wait is for the browser to unpack the big sheet */
+.sprin>.mobspr{animation:mobRespawn .3s .4s ease-out both}
 .mobspr{position:absolute;left:50%;transform:translateX(-50%);display:block;background-repeat:no-repeat;pointer-events:none}
 .mobspr.px{image-rendering:pixelated}.mobspr.gone{opacity:0}.mobspr.respawn{animation:mobRespawn .45s ease-out}
 @keyframes mobRespawn{from{opacity:0}to{opacity:1}}
@@ -2836,6 +2838,9 @@ html{scrollbar-gutter:stable}
 @media (min-width:901px){#tbody tr{content-visibility:auto;contain-intrinsic-size:auto 64px}#tbody.ttmove tr{content-visibility:visible}}   /* .ttmove: the list slides along with an opened list, its rows must be there already (it stays on: taking it off empties them for a frame) */
 /* the "loading more monsters" row of the monster list */
 #tbody > tr.listload{display:block;grid-column:1/-1}
+#mobTable#mobTable #tbody > tr.lmore{display:block;border:0!important;background:none!important;box-shadow:none;transform:none;cursor:default}
+#mobTable#mobTable .lmore td{display:block;padding:10px 8px;text-align:center}
+#listMore{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:240px;min-height:48px;font-weight:700}#listMore small{font-size:11.5px;font-weight:500;color:var(--muted)}
 #tbody > tr.listload td{display:flex;align-items:center;justify-content:center;gap:10px;padding:18px 10px;color:var(--muted);font-size:13px;font-weight:700}
 #tbody > tr.listload .spin{width:18px;height:18px;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:lspin .8s linear infinite}
 @keyframes lspin{to{transform:rotate(360deg)}}
@@ -4900,13 +4905,21 @@ function renderList(){
 /* only the first rows are built straight away; the rest follows as soon as the visitor starts scrolling (once per visit) */
 function listDraw(rows, rowHtml, n, what){
   searchState();
+  // items and maps: 100 at a time is enough, a button at the end adds the rest. Another search, filter or list starts at 100 again
+  const L = listState(), key = L && JSON.stringify([what, L.q, L.cat, L.f]); if (LIST_ALL !== key) LIST_ALL = null;
+  const tail = L && LIST_ALL !== key ? rows.slice(LIST_CAP) : [];
+  const more = tail.length ? `<tr class="lmore"><td colspan="99"><button type="button" class="btn" id="listMore">Load more<small>${tail.length} more ${what === "drops" ? "items" : what}</small></button></td></tr>` : "";
+  LIST_MORE = more && (() => { LIST_ALL = key; const h = tail.map(rowHtml).join(""), tb = $("tbody"), at = tb.querySelector(":scope > .lmore"), last = at.previousElementSibling;
+    at.outerHTML = h; if (tb._html) tb._html = tb._html.replace(more, () => h); last.nextElementSibling.focus({preventScroll:true}); });
+  if (more) rows = rows.slice(0, LIST_CAP);
   const first = LIST_FULL ? rows.length : n;
-  const html = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more ${what}…</td></tr>` : "");
+  const html = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more ${what}…</td></tr>` : more);
   const tb = $("tbody"); if (!window.__phone1 || tb._html !== html || !tb.querySelector("tr[data-id],tr[data-item],tr[data-map]")){ tb.innerHTML = html; tb._html = html; }   // phones: the same rows stay, drawing them again blinks
-  LIST_REST = first < rows.length ? () => rows.slice(first).map(rowHtml).join("") : null;
+  LIST_REST = first < rows.length ? () => rows.slice(first).map(rowHtml).join("") + more : null;
 }
 /* the rest of the monster list (phones build every row at once): built on the first scroll (or when something needs every row, like stepping through monsters) */
-const LIST_FIRST = 12; let LIST_FULL = !!window.__phone1, LIST_REST = null;
+const LIST_FIRST = 12, LIST_CAP = 100; let LIST_FULL = !!window.__phone1, LIST_REST = null, LIST_ALL = null, LIST_MORE = null;
+$("tbody").addEventListener("click", ev => { if (ev.target.closest("#listMore")) LIST_MORE(); });
 function listFull(){
   LIST_FULL = true; const rest = LIST_REST; LIST_REST = null; if (!rest) return;
   const ld = document.querySelector("#tbody > .listload"); const html = rest();
@@ -5566,6 +5579,7 @@ $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME =
   // "New scan": the character you have now is saved first (unless you deleted it from your saved characters);
   // the scan then becomes a new saved character, or only updates this one when it is the same character (see impFinish)
   try { IMPW.fromName = hasChar() ? charKey(S.charName) : null; if (histDirty() && !(S.histNoAuto && skey(snapNow("")) === S.histNoAuto)){ histSnapshot("Saved before a new scan"); toast(`💾 ${S.charName || "Your character"} saved to your saved characters`); } } catch(e){}
+  mscwIcons();   // the item pictures the scanner compares with
   IMPW.from = Date.now(); IMPW.hub = ""; $("impHub").textContent = ""; IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.man = IMPW.cr = null; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
