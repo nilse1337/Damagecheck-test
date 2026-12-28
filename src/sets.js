@@ -166,6 +166,7 @@ function gradeBtns(slot, p){
   return `<div class="bseg" title="Scroll this item's slots">${[[0,"–"],[100,"100"],[60,"60"],[10,"10"],...(scrollsFor(SCROLL_TARGET[p.sub], CHAOS).length ? [[CHAOS,"Chaos"]] : [])].map(([v,l]) => `<button data-sgrade="${slot}:${v}" class="${cur===v?'on':''}" title="${v < 0 ? CHAOS_TIP : v ? v + '% scrolls' : 'no scrolls'}">${l}${v > 0 ? '%' : ''}</button>`).join("")}</div>`;
 }
 /* short "why this set" text: build focus + what it adds over what you wear */
+let WHY_OPEN = false;   // folded in at every visit, not saved (Niels: too much text)
 function setWhy(R){
   const gk = typeof buildGroup === "function" ? buildGroup() : null, G = gk ? BUILDS[gk] : null;
   const bk = G ? ((S.builds && S.builds[gk]) || detectBuild()) : null, B = G ? (G.list.find(x => x.k === bk) || G.list[0]) : null;
@@ -189,7 +190,7 @@ function setWhy(R){
     const one = evalLoadout({[slot]: R.loadScrolled[slot] || {st:p.st, sub:p.sub}}, R.model, R.mob, R.base).pct; if (one > 0.005) gains.push([label, one, p.name || (p.it && p.it.name) || label]); }
   gains.sort((a, b) => b[1] - a[1]);
   const pct = R.withScrolls.pct, d = deltaLine(R.withScrolls.d);
-  const open = S.whyOpen === true;
+  const open = WHY_OPEN;
   if (!open) return `<div class="setwhy closed" data-whytog="1" title="Show why this set was picked"><span class="whycar">▸</span> <b>🧭 Build goal & why this set</b></div>`;
   return `<div class="setwhy"><div class="whyhead" data-whytog="1" title="Hide"><span class="whycar">▾</span> <b>🧭 Build goal & why this set</b></div>${goal ? `<div class="sgoal"><b>Build goal:</b> ${goal}</div>` : ''}<b>Why this set:</b> ${focus}.
     ${pct > 0.0005 || (R.goal !== "damage" && d) ? `Compared to what you wear it changes ${d || 'stats'} → <b class="${pct < 0 ? 'bad' : 'ok'}">${pct < 0 ? '−' : '+'}${Math.abs(pct*100).toFixed(1)}% damage</b>.` : `Your current gear is already the best for this build — nothing here beats it.`}
@@ -748,7 +749,7 @@ function renderSets0(){
   return R;
 }
 document.addEventListener("click", ev => {
-  if (ev.target.closest("[data-whytog]")){ S.whyOpen = !S.whyOpen; renderAll(); return; }
+  if (ev.target.closest("[data-whytog]")){ WHY_OPEN = !WHY_OPEN; renderAll(); return; }
   const un = ev.target.closest("[data-unew]"); if (un){ S.usefulNew = un.dataset.unew === "1"; renderAll(); return; }
   const us = ev.target.closest("[data-usort]"); if (us){ S.usefulFixed = us.dataset.usort === "1"; S.usefulOrder = null; save(); renderAll(); return; }
   const v = ev.target.closest("[data-gview]"); if (v){ S.gearView = v.dataset.gview; renderAll(); return; }
