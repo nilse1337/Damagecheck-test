@@ -1,4 +1,4 @@
-// Most useful upgrades: Sorting on Fixed keeps the rows in place when a scroll % changes, Auto sorts again; the Chaos choice only uses Chaos scrolls. The selected monster changes nothing.
+// Most useful upgrades: Sorting on Fixed keeps the rows in place when a scroll % changes, Auto sorts again; the Chaos choice only uses Chaos scrolls; equal for the goal = most damage first. The selected monster changes nothing.
 // Needs the readable build that build.py leaves behind (/tmp/index.full.html): node src/test/sorting_test.js [screenshot folder]
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('assert');
 const R=path.join(__dirname,'../..'),OUT=process.argv[2];
@@ -42,4 +42,8 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  // Auto again: sorted again
  await click('[data-usort="0"]');await p.waitForTimeout(400);assert.ok(sorted(await rows()));
  assert.equal(await ev(`SCROLLS.filter(s=>s.destroy).length`),32);
+ // equal M.ATK for the goal Magic Attack: the glove with the most damage first (Blue Arten INT +4, not Dark Arten INT +2 LUK +2)
+ const gloves=n=>ev(`(()=>{setJob('fpmage');Object.assign(S.char,{int:400,luk:46,magic:500});S.level=80;S.usefulGoal='attack';S.usefulRowGrade={};S.gear={weapon:{name:'',sub:17,st:{matk:90},slots:0},gloves:{name:'${n}',sub:4,st:{int:4,critRate:2,matk:8},slots:0}};renderAll();
+  return stackBuys(usefulList(computeSets(),20)).filter(x=>x.slot==='gloves').flatMap(x=>[x,...x.alts||[]]).map(x=>x.name)})()`);
+ assert.deepEqual(await gloves('Blue Arten'),['Blue Arten','Dark Arten','Red Arten']);assert.equal((await gloves('Work Gloves'))[0],'Blue Arten');
  console.log('errs',errs);assert.equal(errs.length,0);await b.close();console.log('OK');})().catch(e=>{console.error(e);process.exit(1)});
