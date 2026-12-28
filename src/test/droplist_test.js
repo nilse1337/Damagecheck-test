@@ -36,9 +36,11 @@ console.log("ok", real.size);
   const a = JSON.parse(rd("../drops.json")).m, all = dropMerge(a, JSON.parse(rd("../mctdrops.json")).m); for (const id in a) assert(all[id].length >= a[id].length, id); assert(all[38].find(r => r[2] === "White Potion")[4] > 0);
 }
 { // scrolls by success rate and name
-  const hit = new Function(src.match(/const SC_RATE = .*\nconst dropHit = .*/)[0] + "; return dropHit")(), S = ["Gloves Attack Scroll: Chaos", "Gloves Attack Scroll: Greater", "Gloves Attack Scroll: Intermediate", "Gloves Attack Scroll: Lesser", "Overall Armor DEX Scroll: Intermediate", "Vaulter 2000", "Red Potion"], f = q => S.flatMap((n, i) => hit(n, q) ? [i] : []);
+  const hit = new Function(src.match(/const SC_RATE = .*\nconst dropHit = .*\n.*/)[0] + "; return dropHit")(), S = ["Gloves Attack Scroll: Chaos", "Gloves Attack Scroll: Greater", "Gloves Attack Scroll: Intermediate", "Gloves Attack Scroll: Lesser", "Overall Armor DEX Scroll: Intermediate", "Vaulter 2000", "Red Potion"], f = q => S.flatMap((n, i) => hit(n, q) ? [i] : []);
   assert(hit("Cat’s Eye", "cat's") && hit("Cat's Eye", "cat’s"));
-  assert.deepEqual([f("10%"), f("10"), f("60% gloves"), f("gloves attack 60%"), f("overall dex 60"), f("gloves 100%"), f("gloves 30%"), f("vaulter 2000"), f("gloves attack"), f("potion red")], [[0, 1], [0, 1, 3], [2], [2], [4], [3], [], [5], [0, 1, 2, 3], []]);
+  assert.deepEqual([f("10%"), f("10"), f("60% gloves"), f("gloves attack 60%"), f("overall dex 60"), f("gloves 100%"), f("gloves 30%"), f("vaulter 2000"), f("gloves attack"), f("potion red")], [[0, 1], [0, 1, 3], [2], [2], [4], [3], [], [5], [0, 1, 2, 3], [6]]);
+  for (const q of ["int cape", "cape int", "60% int cape"]) assert.deepEqual(["Cape INT Scroll: Intermediate", "Cape DEX Scroll: Intermediate", "INT Potion"].map(n => hit(n, q)), [true, false, false], q);
+  assert(hit("Cape DEX Scroll: Intermediate", "intermediate dex"));
 }
 { // the Stats column: main stats first, else the defence
   const g = rd("gear.js"), f = new Function(g.match(/const EXSTATS = .*/)[0] + "\n" + g.match(/const GSTATS = .*/)[0] + "\n" + g.match(/const REQ_KEYS = .*/)[0] + "\n" + src.match(/const STAT_LBL = .*/)[0] + "\n" + src.match(/const statList = .*/)[0] + "; return statList")();

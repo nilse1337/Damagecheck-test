@@ -15,6 +15,7 @@ const {chromium} = require("playwright"), assert = require("assert"), fs = requi
     await open("#drops?q=razor"); await p.waitForTimeout(1500); let s = await st(); assert(s.busy && !s.none && /Loading items/.test(s.list), JSON.stringify(s)); await shot("loading");
     go(); await p.evaluate(() => bootShow()); await p.waitForFunction(() => document.querySelector("#tbody [data-item]"), null, {timeout:3000}); s = await st(); assert(!s.busy && !s.none && s.rows === 1);
     await type("Zakum <Helmet> xyz"); s = await st(); assert(!s.busy && s.none === "Not found" && s.list === "No item found for “Zakum <Helmet> xyz”.", JSON.stringify(s)); await shot("none");
+    await type("int cape"); s = await st(); assert(s.rows >= 3 && await p.evaluate(() => [...document.querySelectorAll("#tbody .mname")].every(n => /^Cape INT Scroll/.test(n.textContent))), "int cape");
     await type("60% gloves attack"); s = await st(); assert(!s.none && s.rows === 2);
     await p.evaluate(() => document.querySelector('#qChips [data-dcat="0"]').click()); s = await st(); assert(s.none === "Filtered out" && /filters hide/.test(s.list), JSON.stringify(s));
     await p.evaluate(() => document.querySelector('#qChips [data-dcat="0"]').click());
