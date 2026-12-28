@@ -1,4 +1,4 @@
-// node src/test/lateload_test.js [folder of the built site] : the page doesn't wait for the monster animations, they replace the still pictures without an empty frame, and the scanner's item pictures only load for a scan
+// node src/test/lateload_test.js [folder of the built site] : the monster animations only load for an opened monster, they replace the still pictures without an empty frame, and the scanner's item pictures only load for a scan
 const {chromium} = require("playwright"), assert = require("assert"), fs = require("fs"), path = require("path"), DIR = process.argv[2] || path.join(__dirname, "../..");
 (async () => {
   const b = await chromium.launch();
@@ -13,7 +13,7 @@ const {chromium} = require("playwright"), assert = require("assert"), fs = requi
     p.goto("https://damagecheck.it/?lite=0").catch(() => {});
     await p.waitForFunction(() => document.body && document.querySelector("#welcomeTry") && !/\bboot/.test(document.documentElement.className), null, {timeout:15000});
     const shown = await p.evaluate(() => performance.now()); assert(shown < 3900, "shown before the 4 s limit: " + shown);
-    await p.evaluate(() => document.getElementById("welcomeTry").click()); await p.waitForTimeout(1200);
+    await p.evaluate(() => document.getElementById("welcomeTry").click()); await p.waitForTimeout(1200); assert(!asked.some(u => /mobs\/sprites/.test(u)), "no animations before a monster is opened or pointed at");
     await p.evaluate(() => { document.querySelector('#tbody tr[data-id] .mname').click(); });   // a window with an animated monster as well
     await p.waitForFunction(() => [...document.querySelectorAll(".mobpic[data-mob]")].some(e => !e.closest("#tbody,#topTrain") && e.offsetWidth && e.querySelector("img").complete)); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__gap = 0; window.__n = 0; const f = () => { for (const el of document.querySelectorAll(".mobpic[data-mob]")){ if (!el.offsetWidth || el.closest("#tbody,#topTrain,.mppic")) continue;

@@ -101,8 +101,8 @@ const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 &&
       kro = new ResizeObserver(kOnScroll); kro.observe(document.body); el._re = re; re();
     } else if (!on && el){ kP = -1; if (kro) kro.disconnect(); kro = null; removeEventListener("resize", el._re); removeEventListener("scroll", kOnScroll); el.remove(); }
   }
-  // style 9: Christmas — snow, northern lights, snowy islands from "The Hill of Christmas", "Extra Frosty Snow Zone" at the bottom (all maplestory.io)
-  const XSNOW = MSIO + "209080000/render/plain", XHILL = MSIO + "209000001/render/plain";
+  // style 9: Christmas — snow, northern lights, snowy islands from "The Hill of Christmas", "Extra Frosty Snow Zone" at the bottom (from maplestory.io)
+  const XSNOW = "xmastown.webp?v=1", XHILL = "xmashill.webp?v=1";   // scripts/build_xmasmaps.py
   let xro = null, xraf = 0;
   // the island is stuck to the side of the page (mirrored on the right): `cut` = the column of the picture at the edge, where only ground or fence stands (225: with the big tree, 905: the last two trees)
   const xhill = (sc, side, cut, y) => { const x = Math.round(cut * sc); return `<i class="isl" style="left:${side === "left" ? -x + "px" : `calc(100% + ${x}px)`};top:${y}px;transform:scale(${side === "left" ? sc : -sc},${sc});transform-origin:left top"></i>`; };

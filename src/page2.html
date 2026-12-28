@@ -2129,22 +2129,13 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 }
 /* monster list: no scroll box — it unrolls with the page; a fade at the bottom while more is coming */
 #pageCalc .tablewrap{max-height:none!important;overflow:clip!important}
-/* the fade sits on the last few shown rows, not as a mask over the whole (very tall) list: a mask that big made phones flash the whole page while scrolling */
-#pageCalc .tablewrap.hasmore #tbody > tr.mf3{opacity:.75}#pageCalc .tablewrap.hasmore #tbody > tr.mf2{opacity:.45}#pageCalc .tablewrap.hasmore #tbody > tr.mf1{opacity:.18}
-#pageCalc .tablewrap.hasmore tr.mmore td{padding:0!important;height:40px}
-#pageCalc .tablewrap.hasmore tr.mmore .mmorebtn{opacity:0;pointer-events:none}
 /* ACC chart: preview reset button */
 .cvsec h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .cvreset{font:700 11.5px inherit;letter-spacing:0;text-transform:none;padding:5px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line2));background:color-mix(in srgb,var(--accent) 16%,var(--panel2));color:var(--text);cursor:pointer}
 .cvreset[hidden]{display:none}
 @media (max-width:900px){.cvreset{min-height:36px;padding:6px 14px;font-size:13px}}
 /* ===== phone layout (≤900px) ===== */
-/* monster list (all screens): first half, the rest loads while scrolling */
-.mhid{display:none!important}
-tr.mmore{display:table-row}tr.mmore td{padding:10px 8px!important;text-align:center;border:0!important;background:none!important}
-tr.mmore .mmorebtn{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:260px;min-height:46px;font-weight:700;border-radius:12px}
-tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
-.mmore:not(tr),.lbl-s,.mfoldbtn,.sfs{display:none}.mfold{display:contents}
+.lbl-s,.mfoldbtn,.sfs{display:none}.mfold{display:contents}
 @media (max-width:900px){
   /* footer: always visible at the bottom of the screen, compact */
   body > .sitefoot{position:sticky!important;bottom:0;z-index:40!important;margin-top:16px;padding:6px 10px calc(4px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
@@ -2215,7 +2206,7 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   @media (max-width:700px){body > header .nav{order:2!important}
   body > header .hbtns{order:3;flex:1 1 100%;margin-left:0;justify-content:space-between}
   body > header .hbtns .worldsel{flex:0 0 auto;margin-right:auto}}
-  #topTrain,.mmore{scroll-margin-top:var(--navH, 60px)}
+  #topTrain{scroll-margin-top:var(--navH, 60px)}
   #charbar .cb-actions{display:flex;flex-wrap:wrap;gap:8px}
   #charbar .cb-actions .btn{min-height:42px;padding:8px 14px;font-size:14px}
   /* bigger tap targets */
@@ -2233,11 +2224,6 @@ tr.mmore .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   #pageHist .panel{max-width:100%;overflow:hidden}
   /* monster list: no box-in-a-box scrolling, the page scrolls; "show more" below */
   #pageCalc .tablewrap{max-height:none!important;overflow:clip!important}
-  .mhid{display:none!important}
-  .mmore{display:block;text-align:center;padding:10px 0 4px}
-  tr.mmore{display:table-row}tr.mmore td{padding:10px 8px!important;text-align:center;border:0!important;background:none!important}
-  .mmorebtn{width:100%;min-height:52px;font-size:15px;font-weight:800;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:14px;background:color-mix(in srgb,var(--accent) 14%,var(--panel2));border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line2))}
-  .mmorebtn small{font-size:11.5px;font-weight:500;color:var(--muted)}
   /* "save to history" bar: one compact line */
   .savetoast{left:10px!important;right:10px!important;bottom:12px;max-width:none!important;transform:translate(0,0)!important;padding:8px 8px 8px 12px;gap:8px}
   .savetoast:not(.on){transform:translate(0,140%)!important}
@@ -2836,7 +2822,7 @@ html.lite .litebar .x{text-decoration:none;color:var(--dim);margin-left:4px}
 html{scrollbar-gutter:stable}
 /* monster rows below the screen are only laid out when scrolled near (faster first render) */
 @media (min-width:901px){#tbody tr{content-visibility:auto;contain-intrinsic-size:auto 64px}#tbody.ttmove tr{content-visibility:visible}}   /* .ttmove: the list slides along with an opened list, its rows must be there already (it stays on: taking it off empties them for a frame) */
-/* the "loading more monsters" row of the monster list */
+/* the circle under the rows while more of the list comes */
 #tbody > tr.listload{display:block;grid-column:1/-1}
 #mobTable#mobTable #tbody > tr.lmore{display:block;border:0!important;background:none!important;box-shadow:none;transform:none;cursor:default}
 #mobTable#mobTable .lmore td{display:block;padding:10px 8px;text-align:center}
@@ -2844,6 +2830,8 @@ html{scrollbar-gutter:stable}
 #tbody > tr.listload td{display:flex;align-items:center;justify-content:center;gap:10px;padding:18px 10px;color:var(--muted);font-size:13px;font-weight:700}
 #tbody > tr.listload .spin{width:18px;height:18px;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:lspin .8s linear infinite}
 @keyframes lspin{to{transform:rotate(360deg)}}
+/* a window that was just clicked open: a turning circle until its content is there */
+#pageCalc .rcol.busy{min-height:240px}#pageCalc .rcol.busy > *{visibility:hidden}#pageCalc .rcol.busy::after{content:"";position:absolute;top:100px;left:calc(50% - 20px);width:40px;height:40px;border-radius:50%;border:4px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:lspin .8s linear infinite}
 #impModal.imploading .panel > :not(.mhead):not(#impSteps):not(#impLoad){display:none!important}
 #impLoad{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:36px 16px}
 #impLoad b{font-size:16px}#impLoad small{color:var(--muted);font-size:13px;line-height:1.4;max-width:30ch}
@@ -4925,39 +4913,41 @@ function renderList(){
       eph: () => `<td class="num c-eph">${eph ? `<b class="eph">${fmtEph(eph)}</b>` : '<span class="dim">—</span>'}</td>`,
       mesos: () => { const mz = mobAvgMz(e); return `<td class="num c-mesos">${mz ? `<span class="mz">${fmt(Math.round(mz))}</span>` : '<span class="dim">—</span>'}</td>`; },
     };
-    return `<tr data-id="${esc(e.id)}" class="${e.id===S.selectedId?'sel':''} ${wks.length ? 'elrow' : ''} ${e.isBoss ? 'bossrow' : ''}" ${wks.length ? `style="--ec:${WKC[wks[0]]}"` : ''}>
+    return `<tr data-id="${esc(e.id)}" class="${wks.length ? 'elrow' : ''} ${e.isBoss ? 'bossrow' : ''}" ${wks.length ? `style="--ec:${WKC[wks[0]]}"` : ''}>
       <td class="mcell c-name">${wks.length ? wkBg(wks, true) : ''}<div class="mc"><span class="pin ${S.pinned[e.id]?'on':''}" data-pin="${esc(e.id)}" title="${S.pinned[e.id] ? 'Unpin' : 'Pin to the top of the list'}">★</span>${mobPic(e)}<div class="mtxt"><div class="mline"><span class="mname">${esc(e.name)}</span>${elIcons(e, true, true)}${typeTags(e)}</div></div></div></td>
       ${cols.map(c => cell[c[0]]()).join("")}
     </tr>`;
   };
-  listDraw(rows, rowHtml, Math.max(LIST_FIRST, rows.findIndex(e => e.id === S.selectedId) + 1), "monsters");
+  listDraw(rows, rowHtml, "monsters");
 }
-/* only the first rows are built straight away; the rest follows as soon as the visitor starts scrolling (once per visit) */
-function listDraw(rows, rowHtml, n, what){
+/* the three lists come in small steps: the first rows straight away, then LIST_STEP more every time the end comes near the screen.
+   Items and maps stop at LIST_CAP, "Load more" goes on for as many again. Another list, search, filter or order starts at the top again */
+const LIST_FIRST = 12, LIST_STEP = 25, LIST_CAP = 100; let LIST = null;
+const LIST_IO = new IntersectionObserver(es => { if (es[es.length - 1].isIntersecting) listMore(); }, {rootMargin:"1000px"});
+function listDraw(rows, rowHtml, what){
   searchState();
-  // items and maps: 100 at a time is enough, a button at the end adds the rest. Another search, filter or list starts at 100 again
-  const L = listState(), key = L && JSON.stringify([what, L.q, L.cat, L.f]); if (LIST_ALL !== key) LIST_ALL = null;
-  const tail = L && LIST_ALL !== key ? rows.slice(LIST_CAP) : [];
-  const more = tail.length ? `<tr class="lmore"><td colspan="99"><button type="button" class="btn" id="listMore">Load more<small>${tail.length} more ${what === "drops" ? "items" : what}</small></button></td></tr>` : "";
-  LIST_MORE = more && (() => { LIST_ALL = key; const h = tail.map(rowHtml).join(""), tb = $("tbody"), at = tb.querySelector(":scope > .lmore"), last = at.previousElementSibling;
-    at.outerHTML = h; if (tb._html) tb._html = tb._html.replace(more, () => h); last.nextElementSibling.focus({preventScroll:true}); });
-  if (more) rows = rows.slice(0, LIST_CAP);
-  const first = LIST_FULL ? rows.length : n;
-  const html = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more ${what}…</td></tr>` : more);
-  const tb = $("tbody"); if (!window.__phone1 || tb._html !== html || !tb.querySelector("tr[data-id],tr[data-item],tr[data-map]")){ tb.innerHTML = html; tb._html = html; }   // phones: the same rows stay, drawing them again blinks
-  LIST_REST = first < rows.length ? () => rows.slice(first).map(rowHtml).join("") + more : null;
+  const L = listState(), key = JSON.stringify([what, L ? [L.q, L.cat, L.f, L.sort, L.dir] : [S.search, S.sort, S.region, S.status, S.elFilter, S.exclude, S.exMode, S.showSpecial]]), was = LIST && LIST.key === key ? LIST : {n:LIST_FIRST, cap:L ? LIST_CAP : 1e9};
+  LIST = {key, rows, rowHtml, what, cap:was.cap, n:Math.min(was.n, rows.length)}; LIST.h = rows.slice(0, LIST.n).map(rowHtml).join("");
+  const tb = $("tbody"); if (tb._html !== LIST.h || !tb.querySelector("tr[data-id],tr[data-item],tr[data-map]")){ tb.innerHTML = LIST.h; tb._html = LIST.h; } else tb.querySelector(":scope > :is(.listload,.lmore)")?.remove();   // the same rows stay: drawing them again costs time and blinks on phones
+  listEnd();
 }
-/* the rest of the monster list (phones build every row at once): built on the first scroll (or when something needs every row, like stepping through monsters) */
-const LIST_FIRST = 12, LIST_CAP = 100; let LIST_FULL = !!window.__phone1, LIST_REST = null, LIST_ALL = null, LIST_MORE = null;
-$("tbody").addEventListener("click", ev => { if (ev.target.closest("#listMore")) LIST_MORE(); });
-function listFull(){
-  LIST_FULL = true; const rest = LIST_REST; LIST_REST = null; if (!rest) return;
-  const ld = document.querySelector("#tbody > .listload"); const html = rest();
-  if (ld) ld.outerHTML = html; else $("tbody").insertAdjacentHTML("beforeend", html);
+/* marks the monster you picked */
+function listSel(){ const tb = $("tbody"); tb.querySelector("tr.sel")?.classList.remove("sel"); tb.querySelector(`tr[data-id="${CSS.escape(S.selectedId)}"]`)?.classList.add("sel"); }
+/* what stands under the rows: the turning circle (more rows come by themselves), the button, or nothing */
+function listEnd(){
+  const {rows, n, cap, what} = LIST, left = rows.length - n, tb = $("tbody"); LIST_IO.disconnect(); tb.style.minHeight = "";
+  listSel();
+  if (!left) return;
+  tb.insertAdjacentHTML("beforeend", n < cap ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading more…</td></tr>` : `<tr class="lmore"><td colspan="99"><button type="button" class="btn" id="listMore">Load more<small>${left} more ${what === "drops" ? "items" : what}</small></button></td></tr>`);
+  if (n < cap) LIST_IO.observe(tb.lastElementChild);
 }
-{ const go = () => { if (LIST_FULL) return; const ld = document.querySelector("#tbody > .listload"); if (ld) ld.classList.add("on"); requestAnimationFrame(() => setTimeout(listFull, 60)); };
-  addEventListener("scroll", go, {passive: true, capture: true}); addEventListener("wheel", go, {passive: true}); addEventListener("touchmove", go, {passive: true});
-  addEventListener("keydown", e => { if (/Arrow|Page|End|Home|^ $/.test(e.key)) go(); }); }
+/* the next rows go under the ones already there; to = at least this many */
+function listMore(to = 0){
+  if (!LIST || $("tbody")._html !== LIST.h) return;
+  const {rows, rowHtml, n} = LIST, h = rows.slice(n, LIST.n = Math.min(rows.length, Math.max(to, Math.min(n + LIST_STEP, LIST.cap)))).map(rowHtml).join(""), tb = $("tbody");
+  tb.querySelector(":scope > :is(.listload,.lmore)")?.remove(); tb.insertAdjacentHTML("beforeend", h); tb._html = LIST.h += h; listEnd();
+}
+$("tbody").addEventListener("click", ev => { if (!ev.target.closest("#listMore")) return; const n = LIST.n; LIST.cap += LIST_CAP; listMore(); $("tbody").children[n]?.focus({preventScroll:true}); });
 function mobBestMap(e){ const mp = (MOB_MAPS[String(e.id).replace(/^m/, "")] || [])[0]; return mp ? (MAP_NAMES[mp[0]] || [""])[0] : ""; }
 
 /* weakness colours: one per element, used everywhere */
@@ -5159,6 +5149,7 @@ const statBlock = (big, rows) => `<div class="mstat"><div class="msmain">${big.m
 function renderInspector(){
   const e = BYID.get(S.selectedId) || EVAL[0];
   if (!e){ $("insp").innerHTML = `<div class="empty">Select a monster</div>`; return; }
+  mobSprStart();
   S.selectedId = e.id;
   const d = e.dmg, ko = Number.isFinite(d.ko) ? d.ko : null, hc = e.raw >= 1 ? "ok" : e.missing <= 10 ? "near" : "bad";
   const mz = (() => { try { return mobMesos(e); } catch(x){ return null; } })();
@@ -5380,14 +5371,14 @@ function renderAll(){
       RR = rawRange(); evalMobs();
     } catch(e){ saved = REALC = null; prev = null; }
   }
-  renderChar(); { const t = $("topTrain"), sm = $("summary"); if (t && sm && sm.contains(t)) $("tview").after(t); } renderSummary(); placeTopList(); requestAnimationFrame(ttLink); renderList(); renderInspector(); if (MDRAWER) winDraw(); renderSettings();
+  renderChar(); { const t = $("topTrain"), sm = $("summary"); if (t && sm && sm.contains(t)) $("tview").after(t); } renderSummary(); placeTopList(); requestAnimationFrame(ttLink); renderList(); if (MDRAWER){ renderInspector(); winDraw(); } renderSettings();
   const bar = $("previewBar");
   if (prev){
     bar.style.display = "";
     bar.innerHTML = `🛡 <b>Preview: best possible upgrades (with the scrolls you picked)</b> — stats below include ${deltaLine(prev.d) || 'no changes'}${prev.acc !== saved.acc ? ` · ACC ${saved.acc} → ${prev.acc}` : ''}. <a href="#gear">See the set</a> · <a href="#" id="previewOff">Back to current gear</a>`;
   } else bar.style.display = "none";
   if (saved){ S.char = saved.char; S.baseAcc = saved.acc; REALC = null; }
-  try { renderKillGoals(); } catch(e){ console.error(e); }
+  if (MDRAWER) try { renderKillGoals(); } catch(e){ console.error(e); }
   save();
 }
 
@@ -5396,13 +5387,13 @@ document.addEventListener("pointerover", ev => { const g = ev.target.closest(".h
   if (!g){ d.innerHTML = d._was; d._was = ""; d.className = ""; return; }
   const e = BYID.get(g.dataset.hmob); if (!e) return;
   d._was = d._was || d.innerHTML; d.className = "hmob"; d.innerHTML = `${mobPic(e)}<span>Lv ${e.level} · <span class="${e.raw >= 1 ? "ok" : "no"}">${e.raw >= 1 ? "always hit" : Math.floor(e.hit * 100) + "% hit"}</span></span>`; });
+/* the row of a monster; one further down is drawn first */
+function mobListRow(id){ const i = LIST && LIST.what === "monsters" ? LIST.rows.findIndex(e => e.id === id) : -1; if (i >= LIST?.n) listMore(i + 1); return i < 0 ? null : document.querySelector(`#tbody tr[data-id="${CSS.escape(id)}"]`); }
 function goToMob(id){
   const e = BYID.get(id); if (!e) return; S.listTab = "mobs"; S.selectedId = id;
   if (!passFilters(e)){ $("btnResetFilters").click(); S.showSpecial = isSpecialMob(e); }   // hidden by your search or filters
   renderAll();
-  setTimeout(() => { const row = document.querySelector(`#tbody tr[data-id="${CSS.escape(id)}"]`); let b;
-    while (row && row.classList.contains("mhid") && (b = document.querySelector("#tbody .mmorebtn"))) b.click();   // the list shows its first half until you scroll
-    if (row) jumpToRow(row); }, 60);
+  setTimeout(() => { const row = mobListRow(id); if (row) jumpToRow(row); }, 60);
 }
 /* bring a monster row to the middle of the screen and let it glow for a few seconds */
 function jumpToRow(row){
@@ -5440,9 +5431,9 @@ document.addEventListener("click", ev => {
     // go to the top of the monster list to see the result (below the sticky header)
     setTimeout(() => { const L = document.querySelector("#pageCalc .panel.list") || $("tbody"); if (!L) return; const h = document.querySelector("body > header"), off = (h ? h.getBoundingClientRect().bottom : 0) + 10;
       window.scrollTo({top: L.getBoundingClientRect().top + window.scrollY - off, behavior: "smooth"}); }, 60); }
-  else if (t.dataset.jump !== undefined){ if (!t.dataset.jump) return; S.selectedId = t.dataset.jump; medalAdd("mobs", t.dataset.jump); renderAll(); winOpen("mob", S.selectedId, t); return; }   // At a glance / top 5: open the monster page right away, no scrolling
+  else if (t.dataset.jump !== undefined){ if (!t.dataset.jump) return; medalAdd("mobs", t.dataset.jump); winOpen("mob", t.dataset.jump, t); return; }   // At a glance / top 5: open the monster page right away, no scrolling
   else if (t.dataset.sort){ const [k, d] = S.sort.split(":"); const defDir = {hit:-1}[t.dataset.sort] || 1; S.sort = t.dataset.sort + ":" + (k === t.dataset.sort ? -d : defDir); }
-  else if (t.dataset.id){ S.selectedId = t.dataset.id; medalAdd("mobs", t.dataset.id); renderAll(); setDrawer(true); return; }
+  else if (t.dataset.id){ medalAdd("mobs", t.dataset.id); winOpen("mob", t.dataset.id); return; }
   renderAll();
 });
 function keepFocus(el){ const pos = el.selectionStart; renderAll(); if (document.activeElement !== el){ el.focus(); try { el.setSelectionRange(pos, pos); } catch(e){} } }
@@ -5880,7 +5871,7 @@ var MDRAWER = false;
 function setDrawer(on){ if (on) winOpen("mob", S.selectedId); else winShow([]); }
 /* another monster starts at the top of the window again */
 function drawerTop(){ const rc = $("mobDrawer"); if (rc) rc.scrollTop = 0; }
-function mobStep(d){ listFull(); const ids = [...document.querySelectorAll("#tbody tr[data-id]")].map(r => r.dataset.id); if (!ids.length) return; let i = ids.indexOf(S.selectedId); i = i < 0 ? 0 : (i + d + ids.length) % ids.length; S.selectedId = ids[i]; const w = WINS.filter(q => q.k === "mob").pop(); if (w) w.id = S.selectedId; renderAll(); drawerTop(); const row = document.querySelector(`#tbody tr[data-id="${CSS.escape(S.selectedId)}"]`); if (row) row.scrollIntoView({block:"nearest"}); }
+function mobStep(d){ const ids = LIST && LIST.what === "monsters" ? LIST.rows.map(e => e.id) : []; if (!ids.length) return; let i = ids.indexOf(S.selectedId); i = i < 0 ? 0 : (i + d + ids.length) % ids.length; S.selectedId = ids[i]; const w = WINS.filter(q => q.k === "mob").pop(); if (w) w.id = S.selectedId; shareSync(); mobPicked(); drawerTop(); const row = mobListRow(S.selectedId); if (row) row.scrollIntoView({block:"nearest"}); }
 document.addEventListener("keydown", e => { if (!MDRAWER || $("mobWins").inert || !$("mobDrawer").classList.contains("on") || e.target.closest("input,select,textarea")) return; if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); mobStep(e.key === "ArrowDown" ? 1 : -1); } });
 
 // custom mob
