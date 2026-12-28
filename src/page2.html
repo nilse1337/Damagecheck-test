@@ -2529,7 +2529,6 @@ html body header .btn.newscan{padding-left:10px!important;padding-right:10px!imp
 html body header .worldsel .wswap{padding:0 8px}
 }
 @media (max-width:400px){
-html body header .btn.newscan .nsw{display:none}
 html body header .hbtns{gap:4px!important}
 html body header .btn.resetbtn{padding-left:10px!important;padding-right:10px!important}
 html body header .worldsel .wswap{padding:0 6px;gap:4px}
@@ -2885,10 +2884,9 @@ html body .modal .panel.helppanel{width:min(780px,100%);padding:20px 22px}
 /* the top bar folds step by step when it doesn't fit (set by script) */
 html body header.hc1 #btnHelp .lbltxt,html body header.hc1 #btnSettings .lbltxt,html body header.hc1 .btn.resetbtn .lbltxt{display:none!important}
 html body header.hc2 .nav .nvl{display:none}
-html body header.hc3 .btn.newscan .nsw{display:none}
 html body header.hc4 .title > span{display:none}
 html body header.hc5 .worldsel button:not(.wswap){display:none}html body header.hc5 .worldsel .wswap{display:inline-flex}
-html body header.hc6 .btn.newscan .nsc{display:none}
+html body header.hc6 .btn.newscan .nsc{display:none}.btn.newscan .lbltxt::first-letter{text-transform:uppercase}
 /* above phones: everything on one row, or two: the logo and the buttons, then the pages over the full width */
 @media (min-width:701px){html body > header:not(.hcrow){flex-wrap:nowrap}html body > header.hcrow{flex-wrap:wrap;row-gap:6px}html body header.hcrow .nav{order:5;flex:1 1 100%;margin:0}html body header.hcrow .nav a{flex:1;justify-content:center;text-align:center}}
 /* keyboard users always see where they are */
@@ -3266,7 +3264,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
     <div class="worldsel" id="worldSel" title="World select"></div>
-    <button class="btn newscan" id="btnNewScan" data-tip="<b>Add new character</b><br>Scan a character to add it to your saved characters.<br>💾 Your current character is saved first, so nothing gets lost.<br>🔁 Scan the same character again (same name) and it is only updated, not added twice.">➕ <span class="lbltxt">Add<span class="nsw"> new</span><span class="nsc"> character</span></span></button>
+    <button class="btn newscan" id="btnNewScan" data-tip="<b>New scan</b><br>One button for two things, it picks the right one by itself from the name it scans:<br>➕ A new name: added to your saved characters.<br>🔁 A name you already have: that character is updated.<br>💾 Your current character is saved first, so nothing gets lost.">📷 <span class="lbltxt"><span class="nsc">New </span>scan</span></button>
     <button class="btn resetbtn" id="btnImport" title="Reset data" aria-label="Reset data">↺ <span class="lbltxt">Reset data</span></button>
     <button class="btn helpbtn" id="btnHelp" aria-label="Help: how the site works and where everything is" data-tip="<b>❓ Help</b><br>How the site works and where everything is. Shortcut: press <b>?</b>"><span class="hq" aria-hidden="true">?</span> <span class="lbltxt">Help</span></button>
     <button class="btn" id="btnSettings" title="Settings" aria-label="Settings">⚙ <span class="lbltxt">Settings</span></button>
@@ -3604,7 +3602,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
     </div>
     <div class="hsh">Buttons at the top</div>
     <ul class="hkeys">
-      <li><b>➕ Add new character</b> scan another character (or the same one again to update it).</li>
+      <li><b>📷 New scan</b> scan your character. A new name is added, a name you already have is updated.</li>
       <li><b>↺ Reset data</b> start over. Your saved history stays.</li>
       <li><b>Windia / Zenith</b> your world. It sets the market prices.</li>
       <li><b>⚙ Settings</b> formulas, darkness, ACC estimate, hidden suggestions.</li>
@@ -5306,7 +5304,7 @@ function renderAll(){
   $("btnImport").dataset.tip = '<b style="color:#ff6b6b">Reset data</b><br>Clears your character, gear and choices so you can start over. Your saved character history stays.';   // the two header buttons always stay the same
   $("welcome").classList.toggle("on", page !== "char" && !S.charImported && !S.charTemplate && !WELCOME_PEEK && !(typeof tourAt !== "undefined" && tourAt >= 0));
   { const nod = !S.charImported && !S.charTemplate; document.body.classList.toggle("nodata", nod);   // nothing scanned yet: one glowing "Get started!" instead of scan + reset
-    const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : 'Add<span class="nsw"> new</span><span class="nsc"> character</span>'; if (l.innerHTML !== t) l.innerHTML = t; } }
+    const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : '<span class="nsc">New </span>scan'; if (l.innerHTML !== t) l.innerHTML = t; } }
   if ($("tourOn")) $("tourOn").checked = S.tour === "on";
   RR = rawRange();
   EVAL = monsters().map(m => evaluate(m, RR));
@@ -5537,9 +5535,9 @@ function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch
  window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); localStorage.removeItem(LISTS_KEY); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme, tiles:S.tiles, tileMoved:S.tileMoved, tileOff:S.tileOff, tileAt:S.tileAt, tilePref:S.tilePref}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
 var NEWSCAN_NOTOUR = false, FROM_WELCOME = false;
 $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false;
-  // "Add new character": the character you have now is saved first (unless you deleted it from your saved characters);
+  // "New scan": the character you have now is saved first (unless you deleted it from your saved characters);
   // the scan then becomes a new saved character, or only updates this one when it is the same character (see impFinish)
-  try { IMPW.fromName = hasChar() ? charKey(S.charName) : null; if (histDirty() && !(S.histNoAuto && skey(snapNow("")) === S.histNoAuto)){ histSnapshot("Saved before adding a new character"); toast(`💾 ${S.charName || "Your character"} saved to your saved characters`); } } catch(e){}
+  try { IMPW.fromName = hasChar() ? charKey(S.charName) : null; if (histDirty() && !(S.histNoAuto && skey(snapNow("")) === S.histNoAuto)){ histSnapshot("Saved before a new scan"); toast(`💾 ${S.charName || "Your character"} saved to your saved characters`); } } catch(e){}
   IMPW.from = Date.now(); IMPW.hub = ""; $("impHub").textContent = ""; IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.man = IMPW.cr = null; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
@@ -5573,7 +5571,7 @@ const TOURS = {short: [
   {page:"gear", sel:"#gearPick,#scrColP,#setCol", t:"Upgrades", x:"<b>Most useful upgrades</b> lists the items and scrolls that add the most, with market prices. <b>Best possible upgrades</b> shows the best item for every slot at your level."},
   {page:"hist", sel:"#histBody", t:"Characters", x:"Every import is saved here. Pick a character to see its saves and how it grew, and switch to use it on every page."},
   {page:"tools", sel:"#toolList", t:"Tools", x:"Other free fan-made tools that work well next to this one, such as an EXP tracker, a guild manager and player rankings."},
-  {page:"calc", sel:".hbtns,.dcbtn", t:"The buttons at the top", x:"Pick your <b>world</b> for the right item prices. <b>Add new character</b> imports another one, <b>↺</b> starts over and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device.", n:"Pick your <b>world</b> for the right item prices. <b>Get started</b> imports your character and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device."},
+  {page:"calc", sel:".hbtns,.dcbtn", t:"The buttons at the top", x:"Pick your <b>world</b> for the right item prices. <b>New scan</b> adds a character, or updates it when you already have that name, <b>↺</b> starts over and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device.", n:"Pick your <b>world</b> for the right item prices. <b>Get started</b> imports your character and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device."},
   {page:"calc", sel:".dbgstyle", solo:1, t:"Make it yours", x:"The <b>Style</b> tab has 8 different looks. The light and dark version is at the bottom of the page. You can start a tour again with the <b>?</b> at the top."}
 ]};
 const TOUR_PAGE = {calc:["pageCalc", "#calc", "Home"], gear:["pageGear", "#gear", "Gear & Upgrades"], hist:["pageHist", "#history", "Characters"], tools:["pageTools", "#tools", "Tools"]};
