@@ -79,4 +79,4 @@ cd /home/claude/work && python3 build.py          # writes /home/claude/acc-sim/
 - Changes go to the test site first. They go to main only when Niels asks for it.
 - No API keys and no e-mail address in the code. The Cozy key lives only in the GitHub Actions secret `COZY_KEY`, the Maple Classic Tracker key only in `MCT_KEY`.
 - The Random tile (`k:"rnd"`) picks from `TILE_KINDS` + `GTILE_KINDS` by itself, so a tile left out there is never shown; test: `test/random_tile.js`.
-- Phone scanning stays off on main (`phoneScanOn()`), and so does the Next quests tile (`QUESTS_ON` in `quests.js`). Both look at the address, so the live site gets the same build as the test site.
+- Scanning from the PC with your phone (QR code) and the debug camera stay off on main (`phoneScanOn()`); the phone's own camera scan is on everywhere as beta (`liveScanOn`, `betaCard`, explained first by `camTut` in `shothelp.js`; test: `test/phonescan_test.js`). Also off: the Next quests tile (`QUESTS_ON` in `quests.js`). Both look at the address, so the live site gets the same build as the test site.
