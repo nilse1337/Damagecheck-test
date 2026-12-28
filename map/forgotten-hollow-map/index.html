@@ -15,8 +15,156 @@
 <meta property="og:image" content="https://damagecheck.it/hollow.webp">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../../pages.css">
-<style>:root{--plate:#131824;--ink:#f4f6fb;--case:#1a1008;--road:#ffe6ad;--lit:#f59e0b;--dot:#ffc42e;--dotink:#3a2405;--town:#3b9bff;--exit:#35d3e8;--fresh:#a9e34b;--quest:#c9a0ff;--shade:#05070bb3}
-main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{max-width:none;margin-bottom:12px}.hol{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+<style>html.boot main,html.boot footer,html.boot .sfgap,html.boot #liteBar,html.boot .dbgstyle,html.boot #st6bg,html.boot #st7bg,html.boot #st8bg,html.boot #st9bg{visibility:hidden}
+:root{
+  --bg:#0c0f15;--panel:#131824;--panel2:#1a2030;--line:#252d3e;--line2:#323c52;
+  --text:#e8ebf2;--muted:#8d96a9;--dim:#5f687c;
+  --accent:#f59e0b;--accent2:#fbbf24;--good:#10b981;--warn:#eab308;--bad:#ef4444;
+  --fire:#ff6a3d;--fireBg:rgba(255,106,61,.14);--ice:#4cc3ff;--iceBg:rgba(76,195,255,.14);
+  --mono:ui-monospace,"SFMono-Regular","JetBrains Mono",Menlo,Consolas,monospace;
+  --r:12px;
+}
+body.light{
+  --bg:#f2f3f6;--panel:#fff;--panel2:#f6f7fa;--line:#e2e5ec;--line2:#d2d7e1;
+  --text:#151a24;--muted:#596275;--dim:#8a92a3;--ice:#1592d6;--fire:#e2522a;--fireBg:rgba(255,106,61,.12);--iceBg:rgba(30,150,220,.12);
+}
+@media (min-width:901px){body.mdrawer > :is(#st8bg,#st9bg,#st9snow) *{animation-play-state:paused!important}
+}
+:is(body.day,body.st10.light,body.light:not([class*="st"])) .heqc .gchip.mn{color:var(--text)}
+body.st2{--bg:#0b0b12;--panel:rgba(14,16,28,.86);--panel2:rgba(20,23,40,.92);--line:#262a44;--line2:#363c62;--text:#eef1ff;--muted:#8c93b8;--dim:#5a6088;
+  --accent:#ffe04a;--accent2:#fff27a;--good:#3dff8b;--warn:#ffe04a;--bad:#ff4f6d;--c-char:#3ef2ff;--c-glance:#ff4fd8;--c-mobs:#ffe04a;
+  --mono:"Space Mono",ui-monospace,monospace;--sh:#2b2f6b;
+  font-family:"Space Mono",ui-monospace,monospace;font-size:13px;background:#0b0b12}
+body.st2 .st2cloud{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
+body.st3{--bg:#14132a;--panel:#1a1836;--panel2:#211e42;--line:#2a2652;--line2:#37326a;--text:#f6f3ea;--muted:#a8a4c7;--dim:#6f6a96;
+  --accent:#f5b942;--accent2:#ffd27a;--good:#34d399;--warn:#f5b942;--bad:#fb7185;--c-char:#a78bfa;--c-glance:#f5b942;--c-mobs:#fb7185;
+  --r:16px;--rb:12px;--rc:9px;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#14132a}
+body.st4{--bg:#11171f;--panel:#161d26;--panel2:#1c2531;--line:#26313f;--line2:#334152;--text:#e6e7ec;--muted:#9a9ca8;--dim:#6b7280;
+  --accent:#42b4ff;--accent2:#7cccff;--good:#4ade80;--warn:#ff9900;--bad:#f87171;--c-char:#42b4ff;--c-glance:#ff9900;--c-mobs:#42b4ff;
+  --r:10px;--rb:20px;--rc:6px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#11171f}
+body.st5{--bg:#1b130d;--panel:#2a1d14;--panel2:#352619;--line:#4d3824;--line2:#6b4e2f;--text:#f3e6c8;--muted:#c2a97f;--dim:#8a744f;
+  --accent:#d9a441;--accent2:#f0c869;--good:#9ccc65;--warn:#e6b450;--bad:#d9573f;--c-char:#d9a441;--c-glance:#c0562f;--c-mobs:#7fa36b;
+  --r:6px;--rb:6px;--rc:4px;font-family:"Crimson Text",Georgia,serif;font-size:15px;
+  background:radial-gradient(1200px 600px at 20% -10%,rgba(217,164,65,.12),transparent 60%),linear-gradient(180deg,#22170f,#160f0a);background-attachment:fixed}
+body.st7{--bg:#0d1208;--panel:rgba(22,26,14,.86);--panel2:rgba(32,36,20,.9);--line:#3e4424;--line2:#5c5f33;--text:#efe8cf;--muted:#c2b88f;--dim:#8a8360;
+  --accent:#9bcf4a;--accent2:#d8c06a;--good:#9bcf4a;--warn:#e0b84e;--bad:#d9603f;--c-char:#d8c06a;--c-glance:#c98a3e;--c-mobs:#9bcf4a;
+  font-family:Nunito,system-ui,sans-serif;background:#0d1208}
+body.st7 #st7bg{position:absolute;top:0;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;background:#0d1208 url("../../forest.webp?v=2") center top/auto 600px repeat}
+body.st7 #st7bg::after{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(5,8,3,.30),rgba(5,8,3,.10) 30%,rgba(5,8,3,.40))}
+body.st7 #st7bg .p{position:absolute;background-image:var(--pat);background-repeat:no-repeat;filter:drop-shadow(0 8px 10px rgba(0,0,0,.55))}
+.gnd{position:absolute;left:0;right:0;bottom:0}
+.gnd::before,.gnd::after{content:"";position:absolute;inset:0;background:var(--pic) 50% 100%/var(--w) auto repeat-x}
+.gnd::before{background-position-x:calc(50% + var(--sh)*var(--w));--m:linear-gradient(90deg,transparent 47%,#000 47% 53%,transparent 53%) calc(50% + var(--w)/2) 0/var(--w) 100% repeat-x;-webkit-mask:var(--m);mask:var(--m)}
+body.st7 #st7bg .town{--pic:var(--town);--sh:.085;--w:min(1700px,max(900px,110vw));height:calc(var(--w)*1435/3073);filter:drop-shadow(0 -6px 18px rgba(0,0,0,.5))}
+body.st7.day #st7bg::after{background:linear-gradient(180deg,rgba(255,250,220,.18),rgba(255,250,220,.08))}
+body.st7.day #st7bg{filter:brightness(1.35) saturate(1.1)}
+body.st8{--bg:#1d1220;--panel:rgba(30,18,34,.86);--panel2:rgba(44,26,46,.9);--line:#4c2c4a;--line2:#6e3d5e;--text:#fbeee6;--muted:#e0b9b0;--dim:#a07d86;
+  --accent:#ff9a4a;--accent2:#ffd08a;--good:#8fd16a;--warn:#ffc24a;--bad:#ff5a5a;--c-char:#ffb35a;--c-glance:#ff6f61;--c-mobs:#c58cff;
+  font-family:Nunito,system-ui,sans-serif;background:#2b1838}
+body.st8 #st8bg{position:fixed;top:0;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;will-change:transform;transition:transform .45s cubic-bezier(.2,.7,.3,1);
+  background:linear-gradient(180deg,#1e1029 0%,#3a1b49 20%,#6a2b5a 42%,#b0455a 62%,#e27a5e 76%,#f7c492 86%,#f7c492 100%)}
+body.st8 #st8bg .deco{position:absolute;inset:0}
+body.st8 #st8bg .cl{position:absolute;display:block;background:url("../../kclouds.webp?v=1") no-repeat;transform-origin:left top;animation:st8drift linear infinite alternate}
+@keyframes st8drift{from{translate:-50px 0}to{translate:50px 0}}
+@media (prefers-reduced-motion:reduce){body.st8 #st8bg .cl{animation:none}
+body.st8 #st8bg{transition:none}
+}
+body.st8 #st8bg .p b{display:block;height:100%;background-image:var(--site);background-repeat:no-repeat}
+body.st8 #st8bg .p{position:absolute;filter:brightness(.82) saturate(.9) drop-shadow(0 14px 16px rgba(20,0,20,.55))}
+body.st8 #st8bg .sky{position:absolute;left:50%;bottom:0;width:max(100%,1131px);aspect-ratio:1131/707;transform:translateX(-50%);background:url("../../kerning.webp?v=1") center bottom/100% auto no-repeat;
+  -webkit-mask:linear-gradient(180deg,transparent 0,#000 22%);mask:linear-gradient(180deg,transparent 0,#000 22%)}
+body.st8 #st8bg .street{position:absolute;left:50%;bottom:0;width:max(4600px,110%);aspect-ratio:5414/1817;transform:translateX(-50%);background:var(--street) center bottom/100% auto no-repeat;filter:brightness(.8) saturate(.9) drop-shadow(0 -8px 20px rgba(0,0,0,.6))}
+@media (max-width:900px){body.st8 #st8bg .street{width:2700px}
+}
+body.st8.day #st8bg{filter:brightness(1.2) saturate(1.05)}
+body.st9{--bg:#0b1428;--panel:rgba(14,24,46,.9);--panel2:rgba(22,36,66,.92);--line:#23385f;--line2:#2f4a7a;--text:#f2f6ff;--muted:#b9c8e6;--dim:#7e90b4;
+  --accent:#e8434a;--accent2:#f5c542;--good:#4cc77a;--warn:#f5c542;--bad:#ff5d5d;--c-char:#f5c542;--c-glance:#e8434a;--c-mobs:#4cc77a;
+  --mono:"Chakra Petch",ui-monospace,monospace;font-family:"Chakra Petch",system-ui,sans-serif;font-weight:500;font-variant-numeric:tabular-nums;background:#0b1428}
+body.st9{background:linear-gradient(180deg,#03060e 0%,#0a1530 26%,#18305c 55%,#2d5189 80%,#4a77b2 100%) fixed!important}
+body.st9 #st9bg{position:absolute;top:0;left:0;right:0;z-index:0;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,transparent 0,transparent calc(100% - 900px),rgba(42,70,119,.55) calc(100% - 300px),rgba(74,111,165,.7))}
+body.st9 #st9bg .stars{position:absolute;inset:0 0 40% 0;opacity:.8;background:
+  radial-gradient(1.4px 1.4px at 7% 12%,#fff,transparent),radial-gradient(1.2px 1.2px at 23% 34%,#dfe8ff,transparent),radial-gradient(1.6px 1.6px at 41% 9%,#fff,transparent),
+  radial-gradient(1.2px 1.2px at 58% 27%,#fff6cf,transparent),radial-gradient(1.5px 1.5px at 76% 15%,#fff,transparent),radial-gradient(1.2px 1.2px at 91% 40%,#dfe8ff,transparent),
+  radial-gradient(1.3px 1.3px at 13% 61%,#fff,transparent),radial-gradient(1.1px 1.1px at 67% 55%,#fff,transparent),radial-gradient(1.4px 1.4px at 86% 72%,#fff6cf,transparent);background-size:620px 520px}
+body.st9 #st9bg .deco{position:absolute;inset:0}
+body.st9 #st9bg .isl{position:absolute;width:1251px;height:709px;background:var(--hill) no-repeat;filter:drop-shadow(0 18px 20px rgba(0,0,20,.55));clip-path:polygon(-60px -60px,735px -60px,735px 200px,1311px 200px,1311px 770px,-60px 770px)}
+body.st9 #st9bg .xcloud{position:absolute;width:188px;height:70px;background:var(--hill) -744px -102px no-repeat;filter:drop-shadow(0 10px 12px rgba(0,0,20,.5));animation:st9bob 7s ease-in-out infinite alternate}
+@keyframes st9bob{from{translate:0 -6px}to{translate:0 6px}}
+#st9aurora{position:fixed;left:0;top:0;width:100vw;height:72vh;z-index:0;pointer-events:none;opacity:.8;-webkit-mask:linear-gradient(180deg,#000 45%,transparent 92%);mask:linear-gradient(180deg,#000 45%,transparent 92%)}
+@media (prefers-reduced-motion:reduce){body.st9 #st9bg .xcloud{animation:none}
+}
+body.st9 #st9bg .gnd{--pic:var(--snowzone);--sh:.18;height:calc(var(--w)*.24);clip-path:inset(4% 0 0 0)}
+body.st9 #st9bg .town{--w:3007px;bottom:-10px}
+@media (max-width:900px){body.st9 #st9bg .town{--w:1754px}
+}
+body.st9 #st9bg .far{position:absolute;left:0;right:0;bottom:195px;height:600px;background:url("../../xmasback.webp?v=1") calc(50% + 230px) 0/auto 100% repeat-x}
+@media (max-width:900px){body.st9 #st9bg .far{bottom:114px;height:350px}
+}
+body.st9 #st9bg .town2{--w:1804px;bottom:166px;transform:scaleX(-1);filter:brightness(.62) saturate(.75) hue-rotate(-6deg)}
+@media (max-width:900px){body.st9 #st9bg .town2{--w:1052px;bottom:98px}
+}
+#st9snow{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#st9snow i{position:absolute;inset:-100% 0 0 0;background-repeat:repeat;will-change:transform;animation:st9fall linear infinite}
+#st9snow i:nth-child(1){background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2.5px 2.5px at 120px 90px,#fff,transparent),radial-gradient(1.8px 1.8px at 200px 160px,#fff,transparent),radial-gradient(2.2px 2.2px at 60px 210px,#fff,transparent);background-size:240px 240px;animation-duration:14s;opacity:.85}
+#st9snow i:nth-child(2){background-image:radial-gradient(3px 3px at 50px 60px,#fff,transparent),radial-gradient(3.5px 3.5px at 260px 200px,#fff,transparent),radial-gradient(2.8px 2.8px at 160px 320px,#fff,transparent);background-size:360px 380px;animation-duration:20s;opacity:.7}
+#st9snow i:nth-child(3){background-image:radial-gradient(1.3px 1.3px at 30px 40px,#fff,transparent),radial-gradient(1.2px 1.2px at 110px 140px,#fff,transparent),radial-gradient(1.4px 1.4px at 170px 60px,#fff,transparent);background-size:200px 180px;animation-duration:26s;opacity:.55}
+@keyframes st9fall{from{transform:translate3d(0,0,0)}to{transform:translate3d(-40px,50%,0)}}
+@media (prefers-reduced-motion:reduce){#st9snow i{animation:none}
+}
+body.st9.light{--bg:#2b4a7e;--panel:rgba(48,80,132,.92);--panel2:rgba(58,94,150,.94);--line:#5278b4;--line2:#668dca;--text:#fff;--muted:#dbe7fb;--dim:#b4c8e8;
+  --good:#6fe39a;--bad:#ff9a9a;--accent:#ff6f75;--fire:#ffb39c;--ice:#a5e0ff}
+body.st10{--bg:#15162a;--panel:#2a2c4e;--panel2:#33365c;--line:#40436d;--line2:#5a5e8e;--text:#fff;--muted:#b9bce0;--dim:#8a8db8;
+  --accent:#e9f03c;--accent2:#f3c94a;--good:#8fdc4f;--warn:#f3c94a;--bad:#ff7a7a;--c-char:#9a9fdc;--c-glance:#e9f03c;--c-mobs:#8fdc4f;
+  --bar1:#676a9c;--bar2:#45486f;--well:#1a1b31;--r:8px;--rb:5px;--rc:4px;font-family:Lexend,Nunito,system-ui,sans-serif;
+  background:var(--garden) center bottom 56px/1024px 320px repeat-x,linear-gradient(180deg,#0f1020,#1b1c38 700px,#23254a) #15162a!important;
+  --garden:url("data:image/png;base64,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")}
+body.st10.light{--bg:#cfd2ec;--panel:#eef0fc;--panel2:#dfe2f6;--line:#c0c4e4;--line2:#979cca;--text:#23254a;--muted:#51557f;--dim:#72769f;
+  --accent:#6f7f00;--accent2:#a87400;--good:#3f8f16;--warn:#a87400;--bad:#c23a4c;--c-char:#676a9c;--c-glance:#6f7f00;--c-mobs:#3f8f16;--well:#fff;
+  background:var(--garden) center bottom 56px/1024px 320px repeat-x,linear-gradient(180deg,#b9bde2,#d6d9f1 700px,#c3c7e8) #cfd2ec!important}
+body.st6{--bg:#120626;--panel:rgba(28,10,52,.82);--panel2:rgba(40,14,72,.88);--line:#3d1a6b;--line2:#5b2a96;--text:#fbeaff;--muted:#c49be0;--dim:#7d5aa3;
+  --accent:#ff2fb3;--accent2:#ff7ad1;--good:#2ef5c8;--warn:#ffb13b;--bad:#ff4f6d;--c-char:#2ef5c8;--c-glance:#ff2fb3;--c-mobs:#ffb13b;
+  --r:12px;--rb:10px;--rc:7px;font-family:Rajdhani,ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:500;background:#120626}
+body.st6 #st6bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;contain:strict;transform:translateZ(0);background:linear-gradient(180deg,#0d0420 0%,#2a0b4d 45%,#5d1665 62%,#120626 62.2%)}
+body.st6 #st6bg .sun{position:absolute;left:50%;top:22%;width:min(46vw,520px);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:linear-gradient(180deg,#ffe066 0%,#ff9a3c 40%,#ff2fb3 80%);-webkit-mask:repeating-linear-gradient(180deg,#000 0 14px,transparent 14px 18px) bottom/100% 55% no-repeat,linear-gradient(#000,#000) top/100% 46% no-repeat;mask:repeating-linear-gradient(180deg,#000 0 14px,transparent 14px 18px) bottom/100% 55% no-repeat,linear-gradient(#000,#000) top/100% 46% no-repeat;opacity:.55}
+body.st6 #st6bg .grid{position:absolute;left:-20%;right:-20%;bottom:0;height:38%;overflow:hidden;transform:perspective(320px) rotateX(62deg);transform-origin:top;opacity:.55}
+body.st6 #st6bg .grid::before{content:"";position:absolute;left:0;right:0;top:-60px;bottom:0;backface-visibility:hidden;background-image:linear-gradient(rgba(255,47,179,.65) 2px,transparent 2px),linear-gradient(90deg,rgba(46,245,200,.5) 2px,transparent 2px);background-size:60px 60px;will-change:transform;animation:st6grid 2.2s linear infinite}
+body.st6 #st6bg::before{content:"";position:absolute;left:50%;top:14%;width:min(70vw,780px);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,47,179,.28) 0%,rgba(255,47,179,.08) 45%,transparent 70%)}
+body.st6.scrolling #st6bg .grid::before,body.st6.mdrawer #st6bg .grid::before{animation-play-state:paused}
+@keyframes st6grid{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,60px,0)}}
+@media (prefers-reduced-motion:reduce){body.st6 #st6bg .grid::before{animation:none}
+}
+body.st2.day{--bg:#b7b1da;--panel:#c9c4e6;--panel2:#bfb9e0;--line:#a39bcf;--line2:#867cbd;--text:#17142f;--muted:#433e6b;--dim:#6a6592;background:#b7b1da;color:#17142f}
+body.st3.day{--bg:#c8b997;--panel:#d7c9aa;--panel2:#cec09e;--line:#b6a37a;--line2:#9c875a;--text:#1e1833;--muted:#4f4766;--dim:#776f89;background:#c8b997;color:#1e1833}
+body.st4.day{--bg:#b1bfcd;--panel:#c3cfda;--panel2:#b9c7d3;--line:#9daebf;--line2:#8196ab;--text:#111b25;--muted:#3c4c5b;--dim:#647585;background:#b1bfcd;color:#111b25}
+body.st5.day{--bg:#c8ab7a;--panel:#d7bf91;--panel2:#ceb483;--line:#ae8f59;--line2:#92733d;--text:#24180c;--muted:#58401f;--dim:#7d6340;background:#c8ab7a;color:#24180c}
+body.st6.day{--bg:#e2a6cf;--panel:rgba(240,196,227,.88);--panel2:rgba(233,182,218,.92);--line:#d48dbf;--line2:#c06fa8;--text:#2a0b4d;--muted:#7a4f95;--dim:#a787bd;
+  --accent:#e0168f;--accent2:#ff4fb8;--good:#0aa886;--warn:#d98200;--bad:#e3264a;--c-char:#0aa886;--c-glance:#e0168f;--c-mobs:#d98200;background:#e2a6cf}
+body.st6.day #st6bg{background:linear-gradient(180deg,#5aa9dc 0%,#8cc6ea 30%,#e9a6d2 52%,#e08cc4 62%,#e2a6cf 62.2%)}
+body.st6.day #st6bg .sun{background:linear-gradient(180deg,#fff7a8 0%,#ffd23f 45%,#ff8a3d 100%);opacity:.95;-webkit-mask:none;mask:none;box-shadow:none}
+body.st6.day #st6bg::before{background:radial-gradient(circle,rgba(255,214,64,.45) 0%,rgba(255,170,60,.12) 45%,transparent 70%)}
+body.st6.day #st6bg .grid{opacity:.4}
+body.st6.day #st6bg .grid::before{background-image:linear-gradient(rgba(224,22,143,.55) 2px,transparent 2px),linear-gradient(90deg,rgba(10,168,134,.45) 2px,transparent 2px)}
+@media (pointer:coarse){#st9snow{bottom:auto;height:100lvh}
+body.st9{isolation:isolate}
+body.st9 #st9bg .isl,body.st9 #st9bg .xcloud{filter:none!important}
+body.st9 #st9bg .xcloud{animation:none}
+}
+html.lite #st6bg,html.lite #st7bg,html.lite #st8bg,html.lite #st9bg,html.lite #st9aurora,html.lite #st9snow,html.lite .st2cloud{display:none!important}
+html.lite footer,html.lite .tablewrap,html.lite #st9aurora{-webkit-mask:none!important;mask:none!important}
+body.st9.light{--tglow:0 0 3px #0b1428,0 0 8px #0b1428,0 0 16px #0b1428,0 0 26px #0b1428}
+body.st2.lt{--accent:#5c3300;--dim:#4f4a75;--acfill:#ffe04a}
+body.st5.lt{--accent:#5c3300;--dim:#5e4726;--acfill:#d9a441}
+body.st6.lt{--accent:#96085c;--muted:#4a2266;--dim:#5d3378;--acfill:#ff7ac4;--popbg:#f0c4e3}
+body.st10.lt{--good:#0a6340;--warn:#7d4700;--bad:#ad1a2e;--accent2:#7d4700;--muted:#474b72;--accent:#4d5900;--dim:#565a82;--acfill:#b4cf2a}
+body.st9.light{--okbg:#25566f;--popbg:#2b4a7e;--accent:#ffb3b6;--acfill:#ff6f75;--good:#9cf0bb;--bad:#ffc4c4;--tblue:#cfe6ff;--tviolet:#e6dcff;--tamber:#ffd98a;--tgreen:#a9f5c4;--tred:#ffcaca}
+body.st7.light{--bad:#ff9673;--dim:#b8b088}
+body.st8.light{--bad:#ff9494;--dim:#cda8b1}
+body.st9.light{--accent2:#ffe08a;--warn:#ffe08a;--dim:#d3dff5}
+:root{--plate:#131824;--ink:#f4f6fb;--case:#1a1008;--road:#ffe6ad;--lit:#f59e0b;--dot:#ffc42e;--dotink:#3a2405;--veil:#04070c80;--town:#3b9bff;--exit:#35d3e8;--fresh:#a9e34b;--quest:#c9a0ff;--shade:#05070bb3}
+body{--link:var(--accent);--on:#1a1204;min-height:100vh;position:relative}body.lt{--on:#fff}body.light:not([class*="st"]){--link:#92500a;--on:#1a1204}.dbgstyle{display:none}main,.top,.foot{max-width:1397px;position:relative;z-index:1}h1,.lead,.foot,.near,.top{text-shadow:0 0 12px var(--bg),0 0 4px var(--bg)}.foot{border:0;color:var(--text)}
+.win{position:fixed;inset:0;z-index:9;background:var(--veil);display:grid;place-items:center}.win[hidden]{display:none}.win iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:none;color-scheme:light;opacity:0}.win.ready{background:none}.win.ready iframe{opacity:1}.win p{margin:0;padding:12px 18px;border-radius:10px;background:var(--panel);color:var(--text)}.win.ready p{display:none}
+@media (min-width:901px){html:not(.lite) body.blur>:is(main,.top,.foot){filter:blur(3px)}}body.blur{overflow:hidden}
+main{padding-top:0}h1{font-size:30px;margin:0}.lead{max-width:none;margin-bottom:12px}.hol{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
 .view{overflow:auto;overscroll-behavior-x:contain}.view svg{display:block;width:100%;height:auto;max-height:calc(100vh - 24px)}
 .view text{font:600 27px var(--head);fill:var(--ink);text-anchor:middle;dominant-baseline:central}.view .title{font-size:58px;fill:var(--dotink)}.view .num{font-size:19px;fill:var(--dotink)}.view .say{font-size:29px}.view .small{font-size:23px}.view .l{text-anchor:start}.view .r{text-anchor:end}
 .plate{fill:var(--plate);stroke:var(--c,var(--lit));stroke-width:3}.case{fill:none;stroke:var(--case);stroke-width:26;stroke-linecap:round}.road{fill:none;stroke:var(--road);stroke-width:14;stroke-linecap:round}.dash{stroke-dasharray:7 21;stroke-width:12}
@@ -34,12 +182,28 @@ main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{m
 @media (max-width:900px){.hol{grid-template-columns:minmax(0,1fr)}.view{max-height:78svh;margin-inline:-20px}.view svg{width:1150px;max-height:none}.side{position:static;max-height:none}
 .hol:has(.side.open){padding-bottom:56svh}.js .side.open{position:fixed;inset:auto 0 0;z-index:5;max-height:56svh;border-radius:16px 16px 0 0;box-shadow:0 -10px 40px var(--shade)}.js .side.open .bar{position:sticky;top:-16px;margin:-16px -16px 8px;padding:10px 16px;background:var(--panel);z-index:1}.shot img{height:130px}}
 @media (prefers-reduced-motion:no-preference){.halo{transition:opacity .15s}}</style>
+<script>(function(){ try {
+  var q = location.search.match(/[?&]lite=(1|0|auto)/), v;
+  if (q){ if (q[1] === "auto") localStorage.removeItem("msacc-lite"); else localStorage.setItem("msacc-lite", q[1]); }
+  v = localStorage.getItem("msacc-lite");
+  var lite = v === "1";
+  if (v !== "1" && v !== "0"){
+    var c = document.createElement("canvas"), o = {failIfMajorPerformanceCaveat: true};
+    var gl = c.getContext("webgl", o) || c.getContext("experimental-webgl", o);
+    if (!gl) lite = true;
+    else { var d = gl.getExtension("WEBGL_debug_renderer_info"), r = d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : "";
+      lite = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r);
+      var lc = gl.getExtension("WEBGL_lose_context"); if (lc) lc.loseContext(); }
+  }
+  if (lite) document.documentElement.classList.add("lite");
+} catch(e){} })();
+</script>
 </head>
 <body>
 <header class="top"><a class="brand" href="../../">damagecheck<i>.it</i></a><a href="../../">Calculator</a><a href="../../monster/">Monsters</a><a href="../../item/">Items</a><a href="../../map/">Maps</a></header>
 <main>
 <h1>Forgotten Hollow map</h1>
-<p class="lead">Click a map to see its monsters, NPCs and exits, or pick a monster to see where it lives.</p>
+<p class="lead">Click a map to see its monsters, NPCs and exits, or a monster to see where it lives and what you do to it.</p>
 <div class="hol"><div class="view"><svg viewBox="0 0 2000 1550" role="group" aria-label="Map of Forgotten Hollow"><image href="../../hollow.webp" width="2000" height="1550"/>
 <text class="title" x="363" y="144" aria-hidden="true">Forgotten Hollow</text>
 <path class="case" d="M1449 321C1505 271 1568 226 1672 183"/><path class="road" data-ends="forgotten-hollow cave-fairy-sanctuary" d="M1449 321C1505 271 1568 226 1672 183"/>
@@ -126,13 +290,13 @@ main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{m
 <a class="n quest" href="#the-tricolor-halls" data-id="the-tricolor-halls" data-mobs="" aria-label="The Tricolor Halls, no monsters"><circle class="halo" cx="717.5999999999999" cy="1398" r="30"/><circle class="dot" cx="717.5999999999999" cy="1398" r="21"/><text class="small" x="717.5999999999999" y="1459">The Tricolor</text><text class="small" x="717.5999999999999" y="1486">Halls</text></a>
 <a class="n quest" href="#the-dimlit-path" data-id="the-dimlit-path" data-mobs="" aria-label="The Dimlit Path, no monsters"><circle class="halo" cx="905.8" cy="1381" r="30"/><circle class="dot" cx="905.8" cy="1381" r="21"/><text class="small" x="905.8" y="1459">The Dimlit</text><text class="small" x="905.8" y="1486">Path</text></a>
 <a class="n quest" href="#lightless-hollow" data-id="lightless-hollow" data-mobs="" aria-label="Lightless Hollow, no monsters"><circle class="halo" cx="1094" cy="1398" r="30"/><circle class="dot" cx="1094" cy="1398" r="21"/><text class="small" x="1094" y="1459">Lightless</text><text class="small" x="1094" y="1486">Hollow</text></a>
-<a class="n quest" href="#the-abandoned-house" data-id="the-abandoned-house" data-mobs="" aria-label="The Abandoned House, no monsters"><circle class="halo" cx="1282.1999999999998" cy="1381" r="30"/><circle class="dot" cx="1282.1999999999998" cy="1381" r="21"/><text class="small" x="1282.1999999999998" y="1459">The Abandoned</text><text class="small" x="1282.1999999999998" y="1486">House</text></a>
+<a class="n quest" href="#the-abandoned-house" data-id="the-abandoned-house" data-mobs="800035" aria-label="The Abandoned House, level 50"><circle class="halo" cx="1282.1999999999998" cy="1381" r="30"/><circle class="dot" cx="1282.1999999999998" cy="1381" r="21"/><image href="../../mobs/pic/800035.png" x="1298.1999999999998" y="1320" width="62" height="62"/><text class="small" x="1282.1999999999998" y="1459">The Abandoned</text><text class="small" x="1282.1999999999998" y="1486">House</text></a>
 <a class="n quest" href="#zelya-s-home" data-id="zelya-s-home" data-mobs="" aria-label="Zelya’s Home, no monsters"><circle class="halo" cx="1470.3999999999999" cy="1398" r="30"/><circle class="dot" cx="1470.3999999999999" cy="1398" r="21"/><text class="small" x="1470.3999999999999" y="1459">Zelya’s</text><text class="small" x="1470.3999999999999" y="1486">Home</text></a>
 <a class="n quest" href="#the-hidden-hollow" data-id="the-hidden-hollow" data-mobs="" aria-label="The Hidden Hollow, no monsters"><circle class="halo" cx="1658.6" cy="1381" r="30"/><circle class="dot" cx="1658.6" cy="1381" r="21"/><text class="small" x="1658.6" y="1459">The Hidden</text><text class="small" x="1658.6" y="1486">Hollow</text></a>
 <a class="n quest" href="#road-s-end" data-id="road-s-end" data-mobs="" aria-label="Road’s End, no monsters"><circle class="halo" cx="1846.8" cy="1398" r="30"/><circle class="dot" cx="1846.8" cy="1398" r="21"/><text class="small" x="1846.8" y="1459">Road’s</text><text class="small" x="1846.8" y="1486">End</text></a>
 </svg></div>
 <aside class="side" aria-label="Details"><div class="mobs"><h2>Find a monster</h2><a class="clear" href="#all">Show all maps</a>
-<ul><li><a class="row" data-mob="21" href="#mob-21"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24</small></a></li><li><a class="row" data-mob="23" href="#mob-23"><img src="../../mobs/pic/23.png" alt="" loading="lazy"><span>Evil Eye</span><small>Lv 27</small></a></li><li><a class="row" data-mob="26" href="#mob-26"><img src="../../mobs/pic/26.png" alt="" loading="lazy"><span>Fairy</span><small>Lv 29</small></a></li><li><a class="row" data-mob="31" href="#mob-31"><img src="../../mobs/pic/31.png" alt="" loading="lazy"><span>Curse Eye</span><small>Lv 33</small></a></li><li><a class="row" data-mob="33" href="#mob-33"><img src="../../mobs/pic/33.png" alt="" loading="lazy"><span>Jr. Boogie 1</span><small>Lv 35</small></a></li><li><a class="row" data-mob="34" href="#mob-34"><img src="../../mobs/pic/34.png" alt="" loading="lazy"><span>Jr. Boogie 2</span><small>Lv 35</small></a></li><li><a class="row" data-mob="35" href="#mob-35"><img src="../../mobs/pic/35.png" alt="" loading="lazy"><span>Lupin</span><small>Lv 37</small></a></li><li><a class="row" data-mob="54" href="#mob-54"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39</small></a></li><li><a class="row" data-mob="55" href="#mob-55"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40</small></a></li><li><a class="row" data-mob="38" href="#mob-38"><img src="../../mobs/pic/38.png" alt="" loading="lazy"><span>Zombie Lupin</span><small>Lv 41</small></a></li><li><a class="row" data-mob="56" href="#mob-56"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42</small></a></li><li><a class="row" data-mob="57" href="#mob-57"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43</small></a></li><li><a class="row" data-mob="58" href="#mob-58"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45</small></a></li><li><a class="row" data-mob="59" href="#mob-59"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47</small></a></li><li><a class="row" data-mob="60" href="#mob-60"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50</small></a></li><li><a class="row" data-mob="61" href="#mob-61"><img src="../../mobs/pic/61.png" alt="" loading="lazy"><span>Myewood</span><small>Lv 54</small></a></li><li><a class="row" data-mob="62" href="#mob-62"><img src="../../mobs/pic/62.png" alt="" loading="lazy"><span>Rotten Mushroom</span><small>Lv 56</small></a></li><li><a class="row" data-mob="63" href="#mob-63"><img src="../../mobs/pic/63.png" alt="" loading="lazy"><span>Sporewood</span><small>Lv 59</small></a></li><li><a class="row" data-mob="700003" href="#mob-700003"><img src="../../mobs/pic/700003.png" alt="" loading="lazy"><span>Rotten Mushmom</span><small>Lv 60</small></a></li></ul></div>
+<ul><li><a class="row" data-mob="21" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24</small></a></li><li><a class="row" data-mob="23" href="../../monster/evil-eye/"><img src="../../mobs/pic/23.png" alt="" loading="lazy"><span>Evil Eye</span><small>Lv 27</small></a></li><li><a class="row" data-mob="26" href="../../monster/fairy/"><img src="../../mobs/pic/26.png" alt="" loading="lazy"><span>Fairy</span><small>Lv 29</small></a></li><li><a class="row" data-mob="31" href="../../monster/curse-eye/"><img src="../../mobs/pic/31.png" alt="" loading="lazy"><span>Curse Eye</span><small>Lv 33</small></a></li><li><a class="row" data-mob="33" href="../../monster/jr-boogie-1/"><img src="../../mobs/pic/33.png" alt="" loading="lazy"><span>Jr. Boogie 1</span><small>Lv 35</small></a></li><li><a class="row" data-mob="34" href="../../monster/jr-boogie-2/"><img src="../../mobs/pic/34.png" alt="" loading="lazy"><span>Jr. Boogie 2</span><small>Lv 35</small></a></li><li><a class="row" data-mob="35" href="../../monster/lupin/"><img src="../../mobs/pic/35.png" alt="" loading="lazy"><span>Lupin</span><small>Lv 37</small></a></li><li><a class="row" data-mob="54" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39</small></a></li><li><a class="row" data-mob="55" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40</small></a></li><li><a class="row" data-mob="38" href="../../monster/zombie-lupin/"><img src="../../mobs/pic/38.png" alt="" loading="lazy"><span>Zombie Lupin</span><small>Lv 41</small></a></li><li><a class="row" data-mob="56" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42</small></a></li><li><a class="row" data-mob="57" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43</small></a></li><li><a class="row" data-mob="58" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45</small></a></li><li><a class="row" data-mob="59" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47</small></a></li><li><a class="row" data-mob="60" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50</small></a></li><li><a class="row" data-mob="800035" href="../../monster/darkwood-fhpq/"><img src="../../mobs/pic/800035.png" alt="" loading="lazy"><span>Darkwood</span><small>Lv 50, boss</small></a></li><li><a class="row" data-mob="61" href="../../monster/myewood/"><img src="../../mobs/pic/61.png" alt="" loading="lazy"><span>Myewood</span><small>Lv 54</small></a></li><li><a class="row" data-mob="62" href="../../monster/rotten-mushroom/"><img src="../../mobs/pic/62.png" alt="" loading="lazy"><span>Rotten Mushroom</span><small>Lv 56</small></a></li><li><a class="row" data-mob="63" href="../../monster/sporewood/"><img src="../../mobs/pic/63.png" alt="" loading="lazy"><span>Sporewood</span><small>Lv 59</small></a></li><li><a class="row" data-mob="700003" href="../../monster/rotten-mushmom/"><img src="../../mobs/pic/700003.png" alt="" loading="lazy"><span>Rotten Mushmom</span><small>Lv 60, boss</small></a></li></ul></div>
 <section class="card" id="cave-fairy-sanctuary"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Cave Fairy Sanctuary</h2>
 <p class="muted">Shallow Passage. No monsters.</p>
 <a class="shot" href="../cave-fairy-sanctuary/"><img src="../../maps/010006001.webp" alt="Map of Cave Fairy Sanctuary" loading="lazy"></a>
@@ -164,77 +328,77 @@ main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{m
 <section class="card" id="the-end-of-fleeting-light"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">The End of Fleeting Light</h2>
 <p class="muted">Shallow Passage. Level 39 to 50.</p>
 <a class="shot" href="../the-end-of-fleeting-light/"><img src="../../maps/010006070.webp" alt="Map of The End of Fleeting Light" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 12×</small></a></li><li><a class="row" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 6×</small></a></li><li><a class="row" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 6×</small></a></li><li><a class="row" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 1×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="59" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 12×</small></a></li><li><a class="row" data-mob="57" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 6×</small></a></li><li><a class="row" data-mob="60" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 6×</small></a></li><li><a class="row" data-mob="54" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 1×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#forgotten-hollow">Forgotten Hollow</a><a href="#the-faded-canopy">The Faded Canopy</a><a href="#forbidden-entrance">Forbidden Entrance</a></div>
 <a class="go" href="../../#maps/map-010006070">Open in Damage Check</a></section>
 <section class="card" id="primeval-forest-i"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Primeval Forest I</h2>
 <p class="muted">Shallow Passage. Level 39 to 45.</p>
 <a class="shot" href="../primeval-forest-i/"><img src="../../maps/010006010.webp" alt="Map of Primeval Forest I" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 11×</small></a></li><li><a class="row" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 6×</small></a></li><li><a class="row" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 3×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="57" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 11×</small></a></li><li><a class="row" data-mob="58" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 6×</small></a></li><li><a class="row" data-mob="54" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 3×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#forgotten-hollow">Forgotten Hollow</a><a href="#primeval-forest-ii">Primeval Forest II</a></div>
 <a class="go" href="../../#maps/map-010006010">Open in Damage Check</a></section>
 <section class="card" id="primeval-forest-ii"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Primeval Forest II</h2>
 <p class="muted">Shallow Passage. Level 42 to 45.</p>
 <a class="shot" href="../primeval-forest-ii/"><img src="../../maps/010006020.webp" alt="Map of Primeval Forest II" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 9×</small></a></li><li><a class="row" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 6×</small></a></li><li><a class="row" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 4×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="58" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 9×</small></a></li><li><a class="row" data-mob="56" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 6×</small></a></li><li><a class="row" data-mob="57" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 4×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#primeval-forest-i">Primeval Forest I</a><a href="#primeval-forest-iii">Primeval Forest III</a><a href="#hanging-gardens-of-rot">Hanging Gardens of Rot<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006020">Open in Damage Check</a></section>
 <section class="card" id="primeval-forest-iii"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Primeval Forest III</h2>
 <p class="muted">Shallow Passage. Level 40 to 43.</p>
 <a class="shot" href="../primeval-forest-iii/"><img src="../../maps/010006030.webp" alt="Map of Primeval Forest III" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 6×</small></a></li><li><a class="row" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 5×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="57" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 6×</small></a></li><li><a class="row" data-mob="55" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 5×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#primeval-forest-ii">Primeval Forest II</a><a href="#the-valley-of-death">The Valley of Death<small>Hidden portal</small></a><a href="#forgotten-entrance-i">Forgotten Entrance I</a></div>
 <a class="go" href="../../#maps/map-010006030">Open in Damage Check</a></section>
 <section class="card" id="hanging-gardens-of-rot"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Hanging Gardens of Rot</h2>
 <p class="muted">Hidden Street. Level 39 to 47.</p>
 <a class="shot" href="../hanging-gardens-of-rot/"><img src="../../maps/010006022.webp" alt="Map of Hanging Gardens of Rot" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 29×</small></a></li><li><a class="row" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 21×</small></a></li><li><a class="row" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 19×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="57" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 29×</small></a></li><li><a class="row" data-mob="54" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 21×</small></a></li><li><a class="row" data-mob="59" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 19×</small></a></li></ul>
 <h3>NPCs</h3><ul><li><span class="row"><img src="../../maps/npc/715.webp" alt="" loading="lazy"><span>Tamya</span></span></li></ul>
 <h3>Connected maps</h3><div class="ways"><a href="#primeval-forest-ii">Primeval Forest II<small>Hidden portal</small></a><a href="#forgotten-dungeon-tunnel">Forgotten Dungeon Tunnel</a></div>
 <a class="go" href="../../#maps/map-010006022">Open in Damage Check</a></section>
 <section class="card" id="the-faded-canopy"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">The Faded Canopy</h2>
 <p class="muted">Shallow Passage. Level 39 to 45.</p>
 <a class="shot" href="../the-faded-canopy/"><img src="../../maps/010006072.webp" alt="Map of The Faded Canopy" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 13×</small></a></li><li><a class="row" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 13×</small></a></li><li><a class="row" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 12×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="55" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 13×</small></a></li><li><a class="row" data-mob="58" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 13×</small></a></li><li><a class="row" data-mob="54" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 12×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#forgotten-dungeon-tunnel">Forgotten Dungeon Tunnel<small>Hidden portal</small></a><a href="#the-end-of-fleeting-light">The End of Fleeting Light</a></div>
 <a class="go" href="../../#maps/map-010006072">Open in Damage Check</a></section>
 <section class="card" id="forgotten-dungeon-tunnel"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Forgotten Dungeon Tunnel</h2>
 <p class="muted">Shallow Passage. Level 33 to 40.</p>
 <a class="shot" href="../forgotten-dungeon-tunnel/"><img src="../../maps/010006071.webp" alt="Map of Forgotten Dungeon Tunnel" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 12×</small></a></li><li><a class="row" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 12×</small></a></li><li><a class="row" href="../../monster/curse-eye/"><img src="../../mobs/pic/31.png" alt="" loading="lazy"><span>Curse Eye</span><small>Lv 33, 4×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="54" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 12×</small></a></li><li><a class="row" data-mob="55" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 12×</small></a></li><li><a class="row" data-mob="31" href="../../monster/curse-eye/"><img src="../../mobs/pic/31.png" alt="" loading="lazy"><span>Curse Eye</span><small>Lv 33, 4×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#hanging-gardens-of-rot">Hanging Gardens of Rot</a><a href="#the-faded-canopy">The Faded Canopy<small>Hidden portal</small></a><a href="#sleepy-dungeon-v">Sleepy Dungeon V<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006071">Open in Damage Check</a></section>
 <section class="card" id="the-valley-of-death"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">The Valley of Death</h2>
 <p class="muted">Hidden Street. Level 24 to 47.</p>
 <a class="shot" href="../the-valley-of-death/"><img src="../../maps/010006031.webp" alt="Map of The Valley of Death" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 10×</small></a></li><li><a class="row" href="../../monster/zombie-lupin/"><img src="../../mobs/pic/38.png" alt="" loading="lazy"><span>Zombie Lupin</span><small>Lv 41, 7×</small></a></li><li><a class="row" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 6×</small></a></li><li><a class="row" href="../../monster/jr-boogie-1/"><img src="../../mobs/pic/33.png" alt="" loading="lazy"><span>Jr. Boogie 1</span><small>Lv 35, 3×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="59" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 10×</small></a></li><li><a class="row" data-mob="38" href="../../monster/zombie-lupin/"><img src="../../mobs/pic/38.png" alt="" loading="lazy"><span>Zombie Lupin</span><small>Lv 41, 7×</small></a></li><li><a class="row" data-mob="21" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 6×</small></a></li><li><a class="row" data-mob="33" href="../../monster/jr-boogie-1/"><img src="../../mobs/pic/33.png" alt="" loading="lazy"><span>Jr. Boogie 1</span><small>Lv 35, 3×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#primeval-forest-iii">Primeval Forest III<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006031">Open in Damage Check</a></section>
 <section class="card" id="forgotten-entrance-i"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Forgotten Entrance I</h2>
 <p class="muted">Shallow Passage. Level 40 to 43.</p>
 <a class="shot" href="../forgotten-entrance-i/"><img src="../../maps/010006040.webp" alt="Map of Forgotten Entrance I" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 11×</small></a></li><li><a class="row" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 10×</small></a></li><li><a class="row" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 6×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="57" href="../../monster/aqumander/"><img src="../../mobs/pic/57.png" alt="" loading="lazy"><span>Aqumander</span><small>Lv 43, 11×</small></a></li><li><a class="row" data-mob="55" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 10×</small></a></li><li><a class="row" data-mob="56" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 6×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#primeval-forest-iii">Primeval Forest III</a><a href="#forgotten-entrance-ii">Forgotten Entrance II</a></div>
 <a class="go" href="../../#maps/map-010006040">Open in Damage Check</a></section>
 <section class="card" id="forgotten-entrance-ii"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Forgotten Entrance II</h2>
 <p class="muted">Shallow Passage. Level 37 to 40.</p>
 <a class="shot" href="../forgotten-entrance-ii/"><img src="../../maps/010006050.webp" alt="Map of Forgotten Entrance II" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 14×</small></a></li><li><a class="row" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 12×</small></a></li><li><a class="row" href="../../monster/lupin/"><img src="../../mobs/pic/35.png" alt="" loading="lazy"><span>Lupin</span><small>Lv 37, 6×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="55" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 14×</small></a></li><li><a class="row" data-mob="54" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 12×</small></a></li><li><a class="row" data-mob="35" href="../../monster/lupin/"><img src="../../mobs/pic/35.png" alt="" loading="lazy"><span>Lupin</span><small>Lv 37, 6×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#forgotten-entrance-i">Forgotten Entrance I</a><a href="#forgotten-entrance-iii">Forgotten Entrance III</a></div>
 <a class="go" href="../../#maps/map-010006050">Open in Damage Check</a></section>
 <section class="card" id="forgotten-entrance-iii"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Forgotten Entrance III</h2>
 <p class="muted">Shallow Passage. Level 33 to 40.</p>
 <a class="shot" href="../forgotten-entrance-iii/"><img src="../../maps/010006060.webp" alt="Map of Forgotten Entrance III" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 19×</small></a></li><li><a class="row" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 14×</small></a></li><li><a class="row" href="../../monster/curse-eye/"><img src="../../mobs/pic/31.png" alt="" loading="lazy"><span>Curse Eye</span><small>Lv 33, 11×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="54" href="../../monster/glowshroom/"><img src="../../mobs/pic/54.png" alt="" loading="lazy"><span>Glowshroom</span><small>Lv 39, 19×</small></a></li><li><a class="row" data-mob="55" href="../../monster/raffle/"><img src="../../mobs/pic/55.png" alt="" loading="lazy"><span>Raffle</span><small>Lv 40, 14×</small></a></li><li><a class="row" data-mob="31" href="../../monster/curse-eye/"><img src="../../mobs/pic/31.png" alt="" loading="lazy"><span>Curse Eye</span><small>Lv 33, 11×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#forgotten-entrance-ii">Forgotten Entrance II</a><a href="#the-tree-tunnel-at-the-forest-up-north">The Tree Tunnel At the Forest Up North<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006060">Open in Damage Check</a></section>
@@ -248,42 +412,42 @@ main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{m
 <section class="card" id="sleepy-dungeon-v"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Sleepy Dungeon V</h2>
 <p class="muted">Dungeon. Level 6 to 58. This is the way to Sleepywood.</p>
 <a class="shot" href="../sleepy-dungeon-v/"><img src="../../maps/010005054.webp" alt="Map of Sleepy Dungeon V" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/dark-stone-golem/"><img src="../../mobs/pic/49.png" alt="" loading="lazy"><span>Dark Stone Golem</span><small>Lv 58, 19×</small></a></li><li><a class="row" href="../../monster/jr-necki/"><img src="../../mobs/pic/18.png" alt="" loading="lazy"><span>Jr. Necki</span><small>Lv 21, 9×</small></a></li><li><a class="row" href="../../monster/lupin/"><img src="../../mobs/pic/35.png" alt="" loading="lazy"><span>Lupin</span><small>Lv 37, 8×</small></a></li><li><a class="row" href="../../monster/curse-eye/"><img src="../../mobs/pic/31.png" alt="" loading="lazy"><span>Curse Eye</span><small>Lv 33, 5×</small></a></li><li><a class="row" href="../../monster/slime/"><img src="../../mobs/pic/7.png" alt="" loading="lazy"><span>Slime</span><small>Lv 6, 4×</small></a></li><li><a class="row" href="../../monster/jr-boogie-1/"><img src="../../mobs/pic/33.png" alt="" loading="lazy"><span>Jr. Boogie 1</span><small>Lv 35, 3×</small></a></li><li><a class="row" href="../../monster/jr-boogie-2/"><img src="../../mobs/pic/34.png" alt="" loading="lazy"><span>Jr. Boogie 2</span><small>Lv 35, 1×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="49" href="../../monster/dark-stone-golem/"><img src="../../mobs/pic/49.png" alt="" loading="lazy"><span>Dark Stone Golem</span><small>Lv 58, 19×</small></a></li><li><a class="row" data-mob="18" href="../../monster/jr-necki/"><img src="../../mobs/pic/18.png" alt="" loading="lazy"><span>Jr. Necki</span><small>Lv 21, 9×</small></a></li><li><a class="row" data-mob="35" href="../../monster/lupin/"><img src="../../mobs/pic/35.png" alt="" loading="lazy"><span>Lupin</span><small>Lv 37, 8×</small></a></li><li><a class="row" data-mob="31" href="../../monster/curse-eye/"><img src="../../mobs/pic/31.png" alt="" loading="lazy"><span>Curse Eye</span><small>Lv 33, 5×</small></a></li><li><a class="row" data-mob="7" href="../../monster/slime/"><img src="../../mobs/pic/7.png" alt="" loading="lazy"><span>Slime</span><small>Lv 6, 4×</small></a></li><li><a class="row" data-mob="33" href="../../monster/jr-boogie-1/"><img src="../../mobs/pic/33.png" alt="" loading="lazy"><span>Jr. Boogie 1</span><small>Lv 35, 3×</small></a></li><li><a class="row" data-mob="34" href="../../monster/jr-boogie-2/"><img src="../../mobs/pic/34.png" alt="" loading="lazy"><span>Jr. Boogie 2</span><small>Lv 35, 1×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#forgotten-dungeon-tunnel">Forgotten Dungeon Tunnel<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010005054">Open in Damage Check</a></section>
 <section class="card" id="forbidden-entrance"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Forbidden Entrance</h2>
 <p class="muted">Shallow Passage. Level 24 to 50.</p>
 <a class="shot" href="../forbidden-entrance/"><img src="../../maps/010006080.webp" alt="Map of Forbidden Entrance" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 13×</small></a></li><li><a class="row" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 12×</small></a></li><li><a class="row" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 4×</small></a></li><li><a class="row" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 3×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="59" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 13×</small></a></li><li><a class="row" data-mob="60" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 12×</small></a></li><li><a class="row" data-mob="21" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 4×</small></a></li><li><a class="row" data-mob="56" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 3×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#the-end-of-fleeting-light">The End of Fleeting Light</a><a href="#perilous-descent-i">Perilous Descent I<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006080">Open in Damage Check</a></section>
 <section class="card" id="perilous-descent-i"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Perilous Descent I</h2>
 <p class="muted">Deep Passage. Level 24 to 45.</p>
 <a class="shot" href="../perilous-descent-i/"><img src="../../maps/010006090.webp" alt="Map of Perilous Descent I" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 13×</small></a></li><li><a class="row" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 7×</small></a></li><li><a class="row" href="../../monster/jr-boogie-2/"><img src="../../mobs/pic/34.png" alt="" loading="lazy"><span>Jr. Boogie 2</span><small>Lv 35, 3×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="58" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 13×</small></a></li><li><a class="row" data-mob="21" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 7×</small></a></li><li><a class="row" data-mob="34" href="../../monster/jr-boogie-2/"><img src="../../mobs/pic/34.png" alt="" loading="lazy"><span>Jr. Boogie 2</span><small>Lv 35, 3×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#forbidden-entrance">Forbidden Entrance<small>Hidden portal</small></a><a href="#perilous-descent-ii">Perilous Descent II</a></div>
 <a class="go" href="../../#maps/map-010006090">Open in Damage Check</a></section>
 <section class="card" id="perilous-descent-ii"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Perilous Descent II</h2>
 <p class="muted">Deep Passage. Level 24 to 50.</p>
 <a class="shot" href="../perilous-descent-ii/"><img src="../../maps/010006100.webp" alt="Map of Perilous Descent II" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 12×</small></a></li><li><a class="row" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 11×</small></a></li><li><a class="row" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 4×</small></a></li><li><a class="row" href="../../monster/jr-boogie-1/"><img src="../../mobs/pic/33.png" alt="" loading="lazy"><span>Jr. Boogie 1</span><small>Lv 35, 2×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="58" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 12×</small></a></li><li><a class="row" data-mob="60" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 11×</small></a></li><li><a class="row" data-mob="21" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 4×</small></a></li><li><a class="row" data-mob="33" href="../../monster/jr-boogie-1/"><img src="../../mobs/pic/33.png" alt="" loading="lazy"><span>Jr. Boogie 1</span><small>Lv 35, 2×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#perilous-descent-i">Perilous Descent I</a><a href="#perilous-descent-iii">Perilous Descent III</a></div>
 <a class="go" href="../../#maps/map-010006100">Open in Damage Check</a></section>
 <section class="card" id="perilous-descent-iii"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Perilous Descent III</h2>
 <p class="muted">Deep Passage. Level 45 to 50.</p>
 <a class="shot" href="../perilous-descent-iii/"><img src="../../maps/010006110.webp" alt="Map of Perilous Descent III" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 9×</small></a></li><li><a class="row" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 5×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="60" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 9×</small></a></li><li><a class="row" data-mob="58" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 5×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#perilous-descent-ii">Perilous Descent II</a><a href="#decayed-tunnel-i">Decayed Tunnel I</a></div>
 <a class="go" href="../../#maps/map-010006110">Open in Damage Check</a></section>
 <section class="card" id="someone-else-s-grave"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Someone Else's Grave</h2>
 <p class="muted">Hidden Street. Level 24 to 60.</p>
 <a class="shot" href="../someone-else-s-grave/"><img src="../../maps/010006121.webp" alt="Map of Someone Else's Grave" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/rotten-mushroom/"><img src="../../mobs/pic/62.png" alt="" loading="lazy"><span>Rotten Mushroom</span><small>Lv 56, 4×</small></a></li><li><a class="row" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 2×</small></a></li><li><a class="row" href="../../monster/fairy/"><img src="../../mobs/pic/26.png" alt="" loading="lazy"><span>Fairy</span><small>Lv 29, 1×</small></a></li><li><a class="row" href="../../monster/rotten-mushmom/"><img src="../../mobs/pic/700003.png" alt="" loading="lazy"><span>Rotten Mushmom</span><small>Lv 60, 1×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="62" href="../../monster/rotten-mushroom/"><img src="../../mobs/pic/62.png" alt="" loading="lazy"><span>Rotten Mushroom</span><small>Lv 56, 4×</small></a></li><li><a class="row" data-mob="21" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 2×</small></a></li><li><a class="row" data-mob="26" href="../../monster/fairy/"><img src="../../mobs/pic/26.png" alt="" loading="lazy"><span>Fairy</span><small>Lv 29, 1×</small></a></li><li><a class="row" data-mob="700003" href="../../monster/rotten-mushmom/"><img src="../../mobs/pic/700003.png" alt="" loading="lazy"><span>Rotten Mushmom</span><small>Lv 60, boss</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#decayed-tunnel-i">Decayed Tunnel I<small>Hidden portal</small></a><a href="#rotten-house">Rotten House<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006121">Open in Damage Check</a></section>
@@ -297,42 +461,42 @@ main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{m
 <section class="card" id="decayed-tunnel-i"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Decayed Tunnel I</h2>
 <p class="muted">Deep Passage. Level 27 to 50.</p>
 <a class="shot" href="../decayed-tunnel-i/"><img src="../../maps/010006120.webp" alt="Map of Decayed Tunnel I" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 11×</small></a></li><li><a class="row" href="../../monster/evil-eye/"><img src="../../mobs/pic/23.png" alt="" loading="lazy"><span>Evil Eye</span><small>Lv 27, 9×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="60" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 11×</small></a></li><li><a class="row" data-mob="23" href="../../monster/evil-eye/"><img src="../../mobs/pic/23.png" alt="" loading="lazy"><span>Evil Eye</span><small>Lv 27, 9×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#perilous-descent-iii">Perilous Descent III</a><a href="#someone-else-s-grave">Someone Else's Grave<small>Hidden portal</small></a><a href="#decayed-tunnel-ii">Decayed Tunnel II<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006120">Open in Damage Check</a></section>
 <section class="card" id="decayed-tunnel-ii"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Decayed Tunnel II</h2>
 <p class="muted">Deep Passage. Level 35 to 47.</p>
 <a class="shot" href="../decayed-tunnel-ii/"><img src="../../maps/010006130.webp" alt="Map of Decayed Tunnel II" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 14×</small></a></li><li><a class="row" href="../../monster/zombie-lupin/"><img src="../../mobs/pic/38.png" alt="" loading="lazy"><span>Zombie Lupin</span><small>Lv 41, 4×</small></a></li><li><a class="row" href="../../monster/jr-boogie-2/"><img src="../../mobs/pic/34.png" alt="" loading="lazy"><span>Jr. Boogie 2</span><small>Lv 35, 2×</small></a></li><li><a class="row" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 2×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="59" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 14×</small></a></li><li><a class="row" data-mob="38" href="../../monster/zombie-lupin/"><img src="../../mobs/pic/38.png" alt="" loading="lazy"><span>Zombie Lupin</span><small>Lv 41, 4×</small></a></li><li><a class="row" data-mob="34" href="../../monster/jr-boogie-2/"><img src="../../mobs/pic/34.png" alt="" loading="lazy"><span>Jr. Boogie 2</span><small>Lv 35, 2×</small></a></li><li><a class="row" data-mob="56" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 2×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#decayed-tunnel-i">Decayed Tunnel I<small>Hidden portal</small></a><a href="#decayed-tunnel-iii">Decayed Tunnel III</a></div>
 <a class="go" href="../../#maps/map-010006130">Open in Damage Check</a></section>
 <section class="card" id="decayed-tunnel-iii"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Decayed Tunnel III</h2>
 <p class="muted">Deep Passage. Level 42 to 54.</p>
 <a class="shot" href="../decayed-tunnel-iii/"><img src="../../maps/010006140.webp" alt="Map of Decayed Tunnel III" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 10×</small></a></li><li><a class="row" href="../../monster/myewood/"><img src="../../mobs/pic/61.png" alt="" loading="lazy"><span>Myewood</span><small>Lv 54, 5×</small></a></li><li><a class="row" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 3×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="59" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 10×</small></a></li><li><a class="row" data-mob="61" href="../../monster/myewood/"><img src="../../mobs/pic/61.png" alt="" loading="lazy"><span>Myewood</span><small>Lv 54, 5×</small></a></li><li><a class="row" data-mob="56" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 3×</small></a></li></ul>
 <h3>NPCs</h3><ul><li><span class="row"><img src="../../maps/npc/711.webp" alt="" loading="lazy"><span>Jaime the Explorer</span></span></li></ul>
 <h3>Connected maps</h3><div class="ways"><a href="#decayed-tunnel-ii">Decayed Tunnel II</a><a href="#rotting-shaft-i">Rotting Shaft I<small>Hidden portal</small></a><a href="#lingering-regret">Lingering Regret</a></div>
 <a class="go" href="../../#maps/map-010006140">Open in Damage Check</a></section>
 <section class="card" id="rotting-shaft-i"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Rotting Shaft I</h2>
 <p class="muted">Deep Passage. Level 47 to 50.</p>
 <a class="shot" href="../rotting-shaft-i/"><img src="../../maps/010006141.webp" alt="Map of Rotting Shaft I" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 12×</small></a></li><li><a class="row" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 12×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="59" href="../../monster/rafflesia/"><img src="../../mobs/pic/59.png" alt="" loading="lazy"><span>Rafflesia</span><small>Lv 47, 12×</small></a></li><li><a class="row" data-mob="60" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 12×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#decayed-tunnel-iii">Decayed Tunnel III<small>Hidden portal</small></a><a href="#rotting-shaft-ii">Rotting Shaft II</a></div>
 <a class="go" href="../../#maps/map-010006141">Open in Damage Check</a></section>
 <section class="card" id="rotting-shaft-ii"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Rotting Shaft II</h2>
 <p class="muted">Deep Passage. Level 29 to 59.</p>
 <a class="shot" href="../rotting-shaft-ii/"><img src="../../maps/010006142.webp" alt="Map of Rotting Shaft II" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 14×</small></a></li><li><a class="row" href="../../monster/myewood/"><img src="../../mobs/pic/61.png" alt="" loading="lazy"><span>Myewood</span><small>Lv 54, 6×</small></a></li><li><a class="row" href="../../monster/sporewood/"><img src="../../mobs/pic/63.png" alt="" loading="lazy"><span>Sporewood</span><small>Lv 59, 2×</small></a></li><li><a class="row" href="../../monster/fairy/"><img src="../../mobs/pic/26.png" alt="" loading="lazy"><span>Fairy</span><small>Lv 29, 1×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="60" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 14×</small></a></li><li><a class="row" data-mob="61" href="../../monster/myewood/"><img src="../../mobs/pic/61.png" alt="" loading="lazy"><span>Myewood</span><small>Lv 54, 6×</small></a></li><li><a class="row" data-mob="63" href="../../monster/sporewood/"><img src="../../mobs/pic/63.png" alt="" loading="lazy"><span>Sporewood</span><small>Lv 59, 2×</small></a></li><li><a class="row" data-mob="26" href="../../monster/fairy/"><img src="../../mobs/pic/26.png" alt="" loading="lazy"><span>Fairy</span><small>Lv 29, 1×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#rotting-shaft-i">Rotting Shaft I</a></div>
 <a class="go" href="../../#maps/map-010006142">Open in Damage Check</a></section>
 <section class="card" id="lingering-regret"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Lingering Regret</h2>
 <p class="muted">Deep Passage. Level 29 to 54.</p>
 <a class="shot" href="../lingering-regret/"><img src="../../maps/010006150.webp" alt="Map of Lingering Regret" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/myewood/"><img src="../../mobs/pic/61.png" alt="" loading="lazy"><span>Myewood</span><small>Lv 54, 21×</small></a></li><li><a class="row" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 16×</small></a></li><li><a class="row" href="../../monster/fairy/"><img src="../../mobs/pic/26.png" alt="" loading="lazy"><span>Fairy</span><small>Lv 29, 5×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="61" href="../../monster/myewood/"><img src="../../mobs/pic/61.png" alt="" loading="lazy"><span>Myewood</span><small>Lv 54, 21×</small></a></li><li><a class="row" data-mob="58" href="../../monster/echopus/"><img src="../../mobs/pic/58.png" alt="" loading="lazy"><span>Echopus</span><small>Lv 45, 16×</small></a></li><li><a class="row" data-mob="26" href="../../monster/fairy/"><img src="../../mobs/pic/26.png" alt="" loading="lazy"><span>Fairy</span><small>Lv 29, 5×</small></a></li></ul>
 <h3>NPCs</h3><ul><li><span class="row"><img src="../../maps/npc/703.webp" alt="" loading="lazy"><span>Myra</span></span></li></ul>
 <h3>Connected maps</h3><div class="ways"><a href="#decayed-tunnel-iii">Decayed Tunnel III</a><a href="#bygone-days">Bygone Days<small>Hidden portal</small></a><a href="#precipice-of-darkness">Precipice of Darkness<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006150">Open in Damage Check</a></section>
@@ -346,21 +510,21 @@ main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{m
 <section class="card" id="precipice-of-darkness"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Precipice of Darkness</h2>
 <p class="muted">Deep Passage. Level 24 to 56.</p>
 <a class="shot" href="../precipice-of-darkness/"><img src="../../maps/010006160.webp" alt="Map of Precipice of Darkness" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/rotten-mushroom/"><img src="../../mobs/pic/62.png" alt="" loading="lazy"><span>Rotten Mushroom</span><small>Lv 56, 17×</small></a></li><li><a class="row" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 13×</small></a></li><li><a class="row" href="../../monster/zombie-lupin/"><img src="../../mobs/pic/38.png" alt="" loading="lazy"><span>Zombie Lupin</span><small>Lv 41, 6×</small></a></li><li><a class="row" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 2×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="62" href="../../monster/rotten-mushroom/"><img src="../../mobs/pic/62.png" alt="" loading="lazy"><span>Rotten Mushroom</span><small>Lv 56, 17×</small></a></li><li><a class="row" data-mob="60" href="../../monster/duskmander/"><img src="../../mobs/pic/60.png" alt="" loading="lazy"><span>Duskmander</span><small>Lv 50, 13×</small></a></li><li><a class="row" data-mob="38" href="../../monster/zombie-lupin/"><img src="../../mobs/pic/38.png" alt="" loading="lazy"><span>Zombie Lupin</span><small>Lv 41, 6×</small></a></li><li><a class="row" data-mob="21" href="../../monster/zombie-mushroom/"><img src="../../mobs/pic/21.png" alt="" loading="lazy"><span>Zombie Mushroom</span><small>Lv 24, 2×</small></a></li></ul>
 <h3>NPCs</h3><ul><li><span class="row"><img src="../../maps/npc/712.webp" alt="" loading="lazy"><span>Daniel the Scholar</span></span></li></ul>
 <h3>Connected maps</h3><div class="ways"><a href="#lingering-regret">Lingering Regret<small>Hidden portal</small></a><a href="#dilapidated-tomb">Dilapidated Tomb<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006160">Open in Damage Check</a></section>
 <section class="card" id="dilapidated-tomb"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Dilapidated Tomb</h2>
 <p class="muted">Deep Passage. Level 29 to 59.</p>
 <a class="shot" href="../dilapidated-tomb/"><img src="../../maps/010006161.webp" alt="Map of Dilapidated Tomb" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/rotten-mushroom/"><img src="../../mobs/pic/62.png" alt="" loading="lazy"><span>Rotten Mushroom</span><small>Lv 56, 13×</small></a></li><li><a class="row" href="../../monster/sporewood/"><img src="../../mobs/pic/63.png" alt="" loading="lazy"><span>Sporewood</span><small>Lv 59, 7×</small></a></li><li><a class="row" href="../../monster/fairy/"><img src="../../mobs/pic/26.png" alt="" loading="lazy"><span>Fairy</span><small>Lv 29, 4×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="62" href="../../monster/rotten-mushroom/"><img src="../../mobs/pic/62.png" alt="" loading="lazy"><span>Rotten Mushroom</span><small>Lv 56, 13×</small></a></li><li><a class="row" data-mob="63" href="../../monster/sporewood/"><img src="../../mobs/pic/63.png" alt="" loading="lazy"><span>Sporewood</span><small>Lv 59, 7×</small></a></li><li><a class="row" data-mob="26" href="../../monster/fairy/"><img src="../../mobs/pic/26.png" alt="" loading="lazy"><span>Fairy</span><small>Lv 29, 4×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#precipice-of-darkness">Precipice of Darkness<small>Hidden portal</small></a><a href="#another-sanctuary">Another Sanctuary<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006161">Open in Damage Check</a></section>
 <section class="card" id="another-sanctuary"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">Another Sanctuary</h2>
 <p class="muted">Deep Passage. Level 35 to 59.</p>
 <a class="shot" href="../another-sanctuary/"><img src="../../maps/010006162.webp" alt="Map of Another Sanctuary" loading="lazy"></a>
-<h3>Monsters</h3><ul><li><a class="row" href="../../monster/rotten-mushroom/"><img src="../../mobs/pic/62.png" alt="" loading="lazy"><span>Rotten Mushroom</span><small>Lv 56, 15×</small></a></li><li><a class="row" href="../../monster/sporewood/"><img src="../../mobs/pic/63.png" alt="" loading="lazy"><span>Sporewood</span><small>Lv 59, 7×</small></a></li><li><a class="row" href="../../monster/jr-boogie-1/"><img src="../../mobs/pic/33.png" alt="" loading="lazy"><span>Jr. Boogie 1</span><small>Lv 35, 3×</small></a></li><li><a class="row" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 2×</small></a></li></ul>
+<h3>Monsters</h3><ul><li><a class="row" data-mob="62" href="../../monster/rotten-mushroom/"><img src="../../mobs/pic/62.png" alt="" loading="lazy"><span>Rotten Mushroom</span><small>Lv 56, 15×</small></a></li><li><a class="row" data-mob="63" href="../../monster/sporewood/"><img src="../../mobs/pic/63.png" alt="" loading="lazy"><span>Sporewood</span><small>Lv 59, 7×</small></a></li><li><a class="row" data-mob="33" href="../../monster/jr-boogie-1/"><img src="../../mobs/pic/33.png" alt="" loading="lazy"><span>Jr. Boogie 1</span><small>Lv 35, 3×</small></a></li><li><a class="row" data-mob="56" href="../../monster/golden-stirge/"><img src="../../mobs/pic/56.png" alt="" loading="lazy"><span>Golden Stirge</span><small>Lv 42, 2×</small></a></li></ul>
 
 <h3>Connected maps</h3><div class="ways"><a href="#dilapidated-tomb">Dilapidated Tomb<small>Hidden portal</small></a></div>
 <a class="go" href="../../#maps/map-010006162">Open in Damage Check</a></section>
@@ -407,9 +571,9 @@ main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{m
 <h3>Connected maps</h3><div class="ways"><a href="#the-dimlit-path">The Dimlit Path</a><a href="#the-abandoned-house">The Abandoned House</a></div>
 </section>
 <section class="card" id="the-abandoned-house"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">The Abandoned House</h2>
-<p class="muted">Hidden Street. No monsters.</p>
+<p class="muted">Hidden Street. Level 50.</p>
 <a class="shot" href="../the-abandoned-house/"><img src="../../maps/080004500.webp" alt="Map of The Abandoned House" loading="lazy"></a>
-
+<h3>Monsters</h3><ul><li><a class="row" data-mob="800035" href="../../monster/darkwood-fhpq/"><img src="../../mobs/pic/800035.png" alt="" loading="lazy"><span>Darkwood</span><small>Lv 50, boss</small></a></li></ul>
 <h3>NPCs</h3><ul><li><span class="row"><img src="../../maps/npc/800100.webp" alt="" loading="lazy"><span>Zelya</span></span></li><li><span class="row"><img src="../../maps/npc/800103.webp" alt="" loading="lazy"><span>Amethyst Firefly</span></span></li></ul>
 <h3>Connected maps</h3><div class="ways"><a href="#lightless-hollow">Lightless Hollow</a><a href="#zelya-s-home">Zelya’s Home</a></div>
 <a class="go" href="../../#maps/map-080004500">Open in Damage Check</a></section>
@@ -435,27 +599,294 @@ main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{m
 <h3>Connected maps</h3><div class="ways"><a href="#the-hidden-hollow">The Hidden Hollow</a></div>
 <a class="go" href="../../#maps/map-080004700">Open in Damage Check</a></section></aside></div>
 <nav class="near" aria-label="More"><a href="../">All maps</a><a href="../../monster/">All monsters</a></nav>
+<script>{ let t = ""; try { t = JSON.parse(localStorage.getItem("msacc-fire-ice-v4")).theme; } catch(e){}   // Dark or Light as chosen on the main site, see syncLightInv in page2.html
+  const b = document.body, on = () => { const L = t === "light", d = /\bst[2-6]\b/.test(b.className); for (const [k, v] of [["light", L && !d], ["day", L && d], ["lt", L && !/\bst[789]\b/.test(b.className)]]) if (b.classList.contains(k) !== v) b.classList.toggle(k, v); };
+  new MutationObserver(on).observe(b, {attributes:true, attributeFilter:["class"]}); on(); }
+/* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest, 8 = Kerning dusk, 9 = Christmas, 10 = game window) ---------- */
+// Christmas season, every year: 1 December until 1 January 10:00 on the visitor's own clock (also the lights in page2.html; admin.html has the same rule)
+const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() < 10);
+(() => {
+  const KEY = "msacc-style";
+  let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
+  // in the season everyone starts once on the Christmas style (button 7), again every year; they can still switch away.
+  // After it the button is gone, and anyone still on it goes back to style 1, the default (xmasEnd below also does this on a page that is open at that moment)
+  try {
+    const d = new Date(), k = "msacc-xmas" + (d.getFullYear() - (d.getMonth() ? 2000 : 2001));   // msacc-xmas26 = Christmas 2026, 1 January 2027 included
+    if (xmasOn() && !localStorage.getItem(k)){ cur = "9"; localStorage.setItem(k, "1"); localStorage.setItem(KEY, cur); }
+  } catch(e){}
+  if (cur === "9" && !xmasOn()) cur = "1";
+  const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
+  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button><button data-st="10">8</button><i class="stmin" title="Hide the style picker" role="button" aria-label="Hide">‹</i>`;
+  document.body.appendChild(box);
+  let cv = null, raf = 0;
+  const FONTS = {"10":"family=Lexend:wght@500;600;700;800", "2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
+  function fonts(v){ if (!FONTS[v] || document.getElementById("stfonts" + v)) return; const l = document.createElement("link"); l.id = "stfonts" + v; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?" + FONTS[v] + "&display=swap"; document.head.appendChild(l); }
+  // style 6: a sunset sun and a moving neon grid floor behind the page
+  function synth(on){ let el = document.getElementById("st6bg"); if (on && !el){ el = document.createElement("div"); el.id = "st6bg"; el.innerHTML = '<div class="sun"></div><div class="grid"></div>'; document.body.prepend(el); } else if (!on && el) el.remove(); }
+  // the spinning point silhouette in the background: an egg shape of glowing dots, drawn without perspective
+  // style 7: the forest picture as a scrolling, seamless tile; Sleepywood pieces (rendered by maplestory.io) dress it up
+  const MSIO = "https://maplestory.io/api/GMS/83/map/";
+  const PAT = MSIO + "105040310/render/plain", TOWN = MSIO + "105040300/render/plain";
+  const PIECES = {vineA:[912,1072,232,184], vineB:[912,1672,232,196], plain:[912,2272,228,120], stone:[1003,772,48,48]};
+  let fro = null, fraf = 0;
+  function piece(k, x, y, flip){ const [px,py,w,h] = PIECES[k]; return `<i class="p" style="left:${x};top:${y}px;width:${w}px;height:${h}px;background-position:-${px}px -${py}px${flip ? ";transform:scaleX(-1)" : ""}"></i>`; }
+  // page height in page px without collapsing the background first (that collapse + rebuild made the whole site flash on every list load)
+  function pageH(){ const b = document.body, cs = getComputedStyle(b), zm = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    return Math.ceil(Math.max(b.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0), innerHeight / zm)); }
+  // put the pieces in, but keep the ones already there: when the page only grows, just the new pieces are added
+  function setPieces(box, html){ const old = box._html || ""; if (html === old) return;
+    if (old.startsWith(html)){   // page got shorter: take away only the extra pieces, or they stick out from behind the town at the bottom
+      const t = document.createElement("template"); t.innerHTML = html; while (box.children.length > t.content.children.length) box.lastElementChild.remove(); box._html = html; return; }
+    if (old && html.startsWith(old)) box.insertAdjacentHTML("beforeend", html.slice(old.length)); else box.innerHTML = html; box._html = html; }
+  function forestLayout(el){
+    const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
+    const T = 600, end = H - el.querySelector(".town").offsetHeight - 40, stones = el.offsetWidth < 500 ? 0 : 3; let html = "";   // nothing half behind the town; a narrow screen has no room for the stones
+    for (let k = 1; k * T + 110 < end; k++){   // one cluster per tile row, alternating sides, so the page always has a ledge in view
+      const y = k * T - 90, left = k % 2 === 1, j = (k * 53) % 7;
+      const big = k % 3 === 0 ? "plain" : (k % 2 ? "vineA" : "vineB");
+      html += piece(big, left ? `calc(${1 + j}% )` : `calc(${97 - j}% - 232px)`, y, !left);
+      for (let s = 0; s < stones; s++) html += piece("stone", left ? `calc(${1 + j}% + ${250 + s * 70}px)` : `calc(${97 - j}% - ${300 + s * 70}px)`, y - 50 - s * 55);
+      if (y + 420 < end) html += piece("plain", left ? `calc(${96 - j}% - 228px)` : `calc(${3 + j}%)`, y + 300, left);
+    }
+    setPieces(el.querySelector(".plats"), html);
+  }
+  function forest(on){
+    let el = document.getElementById("st7bg");
+    if (on && !el){
+      el = document.createElement("div"); el.id = "st7bg"; el.innerHTML = '<div class="plats"></div><div class="gnd town"></div>';
+      el.style.setProperty("--pat", `url("${PAT}")`); el.style.setProperty("--town", `url("${TOWN}")`);
+      document.body.prepend(el);
+      const re = () => { cancelAnimationFrame(fraf); fraf = requestAnimationFrame(() => forestLayout(el)); };
+      fro = new ResizeObserver(re); fro.observe(document.body); re();
+    } else if (!on && el){ if (fro) fro.disconnect(); fro = null; el.remove(); }
+  }
+  // style 8: Kerning City at dusk — Niels's skyline picture at the very bottom, its sky running up the page; the Kerning street (maplestory.io) in front
+  let kro = null, kraf = 0;
+  const SITE = MSIO + "103010000/render/plain";   // Kerning City Construction Site: floating brick islands
+  // the two islands overlap in the picture: the outline (px in the piece) leaves out what belongs to a neighbour
+  const KPIECES = {hoof:[3472,0,1068,580,"0 0,100% 0,100% 100%,28px 100%,28px 562px,0 562px"],
+    mart:[2880,392,806,820,"0 0,585px 0,585px 150px,620px 184px,620px 190px,100% 190px,100% 700px,600px 700px,600px 100%,0 100%"]};
+  function kpiece(k, sc, side, x, y, W){ const [px,py,w,h,cut] = KPIECES[k]; sc = Math.min(sc, W * .92 / w); return `<i class="p" style="${side}:${x}%;top:${y}px;width:${w}px;height:${h}px;transform:scale(${sc});transform-origin:${side} top"><b style="background-position:-${px}px -${py}px;clip-path:polygon(${cut})"></b></i>`; }
+  // clouds cut from Niels's sunset sheet (../../kclouds.webp): [x, y, w, h]
+  const KCLOUDS = [[12,12,791,273],[41,352,367,82],[27,463,326,86],[30,595,575,198],[27,830,417,272],[470,977,241,116],[324,1133,498,262],[21,1153,291,160],[20,1435,682,550]];
+  let kL = 0;
+  function kerningLayout(el){
+    if (el._W === innerWidth && Math.abs((el._vh || 0) - innerHeight) < 160) return; el._W = innerWidth; el._vh = innerHeight;   // phone URL bar: no rebuild
+    const vh = innerHeight, narrow = innerWidth < 900, KSC = (narrow ? 2700 : 4600) / 5414; kL = Math.max(3800, vh * 4.2); el.style.height = kL + "px";
+    let html = "", r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    const sc0 = narrow ? .45 : .8;
+    for (let i = 0; i < 22; i++){   // clouds: thick at the top, thinning out towards the skyline
+      const c = KCLOUDS[(rnd() * KCLOUDS.length) | 0], sc = sc0 * (.6 + rnd() * .6), y = Math.pow(rnd(), 1.5) * kL * .62 - 60;
+      html += `<b class="cl" style="left:calc(${(rnd() * 100).toFixed(1)}% - ${(c[2] * sc / 2) | 0}px);top:${y | 0}px;width:${c[2]}px;height:${c[3]}px;background-position:-${c[0]}px -${c[1]}px;transform:scale(${sc.toFixed(2)});opacity:${(.6 + rnd() * .4).toFixed(2)};animation-duration:${(50 + rnd() * 70) | 0}s;animation-delay:-${(rnd() * 50) | 0}s"></b>`;
+    }
+    for (let k = 0, y = vh * .45; y < kL - el.querySelector(".street").offsetHeight - 720; k++, y += vh * .8 + rnd() * 200){   // floating brick islands, alternating sides
+      html += kpiece(k % 2 ? "hoof" : "mart", KSC, k % 2 ? "right" : "left", 1 + rnd() * 2, y | 0, el.offsetWidth);   // whole on the page, same scale as the street at the bottom
+    }
+    setPieces(el.querySelector(".deco"), html); kerningScroll(el);
+  }
+  // the scene is one tall picture that slides by as you scroll: top of the page = night sky, end of the page = the skyline
+  // progress follows the scroll movement itself, so when the monster list grows below you the picture never snaps back
+  let kP = -1, kY = 0;
+  function kerningScroll(el){
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight), y = scrollY;
+    if (kP < 0) kP = Math.min(1, y / max); else kP = Math.max(0, Math.min(1, kP + (y - kY) / max));
+    if (y <= 0) kP = 0; else if (y >= max - 2) kP = 1;
+    kY = y; el.style.transform = `translate3d(0,${-(kP * (kL - innerHeight)) | 0}px,0)`;
+  }
+  let kTick = 0; const kOnScroll = () => { if (kTick) return; kTick = requestAnimationFrame(() => { kTick = 0; const el = document.getElementById("st8bg"); if (el) kerningScroll(el); }); };
+  function kerning(on){
+    let el = document.getElementById("st8bg");
+    if (on && !el){
+      el = document.createElement("div"); el.id = "st8bg"; el.innerHTML = '<div class="deco"></div><div class="sky"></div><div class="street"></div>';
+      el.style.setProperty("--street", `url("${MSIO}103000000/render/plain")`); el.style.setProperty("--site", `url("${SITE}")`);
+      document.body.prepend(el);
+      const re = () => { cancelAnimationFrame(kraf); kraf = requestAnimationFrame(() => kerningLayout(el)); };
+      addEventListener("resize", re); addEventListener("scroll", kOnScroll, {passive:true});
+      kro = new ResizeObserver(kOnScroll); kro.observe(document.body); el._re = re; re();
+    } else if (!on && el){ kP = -1; if (kro) kro.disconnect(); kro = null; removeEventListener("resize", el._re); removeEventListener("scroll", kOnScroll); el.remove(); }
+  }
+  // style 9: Christmas — snow, northern lights, snowy islands from "The Hill of Christmas", "Extra Frosty Snow Zone" at the bottom (from maplestory.io)
+  const XSNOW = "../../xmastown.webp?v=1", XHILL = "../../xmashill.webp?v=1";   // scripts/build_xmasmaps.py
+  let xro = null, xraf = 0;
+  // the island is stuck to the side of the page (mirrored on the right): `cut` = the column of the picture at the edge, where only ground or fence stands (225: with the big tree, 905: the last two trees)
+  const xhill = (sc, side, cut, y) => { const x = Math.round(cut * sc); return `<i class="isl" style="left:${side === "left" ? -x + "px" : `calc(100% + ${x}px)`};top:${y}px;transform:scale(${side === "left" ? sc : -sc},${sc});transform-origin:left top"></i>`; };
+  const xcloud = (sc, side, x, y) => `<i class="xcloud" style="${side}:${x}px;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
+  function xmasLayout(el){
+    const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
+    const narrow = innerWidth < 900, sc = narrow ? .5 : .75, town = narrow ? 420 : 722; let html = "", r = 11;
+    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    for (let k = 0, y = 460; y < H - town - 620; k++, y += 950 + ((rnd() * 320) | 0)){
+      const side = k % 2 ? "right" : "left";
+      const s = sc * (1 - rnd() * .2);
+      html += k % 3 === 1 ? xhill(Math.min(s, el.offsetWidth * .9 / 983), side, 225, y) : xhill(s, side, 905, y);
+      // now and then a small snow ledge above it, stuck to the same side
+      if (rnd() < .7) html += xcloud(narrow ? .6 : 1, side, -30 - ((rnd() * 40) | 0), y - 150 - ((rnd() * 120) | 0));
+    }
+    setPieces(el.querySelector(".deco"), html);
+  }
+  // northern lights: curtains of vertical rays (green at the bottom edge, purple at the top) that ripple slowly
+  function aurora(cv){
+    // keep the pixel aspect of the screen so rays are never stretched on tall or narrow windows
+    const W = 360; let H = 200, ys = 1;
+    let fw = 0; const fit = () => { if (!cv.isConnected && H !== 200) return removeEventListener("resize", fit); if (fw === innerWidth) return; fw = innerWidth; H = Math.max(110, Math.min(560, Math.round(W * innerHeight * .72 / Math.max(1, innerWidth)))); ys = Math.min(1, H / 200); cv.width = W; cv.height = H; };
+    fit(); addEventListener("resize", fit);
+    const g = cv.getContext("2d");
+    const ray = document.createElement("canvas"); ray.width = 1; ray.height = 128;
+    const rg = ray.getContext("2d"), gr = rg.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, "rgba(150,60,255,0)"); gr.addColorStop(.35, "rgba(160,80,255,.35)"); gr.addColorStop(.7, "rgba(60,255,150,.7)");
+    gr.addColorStop(.9, "rgba(120,255,190,1)"); gr.addColorStop(1, "rgba(60,255,150,0)");
+    rg.fillStyle = gr; rg.fillRect(0, 0, 1, 128);
+    // a few curtains: base height, amplitude, ray length, brightness, speed
+    const cur = [
+      {y: 86, a: 34, h: 74, b: .8, s: .07, p: 0},
+      {y: 112, a: 26, h: 58, b: .65, s: .05, p: 2.1},
+      {y: 62, a: 22, h: 48, b: .4, s: .09, p: 4.3}];
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let scr = -1e3; addEventListener("scroll", () => { scr = performance.now(); }, {passive:true});
+    const frame = now => {
+      if (!cv.isConnected) return;
+      if (!still) setTimeout(() => requestAnimationFrame(frame), 40);   // 20 times a second; asking for every frame kept the whole page busy
+      if (document.hidden || now - scr < 200) return;   // stands still while you scroll: all the drawing power is for the page then
+      const t = now / 1000;
+      g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
+      for (const c of cur){
+        for (let x = -10; x < W + 10; x += 1.5){
+          const u = x / W, ph = c.p + t * c.s;
+          // the curtain line folds and drifts
+          const y = ys * (c.y + c.a * Math.sin(u * 4.2 + ph * 2.3) + c.a * .45 * Math.sin(u * 9.7 - ph * 3.1) + 8 * Math.sin(u * 23 + ph * 5));
+          // brightness along the curtain: broad bands plus fine rays that slide sideways
+          let k = .5 + .5 * Math.sin(u * 6.3 - ph * 4 + c.p);
+          k *= .55 + .45 * Math.sin(u * 2.1 + ph * 1.7);
+          const fine = .6 + .4 * Math.sin(x * .9 + t * .8 + c.p) * Math.sin(x * .37 - t * .5 + Math.sin(x * .13 + c.p) * 3);
+          const al = Math.max(0, k * fine * c.b);
+          if (al < .02) continue;
+          const h = ys * c.h * (.7 + .5 * k);
+          g.globalAlpha = Math.min(1, al);
+          g.drawImage(ray, x, y - h, 1.6, h + 4);
+          if (x % 6 < 1.5){ g.globalAlpha = Math.min(1, al * .35); g.drawImage(ray, x - 4, y - h * 1.15, 9, h * 1.15 + 4); }
+        }
+      }
+      g.globalAlpha = 1;
+    };
+    requestAnimationFrame(frame);
+  }
+  function xmas(on){
+    let el = document.getElementById("st9bg");
+    if (on && !el){
+      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="far"></div><div class="gnd town2"></div><div class="gnd town"></div>';
+      el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
+      // back to front: northern lights (fixed), the islands and town (scroll with the page), falling snow (fixed)
+      const au = document.createElement("canvas"); au.id = "st9aurora"; aurora(au);
+      const sn = document.createElement("div"); sn.id = "st9snow"; sn.innerHTML = "<i></i><i></i><i></i>";
+      document.body.prepend(sn); document.body.prepend(el); document.body.prepend(au);
+      const re = () => { cancelAnimationFrame(xraf); xraf = requestAnimationFrame(() => xmasLayout(el)); };
+      xro = new ResizeObserver(re); xro.observe(document.body); re();
+    } else if (!on && el){ if (xro) xro.disconnect(); xro = null; el.remove(); ["st9snow", "st9aurora"].forEach(i => { const n = document.getElementById(i); if (n) n.remove(); }); }
+  }
+  function startCloud(){
+    if (cv) return; cv = document.createElement("canvas"); cv.className = "st2cloud"; document.body.prepend(cv);
+    const ctx = cv.getContext("2d"), N = 4200, pts = [], pal = ["#ffe04a", "#ffe04a", "#fff6b0", "#ffd12a", "#3ef2ff", "#ff4fd8"];
+    for (let i = 0; i < N; i++){   // egg-shaped surface + a leaf ring around it
+      if (i < N * .78){ const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u), sy = u < 0 ? 1.15 : .95;
+        pts.push([r * Math.cos(t), u * sy, r * Math.sin(t), pal[(Math.random() * 4) | 0], Math.random()]); }
+      else { const t = Math.random() * Math.PI * 2, rr = 1.55 + (Math.random() - .5) * .16; pts.push([rr * Math.cos(t), (Math.random() - .5) * .06 + .1, rr * Math.sin(t), pal[2 + ((Math.random() * 3) | 0)], Math.random()]); }
+    }
+    const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let a = 0, W = 0, H = 0, dpr = 1;
+    let sw = 0, sh = 0; const size = () => { if (sw === innerWidth && Math.abs(sh - innerHeight) < 160) return; sw = innerWidth; sh = innerHeight; dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; };   // the phone URL bar coming and going does not clear the canvas
+    size(); addEventListener("resize", size);
+    const draw = () => {
+      ctx.clearRect(0, 0, W, H);
+      const s = Math.min(W, H) * .28, cx = W * .78, cy = H * .58, ca = Math.cos(a), sa = Math.sin(a), tilt = .35, ct = Math.cos(tilt), st = Math.sin(tilt);
+      ctx.globalCompositeOperation = "lighter";
+      for (const p of pts){
+        const x = p[0] * ca - p[2] * sa, z = p[0] * sa + p[2] * ca, y = p[1] * ct - z * st;
+        const sp = .55 + .45 * Math.sin(a * 6 + p[4] * 40);   // sparkle
+        ctx.globalAlpha = .18 + .32 * sp; ctx.fillStyle = p[3];
+        ctx.fillRect(cx + x * s, cy + y * s, 1.5 * dpr, 1.5 * dpr);
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      a += .004; if (!reduce) raf = requestAnimationFrame(draw);
+      if (document.body.classList.contains("mdrawer")) { cancelAnimationFrame(raf); raf = 0; const wake = () => { if (!document.body.classList.contains("mdrawer")) { if (cv && !raf) raf = requestAnimationFrame(draw); } else setTimeout(wake, 300); }; setTimeout(wake, 300); }
+    };
+    draw();
+  }
+  function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
+  function apply(v){
+    cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
+    requestAnimationFrame(() => { const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim(); document.documentElement.style.backgroundColor = bg || ""; }); document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9"); document.body.classList.toggle("st10", v === "10");
+    box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
+    fonts(v);
+    // light version (no hardware acceleration): skip every animated / layered background
+    const L = document.documentElement.classList.contains("lite");
+    if (v === "2" && !L) startCloud(); else stopCloud(); synth(v === "6" && !L); forest(v === "7" && !L); kerning(v === "8" && !L); xmas(v === "9" && !L);
+  }
+  // while scrolling, freeze the synthwave grid so the page itself gets every frame
+  let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
+  box.addEventListener("click", ev => { if (ev.target.tagName === "SPAN") box.classList.toggle("open"); });
+  // fold it away to a thin edge for a calmer page; tap the edge to bring it back (remembered)
+  const mini = (on, keep = true) => { box.classList.toggle("mini", on); const m = box.querySelector(".stmin"); m.textContent = on ? "›" : "‹"; m.title = on ? "Show the style picker" : "Hide the style picker"; if (keep) try { localStorage.setItem("msacc-stylemin", on ? "1" : "0"); } catch(e){} };
+  { let open = false; try { open = localStorage.getItem("msacc-stylemin") === "0"; } catch(e){} if (!open) mini(true);
+    const thin = matchMedia("(min-width:701px) and (max-width:1199px)"), fold = () => { if (thin.matches) mini(true, false); }; thin.addEventListener("change", fold); fold(); }   // folded by default; stays open only for people who opened it themselves
+  box.addEventListener("click", ev => { if (ev.target.closest(".stmin")){ ev.stopPropagation(); mini(!box.classList.contains("mini")); box.classList.remove("open"); } else if (box.classList.contains("mini")){ mini(false); } }, true);
+  // phones: press and hold the tab, then drag it up or down along the edge (the spot is remembered)
+  { const KY = "msacc-styley", put = y => { const m = innerHeight - box.offsetHeight - 8; y = Math.max(8, Math.min(m, y)); box.style.setProperty("top", y + "px", "important"); box.style.setProperty("bottom", "auto", "important"); return y; };
+    try { const y = +localStorage.getItem(KY); if (y && matchMedia("(max-width:700px)").matches) requestAnimationFrame(() => put(y)); } catch(e){}
+    let hold = null, drag = false, dy = 0, moved = false;
+    box.addEventListener("touchstart", ev => { const t = ev.touches[0]; moved = false; clearTimeout(hold);
+      hold = setTimeout(() => { drag = true; dy = t.clientY - box.getBoundingClientRect().top; box.classList.add("dragging"); try { navigator.vibrate && navigator.vibrate(15); } catch(e){} }, 420); }, {passive:true});
+    box.addEventListener("touchmove", ev => { if (!drag){ clearTimeout(hold); return; } ev.preventDefault(); moved = true; put(ev.touches[0].clientY - dy); }, {passive:false});
+    const end = () => { clearTimeout(hold); if (drag){ drag = false; box.classList.remove("dragging"); try { localStorage.setItem(KY, String(Math.round(box.getBoundingClientRect().top))); } catch(e){} } };
+    box.addEventListener("touchend", end); box.addEventListener("touchcancel", end);
+    document.addEventListener("click", ev => { if (moved && box.contains(ev.target)){ moved = false; ev.stopImmediatePropagation(); ev.preventDefault(); } }, true); }
+  box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
+  apply(cur);
+  const xmasEnd = () => { if (xmasOn()) return; clearInterval(xmasT); box.querySelector('[data-st="9"]').remove(); const li = document.getElementById("xlights"); if (li) li.remove(); if (cur === "9") apply("1"); };
+  const xmasT = setInterval(xmasEnd, 60e3); xmasEnd();   // every minute: one long timer would run late on a computer that slept
+})();
+</script>
+</main>
+<div class="win" hidden role="dialog" aria-label="Monster"><p>Loading…</p></div>
 <script>(function hollowRun(){
   const $ = s => [...document.querySelectorAll(s)], root = document.documentElement, side = $(".side")[0], view = $(".view")[0], svg = $(".view svg")[0], cards = $(".card");
   let mob = "", last = null; root.classList.add("js"); cards.forEach(c => { c.dataset.id = c.id; c.removeAttribute("id"); });   // no id: the page must not jump to it
   const small = () => matchMedia("(max-width:900px)").matches, mid = n => { const r = n.getBoundingClientRect(), v = view.getBoundingClientRect(); view.scrollBy(r.left + r.width / 2 - v.left - v.width / 2, r.top + r.height / 2 - v.top - v.height / 2); };
+  const box = $(".win")[0]; let fr = null, open = false;
+  const back = () => { if (open) location.replace("#" + location.hash.slice(1).replace(/\/mob-\d+$/, "").replace(/^mob-/, "find-")); };   // the window closed: what was under it
+  const inside = () => {   // hide the rest of the site in the frame; what lies on top of it (the window, its pop-ups) stays
+    const d = fr.contentDocument, st = d.createElement("style"), bg = e => { e.style.setProperty("background", "transparent", "important"); e.style.setProperty("color-scheme", "light", "important"); };
+    st.textContent = `body>:is(header,footer,#liteBar,.sfgap,.dbgstyle,#testBar,#testBar+a,#kofiTab,#toTop,.skiplink,#st6bg,#st7bg,#st8bg,#st9bg,#st9snow,#st9aurora,.st2cloud){display:none!important}body>main{visibility:hidden}#mobShade,.mdclose,#mobWins{visibility:visible}html{overflow:hidden!important;scrollbar-gutter:auto!important}`;
+    d.head.appendChild(st); bg(d.body); bg(d.documentElement); new fr.contentWindow.MutationObserver(() => bg(d.documentElement)).observe(d.documentElement, {attributes:true, attributeFilter:["style"]});
+    let was = false; const see = () => { const on = d.body.classList.contains("mdrawer"); if (on === was) return; was = on; box.classList.toggle("ready", on); if (on) fr.focus(); else back(); };
+    new fr.contentWindow.MutationObserver(see).observe(d.body, {attributes:true, attributeFilter:["class"]}); see();
+  };
+  const to = hash => { const l = fr.contentWindow.location; l.replace(l.pathname + hash); };   // the whole path: a bare # would be read from this page
+  function win(id){
+    if (!id){ if (open){ open = false; box.hidden = true; document.body.classList.remove("blur"); if (fr && box.classList.contains("ready") && fr.contentDocument.body.classList.contains("mdrawer")) to("#monsters"); box.classList.remove("ready"); } return; }
+    open = true; box.hidden = false; document.body.classList.add("blur"); const at = "#monsters/mob-" + id;
+    if (fr && fr.contentDocument && fr.contentDocument.body.dataset.on) to(at);
+    else if (!fr){ fr = document.createElement("iframe"); fr.title = "Monster"; fr.src = "../../" + at; fr.addEventListener("load", () => { fr.contentDocument.body.dataset.on = 1; inside(); }); box.appendChild(fr); }
+  }
+  box.addEventListener("click", back);
+  document.addEventListener("click", e => { const a = e.target.closest("a[data-mob]"); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); const c = a.closest(".card"); location.hash = (c ? c.dataset.id + "/" : "") + "mob-" + a.dataset.mob; });
+  const show = id => { svg.classList.toggle("pick", !!id); $(".n").forEach(n => n.classList.toggle("hit", n.dataset.mobs.split(" ").includes(id))); $(".grp").forEach(g => g.classList.toggle("hit", $(".n.hit").some(n => n.getAttribute("aria-label").startsWith(g.dataset.of)))); };
+  $(".mobs .row").forEach(a => { a.addEventListener("mouseenter", () => show(a.dataset.mob)); a.addEventListener("mouseleave", () => show(mob)); });
   function go(first){
-    const h = decodeURIComponent(location.hash.slice(1)), card = cards.find(c => c.dataset.id === h); if (/^mob-/.test(h)) mob = h.slice(4); else if (!card) mob = "";
+    const H = decodeURIComponent(location.hash.slice(1)), w = /^(?:(.+)\/)?mob-(\d+)$/.exec(H), h = w ? w[1] || "" : H, card = cards.find(c => c.dataset.id === h), find = w && !w[1] ? w[2] : (/^find-(\d+)$/.exec(h) || [])[1]; if (find) mob = find; else if (!card) mob = "";
+    win(w && $(`.row[data-mob="${w[2]}"]`).length ? w[2] : "");
     cards.forEach(c => c.classList.toggle("on", c === card)); side.classList.toggle("open", !!card); side.classList.toggle("lit", !!mob); side.scrollTop = 0;
-    $(".row[data-mob]").forEach(a => a.classList.toggle("on", a.dataset.mob === mob)); svg.classList.toggle("pick", !!mob);
-    let at = null; $(".n").forEach(n => { const on = !!card && n.dataset.id === h; n.classList.toggle("on", on); if (on) at = n; n.classList.toggle("hit", n.dataset.mobs.split(" ").includes(mob)); });
-    $(".grp").forEach(g => g.classList.toggle("hit", $(".n.hit").some(n => n.getAttribute("aria-label").startsWith(g.dataset.of))));
+    $(".mobs .row").forEach(a => a.classList.toggle("on", a.dataset.mob === mob)); show(mob);
+    let at = null; $(".n").forEach(n => { const on = !!card && n.dataset.id === h; n.classList.toggle("on", on); if (on) at = n; });
     $(".road[data-ends]").forEach(r => r.classList.toggle("on", !!card && r.dataset.ends.split(" ").includes(h)));
-    if (at){ last = at; if (small()){ mid(at.querySelector(".dot")); scrollBy(0, at.querySelector(".dot").getBoundingClientRect().top - innerHeight * .22); } if (!first) card.querySelector("h2").focus({preventScroll:true}); }
+    if (at){ last = at; if (small()){ mid(at.querySelector(".dot")); scrollBy(0, at.querySelector(".dot").getBoundingClientRect().top - innerHeight * .22); } if (!first && !open) card.querySelector("h2").focus({preventScroll:true}); }
     else if (mob && small()){ const hit = svg.querySelector(".hit .dot"); if (hit) mid(hit); view.scrollIntoView({block:"start"}); }
-    else if (last && !first){ last.focus({preventScroll:true}); last = null; }
+    else if (last && !first && !open){ last.focus({preventScroll:true}); last = null; }
     if (first && !at && !mob) mid(svg.querySelector(".start .dot"));
   }
-  addEventListener("hashchange", () => go()); addEventListener("keydown", e => { if (e.key === "Escape" && side.classList.contains("open")) location.hash = mob ? "mob-" + mob : "all"; });
-  $(".back").forEach(a => a.addEventListener("click", e => { if (mob){ e.preventDefault(); location.hash = "mob-" + mob; } }));   // back to the monster you were looking for
+  addEventListener("hashchange", () => go()); addEventListener("keydown", e => { if (e.key === "Escape" && open) back(); else if (e.key === "Escape" && side.classList.contains("open")) location.hash = mob ? "find-" + mob : "all"; });
+  $(".back").forEach(a => a.addEventListener("click", e => { if (mob){ e.preventDefault(); location.hash = "find-" + mob; } }));   // back to the monster you were looking for
   go(true);
 })()</script>
-</main>
 <footer class="foot">Free fan-made tool, not affiliated with Nexon. MapleStory and its images belong to Nexon.</footer>
 </body>
 </html>
