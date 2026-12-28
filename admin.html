@@ -144,8 +144,8 @@ h3{margin:0 0 8px;font-size:15px}
 /* account page: the row of buttons and what opens under it */
 #secs{display:flex;margin:0 0 16px}.foldup{text-align:center;margin:0 0 16px}.foldup svg{width:18px;height:18px;margin-right:6px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#secs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .bpic{font-size:26px}.unl{width:auto;max-width:1180px}.unl h4{margin:16px 0 8px;font-size:13px;color:var(--muted)}.ulist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:8px}
-.ulist label{display:flex;align-items:center;gap:10px;min-width:0;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);cursor:pointer}.ulist label>span:not(.bpic){flex:1;min-width:0}.ulist small{display:block;color:var(--muted);font-size:12px}.ulist .tag{margin:0 6px 0 0}
-.ulist .no b,.ulist .no .bpic{opacity:.55}.ulist select{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:6px 8px;font:inherit;font-size:14px}.ulist .sw{flex:none}.bpic{flex:0 0 72px;height:38px;display:grid;place-items:center}.bpic img{max-width:72px;max-height:38px;object-fit:contain}
+.ulist>*{display:flex;align-items:center;gap:10px;min-width:0;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);}.ulist label{cursor:pointer}.ulist .sel{border-color:var(--ok)}.ulist>*>span:not(.bpic){flex:1;min-width:0}.ulist small{display:block;color:var(--muted);font-size:12px}.ulist .tag{margin:0 6px 0 0}
+.ulist .no b,.ulist .no .bpic{opacity:.55}.ulist select{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:6px 8px;font:inherit;font-size:14px}.bpic{flex:0 0 72px;height:38px;display:grid;place-items:center}.bpic img{max-width:72px;max-height:38px;object-fit:contain}
 /* announcements */
 .anntab td:first-child{width:80px}@media (min-width:901px){.anntab th:nth-child(3){width:260px}.anntab th:nth-child(4){width:220px}}.anntab td:nth-child(2){min-width:240px;white-space:normal!important}.anntab .fold{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}.anntab .fold:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:0;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}dialog::backdrop{background:rgba(4,8,18,.7)}
@@ -352,23 +352,22 @@ const BORDERS = [["Crowns", "bronze Maple leaf|silver Silver wings|gold Golden c
   ["Places", "lith Lith Harbor|garden Henesys|ellinia Ellinia|perion Perion|kerning Kerning City|sleepy Sleepywood|hollow Forgotten Hollow|sea Aqua Road|clock Ludibrium clock"], ["Secret", "cherry Cherry blossom|xmas Christmas|tiger Tiger|sakura Sakura Castle|horntail Horntail"]].map(([n, L]) => [n, L.split("|").map(x => x.match(/^(\S+) (.+)$/).slice(1))]);
 const RANKS = ["Bronze", "Silver", "Gold", "Diamond"];
 function drawMedals(locked){
-  const M = cur.medals, box = $("#medals"); if (!M) return; const F = Object.assign({min: {}, max: {}, on: [], off: []}, M.fix), adm = !!cur.role, dis = locked ? " disabled" : "";
+  const M = cur.medals, box = $("#medals"); if (!M) return; const F = Object.assign({min: {}, max: {}}, M.fix), adm = !!cur.role, dis = locked ? " disabled" : "";
   const rk = (n, r) => !r ? "none" : n < 2 ? "Gold" : RANKS[r - 1], got = k => M.got[k] || [], rank = k => Math.min(F.max[k] ?? 9, Math.max(got(k).length, F.min[k] || 0));   // as medalRank on the site
-  const own = k => M.border.includes(k) || k === "cherry" && M.names.includes("angelsresist") || k === "tiger" && M.names.includes("tijgertje123"), has = k => adm || !F.off.includes(k) && (F.on.includes(k) || own(k));
-  const all = BORDERS.flatMap(b => b[1]);
+  const own = k => M.border.includes(k) || k === "cherry" && (M.frame === k || M.names.includes("angelsresist")) || k === "tiger" && M.names.includes("tijgertje123"), has = k => adm || own(k);
+  const all = BORDERS.flatMap(b => b[1]), worn = all.find(([k]) => k === M.frame && has(k) && !M.off.includes(k));   // as frameDraw on the site
   box.innerHTML = `<div class="card unl"><h3>Achievements (${MEDALS.filter(([k]) => rank(k)).length} of ${MEDALS.length})</h3><p class="muted small">Pick the rank this account should have. The player sees it when the site next loads. A rank you lower stays there until you raise it again.</p>
     <div class="ulist">${MEDALS.map(([k, n, max]) => { const r = rank(k), e = got(k).length; return `<label class="${r ? "" : "no"}"><span><b>${esc(n)}</b><small>${r !== e ? `<span class="tag warn">by admin</span> earned: ${rk(max, e)}` : e ? "since " + esc(when(got(k)[e - 1])) : "not earned yet"}</small></span>
       <select data-mrank="${k}"${dis}>${Array.from({length: +max + 1}, (_, i) => `<option value="${i}"${i === r ? " selected" : ""}>${i ? rk(max, i) : "None"}</option>`).join("")}</select></label>`; }).join("")}</div></div>
-    <div class="card unl"><h3>Borders (${all.filter(([k]) => has(k)).length} of ${all.length})</h3><p class="muted small">${adm ? "Admins always have every border, so there is nothing to switch here." : "A border you give doesn't use up a choice of the player. Take away one the player chose, and they may choose another. Cherry blossom also opens by itself for members of the guild EightySix; that isn't shown here."}</p>
-    ${BORDERS.map(([t, L]) => `<h4>${t}</h4><div class="ulist">${L.map(([k, n]) => { const on = has(k); return `<label class="${on ? "" : "no"}"><span class="bpic">${k === "cherry" ? "🌸" : `<img src="borders/${k}-top.webp" alt="" loading="lazy">`}</span><span><b>${esc(n)}</b><small>${M.off.includes(k) ? '<span class="tag red">off for everyone</span>' : ""}${on && M.frame === k ? '<span class="tag ok">wearing</span>' : ""}${!adm && (F.off.includes(k) || F.on.includes(k) && !own(k)) ? '<span class="tag warn">by admin</span>' : ""}</small></span>
-      <input type="checkbox" class="sw" data-bord="${k}" aria-label="${esc(n)}"${on ? " checked" : ""}${adm ? " disabled" : dis}></label>`; }).join("")}</div>`).join("")}</div>`;
+    <div class="card unl"><h3>Borders (${all.filter(([k]) => has(k)).length} of ${all.length} unlocked)</h3><p>Selected: <b>${worn ? esc(worn[1]) : "none"}</b></p><p class="muted small">${adm ? "Admins always have every border." : "Cherry blossom also opens by itself for members of the guild EightySix; that only shows here once it is selected."}</p>
+    ${BORDERS.map(([t, L]) => `<h4>${t}</h4><div class="ulist">${L.map(([k, n]) => `<div class="${has(k) ? "" : "no"}${worn && worn[0] === k ? " sel" : ""}"><span class="bpic">${k === "cherry" ? "🌸" : `<img src="borders/${k}-top.webp" alt="" loading="lazy">`}</span><span><b>${esc(n)}</b><small>${worn && worn[0] === k ? '<span class="tag ok">Selected</span>' : has(k) ? "Unlocked" : "Locked"}${M.off.includes(k) ? ' · off for everyone' : ""}</small></span></div>`).join("")}</div>`).join("")}</div>`;
 }
 main.addEventListener("change", async e => {
-  const m = e.target.dataset.mrank, k = m || e.target.dataset.bord; if (!k) return;
-  const c = cur, name = m ? MEDALS.find(x => x[0] === k)[1] : BORDERS.flatMap(b => b[1]).find(x => x[0] === k)[1]; e.target.disabled = true;
-  try { c.medals.fix = (await api("/admin/action", "POST", {action: m ? "medal" : "border", id: c.user.id, k, name, ...(m ? {rank: +e.target.value} : {on: e.target.checked})})).fix; toast("Saved: " + name); }
+  const k = e.target.dataset.mrank; if (!k) return;
+  const c = cur, name = MEDALS.find(x => x[0] === k)[1]; e.target.disabled = true;
+  try { c.medals.fix = (await api("/admin/action", "POST", {action: "medal", id: c.user.id, k, name, rank: +e.target.value})).fix; toast("Saved: " + name); }
   catch (x) { toast("Not saved: " + x.message); }
-  if (cur === c && $("#medals")){ drawMedals(); const f = main.querySelector(m ? `[data-mrank="${k}"]` : `[data-bord="${k}"]`); if (f) f.focus({preventScroll: true}); }
+  if (cur === c && $("#medals")){ drawMedals(); main.querySelector(`[data-mrank="${k}"]`).focus({preventScroll: true}); }
 });
 
 /* ---- editor: every saved value of the current character (S), as fields or as raw JSON ---- */
