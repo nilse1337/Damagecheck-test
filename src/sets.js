@@ -516,7 +516,10 @@ function costChip(x, extra){
 }
 const scShort = sc => `${sc.n}× ${itemLink(sc.sc, `${esc(sc.sc.target)} ${esc(sc.sc.stat)} ${scRate(sc.sc)}`)}`;
 function splitLine(x){
-  return x.sc && x.raw != null && !x.rebuy && x.kind === "item" ? `<span class="usplit"><span class="tg">item ${x.raw >= 0 ? '+' : '−'}${Math.abs(x.raw*100).toFixed(1)}%</span> · <span class="to">scrolls +${((x.g - x.raw)*100).toFixed(1)}%</span></span>` : '';
+  if (!x.sc || x.raw == null || x.rebuy || x.kind !== "item") return '';
+  const p = v => +(v*100).toFixed(1), all = p(x.g), it = p(x.raw);   // scrolls = total − item as shown, so the line adds up
+  const pm = (l, v) => `<span class="${v < 0 ? 'bad' : 'ok'}">${l} ${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}%</span>`;
+  return `<span class="usplit">${pm('item', it)} · ${pm('scrolls', +(all - it).toFixed(1))} · <strong>${pm('total', all)}</strong></span>`;
 }
 /* the goal that can actually help right now: no point in damage, attack, crit or main stat when you can't hit the monster,
    and no point in accuracy when you already hit it 100% */
