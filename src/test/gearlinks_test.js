@@ -44,5 +44,10 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  assert.ok(await p.evaluate(()=>{const d=document.querySelector('#gpPaste').getBoundingClientRect().top-document.querySelector('.gupd').getBoundingClientRect().bottom;return d>=0&&d<40}));
  await p.evaluate(()=>{location.hash='#calc'});await p.waitForTimeout(600);assert.equal(await wins(),'');assert.ok(await p.isVisible('#layoutMain > .list'));
  await p.evaluate(()=>{location.hash='#drops/item-'+document.querySelector('#setList a.itlink').dataset.item});await p.waitForTimeout(600);assert.equal(await wins(),'item');
+ // Update all gear, above Clear all gear, opens the same window as Update gear in the reminder and clears nothing
+ await p.evaluate(()=>{location.hash='#gear'});await p.waitForTimeout(600);
+ const worn=await ev('JSON.stringify(S.gear)'),ub=p.locator('.gtool2 [data-update=gear]'),bx=await ub.boundingBox(),cx=await p.locator('#gearClear').boundingBox();assert.ok(bx.y+bx.height<=cx.y&&bx.width===cx.width);
+ await ub.click();await p.waitForTimeout(400);assert.ok(await p.isVisible('#impModal.open'));assert.match(await p.textContent('#impTitle'),/Update your gear/);await shot('update');
+ await p.click('#impModal .mhead [data-close]');assert.equal(await ev('JSON.stringify(S.gear)'),worn);
  console.log('errs',errs);assert.equal(errs.length,0);await c.close();}
  await b.close();console.log('OK');})().catch(e=>{console.error(e);process.exit(1)});
