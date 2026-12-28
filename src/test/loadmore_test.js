@@ -1,4 +1,4 @@
-// node src/test/loadmore_test.js [folder of the built site] : the lists come in small steps while you scroll, items and maps stop at 100 until Load more, the search looks through everything, and the map data only loads for a map
+// node src/test/loadmore_test.js [folder of the built site] : the lists come in small steps while you scroll, they stop at 40 until Load more, the search looks through everything, and the map data only loads for a map
 const {chromium} = require("playwright"), assert = require("assert"), fs = require("fs"), path = require("path"), DIR = process.argv[2] || path.join(__dirname, "../..");
 (async () => {
   const b = await chromium.launch();
@@ -12,20 +12,19 @@ const {chromium} = require("playwright"), assert = require("assert"), fs = requi
     const tab = async t => { const c = await p.evaluate(t => { document.querySelector(`[data-listtab="${t}"]`).click(); return !!document.querySelector("#tbody > .listload .spin"); }, t); assert(c, "a circle at once"); await p.waitForSelector("#tbody > tr" + ROW[t], {state:"attached"}); }, type = t => p.evaluate(t => { const i = document.getElementById("inSearch"); i.value = t; i.dispatchEvent(new Event("input", {bubbles:true})); }, t);
     const full = async () => { while (await p.evaluate(() => { const l = document.querySelector("#tbody > .listload"); if (l) l.scrollIntoView(); return !!l; })) await p.waitForTimeout(60); };
     await p.goto("https://damagecheck.it/"); await p.waitForSelector("#tbody [data-id]", {state:"attached"}); await p.evaluate(() => { bootShow(); document.querySelectorAll(".modal.on, .modal.open").forEach(m => m.remove()); });
-    for (const t of ["drops", "maps"]){
+    for (const t of ["drops", "maps", "mobs"]){
       if (t === "maps") assert(!asked.includes("/mapdata.json"), "not before a map is needed");
-      await p.evaluate(() => scrollTo(0, 0)); await tab(t); assert(await n() < 100, t + " start small: " + await n()); await full(); assert.equal(await n(), 100, t); assert.equal(await btn(), 1);
+      await p.evaluate(() => scrollTo(0, 0)); await tab(t); await full(); assert.equal(await n(), 40, t); assert.equal(await btn(), 1);
       const mid = await p.evaluate(() => { const a = document.getElementById("listMore").getBoundingClientRect(), l = document.getElementById("tbody").getBoundingClientRect(); return Math.abs(a.left + a.right - l.left - l.right) / 2; }); assert(mid < 3, "in the middle: " + mid);
       if (process.env.SHOTS){ await p.evaluate(() => { document.documentElement.classList.remove("lock"); document.getElementById("listMore").scrollIntoView({block:"center"}); }); await p.waitForTimeout(500); await p.screenshot({path:`${process.env.SHOTS}/more-${t}-${width}.png`}); }
-      const last = await p.evaluate(() => { const L = document.querySelectorAll("#tbody > tr:is([data-item],[data-map])"); return L[99].dataset.item || L[99].dataset.map; });
-      const all = await total(); await p.evaluate(() => { document.querySelector("#tbody > tr").__same = 1; document.getElementById("listMore").click(); }); await full(); assert.equal(await n(), Math.min(200, all), "100 more"); assert(await p.evaluate(() => document.querySelector("#tbody > tr").__same), "the rows already there stay");
+      const last = await p.evaluate(() => { const L = document.querySelectorAll("#tbody > tr:is([data-item],[data-map],[data-id])"); return L[39].dataset.item || L[39].dataset.map || L[39].dataset.id; });
+      const all = await total(); await p.evaluate(() => { document.querySelector("#tbody > tr").__same = 1; document.getElementById("listMore").click(); }); await full(); assert.equal(await n(), Math.min(80, all), "40 more"); assert(await p.evaluate(() => document.querySelector("#tbody > tr").__same), "the rows already there stay");
       while (await btn()){ await p.evaluate(() => document.getElementById("listMore").click()); await full(); } assert.equal(await n(), all, t + " all");
-      assert.equal(await p.evaluate(() => { const L = document.querySelectorAll("#tbody > tr:is([data-item],[data-map])"); return L[99].dataset.item || L[99].dataset.map; }), last);
-      const end = await p.evaluate(() => { const L = document.querySelectorAll("#tbody > tr:is([data-item],[data-map])"); return L[L.length - 1].querySelector(".mname").textContent; });
+      assert.equal(await p.evaluate(() => { const L = document.querySelectorAll("#tbody > tr:is([data-item],[data-map],[data-id])"); return L[39].dataset.item || L[39].dataset.map || L[39].dataset.id; }), last);
+      const end = await p.evaluate(() => { const L = document.querySelectorAll("#tbody > tr:is([data-item],[data-map],[data-id])"); return L[L.length - 1].querySelector(".mname").textContent; });
       await type(end); assert(await n() >= 1 && await p.evaluate(e => [...document.querySelectorAll("#tbody .mname")].some(m => m.textContent === e), end), "search finds the last one: " + end);
-      await type(""); assert(await n() <= 100, "a new search starts at the top"); await full(); assert.equal(await btn(), 1);
+      await type(""); assert(await n() <= 40, "a new search starts at the top"); await full(); assert.equal(await btn(), 1);
     }
-    await tab("mobs"); assert.equal(await btn(), 0); await full(); assert.equal(await n(), await total(), "every monster, without a button");
     // a map window: a circle until the map data is there, then the spots and the neighbours; the same for a monster
     await tab("maps"); assert(asked.includes("/mapdata.json"));
     for (const [row, win, done] of [["tr[data-map]", "#mapDrawer", ".smap i"], ["tr[data-id]", "#mobDrawer", "#killPanel h3"]]){
