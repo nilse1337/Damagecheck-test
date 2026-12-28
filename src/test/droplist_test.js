@@ -20,6 +20,7 @@ console.log("ok", real.size);
   const {MAP_NPCS, NPC_MAPS, MAP_LINKS, MOB_SPAWNS} = new Function("document", rd("spawns.js") + ";return {MAP_NPCS, NPC_MAPS, MAP_LINKS, MOB_SPAWNS}")({addEventListener(){}}), at = p => fs.existsSync(__dirname + "/../../maps/" + p);
   const names = JSON.parse(/const MAP_NAMES = (\{.*?\});?\n/.exec(ms)[1]);
   for (const id in NPC_MAPS) assert((MAP_NPCS[id] || MAP_LINKS[id]) && !names[id], id);
+  assert(MAP_LINKS["010005054"].some(q => q[0] === "010006071" && q[1] > 75 && q[2] > 90));   // a portal run by a script: Sleepy Dungeon V -> Forgotten Dungeon Tunnel
   for (const id in MAP_LINKS) for (const [to, x, y] of MAP_LINKS[id]) assert((names[to] || NPC_MAPS[to]) && to !== id && at(`small/${to}.webp`) && x > -20 && x < 120 && y > -20 && y < 120, id + " " + to);
   for (const id in MAP_NPCS){ assert((names[id] || NPC_MAPS[id]) && MOB_SPAWNS[id] && at(`small/${id}.webp`), id); for (const q of MAP_NPCS[id]) assert(q[1] && at(`npc/${q[0]}.webp`), q[1]); }
   console.log("npcs ok", Object.keys(MAP_NPCS).length);
