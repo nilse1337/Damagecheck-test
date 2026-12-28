@@ -4943,11 +4943,11 @@ function listDraw(rows, rowHtml, what){
 }
 /* marks the monster you picked */
 function listSel(){ const tb = $("tbody"); tb.querySelector("tr.sel")?.classList.remove("sel"); tb.querySelector(`tr[data-id="${CSS.escape(S.selectedId)}"]`)?.classList.add("sel"); }
-/* what stands under the rows: the turning circle (more rows come by themselves), the button, or nothing */
+/* what stands under the rows: the turning circle (more rows come by themselves), the button, or Close when all of a long list is there */
 function listEnd(){
   const {rows, n, cap, what} = LIST, left = rows.length - n, tb = $("tbody"); LIST_IO.disconnect(); tb.style.minHeight = "";
   listSel();
-  if (!left) return;
+  if (!left){ if (n > LIST_CAP) tb.insertAdjacentHTML("beforeend", `<tr class="lmore"><td colspan="99">${foldBtn("data-listclose", "the list")}</td></tr>`); return; }
   tb.insertAdjacentHTML("beforeend", n < cap ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading more…</td></tr>` : `<tr class="lmore"><td colspan="99"><button type="button" class="btn" id="listMore">Load more<small>${left} more ${what === "drops" ? "items" : what}</small></button></td></tr>`);
   if (n < cap) LIST_IO.observe(tb.lastElementChild);
 }
@@ -4958,6 +4958,10 @@ function listMore(to = 0){
   tb.querySelector(":scope > :is(.listload,.lmore)")?.remove(); tb.insertAdjacentHTML("beforeend", h); tb._html = LIST.h += h; listEnd();
 }
 $("tbody").addEventListener("click", ev => { if (!ev.target.closest("#listMore")) return; const n = LIST.n; LIST.cap = n + LIST_CAP; listMore(); $("tbody").children[n]?.focus({preventScroll:true}); });
+/* Close: back to the first LIST_CAP rows, and up to the title of the list */
+$("tbody").addEventListener("click", ev => { if (!ev.target.closest("[data-listclose]")) return;
+  const tb = $("tbody"); LIST.n = LIST.cap = LIST_CAP; while (tb.children.length > LIST_CAP) tb.lastElementChild.remove(); tb._html = LIST.h = LIST.rows.slice(0, LIST_CAP).map(LIST.rowHtml).join(""); listEnd();
+  const t = document.querySelector(".listsw .on"), calm = document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches; t.scrollIntoView({block:"center", behavior:calm ? "instant" : "smooth"}); t.focus({preventScroll:true}); });
 function mobBestMap(e){ const mp = (MOB_MAPS[String(e.id).replace(/^m/, "")] || [])[0]; return mp ? (MAP_NAMES[mp[0]] || [""])[0] : ""; }
 
 /* weakness colours: one per element, used everywhere */
