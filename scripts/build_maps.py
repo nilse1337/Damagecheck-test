@@ -27,6 +27,7 @@ UA = "damagecheck.it/1.0 (+https://damagecheck.it)"
 CACHE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(tempfile.gettempdir(), "mcw-maps")
 MAX_W, MAX_H = 1600, 2400
 SAME = {27: 26, 28: 26, 700010: 700009}   # the same monster under a second id: Fairy, King Clang
+MIN_FIT = .75   # below this the picture is not used
 S = 4   # the search runs at 1/4 size
 
 
@@ -51,7 +52,7 @@ def npcs(mid):
     """the NPCs of a map, each name once; "Exit" is only a sign"""
     out, f = {}, os.path.join(CACHE, f"{mid}.json")
     for q in os.path.exists(f) and json.load(open(f, encoding="utf-8")).get("npcs") or []:   # no file: listed, but not in the game
-        if q["name"] and q["name"].strip() != "Exit":
+        if (q.get("name") or "").strip() not in ("", "Exit"):
             out.setdefault(q["name"].strip(), q)
     return out
 
@@ -106,6 +107,8 @@ def build(mid, more={}):
     d = json.load(open(os.path.join(CACHE, f"{mid}.json"), encoding="utf-8"))
     im, v = Image.open(os.path.join(CACHE, f"{mid}.png")), d["vrBounds"]
     m = d.get("miniMap") or {"width": v["width"], "height": v["height"], "centerX": -v["x"], "centerY": -v["y"]}
+    if not m["width"]:   # a room without a size: that of its picture
+        m = {"width": im.width, "height": im.height, "centerX": im.width // 2, "centerY": im.height // 2}
     W, H = m["width"], m["height"]
     x, y, fit = place(im, m["canvas"]) if "canvas" in m else (m["centerX"] - im.width // 2, m["centerY"] - im.height // 2, 0)   # no minimap (a dark cabin): 0,0 is the middle
     out = os.path.join(ROOT, "maps", f"{mid}.webp")
@@ -124,13 +127,13 @@ def build(mid, more={}):
         who.append([q["id"], name, round((q["x"] + m["centerX"]) / W * 100, 1), round((q["y"] + m["centerY"]) / H * 100, 1), round(pic.width / W * 100, 1)])
     pct = lambda x, y: [round((x + m["centerX"]) / W * 100, 1), round((y + m["centerY"]) / H * 100, 1)]
     links = [[to, *pct(*at)] for to, at in {**portals(mid), **more}.items()]
-    small = full if not 0 < fit < .75 else Image.open(io.BytesIO(base64.b64decode(m["canvas"]))).convert("RGBA")
+    small = full if not 0 < fit < MIN_FIT else Image.open(io.BytesIO(base64.b64decode(m["canvas"]))).convert("RGBA")
     w = min(small.width, round(1000 * small.width / W)); h = min(small.height, w * 72 // 116)   # about one game screen, round the middle monster (or NPC)
     spots = [p for L in mobs.values() for p in L] or [q[2:4] for q in who] or [(50, 50)]
     x, y = (sorted(p[i] for p in spots)[len(spots) // 2] / 100 for i in (0, 1))
     x, y = (round(min(max(0, p * s - q / 2), s - q)) for p, s, q in ((x, small.width, w), (y, small.height, h)))
     ImageOps.fit(small.crop((x, y, x + w, y + h)).convert("RGBa"), (116, 72), Image.LANCZOS).convert("RGBA").save(os.path.join(ROOT, "maps", "small", f"{mid}.webp"), "WEBP", quality=70)
-    if 0 < fit < .75: os.remove(out)   # Parched Land: maplestory.io draws a cliff in the wrong place; the site shows the minimap
+    if 0 < fit < MIN_FIT: os.remove(out)   # Parched Land: maplestory.io draws a cliff in the wrong place; the site shows the minimap
     return mid, fit, at, (W, H), mobs, os.path.exists(out) and os.path.getsize(out), who, links
 
 

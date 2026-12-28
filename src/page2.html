@@ -245,7 +245,7 @@ td.num{font-family:var(--mono)}
 .msub{font-size:11px;color:var(--dim)}
 .pin{color:var(--dim);margin-right:6px;cursor:pointer;font-size:13px}.pin.on{color:var(--accent2)}
 .tag{display:inline-block;font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:5px;margin-left:5px;vertical-align:1px}
-.t-boss{background:rgba(239,68,68,.15);color:var(--bad)}.t-und{background:rgba(168,85,247,.16);color:var(--tviolet,#c084fc)}.t-pq{background:rgba(99,102,241,.16);color:var(--tviolet,#a5b4fc)}.t-cus{background:rgba(245,158,11,.16);color:var(--accent2)}
+.t-soon{background:#facc15;color:#422006;white-space:nowrap}.t-boss{background:rgba(239,68,68,.15);color:var(--bad)}.t-und{background:rgba(168,85,247,.16);color:var(--tviolet,#c084fc)}.t-pq{background:rgba(99,102,241,.16);color:var(--tviolet,#a5b4fc)}.t-cus{background:rgba(245,158,11,.16);color:var(--accent2)}
 .el{font-size:12px;margin-left:5px}
 .el.res{opacity:.45;filter:grayscale(1)}
 .hit{display:flex;align-items:center;gap:8px}
@@ -3405,7 +3405,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
             <div class="fsec"><h4>Filter</h4>
               <label class="ftoggle"><input type="checkbox" id="fSpecial"> Show job test, tutorial &amp; (alt) monsters</label>
               <label class="flab">Region</label><select id="fRegion">
-          <option value="all">All regions</option><option value="mv">Maple &amp; Victoria</option><option value="fh">Forgotten Hollow</option>
+          <option value="all">All regions</option><option value="mv">Maple &amp; Victoria</option><option value="fh">Forgotten Hollow</option><option value="orbis">Orbis (not in game yet)</option><option value="elnath">El Nath (not in game yet)</option>
           <option value="pq">PQ / Job Test</option><option value="boss">Bosses</option><option value="undead">Undead</option><option value="pinned">★ Pinned</option>
         </select>
         <label class="flab">Hit rate</label><select id="fStatus">
@@ -3782,7 +3782,7 @@ const TIP_EXP = `<b>EXP — how it's ranked</b><ul><li><b>EXP / hit</b> = the mo
 const TIP_MESOS = `<b>Mesos — how it's estimated</b><ul><li><b>Mesos / kill</b> = average of the min–max drop players reported on MeowDB × the drop chance. A <b>~</b> means no reports yet: estimated at ≈ 2.15 × the monster's level.</li><li><b>Mesos / hr</b> = what players really pick up on that map: your class, else the map average. Maps tracked around your level rank first, each map once; monsters you need more than 10 hits for come last.</li><li>A map's number only counts for the monsters that bring in much of it, and only if you could earn it with that monster alone. Any other monster gets our own estimate (<b>~</b>) and ranks below the tracked ones.</li><li>The estimate (<b>~</b>) is mesos per kill × kills per hour × 52%, the part players really pick up. Kills per hour: your hits to kill × ≈0.8 s per attack (0.9 s for spells) + 1 s to move and loot, more for mobbing skills, capped by how fast your share of the map respawns (party size, ≈7 s respawn × map rate).</li><li>The estimate is a rough guide: no meso-up, no Pickpocket and <b>no potion use</b> (no attack potions unless you turned them on under Settings → Potions, and no time or mesos spent on HP/MP potions).</li></ul>`;
 const EXCLUDES = [["boss","👑 Bosses", e => e.isBoss],["undead","💀 Undead", e => e.isUndead],["pq","🎯 PQ / Job Test", e => e.isPQ],["fly","🪽 Flying", e => e.isFly],
   ["fh","🌲 Forgotten Hollow", e => e.region === "Forgotten Hollow"],["fw","🔥 Weak to fire", e => e.fire === 1],["iw","❄ Weak to ice", e => e.ice === 1],["hw","✨ Weak to holy", e => e.el && e.el.holy === 1],
-  ["fs","🔥 Resists fire", e => e.fire === -1],["is","❄ Resists ice", e => e.ice === -1],["miss","❌ Can't hit 100%", e => e.raw < 1],["hit","✅ Can hit 100%", e => e.raw >= 1],["hidden","✕ Hidden by you", e => (S.blacklist || []).includes(e.id)]];
+  ["fs","🔥 Resists fire", e => e.fire === -1],["is","❄ Resists ice", e => e.ice === -1],["miss","❌ Can't hit 100%", e => e.raw < 1],["hit","✅ Can hit 100%", e => e.raw >= 1],["soon","⏳ Not in game yet", e => e.soon],["hidden","✕ Hidden by you", e => (S.blacklist || []).includes(e.id)]];
 const ELEMENT_FILTERS = [["all","All elements"],["mine","✔ Weak to my skill"],["fw","🔥 Weak to fire"],["iw","❄ Weak to ice"],["hw","✨ Weak to holy"],["undead","💀 Undead"]];
 /* monster list columns: Lv, HP and EXP by default, the rest can be added under Filters */
 const MCOLS = [["level","Lv"],["hp","HP"],["exp","EXP"],["avoid","Avoid"],["hit","Hit rate"],["missing","ACC"],["ko","Hits"],["eph","EXP / hit"],["mesos","Mesos"]];
@@ -3790,7 +3790,8 @@ const MCOL_DEF = ["level","hp","exp"];
 const mobCols = () => { const on = Array.isArray(S.mobCols) ? S.mobCols : MCOL_DEF; return MCOLS.filter(c => on.includes(c[0])); };
 const LIMITS = {level:[1,200], baseAcc:[0,9999], darkness:[0,100], skillLv:[1,30], bPrimary:[0,9999], bLuk:[0,9999], bGear:[0,9999]};
 const EL_COLOR = {fire:"fire", ice:"ice"};
-let EVAL = [], BYID = new Map(), RR = null;
+let EVAL = [], EVAL_SOON = [], BYID = new Map(), RR = null;
+const evalMobs = () => { EVAL = monsters().map(m => evaluate(m, RR)); EVAL_SOON = monsters(SOON.mobs).map(m => evaluate(m, RR)); BYID = new Map([...EVAL, ...EVAL_SOON].map(e => [e.id, e])); };
 
 /* ---------- helpers ---------- */
 /* which elements your class can use: only those weaknesses get an icon */
@@ -3816,6 +3817,7 @@ function elIcons(m, all, words){
 }
 /* the monster's type as words */
 function typeTags(e){
+  if (e.soon) return SOON_TAG + typeTags({...e, soon:false});
   if (S.showTypeTags === false) return (e.isCustom?'<span class="tag t-cus">CUSTOM</span>':'') + (e.isEdited?'<span class="tag t-cus">EDITED</span>':'');
   return natureTags(e) + (e.isBoss?'<span class="tag t-boss">BOSS</span>':'') + (e.isUndead?'<span class="tag t-und">UNDEAD</span>':'') + (e.isFly?'<span class="tag t-fly">FLYING</span>':'')
     + (e.isPQ?`<span class="tag t-pq">${e.name.includes('Job Test')?'JOB TEST':'PQ'}</span>`:'') + (e.isCustom?'<span class="tag t-cus">CUSTOM</span>':'') + (e.isEdited?'<span class="tag t-cus">EDITED</span>':'');
@@ -3952,6 +3954,8 @@ function passFilters(e){
   switch (S.region){
     case "mv": if (!(e.region === "Maple Island" || e.region === "Victoria Island")) return false; break;
     case "fh": if (e.region !== "Forgotten Hollow") return false; break;
+    case "orbis": if (e.region !== "Orbis") return false; break;
+    case "elnath": if (e.region !== "El Nath") return false; break;
     case "pq": if (!e.isPQ) return false; break;
     case "boss": if (!e.isBoss) return false; break;
     case "undead": if (!e.isUndead) return false; break;
@@ -4874,7 +4878,7 @@ function renderList(){
     { const QF = {
         "status:100": ["100% hit", "#34d399"], "status:near": ["Near my level", "#60a5fa"], "status:almost": ["Almost 100%", "#fbbf24"],
         "elFilter:mine": [`Weak to ${sk.el}`, null], "region:boss": ["Bosses", "#c084fc"], "region:undead": ["Undead", "#94a3b8"],
-        "region:fh": ["Forgotten Hollow", "#4ade80"], "region:pq": ["PQ", "#f472b6"], "region:pinned": ["★ Pinned", "#facc15"] };
+        "region:fh": ["Forgotten Hollow", "#4ade80"], "region:orbis": ["Orbis", "#7dd3fc"], "region:elnath": ["El Nath", "#e2e8f0"], "region:pq": ["PQ", "#f472b6"], "region:pinned": ["★ Pinned", "#facc15"] };
       const job = [];
       if (sk.el) job.push("elFilter:mine");
       if (sk.el === "holy") job.push("region:undead");   // holy skills hit undead extra hard
@@ -4885,7 +4889,7 @@ function renderList(){
       const active = Object.keys(QF).filter(k => { const [f, v] = k.split(":"); return S[f] === v; });
       const used = Object.keys(use).filter(k => use[k] > 0).sort((a, b) => use[b] - use[a]);
       const fall = ["status:100", "region:boss", "status:near", "region:fh", "region:pinned", "region:pq"];
-      const place = ["elFilter:mine", "region:undead", "status:100", "region:boss", "status:near", "status:almost", "region:fh", "region:pinned", "region:pq"];   // every button has its fixed place
+      const place = ["elFilter:mine", "region:undead", "status:100", "region:boss", "status:near", "status:almost", "region:fh", "region:orbis", "region:elnath", "region:pinned", "region:pq"];   // every button has its fixed place
       const base = [...new Set([...job, ...used, ...fall])].filter(ok).slice(0, 3).sort((a, b) => place.indexOf(a) - place.indexOf(b));
       const more = active.filter(k => ok(k) && !base.includes(k));   // picked in the menu, no button of its own here: comes behind all the others
       const chips = L => L.map(key => { const [k, v] = key.split(":"), [l, c] = QF[key];
@@ -4898,10 +4902,10 @@ function renderList(){
   const cols = mobCols();
   $("mobTable").style.setProperty("--mcols", icGrid(["name", ...cols.map(c => c[0])]));   // widths: COL_W in droplist.js
   $("thead").innerHTML = [["name","Monster"], ...cols].map(([k,l],i) => `<th data-sort="${k}" data-col="${k}" class="c-${k} ${sKey===k?'sorted':''}"><span class="thl">${l}</span> ${sKey===k?`<span class="arr${+sDir>0?'':' dn'}"></span>`:''}${colLine(i, l)}</th>`).join("");
-  const rows0 = EVAL.filter(passFilters).sort(sorter()), rows = [...rows0.filter(e => S.pinned[e.id]), ...rows0.filter(e => !S.pinned[e.id])];   // pinned ★ monsters first
+  const every = [...EVAL, ...EVAL_SOON], rows0 = every.filter(passFilters).sort(sorter()), rows = [...rows0.filter(e => S.pinned[e.id]), ...rows0.filter(e => !S.pinned[e.id])];   // pinned ★ monsters first
   const nSpec = S.showSpecial ? 0 : EVAL.filter(isSpecialMob).length;
-  $("countNote").innerHTML = `${rows.length} of ${EVAL.length} monsters${nSpec ? ` · ${nSpec} job test / tutorial / (alt) hidden` : ''}${rows.length < EVAL.length ? ' · <a href="#" data-resetf="1" style="color:var(--accent)">show all</a>' : ''}${linkNote()}`;
-  if (!rows.length) return listEmpty("monster", S.search.trim(), EVAL.some(e => mobFound(e, S.search.trim().toLowerCase())));
+  $("countNote").innerHTML = `${rows.length} of ${every.length} monsters${nSpec ? ` · ${nSpec} job test / tutorial / (alt) hidden` : ''}${rows.length < every.length ? ' · <a href="#" data-resetf="1" style="color:var(--accent)">show all</a>' : ''}${linkNote()}`;
+  if (!rows.length) return listEmpty("monster", S.search.trim(), every.some(e => mobFound(e, S.search.trim().toLowerCase())));
   const mine = myElements(), ELK = ["fire","ice","lightning","holy","poison"];
   const isW = (m, k) => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1);
   const rowHtml = e => {
@@ -5183,7 +5187,7 @@ function renderInspector(){
     ${elChips ? `<div class="elchips">${elChips}</div>` : '<div class="note" style="margin:2px 0 10px">No weaknesses or resistances.</div>'}
     ${maps.length ? (() => { const scol = e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e", mobNo = String(e.id).replace(/^m/, "");
       const chip = (q, i) => { const {id, n, nm, x} = q, best = id === bmId, lv = x && x.far ? ` <small>Lv ${x.lv}</small>` : "";
-        return `<a class="imap${best ? " imbest" : ""}${i > 2 ? " imx" : ""}" href="${mapHref(id)}" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.` : ""}${x ? `<br><br>${expRateTip(q.m, x)}` : ""}<br>Click to see the whole map.`)}"><span class="imnm"><i class="impin">${mapMark(id)}</i>${esc(nm[0])}</span><span class="imapn">👾 <b>${n}</b></span>${bmId ? `<span class="imxr">${x ? `<b>${fmt(q.avg)}</b>${best ? `/hr <em>AVG EXP</em>` : " EXP/hr"}${lv}` : "—"}</span>` : ""}</a>`; };
+        return `<a class="imap${best ? " imbest" : ""}${i > 2 ? " imx" : ""}" href="${mapHref(id)}" data-tip="${esc(spawnMapHtml(id, mobNo, scol) + `<b>${n} ${esc(e.name)}</b> spawn on ${esc(nm[0])}${nm[1] ? ' · ' + esc(nm[1]) : ''}.${best ? `<br>The best average EXP / hr of the maps with plenty of them.` : ""}${x ? `<br><br>${expRateTip(q.m, x)}` : ""}<br>Click to see the whole map.`)}"><span class="imnm"><i class="impin">${mapMark(id)}</i>${esc(nm[0])}${mapSoon(id) && !e.soon ? SOON_TAG : ""}</span><span class="imapn">👾 <b>${n}</b></span>${bmId ? `<span class="imxr">${x ? `<b>${fmt(q.avg)}</b>${best ? `/hr <em>AVG EXP</em>` : " EXP/hr"}${lv}` : "—"}</span>` : ""}</a>`; };
       const more = maps.length - 3, cut = maps.findIndex(q => q.g === 2);
       return `<div class="imaps ${MAPS_OPEN ? 'all' : ''}">${maps.map((q, i) => (i === cut ? `<div class="imsep${i > 2 ? " imx" : ""}">Few spawns, mostly other monsters, or EXP tracked at another level</div>` : "") + chip(q, i)).join("")}${more > 0 ? `<button type="button" class="imore" data-mapsmore="1">${MAPS_OPEN ? 'Show fewer' : `+${more} more map${more > 1 ? 's' : ''}`}</button>` : ''}</div>`; })() : ''}
     ${WIDE.matches ? "" : `<div class="tabs sw ${S.tab==='dmg'?'dmg':''}" title="Switch between accuracy and damage"><button data-tab="acc" class="${S.tab==='acc'?'on':''}"><i class="ei crosshair">🎯</i> Accuracy</button><span class="swhint">⇄</span><button data-tab="dmg" class="${S.tab==='dmg'?'on':''}"><i class="ei sword">⚔</i> Damage</button></div>
@@ -5363,8 +5367,7 @@ function renderAll(){
     const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : '<span class="nsc">New </span>scan'; if (l.innerHTML !== t) l.innerHTML = t; } }
   if ($("tourOn")) $("tourOn").checked = S.tour === "on";
   RR = rawRange();
-  EVAL = monsters().map(m => evaluate(m, RR));
-  BYID = new Map(EVAL.map(e => [e.id, e]));
+  evalMobs();
   if (page === "gear"){ renderSettings(); renderGear(); if (MDRAWER){ renderInspector(); winDraw(); renderKillGoals(); } save(); return; }
   // Monsters page: optionally preview the suggested gear
   let saved = null, prev = null;
@@ -5374,7 +5377,7 @@ function renderAll(){
       prev = previewChar(load, R.model);
       saved = REALC = {char:S.char, acc:S.baseAcc};
       S.char = prev.char; S.baseAcc = prev.acc;
-      RR = rawRange(); EVAL = monsters().map(m => evaluate(m, RR)); BYID = new Map(EVAL.map(e => [e.id, e]));
+      RR = rawRange(); evalMobs();
     } catch(e){ saved = REALC = null; prev = null; }
   }
   renderChar(); { const t = $("topTrain"), sm = $("summary"); if (t && sm && sm.contains(t)) $("tview").after(t); } renderSummary(); placeTopList(); requestAnimationFrame(ttLink); renderList(); renderInspector(); if (MDRAWER) winDraw(); renderSettings();
@@ -5552,7 +5555,7 @@ document.addEventListener("click", ev => { const a = ev.target.closest("[data-po
 $("inMode").onchange = e => { S.mode = e.target.value; renderAll(); };
 $("fRegion").onchange = e => { S.region = e.target.value; fUse("region", S.region);
   // picking a group you had turned off: turn it back on so those monsters show
-  const clash = {pq:["pq"], boss:["boss"], undead:["undead"], fh:["fh"], mv:[], pinned:["hidden"]}[S.region] || [];
+  const clash = {pq:["pq"], boss:["boss"], undead:["undead"], fh:["fh"], orbis:["soon"], elnath:["soon"], mv:[], pinned:["hidden"]}[S.region] || [];
   if (clash.length && (S.exclude || []).some(k => clash.includes(k))){ S.exclude = S.exclude.filter(k => !clash.includes(k)); toast(`Turned "${clash.map(k => (EXCLUDES.find(x => x[0] === k) || [k, k])[1]).join(", ")}" back on so these monsters show.`); }
   renderAll(); };
 // at a glance: shrink a long monster name until every word fits on one line (fonts differ a lot per style)

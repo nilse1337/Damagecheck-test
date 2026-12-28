@@ -43,7 +43,7 @@ function shareGo(){
   const p = x.p, L = listState(), q = (p.get("q") || "").slice(0, 60), pick = (v, all, d) => all.includes(v) ? v : d;
   if (!LINKED){ if (L) L.q = q; else if (q) S.search = q; }
   else if (L){
-    Object.assign(L, {q, cat:/^\d$/.test(p.get("cat")) ? +p.get("cat") : -1, sort:pick(p.get("sort"), ["name", "lv", "mobs", "n", "exp", "price", ...(L === DLS ? IC_X.map(c => c[0]) : [])], "lv"), dir:p.get("dir") === "-1" ? -1 : 1});
+    Object.assign(L, {q, cat:/^\d\d?$/.test(p.get("cat")) ? +p.get("cat") : -1, sort:pick(p.get("sort"), ["name", "lv", "mobs", "n", "exp", "price", ...(L === DLS ? IC_X.map(c => c[0]) : [])], "lv"), dir:p.get("dir") === "-1" ? -1 : 1});
     if (L.f){ L.f = {}; fEls("[data-mf]").forEach(e => { const k = e.dataset.mf, v = p.get("f." + k) || ""; if (/^\w{1,12}$/.test(v)) L.f[k] = e.type === "checkbox" ? true : /^\d+$/.test(v) ? +v : v; }); if (L === DLS) for (const [k] of IC_X) if (p.get("f.h_" + k)) L.f["h_" + k] = true; }
   } else {
     S.search = q; for (const [n, k, d, all] of SHARE_S) S[k] = pick(p.get(n), all(), d);
