@@ -73,10 +73,26 @@ const ROADS = [   // [from, to, a hidden portal in at least one direction, the t
   ["010006161", "010006162", 1, 757, 1087, 845, 1027],
 ];const QUEST = [["080004000", "Down and Down"], ["", "Deep Burrow"], ["080004200", "Crossroads of Corruption"], ["080004300", "The Tricolor Halls"], ["080004400", "The Dimlit Path"],   // no id = not in our map data
   ["", "Lightless Hollow"], ["080004500", "The Abandoned House"], ["080004600", "Zelya’s Home"], ["080004800", "The Hidden Hollow"], ["080004700", "Road’s End"]];
+const BOSS = {"080004500":"800035"};   // Darkwood, the boss of The Road Home (map 80004500 on maplestory.io, MCW 3.1); not in MOB_MAPS, or the party quest would count as a training map
 const EXITS = {"010002071":"To Ellinia", "010005054":"To Sleepywood"}, NEW = ["010006141", "010006142"], URL = "map/forgotten-hollow-map/";
 
-const CSS = `:root{--plate:#131824;--ink:#f4f6fb;--case:#1a1008;--road:#ffe6ad;--lit:#f59e0b;--dot:#ffc42e;--dotink:#3a2405;--town:#3b9bff;--exit:#35d3e8;--fresh:#a9e34b;--quest:#c9a0ff;--shade:#05070bb3}
-main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{max-width:none;margin-bottom:12px}.hol{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+/* the main site's own look: colours and moving background of the style the visitor picked there, taken from page2.html and style2.js so it can't run behind */
+const LOOK = (() => {
+  const fs = require("fs"), rd = f => fs.readFileSync(require("path").join(__dirname, f), "utf8"), page = rd("page2.html"), up = t => t.replace(/(["(])((?:forest|kclouds|kerning|xmas\w+)\.webp)/g, "$1../../$2");
+  const want = /#st[6-9](?:bg|snow|aurora)|\.st2cloud|\.gnd\b|^(?:body\.(?:light|st\d+(?:\.(?:light|day|lt))?))$/, isRoot = b => /^\s*--bg:/.test(b);
+  const rules = t => { let out = "", i = 0; for (;;){ const a = t.indexOf("{", i); if (a < 0) return out; let d = 1, j = a + 1; for (; d; j++) d += t[j] === "{" ? 1 : t[j] === "}" ? -1 : 0;
+    const sel = t.slice(i, a).split(";").pop().trim(), body = t.slice(a + 1, j - 1); i = j;
+    if (/^@media/.test(sel)){ const q = rules(body); if (q) out += `${sel}{${q}}\n`; } else if (/^@keyframes st\d/.test(sel) || (sel === ":root" && isRoot(body)) || (sel[0] !== "@" && sel.split(",").some(q => want.test(q.trim())))) out += `${sel}{${body}}\n`; } };
+  const css = [...page.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => rules(m[1].replace(/\/\*[\s\S]*?\*\//g, ""))).join(""), lite = page.slice(page.indexOf("(function(){ try {\n  var q = location.search.match(/[?&]lite="), page.indexOf("/* the page is built by script"));
+  if (!/#st9bg/.test(css) || !/body\.light\{/.test(css) || !lite.startsWith("(function")) throw new Error("hollow.js: page2.html changed, look at LOOK");
+  return {css:up(css), lite, js:up(rd("style2.js"))};
+})();
+
+const CSS = `:root{--plate:#131824;--ink:#f4f6fb;--case:#1a1008;--road:#ffe6ad;--lit:#f59e0b;--dot:#ffc42e;--dotink:#3a2405;--veil:#04070c80;--town:#3b9bff;--exit:#35d3e8;--fresh:#a9e34b;--quest:#c9a0ff;--shade:#05070bb3}
+body{--link:var(--accent);--on:#1a1204;min-height:100vh;position:relative}body.lt{--on:#fff}body.light:not([class*="st"]){--link:#92500a;--on:#1a1204}.dbgstyle{display:none}main,.top,.foot{max-width:1397px;position:relative;z-index:1}h1,.lead,.foot,.near,.top{text-shadow:0 0 12px var(--bg),0 0 4px var(--bg)}.foot{border:0;color:var(--text)}
+.win{position:fixed;inset:0;z-index:9;background:var(--veil);display:grid;place-items:center}.win[hidden]{display:none}.win iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:none;color-scheme:light;opacity:0}.win.ready{background:none}.win.ready iframe{opacity:1}.win p{margin:0;padding:12px 18px;border-radius:10px;background:var(--panel);color:var(--text)}.win.ready p{display:none}
+@media (min-width:901px){html:not(.lite) body.blur>:is(main,.top,.foot){filter:blur(3px)}}body.blur{overflow:hidden}
+main{padding-top:0}h1{font-size:30px;margin:0}.lead{max-width:none;margin-bottom:12px}.hol{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
 .view{overflow:auto;overscroll-behavior-x:contain}.view svg{display:block;width:100%;height:auto;max-height:calc(100vh - 24px)}
 .view text{font:600 27px var(--head);fill:var(--ink);text-anchor:middle;dominant-baseline:central}.view .title{font-size:58px;fill:var(--dotink)}.view .num{font-size:19px;fill:var(--dotink)}.view .say{font-size:29px}.view .small{font-size:23px}.view .l{text-anchor:start}.view .r{text-anchor:end}
 .plate{fill:var(--plate);stroke:var(--c,var(--lit));stroke-width:3}.case{fill:none;stroke:var(--case);stroke-width:26;stroke-linecap:round}.road{fill:none;stroke:var(--road);stroke-width:14;stroke-linecap:round}.dash{stroke-dasharray:7 21;stroke-width:12}
@@ -95,31 +111,52 @@ main,.top{max-width:1397px}main{padding-top:0}h1{font-size:30px;margin:0}.lead{m
 .hol:has(.side.open){padding-bottom:56svh}.js .side.open{position:fixed;inset:auto 0 0;z-index:5;max-height:56svh;border-radius:16px 16px 0 0;box-shadow:0 -10px 40px var(--shade)}.js .side.open .bar{position:sticky;top:-16px;margin:-16px -16px 8px;padding:10px 16px;background:var(--panel);z-index:1}.shot img{height:130px}}
 @media (prefers-reduced-motion:no-preference){.halo{transition:opacity .15s}}`;
 
-/* runs in the browser: the address says what is open (#primeval-forest-i = a map, #mob-57 = where a monster lives) */
+/* runs in the browser: the address says what is open (#primeval-forest-i = a map, #find-57 = where a monster lives, #mob-57 or #primeval-forest-i/mob-57 = the same with its window).
+   The window is the main site itself in a frame, showing nothing but its monster window: always the same, with the visitor's own character */
 function hollowRun(){
   const $ = s => [...document.querySelectorAll(s)], root = document.documentElement, side = $(".side")[0], view = $(".view")[0], svg = $(".view svg")[0], cards = $(".card");
   let mob = "", last = null; root.classList.add("js"); cards.forEach(c => { c.dataset.id = c.id; c.removeAttribute("id"); });   // no id: the page must not jump to it
   const small = () => matchMedia("(max-width:900px)").matches, mid = n => { const r = n.getBoundingClientRect(), v = view.getBoundingClientRect(); view.scrollBy(r.left + r.width / 2 - v.left - v.width / 2, r.top + r.height / 2 - v.top - v.height / 2); };
+  const box = $(".win")[0]; let fr = null, open = false;
+  const back = () => { if (open) location.replace("#" + location.hash.slice(1).replace(/\/mob-\d+$/, "").replace(/^mob-/, "find-")); };   // the window closed: what was under it
+  const inside = () => {   // hide the rest of the site in the frame; what lies on top of it (the window, its pop-ups) stays
+    const d = fr.contentDocument, st = d.createElement("style"), bg = e => { e.style.setProperty("background", "transparent", "important"); e.style.setProperty("color-scheme", "light", "important"); };
+    st.textContent = `body>:is(header,footer,#liteBar,.sfgap,.dbgstyle,#testBar,#testBar+a,#kofiTab,#toTop,.skiplink,#st6bg,#st7bg,#st8bg,#st9bg,#st9snow,#st9aurora,.st2cloud){display:none!important}body>main{visibility:hidden}#mobShade,.mdclose,#mobWins{visibility:visible}html{overflow:hidden!important;scrollbar-gutter:auto!important}`;
+    d.head.appendChild(st); bg(d.body); bg(d.documentElement); new fr.contentWindow.MutationObserver(() => bg(d.documentElement)).observe(d.documentElement, {attributes:true, attributeFilter:["style"]});
+    let was = false; const see = () => { const on = d.body.classList.contains("mdrawer"); if (on === was) return; was = on; box.classList.toggle("ready", on); if (on) fr.focus(); else back(); };
+    new fr.contentWindow.MutationObserver(see).observe(d.body, {attributes:true, attributeFilter:["class"]}); see();
+  };
+  const to = hash => { const l = fr.contentWindow.location; l.replace(l.pathname + hash); };   // the whole path: a bare # would be read from this page
+  function win(id){
+    if (!id){ if (open){ open = false; box.hidden = true; document.body.classList.remove("blur"); if (fr && box.classList.contains("ready") && fr.contentDocument.body.classList.contains("mdrawer")) to("#monsters"); box.classList.remove("ready"); } return; }
+    open = true; box.hidden = false; document.body.classList.add("blur"); const at = "#monsters/mob-" + id;
+    if (fr && fr.contentDocument && fr.contentDocument.body.dataset.on) to(at);
+    else if (!fr){ fr = document.createElement("iframe"); fr.title = "Monster"; fr.src = "../../" + at; fr.addEventListener("load", () => { fr.contentDocument.body.dataset.on = 1; inside(); }); box.appendChild(fr); }
+  }
+  box.addEventListener("click", back);
+  document.addEventListener("click", e => { const a = e.target.closest("a[data-mob]"); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); const c = a.closest(".card"); location.hash = (c ? c.dataset.id + "/" : "") + "mob-" + a.dataset.mob; });
+  const show = id => { svg.classList.toggle("pick", !!id); $(".n").forEach(n => n.classList.toggle("hit", n.dataset.mobs.split(" ").includes(id))); $(".grp").forEach(g => g.classList.toggle("hit", $(".n.hit").some(n => n.getAttribute("aria-label").startsWith(g.dataset.of)))); };
+  $(".mobs .row").forEach(a => { a.addEventListener("mouseenter", () => show(a.dataset.mob)); a.addEventListener("mouseleave", () => show(mob)); });
   function go(first){
-    const h = decodeURIComponent(location.hash.slice(1)), card = cards.find(c => c.dataset.id === h); if (/^mob-/.test(h)) mob = h.slice(4); else if (!card) mob = "";
+    const H = decodeURIComponent(location.hash.slice(1)), w = /^(?:(.+)\/)?mob-(\d+)$/.exec(H), h = w ? w[1] || "" : H, card = cards.find(c => c.dataset.id === h), find = w && !w[1] ? w[2] : (/^find-(\d+)$/.exec(h) || [])[1]; if (find) mob = find; else if (!card) mob = "";
+    win(w && $(`.row[data-mob="${w[2]}"]`).length ? w[2] : "");
     cards.forEach(c => c.classList.toggle("on", c === card)); side.classList.toggle("open", !!card); side.classList.toggle("lit", !!mob); side.scrollTop = 0;
-    $(".row[data-mob]").forEach(a => a.classList.toggle("on", a.dataset.mob === mob)); svg.classList.toggle("pick", !!mob);
-    let at = null; $(".n").forEach(n => { const on = !!card && n.dataset.id === h; n.classList.toggle("on", on); if (on) at = n; n.classList.toggle("hit", n.dataset.mobs.split(" ").includes(mob)); });
-    $(".grp").forEach(g => g.classList.toggle("hit", $(".n.hit").some(n => n.getAttribute("aria-label").startsWith(g.dataset.of))));
+    $(".mobs .row").forEach(a => a.classList.toggle("on", a.dataset.mob === mob)); show(mob);
+    let at = null; $(".n").forEach(n => { const on = !!card && n.dataset.id === h; n.classList.toggle("on", on); if (on) at = n; });
     $(".road[data-ends]").forEach(r => r.classList.toggle("on", !!card && r.dataset.ends.split(" ").includes(h)));
-    if (at){ last = at; if (small()){ mid(at.querySelector(".dot")); scrollBy(0, at.querySelector(".dot").getBoundingClientRect().top - innerHeight * .22); } if (!first) card.querySelector("h2").focus({preventScroll:true}); }
+    if (at){ last = at; if (small()){ mid(at.querySelector(".dot")); scrollBy(0, at.querySelector(".dot").getBoundingClientRect().top - innerHeight * .22); } if (!first && !open) card.querySelector("h2").focus({preventScroll:true}); }
     else if (mob && small()){ const hit = svg.querySelector(".hit .dot"); if (hit) mid(hit); view.scrollIntoView({block:"start"}); }
-    else if (last && !first){ last.focus({preventScroll:true}); last = null; }
+    else if (last && !first && !open){ last.focus({preventScroll:true}); last = null; }
     if (first && !at && !mob) mid(svg.querySelector(".start .dot"));
   }
-  addEventListener("hashchange", () => go()); addEventListener("keydown", e => { if (e.key === "Escape" && side.classList.contains("open")) location.hash = mob ? "mob-" + mob : "all"; });
-  $(".back").forEach(a => a.addEventListener("click", e => { if (mob){ e.preventDefault(); location.hash = "mob-" + mob; } }));   // back to the monster you were looking for
+  addEventListener("hashchange", () => go()); addEventListener("keydown", e => { if (e.key === "Escape" && open) back(); else if (e.key === "Escape" && side.classList.contains("open")) location.hash = mob ? "find-" + mob : "all"; });
+  $(".back").forEach(a => a.addEventListener("click", e => { if (mob){ e.preventDefault(); location.hash = "find-" + mob; } }));   // back to the monster you were looking for
   go(true);
 }
 
 /* c = what pages.js knows: page, esc, slug, MOBS, MAPS (by id), npcs (by id), MAP_NAMES */
 function hollowPage(c){
-  const {esc} = c, info = id => c.MAPS.get(id) || {mobs:[], npcs:[], title:c.name(id)}, sl = (id, n) => c.slug(n || info(id).title);
+  const {esc} = c, info = id => { const x = c.MAPS.get(id) || {mobs:[], npcs:[], title:c.name(id)}; return BOSS[id] ? {...x, mobs:[[c.MOBS.find(m => m.n === BOSS[id]), 1]]} : x; }, mname = m => m.name.replace(/ \(.*\)$/, ""), sl = (id, n) => c.slug(n || info(id).title);
   const lvl = x => { const l = x.mobs.map(q => q[0].level); return l.length ? `Level ${Math.min(...l)}${Math.max(...l) > Math.min(...l) ? ` to ${Math.max(...l)}` : ""}` : "No monsters"; };
   const plate = ([x, y, w, h], t) => `<rect class="plate" x="${x}" y="${y}" width="${w}" height="${h}" rx="11"/><text x="${x + w / 2}" y="${y + h / 2 + 1}">${esc(t)}</text>`;
   const dot = (id, name, x, y, num, box, cls) => { const m = info(id); return `<a class="n ${cls}" href="#${sl(id, name)}" data-id="${sl(id, name)}" data-mobs="${m.mobs.map(q => q[0].n).join(" ")}" aria-label="${esc(name)}, ${lvl(m).toLowerCase()}">${box ? plate(box, EXITS[id] || name) : ""}<circle class="halo" cx="${x}" cy="${y}" r="30"/><circle class="dot" cx="${x}" cy="${y}" r="21"/>${num ? `<text class="num" x="${x}" y="${y + 1}">${num}</text>` : ""}</a>`; };
@@ -135,27 +172,31 @@ ${PLATES.map(([t, ...b]) => `<g class="grp" data-of="${esc(t)}" style="--c:var(-
 ${NODES.map(([id, x, y, num, box]) => dot(id, info(id).map || info(id).title, x, y, num, box, [EXITS[id] ? "exit" : NEW.includes(id) ? "fresh" : info(id).mobs.length ? "" : "town", id === "010006000" ? "start" : ""].join(" ").trim())).join("\n")}
 <text class="say l" x="75" y="1305">The Road Home: party quest from The Faded Threshold</text>${tag(816, 1289)}
 <path class="road dash" d="M1258 1306H1335"/><text class="small r" x="1925" y="1306">Dotted line: portal is hidden in at least one direction</text>
-${QUEST.map(([id, name], i) => { const w = name.split(" "), k = Math.ceil(w.length / 2); return dot(id, name, qx(i), qy(i), "", null, "quest").replace("</a>", `<text class="small" x="${qx(i)}" y="1459">${esc(w.slice(0, k).join(" "))}</text><text class="small" x="${qx(i)}" y="1486">${esc(w.slice(k).join(" "))}</text></a>`); }).join("\n")}
+${QUEST.map(([id, name], i) => { const w = name.split(" "), k = Math.ceil(w.length / 2); return dot(id, name, qx(i), qy(i), "", null, "quest").replace("</a>", `${BOSS[id] ? `<image href="../../mobs/pic/${BOSS[id]}.png" x="${qx(i) + 16}" y="${qy(i) - 61}" width="62" height="62"/>` : ""}<text class="small" x="${qx(i)}" y="1459">${esc(w.slice(0, k).join(" "))}</text><text class="small" x="${qx(i)}" y="1486">${esc(w.slice(k).join(" "))}</text></a>`); }).join("\n")}
 </svg>`;
   const pic = m => m.pic ? `<img src="../../mobs/pic/${m.n}.png" alt="" loading="lazy">` : "<span></span>";
   const card = (id, name, ways) => { const x = info(id), t = EXITS[id];
     return `<section class="card" id="${sl(id, name)}"><div class="bar"><a class="back" href="#all">Close</a></div><h2 tabindex="-1">${esc(name)}</h2>
 <p class="muted">${id ? `${esc(x.street)}. ${lvl(x)}.` : "We have no picture or details of this map yet."}${t ? ` This is the way ${t.toLowerCase().replace(/ (\w)/, (q, l) => " " + l.toUpperCase())}.` : ""}</p>
 ${x.pic ? `<a class="shot" href="../${x.slug}/"><img src="../../maps/${id}.webp" alt="Map of ${esc(name)}" loading="lazy"></a>` : ""}
-${x.mobs.length ? `<h3>Monsters</h3><ul>${x.mobs.map(([m, n]) => `<li><a class="row" href="../../monster/${m.slug}/">${pic(m)}<span>${esc(m.name)}</span><small>Lv ${m.level}, ${n}×</small></a></li>`).join("")}</ul>` : ""}
+${x.mobs.length ? `<h3>Monsters</h3><ul>${x.mobs.map(([m, n]) => `<li><a class="row" data-mob="${m.n}" href="../../monster/${m.slug}/">${pic(m)}<span>${esc(mname(m))}</span><small>Lv ${m.level}, ${m.boss ? "boss" : n + "×"}</small></a></li>`).join("")}</ul>` : ""}
 ${x.npcs.length ? `<h3>NPCs</h3><ul>${c.npcs(id).map(([k, n]) => `<li><span class="row"><img src="../../maps/npc/${k}.webp" alt="" loading="lazy"><span>${esc(n)}</span></span></li>`).join("")}</ul>` : ""}
 <h3>Connected maps</h3><div class="ways">${ways.map(([k, n, dash]) => `<a href="#${sl(k, n)}">${esc(n)}${dash ? "<small>Hidden portal</small>" : ""}</a>`).join("")}</div>
 ${x.slug ? `<a class="go" href="../../#maps/map-${id}">Open in Damage Check</a>` : ""}</section>`; };
-  const nm = id => info(id).map || info(id).title, mobs = c.MOBS.filter(m => NODES.some(n => !EXITS[n[0]] && info(n[0]).mobs.some(q => q[0] === m)));
+  const nm = id => info(id).map || info(id).title, mobs = c.MOBS.filter(m => [...NODES, ...QUEST].some(n => !EXITS[n[0]] && info(n[0]).mobs.some(q => q[0] === m)));
   const quest = (i, j) => QUEST[j] ? [[...QUEST[j], 0]] : [];
   return c.page("../../", URL, "Forgotten Hollow map: all maps, monsters and hidden portals | MapleStory Classic World", "Clickable map of Forgotten Hollow in MapleStory Classic World: every map from Primeval Forest to Rotting Shaft with its monsters, NPCs, hidden portals and the way to Ellinia and Sleepywood.", "hollow.webp", `<h1>Forgotten Hollow map</h1>
-<p class="lead">Click a map to see its monsters, NPCs and exits, or pick a monster to see where it lives.</p>
+<p class="lead">Click a map to see its monsters, NPCs and exits, or a monster to see where it lives and what you do to it.</p>
 <div class="hol"><div class="view">${svg}</div>
 <aside class="side" aria-label="Details"><div class="mobs"><h2>Find a monster</h2><a class="clear" href="#all">Show all maps</a>
-<ul>${mobs.map(m => `<li><a class="row" data-mob="${m.n}" href="#mob-${m.n}">${pic(m)}<span>${esc(m.name)}</span><small>Lv ${m.level}</small></a></li>`).join("")}</ul></div>
+<ul>${mobs.map(m => `<li><a class="row" data-mob="${m.n}" href="../../monster/${m.slug}/">${pic(m)}<span>${esc(mname(m))}</span><small>Lv ${m.level}${m.boss ? ", boss" : ""}</small></a></li>`).join("")}</ul></div>
 ${NODES.map(([id]) => card(id, nm(id), near[id].map(([k, d]) => [k, nm(k), d]))).join("\n")}
 ${QUEST.map(([id, n], i) => card(id, n, [...(i ? [] : [["010006003", nm("010006003"), 0]]), ...quest(i, i - 1), ...quest(i, i + 1)])).join("\n")}</aside></div>
 <nav class="near" aria-label="More"><a href="../">All maps</a><a href="../../monster/">All monsters</a></nav>
-<script>(${hollowRun})()</script>`).replace("</head>", `<style>${CSS}</style>\n</head>`);
+<script>{ let t = ""; try { t = JSON.parse(localStorage.getItem("msacc-fire-ice-v4")).theme; } catch(e){}   // Dark or Light as chosen on the main site, see syncLightInv in page2.html
+  const b = document.body, on = () => { const L = t === "light", d = /\\bst[2-6]\\b/.test(b.className); for (const [k, v] of [["light", L && !d], ["day", L && d], ["lt", L && !/\\bst[789]\\b/.test(b.className)]]) if (b.classList.contains(k) !== v) b.classList.toggle(k, v); };
+  new MutationObserver(on).observe(b, {attributes:true, attributeFilter:["class"]}); on(); }
+${LOOK.js}</script>`).replace("</main>", () => `</main>\n<div class="win" hidden role="dialog" aria-label="Monster"><p>Loading…</p></div>
+<script>(${hollowRun})()</script>`).replace("</head>", () => `<style>${LOOK.css}${CSS}</style>\n<script>${LOOK.lite}</script>\n</head>`);
 }
 module.exports = {hollowPage, URL, NODES, ROADS, EXITS};
