@@ -1,7 +1,7 @@
 // node pages.js <out> : pages Google can read, next to the app: a list and one page each in <out>/monster/, <out>/item/ and <out>/map/ (maps/ holds the pictures), pages.css and sitemap.xml.
 // Run by build.py. Same data as the app. Check: test/pages_test.js
 // shortcut: the drops are those of the last build, run it in drops.yml when that gets too old
-const fs = require("fs"), path = require("path"), rd = f => fs.readFileSync(path.join(__dirname, f), "utf8");
+const fs = require("fs"), path = require("path"), H = require("./hollow.js"), rd = f => fs.readFileSync(path.join(__dirname, f), "utf8");
 const SITE = "https://damagecheck.it/", OUT = process.argv[2];
 const from = f => [path.join(__dirname, "..", f), "/home/claude/damagecheck-test/" + f].find(p => fs.existsSync(p));   // build.py runs in a copy of src/
 const cut = (f, a, b) => { const t = rd(f), i = t.indexOf(a), j = t.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`${f}: ${a}`); return t.slice(i, j) + "\n"; };
@@ -10,7 +10,7 @@ const js = s => JSON.stringify(s), reqs = JSON.parse(rd("reqs.json")), items = J
 const el = {addEventListener(){}}, A = new Function("window", "document", "localStorage", [rd("raw.js"), rd("logic.js"), rd("mapspawns.js"), rd("spawns.js"),
   cut("gear.js", "const ITEMS_RAW", "const defaultWeapon").replace("/*__ITEMS__*/[]", js(items)).replace("/*__SCROLLS__*/[]", rd("scrolls.json")), cut("sets.js", "const SC_T", "\n"), cut("sets.js", "const SC_S", "\n"), cut("stars.js", "const STAR_LIST", "];") + "];",
   cut("droplist.js", "const USE_FX", "const DROP_COL"), cut("droplist.js", "const STAT_LBL", "/* the drops turned"), cut("droplist.js", "function dropIndex", "const DIX"), cut("droplist.js", "const MAP_AREAS", "\n"), cut("droplist.js", "function mapNear", "function nearCard"),
-  "return {RAW, parseEl, intAccFor, MOB_MAPS, MAP_NAMES, DROP_CATS, dropCat, dropSort, dropMerge, MOB_SPAWNS, MAP_NPCS, NPC_MAPS, ITEMS, SUBTYPES, SUB_TO_SLOT, REQ_KEYS, REQ_LBL, SCROLLS, JOB_BIT, SC_T, SC_S, STAR_LIST, USE_FX, STAT_LBL, stText, dropIndex, MAP_AREAS, mapNear}"].join("\n"))({...el, requestIdleCallback(){}}, el, {getItem: () => null});
+  "return {RAW, parseEl, intAccFor, MOB_MAPS, MAP_NAMES, DROP_CATS, dropCat, dropSort, dropMerge, MOB_SPAWNS, MAP_NPCS, NPC_MAPS, ITEMS, SUBTYPES, SUB_TO_SLOT, REQ_KEYS, REQ_LBL, SCROLLS, JOB_BIT, SC_T, SC_S, STAR_LIST, USE_FX, STAT_LBL, stText, dropIndex, MAP_AREAS, mapNear, MAP_LINKS}"].join("\n"))({...el, requestIdleCallback(){}}, el, {getItem: () => null});
 const {RAW, parseEl, intAccFor, MOB_MAPS, MAP_NAMES, DROP_CATS, dropCat, dropSort} = A;
 const read = f => JSON.parse(fs.readFileSync(from(f), "utf8")).m, DROPS = A.dropMerge(read("drops.json"), read("mctdrops.json")), PICS = path.dirname(from("mobs/pic/2.png")), MAPDIR = path.dirname(from("maps/000000040.webp"));
 
@@ -158,14 +158,17 @@ ${x.npcs.length ? `<h2>NPCs in ${esc(x.map)}</h2>
 <ul>${x.npcs.map(q => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
 ${near.length ? `<h2>Connected maps</h2>
 <ul>${near.map(q => `<li>${mapLink(q[1], "../")}</li>`).join("")}</ul>` : ""}
-<nav class="near" aria-label="More"><a href="../">All maps</a></nav>`);
+<nav class="near" aria-label="More">${H.NODES.some(q => q[0] === x.id) ? `<a href="../../${H.URL}#${slug(x.title)}">See it on the Forgotten Hollow map</a>` : ""}<a href="../">All maps</a></nav>`);
 }
+/* the clickable map of the whole Forgotten Hollow area (hollow.js) */
+const HOLLOW = H.hollowPage({page, esc, slug, MOBS, MAPS:MAPID, name:id => (MAP_NAMES[id] || A.NPC_MAPS[id] || [""])[0], npcs:id => [...new Map((A.MAP_NPCS[id] || []).map(q => [q[1], q])).values()]});
 const group = (L, k, li) => [...new Set(L.map(k))].map(g => `<h2>${esc(g)}</h2>\n<ul>${L.filter(x => k(x) === g).map(li).join("")}</ul>`).join("\n");
 const itemList = () => page("../", "item/", "All item drops and which monsters drop them | MapleStory Classic World", `All ${ITEMS.length} items that monsters drop in MapleStory Classic World: weapons, armor, scrolls, ores and more, with stats and who drops them.`, "og.png", `<h1>MapleStory Classic World item drops</h1>
 <p>All ${ITEMS.length} items that monsters drop, by type and level. Pick one for its stats, the monsters that drop it and the best maps.</p>
 ${group(ITEMS, x => DROP_CATS[x.cat], x => `<li><a href="${x.slug}/">${esc(x.name)}</a>${x.it && x.it.lv ? ` <small>level ${x.it.lv}</small>` : ""}</li>`)}`);
 const mapList = () => page("../", "map/", "All maps with their monsters and NPCs | MapleStory Classic World", `All ${MAPS.length} maps in MapleStory Classic World by area, with the monsters, spawns, NPCs and a picture of each map.`, "og.png", `<h1>MapleStory Classic World maps</h1>
 <p>All ${MAPS.length} maps by area. Pick one for its picture, monsters, NPCs and the maps next to it.</p>
+<a class="go" href="forgotten-hollow-map/">Open the Forgotten Hollow map</a>
 ${group([...MAPS].sort((a, b) => a.area.localeCompare(b.area) || a.title.localeCompare(b.title)), x => x.area, x => `<li><a href="${x.slug}/">${esc(x.title)}</a>${x.mobs.length ? ` <small>${esc(some(x.mobs.map(q => q[0].name), 2))}</small>` : ""}</li>`)}`);
 
 const PAGES = {monster:[listPage, MOBS, mobPage], item:[itemList, ITEMS, itemPage], map:[mapList, MAPS, mapPage]};
@@ -173,8 +176,9 @@ if (OUT){
   // the sitemap leaves out maps without monsters (Niels: not every map)
   const put = (d, s) => { fs.mkdirSync(d, {recursive:true}); fs.writeFileSync(path.join(d, "index.html"), s); }, urls = [""];
   for (const [k, [list, L, one]] of Object.entries(PAGES)){ const dir = path.join(OUT, k); fs.rmSync(dir, {recursive:true, force:true}); put(dir, list()); L.forEach((x, i) => put(path.join(dir, x.slug), one(x, i))); urls.push(k + "/", ...L.filter(x => k !== "map" || x.mobs.length).map(x => `${k}/${x.slug}/`)); }
+  put(path.join(OUT, H.URL), HOLLOW); urls.push(H.URL);
   fs.writeFileSync(path.join(OUT, "pages.css"), CSS);
   fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${SITE}${u}</loc></url>`).join("\n")}\n</urlset>\n`);
   console.log("in the sitemap", urls.length);
 }
-module.exports = {PAGES};
+module.exports = {PAGES, HOLLOW, MAP_LINKS:A.MAP_LINKS};
