@@ -1094,7 +1094,7 @@ document.addEventListener("click", ev => {   // closing the import mid-way with 
   if (ev.target.closest('[data-close="impModal"]')){ scanClear(); setTimeout(() => { try { renderSaveSlot(); } catch(e){} }, 60); }
   if (ev.target.closest('[data-close="impModal"]') && IMPW.gearStash){ if (!Object.keys(S.gear || {}).length && stashFits()) S.gear = IMPW.gearStash; IMPW.gearStash = null; }
 }, true);
-// after "Add new character" the gear put aside belongs to the character you had before: only give it back to that one
+// after "New scan" the gear put aside belongs to the character you had before: only give it back to that one
 const stashFits = () => !IMPW.fromName || charKey(S.charName) === IMPW.fromName;
 function impNextGear(){
   // a full import starts the equipment from empty: only items hovered now count (old or another character's gear
