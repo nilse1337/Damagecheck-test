@@ -56,17 +56,35 @@ def npcs(mid):
     return out
 
 
-def portals(mid):
-    """{map: (x, y)} of the first portal to each other map; a portal the API leaves empty is read from the game file itself"""
-    out, f = {}, os.path.join(CACHE, f"{mid}.json")
+def gates(mid):
+    """every portal as (name, type, map it leads to, portal there, x, y); a portal the API leaves empty is read from the game file itself"""
+    out, f = [], os.path.join(CACHE, f"{mid}.json")
     for i, p in enumerate(os.path.exists(f) and json.load(open(f, encoding="utf-8")).get("portals") or []):
-        if p:
-            to, x, y = p.get("toMap"), p["x"], p["y"]
-        else:
-            to, x, y = (json.load(open(get(f"wz/Map/Map/Map{mid[0]}/{mid}.img/portal/{i}/{k}", f"{mid}-p{i}{k}.json"), encoding="utf-8")).get("value") for k in ("tm", "x", "y"))
+        out.append([p.get(k) for k in ("portalName", "type", "toMap", "toName", "x", "y")] if p else
+                   [json.load(open(get(f"wz/Map/Map/Map{mid[0]}/{mid}.img/portal/{i}/{k}", f"{mid}-p{i}{k}.json"), encoding="utf-8")).get("value") for k in ("pn", "pt", "tm", "tn", "x", "y")])
+    return out
+
+
+def portals(mid):
+    """{map: (x, y)} of the first portal to each other map"""
+    out = {}
+    for _, _, to, _, x, y in gates(mid):
         if to is not None and to != 999999999 and to != int(mid):
             out.setdefault(f"{to:09d}", (x, y))
     return out
+
+
+def doors(ids):
+    """{map: {other map: (x, y)}} of the portals run by a script (type 7, or 8 = unseen): the game file doesn't say where they go, but the portal back names them"""
+    out, all_ = {}, {k: gates(k) for k in ids}
+    for frm, L in all_.items():
+        for _, _, to, there, _, _ in L:
+            to = f"{to or 0:09d}"
+            for name, kind, t, _, x, y in all_.get(to, []):
+                if name == there and kind in (7, 8) and t == 999999999 and frm not in portals(to):
+                    at = out.setdefault(to, {})
+                    at[frm] = min(at.get(frm, (9,)), (kind, x, y))   # the one you can see first
+    return {to: {frm: q[1:] for frm, q in L.items()} for to, L in out.items()}
 
 
 def rgba(im, size):
@@ -84,7 +102,7 @@ def place(im, canvas):
     return int(x - w if x > ref.shape[1] else x) * S, int(y - h if y > ref.shape[0] else y) * S, fit
 
 
-def build(mid):
+def build(mid, more={}):
     d = json.load(open(os.path.join(CACHE, f"{mid}.json"), encoding="utf-8"))
     im, v = Image.open(os.path.join(CACHE, f"{mid}.png")), d["vrBounds"]
     m = d.get("miniMap") or {"width": v["width"], "height": v["height"], "centerX": -v["x"], "centerY": -v["y"]}
@@ -105,7 +123,7 @@ def build(mid):
         pic.save(os.path.join(ROOT, "maps", "npc", f"{q['id']}.webp"), "WEBP", quality=80, method=6)
         who.append([q["id"], name, round((q["x"] + m["centerX"]) / W * 100, 1), round((q["y"] + m["centerY"]) / H * 100, 1), round(pic.width / W * 100, 1)])
     pct = lambda x, y: [round((x + m["centerX"]) / W * 100, 1), round((y + m["centerY"]) / H * 100, 1)]
-    links = [[to, *pct(*at)] for to, at in portals(mid).items()]
+    links = [[to, *pct(*at)] for to, at in {**portals(mid), **more}.items()]
     small = full if not 0 < fit < .75 else Image.open(io.BytesIO(base64.b64decode(m["canvas"]))).convert("RGBA")
     w = min(small.width, round(1000 * small.width / W)); h = min(small.height, w * 72 // 116)   # about one game screen, round the middle monster (or NPC)
     spots = [p for L in mobs.values() for p in L] or [q[2:4] for q in who] or [(50, 50)]
@@ -131,7 +149,8 @@ def main():
         near = {to for L in p.map(portals, ids) for to in L}
     ids += sorted(k for k in near if k not in ids and k in every)
     with ProcessPoolExecutor() as p:
-        done = list(p.map(build, ids))
+        script = doors(ids)
+        done = list(p.map(build, ids, [script.get(k, {}) for k in ids]))
     num = lambda v: f"{v:g}"
     f = os.path.join(ROOT, "src", "spawns.js"); s = open(f, encoding="utf-8").read()
     old = {b.split("=")[0]: dict(q.split(":") for q in b.split("|")[1:]) for b in re.search(r'const MOB_SPAWNS_RAW="([^"]*)"', s)[1].split("#")}
