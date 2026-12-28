@@ -131,7 +131,7 @@ const FRAME_SECRET = ["cherry", "xmas", "tiger", "sakura", "horntail"], FRAME_PE
   frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && GUILD.mine.includes("EightySix"),
   frameHas = k => !frameOff(k) && (!!MED.admin || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : k === "sakura" ? !!MED.mitrandir : k === "horntail" ? !!MED.inakula : (MED.ev.border || []).includes(k)));
 // a secret border you just got and weren't told about yet
-const frameWon = () => FRAME_SECRET.find(k => !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" ? MED.ev.xmas : !MED.admin && frameHas(k)));
+const frameWon = () => FRAME_SECRET.find(k => annOwn(k === "xmas" ? "xmas" : "border") && !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" ? MED.ev.xmas : !MED.admin && frameHas(k)));
 const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !FRAME_SECRET.includes(f.k) && !frameOff(f.k) && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
 function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 // what you see behind it (scripts/build_skies.py); Sakura Castle and Horntail have their own in page2.html. Only a border you wear or look at loads it
@@ -271,16 +271,20 @@ function medalFly(d, done){
     at = (x, y, s) => `translate(${x}px,${y}px) ${t === "none" ? "" : t} scale(${s})`;
   d.animate([{transform:at(0, 0, 1)}, {transform:at(x * .45, y * .45 + 50, .6), opacity:1, offset:.5}, {transform:at(x, y, .12), opacity:.5}], {duration:1000, easing:"ease-in-out", fill:"forwards"}).onfinish = done;
 }
-let medalUp = null;
-function medalPop(){
-  const phone = matchMedia("(max-width:900px)").matches;
-  const won = frameWon(), pick = !won && !medalQ.length && framePicks() && Math.floor(medalTotal() / FRAME_PER) > (MED.picked || 0) ? framePicks() : 0; if (!medalQ.length && !won && !pick || medalUp || document.hidden || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov" + (phone ? ",.updtoast" : ""))) return;
-  const L = won ? ["b-" + won] : pick ? ["pick"] : medalQ.length > 2 ? medalQ.splice(0) : [medalQ.shift()], k = L[L.length - 1], r = medalRank(k), m = medalOf(k), many = L.length > 1;
-  if (won){ medalNew.add(k); medalAdd("told", won); }
-  const d = medalUp = document.createElement("button"); d.type = "button"; d.className = "medpop" + (won || pick ? " gift" : ""); d.setAttribute("role", "status");
+// the card itself, on the page but not visible yet: a secret border (won), borders to choose (pick) or medals (L)
+function medalCard({won, pick, L = [], r = medalRank(L[L.length - 1])}){
+  const phone = matchMedia("(max-width:900px)").matches, k = L[L.length - 1], m = medalOf(k), many = L.length > 1, d = document.createElement("button"); d.type = "button"; d.className = "medpop" + (won || pick ? " gift" : ""); d.setAttribute("role", "status");
   d.innerHTML = won ? `${frameOf(won).img ? `<img src="borders/${won}-top.webp" alt="">` : ""}<span><b>${won === "xmas" ? "A heartfelt Merry Christmas from Damagecheck.IT" : "New border!"}</b><small>${won === "xmas" ? "Our gift: the" : "You unlocked the"} ${frameOf(won).n} border. Click to see it.</small></span>` : pick ? `${medalSvg(2, FRAME_NEXT, 1)}<span><b>New border!</b><small>You can choose ${pick > 1 ? pick + " borders" : "a border"} for your character. Click to choose.</small></span>` : `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}. Click to see ${many ? "them" : "it"}.</small>`}</span>`;
   const hd = document.querySelector("body > header"); d.style.top = Math.max(0, hd ? hd.getBoundingClientRect().bottom : 0) + (phone ? 6 : 14) + "px";
-  document.body.appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
+  document.body.appendChild(d); return d;
+}
+let medalUp = null, medalLoop = 0;
+function medalPop(){
+  const phone = matchMedia("(max-width:900px)").matches;
+  const news = annOwn("medal") && medalQ.length, won = frameWon(), pick = !won && !news && annOwn("border") && framePicks() && Math.floor(medalTotal() / FRAME_PER) > (MED.picked || 0) ? framePicks() : 0; if (!news && !won && !pick || medalUp || document.hidden || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov,.annpop" + (phone ? ",.updtoast" : ""))) return;
+  const L = won ? ["b-" + won] : pick ? ["pick"] : medalQ.length > 2 ? medalQ.splice(0) : [medalQ.shift()], k = L[L.length - 1];
+  if (won){ medalNew.add(k); medalAdd("told", won); }
+  const d = medalUp = medalCard({won, pick, L}); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
   const off = () => { d.classList.remove("on"); setTimeout(() => { d.remove(); medalUp = null; }, 350); },
     land = () => { if (d.isConnected && d.classList.contains("on")){ d.remove(); medalUp = null; MED.call = k; if (pick) MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); } },
     t = setTimeout(won || pick ? () => medalFly(d, land) : off, phone && !won && !pick ? 3500 : 7000);
@@ -288,4 +292,4 @@ function medalPop(){
     location.hash = "#profile"; setTimeout(() => { const s = $("profMedals"); if (s) s.scrollIntoView({block:"center"}); medalOpen(null, k); }, 60); };
 }
 // after auth.js has started (it comes last in the build)
-setTimeout(() => { medalAdd("day"); medalCheck(); medalDraw(); medalSync(); setInterval(() => { medalPop(); frameDraw(); }, 1000); }, 0);
+setTimeout(() => { medalAdd("day"); medalCheck(); medalDraw(); medalSync(); medalLoop = setInterval(() => { medalPop(); frameDraw(); }, 1000); }, 0);

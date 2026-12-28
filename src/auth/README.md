@@ -73,4 +73,6 @@ get anything back; the Worker checks this on every call, so the page itself (whi
 - **Requests**: suggestions from the site's form (`POST /suggest`, table `suggestions`), grouped by topic (`TOPICS` in `worker.js`, guessed from the words). After **Accept** the sender
   gets one thank-you on the site (`POST /thanks`): matched on the logged-in account or on the random id the sending browser got back, never on the character name. An admin can send a personal message, alone or along with Accept or Decline, and the
   sender can write back: table `letters`, `POST /inbox` (the envelope in the account menu; unread count in `/me`). The conversation is under the request, answers also under **Replies**. Only for suggestions sent while logged in. Test: `test/suggestions_test.js`.
+- **Announcements**: the notices on the site, on or off, for whom and when (table `announcements`; only owners change them). Own ones get their look from the Claude task "Design an announcement" (`ANN_ROUTINE`):
+  the Worker starts it with `CLAUDE_ANNOUNCE_TOKEN` and a key that works once, Claude answers through `POST /announce-look`. A new design of one that is in use waits for **Use this one**. The preview is the site itself as a Debug view.
 - New tables (`bans`, `admins`, `reports`, `audit`) are made by the Worker itself; `schema.sql` doesn't have to be run again.

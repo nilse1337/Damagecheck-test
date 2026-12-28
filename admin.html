@@ -138,6 +138,17 @@ h3{margin:0 0 10px;font-size:16px}
 textarea{width:min(900px,90vw);height:55vh;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
 a{color:#8ab4ff}
 h3{margin:0 0 8px;font-size:15px}
+#nav svg{width:18px;height:18px;flex:none;margin-right:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.8}#nav button .l{flex:1}#nav button.on svg{opacity:1}
+/* announcements */
+.anntab td:first-child{width:80px}@media (min-width:901px){.anntab th:nth-child(3){width:260px}.anntab th:nth-child(4){width:220px}}.anntab td:nth-child(2){min-width:240px;white-space:normal!important}.anntab .fold{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}.anntab .fold:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:0;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}dialog::backdrop{background:rgba(4,8,18,.7)}
+.dh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 18px;background:var(--panel);border-bottom:1px solid var(--line)}.dh h2{margin:0;font-size:18px;flex:1;min-width:0;overflow-wrap:anywhere}.db{padding:16px 18px}
+.ico{display:grid;place-items:center;width:38px;height:38px;padding:0;border-radius:9px;background:none;border:1px solid transparent;color:var(--txt);cursor:pointer}.ico:hover{background:var(--panel2);border-color:var(--line)}.ico:focus-visible{outline:2px solid var(--acc)}.ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pv{position:relative;margin-top:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}.pv iframe{border:0;transform-origin:0 0;pointer-events:none;display:block}.pv p{position:absolute;inset:0;margin:0;display:grid;place-items:center;background:var(--bg)}
+.askc{margin-top:14px}.askc label{font-weight:600;font-size:14px}dialog textarea{display:block;width:100%;height:84px;margin:6px 0 10px;font:inherit;font-size:14px;resize:vertical}.fresh{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(34,197,94,.13)}.fresh span{flex:1;min-width:180px}
+.cfg{width:min(620px,calc(100vw - 62px))}.cfg h3:not(:first-child){margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}.cfg .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px 16px}.cfg label{display:grid;gap:4px;font-size:13px;align-content:start}.cfg .two+label,.cfg label+label:not(.two *,.row *){margin-top:12px}
+.cfg :is(input:not([type=checkbox]),select){width:100%;min-width:0;height:38px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:6px 10px;font:inherit;font-size:14px;color-scheme:dark}.cfg .row{gap:8px 16px;margin-top:4px}.cfg .row label{display:flex;align-items:center;gap:6px;margin:0}.cfg textarea{margin:0}
+.df{position:sticky;bottom:0;display:flex;gap:10px;padding:12px 18px;background:var(--panel);border-top:1px solid var(--line)}.df .btn.red{margin-right:auto}.df .btn:first-child:not(.red){margin-left:auto}
 </style>
 </head>
 <body>
@@ -199,8 +210,12 @@ async function start(){
 }
 
 /* ---- navigation: #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
-const TABS = [["users", "Accounts"], ["ranking", "Ranking"], ["quester", "Quester"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
-function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${l}${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : k === "requests" && REQN ? `<span class="n">${REQN}</span>` : ""}</button>`).join("");
+const TABS = [["users", "Accounts"], ["ranking", "Ranking"], ["quester", "Quester"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["announcements", "Announcements"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
+// a picture per page of the menu (24 x 24 line drawings)
+const ICONS = {users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8", ranking: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4", quester: "M4 4a3 3 0 0 1 3 3v11a3 3 0 0 0 3 3h9a2 2 0 0 0 2-2v-1H10M4 4a2 2 0 0 0-2 2v2h5M4 4h11a2 2 0 0 1 2 2v9M11 8h3M11 12h3",
+  scans: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16", reports: "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h6", flagged: "M5 22V4M5 4c5-3 9 3 14 0v11c-5 3-9-3-14 0", requests: "M21 12a8 8 0 0 1-8 8H4l2.300-3A8 8 0 1 1 21 12zM9 10h8M9 14h5",
+  announcements: "M3 10v4a1 1 0 0 0 1 1h3l9 5V4L7 9H4a1 1 0 0 0-1 1zM7 15l1 6h3l-1-4.300M20 9a4 4 0 0 1 0 6", actions: "M13 2L4 14h7l-1 8 9-12h-7z", admins: "M12 22s8-3.500 8-10V5l-8-3-8 3v7c0 6.500 8 10 8 10zM9 12l2 2 4-4", bans: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.700 5.700l12.600 12.600", log: "M12 21a9 9 0 1 0-9-9M3 5v7h7M12 7v5l3 2"};
+function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${svg(ICONS[k])}<span class="l">${l}</span>${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : k === "requests" && REQN ? `<span class="n">${REQN}</span>` : ""}</button>`).join("");
   const n = $("#nav"), b = n.querySelector(".on"); if (b) n.scrollLeft = b.offsetLeft - n.offsetLeft - 60; }   // phone: the menu is one row that scrolls
 $("#nav").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) location.hash = b.dataset.v; });
 addEventListener("hashchange", () => { if (ME) route(); });
@@ -209,7 +224,7 @@ function route(){
   view = m ? "user" : TABS.some(t => t[0] === h) ? h : "users"; nav();
   $("#title").textContent = TABS.find(t => t[0] === (m ? "users" : view))[1];
   main.innerHTML = `<p class="muted">Loading…</p>`;
-  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, ranking: showRanking, quester: showQuester, scans: showScans, flagged: showFlagged, requests: showRequests, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
+  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, ranking: showRanking, quester: showQuester, scans: showScans, flagged: showFlagged, requests: showRequests, announcements: showAnns, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
   f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
 $("#q").oninput = () => { q = $("#q").value; if (view !== "quester" && $("#tbl")) table(); };
@@ -836,6 +851,83 @@ async function statrecRow(){
   if (running) setTimeout(statrecAgain, 20000);   // a training is going: follow it
 }
 function statrecAgain(){ if (view !== "actions" || !document.body.contains(main)) return; const box = main.querySelector(".sw[data-k=\"test-statrec\"]"); if (!box) return; const old = box.closest("tr").children[1].querySelector(".srbox"); if (old) old.remove(); statrecRow(); }
+/* ---- announcements: the notices on the site, on or off, for whom and when. Claude makes the look (task "Design an announcement"); the preview is the site itself as a Debug view ---- */
+const OWN = {xmas: ["Christmas gift", "The Christmas wish with the free border, 24 to 26 December. Off: the border itself is still given."], border: ["New border", "When a player can choose a border, or got a secret one."], medal: ["New medal", "When a player earns a medal or a higher rank."],
+  thanks: ["Suggestion accepted", "The thank-you after you accept a suggestion. Off: it waits until this is on again."], update: ["New version of the site", "The button to refresh after an update. Off: open pages keep the old version until the player reloads."]};
+const WHO = {all: "Everyone", in: "Logged in with Discord", out: "Not logged in", new: "New visitors, no character yet", char: "Players with a character", admin: "Only admins (to try it out)"}, CLS = {beginner: "Beginner", warrior: "Warrior", magician: "Magician", bowman: "Bowman", thief: "Thief"},
+  DEV = {all: "PC and phone", pc: "Only on PC", phone: "Only on phones"}, AT = {open: "When they open the site", scan: "After a stat window scan"}, FREQ = {once: "Once", day: "Once a day", visit: "Every visit"},
+  POS = {left: "Top left", top: "Top, in the middle", middle: "Middle of the screen", bottom: "Bottom"}, SECS = {0: "Until they close it", 8: "8 seconds", 15: "15 seconds"};
+let ANNS = null, annOpen = null, annDev = innerWidth < 900 ? "phone" : "pc", annT = 0;
+const annDef = id => ({id, on: true, who: "all", cls: [], dev: "all"}), annGet = id => ANNS.list.find(a => a.id === id) || annDef(id), annName = a => OWN[a.id] ? OWN[a.id][0] : a.title;
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const annWho = a => [WHO[a.who], a.cls.map(c => CLS[c]).join(", "), a.lvMin || a.lvMax ? `level ${a.lvMin || 1} to ${a.lvMax || 200}` : "", a.dev !== "all" ? DEV[a.dev] : ""].filter(Boolean).join(" · ");
+const annWhen = a => [a.from ? "from " + when(a.from) : "", a.to ? "until " + when(a.to) : ""].filter(Boolean).join(" ") || (OWN[a.id] ? "When it happens" : "Always");
+const annState = a => !a.on ? "Off" : a.to && a.to < Date.now() ? "Ended" : a.from > Date.now() ? "Planned" : "On";
+const annTag = a => (a.ask ? '<span class="tag warn">Claude is working on it</span>' : "") + (a.next ? '<span class="tag ok">new design</span>' : "") + (/Ended|Planned/.test(annState(a)) ? `<span class="tag">${annState(a)}</span>` : "");
+const annSw = a => `<input type="checkbox" role="switch" class="sw" data-ann="${esc(a.id)}" aria-label="${esc(annName(a))}"${a.on ? " checked" : ""}${ANNS.owner ? "" : " disabled"}>`;
+const annDo = async (op, id, x = {}) => { const r = await api("/admin/action", "POST", {action: "announce", op, ...x, id}); ANNS = await api("/admin/announcements"); drawAnns(); return r; };
+async function showAnns(){ ANNS = await api("/admin/announcements"); drawAnns(); }
+function drawAnns(){
+  if (view !== "announcements") return;
+  const rows = L => L.map(a => `<tr class="click" data-aopen="${esc(a.id)}"><td>${annSw(a)}</td><td><button class="fold">${esc(annName(a))}</button>${annTag(a)}<div class="muted small">${esc(OWN[a.id] ? OWN[a.id][1] : a.text)}</div></td><td>${esc(annWho(a))}</td><td>${esc(annWhen(a))}</td></tr>`).join("");
+  const box = L => `<div class="tb" style="margin-bottom:22px"><table class="anntab"><tr><th>On</th><th>Announcement</th><th>For whom</th><th>When</th></tr>${rows(L)}</table></div>`, mine = ANNS.list.filter(a => !OWN[a.id]);
+  main.innerHTML = `${ANNS.owner ? `<p><button class="btn acc" data-anew>New announcement</button></p>` : `<p class="muted small">Only an owner can change announcements.</p>`}
+    <h3>Your own</h3>${mine.length ? box(mine) : `<p class="muted" style="margin:0 0 22px">None yet.</p>`}<h3>Made by the site</h3>${box(Object.keys(OWN).map(annGet))}`;
+  clearTimeout(annT); if (ANNS.list.some(a => a.ask && Date.now() - a.ask.t < 36e5)) annT = setTimeout(async () => { try { const j = await api("/admin/announcements"); if (view !== "announcements") return; ANNS = j; drawAnns(); if (annOpen) annDraw(); } catch (e) {} }, 8000);
+}
+main.addEventListener("click", e => { if (e.target.closest("[data-anew]")) return annNew(); const r = e.target.closest("[data-aopen]"); if (r && !e.target.closest(".sw")) annWindow(r.dataset.aopen); });
+document.addEventListener("change", async e => { const c = e.target.closest("[data-ann]"); if (!c) return; c.disabled = true;
+  try { await annDo("on", c.dataset.ann, {on: c.checked}); toast(c.ariaLabel + (c.checked ? " is on" : " is off")); } catch (x) { c.checked = !c.checked; toast("Failed: " + x.message); } c.disabled = false; if (annOpen) annDraw(); });
+function dialog(html, cls = ""){ const d = document.createElement("dialog"); d.innerHTML = html; d.className = cls; document.body.appendChild(d); d.addEventListener("close", () => d.remove()); d.addEventListener("click", e => { if (e.target.closest("[data-x]")) d.close(); }); d.showModal(); return d; }
+addEventListener("hashchange", () => document.querySelectorAll("dialog").forEach(d => d.close()));
+const X = `<button class="ico" data-x aria-label="Close">${svg("M6 6l12 12M18 6L6 18")}</button>`;
+function annNew(){
+  const d = dialog(`<div class="dh"><h2>New announcement</h2>${X}</div><div class="db" style="width:min(520px,calc(100vw - 26px))"><label for="awish">What should it say, and how should it look?</label><textarea id="awish" maxlength="1500" placeholder="Dutch is fine. Claude writes the text in English and makes the look."></textarea>
+    <div class="row"><button class="btn acc" data-go="ask"${ANNS.claude ? "" : " disabled"}>Let Claude make it</button><button class="btn" data-go="self">Write it myself</button></div>${ANNS.claude ? "" : `<p class="muted small">Claude isn't connected yet: the secret CLAUDE_ANNOUNCE_TOKEN is missing.</p>`}</div>`);
+  d.addEventListener("click", async e => { const b = e.target.closest("[data-go]"); if (!b) return; const wish = d.querySelector("textarea").value.trim(), ask = b.dataset.go === "ask"; if (ask && wish.length < 5) return toast("Tell Claude what you want first");
+    b.disabled = true; try { const {id} = await annDo("new"); d.close(); if (ask) try { await annDo("ask", id, {wish}); } catch (x) { toast("Failed: " + x.message); } annWindow(id); if (!ask) annConfig(id); } catch (x) { b.disabled = false; toast("Failed: " + x.message); } });
+}
+/* one announcement: only the preview; everything to set is behind the cog */
+function annWindow(id){
+  const own = !!OWN[id], d = annOpen = dialog(`<div class="dh"><h2></h2><span class="asw"></span>${ANNS.owner ? `<button class="ico" data-cog aria-label="Configure" title="Configure">${svg("M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z")}</button>` : ""}${X}</div>
+    <div class="db"><nav class="scanview"><button data-dev="pc">PC</button><button data-dev="phone">Phone</button></nav><div class="pv"><iframe title="Preview" tabindex="-1"></iframe><p class="muted">Loading the preview…</p></div><div class="fr"></div>
+    ${own || !ANNS.owner ? "" : `<div class="askc"><label for="awish2">Ask Claude for a new look or text</label><textarea id="awish2" maxlength="1500" placeholder="For example: more snow, and make the title shorter"></textarea><div class="row"><button class="btn" data-ask${ANNS.claude ? "" : " disabled"}>Make a new version</button><span class="muted small ast"></span></div></div>`}</div>`);
+  d.dataset.id = id; d.addEventListener("close", () => { if (annOpen === d) annOpen = null; setTimeout(() => sessionStorage.clear(), 50); });   // what the preview kept
+  d.addEventListener("click", async e => { const t = e.target.closest("[data-dev],[data-cog],[data-ask],[data-use]"); if (!t) return;
+    if (t.dataset.dev){ annDev = t.dataset.dev; return annDraw(); } if ("cog" in t.dataset) return annConfig(id);
+    const ta = d.querySelector("textarea"), op = t.dataset.use || "ask", wish = ta.value.trim(); if (op === "ask" && wish.length < 5) return toast("Tell Claude what you want first");
+    t.disabled = true; try { await annDo(op, id, {wish}); if (op === "ask") ta.value = ""; } catch (x) { toast("Failed: " + x.message); } t.disabled = false; if (annOpen) annDraw(); });
+  annSite(d); annDraw();
+}
+// the site itself in the frame, as a Debug view (its own empty storage); one at a time with the hidden ones of siteScores
+function annSite(d){
+  const f = d.querySelector("iframe"), p = d.querySelector(".pv p");
+  SITE = SITE.catch(() => {}).then(async () => { if (!d.isConnected) return; localStorage.setItem("dc_newuser", Date.now()); f.src = "./?newuser=1";
+    try { for (let i = 0; i < 100; i++){ await new Promise(r => setTimeout(r, 200)); if (!d.isConnected) return; if (f.contentWindow.__annPreview){ f.ready = true; p.remove(); return annDraw(); } } p.textContent = "The preview didn't load. Close this and try again."; } finally { sessionStorage.clear(); } });
+}
+function annDraw(){
+  const d = annOpen, id = d.dataset.id, a = annGet(id), f = d.querySelector("iframe"), [w, h] = annDev === "pc" ? [1280, 640] : [390, 640], room = Math.min(innerWidth - 64, 900), k = Math.min(1, room / w);
+  d.querySelector("h2").textContent = annName(a); d.querySelector(".asw").innerHTML = annSw(a); d.querySelectorAll("[data-dev]").forEach(b => { b.classList.toggle("on", b.dataset.dev === annDev); b.setAttribute("aria-pressed", b.dataset.dev === annDev); });
+  Object.assign(f.style, {width: w + "px", height: h + "px", transform: `scale(${k})`}); Object.assign(d.querySelector(".pv").style, {width: Math.round(w * k) + "px", height: Math.round(h * k) + "px"});
+  d.querySelector(".fr").innerHTML = a.next && ANNS.owner ? `<div class="fresh"><span>This is Claude's new version. Visitors still get the old one.</span><button class="btn acc" data-use="use">Use this one</button><button class="btn" data-use="drop">Keep the old one</button></div>` : "";
+  const st = d.querySelector(".ast"); if (st) st.innerHTML = a.ask ? `Claude is working on it, asked ${esc(ago(a.ask.t))}.${/^https:\/\/claude\.ai\//.test(a.ask.url || "") ? ` <a href="${esc(a.ask.url)}" target="_blank" rel="noopener">Follow it</a>` : ""}` : ANNS.claude ? "" : "Claude isn't connected yet: the secret CLAUDE_ANNOUNCE_TOKEN is missing.";
+  const show = {id, ...a, ...a.next}, sig = JSON.stringify([annDev, show.title, show.text, show.button, show.look, show.pos, show.link]);
+  if (f.ready && f.dataset.sig !== sig){ f.dataset.sig = sig; requestAnimationFrame(() => f.contentWindow && f.contentWindow.__annPreview(show)); }
+}
+const loc = t => t ? new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "";   // for a date field: local time
+function annConfig(id){
+  const a = annGet(id), own = !!OWN[id], sel = (n, l, O) => `<label>${l}<select name="${n}">${Object.entries(O).map(([k, v]) => `<option value="${k}"${String(a[n]) === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>`, inp = (n, l, x) => `<label>${l}<input name="${n}" ${x}></label>`;
+  const d = dialog(`<form><div class="dh"><h2>Configure: ${esc(annName(a))}</h2>${X.replace("<button", '<button type="button"')}</div><div class="db"><div class="cfg">
+    ${own ? "" : `<h3>Text</h3>${inp("title", "Title", `type="text" maxlength="80" required value="${esc(a.title)}"`)}<label>Text<textarea name="text" maxlength="400">${esc(a.text)}</textarea></label><div class="two" style="margin-top:12px">${inp("button", "Button (only shown with a link)", `type="text" maxlength="30" value="${esc(a.button)}"`)}${inp("link", "Link (https://… or a page of the site, like #gear)", `type="text" maxlength="300" pattern="#[\\w\\/=?&amp;%.,\\-]+|https:\\/\\/\\S+" value="${esc(a.link)}"`)}</div>`}
+    <h3>For whom</h3><div class="two">${sel("who", "Visitors", WHO)}${sel("dev", "Device", DEV)}${inp("lvMin", "From level", `type="number" min="1" max="200" value="${a.lvMin || ""}"`)}${inp("lvMax", "Up to level", `type="number" min="1" max="200" value="${a.lvMax || ""}"`)}</div>
+    <div class="row" style="margin-top:12px" role="group" aria-label="Classes">${Object.entries(CLS).map(([k, v]) => `<label><input type="checkbox" name="cls" value="${k}"${a.cls.includes(k) ? " checked" : ""}>${v}</label>`).join("")}</div><p class="muted small" style="margin:6px 0 0">No class ticked = every class. The level is the scanned one.</p>
+    <h3>When</h3><div class="two">${inp("from", "From (empty = now)", `type="datetime-local" value="${loc(a.from)}"`)}${inp("to", "Until (empty = no end)", `type="datetime-local" value="${loc(a.to)}"`)}${own ? "" : sel("at", "Moment", AT) + sel("freq", "How often, per device", FREQ)}</div>
+    ${own ? "" : `<h3>On the screen</h3><div class="two">${sel("pos", "Place", POS)}${sel("secs", "Stays", SECS)}</div>`}</div></div>
+    <div class="df">${own ? "" : `<button type="button" class="btn red" data-del>Delete</button>`}<button type="button" class="btn" data-x>Cancel</button><button class="btn acc">Save</button></div></form>`);
+  d.querySelector("form").onsubmit = async e => { e.preventDefault(); const F = new FormData(e.target), v = Object.fromEntries(F), t = s => s ? new Date(s).getTime() : null, b = e.submitter; b.disabled = true;
+    try { await annDo("save", id, {...v, secs: +v.secs, cls: F.getAll("cls"), from: t(v.from), to: t(v.to)}); d.close(); toast("Saved"); if (annOpen) annDraw(); } catch (x) { b.disabled = false; toast("Failed: " + x.message); } };
+  const del = d.querySelector("[data-del]"); if (del) del.onclick = async () => { if (!del.classList.contains("sure")){ del.classList.add("sure"); del.textContent = "Click again to delete"; return; } del.disabled = true; try { await annDo("delete", id); d.close(); if (annOpen) annOpen.close(); toast("Deleted"); } catch (x) { del.disabled = false; toast("Failed: " + x.message); } };
+}
 /* ---- banned accounts ---- */
 async function showBans(){
   const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; nav(); cur = null;
