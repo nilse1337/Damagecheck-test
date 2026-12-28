@@ -757,8 +757,10 @@ html.lite .cbsea *{animation-play-state:paused!important}@media (prefers-reduced
 @keyframes medswing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}@media (prefers-reduced-motion:reduce){.medpop,.mslot{transition:none}.medpop.on .mdl{animation:none}}
 @media (max-width:900px){.medpop{left:50%;gap:7px;padding:4px 12px 4px 8px;border-width:1px;border-radius:99px;white-space:nowrap;transform:translate(-50%,-14px)}.medpop.on{transform:translate(-50%,0)}.medpop b{font-size:12.5px}.medpop .mdl{width:18px;height:23px}.medpop.gift{width:calc(100vw - 28px);gap:12px;padding:10px 14px;border-radius:16px;white-space:normal}.medpop.gift b{font-size:15px}}
 .medpop img{width:84px;height:auto;flex:none}[data-glow]{border-radius:4px;outline:2px solid var(--md3);outline-offset:7px;box-shadow:0 0 26px 9px color-mix(in srgb,var(--md3) 45%,transparent);animation:medglow 1.1s ease-in-out infinite alternate}
-@keyframes medglow{from{outline-color:color-mix(in srgb,var(--md3) 45%,transparent);box-shadow:0 0 14px 4px color-mix(in srgb,var(--md3) 12%,transparent)}}@media (prefers-reduced-motion:reduce){[data-glow],.mall.call{animation:none}}
+@keyframes medglow{from{outline-color:color-mix(in srgb,var(--md3) 45%,transparent);box-shadow:0 0 14px 4px color-mix(in srgb,var(--md3) 12%,transparent)}}@media (prefers-reduced-motion:reduce){[data-glow],.mall.call,#medalGuide i{animation:none!important}}
 .mall.call{outline:2px solid var(--md3);outline-offset:2px;box-shadow:0 0 20px 7px color-mix(in srgb,var(--md3) 55%,transparent);animation:medglow .8s ease-in-out infinite alternate}
+.mall.call{position:relative}.mall.call::before{content:"Click here";position:absolute;left:50%;bottom:calc(100% + 15px);transform:translateX(-50%);padding:5px 11px;border-radius:8px;background:var(--md3);color:#231a02;font-size:13px;font-weight:800;white-space:nowrap;pointer-events:none}.mall.call::after{content:"";position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);border:7px solid transparent;border-top-color:var(--md3);border-bottom:0}
+#medalGuide{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);pointer-events:none;z-index:2}#medalGuide:not([hidden]){display:grid;gap:2px;justify-items:center}#medalGuide i{width:30px;height:30px;margin-top:-14px;border:solid var(--md3);border-width:0 6px 6px 0;border-radius:3px;rotate:45deg;filter:drop-shadow(0 0 3px #000) drop-shadow(0 0 9px var(--md3));animation:medguide .9s ease-in-out infinite}#medalGuide i+i{animation-delay:.18s}@keyframes medguide{0%,100%{translate:0 -5px;opacity:.45}50%{translate:0 7px;opacity:1}}
 .charbar .remind-slot.wide{margin:0 0 12px}
 /* Character and Attack: one card each. Coloured title bar, the fields you can change, and below the line what follows from them */
 .cb-groups{display:grid;grid-template-columns:minmax(0,var(--w1,1fr)) minmax(0,var(--w2,1fr));gap:18px}
@@ -3503,7 +3505,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
 <div class="modal" id="medalModal" role="dialog" aria-modal="true" aria-labelledby="medalTitle"><div class="panel wide">
   <div class="mhead"><div><h3 id="medalTitle">Your medals</h3><small class="mpick note">Choose which ones to show on your character page</small></div><div class="minv" id="medalInv"></div><button class="btn small" data-close="medalModal" aria-label="Close">✕</button></div>
   <div id="medalBody"></div>
-</div></div>
+</div><div id="medalGuide" aria-hidden="true" hidden><i></i><i></i></div></div>
 <div class="modal" id="sfAbout"><div class="panel" style="max-width:480px">
   <div class="mhead"><h3>About &amp; credits</h3><button class="btn small" data-close="sfAbout" style="margin-left:auto">✕</button></div>
   <p class="note" style="margin:0 0 10px">MS Classic Damage Check works out your accuracy, damage and best upgrades against every monster in MapleStory Classic World — from your own stat window and gear.</p>
