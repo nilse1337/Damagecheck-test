@@ -797,8 +797,10 @@ html.lite .cbsea *{animation-play-state:paused!important}@media (prefers-reduced
 html body.day .cb-grp .gh svg{fill:color-mix(in srgb,var(--gc) 60%,#1a1430)}
 html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,var(--gc) 16%,transparent)!important;color:var(--text)!important}
 @media (max-width:900px){.cb-groups{grid-template-columns:minmax(0,1fr);gap:14px}}
-/* "What do you want to edit?": three buttons that always stand under the character; the picked one runs over into its window (edShow), like a tile into its list */
-.edbox{position:relative}.edq{display:block;margin:0 0 8px;font-size:14px;font-weight:800}
+/* three buttons under the character behind a hatch: shut shows them down to their name, fading into the block, with a double arrow to open it (edLid); the picked one runs over into its window (edShow), like a tile into its list */
+.edbox{position:relative}.edlid{box-sizing:border-box;height:46px;position:relative;pointer-events:none}.edlid button{pointer-events:auto}.edwin:not([data-ed=""])+.edlid{display:none}
+.edbox.shut .edbtns{margin-bottom:-52px;-webkit-mask-image:linear-gradient(#000 calc(100% - 38px),transparent calc(100% - 12px));mask-image:linear-gradient(#000 calc(100% - 38px),transparent calc(100% - 12px))}
+.edbox.shut .edb :is(small,svg){opacity:0}.edbox.shut .edlid{align-items:flex-end;padding:0}.edbox.shut .edlid button{position:relative;padding:0 24px;border:0;background:none}.edbox.shut .edlid button::after{content:"";position:absolute;inset:-4px -20px -14px}.edbox.shut .edlid svg{width:22px;height:22px;transform:rotate(180deg)}.edbox.shut .edlid span{display:none}
 .edbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .edb{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;align-content:center;gap:0 12px;padding:12px 16px;border:2px solid color-mix(in srgb,var(--tc) 45%,var(--line2));border-radius:14px;background:color-mix(in srgb,var(--tc) 16%,var(--panel2));color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:opacity .3s,background .2s,border-color .2s}
 .edb:hover{border-color:var(--tc);background:color-mix(in srgb,var(--tc) 28%,var(--panel2))}.edb i{grid-row:1/3;font-style:normal;font-size:24px;line-height:1}
@@ -3299,9 +3301,8 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
       </div>
     </div>
     <div id="remindCalc" class="remind-slot wide"></div>
-    <div class="edbox" id="edBox">
-      <b class="edq" id="edQ">What do you want to edit?</b>
-      <div class="edbtns" id="edBtns" role="group" aria-labelledby="edQ">
+    <div class="edbox shut" id="edBox">
+      <div class="edbtns" id="edBtns" role="group" aria-label="Edit your character">
         <button type="button" class="edb" data-ed="char" style="--tc:var(--c-char)" aria-expanded="false" aria-controls="edWin"><i aria-hidden="true">👤</i><b>Stats, Character &amp; Attack</b><small></small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
         <button type="button" class="edb" data-ed="pots" style="--tc:var(--c-mobs)" aria-expanded="false" aria-controls="edWin"><i aria-hidden="true">🧪</i><b>Potions &amp; Food</b><small></small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
         <button type="button" class="edb" data-ed="buffs" style="--tc:var(--c-glance)" aria-expanded="false" aria-controls="edWin"><i aria-hidden="true">✨</i><b>Buffs</b><small></small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
@@ -4041,11 +4042,10 @@ function renderChar(){
         const il = tg.includes("I/L") || tg.includes("I/L Mage");
         return (fpil ? `<button type="button" class="ittile ${S.dmgBuffs.meditation?'on':''}" data-dbuff="meditation">${itIcon(il ? 2201000 : 2101000, '🧘', 'skill')}<span><b>Meditation</b><small>+25 Magic</small></span>${S.dmgBuffs.meditation ? '<i class="itok">✓</i>' : ''}</button>` : '')
           + (third ? `<button type="button" class="ittile ${S.dmgBuffs.amp?'on':''}" data-dbuff="amp">${itIcon(0, '🔮')}<span><b>Element Amp</b><small>×${(ampMul() > 1 ? ampMul() : (alv >= 30 ? 1.35 : (104 + alv) / 100)).toFixed(2)} damage</small></span>${S.dmgBuffs.amp ? '<i class="itok">✓</i>' : ''}</button><select class="amplv" data-amplv="1" title="Your Element Amplification skill level">${Array.from({length:30}, (_, i) => `<option value="${i+1}" ${alv === i+1 ? 'selected' : ''}>Lv ${i+1}</option>`).join('')}</select>` : ''); })() : "");
-  { const tg = (JOBS[ch.job] || {}).tags || [], sub = (JOBS[ch.job] || {}).sub, ownMed = tg.includes("F/P") || tg.includes("I/L"),
-      mine = w => !w || w === ch.cls || (w === "2nd" ? !!sub && ch.cls !== "magician" : w === "bow2" ? !!sub && ch.cls === "bowman" : w === "CLERIC" ? tg.includes("Cleric") : w === "SPEARMAN" && /SPEARMAN|DRAGON/.test(sub || "")),
-      tile = ([k, n, , ic, fx]) => { const on = S.dmgBuffs[k]; return `<button type="button" class="ittile ${on ? 'on' : 'bx'}" data-dbuff="${k}">${itIcon(ic[JOBS[ch.job].weapons[0]] || ic, '⚡', 'skill')}<span><b>${n}</b><small>${fx}</small></span>${on ? '<i class="itok">✓</i>' : ''}</button>`; };
+  { const tg = (JOBS[ch.job] || {}).tags || [], ownMed = tg.includes("F/P") || tg.includes("I/L"),
+      tile = ([k, n, , ic, fx]) => { const on = S.dmgBuffs[k]; return `<button type="button" class="ittile ${on ? 'on' : 'bx'}" data-dbuff="${k}">${itIcon(ic, '⚡', 'skill')}<span><b>${n}</b><small>${fx}</small></span>${on ? '<i class="itok">✓</i>' : ''}</button>`; };
     patchHTML($("moreBuffs"), '<div class="itgrid bx"><div class="itgh">Party buffs</div>' + PARTY_BUFFS.filter(b => !(b[0] === "meditation" && ownMed)).map(tile).join("")
-      + '</div><div class="itgrid bx"><div class="itgh">Your own skills</div>' + OWN_BUFFS.filter(b => mine(b[2])).map(tile).join("")
+      + '</div><div class="itgrid bx"><div class="itgh">Your own skills</div>' + ownBuffs(ch.job).map(tile).join("")
       + `</div><div class="note bx" style="grid-column:1/-1">At the highest skill level. Speed, jump and defense don't change your numbers here.</div><button type="button" class="itmore" data-buffall="1" aria-expanded="${!!window.BUFF_ALL}">${window.BUFF_ALL ? 'Show less ▴' : 'Show all ▾'}</button>`);
     $("moreBuffs").classList.toggle("all", !!window.BUFF_ALL); }
   // under every button: what you have now
@@ -5465,15 +5465,26 @@ for (const [left, right, i, get, set, min, what] of [[".mstats", ".cg-char", 0, 
   d.ondblclick = () => { set(get().map(() => 1)); boxWidths(); save(); };
   d.onkeydown = ev => { const n = {ArrowLeft:-.05, ArrowRight:.05}[ev.key]; if (n){ ev.preventDefault(); put(part() + n); save(); } };
 }
-/* "What do you want to edit?": k = the picked window (char, pots, buffs) or null. The window flows out from under its button, or from one height to the next; one line runs around both (ttDraw) */
+/* the three buttons under the character: k = the picked window (char, pots, buffs) or null. The window flows out from under its button, or from one height to the next; one line runs around both (ttDraw) */
 let ED = null;
 const edLine = () => ttDraw($("edWin"), $("edBtns"), $("edBox"), ED ? $("edBtns").querySelector(".open") : null);
-function edSet(k){ ED = k; $("edWin").dataset.ed = k || ""; $("edBtns").querySelectorAll(".edb").forEach(b => { const on = b.dataset.ed === k; b.classList.toggle("open", on); b.setAttribute("aria-expanded", on); }); edLine(); }
+function edSet(k){ ED = k; if (k) edLid(true, true); $("edWin").dataset.ed = k || ""; $("edBtns").querySelectorAll(".edb").forEach(b => { const on = b.dataset.ed === k; b.classList.toggle("open", on); b.setAttribute("aria-expanded", on); }); edLine(); }
+// the hatch over the three buttons; now = without the animation
+function edLid(open, now){
+  const box = $("edBox"), g = $("edBtns"), b = box.querySelector(".edlid button"), h = box.offsetHeight, mask = {}; if (open !== box.classList.contains("shut")) return;
+  g.getAnimations().forEach(a => a.cancel()); if (open) mask.maskImage = getComputedStyle(g).maskImage;
+  box.classList.toggle("shut", !open); b.setAttribute("aria-expanded", open); b.setAttribute("aria-label", open ? "Close these buttons" : "Show these buttons");
+  if (now || document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const cs = getComputedStyle(g), m = parseFloat(cs.marginBottom); if (!open) mask.maskImage = cs.maskImage;
+  const seen = "100% calc(100% + 40px)", fade = "100% 100%", root = document.documentElement.style; root.overflowAnchor = "none";   // the page never scrolls here either
+  g.animate([{...mask, maskSize:open ? fade : seen, marginBottom:m + h - box.offsetHeight + "px"}, {...mask, maskSize:open ? seen : fade, marginBottom:m + "px"}], {duration:open ? 420 : 340, easing:open ? "cubic-bezier(.22,1,.36,1)" : "ease-in-out"}).onfinish = () => requestAnimationFrame(() => root.overflowAnchor = "");
+}
 function edShow(k){
-  const w = $("edWin"), h0 = w.offsetHeight, end = () => { w.classList.remove("folding"); if (!k) edSet(null); edLine(); };
+  if (k) edLid(true);
+  const w = $("edWin"), h0 = w.offsetHeight || 46, end = () => { w.classList.remove("folding"); if (!k) edSet(null); edLine(); };
   w.getAnimations().forEach(a => a.cancel()); w.classList.remove("folding"); if (k) edSet(k);
   if (document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return end();
-  const h1 = k ? w.offsetHeight : 0, T = k ? 420 : 340, m = h => h ? "12px" : "0px";
+  const h1 = k ? w.offsetHeight : 46, T = k ? 420 : 340, m = h => h > 46 ? "12px" : "0px";   // 46 = the height of .edlid, which stands here without a window
   // the page itself never scrolls here (Niels), also not by the browser's own correction
   const root = document.documentElement.style; root.overflowAnchor = "none"; w.classList.add("folding");
   w.animate([{height:h0 + "px", marginTop:m(h0)}, {height:h1 + "px", marginTop:m(h1)}], {duration:T, easing:k ? "cubic-bezier(.22,1,.36,1)" : "ease-in-out"}).onfinish = () => { end(); requestAnimationFrame(() => root.overflowAnchor = ""); };
@@ -5481,6 +5492,8 @@ function edShow(k){
 $("edBtns").onclick = ev => { const b = ev.target.closest(".edb"); if (b) edShow(ED === b.dataset.ed ? null : b.dataset.ed); };
 document.addEventListener("click", ev => { if (ev.target.closest("[data-edclose]")){ $("edBtns").querySelector(".open").focus({preventScroll:true}); edShow(null); } });
 $("edWin").firstElementChild.insertAdjacentHTML("beforeend", foldBtn('data-edclose="1"', "this part"));
+$("edWin").insertAdjacentHTML("afterend", foldBtn('aria-expanded="false" aria-controls="edBtns"', "these buttons").replace("ttclosew", "ttclosew edlid").replace('aria-label="Close', 'aria-label="Show'));
+$("edBox").querySelector(".edlid button").onclick = () => edLid($("edBox").classList.contains("shut"));
 { const ro = new ResizeObserver(edLine); ro.observe($("edWin")); ro.observe($("edBtns")); }
 function addPotion(id){ const p = POTIONS.find(x => x[0] === id); if (!p) return;
   // same group (or a combined attack buff) replaces the old one, like in game
@@ -5627,7 +5640,7 @@ function tourEnd(done){
   if (done) medalAdd("tour", 1);
   $("tour").classList.remove("on"); tourAt = -1; document.documentElement.classList.remove("touring", "tourstyle");
   S.tour = "off";   // shown once (first visit); it only comes back when switched on in Settings
-  if (tourWas){ Object.assign(S, tourWas); tourWas = null; edSet(null); } $("fPanel").classList.remove("open");
+  if (tourWas){ Object.assign(S, tourWas); tourWas = null; edSet(null); edLid(false, true); } $("fPanel").classList.remove("open");
   if (!$("pageCalc").classList.contains("on")) location.hash = "#calc";   // back to the Monsters page
   save(); window.scrollTo({top:0}); renderAll();
 }
@@ -6386,15 +6399,12 @@ let IMP_BUFFS = null;   // {sel:Set of ids, lv:{skill id: level}, ask:{skill id:
 const MED_MAGIC = lv => lv >= 20 ? 25 : lv + 4;
 function impBuffList(job){
   const j = JOBS[job] || {}, cls = j.cls || "", tg = j.tags || [], mage = cls === "magician", out = [];
-  const fpil = tg.includes("F/P") || tg.includes("I/L") || tg.includes("F/P Mage") || tg.includes("I/L Mage"), il = tg.includes("I/L") || tg.includes("I/L Mage");
-  // skills: the job's own (Bless changes nothing in the window)
-  // party skills of other jobs count too (MeowDB): Meditation (F/P, I/L wizard) for every magician, Rage (fighter) for the
-  // physical jobs, Haste (assassin, bandit) for everyone; Iron Will is the spearman's own
-  if (mage) out.push({id:"meditation", cat:"skill", name:fpil ? "Meditation" : "Meditation (party)", icon:itIcon(il ? 2201000 : 2101000, "🧘", "skill"), magic:25, lv:20});
-  if (!mage) out.push({id:"rage", cat:"skill", name:job === "fighter" ? "Rage" : "Rage (party)", icon:itIcon(1101004, "😤", "skill"), lv:30});
-  if (job === "spearman") out.push({id:"ironwill", cat:"skill", name:"Iron Will", icon:itIcon(1301004, "🛡", "skill"), lv:30});
-  out.push({id:"haste", cat:"skill", name:cls === "thief" && j.sub ? "Haste" : "Haste (party)", icon:itIcon(4101001, "💨", "skill"), lv:20});
-  BUFFS.filter(([k, , v]) => v && buffFits(k, job)).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", name:n, icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
+  const il = tg.includes("I/L"), LV = {rage:30, meditation:20, haste:20, ironwill:30};
+  // skills: every party buff for every job, then the job's own (Niels 28 Dec). `fx` = only a text: it changes no number we save
+  const skill = grp => ([k, n, , ic, fx]) => out.push({id:k, cat:"skill", grp, name:n, icon:itIcon(ic, "⚡", "skill"), lv:LV[k], fx:LV[k] ? "" : fx});
+  PARTY_BUFFS.map(b => b[0] === "meditation" && il ? [b[0], b[1], "", 2201000] : b).concat([["bless", "Bless", "", BUFF_ICON.bless, "−15% damage taken"]]).forEach(skill("Party buffs"));
+  BUFFS.filter(([k, , v]) => v && buffFits(k, job)).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", grp:"Your own skills", name:n, icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
+  ownBuffs(job).forEach(skill("Your own skills"));
   // potions: magic for a magician, accuracy for the others; "(event)" ones under event
   // (W.ATK ones for the others too: they turn the ATTACK red like Rage, but leave W.Def alone)
   POTIONS.filter(p => mage ? p[3].matk : p[2] === "acc" || p[3].watk).forEach(p => out.push({id:"pot_" + p[0], cat:/\(event\)/.test(p[1]) ? "event" : "potion", name:p[1].replace(/ \(event\)/, ""), icon:itIcon(POT_ICON[p[0]], "🧪", "item"), magic:mage ? p[3].matk || 0 : 0, acc:mage ? 0 : p[3].acc || 0, watk:mage ? 0 : p[3].watk || 0}));
@@ -6464,13 +6474,13 @@ function renderImpBuffs(){
   const mage = (JOBS[job] || {}).cls === "magician";
   const tot = list.filter(b => st.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, st); for (const k in a) t[k] = (t[k] || 0) + (a[k] || 0); return t; }, {magic:0, acc:0}), anyTot = Object.values(tot).some(n => n);
   const row = b => { const on = st.sel.has(b.id), a = impBuffAmt(b, st);
-    return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
+    return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : b.fx || fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
       ${b.lv && on ? `<label class="impbufin ${st.ask && st.ask[b.id] ? "ask" : ""}">${st.ask && st.ask[b.id] ? "Which level?" : "Level"}<input type="number" min="1" max="${b.lv}" inputmode="numeric" data-implv="${b.id}" value="${buffLv(st, b)}"></label>` : ""}
       ${b.custom && on ? evFields(st, mage) : ""}</div>`; };
   box.innerHTML = `<div class="impbufbox"><button type="button" class="impbufbar open" data-impbufclose="1" aria-expanded="true">✨ ${seen ? "Were these buffs active?" : "Buffs active?"}<i class="impbufchev">▴</i></button><div class="impbufhead"><span class="note">${seen ? `The window showed ${[fx({magic:mb, acc:ab, wdef:wb, speed:spb}), red ? "a red ATTACK (a weapon attack buff)" : ""].filter(Boolean).join(" and ")} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
     <div class="impbuftabs">${cats.map(([c, l]) => { const n = list.filter(b => b.cat === c && st.sel.has(b.id)).length; return `<button type="button" class="${c === tab ? "on" : ""}" data-impbuftab="${c}">${l}${n ? ` <i>${n}</i>` : ""}</button>`; }).join("")}</div>
-    <div class="impbuflist">${list.filter(b => b.cat === tab).map(row).join("")}</div>
-    <div class="impbufsum">${anyTot ? `Taken off your stats: <b>${fx(tot)}</b>` : "No buffs picked — the stats stay as scanned."}</div>${foldEnd("[data-impbufclose]", "the buffs")}</div>`;
+    <div class="impbuflist">${list.filter(b => b.cat === tab).map((b, i, L) => (b.grp && b.grp !== (L[i - 1] || {}).grp ? `<div class="itgh">${b.grp}</div>` : "") + row(b)).join("")}</div>
+    <div class="impbufsum">${anyTot ? `Taken off your stats: <b>${fx(tot)}</b>` : nSel ? "What you picked doesn't change these stats, they stay as scanned." : "No buffs picked — the stats stay as scanned."}</div>${foldEnd("[data-impbufclose]", "the buffs")}</div>`;
 }
 document.addEventListener("click", e => {
   if (e.target.closest("[data-impbufopen]")){ IMP_BUFFS.open = true; renderImpBuffs(); return; }
