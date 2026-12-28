@@ -1,5 +1,5 @@
 p=open('page2.html').read(); g=open('gear.js').read()
-s=p.replace("/*__RAW__*/",open('raw.js').read()).replace("/*__LOGIC__*/",open('logic.js').read() + "\n" + open('skillicons.js').read()).replace("/*__JOBS__*/",open('jobs.js').read() + "\n" + open('mapspawns.js').read() + "\n" + open('spawns.js').read())
+s=p.replace("/*__RAW__*/",open('raw.js').read()).replace("/*__LOGIC__*/",open('logic.js').read() + "\n" + open('skillicons.js').read()).replace("/*__JOBS__*/",open('jobs.js').read() + "\n" + open('mapspawns.js').read() + "\n" + open('spawns.js').read() + "\n" + open('soon.js').read().replace("/*__SOON__*/{}", open('soon.json').read()))
 import json as _j
 _items=_j.load(open('items.json')); _req=_j.load(open('reqs.json'))
 for it in _items: it.append(_req.get(it[0],""))

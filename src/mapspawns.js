@@ -330,15 +330,16 @@ function dropsHtml(e){
   const id = String(e.id).replace(/^m/, "");
   if (e.isCustom || !/^\d+$/.test(id)) return "";
   loadDrops();
-  if (DROPS.st === "none") return "";
-  const head = `<div class="idhead">🎁 Confirmed drops</div>`;
-  const L = mobDrops(e);
+  if (DROPS.st === "none" && !e.soon) return "";
+  const head = e.soon ? `<div class="idhead">🎁 Possible drops <span class="tag t-soon">Not certain yet</span></div><div class="note" style="margin:0 0 8px">These are its drops in old MapleStory. In Classic World they can be different.</div>` : `<div class="idhead">🎁 Confirmed drops</div>`;
+  if (e.soon) dropItems();   // an item that is in the game already opens its window
+  const L = e.soon ? (SOON.drops[id] || []).map(([ico, name, t]) => [DIX.ids.get(pnorm(name)), ico, name, t]) : mobDrops(e);
   if (!L) return `<div class="idrops">${head}<div class="note">Loading drops…</div></div>`;
-  if (!L.length) return `<div class="idrops">${head}<div class="note">No confirmed drops known yet.</div></div>`;
+  if (!L.length) return `<div class="idrops">${head}<div class="note">${e.soon ? "No drops known." : "No confirmed drops known yet."}</div></div>`;
   const chip = (r, i) => { const [iid, ico, name, t, kills] = r;
     const p = (typeof priceOf === "function" && PRICES.d) ? priceOf(name) : null;
-    const tip = `<b>${esc(name)}</b><br>${DROP_T[t] || "Item"}${itemLv(iid) ? ` · ${itemLv(iid)}` : ""}${kills ? `<br>About 1 in ${fmt(kills)} kills (Maple Classic Tracker)` : ""}${p ? `<br>Usual price ~${p[0].toLocaleString()} mesos` : ''}<br>Click for its stats and where it drops.`;
-    return `<a class="idrop d${t}${i >= DROP_SHOW ? ' imx' : ''}" data-item="${+iid}" href="#drops/item-${+iid}" data-tip="${esc(tip)}">${ico ? `<img src="icons/${esc(ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="">` : ''}<span>${esc(name)}</span>${itemLv(iid) ? `<small>${itemLv(iid)}</small>` : ""}</a>`; };
+    const tip = `<b>${esc(name)}</b><br>${DROP_T[t] || "Item"}${itemLv(iid) ? ` · ${itemLv(iid)}` : ""}${kills ? `<br>About 1 in ${fmt(kills)} kills (Maple Classic Tracker)` : ""}${p ? `<br>Usual price ~${p[0].toLocaleString()} mesos` : ''}${iid ? "<br>Click for its stats and where it drops." : ""}`, tag = iid ? "a" : "span";
+    return `<${tag} class="idrop d${t}${i >= DROP_SHOW ? ' imx' : ''}"${iid ? ` data-item="${+iid}" href="#drops/item-${+iid}"` : ""} data-tip="${esc(tip)}">${ico ? `<img src="icons/${esc(ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="">` : ''}<span>${esc(name)}</span>${itemLv(iid) ? `<small>${itemLv(iid)}</small>` : ""}</${tag}>`; };
   const cats = DROP_CATS.map((n, c) => [n, L.filter(r => dropCat(r) === c)]).filter(q => q[1].length);
   const more = cats.reduce((n, q) => n + Math.max(0, q[1].length - DROP_SHOW), 0);   // folded: the first few of every category
   return `<div class="idrops ${DROPS_OPEN ? 'all' : ''}">${head}${cats.map(([n, R]) => `<div class="idcat"><h5>${n}</h5><div class="idlist">${R.map(chip).join("")}</div></div>`).join("")}${more > 0 ? `<button type="button" class="imore" data-dropsmore="1">${DROPS_OPEN ? 'Show fewer' : `+${more} more drop${more > 1 ? 's' : ''}`}</button>` : ''}</div>`;
