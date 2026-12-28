@@ -39,11 +39,14 @@ const CR_TOP = [10000, 5000, 1000, 100];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
 // call: a border notice flew to the All borders button on My Profile, which glows (and your account button has a 1) until you chose a border ("pick") or saw the one you got (b-<key>) · picked: how many border choices you were told about
+// called: the button was clicked, so it stops glowing (a border you can still choose keeps the 1)
 // row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code, admin: from the login Worker
 let MED = {ev:{}, got:{}, row:null, rowT:0};
 try { MED = Object.assign(MED, JSON.parse(localStorage.getItem(MEDAL_KEY) || "{}")); } catch(e){}
+// what an admin changed for this account (admin.html): min / max = ranks given or held back per medal, give = borders unlocked for them. Kept apart: got stays what you earned yourself
+const medalFix = w => (MED.fix || {})[w] || {}, frameGiven = () => (MED.fix || {}).give || [];
 const medalDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const medalRank = k => medalOf(k) ? (MED.got[k] || []).length : 0, medalTier = (m, r) => m.at.length > 1 ? r : 3, medalName = (m, r) => MEDAL_RANKS[medalTier(m, r) - 1], medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
+const medalRank = k => medalOf(k) ? Math.min(medalFix("max")[k] ?? 9, Math.max((MED.got[k] || []).length, medalFix("min")[k] || 0)) : 0, medalTier = (m, r) => m.at.length > 1 ? r : 3, medalName = (m, r) => MEDAL_RANKS[medalTier(m, r) - 1], medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
 // your saves, without the random example characters · their levels, per character
 function ownSnaps(){ const fake = new Set(HIST.snaps.filter(s => s.why === "Random character").map(skey)); return HIST.snaps.filter(s => s.name && +s.lv && !fake.has(skey(s))); }
 function medalChars(){ const by = {}; ownSnaps().forEach(s => { const L = by[charKey(s.name)] = by[charKey(s.name)] || []; if (lvOf(s)) L.push(+lvOf(s)); }); return Object.values(by); }
@@ -79,8 +82,9 @@ function medalScore(){ const n = gearScore().n; if (n > medalVal(medalOf("score"
 // any new rank? A rank you have never goes away again
 function medalCheck(){
   let any = false;
-  MEDALS.forEach(m => { const v = medalVal(m), r = m.at.filter(a => v >= a).length, had = medalRank(m.k); if (r <= had) return;
-    any = true; medalNew.add(m.k); MED.got[m.k] = [...(MED.got[m.k] || []), ...Array(r - had).fill(Date.now())]; medalQ = [...medalQ.filter(q => q !== m.k), m.k];
+  MEDALS.forEach(m => { const v = medalVal(m), r = m.at.filter(a => v >= a).length, had = (MED.got[m.k] || []).length, was = medalRank(m.k); if (r <= had) return;
+    any = true; MED.got[m.k] = [...(MED.got[m.k] || []), ...Array(r - had).fill(Date.now())]; if (medalRank(m.k) <= was) return;   // an admin already gave this rank, or holds it back
+    medalNew.add(m.k); medalQ = [...medalQ.filter(q => q !== m.k), m.k];
     if (MED.row && !MED.row.includes(m.k) && MED.row.includes(null)) medalPlace(m.k, MED.row.indexOf(null)); });
   if (any){ medalSave(); medalDraw(); medalCheck(); }   // again: a new medal counts for Show-off
 }
@@ -91,7 +95,7 @@ async function medalSync(){
     if (by) localStorage.removeItem("dc_invite_v1");
     if (r.xmas) setTimeout(xmasGift, 0);
     // changed something meanwhile (a border put on)? Then yours stays, and that save syncs again
-    MED = {...MED, ...(JSON.stringify(MED) === sent ? r.medals : {}), code:r.code, inv:r.invited, admin:!!r.admin, mitrandir:!!r.mitrandir, inakula:!!r.inakula}; if (JSON.stringify(MED) === sent) return;
+    MED = {...MED, ...(JSON.stringify(MED) === sent ? r.medals : {}), fix:r.fix, code:r.code, inv:r.invited, admin:!!r.admin, mitrandir:!!r.mitrandir, inakula:!!r.inakula}; if (JSON.stringify(MED) === sent) return;
     try { localStorage.setItem(MEDAL_KEY, JSON.stringify(MED)); } catch(e){} medalCheck(); medalDraw(); } catch(e){}
 }
 
@@ -119,7 +123,7 @@ function medalSvg(shape, k, rank){
 const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k === k), k, rank);
 
 /* ---- the five places next to the character (computer); the buttons to the medals window are on My Profile (charpage.js) ---- */
-const medalWon = () => MEDALS.filter(m => medalRank(m.k)).map(m => m.k).sort((a, b) => Math.max(...MED.got[b]) - Math.max(...MED.got[a]));
+const medalWon = () => MEDALS.filter(m => medalRank(m.k)).map(m => m.k).sort((a, b) => Math.max(0, ...MED.got[b] || []) - Math.max(0, ...MED.got[a] || []));
 const medalRow = () => { const L = (MED.row || medalWon()).slice(0, 5).map(k => medalRank(k) ? k : null); while (L.length < 5) L.push(null); return L; };
 // the border around the character block: MED.frame, saved and synced like the row. Every 7 achievements (each rank of each medal is one) you choose
 // one to unlock; the choices are kept in MED.ev.border. Admins have them all. The secret ones can't be chosen, and you only see those you have (Niels): no word or number gives away that there are more. Christmas: register or scan at Christmas (kept in MED.ev.border too). Tiger: for whoever plays Tijgertje123. Sakura Castle and Horntail: for the account that scanned Mitrandir or iNakula (the Worker says so). Cherry blossom: for whoever plays AngelsResist (now or in
@@ -129,9 +133,9 @@ const frameOff = k => (window.__siteOff || []).includes("border-" + k);
 const FRAME_SECRET = ["cherry", "xmas", "tiger", "sakura", "horntail"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k)),
   framePlays = n => [S, ...HIST.snaps].some(x => (x.charName || x.name || "").toLowerCase() === n),
   frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && GUILD.mine.includes("EightySix"),
-  frameHas = k => !frameOff(k) && (!!MED.admin || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : k === "sakura" ? !!MED.mitrandir : k === "horntail" ? !!MED.inakula : (MED.ev.border || []).includes(k)));
-// a secret border you just got and weren't told about yet
-const frameWon = () => FRAME_SECRET.find(k => annOwn(k === "xmas" ? "xmas" : "border") && !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" ? MED.ev.xmas : !MED.admin && frameHas(k)));
+  frameHas = k => !frameOff(k) && (!!MED.admin || frameGiven().includes(k) || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : k === "sakura" ? !!MED.mitrandir : k === "horntail" ? !!MED.inakula : (MED.ev.border || []).includes(k)));
+// a secret border you just got, or one an admin unlocked for you, and weren't told about yet
+const frameWon = () => [...FRAME_SECRET, ...frameGiven()].find(k => annOwn(k === "xmas" ? "xmas" : "border") && !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" && !frameGiven().includes(k) ? MED.ev.xmas : !MED.admin && frameHas(k)));
 const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !FRAME_SECRET.includes(f.k) && !frameOff(f.k) && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
 function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 // what you see behind it (scripts/build_skies.py); Sakura Castle and Horntail have their own in page2.html. Only a border you wear or look at loads it
@@ -183,7 +187,7 @@ function frameClick(k){
   if (frameHas(k)) return frameSet(k);
   if (!framePicks() || FRAME_SECRET.includes(k)) return;
   if (frameAsk !== k){ frameAsk = k; medalWindow(); $("medalBody").querySelector(`[data-frame="${k}"]`).focus({preventScroll:true}); return; }
-  frameAsk = null; medalGlow.add("b-" + k); medalAdd("border", k); MED.frame = null; frameSet(k); toast(`${frameOf(k).n} unlocked!`);
+  frameAsk = null; medalAdd("border", k); MED.frame = null; frameSet(k); toast(`${frameOf(k).n} unlocked!`);
 }
 function medalSetRow(L){ MED.row = L; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 function medalPlace(k, at){ const L = medalRow().map(x => x === k ? null : x); L[at] = k; medalSetRow(L); }
@@ -217,12 +221,20 @@ let medalAt = null;   // the place you clicked: a medal you pick goes there
 // what's new glows, and the window opens there (k = the one from the notice you clicked, "pick" = at the borders, "all" = at the top; a waiting border keeps waiting then)
 function medalOpen(at, k){
   frameAsk = null; medalAt = Number.isInteger(at) ? at : null;
-  if (medalAt === null && k !== "all"){ k = k || MED.call; if (k) medalNew.add(k); if (MED.call !== "pick") MED.call = null; MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); }
+  if (medalAt === null && k !== "all"){ k = k || MED.call; if (k) medalNew.add(k); if (MED.call !== "pick") MED.call = null; MED.called = true; MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); }
   medalGlow = medalNew; medalNew = new Set(); for (const t in frameAt) delete frameAt[t];
   $("medalModal").classList.add("open"); medalWindow();
-  if (k === "pick"){ $("frameTitle").scrollIntoView({block:"start"}); return; }
-  const g = medalAt === null && $("medalBody").querySelector(k ? `[data-glow="${k}"]` : "[data-glow]"); if (g) g.scrollIntoView({block:"center"});
+  const g = medalAt === null && $("medalBody").querySelector(k ? `[data-glow="${k}"]` : "[data-glow]"); medalTo = g ? g.dataset.glow : "";
+  if (k === "pick" || medalTo.startsWith("b-")) $("frameTitle").scrollIntoView({block:"start"}); else $("medalModal").scrollTop = 0;
+  medalGuide();
 }
+// two arrows show the way down to what glows, until it is on the screen (Niels, 28 Dec)
+let medalTo = "";
+function medalGuide(){
+  const g = medalTo && $("medalBody").querySelector(`[data-glow="${medalTo}"]`), b = g && g.getBoundingClientRect(); if (!g || b.top + b.height / 2 < innerHeight) medalTo = "";
+  $("medalGuide").hidden = !medalTo;
+}
+$("medalModal").addEventListener("scroll", () => { if (medalTo) medalGuide(); });
 const medalLink = () => MED.code || !(window.__dcIn && __dcIn()) ? location.origin + location.pathname + (MED.code ? "?invite=" + MED.code : "") : "";   // your own; the Worker makes the code. Never logged in: the plain address, which counts for nobody (Niels, 26 Dec: always show a link)
 async function medalShare(box, share){
   const url = medalLink();
@@ -242,6 +254,7 @@ function medalWindow(){
     ${inn ? `<p class="note">Your medals are saved with your account.</p>` : ""}`;
 }
 $("medalModal").addEventListener("click", async ev => {
+  const gl = ev.target.closest("[data-glow]"); if (gl){ medalGlow.delete(gl.dataset.glow); delete gl.dataset.glow; medalGuide(); }   // clicked: it has done its work
   const p = ev.target.closest("[data-mput]");
   if (p){ const k = p.dataset.mput, L = medalRow(), i = L.indexOf(k);
     if (i >= 0){ L[i] = null; medalSetRow(L); }
@@ -286,10 +299,12 @@ function medalPop(){
   if (won){ medalNew.add(k); medalAdd("told", won); }
   const d = medalUp = medalCard({won, pick, L}); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
   const off = () => { d.classList.remove("on"); setTimeout(() => { d.remove(); medalUp = null; }, 350); },
-    land = () => { if (d.isConnected && d.classList.contains("on")){ d.remove(); medalUp = null; MED.call = k; if (pick) MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); } },
+    land = () => { if (d.isConnected && d.classList.contains("on")){ d.remove(); medalUp = null; medalCall(k); } },
     t = setTimeout(won || pick ? () => medalFly(d, land) : off, phone && !won && !pick ? 3500 : 7000);
-  d.onclick = () => { clearTimeout(t); off();   // to the medals on My Profile, with the window open on what you got (Niels, 26 Dec)
-    location.hash = "#profile"; setTimeout(() => { const s = $("profMedals"); if (s) s.scrollIntoView({block:"center"}); medalOpen(null, k); }, 60); };
+  d.onclick = () => { clearTimeout(t); off(); medalGo(k); };
 }
+// a click on a notice: to the medals on My Profile. A medal opens the window on it (Niels, 26 Dec); for a border the All borders button there flashes until you click it (Niels, 28 Dec)
+function medalGo(k){ const call = k === "pick" || k.startsWith("b-"); if (call) medalCall(k); location.hash = "#profile"; setTimeout(() => { const s = $("profMedals"); if (s) s.scrollIntoView({block:"center"}); if (!call) medalOpen(null, k); }, 60); }
+function medalCall(k){ MED.call = k; MED.called = false; if (k === "pick") MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); }
 // after auth.js has started (it comes last in the build)
 setTimeout(() => { medalAdd("day"); medalCheck(); medalDraw(); medalSync(); medalLoop = setInterval(() => { medalPop(); frameDraw(); }, 1000); }, 0);

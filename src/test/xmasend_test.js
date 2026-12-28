@@ -1,0 +1,28 @@
+// Every 1 December the Christmas style comes back (once by itself, whoever switches away stays away). 1 January, 10:00 on the visitor's own clock: the Christmas style (button 7) and the lights are gone and style 1 is on, also on a page that is open at that moment; another style stays. Run after a build: node src/test/xmasend_test.js [site folder] [screenshot folder]
+const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs'),path=require('path');
+const R=path.resolve(process.argv[2]||path.join(__dirname,'../..')),OUT=process.argv[3];
+const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'image/webp',png:'image/png',woff2:'font/woff2'};
+(async()=>{const b=await chromium.launch();
+ const open=async(tz,time,style,file='')=>{const c=await b.newContext({viewport:{width:1500,height:900},timezoneId:tz}),errs=[];
+  await c.route('**/*',r=>{const u=new URL(r.request().url()),f=path.join(R,u.pathname==='/'?'index.html':u.pathname); if(u.hostname!=='damagecheck.it')return r.abort();   // nothing leaves this test
+   return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),contentType:mime[f.split('.').pop()]||'application/octet-stream'}):r.fulfill({status:404,body:''});});
+  if(style)await c.addInitScript(s=>{if(!localStorage.getItem('msacc-xmas26')){localStorage.setItem('msacc-xmas26','1');localStorage.setItem('msacc-style',s);}},style);
+  const p=await c.newPage(); p.on('pageerror',e=>errs.push(e.message)); await p.clock.install({time:new Date(time)}); await p.goto('https://damagecheck.it/'+file); await p.waitForTimeout(800); return {p,c,errs};};
+ const look=p=>p.evaluate(()=>({style:document.querySelector('.dbgstyle .on').textContent,seven:!!document.querySelector('.dbgstyle [data-st="9"]'),lights:document.querySelectorAll('#xlights .b').length>0,snow:!!document.getElementById('st9bg')||document.body.classList.contains('st9'),saved:localStorage.getItem('msacc-style')}));
+ const gone=s=>({style:s==='10'?'8':s,seven:false,lights:false,snow:false,saved:s});
+ // open at the moment itself, in three time zones (10:00 there, as UTC)
+ for(const [tz,at] of [['Europe/Amsterdam','2027-01-01T09:00:00Z'],['America/Los_Angeles','2027-01-01T18:00:00Z'],['Asia/Tokyo','2027-01-01T01:00:00Z']]){
+  const {p,c,errs}=await open(tz,new Date(+new Date(at)-5*60e3)); let l=await look(p); assert.deepEqual([l.style,l.seven,l.lights],['7',true,true],tz+' before');
+  if(OUT)await p.screenshot({path:`${OUT}/voor.png`});
+  await p.clock.runFor(7*60e3); await p.waitForTimeout(300); assert.deepEqual(await look(p),gone('1'),tz+' after'); if(OUT)await p.screenshot({path:`${OUT}/na.png`});
+  await p.reload(); await p.waitForTimeout(500); assert.deepEqual(await look(p),gone('1'),tz+' reload'); assert(!errs.length,errs.join()); await c.close();}
+ // opened later: on Christmas, on another style, and a new visitor
+ for(const [s,w] of [['9','1'],['6','4'],['10','10'],[null,'1']]){const {p,c,errs}=await open('Europe/Amsterdam','2027-01-03T12:00:00Z',s),l=await look(p),g=gone(w); if(s==='6')g.saved='6'; assert.deepEqual(l,g,'later '+s); assert(!errs.length,errs.join()); await c.close();}
+ // next years: gone in November, back by itself on 1 December 2027 for someone who had it in 2026 or chose another style, switching away holds, gone again on 1 January 2028
+ for(const s of ['9','6']){const {p,c,errs}=await open('Europe/Amsterdam','2027-11-30T22:00:00Z',s),at=async t=>{await p.clock.setSystemTime(new Date(t));await p.reload();await p.waitForTimeout(500);return look(p);}; assert.equal((await look(p)).seven,false,'November');
+  let l=await at('2027-12-01T08:00:00Z'); assert.deepEqual([l.style,l.seven,l.lights,l.saved],['7',true,true,'9'],'December 2027 '+s);
+  if(s==='6'){await p.evaluate(()=>document.querySelector('.dbgstyle [data-st="6"]').click()); assert.equal((await at('2027-12-20T08:00:00Z')).saved,'6'); assert.equal((await at('2028-01-01T08:59:00Z')).saved,'6','no second time on 1 January');}
+  assert.deepEqual(await at('2028-01-01T09:01:00Z'),s==='6'?{...gone('4'),saved:'6'}:gone('1'),'January 2028 '+s); assert(!errs.length,errs.join()); await c.close();}
+ // the admin page: only the lights
+ {const {p,c}=await open('Europe/Amsterdam','2027-01-01T08:55:00Z',null,'admin.html'),n=()=>p.locator('#lights .b').count(); assert(await n()>0); await p.clock.runFor(7*60e3); assert.equal(await n(),0); await c.close();}
+ await b.close(); console.log('ok');})().catch(e=>{console.error(e);process.exit(1);});

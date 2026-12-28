@@ -1,14 +1,16 @@
 /* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest, 8 = Kerning dusk, 9 = Christmas, 10 = game window) ---------- */
+// Christmas season, every year: 1 December until 1 January 10:00 on the visitor's own clock (also the lights in page2.html; admin.html has the same rule)
+const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() < 10);
 (() => {
   const KEY = "msacc-style";
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
-  // season: everyone starts on the Christmas style (button 7) until New Year (they can still switch away);
-  // on 1 January 2027 (visitor's local time) anyone still on it goes back to style 1, which is the default from then on
+  // in the season everyone starts once on the Christmas style (button 7), again every year; they can still switch away.
+  // After it the button is gone, and anyone still on it goes back to style 1, the default (xmasEnd below also does this on a page that is open at that moment)
   try {
-    const ny = new Date() >= new Date(2027, 0, 1);
-    if (!ny && !localStorage.getItem("msacc-xmas26")){ cur = "9"; localStorage.setItem("msacc-xmas26", "1"); localStorage.setItem(KEY, cur); }
-    if (ny && !localStorage.getItem("msacc-ny27")){ if (cur === "9") cur = "1"; localStorage.setItem("msacc-ny27", "1"); localStorage.setItem(KEY, cur); }
+    const d = new Date(), k = "msacc-xmas" + (d.getFullYear() - (d.getMonth() ? 2000 : 2001));   // msacc-xmas26 = Christmas 2026, 1 January 2027 included
+    if (xmasOn() && !localStorage.getItem(k)){ cur = "9"; localStorage.setItem(k, "1"); localStorage.setItem(KEY, cur); }
   } catch(e){}
+  if (cur === "9" && !xmasOn()) cur = "1";
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
   box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button><button data-st="10">8</button><i class="stmin" title="Hide the style picker" role="button" aria-label="Hide">‹</i>`;
   document.body.appendChild(box);
@@ -235,4 +237,6 @@
     document.addEventListener("click", ev => { if (moved && box.contains(ev.target)){ moved = false; ev.stopImmediatePropagation(); ev.preventDefault(); } }, true); }
   box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
   apply(cur);
+  const xmasEnd = () => { if (xmasOn()) return; clearInterval(xmasT); box.querySelector('[data-st="9"]').remove(); const li = document.getElementById("xlights"); if (li) li.remove(); if (cur === "9") apply("1"); };
+  const xmasT = setInterval(xmasEnd, 60e3); xmasEnd();   // every minute: one long timer would run late on a computer that slept
 })();

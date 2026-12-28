@@ -260,6 +260,10 @@ const OWN_BUFFS = [["ironbody","Iron Body","warrior",1001000,"+40% W.DEF"],["iro
   ["booster","Weapon Booster","2nd",{9:1101002, 15:1301002, 19:3101001, 20:3201001, 21:4201000, 22:4101000},"Attack speed +2 stages"],
   ["mguard","Magic Guard","magician",2001000,"Damage goes to MP"],["marmor","Magic Armor","magician",2001001,"+120 W.DEF · +120 M.DEF"],["invincible","Invincible","CLERIC",2301002,"Less physical damage"],
   ["soul","Soul Arrow","bow2",{19:3101003, 20:3201003},"No arrows used up"],["darksight","Dark Sight","thief",4001001,"Can't be hit, can't attack"],["nimblefeet","Nimble Feet","","0001002","+10 Speed for 30 sec"]];
+// the ones a job has itself, with their picture
+const ownBuffs = job => { const j = JOBS[job] || {}, tg = j.tags || [], sub = j.sub, mage = j.cls === "magician";
+  return OWN_BUFFS.filter(([, , w]) => !w || w === j.cls || (w === "2nd" ? !!sub && !mage : w === "bow2" ? !!sub && j.cls === "bowman" : w === "CLERIC" ? tg.includes("Cleric") : w === "SPEARMAN" && /SPEARMAN|DRAGON/.test(sub || "")))
+    .map(([k, n, w, ic, fx]) => [k, n, w, ic[(j.weapons || [])[0]] || ic, fx]); };
 function buffSum(){ return BUFFS.reduce((s,[k,,v]) => s + (S.buffs[k] && buffFits(k, S.char.job, (S.gear || {}).weapon) ? v : 0), 0); }
 function totalAcc(){ return Math.max(0, S.baseAcc + potSum("acc") + buffSum()); }
 

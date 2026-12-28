@@ -55,30 +55,37 @@ function evalLoadout(load, model, mob, base){
 const perHitPct = (e, base) => base.avgHit > 0 ? e.v.avgHit / base.avgHit - 1 : 0;
 
 /* best wearable item per slot (current item counts as a candidate) */
-/* opt.mob: another target than the monster you picked */
-function computeSets(opt){
-  const mob = opt && opt.mob || BYID.get(S.selectedId) || EVAL[0];
+/* never measured on the monster you picked: always on the plain target at your level (gTarget), so the advice is the same whatever is selected */
+/* goal: what every slot is picked for first (the Goal buttons); equal for the goal = the most damage */
+function computeSets(goal = "damage"){
+  const mob = gTarget();
   const model = gearModel(), base = valueWith({}, model, mob), cls = S.char.cls;
   const single = (slot, nw) => evalLoadout({[slot]: nw}, model, mob, base).pct;
+  // the weapon goes for damage under every goal but Attack: a weak weapon with some accuracy or crit is never the best one
+  const magic = RR.sk.type === "magic", prim = magic ? "int" : model.wm.P;
+  const goalOf = (slot, st) => goal === "attack" ? (magic ? st.matk : st.watk) || 0 : slot === "weapon" ? 0
+    : goal === "crit" ? (st.critRate || 0) + (st.critDamage || 0) * 0.5 : goal === "main" ? st[prim] || 0 : goal === "accuracy" ? (st.acc || 0) + accFromStats(st) : 0;
+  const beats = (a, b) => Math.abs(a.m - b.m) > 1e-6 ? a.m > b.m : a.pct > b.pct + 1e-6;   // {m: for the goal, pct: damage}
+  const same = (a, b) => !beats(a, b) && !beats(b, a);
   const grade = S.scrollGrade;   // global default (per-slot choice via gradeOf)
   // value of an item after filling its free slots with the best scroll of the chosen grade
   const scOpts = {};
   const potential = (slot, st, sub, free) => {
     const raw = single(slot, {st, sub});
     const g = gradeOf(slot);
-    if (!(free > 0) || !g) return {pct:raw, raw, sc:null, st};
+    if (!(free > 0) || !g) return {pct:raw, m:goalOf(slot, st), raw, sc:null, st};
     const target = SCROLL_TARGET[sub], ck = target + "|" + g;
     const opts = scOpts[ck] || (scOpts[ck] = scrollsFor(target, g));
-    let bp = raw, bsc = null, bst = st;
-    for (const sc of opts){ const s2 = addSt(st, sc.st, free), p = single(slot, {st:s2, sub}); if (p > bp + 1e-9){ bp = p; bsc = sc; bst = s2; } }
-    return {pct:bp, raw, sc:bsc, st:bst};
+    let best = {pct:raw, m:goalOf(slot, st), raw, sc:null, st};
+    for (const sc of opts){ const s2 = addSt(st, sc.st, free), o = {pct:single(slot, {st:s2, sub}), m:goalOf(slot, s2), raw, sc, st:s2}; if (beats(o, best)) best = o; }
+    return best;
   };
   const pick = {};
   for (const slot of SET_SLOTS){
     const cur = S.gear[slot];
     const subs = slot === "weapon" ? jobOf().weapons : SLOT_SUBS[slot];
     let best = null, keepBest = null;
-    if (cur){ const pv = potential(slot, cur.st, cur.sub, cur.slots || 0); keepBest = {keep:true, it:null, st:cur.st, name:cur.name || SUBTYPES[cur.sub], sub:cur.sub, slots:cur.slots || 0, pct:pv.pct, raw:pv.raw, potSt:pv.st}; }
+    if (cur){ const pv = potential(slot, cur.st, cur.sub, cur.slots || 0); keepBest = {keep:true, it:null, st:cur.st, name:cur.name || SUBTYPES[cur.sub], sub:cur.sub, slots:cur.slots || 0, pct:pv.pct, m:pv.m, raw:pv.raw, potSt:pv.st}; }
     for (const it of ITEMS){
       if (!subs.includes(it.sub) || !usable(it, cls)) continue;
       if (slot === "weapon" && !weaponOK(it.sub)) continue;
@@ -87,11 +94,11 @@ function computeSets(opt){
       // best fresh item (all slots free) for your level, regardless of what you wear now;
       // equal damage (e.g. shields, ACC-only hats): the higher-level / sturdier item wins
       const tot = st => Object.values(st).reduce((a,v) => a + v, 0);
-      if (!best || pv.pct > best.pct + 1e-6 || (Math.abs(pv.pct - best.pct) <= 1e-6 && (best.keep || it.lv > best.it.lv || (it.lv === best.it.lv && tot(it.st) > tot(best.it.st))))) best = {keep:false, it, st:it.st, name:it.name, sub:it.sub, slots:it.slots, pct:pv.pct, raw:pv.raw, potSt:pv.st};
+      if (!best || beats(pv, best) || (same(pv, best) && (best.keep || it.lv > best.it.lv || (it.lv === best.it.lv && tot(it.st) > tot(best.it.st))))) best = {keep:false, it, st:it.st, name:it.name, sub:it.sub, slots:it.slots, pct:pv.pct, m:pv.m, raw:pv.raw, potSt:pv.st};
     }
     if (!best) best = keepBest;   // nothing in MeowDB you can wear for this slot
-    // never suggest a swap that lowers your damage: keep what you wear when it is as good or better
-    else if (keepBest && keepBest.pct >= best.pct - 1e-6) best = keepBest;
+    // keep what you wear when it is as good or better for the goal
+    else if (keepBest && !beats(best, keepBest)) best = keepBest;
     if (slot === "shield" && pick.weapon && TWO_HANDED.includes(pick.weapon.sub)) best = null;   // no shield with a two-handed weapon
     if (best) pick[slot] = best;
   }
@@ -102,7 +109,7 @@ function computeSets(opt){
   const ovVal = pick.overall ? evalLoadout(ovLoad, model, mob, base).pct : -1e9;
   const tbVal = (pick.top || pick.bottom) ? evalLoadout(tbLoad, model, mob, base).pct : -1e9;
   const load = {};
-  const useOverall = !!pick.overall && ovVal >= tbVal - 1e-9;
+  const useOverall = !!pick.overall && !beats({m:(pick.top ? pick.top.m : 0) + (pick.bottom ? pick.bottom.m : 0), pct:tbVal}, {m:pick.overall.m, pct:ovVal});
   for (const slot of SET_SLOTS){
     if (useOverall && (slot === "top" || slot === "bottom")){ if (S.gear[slot]) load[slot] = null; continue; }
     if (!useOverall && slot === "overall"){ if (S.gear.overall) load.overall = null; continue; }
@@ -121,8 +128,8 @@ function computeSets(opt){
     let bestSc = null;
     for (const sc of opts){
       const trial = Object.assign({}, load, {[slot]: {st:addSt(p.st, sc.st), sub:p.sub}});
-      const g = evalLoadout(trial, model, mob, base).pct - set.pct;
-      if (g > 1e-6 && (!bestSc || g > bestSc.g)) bestSc = {sc, g};
+      const g = evalLoadout(trial, model, mob, base).pct - set.pct, o = {sc, g, pct:g, m:goalOf(slot, sc.st)};
+      if (beats(o, bestSc || {m:0, pct:0})) bestSc = o;
     }
     // no scroll changes the damage (e.g. ACC on a hat): still apply the useful one you picked
     if (!bestSc && opts.length && free > 0){
@@ -135,7 +142,7 @@ function computeSets(opt){
   }
   const loadScrolled = Object.assign({}, load, scrolled);
   const withScrolls = evalLoadout(loadScrolled, model, mob, base);
-  return {mob, base, model, pick, load, set, useOverall, scrollRows, loadScrolled, withScrolls, grade};
+  return {mob, base, model, pick, load, set, useOverall, scrollRows, loadScrolled, withScrolls, grade, goal};
 }
 
 /* character stats as they would be with a loadout: used for the Monsters page preview */
@@ -159,6 +166,7 @@ function gradeBtns(slot, p){
   return `<div class="bseg" title="Scroll this item's slots">${[[0,"–"],[100,"100"],[60,"60"],[10,"10"],...(scrollsFor(SCROLL_TARGET[p.sub], CHAOS).length ? [[CHAOS,"Chaos"]] : [])].map(([v,l]) => `<button data-sgrade="${slot}:${v}" class="${cur===v?'on':''}" title="${v < 0 ? CHAOS_TIP : v ? v + '% scrolls' : 'no scrolls'}">${l}${v > 0 ? '%' : ''}</button>`).join("")}</div>`;
 }
 /* short "why this set" text: build focus + what it adds over what you wear */
+let WHY_OPEN = false;   // folded in at every visit, not saved (Niels: too much text)
 function setWhy(R){
   const gk = typeof buildGroup === "function" ? buildGroup() : null, G = gk ? BUILDS[gk] : null;
   const bk = G ? ((S.builds && S.builds[gk]) || detectBuild()) : null, B = G ? (G.list.find(x => x.k === bk) || G.list[0]) : null;
@@ -169,6 +177,7 @@ function setWhy(R){
   else if (bk === "none") focus = `you play ${B.l}, so it puts everything into ${main} and ${atk} and only picks gear you can wear without adding ${sec}`;
   else if (bk === "low") focus = `you play ${B.l}, so it goes for ${main} and ${atk} and only uses ${sec} where an item needs it`;
   else focus = `you play ${B ? B.l : "your build"}, so it goes for ${main} and ${atk}, using the ${sec} you keep for gear to wear the best items for Lv ${S.level}`;
+  if (R.goal !== "damage") focus = `you picked the goal <b>${esc(goalLabel(R.goal, GOALS.find(g => g[0] === R.goal)[1]))}</b>, so every slot takes the item and scrolls that give the most of it; damage decides between equal ones${R.goal === "attack" ? "" : ". Your weapon always goes for damage"}`;
   // the build's goal and why this kind of set suits it
   const M = main, SE = sec;
   const goal = !G ? "" : (gk === "bandit" && bk === "str") ? `Goal of a STR bandit: the most damage per hit. Bandit damage comes from LUK, and STR-requirement daggers hit harder than DEX ones, so every point that isn't needed for a dagger goes into LUK; DEX gives a bandit almost nothing, so it's left out.`
@@ -181,11 +190,10 @@ function setWhy(R){
     const one = evalLoadout({[slot]: R.loadScrolled[slot] || {st:p.st, sub:p.sub}}, R.model, R.mob, R.base).pct; if (one > 0.005) gains.push([label, one, p.name || (p.it && p.it.name) || label]); }
   gains.sort((a, b) => b[1] - a[1]);
   const pct = R.withScrolls.pct, d = deltaLine(R.withScrolls.d);
-  const koTxt = R.withScrolls.ko && R.base.ko && R.withScrolls.ko !== R.base.ko ? ` · ${esc(R.mob.name)} goes from <b>${R.base.ko}</b> to <b>${R.withScrolls.ko}</b> hit${R.withScrolls.ko > 1 ? 's' : ''} to kill` : '';
-  const open = S.whyOpen === true;
+  const open = WHY_OPEN;
   if (!open) return `<div class="setwhy closed" data-whytog="1" title="Show why this set was picked"><span class="whycar">▸</span> <b>🧭 Build goal & why this set</b></div>`;
   return `<div class="setwhy"><div class="whyhead" data-whytog="1" title="Hide"><span class="whycar">▾</span> <b>🧭 Build goal & why this set</b></div>${goal ? `<div class="sgoal"><b>Build goal:</b> ${goal}</div>` : ''}<b>Why this set:</b> ${focus}.
-    ${pct > 0.0005 ? `Compared to what you wear it adds ${d || 'stats'} → <b class="ok">+${(pct*100).toFixed(1)}% damage</b>${koTxt}.` : `Your current gear is already the best for this build — nothing here beats it.`}
+    ${pct > 0.0005 || (R.goal !== "damage" && d) ? `Compared to what you wear it changes ${d || 'stats'} → <b class="${pct < 0 ? 'bad' : 'ok'}">${pct < 0 ? '−' : '+'}${Math.abs(pct*100).toFixed(1)}% damage</b>.` : `Your current gear is already the best for this build — nothing here beats it.`}
     ${gains.length ? `Biggest gains: ${gains.slice(0, 3).map(([l, g, n]) => `${esc(n)} (${l.toLowerCase()}, +${(g*100).toFixed(1)}%)`).join(', ')}.` : ''}</div>`;
 }
 function setColumn(R){
@@ -213,11 +221,11 @@ function setColumn(R){
       const cur = S.gear[slot], sr = R.scrollRows[slot], gd = sr && sr.bestSc ? sr.bestSc.sc : null;
       const rawOne = p.keep ? 0 : evalLoadout({[slot]: {st:p.st, sub:p.sub}}, R.model, R.mob, R.base).pct;
       const dl = deltaLine(diff(scSt, curSt));
-      if (p.keep) return `<b>Keep your ${esc(p.name)}</b><ul><li>No ${label.toLowerCase()} you can wear at Lv ${S.level} beats it for your build — even a fresh one with every scroll working.</li>${gd && sr.free > 0 ? `<li>Its ${sr.free} free slot${sr.free > 1 ? 's' : ''} with ${esc(gd.target)} ${esc(gd.stat)} ${gd.grade} scrolls are counted in the set total.</li>` : ''}</ul>`;
+      if (p.keep) return `<b>Keep your ${esc(p.name)}</b><ul><li>No ${label.toLowerCase()} you can wear at Lv ${S.level} beats it for ${R.goal === "damage" ? "your build" : "this goal"} — even a fresh one with every scroll working.</li>${gd && sr.free > 0 ? `<li>Its ${sr.free} free slot${sr.free > 1 ? 's' : ''} with ${esc(gd.target)} ${esc(gd.stat)} ${gd.grade} scrolls are counted in the set total.</li>` : ''}</ul>`;
       const same = cur && cur.name && cur.name.toLowerCase() === String(p.name).toLowerCase();
       return `<b>Why ${same ? 'a fresh ' : ''}${esc(p.name)}</b><ul>${same ? `<li>Same item as yours, but new: all ${p.it ? p.it.slots : ''} slots free, so every scroll can still work (yours has failed or used slots).</li>` : ''}
         <li>${cur ? `Compared to your ${esc(cur.name || SUBTYPES[cur.sub])}` : `You have nothing in this slot`}: ${dl || 'same stats'}.</li>
-        <li><b>${one >= 0 ? '+' : '−'}${Math.abs(one*100).toFixed(1)}%</b> = how much more damage per hit you'd do vs ${esc(R.mob.name)} with only this ${label.toLowerCase()} changed (the rest of your gear as it is now).</li>
+        <li><b>${one >= 0 ? '+' : '−'}${Math.abs(one*100).toFixed(1)}%</b> = how much more damage per hit you'd do with only this ${label.toLowerCase()} changed (the rest of your gear as it is now).</li>
         ${gd && sr.free > 0 ? `<li>Of that, the item itself gives ${rawOne >= 0 ? '+' : '−'}${Math.abs(rawOne*100).toFixed(1)}%; ${sr.free}× ${esc(gd.stat)} scroll${sr.free > 1 ? 's' : ''} (${gd.grade}, all assumed to work) add the rest.</li>` : ''}
         ${p.it ? `<li>Needs Lv ${p.it.lv}${p.it.req && p.it.req.some(Boolean) ? ' · ' + p.it.req.map((r, j) => r ? REQ_LBL[j] + ' ' + r : '').filter(Boolean).join(' ') : ''}.</li>` : ''}</ul>`;
     })();
@@ -275,6 +283,7 @@ function couldBe(it, cur){
   for (const [k] of GSTATS){ const b = it.st[k] || 0, c = cur.st[k] || 0; if (b > c + 0.1) return false; extra += c - b; }
   return extra <= (it.slots - (cur.slots || 0)) * 6 + 3;
 }
+const byGoal = (a, b) => b.m - a.m || b.g - a.g;   // equal for the goal (same M.ATK): the one that adds the most damage first
 function usefulList(R, max = 10){
   const model = R.model, mob = R.mob, base = R.base, out = [];
   // scrolls on or off for the whole list, and per row which scroll % (100 / 60 / 10) is counted
@@ -329,9 +338,9 @@ function usefulList(R, max = 10){
       // the same item you already wear is never an 'upgrade' (scrolling it is its own row)
       if (cur && cur.name) list = list.filter(it => it.name.toLowerCase() !== cur.name.toLowerCase());
       else if (cur) list = list.filter(it => !couldBe(it, cur));   // unnamed: skip items your current one could be (its base + scrolls fit)
-      // never worse than what you have: skip items whose base your current item already beats on every stat (and slots)
+      // never worse than what you have: skip items whose base your current item already beats on every stat (and slots); another weapon type hits differently with the same W.ATK, so that one is left to the damage
       if (cur){ const bi = cur.name ? ITEMS.find(it => it.name.toLowerCase() === cur.name.toLowerCase()) : null, cb = bi ? bi.st : cur.st, cs = bi ? bi.slots : 99;
-        list = list.filter(it => !(GSTATS.every(([k]) => (it.st[k] || 0) <= (cb[k] || 0) + 0.1) && it.slots <= cs)); }
+        list = list.filter(it => slot === "weapon" && it.sub !== cur.sub || !(GSTATS.every(([k]) => (it.st[k] || 0) <= (cb[k] || 0) + 0.1) && it.slots <= cs)); }
       return list;
     };
     cands = clean(cands);
@@ -356,9 +365,10 @@ function usefulList(R, max = 10){
         goal: goalWord(fromSt, b.to, slot, it.sub, extra), name:it.name, id:itemIconId(it.name), lv:it.lv, d:diff(b.to, fromSt), sc: b.sc ? {n:it.slots, sc:b.sc, rate:gradeFor(slot)} : null};
     };
     let bestItem = null;
-    for (const it of cands){ const b = bestFor(slot, it.st, it.sub, it.slots, fromSt, extra); if (bestItem && b.m <= bestItem.b.m) continue;
+    for (const it of cands){ const b = bestFor(slot, it.st, it.sub, it.slots, fromSt, extra); if (bestItem && b.m < bestItem.m) continue;
       if (!passes(it, b)) continue;
-      bestItem = {it, b}; }
+      const x = {it, b, m:b.m, g:gainOf(Object.assign({}, extra, {[slot]: {st:b.to, sub:it.sub}}))};
+      if (!bestItem || byGoal(x, bestItem) < 0) bestItem = x; }
     if (bestItem && bestItem.b.m > 1e-6){
       const top = mk(bestItem.it, bestItem.b);
       // smaller upgrades for the same slot (shown when the row is opened): every wearable item that still beats yours for this goal
@@ -366,8 +376,7 @@ function usefulList(R, max = 10){
       const pool = goal === "damage" ? clean(ITEMS.filter(it => subs.includes(it.sub) && usable(it, S.char.cls) && (slot !== "weapon" || weaponOK(it.sub)) && wearCheck(it, cur).ok)) : cands;
       const alts = [];
       for (const it of pool){ if (it === bestItem.it) continue; const b = bestFor(slot, it.st, it.sub, it.slots, fromSt, extra); if (b.m < bestItem.b.m + 1e-9 && passes(it, b)) alts.push({it, b}); }
-      alts.sort((a, b) => b.b.m - a.b.m);
-      top.alts = alts.slice(0, 6).map(a => mk(a.it, a.b)).filter(x => x.g > 0.0005);
+      top.alts = alts.map(a => mk(a.it, a.b)).filter(x => x.g > 0.0005).sort(byGoal).slice(0, 6);
       if (goal !== "damage" || top.g > 0.0005) out.push(top);
     }
     // failed scrolls on what you wear: a fresh copy of the same item, scrolled with all its slots, can beat it
@@ -406,7 +415,7 @@ function usefulList(R, max = 10){
       if (m > 0) out.push({kind:"stars", slot:"stars", g, raw:g, m, share:1, hit, goal:"Attack", name:bs[0], id:bs[2], d:{watk:bs[1] - c[1]}, sc:null}); }
   }
   // other goals: skip changes that cost more than 5% damage
-  return out.filter(x => x.g > 0.0005 && (S.usefulNew !== false || x.kind === "scroll")).sort((a,b) => b.m - a.m).slice(0, max);   // a change that lowers damage is never useful
+  return out.filter(x => x.g > 0.0005 && (S.usefulNew !== false || x.kind === "scroll")).sort(byGoal).slice(0, max);   // a change that lowers damage is never useful
 }
 function goalValue(x, goal){
   const d = x.d || {}, f = v => (v > 0 ? '+' : '') + (Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1));
@@ -516,33 +525,15 @@ function costChip(x, extra){
 }
 const scShort = sc => `${sc.n}× ${itemLink(sc.sc, `${esc(sc.sc.target)} ${esc(sc.sc.stat)} ${scRate(sc.sc)}`)}`;
 function splitLine(x){
-  return x.sc && x.raw != null && !x.rebuy && x.kind === "item" ? `<span class="usplit"><span class="tg">item ${x.raw >= 0 ? '+' : '−'}${Math.abs(x.raw*100).toFixed(1)}%</span> · <span class="to">scrolls +${((x.g - x.raw)*100).toFixed(1)}%</span></span>` : '';
-}
-/* the goal that can actually help right now: no point in damage, attack, crit or main stat when you can't hit the monster,
-   and no point in accuracy when you already hit it 100% */
-let LAST_EG = null;
-/* the goal we'd advise against this monster: Accuracy while you miss it more than 5% of the time, otherwise Damage */
-function adviceGoal(R){ const h = R.base.hitP; return h != null && h < 0.95 ? "accuracy" : "damage"; }   // last shown monster + goal, for the "this goal can't help" pop-up
-function effectiveGoal(R){
-  const want = S.usefulGoal || "damage", h = R.base.hitP;
-  const lbl = k => goalLabel(k, (GOALS.find(g => g[0] === k) || [k, k])[1]);
-  if (h != null && h < 0.05 && want !== "accuracy"){
-    const miss = Math.max(1, Math.round((R.mob.accMin || 0) - (R.base.acc || 0)));
-    return {goal:"accuracy", note:`<b>${esc(lbl(want))} won't help yet:</b> you can't hit ${esc(R.mob.name)} (${(h*100).toFixed(h > 0 ? 1 : 0)}%). First you need about <b>+${miss} ACC</b> — so these are the best <b>Accuracy</b> upgrades. The % shows how much of that missing ACC each one covers.`};
-  }
-  if (want === "accuracy" && h != null && h >= 0.999)
-    return {goal:"damage", note:`<b>Accuracy won't help:</b> you already hit ${esc(R.mob.name)} 100%. These are the best <b>Damage</b> upgrades instead.`};
-  return {goal:want, note:""};
+  if (!x.sc || x.raw == null || x.rebuy || x.kind !== "item") return '';
+  const p = v => +(v*100).toFixed(1), all = p(x.g), it = p(x.raw);   // scrolls = total − item as shown, so the line adds up
+  const pm = (l, v) => `<span class="${v < 0 ? 'bad' : 'ok'}">${l} ${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}%</span>`;
+  return `<span class="usplit">${pm('item', it)} · ${pm('scrolls', +(all - it).toFixed(1))} · <strong>${pm('total', all)}</strong></span>`;
 }
 function usefulColumn(R){
-  // the upgrades don't depend on one monster: they're ranked against a plain target at your level (no defense, no avoid,
-  // no element, endless HP) so there is always something that adds to the goal you picked — even when you already
-  // 1-hit everything with 100% hit
-  const m0 = R.mob, dummy = Object.assign({}, m0, {name:"", level:S.level, avoid:0, pdef:0, mdef:0, hp:1e12, accMin:0, el:{}});
-  const R2 = Object.assign({}, R, {mob:dummy, base:valueWith({}, R.model, dummy)});
   const onSet = S.gearView === "set", goal = S.usefulGoal || "damage";
   let L = [];
-  const list = () => (onSet ? usefulOnSet : usefulList)(R2, 99);
+  const list = () => (onSet ? usefulOnSet : usefulList)(R, 99);
   try { L = list();
     // a row whose picked scroll % has nothing for this goal mustn't vanish: show it with the % that does work, and say why
     const keepRG = S.usefulRowGrade || {};
@@ -551,19 +542,19 @@ function usefulColumn(R){
       for (const alt of [60, 10, 100, CHAOS].filter(v => v !== g)){
         S.usefulRowGrade = Object.assign({}, keepRG, {[slot]: alt});
         let L2 = []; try { L2 = list(); } finally { S.usefulRowGrade = keepRG; }
-        const rows = L2.filter(x => x.slot === slot); if (rows.length){ rows.forEach(x => { x.noGrade = g; x.altGrade = alt; }); L = L.concat(rows).sort((a, b) => b.m - a.m); break; }
+        const rows = L2.filter(x => x.slot === slot); if (rows.length){ rows.forEach(x => { x.noGrade = g; x.altGrade = alt; }); L = L.concat(rows).sort(byGoal); break; }
       }
     }
   } catch(e){ console.error(e); return `<div class="empty">Something went wrong working out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
   L = stackBuys(L);
   if (S.usefulFixed) L = keepOrder(L, JSON.stringify([goal, onSet, S.usefulNew, S.level, Object.entries(S.gear).map(([k, g]) => [k, g.name, g.sub, g.slots])]));
-  return usefulColumn0(R2, L.slice(0, 10), goal, onSet);
+  return usefulColumn0(R, L.slice(0, 10), goal, onSet);
 }
 /* everything you can buy for one slot is one row, a new one of what you wear included: the best on top, the rest folds out under it. L is sorted, best first */
 function stackBuys(L){
   const top = {};
   return L.filter(x => { const t = top[x.slot]; if (x.kind !== "item") return true; if (!t){ top[x.slot] = x; return true; }
-    t.alts = [...(t.alts || []), x, ...(x.alts || [])].sort((a, b) => b.m - a.m); return false; });
+    t.alts = [...(t.alts || []), x, ...(x.alts || [])].sort(byGoal); return false; });
 }
 /* Sorting on Fixed: the rows stay where they are when you pick another scroll %. Another goal or other gear is a new list, so that sorts once more.
    A row that wasn't there before comes right after the other row of its slot */
@@ -589,7 +580,7 @@ function usefulColumn0(R, L, goal, onSet){
     const hitUp = x.hit != null && R.base.hitP != null && x.hit - R.base.hitP > 0.004 ? `<span class="uhit">🎯 hit rate ${(R.base.hitP*100).toFixed(1)}% → ${(x.hit*100).toFixed(1)}%</span>` : '';
     const extra = x.kind === "scroll" ? `Tip: a ${esc(x.name)} that's already scrolled like this may be cheaper on the Free Market.` : '';
     const it = x.g * (x.share === undefined ? 1 : x.share), scp = x.g - it;
-    return `<div class="urow"><div class="urank">${i+1}</div><div class="uic">${x.kind === "scroll" ? scrollImg(x.sc.sc) : iconImg(x.id, "")}</div>
+    return `<div class="urow"><div class="urank">${i+1}</div><div class="uic" data-tip="${esc(gameTip(x))}">${x.kind === "scroll" ? scrollImg(x.sc.sc) : iconImg(x.id, "")}</div>
       <div class="umain"><div class="utitle"><b>${title}</b><span class="ugoal g-${x.goal.toLowerCase()}" title="What this upgrade mainly improves">${x.goal}</span></div>
         <div class="ufacts">${facts}</div>
         ${rowGrades(x)}
@@ -624,7 +615,7 @@ function altRow(a, goal, R, max){
   const ch = GSTATS.filter(([k]) => Math.abs(((a.to || {})[k] || 0) - ((a.from || {})[k] || 0)) >= 0.05)
     .map(([k, l]) => { const f = (a.from || {})[k] || 0, t = (a.to || {})[k] || 0; return `<span class="${t > f ? 'ok' : 'bad'}">${l} ${fmt(f)} → ${fmt(t)}</span>`; }).join(" · ");
   const it = a.g * (a.share === undefined ? 1 : a.share), scp = a.g - it;
-  return `<div class="ualt"><div class="sname">${iconImg(a.id, "")}<b>${buyName(a)}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
+  return `<div class="ualt"><div class="sname"><span data-tip="${esc(gameTip(a))}">${iconImg(a.id, "")}</span><b>${buyName(a)}</b><span class="ugoal g-${a.goal.toLowerCase()}">${a.goal}</span><span class="uside" style="margin-left:auto"><span class="upct">+${(a.g*100).toFixed(1)}%${goal !== "damage" ? `<small>${goalValue(a, goal)}</small>` : ''}</span>${costChip(Object.assign({kind:"item"}, a))}</span></div>
     <div class="ufacts">${ch || 'same stats'}${a.sc ? ' · with ' + scShort(a.sc) + ' ' + scrollEach(a.sc.sc) : ''}</div>
     <div class="ufacts">${[a.sc ? splitLine(Object.assign({kind:"item"}, a)) : '', reqLine(a.it, w), a.hit != null && R.base.hitP != null && a.hit - R.base.hitP > 0.004 ? `🎯 hit rate ${(R.base.hitP*100).toFixed(1)}% → ${(a.hit*100).toFixed(1)}%` : ''].filter(Boolean).join(' · ')}</div>
     <div class="ubar">${it > 0 ? `<i class="ui" style="width:${it/max*100}%"></i>` : ''}${scp > 0 ? `<i class="us" style="width:${Math.max(2, scp/max*100)}%"></i>` : ''}</div></div>`;
@@ -737,14 +728,15 @@ function renderSets0(){
     $("setTotals").innerHTML = ""; $("scrTotals").innerHTML = "";
     return null;
   }
-  const R = computeSets();
+  const R = computeSets(S.usefulGoal);
   $("colCurHead").innerHTML = colHead("Current gear", "what you pasted", 0, R.base.ko, R.base.ko, "current");
-  $("colSetHead").innerHTML = colHead("Best possible upgrades", "best item per slot for your level and build, all slots free, with the scrolls you pick", R.withScrolls.pct, R.withScrolls.ko, R.base.ko, "set");
-  const ug = S.usefulGrade === undefined ? 60 : S.usefulGrade;
   const segs = (attr, opts, cur, tipf) => `<div class="seg">${opts.map(([v, l]) => `<button data-${attr}="${v}" class="${cur === v ? 'on' : ''}"${tipf ? ` data-tip="${esc(tipf(v))}"` : ''}>${l}</button>`).join("")}</div>`;
+  const goalRow = `<div class="uopt goalrow"><span class="ulbl">Goal</span>${segs("ugoal", GOALS.map(([k, l]) => [k, goalLabel(k, l) + (k === "damage" ? '<span class="gadv">Advice</span>' : '')]), S.usefulGoal || "damage", goalTip)}</div>`;
+  $("colSetHead").innerHTML = colHead("Best possible upgrades", "best item per slot for your level and build, all slots free, with the scrolls you pick", R.withScrolls.pct, R.withScrolls.ko, R.base.ko, "set") + `<div class="utool setgoal">${goalRow}</div>`;
+  const ug = S.usefulGrade === undefined ? 60 : S.usefulGrade;
   $("colScrHead").innerHTML = `<div class="colhead uhead"><div><h3>Most useful upgrades</h3><div class="note">${S.gearView === "set" ? '<b style="color:var(--accent)">on top of the Best possible upgrades</b> · ' : ''}for the goal you pick — keeps going as far as you want</div>
     <div class="utool">
-      <div class="uopt" id="goalRow"><span class="ulbl">Goal</span>${segs("ugoal", GOALS.map(([k, l]) => [k, goalLabel(k, l) + (k === adviceGoal(R) ? '<span class="gadv">Advice</span>' : '')]), (LAST_EG = {R, eg:{goal:S.usefulGoal || "damage"}}).eg.goal, goalTip)}</div>
+      ${goalRow}
       <div class="uopt"><span class="ulbl">Scrolls</span>${segs("uscroll", [[1,"Yes"],[0,"No"]], S.usefulScroll === false ? 0 : 1, v => v ? 'Count scrolls (pick 100 / 60 / 10% or Chaos per item below)' : 'Leave scrolls out')}</div>
       <div class="uopt"><span class="ulbl">New items</span>${segs("unew", [[1,"Yes"],[0,"No"]], S.usefulNew === false ? 0 : 1)}</div>
     </div>
@@ -757,15 +749,12 @@ function renderSets0(){
   return R;
 }
 document.addEventListener("click", ev => {
-  if (ev.target.closest("[data-whytog]")){ S.whyOpen = !S.whyOpen; renderAll(); return; }
+  if (ev.target.closest("[data-whytog]")){ WHY_OPEN = !WHY_OPEN; renderAll(); return; }
   const un = ev.target.closest("[data-unew]"); if (un){ S.usefulNew = un.dataset.unew === "1"; renderAll(); return; }
   const us = ev.target.closest("[data-usort]"); if (us){ S.usefulFixed = us.dataset.usort === "1"; S.usefulOrder = null; save(); renderAll(); return; }
   const v = ev.target.closest("[data-gview]"); if (v){ S.gearView = v.dataset.gview; renderAll(); return; }
   const ugo = ev.target.closest("[data-ugoal]"); if (ugo){
-    const k = ugo.dataset.ugoal, keep = S.usefulGoal; S.usefulGoal = k;
-    const eg = LAST_EG ? effectiveGoal(LAST_EG.R) : {goal:k};
-
-    renderAll(); return; }
+    S.usefulGoal = ugo.dataset.ugoal; renderAll(); return; }
   const ugb = ev.target.closest("[data-ugrade]"); if (ugb){ S.usefulGrade = +ugb.dataset.ugrade; renderAll(); return; }
   const usc = ev.target.closest("[data-uscroll]"); if (usc){ S.usefulScroll = usc.dataset.uscroll === "1"; save(); renderAll(); return; }
   const rg = ev.target.closest("[data-rgrade]"); if (rg){ ev.stopPropagation(); const [slot, v] = rg.dataset.rgrade.split(":"); S.usefulRowGrade = Object.assign({}, S.usefulRowGrade, {[slot]: +v}); save(); renderAll(); return; }
@@ -860,13 +849,13 @@ window.__mf = {computeSets, usefulColumn, usefulList, setJob, histSnapshot, rend
     if (tip && tip.classList.contains("live") && tip.classList.contains("on") && !el){ clearTimeout(grace); grace = setTimeout(hide, 300); return; }   // give time to move into it
     clearTimeout(grace); hide(); if (!el || !el.dataset.tip) return;
     cur = el;
-    timer = setTimeout(() => showNow(el), 850);   // not too eager: only when you really rest on it
+    timer = setTimeout(() => showNow(el), el.dataset.tip.startsWith('<div class="mtip"') ? 60 : 850);   // not too eager: only when you really rest on it; the game's item tooltip comes at once, like in the game
   });
   function showNow(el, html){
     {
       if (!tip){ tip = document.createElement("div"); tip.className = "ftip"; document.body.appendChild(tip); }
-      tip.innerHTML = html || el.dataset.tip; tip.style.display = "block"; tip.classList.toggle("live", !!tip.querySelector("[data-spawntog]"));
-      const r = el.getBoundingClientRect(), vw = document.body.getBoundingClientRect().right, w = Math.min(340, vw - 20);   // body, not the window: the scrollbar strip covers the rest
+      tip.innerHTML = html || el.dataset.tip; tip.style.display = "block"; tip.classList.toggle("live", !!tip.querySelector("[data-spawntog]")); const game = !!tip.querySelector(".mtip"); tip.classList.toggle("mt", game);
+      const r = el.getBoundingClientRect(), vw = document.body.getBoundingClientRect().right, w = game ? 236 : Math.min(340, vw - 20);   // body, not the window: the scrollbar strip covers the rest
       tip.style.width = w + "px";
       tip.style.left = Math.max(10, Math.min(vw - w - 10, r.left + r.width/2 - w/2)) + "px";
       // below the thing it explains; above it only when there's no room below AND that doesn't cover the site's header
@@ -911,24 +900,6 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-pickmob]")){ $("mpSearch").value = ""; renderMobPick(); $("mobPick").classList.add("open"); setTimeout(() => { $("mpSearch").focus(); const on = $("mpList").querySelector(".on"); if (on) on.scrollIntoView({block:"center"}); }, 30); return; }
   const r = ev.target.closest("[data-mppick]"); if (!r) return;
   S.selectedId = r.dataset.mppick; $("mobPick").classList.remove("open"); renderAll();
-  try { toast(`🎯 Upgrades now for ${BYID.get(S.selectedId).name}`); } catch(e){}
 });
 document.addEventListener("input", ev => { if (ev.target.id === "mpSearch") renderMobPick(); });
 document.addEventListener("keydown", ev => { if (ev.target.id === "mpSearch" && ev.key === "Enter"){ const f = $("mpList").querySelector("[data-mppick]"); if (f) f.click(); } });
-
-/* small pop-up above the goal bar when a goal can't help against the selected monster */
-function goalBlocked(k, R){
-  const row = $("goalRow"); if (!row) return;
-  const nm = esc(R.mob.name), lbl = esc(goalLabel(k, (GOALS.find(g => g[0] === k) || [k, k])[1])), h = R.base.hitP || 0, cant = k !== "accuracy";
-  const txt = cant
-    ? `<b>Improving ${lbl} has no meaning</b> while you can't hit ${nm} (${(h*100).toFixed(h > 0 ? 1 : 0)}% hit). You first need about <b>+${Math.max(1, Math.round((R.mob.accMin || 0) - (R.base.acc || 0)))} ACC</b>, so Accuracy stays selected.`
-    : `<b>More Accuracy adds nothing:</b> you already hit ${nm} 100%, so Damage stays selected.`;
-  let pop = $("goalPop"); if (pop) pop.remove();
-  row.insertAdjacentHTML("beforeend", `<div class="goalpop" id="goalPop" role="dialog"><button class="gpx" data-gpclose="1" aria-label="Close">✕</button><div>${txt}</div><button type="button" class="btn primary small" data-gppick="1">🎯 Select a different monster</button></div>`);
-  requestAnimationFrame(() => { const p = $("goalPop"); if (p) p.classList.add("on"); });
-}
-document.addEventListener("click", ev => {
-  const pop = $("goalPop"); if (!pop) return;
-  if (ev.target.closest("[data-gppick]")){ pop.remove(); const b = document.querySelector("[data-pickmob]"); if (b) b.click(); return; }
-  if (ev.target.closest("[data-gpclose]") || (!ev.target.closest("#goalPop") && !ev.target.closest("[data-ugoal]"))) pop.remove();
-});

@@ -44,10 +44,11 @@ function annTick(){
   ANN.up = annBox(a, () => { ANN.up = null; });
 }
 setInterval(annTick, 1000);
-/* the preview on the admin page: this page in a frame as a Debug view, with only that notice. id = one of the site's own, or a = an own one */
+/* the preview on the admin page: this page in a frame as a Debug view, with only that notice; a click on a medal or border does what it does for a visitor. id = one of the site's own, or a = an own one */
 if (window.__newUser) window.__annPreview = a => {
   clearInterval(medalLoop); updShown = true; ANN.up = true; WELCOME_PEEK = true; $("welcome").classList.remove("on"); document.querySelectorAll("#newUserBar,.medpop,.updtoast,.annpop").forEach(e => e.remove());
-  const on = d => { d.classList.add("on"); return d; };
-  if (a.id === "xmas") on(medalCard({won:"xmas"})); else if (a.id === "border") on(medalCard({pick:1})); else if (a.id === "medal") on(medalCard({L:["day"], r:1}));
+  $("medalModal").classList.remove("open");
+  const on = d => { d.classList.add("on"); return d; }, card = (c, k, has) => { const d = on(medalCard(c)); d.onclick = () => { d.remove(); MED = {...MED, ...has}; medalGo(k); }; };   // has: what the visitor with this notice has
+  if (a.id === "xmas") card({won:"xmas"}, "b-xmas", {ev:{...MED.ev, border:["xmas"]}}); else if (a.id === "border") card({pick:1}, "pick", {got:{...MED.got, level:[1, 1, 1, 1], use:[1, 1, 1, 1]}}); else if (a.id === "medal") card({L:["day"], r:1}, "day");
   else if (a.id === "thanks") on(window.__dcThank(1, true)); else if (a.id === "update") showUpdate(); else annBox({...a, secs:0}, () => {});
 };

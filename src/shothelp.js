@@ -5,13 +5,13 @@ const SHOT_WIN = (title, body, cls = "") => `<div class="shw ${cls}"><div class=
 /* pic(sel): the window as it looks in the game, drawn here; sel = the box you drag, placed around what belongs in the screenshot */
 const SHOT = {
   stat:{tab:"Stat window", open:"In MapleStory, open <b>CHARACTER STAT</b> and click <b>DETAIL ▸</b>, so the right half is open too.", drag:"the whole window, both halves", paste:"Your stats are read by themselves.",
-    pic:sel => `<div class="shg shstat">${SHOT_WIN("CHARACTER STAT", SHOT_ROWS("p", [["NAME", "Mushy"], ["JOB", "THIEF"], ["LEVEL", "17"], ["HP", "598/598"], ["MP", "473/482"], ["EXP.", "7110 (64%)"]]) + SHOT_ROWS("g", [["STR", "12"], ["DEX", "10"], ["INT", "4"], ["LUK", "80"]]) + `<div class="shf">ABILITY POINT <b>DETAIL ▸</b></div>`)}<div class="shw shr">${SHOT_ROWS("b", [["ATTACK", "31 - 86"], ["WEAPON DEF.", "37"], ["MAGIC", "2"], ["MAGIC DEF.", "1"], ["ACCURACY", "50"], ["EVASION", "44"], ["CRIT. RATE", "6%"], ["SPEED", "100%"]])}<div class="shf"></div></div>${sel}</div>`},
+    pic:sel => `<div class="shg shstat">${SHOT_WIN("CHARACTER STAT", SHOT_ROWS("p", [["NAME", "Your name"], ["JOB", "THIEF"], ["LEVEL", "17"], ["HP", "598/598"], ["MP", "473/482"], ["EXP.", "7110 (64%)"]]) + SHOT_ROWS("g", [["STR", "12"], ["DEX", "10"], ["INT", "4"], ["LUK", "80"]]) + `<div class="shf">ABILITY POINT <b>DETAIL ▸</b></div>`)}<div class="shw shr">${SHOT_ROWS("b", [["ATTACK", "31 - 86"], ["WEAPON DEF.", "37"], ["MAGIC", "2"], ["MAGIC DEF.", "1"], ["ACCURACY", "50"], ["EVASION", "44"], ["CRIT. RATE", "6%"], ["SPEED", "100%"]])}<div class="shf"></div></div>${sel}</div>`},
   gear:{tab:"Item", open:"In MapleStory, open <b>EQUIPMENT INVENTORY</b> and rest your mouse on an item, so its info box shows. <b>Leave the mouse there</b> during step 2.", drag:"the whole info box, down to its last line", paste:"One item per screenshot. Do the same for your next item.",
     pic:sel => `<div class="shg shgear">${SHOT_WIN("EQUIPMENT INVENTORY", `<div class="sheq">${["", "brown apprentice hat", "", "blue moon", "blue justice cape", "blue wizard robe", "", "wooden wand", "work gloves", "", "", ""].map(n => `<u>${n ? iconImg(itemIconId(n), "") : ""}</u>`).join("")}</div>`)}<div class="shtip"><b>Blue Justice Cape (+4)</b><div><u>${iconImg(itemIconId("blue justice cape"), "")}</u><span>REQ LEV : 35<s>REQ STR : 0<br>REQ DEX : 0<br>REQ INT : 0</s></span></div><hr><span>· Type: Cape<br>· INT: +3<br>· Weapon Def.: +16<br>· Accuracy: +6</span>${sel}</div><span class="shcur">➤</span></div>`},
   cinfo:{tab:"Character info", open:"In MapleStory, <b>double-click your character</b>. The <b>CHARACTER INFO</b> window opens.", drag:"the whole window", paste:"Your picture, level, job and fame are read by themselves.",
-    pic:sel => `<div class="shg">${SHOT_WIN("CHARACTER INFO", `<div class="shci"><u>🧍</u><div>${SHOT_ROWS("p", [["LEVEL", "17"], ["JOB", "Rogue"], ["FAME", "0"], ["GUILD", "-"]])}</div></div><div class="shf">Mushy</div>`)}${sel}</div>`},
+    pic:sel => `<div class="shg">${SHOT_WIN("CHARACTER INFO", `<div class="shci"><u>🧍</u><div>${SHOT_ROWS("p", [["LEVEL", "17"], ["JOB", "Rogue"], ["FAME", "0"], ["GUILD", "-"]])}</div></div><div class="shf">Your name</div>`)}${sel}</div>`},
   buddy:{tab:"Friends", open:"In MapleStory, open <b>Maple Social</b> on the tab <b>Buddy</b>.", drag:"the whole window", paste:`More friends than fit? Scroll down in the game and take the next one, ${FR_PICS} at most.`,
-    pic:sel => `<div class="shg">${SHOT_WIN("MAPLE SOCIAL", `<div class="shtab">Buddy</div><div class="shbl">${[["Mushy", "Rogue", 17], ["Slimey", "Cleric", 42], ["Snailo", "Hunter", 38], ["Stumpy", "Page", 51], ["Piggles", "Fighter", 46]].map(r => `<p><span>${r.join("</span><span>")}</span></p>`).join("")}</div>`)}${sel}</div>`}};
+    pic:sel => `<div class="shg">${SHOT_WIN("MAPLE SOCIAL", `<div class="shtab">Buddy</div><div class="shbl">${[["Your name", "Rogue", 17], ["Slimey", "Cleric", 42], ["Snailo", "Hunter", 38], ["Friend 4", "Page", 51], ["Piggles", "Fighter", 46]].map(r => `<p><span>${r.join("</span><span>")}</span></p>`).join("")}</div>`)}${sel}</div>`}};
 const shotBtn = k => `<button type="button" class="shotq" data-shot="${k}" title="How to take a screenshot" aria-label="How to take a screenshot">?</button>`;
 const shotKeys = (...k) => `<div class="shk">${k.map(x => `<kbd>${x}</kbd>`).join("<em>+</em>")}</div>`;
 /* what can be pasted where you are now: the other kinds would end up in the wrong place */
@@ -49,7 +49,7 @@ function scanTut(next){   // next: what the last button goes on with
   try { localStorage.setItem(SCANTUT_KEY, "1"); } catch(e){}
   const gau = (n, v, c, p) => `<span class="shgau" style="--c:${c};--p:${p}%">${n}<s>[${v}]</s><i></i></span>`;   // the game's two rows at the bottom, after Niels's screenshot of 28 Dec
   const bar = `<div class="shui"><div><span class="shchat"><b>Party</b></span><u class="g">✉</u><u>👕</u><u>👜</u><u>📊</u><u>📒</u><u class="r">⏏</u><u class="r">⬆</u></div>
-    <div class="shlow"><span class="shlv">LV.<i>1</i><i>7</i></span><span class="shwho">Thief<br>Mushy</span>${gau("HP", "598/598", "#d8231f", 100)}${gau("MP", "473/482", "#2f9be8", 98)}${gau("EXP.", "64.12%", "#a9cf1f", 64)}<span class="shbtn r">CASH SHOP</span><span class="shbtn">MENU</span><span class="shbtn">SHORT CUT</span></div></div>`;
+    <div class="shlow"><span class="shlv">LV.<i>1</i><i>7</i></span><span class="shwho">Thief<br>Your name</span>${gau("HP", "598/598", "#d8231f", 100)}${gau("MP", "473/482", "#2f9be8", 98)}${gau("EXP.", "64.12%", "#a9cf1f", 64)}<span class="shbtn r">CASH SHOP</span><span class="shbtn">MENU</span><span class="shbtn">SHORT CUT</span></div></div>`;
   const card = (cls, ok, t, d) => `<li><div class="shs shgame ${cls}" aria-hidden="true">${bar}${SHOT.stat.pic("")}</div><div class="shx"><span class="shmark ${ok ? "yes" : "no"}">${ok ? "✓" : "✕"}</span><div><b>${t}</b><p>${d}</p></div></div></li>`;
   $("shotTitle").textContent = "📷 Before you scan";
   $("shotBody").innerHTML = `<ol class="shsteps">
@@ -69,3 +69,24 @@ document.addEventListener("click", ev => {
 });
 // phones: only when you go for a picture of the stat window (typing it in needs no explanation)
 document.addEventListener("click", ev => { const l = ev.target.closest("label"), i = l && l.querySelector('[data-mphoto="stat"]'); if (!i || !scanTutNew()) return; ev.preventDefault(); ev.stopPropagation(); scanTut(() => i.click()); }, true);
+/* ---------- before the phone's camera scan: hold it straight, what the coloured lines mean, what comes next (Niels, 28 Dec). Opens on every "Try it" ----------
+   kind: "stat", "cinfo" or "gear"; the colours and words are the ones of statCam and gearCam in gear.js */
+function camTut(kind, next){
+  const gear = kind === "gear", what = gear ? "the item's info box" : kind === "cinfo" ? "the CHARACTER INFO window" : "the CHARACTER STAT window", pic = SHOT[kind].pic("");
+  const cam = (cls, c = "") => `<div class="shcam ${cls}" style="--c:${c}">${pic}</div>`, mark = ok => `<span class="shmark ${ok ? "" : "no"}">${ok ? "✓" : "✕"}</span>`;
+  const col = (c, t, d) => `<span class="shcol"><i style="--c:${c}"></i><span><b>${t}</b> ${d}</span></span>`, W = "#fff", O = "#f97316", G = "#22c55e", R = "#ef4444";
+  const step = (n, t, d, p) => `<li><div class="shs" aria-hidden="true">${p}</div><div class="shx"><span class="wn">${n}</span><div><b>${t}</b><p>${d}</p></div></div></li>`;
+  $("shotTitle").textContent = "📱 How to scan with your phone";
+  $("shotBody").innerHTML = `<ol class="shsteps shphone ${kind}">
+      ${step(1, "Hold your phone straight in front of it", `${gear ? "In the game, rest your mouse on an item so its info box shows." : kind === "cinfo" ? "In the game, double-click your character." : "In the game, open <b>CHARACTER STAT</b> and click <b>DETAIL ▸</b>."} Then hold your phone flat in front of ${what}, as straight as you can. From an angle, numbers are easily misread.`,
+        `<div class="shpair"><div>${cam("ph")}${mark(1)}</div><div>${cam("ph tilt")}${mark(0)}</div></div>`)}
+      ${step(2, "Watch the colour of the lines", gear
+        ? col(W, "White:", "still looking. Get the whole info box inside the outline.") + col(O, "Orange:", "found. Hold still.") + col(G, "Green:", "the photos are taken by themselves. Don't move yet.")
+        : col(W, "White:", "still looking. Get the whole window inside the outline.") + col(R, "Red:", "something is off. The text at the top says what to do.") + col(G, "Green:", `found. Hold still, the photo${kind === "cinfo" ? " is" : "s are"} taken by ${kind === "cinfo" ? "itself" : "themselves"}.`),
+        `<div class="shpair">${[W, gear ? O : R, G].map(c => cam("ln", c)).join("")}</div>`)}
+      ${gear ? step(3, "Wait for ✓ Scanned, then the next item", "Scan all your items like this and tap <b>Continue</b>. Your items are read then, and you check every one before it is added.", `<div class="shscd"><i>✓</i><b>Scanned</b></div>`)
+        : step(3, "Put your phone down and check", kind === "cinfo" ? "You see the photo first. Accept it and your level, job and fame are read." : "Your stats are read right away. Check every value, the scanner still makes mistakes.", `<div class="shscd"><i>✓</i><b>${kind === "cinfo" ? "Got it!" : "Reading… 100%"}</b></div>`)}</ol>
+    <div class="shgo"><button type="button" class="btn primary" data-camtutok="1">📱 Start scanning</button></div>`;
+  const M = $("shotModal"), ok = M.querySelector("[data-camtutok]"); ok.onclick = () => { M.classList.remove("open"); next(); };
+  M.classList.add("open"); M.scrollTop = 0; setTimeout(() => ok.focus({preventScroll:true}), 30);
+}

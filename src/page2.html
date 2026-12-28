@@ -489,6 +489,7 @@ span.iicon.iemo{width:auto;height:auto;margin:0 2px 0 0;font-size:14px}
 .eqcell.blocked .eqlbl{color:#7a2b2b}
 .eqslots{position:absolute;right:2px;bottom:1px;font:800 10px var(--mono);color:#0f8a5f;background:rgba(255,255,255,.85);border-radius:4px;padding:0 3px}
 .eqdetail .gcard{min-height:0}
+.gupd{display:grid;gap:2px;margin-top:14px;text-align:center}
 .kmlbl{font-size:14px;font-weight:800;color:var(--text);margin-right:4px;white-space:nowrap}
 /* a drop-down in the filter bar: the button says what is picked, the menu lists the choices with their icons */
 .kdd{position:relative;display:inline-flex}.kddb{display:inline-flex;align-items:center;justify-content:center}.kddb::after{content:"▾";margin-left:6px;font-size:11px}.kdd.open .kddb::after{content:"▴"}
@@ -538,6 +539,13 @@ html body #topTrain .tthead .kxp > button{border-radius:7px 0 0 7px}html body #t
 .livebox .btn{margin-left:auto;flex:none}.livebox .btn.go{background:var(--acfill,var(--accent));color:#1a1200;border-color:var(--accent);font-weight:800}
 .livemsg{color:var(--good);font-weight:600;font-size:12px}
 .ftip{position:fixed;z-index:10000;display:none;padding:10px 12px;border-radius:10px;background:var(--popbg,#0f1522);border:1px solid var(--line2);color:var(--text);font-size:12.5px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;transform:translateY(4px);transition:opacity .35s ease,transform .35s ease;pointer-events:none}
+/* the game's own item tooltip (gametip.js): the same in every style. Less see-through than in the game: the page's text behind it would make it hard to read */
+body .ftip.mt.mt.mt.mt{padding:0!important;border:0!important;background:none!important;box-shadow:none!important;transition:none;min-width:0}
+.mtip{position:relative;margin:2px;width:232px;box-sizing:border-box;padding:134px 8px 5px;background:rgba(26,44,117,.96);outline:1px solid rgba(26,44,117,.96);outline-offset:1px;border-radius:1px;font:400 12px/16px Arial,"Liberation Sans",Helvetica,sans-serif;letter-spacing:0;color:#ffefce;text-align:left;text-transform:none}
+.mtip svg{position:absolute;left:-2px;top:-2px}.mtip i,.mtip u{font-style:normal;text-decoration:none}.mtip i{font-weight:700;color:#fff}.mtip u{color:#afadff}.mtip u.lo{color:#f06}
+.mtn{position:absolute;left:15px;top:9px;font-size:13px;font-weight:700;letter-spacing:.72px;white-space:nowrap;color:#fff}.mtn.up{color:#fa0}
+.mtp{position:absolute;left:8px;top:30px;width:68px;height:68px;background:rgba(255,255,255,.7)}.mtp img{position:absolute;left:17px;bottom:1.5px;zoom:2;transform:translateX(-50%);image-rendering:pixelated}
+.mtl{padding-left:6px;white-space:nowrap;background:linear-gradient(#f60,#f60) 0 7px/3px 1px no-repeat,linear-gradient(#f60,#f60) 1px 6px/1px 3px no-repeat}.mtd{color:#fff}
 .ftip.on{opacity:1;transform:translateY(0)}.ftip ul{margin:6px 0 0;padding-left:16px}.ftip li{margin:3px 0;color:var(--muted)}.ftip li b,.ftip>b{color:var(--text)}
 .gplus{color:var(--tamber,#f5a524);font-weight:800}
 .rcol{display:flex;flex-direction:column;gap:12px;align-self:start}.rcol .insp{position:static;max-height:none;overflow:visible}
@@ -548,7 +556,9 @@ html body #topTrain .tthead .kxp > button{border-radius:7px 0 0 7px}html body #t
 .tag.t-fly{background:color-mix(in srgb,#7dd3fc 18%,transparent);color:var(--tblue,#7dd3fc)}
 .ttpic{display:flex;align-items:center;justify-content:center;align-self:stretch}.mobpic{display:flex;align-items:center;justify-content:center;width:64px;height:100%;min-height:56px}.mobpic img{height:50px;width:auto;max-width:62px;object-fit:contain;image-rendering:pixelated}.mobpic.none{display:none}
 /* monster animations (mapspawns.js mobSpr*): sprite over the still picture, which keeps its place */
-.mobpic.spr{position:relative;visibility:visible!important}.mobpic.spr>img{visibility:hidden!important}
+.mobpic.spr{position:relative;visibility:visible!important}.mobpic.spr:not(.sprin)>img{visibility:hidden!important}
+/* the sheet comes in after the page: the sprite fades in over the still picture, which goes when it is there. The wait is for the browser to unpack the big sheet */
+.sprin>.mobspr{animation:mobRespawn .3s .4s ease-out both}
 .mobspr{position:absolute;left:50%;transform:translateX(-50%);display:block;background-repeat:no-repeat;pointer-events:none}
 .mobspr.px{image-rendering:pixelated}.mobspr.gone{opacity:0}.mobspr.respawn{animation:mobRespawn .45s ease-out}
 @keyframes mobRespawn{from{opacity:0}to{opacity:1}}
@@ -652,7 +662,7 @@ html.touring :is(#toast,.medpop,.annpop),html[data-win~="impModal"] .wcard{displ
 #pageGear .gpanel{padding:14px 16px}#pageGear .gpanel .buildcard{margin:0;border:0;padding:0;background:none}
 #pageGear .col{padding:16px 18px}
 #pageGear .colhead h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase}
-#pageGear .gtool2{display:flex;gap:8px;justify-content:space-between;margin-top:12px}
+#pageGear .gtool2{grid-template-columns:1fr;gap:8px;justify-content:space-between;margin-top:12px}
 .tile .tmore{position:absolute;right:10px;bottom:9px;font:600 11.5px/1 inherit;color:var(--muted);background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:6px 9px;cursor:pointer;text-decoration:none;opacity:1}
 .tile .tmore,.tile.open .tmore{text-decoration:none!important}.tile .tmore:hover,.tile.open .tmore{color:var(--text);border-color:var(--accent)}
 .ttrow2{grid-template-columns:26px 64px 1fr 76px 92px 92px 92px!important}
@@ -757,8 +767,10 @@ html.lite .cbsea *{animation-play-state:paused!important}@media (prefers-reduced
 @keyframes medswing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}@media (prefers-reduced-motion:reduce){.medpop,.mslot{transition:none}.medpop.on .mdl{animation:none}}
 @media (max-width:900px){.medpop{left:50%;gap:7px;padding:4px 12px 4px 8px;border-width:1px;border-radius:99px;white-space:nowrap;transform:translate(-50%,-14px)}.medpop.on{transform:translate(-50%,0)}.medpop b{font-size:12.5px}.medpop .mdl{width:18px;height:23px}.medpop.gift{width:calc(100vw - 28px);gap:12px;padding:10px 14px;border-radius:16px;white-space:normal}.medpop.gift b{font-size:15px}}
 .medpop img{width:84px;height:auto;flex:none}[data-glow]{border-radius:4px;outline:2px solid var(--md3);outline-offset:7px;box-shadow:0 0 26px 9px color-mix(in srgb,var(--md3) 45%,transparent);animation:medglow 1.1s ease-in-out infinite alternate}
-@keyframes medglow{from{outline-color:color-mix(in srgb,var(--md3) 45%,transparent);box-shadow:0 0 14px 4px color-mix(in srgb,var(--md3) 12%,transparent)}}@media (prefers-reduced-motion:reduce){[data-glow],.mall.call{animation:none}}
+@keyframes medglow{from{outline-color:color-mix(in srgb,var(--md3) 45%,transparent);box-shadow:0 0 14px 4px color-mix(in srgb,var(--md3) 12%,transparent)}}@media (prefers-reduced-motion:reduce){[data-glow],.mall.call,#medalGuide i{animation:none!important}}
 .mall.call{outline:2px solid var(--md3);outline-offset:2px;box-shadow:0 0 20px 7px color-mix(in srgb,var(--md3) 55%,transparent);animation:medglow .8s ease-in-out infinite alternate}
+.mall.call{position:relative}.mall.call::before{content:"Click here";position:absolute;left:50%;bottom:calc(100% + 15px);transform:translateX(-50%);padding:5px 11px;border-radius:8px;background:var(--md3);color:#231a02;font-size:13px;font-weight:800;white-space:nowrap;pointer-events:none}.mall.call::after{content:"";position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);border:7px solid transparent;border-top-color:var(--md3);border-bottom:0}
+#medalGuide{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);pointer-events:none;z-index:20}#medalGuide:not([hidden]){display:grid;gap:2px;justify-items:center}#medalGuide i{width:30px;height:30px;margin-top:-14px;border:solid var(--md3);border-width:0 6px 6px 0;border-radius:3px;rotate:45deg;filter:drop-shadow(0 0 3px #000) drop-shadow(0 0 9px var(--md3));animation:medguide .9s ease-in-out infinite}#medalGuide i+i{animation-delay:.18s}@keyframes medguide{0%,100%{translate:0 -5px;opacity:.45}50%{translate:0 7px;opacity:1}}
 .charbar .remind-slot.wide{margin:0 0 12px}
 /* Character and Attack: one card each. Coloured title bar, the fields you can change, and below the line what follows from them */
 .cb-groups{display:grid;grid-template-columns:minmax(0,var(--w1,1fr)) minmax(0,var(--w2,1fr));gap:18px}
@@ -787,8 +799,12 @@ html.lite .cbsea *{animation-play-state:paused!important}@media (prefers-reduced
 html body.day .cb-grp .gh svg{fill:color-mix(in srgb,var(--gc) 60%,#1a1430)}
 html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,var(--gc) 16%,transparent)!important;color:var(--text)!important}
 @media (max-width:900px){.cb-groups{grid-template-columns:minmax(0,1fr);gap:14px}}
-/* "What do you want to edit?": three buttons that always stand under the character; the picked one runs over into its window (edShow), like a tile into its list */
-.edbox{position:relative}.edq{display:block;margin:0 0 8px;font-size:14px;font-weight:800}
+/* three buttons under the character: without a window (.shut, edLid) you see them down to their name, fading into the block, and the one under the mouse rises until its second line shows; the picked one runs over into its window (edShow), like a tile into its list */
+.edbox{position:relative}.edbox.shut .edbtns{margin-bottom:-18px}
+.edbox.shut .edb{position:relative;-webkit-mask:linear-gradient(#000 calc(100% - 32px),transparent calc(100% - 10px)) 0 0/100% 100%;mask:linear-gradient(#000 calc(100% - 32px),transparent calc(100% - 10px)) 0 0/100% 100%;transition:transform .25s,-webkit-mask-size .25s,mask-size .25s,background .2s,border-color .2s}
+.edb :is(small,svg){transition:opacity .25s,transform .3s}.edbox.shut .edb :is(small,svg){opacity:0}
+@media (hover:hover){.edbox.shut .edb:hover{transform:translateY(-16px);-webkit-mask-size:100% calc(100% + 22px);mask-size:100% calc(100% + 22px)}.edbox.shut .edb:hover::after{content:"";position:absolute;inset:0 0 -18px}.edbox.shut .edb:hover :is(small,svg){opacity:1}}
+.edbox.shut .edb:focus-visible{transform:translateY(-16px);-webkit-mask:none;mask:none}.edbox.shut .edb:focus-visible :is(small,svg){opacity:1}
 .edbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .edb{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;align-content:center;gap:0 12px;padding:12px 16px;border:2px solid color-mix(in srgb,var(--tc) 45%,var(--line2));border-radius:14px;background:color-mix(in srgb,var(--tc) 16%,var(--panel2));color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:opacity .3s,background .2s,border-color .2s}
 .edb:hover{border-color:var(--tc);background:color-mix(in srgb,var(--tc) 28%,var(--panel2))}.edb i{grid-row:1/3;font-style:normal;font-size:24px;line-height:1}
@@ -1310,13 +1326,9 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 @media (max-width:520px){.mprow{grid-template-columns:56px auto auto minmax(0,1fr);gap:1px 10px}.mppic{grid-row:1/3}.mpname{grid-column:2/-1}.mplv,.mphit,.mpko{text-align:left}}   /* phones: the name on its own line, so it is readable */
 .ushift{margin:8px 0 6px;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in srgb,#f59e0b 45%,var(--line));background:color-mix(in srgb,#f59e0b 9%,var(--panel2));font-size:12.5px;line-height:1.45;color:var(--text)}.ushift b{color:var(--tamber,#fcd34d)}
 .gauto{font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--tamber,#fcd34d);border:1px solid #f59e0b88;border-radius:5px;padding:0 4px;margin-left:4px}
-#goalRow{position:relative}
-.goalpop{position:absolute;left:0;bottom:calc(100% + 10px);z-index:30;width:min(400px,90vw);padding:12px 14px 12px;border-radius:12px;background:var(--popbg,#0f1522);border:1px solid color-mix(in srgb,var(--bad) 55%,var(--line2));box-shadow:0 12px 30px rgba(0,0,0,.5);font-size:12.5px;line-height:1.45;color:var(--text);opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
-.goalpop.on{opacity:1;transform:none}.goalpop b{color:var(--tred,#fca5a5)}.goalpop .btn{margin-top:10px}
-.goalpop::after{content:"";position:absolute;left:90px;top:100%;border:7px solid transparent;border-top-color:color-mix(in srgb,var(--bad) 55%,var(--line2))}
-.gpx{position:absolute;top:6px;right:8px;background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px}.gpx:hover{color:var(--text)}
-#goalRow .seg button{position:relative}.gadv{position:absolute;left:50%;top:-9px;transform:translateX(-50%);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#0b0f17;background:#34d399;border-radius:5px;padding:1px 5px;line-height:1.3;white-space:nowrap;pointer-events:none}
-#goalRow{margin-top:6px}
+.goalrow{position:relative}
+.goalrow .seg button{position:relative}.gadv{position:absolute;left:50%;top:-9px;transform:translateX(-50%);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#0b0f17;background:#34d399;border-radius:5px;padding:1px 5px;line-height:1.3;white-space:nowrap;pointer-events:none}
+.goalrow{margin-top:6px}.setgoal{margin:12px 0}.setgoal .uopt{flex-wrap:wrap}.setgoal .seg{flex-wrap:wrap;max-width:100%}
 .hgi{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;background:var(--panel2);border:1px solid var(--line);cursor:default}.hgi img{max-width:28px;max-height:28px;image-rendering:pixelated}.hgi.new{border-color:color-mix(in srgb,var(--good) 60%,var(--line))}
 .hgemo{font-size:15px;opacity:.7}
 .hpanels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;padding:0 14px 14px 84px}
@@ -1481,7 +1493,7 @@ body.st2 .ftip,body.st2 #toast,body.st2 .savetoast,body.st2 .updtoast{border:2px
 body.st2 ::selection{background:var(--accent);color:#000}
 /* ---- style 1 polish: one set of corner sizes, borders, fonts and spacing everywhere ---- */
 :root{--r:14px;--rb:10px;--rc:8px}
-.panel,.tile,.gcard,.fpanel,.tablewrap,.modal .panel,#tbody tr,.hpanel,.heq,.kst,.goalpop,.savetoast,.updtoast,.ftip{border-radius:var(--r)}
+.panel,.tile,.gcard,.fpanel,.tablewrap,.modal .panel,#tbody tr,.hpanel,.heq,.kst,.savetoast,.updtoast,.ftip{border-radius:var(--r)}
 .btn,.seg,input.txt,select,.tmore,.pickmob,.worldsel,.dbgstyle button,.ropt{border-radius:var(--rb)}
 .seg button{border-radius:calc(var(--rb) - 3px)}
 .pchip,.gchip,.tag,.ugoal,.pzchip,.wkchip,.elchip{border-radius:var(--rc)}
@@ -2365,7 +2377,7 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .impbufbox .impbufbar.open{margin:-2px -4px 8px;width:calc(100% + 8px)}.impbufbar small{font-weight:400;color:var(--muted)}
 .impbufbox{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;background:var(--panel)}.impbufhead{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.impbufhead b{font-size:15px}
 .impbuftabs{display:flex;gap:6px;margin-bottom:8px}.impbuftabs button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--text);font:600 13px system-ui;cursor:pointer}.impbuftabs button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}.impbuftabs i{font-style:normal;background:var(--good);color:#04220f;border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}
-.impbuflist{display:flex;flex-direction:column;gap:6px}
+.impbuflist{display:flex;flex-direction:column;gap:6px}[data-impbufmore][aria-expanded=false] svg{transform:scaleY(-1)}
 .impevbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:relative;width:100%}.impev{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 4px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);font-size:13px;font-weight:700}
 .impev input{width:58px;padding:6px 8px;border-radius:7px;border:1px solid var(--line2);background:var(--bg);color:var(--text);font:700 14px var(--mono)}.impevx{border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px}
 .impevadd{width:34px;height:34px;border-radius:10px;border:1px dashed var(--line2);background:none;color:var(--text);font:800 20px/1 system-ui;cursor:pointer}.impevadd:hover{border-style:solid;border-color:var(--accent)}
@@ -2529,7 +2541,6 @@ html body header .btn.newscan{padding-left:10px!important;padding-right:10px!imp
 html body header .worldsel .wswap{padding:0 8px}
 }
 @media (max-width:400px){
-html body header .btn.newscan .nsw{display:none}
 html body header .hbtns{gap:4px!important}
 html body header .btn.resetbtn{padding-left:10px!important;padding-right:10px!important}
 html body header .worldsel .wswap{padding:0 6px;gap:4px}
@@ -2744,15 +2755,16 @@ body.mdrawer .dbgstyle{display:none!important}
 /* Recent maps: one frame around the title and its rows; as much wider as its edge, so the rows line up with the list */
 #mobTable#mobTable #tbody tr.rcm.rcm{display:block;margin:0 -6px 8px;border:2px solid color-mix(in srgb,var(--accent) 75%,var(--panel2))!important;border-radius:14px;background:color-mix(in srgb,var(--accent) 16%,var(--panel2))!important;box-shadow:none;transform:none;cursor:default;content-visibility:visible}
 #mobTable#mobTable .rcm>td{display:block;padding:0!important}#mobTable .rcm table{display:block}#mobTable .rcm tbody{padding:4px}
-.rch{padding:7px 14px 3px;white-space:normal;font-size:14.5px}
+.rch{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:7px 14px 5px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;font-size:14.5px;text-align:left;cursor:pointer}.rch:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}.rch:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.rch .gchev{width:20px;height:20px;margin-left:auto;fill:currentColor}.rch[aria-expanded=true] .gchev{transform:rotate(180deg)}.rcm .ttclosew{padding:2px 0 8px}
 #tbody .rct{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;color:var(--text);background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .mmark{width:19px;height:19px;margin-right:5px;vertical-align:-5px}.ipic .mmark{width:57px;height:57px;margin:0;image-rendering:pixelated}.pchip .mmark{margin:0 1px 0 -3px}
 .dlst{display:flex;flex-wrap:wrap;gap:0 10px;max-height:2.8em;overflow:hidden;line-height:1.4;font-size:12.5px;font-weight:600}.dlst>span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}   /* two lines; a stat that doesn't fit is left out whole */
-/* the item list's own columns: lines to drag between the titles, a funnel on the added ones, the + behind the last; text that doesn't fit is cut off with … */
-.list.drops #mobTable th{position:relative;display:flex;align-items:center;gap:4px;min-width:0;box-sizing:border-box}.list.drops #mobTable th.c-stats{cursor:default}.list.drops #mobTable th:last-child{padding-right:30px!important}
-.list.drops .thl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list.drops th .arr{flex:none}
-.list.drops #tbody td{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list.drops #tbody td.c-lv{text-overflow:clip}@media (max-width:759px){.list.drops #mobTable th{gap:2px}.list.drops #mobTable th:last-child{padding-right:30px!important}.list.drops .thfun{width:16px}}.list.drops #tbody tr.listload td,.list.drops #tbody td.empty{white-space:normal}
-.list.drops .mc,.list.drops .mline{min-width:0}.list.drops .mname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0;overflow:hidden;overflow-wrap:break-word;white-space:normal}.list.drops .dlkind{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the columns of the three lists: lines to drag between the titles; on the item list also a funnel on the added ones, the + behind the last; text that doesn't fit is cut off with … */
+.list #mobTable th{position:relative;display:flex;align-items:center;gap:4px;min-width:0;box-sizing:border-box}.list.drops #mobTable th.c-stats{cursor:default}.list.drops #mobTable th:last-child{padding-right:30px!important}
+.list .thl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list th .arr{flex:none}
+.list #tbody td{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list #tbody td:is(.c-lv,.c-level,.c-hit){text-overflow:clip}.list #tbody td.mcell{white-space:normal}@media (max-width:759px){.list #mobTable th{gap:2px}.list:not(.drops) .thdrag{left:-6px;width:12px}.list:not(.drops) .thdrag::before{left:5px}.list.drops #mobTable th:last-child{padding-right:30px!important}.list.drops .thfun{width:16px}}.list #tbody tr.listload td,.list #tbody td.empty{white-space:normal}
+.list .mc,.list .mline{min-width:0}#tbody .mline.mline{flex-wrap:wrap}.list .mname{min-width:0;overflow-wrap:break-word}.list.drops .mname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal}.list.drops .dlkind{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .thdrag{position:absolute;left:-9px;top:0;bottom:0;z-index:1;width:18px;cursor:col-resize;touch-action:none;outline:none}
 .thdrag::before{content:"";position:absolute;left:8px;top:22%;bottom:22%;width:2px;border-radius:2px;background:color-mix(in srgb,var(--muted) 55%,transparent);transition:background .15s}.thdrag:is(:hover,:focus-visible,:active)::before{top:0;bottom:0;background:var(--accent)}
 body.coldrag,body.coldrag *{cursor:col-resize!important;user-select:none!important}
@@ -2826,6 +2838,9 @@ html{scrollbar-gutter:stable}
 @media (min-width:901px){#tbody tr{content-visibility:auto;contain-intrinsic-size:auto 64px}#tbody.ttmove tr{content-visibility:visible}}   /* .ttmove: the list slides along with an opened list, its rows must be there already (it stays on: taking it off empties them for a frame) */
 /* the "loading more monsters" row of the monster list */
 #tbody > tr.listload{display:block;grid-column:1/-1}
+#mobTable#mobTable #tbody > tr.lmore{display:block;border:0!important;background:none!important;box-shadow:none;transform:none;cursor:default}
+#mobTable#mobTable .lmore td{display:block;padding:10px 8px;text-align:center}
+#listMore{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:240px;min-height:48px;font-weight:700}#listMore small{font-size:11.5px;font-weight:500;color:var(--muted)}
 #tbody > tr.listload td{display:flex;align-items:center;justify-content:center;gap:10px;padding:18px 10px;color:var(--muted);font-size:13px;font-weight:700}
 #tbody > tr.listload .spin{width:18px;height:18px;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:lspin .8s linear infinite}
 @keyframes lspin{to{transform:rotate(360deg)}}
@@ -2885,10 +2900,9 @@ html body .modal .panel.helppanel{width:min(780px,100%);padding:20px 22px}
 /* the top bar folds step by step when it doesn't fit (set by script) */
 html body header.hc1 #btnHelp .lbltxt,html body header.hc1 #btnSettings .lbltxt,html body header.hc1 .btn.resetbtn .lbltxt{display:none!important}
 html body header.hc2 .nav .nvl{display:none}
-html body header.hc3 .btn.newscan .nsw{display:none}
 html body header.hc4 .title > span{display:none}
 html body header.hc5 .worldsel button:not(.wswap){display:none}html body header.hc5 .worldsel .wswap{display:inline-flex}
-html body header.hc6 .btn.newscan .nsc{display:none}
+html body header.hc6 .btn.newscan .nsc{display:none}.btn.newscan .lbltxt::first-letter{text-transform:uppercase}
 /* above phones: everything on one row, or two: the logo and the buttons, then the pages over the full width */
 @media (min-width:701px){html body > header:not(.hcrow){flex-wrap:nowrap}html body > header.hcrow{flex-wrap:wrap;row-gap:6px}html body header.hcrow .nav{order:5;flex:1 1 100%;margin:0}html body header.hcrow .nav a{flex:1;justify-content:center;text-align:center}}
 /* keyboard users always see where they are */
@@ -3193,7 +3207,7 @@ body.lt .tabs.sw button.on{color:var(--text)!important;text-shadow:none}
 /* styles 7, 8 and 9 on Light stay dark windows with light text; style 9's winter blue needs its colours a bit lighter */
 body.light:not(.lt) .skddlist button.on{color:#14100a}
 body.st9.light{--okbg:#25566f;--popbg:#2b4a7e;--accent:#ffb3b6;--acfill:#ff6f75;--good:#9cf0bb;--bad:#ffc4c4;--tblue:#cfe6ff;--tviolet:#e6dcff;--tamber:#ffd98a;--tgreen:#a9f5c4;--tred:#ffcaca}
-body.st9.light :is(.wkchip,.elchip b,.kcard h4){color:color-mix(in srgb,var(--ec,var(--kc,#fff)) 35%,#fff)!important}body.st9.light .kst span{color:color-mix(in srgb,var(--kc) 35%,#fff)}body.st9.light #summary .t-own .s{color:#fff}
+body.st9.light .usplit .bad{color:#ffa0a0}body.st9.light :is(.wkchip,.elchip b,.kcard h4){color:color-mix(in srgb,var(--ec,var(--kc,#fff)) 35%,#fff)!important}body.st9.light .kst span{color:color-mix(in srgb,var(--kc) 35%,#fff)}body.st9.light #summary .t-own .s{color:#fff}
 body.st7.light{--bad:#ff9673;--dim:#b8b088}body.st8.light{--bad:#ff9494;--dim:#cda8b1}body.st9.light{--accent2:#ffe08a;--warn:#ffe08a;--dim:#d3dff5}
 body.light:not(.lt) .sechead.listsw button:not(.on){opacity:.8}body.light:not(.lt) :is(.toolnote,.sechead .sh-sub){color:var(--text);text-shadow:var(--tglow)}
 body.light:not(.lt) .tabs.sw::before{background:linear-gradient(135deg,#0a7a56,#0b6f85)}body.light:not(.lt) .tabs.sw.dmg::before{background:linear-gradient(135deg,#b9480c,#c22a2a)}
@@ -3249,6 +3263,14 @@ html body #shotModal .panel{width:min(900px,100%);padding:18px 20px}
 .shgau{flex:1;min-width:0;font-size:7.5px;font-style:italic}.shgau s{color:#d5e98a;font-size:6.5px;font-style:normal;font-weight:400;text-decoration:none}.shgau i{display:block;height:7px;margin-top:1px;border:1px solid #e8ebef;border-radius:2px;background:linear-gradient(90deg,var(--c) var(--p),#8e949c 0)}.shbtn{align-self:stretch;display:grid;place-items:end center;width:35px;padding-bottom:2px;border-radius:3px;background:#2467b8;font-size:5.5px}
 @media (max-width:900px){.shui{zoom:.75}}
 .shmark{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#15803d;color:#fff;font-weight:900}.shmark.no{background:#c0262d}.shgo{display:flex;justify-content:flex-end;margin-top:14px}
+/* camTut: the phone's camera explained */
+.shphone .shs{height:170px}.shpair{display:flex;align-items:center;justify-content:center;gap:14px}.shpair > div{position:relative}.shpair:has(.ln){gap:9px}.shpair .shmark{position:absolute;right:-8px;bottom:-8px;z-index:1}
+.shcam{display:grid;place-items:center}.shcam .shg{margin:0;zoom:var(--z,.6)}.shcam .shgear .shw,.shcam .shcur{display:none}.shcam .shtip{margin:0}
+.shcam.ph{width:100px;height:128px;border:5px solid #0b0e14;border-top-width:11px;border-bottom-width:11px;border-radius:13px;background:#24402a;box-shadow:0 4px 14px rgba(0,0,0,.6),0 0 0 1px #6b7688}.shcam.tilt{transform:perspective(260px) rotateY(42deg) rotateZ(-10deg)}
+.shcam.ln{padding:5px;outline:3px solid var(--c);border-radius:2px}.stat .shcam{--z:.32}.cinfo .shcam{--z:.48}
+.shcol{display:flex;gap:8px;margin-top:5px;font-size:13.5px;line-height:1.45}.shx .shcol b{font-size:inherit}.shcol > i{flex:none;width:16px;height:16px;margin-top:2px;border:3px solid var(--c);border-radius:4px;background:#24402a}
+.shscd{display:grid;justify-items:center;gap:6px;color:#fff;font:800 16px/1.2 system-ui;text-shadow:0 1px 4px #000}.shscd i{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#16a34a;font:900 32px/1 system-ui}
+#impLive .mphoto > .scopt.beta{margin-top:10px}#impLive .scopt .btn{min-height:44px}
 @media (max-width:700px){.shsteps{grid-template-columns:1fr}.shgo{position:sticky;bottom:0}.shgo .btn{flex:1;min-height:44px}}
 /* style 9, picked by Niels from the UI/UX Pro Max trial (27 Dec): the font, the thin tile borders in the tile's own colour, and the calm monster window. Colours and backgrounds stay those of style 9 */
 html body.st9 :is(header :is(.nav a,.btn,.worldsel button,.seg button,.lbl),#summary *,#topTrain *,.tundo,.blreset,.gnav,.prt,.nearpic b,#charbar .gscore *,#summary .tile.tile .th .lbl){font-family:"Chakra Petch",system-ui,sans-serif!important}
@@ -3275,7 +3297,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
     <div class="worldsel" id="worldSel" title="World select"></div>
-    <button class="btn newscan" id="btnNewScan" data-tip="<b>Add new character</b><br>Scan a character to add it to your saved characters.<br>💾 Your current character is saved first, so nothing gets lost.<br>🔁 Scan the same character again (same name) and it is only updated, not added twice.">➕ <span class="lbltxt">Add<span class="nsw"> new</span><span class="nsc"> character</span></span></button>
+    <button class="btn newscan" id="btnNewScan" data-tip="<b>New scan</b><br>One button for two things, it picks the right one by itself from the name it scans:<br>➕ A new name: added to your saved characters.<br>🔁 A name you already have: that character is updated.<br>💾 Your current character is saved first, so nothing gets lost.">➕ <span class="lbltxt"><span class="nsc">New </span>scan</span></button>
     <button class="btn resetbtn" id="btnImport" title="Reset data" aria-label="Reset data">↺ <span class="lbltxt">Reset data</span></button>
     <button class="btn helpbtn" id="btnHelp" aria-label="Help: how the site works and where everything is" data-tip="<b>❓ Help</b><br>How the site works and where everything is. Shortcut: press <b>?</b>"><span class="hq" aria-hidden="true">?</span> <span class="lbltxt">Help</span></button>
     <button class="btn" id="btnSettings" title="Settings" aria-label="Settings">⚙ <span class="lbltxt">Settings</span></button>
@@ -3304,9 +3326,8 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
       </div>
     </div>
     <div id="remindCalc" class="remind-slot wide"></div>
-    <div class="edbox" id="edBox">
-      <b class="edq" id="edQ">What do you want to edit?</b>
-      <div class="edbtns" id="edBtns" role="group" aria-labelledby="edQ">
+    <div class="edbox shut" id="edBox">
+      <div class="edbtns" id="edBtns" role="group" aria-label="Edit your character">
         <button type="button" class="edb" data-ed="char" style="--tc:var(--c-char)" aria-expanded="false" aria-controls="edWin"><i aria-hidden="true">👤</i><b>Stats, Character &amp; Attack</b><small></small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
         <button type="button" class="edb" data-ed="pots" style="--tc:var(--c-mobs)" aria-expanded="false" aria-controls="edWin"><i aria-hidden="true">🧪</i><b>Potions &amp; Food</b><small></small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
         <button type="button" class="edb" data-ed="buffs" style="--tc:var(--c-glance)" aria-expanded="false" aria-controls="edWin"><i aria-hidden="true">✨</i><b>Buffs</b><small></small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>
@@ -3451,6 +3472,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
       <div class="gtool2">
         <button class="btn small" id="btnManualGear" hidden>✏️ Manual input equipment</button>
         <button class="btn small" id="btnShotGear" hidden>📷 Add from screenshots</button>
+        <button class="btn small primary" data-update="gear">🛡 Update all gear</button>
         <button class="btn ghost small" id="gearClear">Clear all gear</button>
         <label id="gearDrop" hidden><input type="file" id="gearFile" accept="image/*" multiple hidden></label>
         <div id="liveBox" hidden></div>
@@ -3512,7 +3534,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
 <div class="modal" id="medalModal" role="dialog" aria-modal="true" aria-labelledby="medalTitle"><div class="panel wide">
   <div class="mhead"><div><h3 id="medalTitle">Your medals</h3><small class="mpick note">Choose which ones to show on your character page</small></div><div class="minv" id="medalInv"></div><button class="btn small" data-close="medalModal" aria-label="Close">✕</button></div>
   <div id="medalBody"></div>
-</div></div>
+</div><div id="medalGuide" aria-hidden="true" hidden><i></i><i></i></div></div>
 <div class="modal" id="sfAbout"><div class="panel" style="max-width:480px">
   <div class="mhead"><h3>About &amp; credits</h3><button class="btn small" data-close="sfAbout" style="margin-left:auto">✕</button></div>
   <p class="note" style="margin:0 0 10px">MS Classic Damage Check works out your accuracy, damage and best upgrades against every monster in MapleStory Classic World — from your own stat window and gear.</p>
@@ -3613,7 +3635,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
     </div>
     <div class="hsh">Buttons at the top</div>
     <ul class="hkeys">
-      <li><b>➕ Add new character</b> scan another character (or the same one again to update it).</li>
+      <li><b>➕ New scan</b> scan your character. A new name is added, a name you already have is updated.</li>
       <li><b>↺ Reset data</b> start over. Your saved history stays.</li>
       <li><b>Windia / Zenith</b> your world. It sets the market prices.</li>
       <li><b>⚙ Settings</b> formulas, darkness, ACC estimate, hidden suggestions.</li>
@@ -3689,7 +3711,6 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
     <div class="mhead"><h3>↺ Reset or start over?</h3><button class="btn small" data-close="resetModal" style="margin-left:auto">✕</button></div>
     <p class="note" style="margin:0 0 12px">Pinned ★ monsters, monsters you edited and the theme always stay.</p>
     <div class="ropts">
-      <button class="ropt" id="resetNew" hidden><span class="ri">📷</span><span><b>Scan a new character</b><small>Scan a character (this one again, or another one). Your current character is saved to your history first.</small></span></button>
       <button class="ropt" id="resetYes"><span class="ri">↺</span><span><b>Reset this character</b><small>Clears <span id="resetWho">this character</span> from the tool: stats, gear, choices, buffs. Your saved character history stays — every character, this one too.</small></span></button>
       <button class="ropt danger" id="resetAll"><span class="ri">🗑</span><span><b>Reset all characters</b><small>Clears everything, including the history of every character. Can't be undone.</small></span></button>
     </div>
@@ -3764,7 +3785,7 @@ const EXCLUDES = [["boss","👑 Bosses", e => e.isBoss],["undead","💀 Undead",
   ["fs","🔥 Resists fire", e => e.fire === -1],["is","❄ Resists ice", e => e.ice === -1],["miss","❌ Can't hit 100%", e => e.raw < 1],["hit","✅ Can hit 100%", e => e.raw >= 1],["hidden","✕ Hidden by you", e => (S.blacklist || []).includes(e.id)]];
 const ELEMENT_FILTERS = [["all","All elements"],["mine","✔ Weak to my skill"],["fw","🔥 Weak to fire"],["iw","❄ Weak to ice"],["hw","✨ Weak to holy"],["undead","💀 Undead"]];
 /* monster list columns: Lv, HP and EXP by default, the rest can be added under Filters */
-const MCOLS = [["level","Lv","90px"],["hp","HP","110px"],["exp","EXP","100px"],["avoid","Avoid","90px"],["hit","Hit rate","170px"],["missing","ACC","100px"],["ko","Hits","100px"],["eph","EXP / hit","110px"],["mesos","Mesos","100px"]];
+const MCOLS = [["level","Lv"],["hp","HP"],["exp","EXP"],["avoid","Avoid"],["hit","Hit rate"],["missing","ACC"],["ko","Hits"],["eph","EXP / hit"],["mesos","Mesos"]];
 const MCOL_DEF = ["level","hp","exp"];
 const mobCols = () => { const on = Array.isArray(S.mobCols) ? S.mobCols : MCOL_DEF; return MCOLS.filter(c => on.includes(c[0])); };
 const LIMITS = {level:[1,200], baseAcc:[0,9999], darkness:[0,100], skillLv:[1,30], bPrimary:[0,9999], bLuk:[0,9999], bGear:[0,9999]};
@@ -4046,11 +4067,10 @@ function renderChar(){
         const il = tg.includes("I/L") || tg.includes("I/L Mage");
         return (fpil ? `<button type="button" class="ittile ${S.dmgBuffs.meditation?'on':''}" data-dbuff="meditation">${itIcon(il ? 2201000 : 2101000, '🧘', 'skill')}<span><b>Meditation</b><small>+25 Magic</small></span>${S.dmgBuffs.meditation ? '<i class="itok">✓</i>' : ''}</button>` : '')
           + (third ? `<button type="button" class="ittile ${S.dmgBuffs.amp?'on':''}" data-dbuff="amp">${itIcon(0, '🔮')}<span><b>Element Amp</b><small>×${(ampMul() > 1 ? ampMul() : (alv >= 30 ? 1.35 : (104 + alv) / 100)).toFixed(2)} damage</small></span>${S.dmgBuffs.amp ? '<i class="itok">✓</i>' : ''}</button><select class="amplv" data-amplv="1" title="Your Element Amplification skill level">${Array.from({length:30}, (_, i) => `<option value="${i+1}" ${alv === i+1 ? 'selected' : ''}>Lv ${i+1}</option>`).join('')}</select>` : ''); })() : "");
-  { const tg = (JOBS[ch.job] || {}).tags || [], sub = (JOBS[ch.job] || {}).sub, ownMed = tg.includes("F/P") || tg.includes("I/L"),
-      mine = w => !w || w === ch.cls || (w === "2nd" ? !!sub && ch.cls !== "magician" : w === "bow2" ? !!sub && ch.cls === "bowman" : w === "CLERIC" ? tg.includes("Cleric") : w === "SPEARMAN" && /SPEARMAN|DRAGON/.test(sub || "")),
-      tile = ([k, n, , ic, fx]) => { const on = S.dmgBuffs[k]; return `<button type="button" class="ittile ${on ? 'on' : 'bx'}" data-dbuff="${k}">${itIcon(ic[JOBS[ch.job].weapons[0]] || ic, '⚡', 'skill')}<span><b>${n}</b><small>${fx}</small></span>${on ? '<i class="itok">✓</i>' : ''}</button>`; };
+  { const tg = (JOBS[ch.job] || {}).tags || [], ownMed = tg.includes("F/P") || tg.includes("I/L"),
+      tile = ([k, n, , ic, fx]) => { const on = S.dmgBuffs[k]; return `<button type="button" class="ittile ${on ? 'on' : 'bx'}" data-dbuff="${k}">${itIcon(ic, '⚡', 'skill')}<span><b>${n}</b><small>${fx}</small></span>${on ? '<i class="itok">✓</i>' : ''}</button>`; };
     patchHTML($("moreBuffs"), '<div class="itgrid bx"><div class="itgh">Party buffs</div>' + PARTY_BUFFS.filter(b => !(b[0] === "meditation" && ownMed)).map(tile).join("")
-      + '</div><div class="itgrid bx"><div class="itgh">Your own skills</div>' + OWN_BUFFS.filter(b => mine(b[2])).map(tile).join("")
+      + '</div><div class="itgrid bx"><div class="itgh">Your own skills</div>' + ownBuffs(ch.job).map(tile).join("")
       + `</div><div class="note bx" style="grid-column:1/-1">At the highest skill level. Speed, jump and defense don't change your numbers here.</div><button type="button" class="itmore" data-buffall="1" aria-expanded="${!!window.BUFF_ALL}">${window.BUFF_ALL ? 'Show less ▴' : 'Show all ▾'}</button>`);
     $("moreBuffs").classList.toggle("all", !!window.BUFF_ALL); }
   // under every button: what you have now
@@ -4876,9 +4896,8 @@ function renderList(){
     }
   const [sKey, sDir] = S.sort.split(":");
   const cols = mobCols();
-  const slim = matchMedia("(max-width:759px)").matches;   // (innerWidth made phones lay out the page in the middle of drawing it)
-  $("mobTable").style.setProperty("--mcols", [slim ? "minmax(110px,1fr)" : "minmax(200px,1fr)", ...cols.map(c => slim ? "auto" : c[2])].join(" "));
-  $("thead").innerHTML = [["name","Monster"], ...cols].map(([k,l]) => `<th data-sort="${k}" class="c-${k} ${sKey===k?'sorted':''}">${l} ${sKey===k?`<span class="arr${+sDir>0?'':' dn'}"></span>`:''}</th>`).join("");
+  $("mobTable").style.setProperty("--mcols", icGrid(["name", ...cols.map(c => c[0])]));   // widths: COL_W in droplist.js
+  $("thead").innerHTML = [["name","Monster"], ...cols].map(([k,l],i) => `<th data-sort="${k}" data-col="${k}" class="c-${k} ${sKey===k?'sorted':''}"><span class="thl">${l}</span> ${sKey===k?`<span class="arr${+sDir>0?'':' dn'}"></span>`:''}${colLine(i, l)}</th>`).join("");
   const rows0 = EVAL.filter(passFilters).sort(sorter()), rows = [...rows0.filter(e => S.pinned[e.id]), ...rows0.filter(e => !S.pinned[e.id])];   // pinned ★ monsters first
   const nSpec = S.showSpecial ? 0 : EVAL.filter(isSpecialMob).length;
   $("countNote").innerHTML = `${rows.length} of ${EVAL.length} monsters${nSpec ? ` · ${nSpec} job test / tutorial / (alt) hidden` : ''}${rows.length < EVAL.length ? ' · <a href="#" data-resetf="1" style="color:var(--accent)">show all</a>' : ''}${linkNote()}`;
@@ -4912,13 +4931,21 @@ function renderList(){
 /* only the first rows are built straight away; the rest follows as soon as the visitor starts scrolling (once per visit) */
 function listDraw(rows, rowHtml, n, what){
   searchState();
+  // items and maps: 100 at a time is enough, a button at the end adds the rest. Another search, filter or list starts at 100 again
+  const L = listState(), key = L && JSON.stringify([what, L.q, L.cat, L.f]); if (LIST_ALL !== key) LIST_ALL = null;
+  const tail = L && LIST_ALL !== key ? rows.slice(LIST_CAP) : [];
+  const more = tail.length ? `<tr class="lmore"><td colspan="99"><button type="button" class="btn" id="listMore">Load more<small>${tail.length} more ${what === "drops" ? "items" : what}</small></button></td></tr>` : "";
+  LIST_MORE = more && (() => { LIST_ALL = key; const h = tail.map(rowHtml).join(""), tb = $("tbody"), at = tb.querySelector(":scope > .lmore"), last = at.previousElementSibling;
+    at.outerHTML = h; if (tb._html) tb._html = tb._html.replace(more, () => h); last.nextElementSibling.focus({preventScroll:true}); });
+  if (more) rows = rows.slice(0, LIST_CAP);
   const first = LIST_FULL ? rows.length : n;
-  const html = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more ${what}…</td></tr>` : "");
+  const html = rows.slice(0, first).map(rowHtml).join("") + (first < rows.length ? `<tr class="listload"><td colspan="99"><span class="spin"></span> Loading ${rows.length - first} more ${what}…</td></tr>` : more);
   const tb = $("tbody"); if (!window.__phone1 || tb._html !== html || !tb.querySelector("tr[data-id],tr[data-item],tr[data-map]")){ tb.innerHTML = html; tb._html = html; }   // phones: the same rows stay, drawing them again blinks
-  LIST_REST = first < rows.length ? () => rows.slice(first).map(rowHtml).join("") : null;
+  LIST_REST = first < rows.length ? () => rows.slice(first).map(rowHtml).join("") + more : null;
 }
 /* the rest of the monster list (phones build every row at once): built on the first scroll (or when something needs every row, like stepping through monsters) */
-const LIST_FIRST = 12; let LIST_FULL = !!window.__phone1, LIST_REST = null;
+const LIST_FIRST = 12, LIST_CAP = 100; let LIST_FULL = !!window.__phone1, LIST_REST = null, LIST_ALL = null, LIST_MORE = null;
+$("tbody").addEventListener("click", ev => { if (ev.target.closest("#listMore")) LIST_MORE(); });
 function listFull(){
   LIST_FULL = true; const rest = LIST_REST; LIST_REST = null; if (!rest) return;
   const ld = document.querySelector("#tbody > .listload"); const html = rest();
@@ -5333,7 +5360,7 @@ function renderAll(){
   $("btnImport").dataset.tip = '<b style="color:#ff6b6b">Reset data</b><br>Clears your character, gear and choices so you can start over. Your saved character history stays.';   // the two header buttons always stay the same
   $("welcome").classList.toggle("on", page !== "char" && !S.charImported && !S.charTemplate && !WELCOME_PEEK && !(typeof tourAt !== "undefined" && tourAt >= 0));
   { const nod = !S.charImported && !S.charTemplate; document.body.classList.toggle("nodata", nod);   // nothing scanned yet: one glowing "Get started!" instead of scan + reset
-    const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : 'Add<span class="nsw"> new</span><span class="nsc"> character</span>'; if (l.innerHTML !== t) l.innerHTML = t; } }
+    const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : '<span class="nsc">New </span>scan'; if (l.innerHTML !== t) l.innerHTML = t; } }
   if ($("tourOn")) $("tourOn").checked = S.tour === "on";
   RR = rawRange();
   EVAL = monsters().map(m => evaluate(m, RR));
@@ -5487,18 +5514,29 @@ for (const [left, right, i, get, set, min, what] of [[".mstats", ".cg-char", 0, 
   d.ondblclick = () => { set(get().map(() => 1)); boxWidths(); save(); };
   d.onkeydown = ev => { const n = {ArrowLeft:-.05, ArrowRight:.05}[ev.key]; if (n){ ev.preventDefault(); put(part() + n); save(); } };
 }
-/* "What do you want to edit?": k = the picked window (char, pots, buffs) or null. The window flows out from under its button, or from one height to the next; one line runs around both (ttDraw) */
+/* the three buttons under the character: k = the picked window (char, pots, buffs) or null. The window flows out from under its button, or from one height to the next; one line runs around both (ttDraw) */
 let ED = null;
 const edLine = () => ttDraw($("edWin"), $("edBtns"), $("edBox"), ED ? $("edBtns").querySelector(".open") : null);
-function edSet(k){ ED = k; $("edWin").dataset.ed = k || ""; $("edBtns").querySelectorAll(".edb").forEach(b => { const on = b.dataset.ed === k; b.classList.toggle("open", on); b.setAttribute("aria-expanded", on); }); edLine(); }
+function edSet(k){ ED = k; edLid(!!k, true); $("edWin").dataset.ed = k || ""; $("edBtns").querySelectorAll(".edb").forEach(b => { const on = b.dataset.ed === k; b.classList.toggle("open", on); b.setAttribute("aria-expanded", on); }); edLine(); }
+// the three buttons whole (a window is open) or only their tops; now = without the animation
+function edLid(open, now){
+  const box = $("edBox"), g = $("edBtns"), B = [...g.children], look = () => B.map(b => { const c = getComputedStyle(b); return {transform:c.transform, maskImage:c.maskImage, maskSize:c.maskSize}; });
+  if (open !== box.classList.contains("shut")) return;
+  const m = getComputedStyle(g).marginBottom, was = look(); box.classList.toggle("shut", !open);
+  if (now || document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const T = {duration:open ? 420 : 240, easing:"cubic-bezier(.22,1,.36,1)"}, seen = "100% calc(100% + 40px)", root = document.documentElement.style; root.overflowAnchor = "none";   // the page never scrolls here either
+  B.forEach((b, i) => { const {maskImage} = open ? was[i] : getComputedStyle(b); b.animate(open ? [was[i], {transform:"none", maskImage, maskSize:seen}] : [{maskImage, maskSize:seen}, {maskImage, maskSize:"100% 100%"}], T); });
+  g.animate([{marginBottom:m}, {marginBottom:getComputedStyle(g).marginBottom}], T).onfinish = () => requestAnimationFrame(() => root.overflowAnchor = "");
+}
 function edShow(k){
-  const w = $("edWin"), h0 = w.offsetHeight, end = () => { w.classList.remove("folding"); if (!k) edSet(null); edLine(); };
+  if (k) edLid(true);
+  const w = $("edWin"), h0 = w.offsetHeight, end = () => { w.classList.remove("folding"); if (!k){ edLid(false); edSet(null); } edLine(); };
   w.getAnimations().forEach(a => a.cancel()); w.classList.remove("folding"); if (k) edSet(k);
   if (document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return end();
   const h1 = k ? w.offsetHeight : 0, T = k ? 420 : 340, m = h => h ? "12px" : "0px";
   // the page itself never scrolls here (Niels), also not by the browser's own correction
   const root = document.documentElement.style; root.overflowAnchor = "none"; w.classList.add("folding");
-  w.animate([{height:h0 + "px", marginTop:m(h0)}, {height:h1 + "px", marginTop:m(h1)}], {duration:T, easing:k ? "cubic-bezier(.22,1,.36,1)" : "ease-in-out"}).onfinish = () => { end(); requestAnimationFrame(() => root.overflowAnchor = ""); };
+  w.animate([{height:h0 + "px", marginTop:m(h0)}, {height:h1 + "px", marginTop:m(h1)}], {duration:T, easing:k ? "cubic-bezier(.22,1,.36,1)" : "ease-in-out"}).onfinish = () => { end(); if (k) requestAnimationFrame(() => root.overflowAnchor = ""); };   // closing: edLid goes on and gives it back
 }
 $("edBtns").onclick = ev => { const b = ev.target.closest(".edb"); if (b) edShow(ED === b.dataset.ed ? null : b.dataset.ed); };
 document.addEventListener("click", ev => { if (ev.target.closest("[data-edclose]")){ $("edBtns").querySelector(".open").focus({preventScroll:true}); edShow(null); } });
@@ -5564,11 +5602,11 @@ function resetEverything(){ try { localStorage.removeItem("mf_scan_v1"); } catch
  window.__resetting = true; try { history.scrollRestoration = "manual"; } catch(e){} window.scrollTo(0, 0); S.gear = {}; try { localStorage.removeItem("msacc-gear-img-v1"); localStorage.removeItem(LISTS_KEY); } catch(e){} const keep = {pinned:S.pinned, overrides:S.overrides, customMobs:S.customMobs, theme:S.theme, tiles:S.tiles, tileMoved:S.tileMoved, tileOff:S.tileOff, tileAt:S.tileAt, tilePref:S.tilePref}; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch(e){} location.hash = ""; location.reload(); }   // start clean: every part sets up its own defaults again
 var NEWSCAN_NOTOUR = false, FROM_WELCOME = false;
 $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME = false;
-  // "Add new character": the character you have now is saved first (unless you deleted it from your saved characters);
+  // "New scan": the character you have now is saved first (unless you deleted it from your saved characters);
   // the scan then becomes a new saved character, or only updates this one when it is the same character (see impFinish)
-  try { IMPW.fromName = hasChar() ? charKey(S.charName) : null; if (histDirty() && !(S.histNoAuto && skey(snapNow("")) === S.histNoAuto)){ histSnapshot("Saved before adding a new character"); toast(`💾 ${S.charName || "Your character"} saved to your saved characters`); } } catch(e){}
-  $("resetNew").onclick(); };
-$("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.from = Date.now(); IMPW.hub = ""; $("impHub").textContent = ""; IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.man = IMPW.cr = null; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
+  try { IMPW.fromName = hasChar() ? charKey(S.charName) : null; if (histDirty() && !(S.histNoAuto && skey(snapNow("")) === S.histNoAuto)){ histSnapshot("Saved before a new scan"); toast(`💾 ${S.charName || "Your character"} saved to your saved characters`); } } catch(e){}
+  mscwIcons();   // the item pictures the scanner compares with
+  IMPW.from = Date.now(); IMPW.hub = ""; $("impHub").textContent = ""; IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.man = IMPW.cr = null; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
 
@@ -5601,7 +5639,7 @@ const TOURS = {short: [
   {page:"gear", sel:"#gearPick,#scrColP,#setCol", t:"Upgrades", x:"<b>Most useful upgrades</b> lists the items and scrolls that add the most, with market prices. <b>Best possible upgrades</b> shows the best item for every slot at your level."},
   {page:"hist", sel:"#histBody", t:"Characters", x:"Every import is saved here. Pick a character to see its saves and how it grew, and switch to use it on every page."},
   {page:"tools", sel:"#toolList", t:"Tools", x:"Other free fan-made tools that work well next to this one, such as an EXP tracker, a guild manager and player rankings."},
-  {page:"calc", sel:".hbtns,.dcbtn", t:"The buttons at the top", x:"Pick your <b>world</b> for the right item prices. <b>Add new character</b> imports another one, <b>↺</b> starts over and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device.", n:"Pick your <b>world</b> for the right item prices. <b>Get started</b> imports your character and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device."},
+  {page:"calc", sel:".hbtns,.dcbtn", t:"The buttons at the top", x:"Pick your <b>world</b> for the right item prices. <b>New scan</b> adds a character, or updates it when you already have that name, <b>↺</b> starts over and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device.", n:"Pick your <b>world</b> for the right item prices. <b>Get started</b> imports your character and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device."},
   {page:"calc", sel:".dbgstyle", solo:1, t:"Make it yours", x:"The <b>Style</b> tab has 8 different looks. The light and dark version is at the bottom of the page. You can start a tour again with the <b>?</b> at the top."}
 ]};
 const TOUR_PAGE = {calc:["pageCalc", "#calc", "Home"], gear:["pageGear", "#gear", "Gear & Upgrades"], hist:["pageHist", "#history", "Characters"], tools:["pageTools", "#tools", "Tools"]};
@@ -6409,15 +6447,12 @@ let IMP_BUFFS = null;   // {sel:Set of ids, lv:{skill id: level}, ask:{skill id:
 const MED_MAGIC = lv => lv >= 20 ? 25 : lv + 4;
 function impBuffList(job){
   const j = JOBS[job] || {}, cls = j.cls || "", tg = j.tags || [], mage = cls === "magician", out = [];
-  const fpil = tg.includes("F/P") || tg.includes("I/L") || tg.includes("F/P Mage") || tg.includes("I/L Mage"), il = tg.includes("I/L") || tg.includes("I/L Mage");
-  // skills: the job's own (Bless changes nothing in the window)
-  // party skills of other jobs count too (MeowDB): Meditation (F/P, I/L wizard) for every magician, Rage (fighter) for the
-  // physical jobs, Haste (assassin, bandit) for everyone; Iron Will is the spearman's own
-  if (mage) out.push({id:"meditation", cat:"skill", name:fpil ? "Meditation" : "Meditation (party)", icon:itIcon(il ? 2201000 : 2101000, "🧘", "skill"), magic:25, lv:20});
-  if (!mage) out.push({id:"rage", cat:"skill", name:job === "fighter" ? "Rage" : "Rage (party)", icon:itIcon(1101004, "😤", "skill"), lv:30});
-  if (job === "spearman") out.push({id:"ironwill", cat:"skill", name:"Iron Will", icon:itIcon(1301004, "🛡", "skill"), lv:30});
-  out.push({id:"haste", cat:"skill", name:cls === "thief" && j.sub ? "Haste" : "Haste (party)", icon:itIcon(4101001, "💨", "skill"), lv:20});
-  BUFFS.filter(([k, , v]) => v && buffFits(k, job)).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", name:n, icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
+  const il = tg.includes("I/L"), LV = {rage:30, meditation:20, haste:20, ironwill:30};
+  // skills: every party buff for every job, then the job's own (Niels 28 Dec). `fx` = only a text: it changes no number we save
+  const skill = grp => ([k, n, , ic, fx]) => out.push({id:k, cat:"skill", grp, name:n, icon:itIcon(ic, "⚡", "skill"), lv:LV[k], fx:LV[k] ? "" : fx});
+  PARTY_BUFFS.map(b => b[0] === "meditation" && il ? [b[0], b[1], "", 2201000] : b).concat([["bless", "Bless", "", BUFF_ICON.bless, "−15% damage taken"]]).forEach(skill("Party buffs"));
+  BUFFS.filter(([k, , v]) => v && buffFits(k, job)).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", grp:"Your own skills", name:n, icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
+  ownBuffs(job).forEach(skill("Your own skills"));
   // potions: magic for a magician, accuracy for the others; "(event)" ones under event
   // (W.ATK ones for the others too: they turn the ATTACK red like Rage, but leave W.Def alone)
   POTIONS.filter(p => mage ? p[3].matk : p[2] === "acc" || p[3].watk).forEach(p => out.push({id:"pot_" + p[0], cat:/\(event\)/.test(p[1]) ? "event" : "potion", name:p[1].replace(/ \(event\)/, ""), icon:itIcon(POT_ICON[p[0]], "🧪", "item"), magic:mage ? p[3].matk || 0 : 0, acc:mage ? 0 : p[3].acc || 0, watk:mage ? 0 : p[3].watk || 0}));
@@ -6487,18 +6522,25 @@ function renderImpBuffs(){
   const mage = (JOBS[job] || {}).cls === "magician";
   const tot = list.filter(b => st.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, st); for (const k in a) t[k] = (t[k] || 0) + (a[k] || 0); return t; }, {magic:0, acc:0}), anyTot = Object.values(tot).some(n => n);
   const row = b => { const on = st.sel.has(b.id), a = impBuffAmt(b, st);
-    return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
+    return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : b.fx || fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
       ${b.lv && on ? `<label class="impbufin ${st.ask && st.ask[b.id] ? "ask" : ""}">${st.ask && st.ask[b.id] ? "Which level?" : "Level"}<input type="number" min="1" max="${b.lv}" inputmode="numeric" data-implv="${b.id}" value="${buffLv(st, b)}"></label>` : ""}
       ${b.custom && on ? evFields(st, mage) : ""}</div>`; };
+  // the first 4, and whatever is picked; the double arrow shows the rest (Niels 28 Dec)
+  const inTab = list.filter(b => b.cat === tab), shown = st.all ? inTab : inTab.filter((b, i) => i < 4 || st.sel.has(b.id)), rest = inTab.length - shown.length;
+  const more = rest || (st.all && inTab.length > 4) ? foldBtn(`data-impbufmore="1" aria-expanded="${!!st.all}"`, "the rest").replace(/aria-label="[^"]*"/, "").replace("Close", rest ? `${rest} more` : "Show fewer") : "";
   box.innerHTML = `<div class="impbufbox"><button type="button" class="impbufbar open" data-impbufclose="1" aria-expanded="true">✨ ${seen ? "Were these buffs active?" : "Buffs active?"}<i class="impbufchev">▴</i></button><div class="impbufhead"><span class="note">${seen ? `The window showed ${[fx({magic:mb, acc:ab, wdef:wb, speed:spb}), red ? "a red ATTACK (a weapon attack buff)" : ""].filter(Boolean).join(" and ")} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
     <div class="impbuftabs">${cats.map(([c, l]) => { const n = list.filter(b => b.cat === c && st.sel.has(b.id)).length; return `<button type="button" class="${c === tab ? "on" : ""}" data-impbuftab="${c}">${l}${n ? ` <i>${n}</i>` : ""}</button>`; }).join("")}</div>
-    <div class="impbuflist">${list.filter(b => b.cat === tab).map(row).join("")}</div>
-    <div class="impbufsum">${anyTot ? `Taken off your stats: <b>${fx(tot)}</b>` : "No buffs picked — the stats stay as scanned."}</div>${foldEnd("[data-impbufclose]", "the buffs")}</div>`;
+    <div class="impbuflist">${shown.map((b, i, L) => (b.grp && b.grp !== (L[i - 1] || {}).grp ? `<div class="itgh">${b.grp}</div>` : "") + row(b)).join("")}${more}</div>
+    <div class="impbufsum">${anyTot ? `Taken off your stats: <b>${fx(tot)}</b>` : nSel ? "What you picked doesn't change these stats, they stay as scanned." : "No buffs picked — the stats stay as scanned."}</div>${foldEnd("[data-impbufclose]", "the buffs")}</div>`;
 }
 document.addEventListener("click", e => {
   if (e.target.closest("[data-impbufopen]")){ IMP_BUFFS.open = true; renderImpBuffs(); return; }
   if (e.target.closest("[data-impbufclose]")){ IMP_BUFFS.open = false; renderImpBuffs(); return; }   // only folds it: what's picked stays
-  const t = e.target.closest("[data-impbuftab]"); if (t){ IMP_BUFFS.tab = t.dataset.impbuftab; renderImpBuffs(); return; }
+  const t = e.target.closest("[data-impbuftab]"); if (t){ IMP_BUFFS.tab = t.dataset.impbuftab; IMP_BUFFS.all = false; renderImpBuffs(); return; }
+  if (e.target.closest("[data-impbufmore]")){ const had = new Set([...document.querySelectorAll("#impBuffs [data-impbuff]")].map(x => x.dataset.impbuff)), all = IMP_BUFFS.all = !IMP_BUFFS.all; renderImpBuffs();
+    const rows = [...document.querySelectorAll("#impBuffs [data-impbuff]")], to = all ? rows.find(x => !had.has(x.dataset.impbuff)) : rows[0];   // on to the first new one, or back to the top
+    if (to) to.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block:all ? "center" : "nearest"});
+    const m = document.querySelector("[data-impbufmore]"); if (m) m.focus({preventScroll:true}); return; }
   if (e.target.closest("[data-impevpick]")){ IMP_BUFFS.evPick = !IMP_BUFFS.evPick; renderImpBuffs(); return; }
   const ak = e.target.closest("[data-impevaddk]"); if (ak){ const k = ak.dataset.impevaddk; if (!IMP_BUFFS.evKeys.includes(k)) IMP_BUFFS.evKeys.push(k); IMP_BUFFS.evPick = false; renderImpBuffs();
     const inp = document.querySelector(`[data-impev="${k}"]`); if (inp) inp.focus(); return; }
@@ -6719,8 +6761,8 @@ $("impNext").onclick = () => { if (!impReady()) return; applyImpFields();
 function toast(html){ const t = $("toast"); t.innerHTML = html; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), 4000); }
 
 /* Christmas lights hanging from the top bar (same as the admin page): MapleStory's miniature bulbs from maplestory.io (iconRaw = without the grey shadow under the item), a glowing dot if one can't load.
-   Only in the season (1 Dec - 6 Jan). */
-(() => { const d = new Date(), m = d.getMonth(), day = d.getDate(); if (!(m === 11 || (m === 0 && day <= 6))) return;
+   Only in the season (xmasOn in style2.js); a page open at that moment: xmasEnd in style2.js. */
+(() => { if (!xmasOn()) return;
   const hd = document.querySelector("body > header"); if (!hd) return;
   const box = document.createElement("div"); box.id = "xlights"; box.setAttribute("aria-hidden", "true"); hd.appendChild(box);
   const BULBS = [[3992013, "#ff4d4d"], [3992015, "#ffd84d"], [3992016, "#4dff7a"], [3992014, "#4da6ff"], [3992011, "#ff7ad9"], [3992012, "#ffa04d"]];

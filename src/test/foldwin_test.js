@@ -11,13 +11,17 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   await p.evaluate(([k,set])=>{const S=JSON.parse(localStorage.getItem(k));Object.assign(S,{charTemplate:false,charImported:true,charName:'Test',tour:'done',statWin:null,skill:'fire-arrow',...set});S.char={...S.char,cls:'magician',job:'fpwizard'};window.onbeforeunload=null;localStorage.setItem('T',JSON.stringify(S));},[K,set]);
   await c.addInitScript(k=>{const t=localStorage.getItem('T');if(t){localStorage.setItem(k,t);localStorage.removeItem('T');}},K);await c.addInitScript(()=>addEventListener('DOMContentLoaded',()=>document.documentElement.classList.remove('lite')));await p.reload();await p.waitForTimeout(1500);return p;};
  const W=(p,s)=>p.$eval(s,e=>e.getBoundingClientRect().width),H=(p,s)=>p.$eval(s,e=>e.offsetHeight),pic=async(p,s,n)=>{if(OUT)await p.locator(s).screenshot({path:OUT+'/'+n+'.png'});};
- const ed=async(p,k)=>{await p.click(`.edb[data-ed=${k}]`);await p.waitForTimeout(600);},heights=(p,box)=>p.evaluate(s=>{const e=document.querySelector(s),L=window.__hs=[],f=()=>{L.push(e.offsetHeight);L.length<90&&requestAnimationFrame(f);};f();},box);
+ const ed=async(p,k)=>{await p.click(`.edb[data-ed=${k}]`,{position:{x:24,y:14}});await p.waitForTimeout(600);},heights=(p,box)=>p.evaluate(s=>{const e=document.querySelector(s),L=window.__hs=[],f=()=>{L.push(e.offsetHeight);L.length<90&&requestAnimationFrame(f);};f();},box);
  // folds up in steps, not at once, and is gone at the end
  const fold=async(p,box,rest=0)=>{const h=await H(p,box);await heights(p,box);await p.click(box==='#edWin'?'#edWin .edin>.ttclosew button':box+'>.ttclosew button');await p.waitForTimeout(650);const end=await H(p,box),mid=await p.evaluate(()=>window.__hs);
   assert(mid.some(x=>x<h&&x>end),`${box}: ${h} ${mid} ${end}`);assert(end<=rest,`${box} closed: ${end}`);assert.equal(await p.locator('.folding').count(),0);};
  for(const [vw,mouse] of [[1500,1],[1300,1],[1000,1]]){   // from 1366 px the page is 110%
   const p=await open({viewport:{width:vw,height:1000}},{});
   assert.equal(await p.locator('.edb:visible').count(),3,'the three buttons always stand there');assert(!await p.isVisible('#edWin'));await pic(p,'#charbar','pc-dicht-'+vw);
+  // only the tops of the buttons, no arrows; the one under the mouse rises until its second line shows, also with the mouse at its lowest edge
+  assert(!/want to edit/.test(await p.innerText('#charbar')));assert.equal(await p.locator('#edBox .ttclose:visible').count(),0);const top=await H(p,'#edBox');
+  {const e=p.locator('.edb[data-ed=pots]'),y=async()=>(await e.boundingBox()).y,op=()=>e.locator('small').evaluate(x=>+getComputedStyle(x).opacity),b=await e.boundingBox(),y0=b.y;assert.equal(await op(),0);
+   await p.mouse.move(b.x+90,b.y+b.height-20);await p.waitForTimeout(500);const y1=await y();assert(y0-y1>14,'rises');assert.equal(await op(),1);await pic(p,'#charbar','pc-muis-'+vw);await p.waitForTimeout(400);assert.equal(await y(),y1,'stays up');await p.mouse.move(5,5);await p.waitForTimeout(400);assert.equal(await y(),y0);}
   // a click: the window flows out, joined to its button by one line
   await heights(p,'#edWin');await p.click('.edb[data-ed=char]');await p.waitForTimeout(700);{const h=await H(p,'#edWin'),L=await p.evaluate(()=>window.__hs);assert(L.some(x=>x>0&&x<h),`flows out: ${L}`);}
   assert.equal(await p.locator('#edBox>.ttsvg').count(),1);await pic(p,'#charbar','pc-begin-'+vw);
@@ -30,7 +34,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   await p.reload();await p.waitForTimeout(1200);assert(!await p.isVisible('#edWin'),'starts closed');
   // another button: the same window goes over to that part
   for(const [k,on,off] of [['pots','.mpots','.mbuffs,#cbGroups'],['buffs','.mbuffs','.mpots,#cbGroups'],['char','#cbGroups','.mpots,.mbuffs']]){await ed(p,k);assert(await p.isVisible(on),k);assert.equal(await p.locator(off).filter({visible:true}).count(),0,k);assert.equal(await p.getAttribute(`.edb[data-ed=${k}]`,'aria-expanded'),'true');assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await pic(p,'#charbar','pc-'+k+'-'+vw);}
-  assert(await p.isDisabled('[data-cbfold=char]'),'the boxes stay open on pc');assert(!await p.isVisible('#cb-char .ttclose'));await fold(p,'#edWin');assert(!await p.isVisible('#cbGroups'));assert.equal(await p.locator('#edBox>.ttsvg').count(),0,'the line goes too');
+  assert(await p.isDisabled('[data-cbfold=char]'),'the boxes stay open on pc');assert(!await p.isVisible('#cb-char .ttclose'));await fold(p,'#edWin');assert(!await p.isVisible('#cbGroups'));assert.equal(await p.locator('#edBox>.ttsvg').count(),0,'the line goes too');await p.waitForTimeout(300);assert.equal(await H(p,'#edBox'),top,'only the tops again');
   await ed(p,'pots');await ed(p,'pots');assert(!await p.isVisible('#edWin'),'the button itself closes too');
   // the page itself never scrolls: not on opening (also on a low screen), not on closing from the bottom
   await p.setViewportSize({width:vw,height:700});for(const k of ['char','pots','buffs'])for(const go of [`.edb[data-ed=${k}]`,'[data-edclose]']){
@@ -46,5 +50,5 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  p=await open({viewport:{width:800,height:1000}},{});await pic(p,'#charbar','smal-dicht');await ed(p,'char');assert(!await p.isVisible('#cb-char'),'folded on a small screen');await p.click('[data-cbfold=char]');assert(await p.isVisible('#cb-char'));await pic(p,'#charbar','smal-open');
  await p.setViewportSize({width:1500,height:1000});await p.waitForTimeout(300);assert(await p.isVisible('#cb-atk'),'wider: everything open');
  // animations off: closes at once
- p=await open({viewport:{width:1500,height:1000},reducedMotion:'reduce'},{});await p.click('.edb[data-ed=pots]');assert(await p.isVisible('.mpots'));await p.click('#edWin .edin>.ttclosew button');await p.waitForTimeout(60);assert(!await p.isVisible('#edWin'));
+ p=await open({viewport:{width:1500,height:1000},reducedMotion:'reduce'},{});await p.click('.edb[data-ed=pots]',{position:{x:24,y:14}});assert(await p.isVisible('.mpots'));await p.click('#edWin .edin>.ttclosew button');await p.waitForTimeout(60);assert(!await p.isVisible('#edWin'));
  assert.deepEqual(errs,[]);console.log('ok');await b.close();})().catch(e=>{console.error(e);process.exit(1);});
