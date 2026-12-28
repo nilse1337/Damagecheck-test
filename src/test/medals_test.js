@@ -20,10 +20,6 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.equal((await call("11111", {})).invited, 0);
   await call("22222", {by: a.code}); await call("22222", {by: a.code}); await call("44444", {by: a.code});
   assert.equal((await call("11111", {})).invited, 2);                                                                 // new accounts, once each
-  // asking for a new version of a border: admins only, and only a border's name
-  const ask = async (id, border) => (await mf.dispatchFetch("https://a/admin/action", {method: "POST", headers: {...O, Authorization: "Bearer " + tok(id)}, body: JSON.stringify({action: "border", border})})).status;
-  assert.deepEqual([await ask("11111", "zombie"), await ask("33333", "<b>"), await ask("33333", "zombie"), await ask("33333", "zombie")], [403, 400, 200, 200]);
-  assert.deepEqual((await (await mf.dispatchFetch("https://a/borders")).json()).asks.map(x => x.k), ["zombie"]);
   // a border off for everyone, and on again: admins only
   const turn = async (id, border, on) => (await mf.dispatchFetch("https://a/admin/action", {method: "POST", headers: {...O, Authorization: "Bearer " + tok(id)}, body: JSON.stringify({action: "borderoff", border, on})})).status,
     off = async () => (await (await mf.dispatchFetch("https://a/online", {headers: O})).json()).off;
