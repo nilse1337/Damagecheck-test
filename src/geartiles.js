@@ -38,7 +38,7 @@ function gOne(R, slot, nw){ const l = {[slot]:nw};
 const G_ORD = [...SLOTS.map(x => x[0]), "stars"], gBest = (a, b) => Math.round(b.g * 1000) - Math.round(a.g * 1000) || G_ORD.indexOf(a.slot) - G_ORD.indexOf(b.slot);
 /* what you do now as a part of what you would do in the best gear you can wear at this level */
 const gPerfect = g => gMemo(["perf", g], () => gWith(gScroll(g), () => {
-  const R = computeSets({mob:gTarget()}), now = R.base.avgHit, best = R.withScrolls.v.avgHit;
+  const R = computeSets(), now = R.base.avgHit, best = R.withScrolls.v.avgHit;
   const rows = SLOTS.map(([slot, label]) => { const p = R.pick[slot], l = R.loadScrolled[slot]; if (!p || !l) return null; const sr = R.scrollRows[slot];
     const sc = sr && sr.bestSc && sr.free > 0 ? sr : null, g = gOne(R, slot, l), raw = gOne(R, slot, {st:p.st, sub:p.sub});
     return {slot, label, p, g, raw, sc:sc && {n:sc.free, sc:sc.bestSc.sc, rate:sc.g}}; }).filter(x => x && x.g > 0.001).sort((a, b) => b.g - a.g);
@@ -100,10 +100,10 @@ const gMixOut = (rows, g, max) => gPerfect(g).rows.map((p, i) => { const have = 
   const why = c == null ? "No known price" : c > max ? `~${fmtMz(c)}, over your budget` : i ? "" : all == null ? "No known price for its scrolls" : all > max ? `~${fmtMz(all)} with its scrolls, over your budget` : `~${fmtMz(all)}, but the rest together adds more`; return why && {slot:p.slot, label:p.label, name:p.p.name, g:p.g, why}; }).filter(Boolean);
 /* while you press − and + the rows keep their place, afterwards they stand in order again */
 let GMIXO = null; const gMixOrder = (id, rows) => GMIXO && GMIXO.id === id && performance.now() - GMIXO.t < 5000 ? rows.sort((a, b) => GMIXO.slots.indexOf(a.slot) - GMIXO.slots.indexOf(b.slot)) : rows.sort(gBest);
-const gUpgrades = g => gMemo(["upg", g], () => gWith(gScroll(g), () => { const L = usefulList(computeSets({mob:gTarget()})); L.forEach(x => { x.cost = PRICES.d ? upgradeCost(x).total : null; }); return L; }));
+const gUpgrades = g => gMemo(["upg", g], () => gWith(gScroll(g), () => { const L = usefulList(computeSets()); L.forEach(x => { x.cost = PRICES.d ? upgradeCost(x).total : null; }); return L; }));
 const gSoon = () => gMemo("next", () => { const lv = S.level, G = BUILDS[buildGroup()] || null;
-  return gWith(gScroll(0), () => { const mob = gTarget(); WEAR_PLUS = G ? {[G.main]:40} : null;   // ten levels = 50 AP: about 10 for the stat your gear asks for, the rest in your main stat
-    try { S.level = lv + 10; const R = computeSets({mob});
+  return gWith(gScroll(0), () => { WEAR_PLUS = G ? {[G.main]:40} : null;   // ten levels = 50 AP: about 10 for the stat your gear asks for, the rest in your main stat
+    try { S.level = lv + 10; const R = computeSets();
       return SLOTS.map(([slot, label]) => { const p = R.pick[slot]; if (!p || !p.it || p.it.lv <= lv || R.load[slot] == null) return null; return {label, name:p.name, lv:p.it.lv, g:gOne(R, slot, {st:p.st, sub:p.sub})}; }).filter(x => x && x.g > 0.001).sort((a, b) => b.g - a.g);
     } finally { WEAR_PLUS = null; S.level = lv; } }); });
 /* the list under that tile: per slot every item of the next ten levels that does more than all gear below it, lowest level first */
