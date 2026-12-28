@@ -45,7 +45,7 @@ git fetch -q origin main:refs/remotes/origin/main; git checkout -q --detach orig
 mkdir -p "$O"; rm -rf "$O"/{monster,item,map}; cp drops.json mctdrops.json "$L/"; ln -sfn ../ocr "$L/src/ocr"
 (cd "$L/src" && python3 build.py); rm "$L/mctdrops.json"   # not on the branch
 rm -rf monster item map
-cp -r "$O"/{index.html,scan.js,price_names.json,mscw_icons.json,pages.css,sitemap.xml,monster,item,map} .
+cp -r "$O"/{index.html,scan.js,mapdata.json,price_names.json,mscw_icons.json,pages.css,sitemap.xml,monster,item,map} .
 for d in maps borders mobs fonts icons ocr tools; do [ ! -d "$L/$d" ] || { rm -rf "$d"; cp -r "$L/$d" .; }; done
 cp "$L/admin.html" "$L"/*.webp .
 git add -A
@@ -63,6 +63,6 @@ fi
 commit -m "Go live: test PR $*"
 
 A=$T/../artifact; rm -rf "$A"; mkdir -p "$A"
-cp --parents index.html scan.js drops.json mctdrops.json exprates.json $(git diff --name-only --diff-filter=d HEAD^ -- mobs borders maps/mark tools '*.webp' ':!maps' ':!icons') "$A/"
+cp --parents index.html scan.js mapdata.json drops.json mctdrops.json exprates.json $(git diff --name-only --diff-filter=d HEAD^ -- mobs borders maps/mark tools '*.webp' ':!maps' ':!icons') "$A/"
 sed -i -E 's#href="(monster|item|map)/"#href="https://damagecheck.it/\1/"#g' "$A/index.html"
 say "Next: 1. check the site in $M  2. there: git push -f origin HEAD:<your branch>, PR, merge  3. git -C $L push origin live  4. publish $A to the artifact"
