@@ -1,4 +1,4 @@
-// The account page in the admin: the buttons that open its parts, and giving or taking achievements and borders, up to what the player then sees on the site. Against a throwaway database.
+// The account page in the admin: the buttons that open its parts, and giving or taking achievements and seeing the borders, up to what the player then sees on the site. Against a throwaway database.
 // Needs miniflare@3 and playwright, and a built index.html; run: node src/test/adminunlock_test.js [screenshot folder]
 const {Miniflare} = require("miniflare"), {chromium} = require("playwright"), assert = require("assert"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const R = path.join(__dirname, "../.."), OUT = process.argv[2], src = f => fs.readFileSync(path.join(R, f), "utf8");
@@ -20,11 +20,11 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], src = f => fs.re
   assert.equal((await call("/medals", {ev: {}, got: {}}, 44444)).fix, null);
   // who may, and what is refused
   assert.equal((await act({action: "medal", k: "day", rank: 1}, 22222)).error, "not allowed"); assert.match((await act({action: "medal", k: "day", rank: 1, id: "11111"}, 33333)).error, /owner/); assert.equal((await act({action: "medal", k: "day", rank: 1, id: "99999"})).error, "no account");
-  for (const x of [{action: "medal", k: "day", rank: 5}, {action: "medal", k: "<b>", rank: 1}, {action: "border", k: "gold"}]) assert.equal((await act(x)).error, "bad request");
+  for (const x of [{action: "medal", k: "day", rank: 5}, {action: "medal", k: "<b>", rank: 1}]) assert.equal((await act(x)).error, "bad request");
   // the earned ranks stay as they are, whatever an admin changes; the player can't send a fix along
   await call("/medals", {ev: {border: ["gold"]}, got: {day: [t, t + 1], idea: [t]}, frame: "gold", rowT: 5}, 22222);
   assert.deepEqual((await act({action: "medal", k: "day", rank: 1})).fix.max, {day: 1}); assert.deepEqual((await act({action: "medal", k: "alts", rank: 3})).fix.min, {alts: 3}); assert.deepEqual((await act({action: "medal", k: "day", rank: 2})).fix.max, {});
-  let m = await call("/medals", {got: {day: [t, t + 1]}, fix: {min: {top: 4}}}, 22222); assert.deepEqual([m.medals.got.day.length, m.medals.got.alts, m.fix], [2, undefined, {min: {alts: 3}, max: {}, on: [], off: []}]);
+  let m = await call("/medals", {got: {day: [t, t + 1]}, fix: {min: {top: 4}}}, 22222); assert.deepEqual([m.medals.got.day.length, m.medals.got.alts, m.fix], [2, undefined, {min: {alts: 3}, max: {}}]);
   assert((await act({action: "medal", k: "alts", rank: 0})).ok); console.log("worker ok");
 
   const b = await chromium.launch(), mime = {html: "text/html", js: "text/javascript", json: "application/json", webp: "image/webp", png: "image/png", woff2: "font/woff2"};
@@ -42,21 +42,21 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], src = f => fs.re
     await p.click("[data-secup]:visible"); await p.waitForFunction(() => !document.querySelector("main section:not([hidden])"));   // the Close button, and a second click on its own button
     await sec("history"); await sec("history"); await p.waitForFunction(() => !document.querySelector("main section:not([hidden])"));
     await p.click('[data-a="edit"]'); await p.waitForSelector("#edit .ed"); assert.deepEqual(await open(), ["sec-char"]);
-    await sec("medals"); assert.equal(await p.isChecked('[data-bord="gold"]'), n === "pc"); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await sec("medals"); assert.match(await p.innerText("#medals"), /Borders \(1 of 35 unlocked\)\s*Selected: Golden crown/); assert.match(await p.innerText("#medals .sel"), /Golden crown\s*Selected/); assert.equal(await p.locator("#medals .unl:last-child :is(input,select,button)").count(), 0); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (n === "pc"){
-      const wait = () => p.waitForFunction(() => !document.querySelector("#medals :disabled")), rank = async (k, v) => { await p.selectOption(`[data-mrank="${k}"]`, v); await wait(); }, bord = async k => { await p.click(`[data-bord="${k}"]`); await wait(); };
-      await rank("alts", "Gold"); await rank("day", "None"); await bord("tiger"); await bord("gold"); assert(await p.isChecked('[data-bord="tiger"]')); assert(!await p.isChecked('[data-bord="gold"]'));
+      const wait = () => p.waitForFunction(() => !document.querySelector("#medals :disabled")), rank = async (k, v) => { await p.selectOption(`[data-mrank="${k}"]`, v); await wait(); };
+      await rank("alts", "Gold"); await rank("day", "None");
       await shot("achievements"); if (OUT) await p.locator("#medals .unl").nth(1).screenshot({path: `${OUT}/pc-borders.png`});
-      await p.reload(); await sec("log"); assert.match(await p.innerText("#sec-log"), /Tiger: unlocked/);
+      await p.reload(); await sec("log"); assert.match(await p.innerText("#sec-log"), /Regular: none/);
     } else await shot("achievements");
-    if (n === "pc"){ await p.goto("https://damagecheck.it/admin.html#user=33333"); await p.waitForSelector("#acts"); await sec("medals"); assert.equal(await p.locator("[data-bord]:not(:checked), [data-bord]:enabled").count(), 0); }   // an admin has every border
+    if (n === "pc"){ await p.goto("https://damagecheck.it/admin.html#user=33333"); await p.waitForSelector("#acts"); await sec("medals"); assert.equal(await p.locator("#medals .unl:last-child .no").count(), 0); }   // an admin has every border
     await c.close();
   }
   console.log("admin page ok");
 
-  // the player: Full roster given, Regular held back (also after it is earned again), Tiger given, the golden crown gone and its choice back
+  // the player: Full roster given, Regular held back (also after it is earned again), and the golden crown still on
   const c = await ctx(PC, "dc_auth_v1", 22222, JSON.stringify({token: T[22222], user: {id: "22222", name: "T"}})), p = await c.newPage();
-  await p.goto("https://damagecheck.it/#profile"); await p.waitForFunction(() => (JSON.parse(localStorage.getItem("dc_medals_v1") || "{}").fix || {}).on); await p.reload(); await p.waitForTimeout(2500);
-  const names = await p.innerText("#profMedals"); assert.match(names, /Full roster\s*Gold/i); assert(!/Regular/.test(names), names); assert.equal(await p.locator("#charbar.framed").count(), 0);
+  await p.goto("https://damagecheck.it/#profile"); await p.waitForFunction(() => (JSON.parse(localStorage.getItem("dc_medals_v1") || "{}").fix || {}).min); await p.reload(); await p.waitForTimeout(2500);
+  const names = await p.innerText("#profMedals"); assert.match(names, /Full roster\s*Gold/i); assert(!/Regular/.test(names), names); assert.equal(await p.locator("#charbar.framed").count(), 1);
   console.log("site ok"); await b.close(); await mf.dispose();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1010,15 +1010,13 @@ async function admin(req, url, env, me, out){
       await log(a, id, u.name); return out({ok: true});
     }
     if (a === "removeadmin"){ await db.prepare("DELETE FROM admins WHERE id = ?").bind(id).run(); await log(a, id); return out({ok: true}); }
-    if (a === "medal" || a === "border"){   // give or take a rank of a medal (rank = what it becomes) or a border (on) for one account. Kept in medals.fix, apart from what the player earned: devices keep sending that
-      const k = String(b.k || ""), name = plain(b.name, 40) || k; if (!/^[a-z]{2,10}$/.test(k) || !(a === "medal" ? [0, 1, 2, 3, 4].includes(b.rank) : typeof b.on === "boolean")) return out({ok: false, error: "bad request"}, 400);
+    if (a === "medal"){   // give or take a rank of a medal (rank = what it becomes) for one account. Kept in medals.fix, apart from what the player earned: devices keep sending that
+      const k = String(b.k || ""), name = plain(b.name, 40) || k; if (!/^[a-z]{2,10}$/.test(k) || ![0, 1, 2, 3, 4].includes(b.rank)) return out({ok: false, error: "bad request"}, 400);
       if (!await db.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first()) return out({ok: false, error: "no account"}, 404);
       await db.prepare("INSERT OR IGNORE INTO medals (user, code, data, t) VALUES (?, ?, '{}', ?)").bind(id, rand(8), now).run();
-      const r = await db.prepare("SELECT data, fix FROM medals WHERE user = ?").bind(id).first(), f = {min: {}, max: {}, on: [], off: [], ...JSON.parse(r.fix || "{}")};
-      if (a === "medal"){ const got = ((JSON.parse(r.data).got || {})[k] || []).length; delete f.min[k]; delete f.max[k]; if (b.rank !== got) f[b.rank > got ? "min" : "max"][k] = b.rank; }
-      else { f.on = f.on.filter(x => x !== k); f.off = f.off.filter(x => x !== k); f[b.on ? "on" : "off"].push(k); }
+      const r = await db.prepare("SELECT data, fix FROM medals WHERE user = ?").bind(id).first(), {min = {}, max = {}} = JSON.parse(r.fix || "{}"), f = {min, max}, got = ((JSON.parse(r.data).got || {})[k] || []).length; delete f.min[k]; delete f.max[k]; if (b.rank !== got) f[b.rank > got ? "min" : "max"][k] = b.rank;
       await db.prepare("UPDATE medals SET fix = ? WHERE user = ?").bind(JSON.stringify(f), id).run();
-      await log(a, id, a === "medal" ? `${name}: ${b.rank ? "rank " + b.rank : "none"}` : `${name}: ${b.on ? "unlocked" : "locked"}`); return out({ok: true, fix: f});
+      await log(a, id, `${name}: ${b.rank ? "rank " + b.rank : "none"}`); return out({ok: true, fix: f});
     }
     if (a === "logout"){ const r = await db.prepare("DELETE FROM sessions WHERE user = ?").bind(id).run(); await log(a, id, r.meta.changes + " sessions"); return out({ok: true}); }
     if (a === "wipe"){   // saved character + history gone, and logged out everywhere (or a logged-in device would just save its copy again)
