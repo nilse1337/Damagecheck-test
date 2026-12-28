@@ -47,7 +47,9 @@ document.addEventListener("paste", ev => { if ([...((ev.clipboardData || {}).ite
 const SCANTUT_KEY = "dc_scantut_v1";
 function scanTut(next){   // next: what the last button goes on with
   try { localStorage.setItem(SCANTUT_KEY, "1"); } catch(e){}
-  const bar = `<div class="shui"><b>LV. 17</b><span>HP<i></i></span><span>MP<i></i></span><span>EXP<i></i></span></div>`;
+  const gau = (n, v, c, p) => `<span class="shgau" style="--c:${c};--p:${p}%">${n}<s>[${v}]</s><i></i></span>`;   // the game's two rows at the bottom, after Niels's screenshot of 28 Dec
+  const bar = `<div class="shui"><div><span class="shchat"><b>Party</b></span><u class="g">✉</u><u>👕</u><u>👜</u><u>📊</u><u>📒</u><u class="r">⏏</u><u class="r">⬆</u></div>
+    <div class="shlow"><span class="shlv">LV.<i>1</i><i>7</i></span><span class="shwho">Thief<br>Mushy</span>${gau("HP", "598/598", "#d8231f", 100)}${gau("MP", "473/482", "#2f9be8", 98)}${gau("EXP.", "64.12%", "#a9cf1f", 64)}<span class="shbtn r">CASH SHOP</span><span class="shbtn">MENU</span><span class="shbtn">SHORT CUT</span></div></div>`;
   const card = (cls, ok, t, d) => `<li><div class="shs shgame ${cls}" aria-hidden="true">${bar}${SHOT.stat.pic("")}</div><div class="shx"><span class="shmark ${ok ? "yes" : "no"}">${ok ? "✓" : "✕"}</span><div><b>${t}</b><p>${d}</p></div></div></li>`;
   $("shotTitle").textContent = "📷 Before you scan";
   $("shotBody").innerHTML = `<ol class="shsteps">
