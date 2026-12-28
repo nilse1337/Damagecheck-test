@@ -19,7 +19,7 @@ const {Miniflare, Response} = require("miniflare"), assert = require("assert"), 
   wrong(/too high/, "cleric", 58, 4, 4, 3210, 40, 140, 43, 57, 289); wrong(/Magic/, "cleric", 58, 4, 4, 321, 40, 140, 43, 57, 989); wrong(/Attack/, "hunter", 66, 54, 339, 4, 4, 143, 621, 7910, 2); wrong(/Accuracy/, "hunter", 66, 54, 339, 4, 4, 443, 621, 791, 2);
   wrong(/Not read: INT/, "hunter", 66, 54, 339, undefined, 4, 143, 621, 791, 2); assert.match(check("hunter", null, {}), /level/);
 
-  const mf = new Miniflare({modules: true, script: src.replace("now - fillAt < 36e5", "false").replace("t < ?1 - 3600000", "t < ?1"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", CLASSICRANK_KEY: "k"},
+  const mf = new Miniflare({modules: true, script: src.replace("now - fillAt < 864e5", "false").replace("t < ?1 - 86400000", "t < ?1"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", CLASSICRANK_KEY: "k"},
     outboundService: r => { const q = new URL(r.url).searchParams; return Response.json({data: q.get("world") === "windia" && q.get("names").split(",").includes("typed") ? [{name: "Typed", level: 41, family: "Thief"}] : []}); }});
   const db = await mf.getD1Database("DB"), now = Date.now(), run = (q, ...b) => db.prepare(q).bind(...b).run();
   for (const q of fs.readFileSync(path.join(__dirname, "../auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await run(q);
