@@ -347,7 +347,8 @@ function renderGear(){
   }
   const selLbl = SLOTS.find(s => s[0] === S.gearSel) || SLOTS[0];
   const starDetail = S.gearSel === "stars" && typeof curStar === "function" ? `<div class="gcard"><div class="gslothead"><span>${ammoKind() === 'stars' ? '⭐ STARS' : '🏹 ARROWS'}</span></div><div class="gbody">${IMGS[ammoKey()] && IMGS[ammoKey()].src ? `<img class="gimg" src="${IMGS[ammoKey()].src}" data-gimg="stars" alt="">` : ''}<div style="min-width:0"><div class="gname">${esc(curStar()[0])}</div><div class="note">W.ATK +${curStar()[1]}${S[ammoKey()] ? '' : ' (assumed)'}</div><div class="note">Click the stars in the inventory to choose, or paste a screenshot of their tooltip (Ctrl+V).</div></div></div></div>` : '';
-  $("gearSlots").innerHTML = equipWindow() + `<div class="eqdetail">${starDetail || slotCard(selLbl[0], selLbl[1], selLbl[2]) || `<div class="note">Covered by your overall.</div>`}</div>`;
+  $("gearSlots").innerHTML = equipWindow() + `<div class="eqdetail">${starDetail || slotCard(selLbl[0], selLbl[1], selLbl[2]) || `<div class="note">Covered by your overall.</div>`}</div>`
+    + (!starDetail && S.gear[S.gearSel] && S.gearEdit !== S.gearSel ? `<div class="gupd"><b>Upgraded or changed this item?</b><span class="note">Add a screenshot of its new tooltip below to update it.</span></div>` : "");   // stands right above #gpPaste
   if (!$("advList")) return;   // 'All upgrade ideas' panel removed
   const A = buildAdvice(), sk = RR.sk;
   const mobs = EVAL.filter(e => Math.abs(e.level - S.level) <= 20 || e.id === A.mob.id).sort((a,b) => a.level - b.level);
