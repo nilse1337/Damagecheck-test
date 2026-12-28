@@ -10,8 +10,6 @@ const DROP_COL = ["#f97316", "#60a5fa", "#c084fc", "#34d399", "#facc15", "#94a3b
 const MORE_ITEMS = "2000005=Power Elixir|2000006=Mana Elixir|2002011=Supreme Sniper Potion|2002012=Supreme Dexterity Potion|2002013=Sharpness Potion|2002014=Destructive Potion|2010001=Apple|2010002=Egg|2010003=Meat|2010006=Watermelon|2020000=Salad|2020001=Fried Chicken|2020002=Cake|2020003=Pizza|2020005=Hot Dog|2020007=Dried Squid|2020008=Fat Sausage|2020009=Orange Juice|2020012=Ice Cream Pop|2020013=Red Bean Sundae|2020024=Moon Bunny's Rice Cake|2022000=Pure Water|2022003=Unagi|2030000=Return Scroll - Nearest Town|2030001=Return Scroll to Lith Harbor|2030002=Return Scroll to Ellinia|2030003=Return Scroll to Perion|2030004=Return Scroll to Henesys|2030005=Return Scroll to Kerning City|2030006=Return Scroll to Sleepywood|2030007=Return Scroll to Forgotten Hollow|2040003=Hat Accuracy Scroll: Chaos|2040303=Earring STR Scroll: Chaos|2040307=Earring DEX Scroll: Chaos|2040311=Earring INT Scroll: Chaos|2040315=Earring LUK Scroll: Chaos|2040507=Overall Armor STR Scroll: Chaos|2040511=Overall Armor DEX Scroll: Chaos|2040515=Overall Armor INT Scroll: Chaos|2040907=Shield Accuracy Scroll: Chaos|2041011=Cape STR Scroll: Chaos|2041015=Cape DEX Scroll: Chaos|2041019=Cape INT Scroll: Chaos|2041023=Cape LUK Scroll: Chaos|2041027=Cape Accuracy Scroll: Chaos|2043003=One-Handed Sword Attack Scroll: Chaos|2043103=One-Handed Axe Attack Scroll: Chaos|2043203=One-Handed Blunt Weapon Attack Scroll: Chaos|2043303=Dagger Attack Scroll: Chaos|2043703=Wand Magic Attack Scroll: Chaos|2043803=Staff Magic Attack Scroll: Chaos|2044003=Two-handed Sword Attack Scroll: Chaos|2044102=Two-handed Axe Attack Scroll: Greater|2044103=Two-handed Axe Attack Scroll: Chaos|2044203=Two-handed Blunt Weapon Attack Scroll: Chaos|2044303=Spear Attack Scroll: Chaos|2044403=Polearm Attack Scroll: Chaos|2044503=Bow Attack Scroll: Chaos|2044603=Crossbow Attack Scroll: Chaos|2044703=Claw Attack Scroll: Chaos|2060001=Bronze Arrows for Bows|2060002=Iron Arrows for Bows|2061001=Bronze Arrows for Crossbows|2061002=Iron Arrows for Crossbows|2070000=Subi Throwing Stars|2070008=Snowball|2120000=Pet Food|2430005=Leaf Points (5,000) Exchange Coupon|2430047=Adventurer's Journal|3000000=Oak Window|3000001=Cherry Lattice Window|3000002=Flower Bud Ceiling Light|3000003=Brass Candlestick|3000004=Cherry Bookshelf|3000005=Cherry Bed|3000006=Cherry Wardrobe|3000007=Oak Bench|3000008=Cherry Bench|3000009=Potted Sunflower|3000010=Steel Milk Can|3000012=Rope-Wrapped Jug|3000013=Corked Storage Jar|3000014=Assorted Pottery Set|3000015=Oak Barrel|3000020=Tomato Tree|3000021=Strawberry Patch|3000022=Tall Sunflower|3000023=Little Sunflower|3000024=Yellow Butterfly|3000025=Small Garden Plot|3000027=Metal Window|3000028=Metal Ceiling Light|3000029=Metal Wall Light|3000031=Rustic Bed|3000032=Metal Wardrobe|3000034=Purple Barstool|3000036=Small Potted Vine|3000046=Metal Trash Can|3000050=Little Bug|3000054=Lakelis Statue|3000081=Glowspore Pendant Lights|3000082=Fairy Crystal Ball|3000083=Fairy Tapestry|3010000=The Green Relaxer|3010003=Sky-blue Wooden Chair|3010005=Red Chair|3020000=Worn Wooden Chest|3020002=Rusty Safe|3030000=Anvil|3030001=Weaponcrafting Station|3030002=Sewing Machine|3030003=Woodworking Station|3030004=Leatherworking Station|3030005=Arcane Station|4003000=Screw|4003001=Processed Wood|4003004=Piece of Ice|4003005=Fairy Wing|4003006=Processed Leather|4003007=Spool of Thread|4003008=Processed Cloth|4003009=Processed Parchment|4010100=Bronze Ingot|4010101=Iron Ingot|4010102=Mithril Ingot|4010103=Adamantium Ingot|4010104=Silver Ingot|4010105=Orihalcon Ingot|4010106=Gold Ingot|4010107=Moon Rock|4020100=Garnet|4020101=Amethyst|4020102=Aquamarine|4020103=Emerald|4020104=Opal|4020105=Sapphire|4020106=Topaz|4020107=Diamond|4020108=Black Crystal|4020109=Star Rock|4080000=Slime & Mushroom Omok Set|4080100=Set of Match Cards|5050100=AP Reset Scroll";
 const STAT_LBL = [...GSTATS, ...EXSTATS];
 const stText = st => STAT_LBL.filter(([k]) => st[k]).map(([k, l]) => `${st[k] > 0 ? "+" : ""}${st[k]} ${l}`).join(", ");
-/* the defence of equips without a main stat that items.json has none for (maplestory.io, MCW 3.1); only shown, the scanner keeps comparing with items.json */
-const DEF_ST = Object.fromEntries("Cat’s Eye=f30|Black Headband=e6|Green Headband=e6|Yellow Headband=e6|Brown Ghetto Beanie=e15|Brown Baseball Cap=e22|Brown Bamboo Hat=e24|Brown Tiberian=e24|Ribboned Pig Headband=e26|Juno=e9|Work Gloves=e6|Steel Fingerless Gloves=e12|Black Cat Gloves=e15|White Fingerless Gloves=e18|Orihalcon Missel=e21|Dark Briggon=e24|Dark Knuckle=e27|Dark Clench=e39|Old Raggedy Cape=e12f5|Yellow Icarus Cape=e21f9|White Napoleon=e22|Yellow Square=f22|Red Cross Earrings=f24|Faded Maple Leaf Earrings=f26|Emerald Earrings=f27|Star Earrings=f27|Pansy Earrings=f35|Red-Hearted Earrings=f38|Henesys Earrings=f42|Kerning City Earrings=f42|Pink-Flowered Earrings=f44".split("|").map(r => { const [n, c] = r.split("="); return [n, parseCode(c)]; }));
 /* the Stats column: the main stats first, without those the defence first, then the rest */
 const statList = st => { const L = STAT_LBL.filter(([k]) => st[k]), def = ([k]) => k === "wdef" || k === "mdef"; return (REQ_KEYS.some(k => st[k]) ? L : [...L.filter(def), ...L.filter(q => !def(q))]).map(([k, l]) => `${st[k] > 0 ? "+" : ""}${st[k]} ${l.replace("DEF", "Def")}`); };
 /* the drops turned around: every item once, with the monsters that drop it (fewest kills first) */
@@ -37,7 +35,7 @@ function dropItems(){
   for (const [id, i] of ico) if (!i.off) add(id, i.name, "E", i);
   for (const s of SCROLLS) add(scrollIconId(s), scName(s), "U", null, s);
   for (const r of MORE_ITEMS.split("|")){ const [id, n] = r.split("="); add(id, n, {2:"U", 3:"S"}[id[0]] || "O", null, sc.get(key(n))); }
-  for (const x of DIX.by.values()) if (x.it) x.st = {...x.it.st, ...DEF_ST[x.it.name]};
+  for (const x of DIX.by.values()) if (x.it) x.st = {...x.it.st, ...MORE_ST[itemIconId(x.it.name)]};
   DIX.ids = new Map([...DIX.by.values()].flatMap(x => [[pnorm(x.name), x.id], [x.sc, x.id], [pnorm(x.it ? x.it.name : x.name), x.id]]));
   return DIX.by;
 }
@@ -55,7 +53,7 @@ const listState = () => S.listTab === "drops" ? DLS : S.listTab === "maps" ? MLS
 /* the filter panel's fields of the shown list; both lists keep what is picked in their f */
 const fEls = t => document.querySelectorAll(`#fPanel .${S.listTab === "drops" ? "fdrop" : "fmap"} ${t}`);
 const fCount = f => (f.lo || f.hi ? 1 : 0) + Object.keys(f).filter(k => k !== "lo" && k !== "hi" && f[k]).length;
-/* search box, quick filters, filter panel and column titles; L = the list's state, chips = [name, colour], cols = [key, title] */
+/* search box, quick filters, filter panel and column titles; L = the list's state, chips = [name, colour], cols = [key, title, html behind the title] */
 function listTop(L, chips, cols, widths){
   const f = L.f, n = fCount(f); $("fLvT").textContent = L === DLS ? "Item level" : "Monster level";
   fEls("[data-mf]").forEach(x => { if (x.type === "checkbox") x.checked = !!f[x.dataset.mf]; else if (x !== document.activeElement) x.value = f[x.dataset.mf] || ""; });
@@ -66,7 +64,7 @@ function listTop(L, chips, cols, widths){
   $("qChips").innerHTML = chips.map(([n, col], c) => `<button type="button" class="qchip ${L.cat === c ? "on" : ""}" data-dcat="${c}" style="--qc:${col}" aria-pressed="${L.cat === c}"><i></i>${n}</button>`).join("");
   qFold();
   $("mobTable").style.setProperty("--mcols", widths);
-  $("thead").innerHTML = cols.map(([k, l]) => `<th ${k === "stats" ? "" : `data-dsort="${k}"`} class="c-${k} ${L.sort === k ? "sorted" : ""}">${l} ${L.sort === k ? `<span class="arr${L.dir > 0 ? "" : " dn"}"></span>` : ""}</th>`).join("");
+  $("thead").innerHTML = cols.map(([k, l, more]) => `<th ${k === "stats" ? "" : `data-dsort="${k}"`} data-col="${k}" class="c-${k} ${L.sort === k ? "sorted" : ""}"><span class="thl">${l}</span> ${L.sort === k ? `<span class="arr${L.dir > 0 ? "" : " dn"}"></span>` : ""}${more || ""}</th>`).join("");
 }
 /* the towns above the map list: three, or as many as fit in a bit less than half of the search bar; the picked one always shows */
 function qFold(){
@@ -87,30 +85,90 @@ const listBusy = t => { searchState("", true); $("tbody").innerHTML = `<tr class
 const SCR_ST = [["hp", / HP /], ["mp", / MP /], ["wdef", / DEF |Weapon Def/], ["mdef", /Magic Def/], ["avoid", /Evasion/], ["speed", /Speed/], ["jump", /Jump/], ["critDamage", /Crit\. Damage/]];
 const dropGives = (x, k) => x.it ? x.st[k] > 0 : x.sc ? x.sc.st[k] > 0 : x.cat === 2 && SCR_ST.some(([s, re]) => s === k && re.test(x.name));
 const dropFits = ({x, mobs, lv, p}, f) => (!f.lo || lv >= f.lo) && (!f.hi || lv && lv <= f.hi) && (!f.hit || mobs.some(q => q.e.raw >= 1)) && (!f.job || x.it && jobFits(x.it, f.job === "me" ? S.char.cls : f.job))
-  && (!f.boss || (f.boss === "yes" ? mobs.length && mobs.every(q => q.e.isBoss) : mobs.some(q => !q.e.isBoss))) && (!f.sub || x.it && "e" + x.it.sub === f.sub) && (!f.st || dropGives(x, f.st)) && (!f.rate || x.cat === 2 && x.name.endsWith(": " + f.rate)) && (!f.price || p && p[0] >= f.price);
+  && (!f.boss || (f.boss === "yes" ? mobs.length && mobs.every(q => q.e.isBoss) : mobs.some(q => !q.e.isBoss))) && (!f.sub || x.it && "e" + x.it.sub === f.sub) && (!f.st || dropGives(x, f.st)) && (!f.rate || x.cat === 2 && x.name.endsWith(": " + f.rate)) && (!f.price || p && p[0] >= f.price) && IC_X.every(([k]) => !f["h_" + k] || icVal(x, k) !== undefined);
 $("fSub").insertAdjacentHTML("beforeend", SUBTYPES.map((n, i) => `<option value="e${i}">${n}</option>`).join(""));
 $("fSt").insertAdjacentHTML("beforeend", STAT_LBL.map(([k, l]) => `<option value="${k}">${l}</option>`).join(""));
 /* the search: the name, or for a scroll its success rate with words of the name in any order ("60% gloves attack", "overall dex 10"); halfway typed counts too, "10%" is not 100% */
 const SC_RATE = {Lesser:100, Intermediate:60, Greater:10, Chaos:10};
 const dropHit = (name, q) => { q = q.replace(/’/g, "'"); const n = name.toLowerCase().replace(/’/g, "'"), r = SC_RATE[name.split(" Scroll: ")[1]] + "%"; return n.includes(q) || q.split(/\s+/).some(w => /^\d+%?$/.test(w)) && q.split(/\s+/).every(w => /^\d+%?$/.test(w) ? r.startsWith(w) : n.includes(w)); };
+/* the columns: what stands there by itself, and the properties the + behind the last title adds. A click on a title sorts, the funnel of an added one (f.h_<key>) shows only the items that have it.
+   Per device: S.dlCols = the shown ones, S.dlW = the widths, {s: phone, w: wider} */
+const IC_BASE = [["lv", "Item level", "Lv"], ["stats", "Stats"], ["mobs", "Dropped by", "Mobs"], ["price", "Price"]], IC_X = [...STAT_LBL.map(([k, l]) => [k, l.replace("DEF", "Def")]), ["slots", "Slots"], ["spd", "Attack speed", "Speed "], ["job", "Job"], ["rate", "Scroll success", "Success"]];
+const icSlim = () => matchMedia("(max-width:759px)").matches, icWide = () => matchMedia("(min-width:1000px)").matches;   // in between: the stats stand under the name
+const itemJobs = it => Object.entries(JOB_BIT).filter(([, b]) => b && it.job & b).map(([k]) => k[0].toUpperCase() + k.slice(1)), itemSpd = n => n <= 3 ? "Faster" : n <= 5 ? "Fast" : n === 6 ? "Normal" : n <= 8 ? "Slow" : "Slower";
+const itemSt = x => { const w = STAR_LIST.find(s => s[0] === x.name); return x.it ? x.st : x.sc ? x.sc.st : w ? {watk:w[1]} : {}; };
+/* undefined = the item doesn't have it, 0 = a scroll that gives it, but we don't know how much */
+const icVal = (x, k) => (k === "slots" ? x.it && x.it.slots : k === "spd" ? x.it && x.it.spd : k === "job" ? x.it && (itemJobs(x.it).join(", ") || "All") : k === "rate" ? SC_RATE[x.name.split(" Scroll: ")[1]] : itemSt(x)[k] || (dropGives(x, k) ? 0 : undefined)) ?? undefined;
+const icText = (v, k) => v === undefined || v === false || v === null ? '<span class="dim">—</span>' : k === "spd" ? itemSpd(v) : k === "rate" ? v + "%" : k === "slots" || k === "job" ? v : v ? (v > 0 ? "+" : "") + v : "✓";
+const icOn = () => S.dlCols || (icSlim() ? ["lv", "stats", "price"] : IC_BASE.map(c => c[0]));
+/* [narrowest, normal width, does it grow along] of a column; the last one also holds the + */
+const icW = (k, last) => { const [a, b, g] = icSlim() ? {name:[92, 150, 1], lv:[46, 48], mobs:[44, 60], price:[50, 58]}[k] || [54, 68] : {name:[170, 260, 1], lv:[72, 108], stats:[80, 220, 1], mobs:[76, 200, 1], price:[60, 100], spd:[60, 120], job:[60, 120], rate:[60, 110]}[k] || [64, 100]; return [a + last * 22, b + last * 22, g]; };
+const icNeed = K => K.reduce((t, k, i) => { const [a, b, g] = icW(k, i === K.length - 1); return t + (g || icWid() ? a : b); }, 0), icWid = () => (S.dlW || {})[icSlim() ? "s" : "w"], icRoom = () => $("mobTable").clientWidth ? $("mobTable").clientWidth - 18 : 1e4;   // 18: the edge around the rows
+/* the shown columns: the fixed ones in their own order, then the added ones; also what the list is sorted or filtered by. What doesn't fit on this screen stays away */
+function icCols(){
+  const on = [...icOn()]; for (const [k] of [...IC_BASE, ...IC_X]) if ((DLS.sort === k || DLS.f["h_" + k]) && !on.includes(k)) on.push(k);
+  const K = ["name", ...IC_BASE.map(c => c[0]).filter(k => on.includes(k) && (k !== "stats" || icWide())), ...on.filter(k => IC_X.some(c => c[0] === k))];
+  while (K.length > 2 && icNeed(K) > icRoom()) K.pop();
+  return K;
+}
+const icGrid = K => K.map((k, i) => { const [a, b, g] = icW(k, i === K.length - 1), w = icWid(); return w ? `minmax(${a}px,${w[k] || b}fr)` : g ? `minmax(${a}px,${b}fr)` : b + "px"; }).join(" ");
+const icTitle = k => { const c = [["name", "Item"], ...IC_BASE, ...IC_X].find(c => c[0] === k); return icSlim() && c[2] || c[1]; };
+const icHead = (k, i, K) => (i ? `<i class="thdrag" data-dragcol="${i}" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of ${icTitle(k)}" title="Drag to change the width. Double-click: back to normal"></i>` : "")
+  + (IC_X.some(c => c[0] === k) ? `<button type="button" class="thfun${DLS.f["h_" + k] ? " on" : ""}" data-dhas="${k}" aria-pressed="${!!DLS.f["h_" + k]}" title="Only items with ${icTitle(k)}" aria-label="Only items with ${icTitle(k)}"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 2h13l-5 6.2V13l-3 1.5V8.2z"/></svg></button>` : "")
+  + (i === K.length - 1 ? `<button type="button" class="thplus" id="dlPlus" aria-haspopup="true" aria-expanded="${!!$("dlPop")}" title="Add or remove columns" aria-label="Add or remove columns">+</button>` : "");
 function renderDropList(){
   const every = [...dropItems().values()].map(x => ({x, mobs:dropMobs(x), lv:x.it ? x.it.lv : 0, p:priceOf(x.name)})), q = DLS.q.trim().toLowerCase(), all = every.filter(r => r.mobs.length || !r.x.by.length);
-  const slim = matchMedia("(max-width:759px)").matches, wide = matchMedia("(min-width:1000px)").matches, cols = [["name", "Item"], ["lv", slim ? "Lv" : "Item level"], ...(wide ? [["stats", "Stats"]] : []), ["mobs", slim ? "Mobs" : "Dropped by"], ["price", "Price"]];
-  listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), cols, slim ? "minmax(110px,1fr) 44px 60px 64px" : wide ? "minmax(200px,1.2fr) 108px minmax(170px,1fr) minmax(150px,1fr) 110px" : "minmax(200px,1.2fr) 108px minmax(180px,1fr) 120px");
-  const stats = x => { const w = STAR_LIST.find(s => s[0] === x.name), L = statList(x.it ? x.st : x.sc ? x.sc.st : w ? {watk:w[1]} : {}); return L.length ? `<span class="dlst" title="${L.join(", ")}">${L.map(t => `<span>${t}</span>`).join("")}</span>` : wide ? '<span class="dim">—</span>' : ""; };
-  const val = {lv:r => r.lv, mobs:r => r.mobs.length, price:r => r.p ? r.p[0] : 0}[DLS.sort], nm = (a, b) => a.x.name.localeCompare(b.x.name);
-  const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || dropHit(r.x.name, q)) && dropFits(r, DLS.f)).sort((a, b) => DLS.sort === "lv" && !a.lv !== !b.lv ? !a.lv - !b.lv : val ? (val(a) - val(b)) * DLS.dir || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
+  const slim = icSlim(), wide = icWide(), K = icCols(), under = !wide && icOn().includes("stats"), dim = '<span class="dim">—</span>';
+  listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), K.map((k, i) => [k, icTitle(k), icHead(k, i, K)]), icGrid(K));
+  const stats = x => { const L = statList(itemSt(x)); return L.length ? `<span class="dlst" title="${L.join(", ")}">${L.map(t => `<span>${t}</span>`).join("")}</span>` : wide ? dim : ""; };
+  const by = DLS.sort, own = IC_X.some(c => c[0] === by), val = {lv:r => r.lv || undefined, mobs:r => r.mobs.length, price:r => r.p ? r.p[0] : 0}[by] || (own ? r => icVal(r.x, by) : null), nm = (a, b) => a.x.name.localeCompare(b.x.name);
+  const cmp = (a, b) => { const v = val(a), w = val(b); return v === undefined || w === undefined ? (v === undefined) - (w === undefined) : (typeof v === "string" ? v.localeCompare(w) : v - w) * DLS.dir; };   // without a level or that property: always last
+  const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || dropHit(r.x.name, q)) && dropFits(r, DLS.f)).sort((a, b) => val ? cmp(a, b) || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
   $("countNote").innerHTML = DROPS.d ? `${rows.length} of ${all.length} items${linkNote()}` : "";
   if (!DROPS.d && DROPS.st !== "none") return listBusy("Loading items…");
   if (!rows.length){ listEmpty("item", DLS.q.trim(), all.some(r => dropHit(r.x.name, q))); if (!DROPS.d){ searchState(); $("tbody").querySelector("td").textContent = "The items could not be loaded. Try again later."; } return; }
-  const rowHtml = ({x, mobs, lv, p}) => `<tr data-item="${x.id}" tabindex="0">
-      <td class="mcell c-name"><div class="mc">${itemPic(x)}<div class="mtxt"><div class="mline"><span class="mname">${esc(x.name)}</span></div><small class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</small>${wide ? "" : stats(x)}</div></div></td>
-      <td class="num c-lv">${lv ? `<span class="lvpill ${lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${lv}</span>` : '<span class="dim">—</span>'}</td>
-      ${wide ? `<td class="c-stats">${stats(x)}</td>` : ""}
-      <td class="c-mobs">${slim ? mobs.length : !mobs.length ? '<span class="dim">No known monster</span>' : `${esc(mobs[0].e.name)}${mobs.length > 1 ? ` <span class="dim">+${mobs.length - 1} more</span>` : ""}`}</td>
-      <td class="num c-price">${p ? `<span class="mz">~${fmtMz(p[0])}</span>` : '<span class="dim">—</span>'}</td></tr>`;
+  const cell = {lv:r => r.lv ? `<span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lv}</span>` : dim, stats:r => stats(r.x), price:r => r.p ? `<span class="mz">~${fmtMz(r.p[0])}</span>` : dim,
+    mobs:({mobs}) => slim ? mobs.length : !mobs.length ? '<span class="dim">No known monster</span>' : `${esc(mobs[0].e.name)}${mobs.length > 1 ? ` <span class="dim">+${mobs.length - 1} more</span>` : ""}`};
+  const rowHtml = r => { const x = r.x; return `<tr data-item="${x.id}" tabindex="0">
+      <td class="mcell c-name"><div class="mc">${itemPic(x)}<div class="mtxt"><div class="mline"><span class="mname">${esc(x.name)}</span></div><small class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</small>${under ? stats(x) : ""}</div></div></td>
+      ${K.slice(1).map(k => `<td class="c-${k}">${cell[k] ? cell[k](r) : icText(icVal(x, k), k)}</td>`).join("")}</tr>`; };
   listDraw(rows, rowHtml, LIST_FIRST, "drops");
 }
+
+/* the lines between the titles: what the column on one side gets, the one on the other side gives */
+{ const mins = K => K.map((k, i) => icW(k, i === K.length - 1)[0]);
+  const now = () => { const T = [...$("thead").querySelectorAll("th")]; return {K:T.map(t => t.dataset.col), w:T.map(t => t.offsetWidth), z:T[0].getBoundingClientRect().width / T[0].offsetWidth || 1}; };
+  const put = ({K, w}, i, d) => { const m = mins(K), v = [...w]; d = Math.max(m[i - 1] - w[i - 1], Math.min(w[i] - m[i], d)); v[i - 1] += d; v[i] -= d;
+    const s = icSlim() ? "s" : "w"; S.dlW = {...S.dlW, [s]:{...(S.dlW || {})[s], ...Object.fromEntries(K.map((k, n) => [k, v[n]]))}}; $("mobTable").style.setProperty("--mcols", icGrid(K)); };
+  const head = $("thead"), hit = ev => ev.target.closest(".thdrag");
+  head.addEventListener("pointerdown", ev => { const h = hit(ev); if (!h || ev.button) return; ev.preventDefault();
+    const a = now(), i = +h.dataset.dragcol, x0 = ev.clientX, id = ev.pointerId; let moved = false; document.body.classList.add("coldrag");
+    const move = e => { if (e.pointerId === id && (moved ||= Math.abs(e.clientX - x0) > 2)) put(a, i, (e.clientX - x0) / a.z); };
+    const end = e => { if (e.pointerId !== id) return; removeEventListener("pointermove", move); for (const t of ["pointerup", "pointercancel"]) removeEventListener(t, end); document.body.classList.remove("coldrag");
+      if (moved){ save(); COL_DRAG = true; setTimeout(() => COL_DRAG = false); } };   // the click that follows must not sort
+    addEventListener("pointermove", move); for (const t of ["pointerup", "pointercancel"]) addEventListener(t, end); });
+  head.addEventListener("dblclick", ev => { if (!hit(ev) || !S.dlW) return; S.dlW = {...S.dlW, [icSlim() ? "s" : "w"]:undefined}; save(); renderList(); });
+  head.addEventListener("keydown", ev => { const h = hit(ev), d = {ArrowLeft:-16, ArrowRight:16}[ev.key]; if (h && d){ ev.preventDefault(); put(now(), +h.dataset.dragcol, d); save(); } });
+  for (const m of ["(max-width:759px)", "(min-width:1000px)"]) matchMedia(m).addEventListener("change", () => { icClose(); if (S.listTab === "drops") renderList(); });
+}
+let COL_DRAG = false;
+/* the window of the + : which columns there are */
+function icMenu(){
+  const K = icCols(), on = icOn(), full = k => !on.includes(k) && !(k === "stats" && !icWide()) && icNeed([...K, k]) > icRoom();
+  const chips = L => `<div class="colchips">${L.map(([k, l]) => { const o = on.includes(k) || K.includes(k); return `<button type="button" class="colchip${o ? " on" : ""}" data-dcol="${k}" aria-pressed="${o}"${!o && full(k) ? " disabled" : ""}>${o ? "✓" : "+"} ${l.trim()}</button>`; }).join("")}</div>`;
+  let p = $("dlPop"); if (!p){ p = document.createElement("div"); p.id = "dlPop"; p.className = "dlpop"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", "Columns"); document.body.append(p); }
+  p.innerHTML = `<h4>Columns</h4>${chips(IC_BASE)}<h4>Add a property</h4>${chips(IC_X)}<p class="note">${IC_X.some(([k]) => full(k)) ? "No room for more columns: remove one first." : "Click a title to sort by it. The funnel next to it shows only the items that have it."}</p>${S.dlCols || icWid() ? '<button type="button" class="btn small" data-dcolreset="1">Back to the normal columns</button>' : ""}`;
+  const b = $("dlPlus"); b.setAttribute("aria-expanded", true); const r = b.getBoundingClientRect(), z = r.width / b.offsetWidth || 1, W = innerWidth / z, H = innerHeight / z, top = r.bottom / z + 8;
+  p.style.left = Math.max(8, Math.min(W - p.offsetWidth - 8, r.right / z - p.offsetWidth)) + "px"; p.style.top = Math.max(8, Math.min(top, H - p.offsetHeight - 8)) + "px";
+}
+const icClose = () => { const p = $("dlPop"); if (!p) return; p.remove(); $("dlPlus")?.setAttribute("aria-expanded", false); };
+function icPick(k){
+  const on = [...icOn()], shown = on.includes(k) || icCols().includes(k);
+  if (shown){ S.dlCols = on.filter(q => q !== k); DLS.f = {...DLS.f}; delete DLS.f["h_" + k]; if (DLS.sort === k) Object.assign(DLS, {sort:S.dlCols.includes("lv") ? "lv" : "name", dir:1}); } else S.dlCols = [...on, k];
+  save(); renderList(); icMenu();
+}
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && $("dlPop")){ ev.stopPropagation(); icClose(); $("dlPlus")?.focus(); } }, true);
+document.addEventListener("scroll", ev => { if (ev.target.id !== "dlPop") icClose(); }, true);
 
 /* the maps: every map with monsters, their levels, and the EXP per hour players get there */
 /* the town a map belongs to = the start of its id */
@@ -171,11 +229,11 @@ function itemHtml(id){
   const x = dropItems().get(+id); if (!x) return "";
   const {it, sc} = x, B = [], K = [], star = STAR_LIST.find(s => s[0] === x.name), fx = USE_FX[x.name], pet = /^Pet Equip (\w+) Scroll: (\w+)/.exec(x.name);
   if (it){
-    const req = REQ_LBL.map((l, i) => ["Needs " + l, it.req[i]]).filter(q => q[1]), jobs = Object.entries(JOB_BIT).filter(([, b]) => b && it.job & b).map(([k]) => k[0].toUpperCase() + k.slice(1));
+    const req = REQ_LBL.map((l, i) => ["Needs " + l, it.req[i]]).filter(q => q[1]), jobs = itemJobs(it);
     const wpn = SUB_TO_SLOT(it.sub) === "weapon", mag = x.st.matk > (x.st.watk || 0) ? "matk" : "watk", hi = it.lv > S.level;
     const st = STAT_LBL.filter(([k]) => x.st[k]).map(([k, l]) => [l, `${x.st[k] > 0 && !wpn ? "+" : ""}${x.st[k]}`, "", x.st[k] < 0 ? "bad" : "ok", k]);
     if (wpn) st.sort((a, b) => (b[4] === mag) - (a[4] === mag));
-    if (it.spd) st.splice(1, 0, ["Attack speed", it.spd <= 3 ? "Faster" : it.spd <= 5 ? "Fast" : it.spd === 6 ? "Normal" : it.spd <= 8 ? "Slow" : "Slower", `speed ${it.spd}`, it.spd <= 6 ? "ok" : it.spd <= 8 ? "near" : "bad"]);
+    if (it.spd) st.splice(1, 0, ["Attack speed", itemSpd(it.spd), `speed ${it.spd}`, it.spd <= 6 ? "ok" : it.spd <= 8 ? "near" : "bad"]);
     if (it.slots) st.push(["Upgrade slots", it.slots, "", "ok"]);
     B.push(...st.splice(0, 2));   // a weapon: its attack and speed; other items: their first two stats
     K.push(["Item level", hi ? `<span class="bad" title="${it.lv - S.level} above you">${it.lv}</span>` : it.lv || "Any"], ...st.map(q => q.slice(0, 2)), ...req, ["Job", jobs.join(", ") || "All", jobs.length > 1]);
@@ -300,7 +358,13 @@ document.addEventListener("click", ev => {   // capture: before the row or tile 
   if (q("#winBack") || (q("#mobShade") && document.body.classList.contains("mapfront") && WINS.length > 1)){ ev.stopPropagation(); winBack(); return; }
   if (b = q("[data-listtab]")){ if (S.listTab !== b.dataset.listtab){ S.listTab = b.dataset.listtab; save(); renderList(); } return; }
   if (b = q("[data-dcat]")){ const L = listState(); L.cat = L.cat === +b.dataset.dcat ? -1 : +b.dataset.dcat; renderList(); return; }
-  if (b = q("[data-dsort]")){ const L = listState(), k = b.dataset.dsort; L.dir = L.sort === k ? -L.dir : k === "name" || k === "lv" ? 1 : -1; L.sort = k; renderList(); return; }
+  if ($("dlPop") && !q("#dlPop,#dlPlus")) icClose();
+  if (COL_DRAG || q(".thdrag")){ ev.stopPropagation(); return; }
+  if (q("#dlPlus")){ if ($("dlPop")) icClose(); else icMenu(); return; }
+  if (b = q("[data-dcol]")){ icPick(b.dataset.dcol); return; }
+  if (q("[data-dcolreset]")){ S.dlCols = S.dlW = undefined; DLS.f = Object.fromEntries(Object.entries(DLS.f).filter(([k]) => !k.startsWith("h_"))); if (IC_X.some(c => c[0] === DLS.sort)) Object.assign(DLS, {sort:"lv", dir:1}); save(); icClose(); renderList(); return; }
+  if (b = q("[data-dhas]")){ const k = "h_" + b.dataset.dhas; DLS.f = {...DLS.f, [k]:!DLS.f[k]}; renderList(); return; }
+  if (b = q("[data-dsort]")){ const L = listState(), k = b.dataset.dsort; L.dir = L.sort === k ? -L.dir : ["name", "lv", "spd", "job"].includes(k) ? 1 : -1; L.sort = k; renderList(); return; }
   if (b = q("#tbody tr[data-item]")){ winOpen("item", b.dataset.item); return; }
   if (b = q("#tbody tr[data-map]")){ winOpen("map", b.dataset.map); return; }
   // map links, and links to an item (data-item), open our own window (ctrl or middle click: in a new tab)
