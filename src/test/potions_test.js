@@ -10,7 +10,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));await p.goto('https://damagecheck.it/');await p.click('#welcomeTry');await p.waitForTimeout(1500);
   await p.evaluate(([k,set])=>{const S=JSON.parse(localStorage.getItem(k));Object.assign(S,{charTemplate:false,charImported:true,charName:'Test',tour:'done',pots:[],buffs:{},dmgBuffs:{},statWin:null,...set});S.char={...S.char,...set.char};window.onbeforeunload=null;localStorage.setItem('T',JSON.stringify(S));},[K,set]);
   await c.addInitScript(k=>{const t=localStorage.getItem('T');if(t){localStorage.setItem(k,t);localStorage.removeItem('T');}},K);await p.reload();await p.waitForTimeout(1500);return p;};
- const ed=async(p,k)=>{await p.click(`.edb[data-ed=${k}]`);await p.waitForTimeout(500);};   // open the window of one of the three buttons
+ const ed=async(p,k)=>{await p.click(`.edb[data-ed=${k}]`,{position:{x:24,y:14}});await p.waitForTimeout(500);};   // open the window of one of the three buttons
  const num=p=>p.evaluate(()=>document.querySelector('#skillInfo .gc:nth-child(2) dd').textContent+document.querySelector('#accNote b').textContent),names=(p,s)=>p.$$eval(s,L=>L.filter(e=>e.offsetParent).map(e=>e.textContent));
  // physical: attack, accuracy, crit, speed, evasion, defense; not magic
  let p=await open({viewport:{width:1500,height:1000}},{extraAcc:7,skill:'power-strike',char:{cls:'warrior',job:'fighter'}});

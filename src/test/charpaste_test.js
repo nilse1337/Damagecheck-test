@@ -15,7 +15,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  if(OUT) await p.screenshot({path:OUT+'/rust.png'});
  for(const q of ['#cbAva','#inName','#cbSub']){await p.click(q,{position:{x:4,y:4}});assert(await sel(),q);await p.click('.sechead[data-c=char] b');assert(!await sel(),'click elsewhere '+q);}
  // the editor under the character is not the paste spot; every button there opens its own window
- for(const [k,L] of [['pots',['.mpots']],['buffs',['.mbuffs']],['char',['.cg-char .gb','.cg-atk .gb','.mstats']]]){await p.click(`.edb[data-ed=${k}]`);await p.waitForTimeout(500);assert(!await sel(),'the button only opens');for(const s of L)assert(await p.isVisible(s),s);}
+ for(const [k,L] of [['pots',['.mpots']],['buffs',['.mbuffs']],['char',['.cg-char .gb','.cg-atk .gb','.mstats']]]){await p.click(`.edb[data-ed=${k}]`,{position:{x:24,y:14}});await p.waitForTimeout(500);assert(!await sel(),'the button only opens');for(const s of L)assert(await p.isVisible(s),s);}
  await p.fill('.mstats [data-char=str]','123');assert(!await sel(),'typing a stat');
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).char.str,K),123);await p.click('.edb[data-ed=char]');await p.waitForTimeout(500);assert(!await p.isVisible('.mstats'));
  await p.click('#cbAva',{position:{x:4,y:4}});if(OUT) await p.screenshot({path:OUT+'/gekozen.png'});
