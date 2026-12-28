@@ -2375,7 +2375,7 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .impbufbox .impbufbar.open{margin:-2px -4px 8px;width:calc(100% + 8px)}.impbufbar small{font-weight:400;color:var(--muted)}
 .impbufbox{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;background:var(--panel)}.impbufhead{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.impbufhead b{font-size:15px}
 .impbuftabs{display:flex;gap:6px;margin-bottom:8px}.impbuftabs button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--text);font:600 13px system-ui;cursor:pointer}.impbuftabs button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}.impbuftabs i{font-style:normal;background:var(--good);color:#04220f;border-radius:999px;padding:0 6px;margin-left:4px;font-size:11px}
-.impbuflist{display:flex;flex-direction:column;gap:6px}
+.impbuflist{display:flex;flex-direction:column;gap:6px}[data-impbufmore][aria-expanded=false] svg{transform:scaleY(-1)}
 .impevbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:relative;width:100%}.impev{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 4px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);font-size:13px;font-weight:700}
 .impev input{width:58px;padding:6px 8px;border-radius:7px;border:1px solid var(--line2);background:var(--bg);color:var(--text);font:700 14px var(--mono)}.impevx{border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px}
 .impevadd{width:34px;height:34px;border-radius:10px;border:1px dashed var(--line2);background:none;color:var(--text);font:800 20px/1 system-ui;cursor:pointer}.impevadd:hover{border-style:solid;border-color:var(--accent)}
@@ -6477,15 +6477,22 @@ function renderImpBuffs(){
     return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : b.fx || fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
       ${b.lv && on ? `<label class="impbufin ${st.ask && st.ask[b.id] ? "ask" : ""}">${st.ask && st.ask[b.id] ? "Which level?" : "Level"}<input type="number" min="1" max="${b.lv}" inputmode="numeric" data-implv="${b.id}" value="${buffLv(st, b)}"></label>` : ""}
       ${b.custom && on ? evFields(st, mage) : ""}</div>`; };
+  // the first 4, and whatever is picked; the double arrow shows the rest (Niels 28 Dec)
+  const inTab = list.filter(b => b.cat === tab), shown = st.all ? inTab : inTab.filter((b, i) => i < 4 || st.sel.has(b.id)), rest = inTab.length - shown.length;
+  const more = rest || (st.all && inTab.length > 4) ? foldBtn(`data-impbufmore="1" aria-expanded="${!!st.all}"`, "the rest").replace(/aria-label="[^"]*"/, "").replace("Close", rest ? `${rest} more` : "Show fewer") : "";
   box.innerHTML = `<div class="impbufbox"><button type="button" class="impbufbar open" data-impbufclose="1" aria-expanded="true">✨ ${seen ? "Were these buffs active?" : "Buffs active?"}<i class="impbufchev">▴</i></button><div class="impbufhead"><span class="note">${seen ? `The window showed ${[fx({magic:mb, acc:ab, wdef:wb, speed:spb}), red ? "a red ATTACK (a weapon attack buff)" : ""].filter(Boolean).join(" and ")} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
     <div class="impbuftabs">${cats.map(([c, l]) => { const n = list.filter(b => b.cat === c && st.sel.has(b.id)).length; return `<button type="button" class="${c === tab ? "on" : ""}" data-impbuftab="${c}">${l}${n ? ` <i>${n}</i>` : ""}</button>`; }).join("")}</div>
-    <div class="impbuflist">${list.filter(b => b.cat === tab).map((b, i, L) => (b.grp && b.grp !== (L[i - 1] || {}).grp ? `<div class="itgh">${b.grp}</div>` : "") + row(b)).join("")}</div>
+    <div class="impbuflist">${shown.map((b, i, L) => (b.grp && b.grp !== (L[i - 1] || {}).grp ? `<div class="itgh">${b.grp}</div>` : "") + row(b)).join("")}${more}</div>
     <div class="impbufsum">${anyTot ? `Taken off your stats: <b>${fx(tot)}</b>` : nSel ? "What you picked doesn't change these stats, they stay as scanned." : "No buffs picked — the stats stay as scanned."}</div>${foldEnd("[data-impbufclose]", "the buffs")}</div>`;
 }
 document.addEventListener("click", e => {
   if (e.target.closest("[data-impbufopen]")){ IMP_BUFFS.open = true; renderImpBuffs(); return; }
   if (e.target.closest("[data-impbufclose]")){ IMP_BUFFS.open = false; renderImpBuffs(); return; }   // only folds it: what's picked stays
-  const t = e.target.closest("[data-impbuftab]"); if (t){ IMP_BUFFS.tab = t.dataset.impbuftab; renderImpBuffs(); return; }
+  const t = e.target.closest("[data-impbuftab]"); if (t){ IMP_BUFFS.tab = t.dataset.impbuftab; IMP_BUFFS.all = false; renderImpBuffs(); return; }
+  if (e.target.closest("[data-impbufmore]")){ const had = new Set([...document.querySelectorAll("#impBuffs [data-impbuff]")].map(x => x.dataset.impbuff)), all = IMP_BUFFS.all = !IMP_BUFFS.all; renderImpBuffs();
+    const rows = [...document.querySelectorAll("#impBuffs [data-impbuff]")], to = all ? rows.find(x => !had.has(x.dataset.impbuff)) : rows[0];   // on to the first new one, or back to the top
+    if (to) to.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block:all ? "center" : "nearest"});
+    const m = document.querySelector("[data-impbufmore]"); if (m) m.focus({preventScroll:true}); return; }
   if (e.target.closest("[data-impevpick]")){ IMP_BUFFS.evPick = !IMP_BUFFS.evPick; renderImpBuffs(); return; }
   const ak = e.target.closest("[data-impevaddk]"); if (ak){ const k = ak.dataset.impevaddk; if (!IMP_BUFFS.evKeys.includes(k)) IMP_BUFFS.evKeys.push(k); IMP_BUFFS.evPick = false; renderImpBuffs();
     const inp = document.querySelector(`[data-impev="${k}"]`); if (inp) inp.focus(); return; }
