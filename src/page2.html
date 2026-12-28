@@ -653,7 +653,7 @@ html.touring :is(#toast,.medpop,.annpop),html[data-win~="impModal"] .wcard{displ
 #pageGear .gpanel{padding:14px 16px}#pageGear .gpanel .buildcard{margin:0;border:0;padding:0;background:none}
 #pageGear .col{padding:16px 18px}
 #pageGear .colhead h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase}
-#pageGear .gtool2{display:flex;gap:8px;justify-content:space-between;margin-top:12px}
+#pageGear .gtool2{grid-template-columns:1fr;gap:8px;justify-content:space-between;margin-top:12px}
 .tile .tmore{position:absolute;right:10px;bottom:9px;font:600 11.5px/1 inherit;color:var(--muted);background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:6px 9px;cursor:pointer;text-decoration:none;opacity:1}
 .tile .tmore,.tile.open .tmore{text-decoration:none!important}.tile .tmore:hover,.tile.open .tmore{color:var(--text);border-color:var(--accent)}
 .ttrow2{grid-template-columns:26px 64px 1fr 76px 92px 92px 92px!important}
@@ -3443,6 +3443,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
       <div class="gtool2">
         <button class="btn small" id="btnManualGear" hidden>✏️ Manual input equipment</button>
         <button class="btn small" id="btnShotGear" hidden>📷 Add from screenshots</button>
+        <button class="btn small primary" data-update="gear">🛡 Update all gear</button>
         <button class="btn ghost small" id="gearClear">Clear all gear</button>
         <label id="gearDrop" hidden><input type="file" id="gearFile" accept="image/*" multiple hidden></label>
         <div id="liveBox" hidden></div>
