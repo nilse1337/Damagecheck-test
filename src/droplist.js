@@ -88,9 +88,10 @@ const dropFits = ({x, mobs, lv, p}, f) => (!f.lo || lv >= f.lo) && (!f.hi || lv 
   && (!f.boss || (f.boss === "yes" ? mobs.length && mobs.every(q => q.e.isBoss) : mobs.some(q => !q.e.isBoss))) && (!f.sub || x.it && "e" + x.it.sub === f.sub) && (!f.st || dropGives(x, f.st)) && (!f.rate || x.cat === 2 && x.name.endsWith(": " + f.rate)) && (!f.price || p && p[0] >= f.price) && IC_X.every(([k]) => !f["h_" + k] || icVal(x, k) !== undefined);
 $("fSub").insertAdjacentHTML("beforeend", SUBTYPES.map((n, i) => `<option value="e${i}">${n}</option>`).join(""));
 $("fSt").insertAdjacentHTML("beforeend", STAT_LBL.map(([k, l]) => `<option value="${k}">${l}</option>`).join(""));
-/* the search: the name, or for a scroll its success rate with words of the name in any order ("60% gloves attack", "overall dex 10"); halfway typed counts too, "10%" is not 100% */
+/* the search: every word somewhere in the name, in any order; a number is a scroll's success rate ("int cape", "60% gloves attack"). Halfway typed counts too, "10%" is not 100%, and "int" is the stat, not Intermediate */
 const SC_RATE = {Lesser:100, Intermediate:60, Greater:10, Chaos:10};
-const dropHit = (name, q) => { q = q.replace(/’/g, "'"); const n = name.toLowerCase().replace(/’/g, "'"), r = SC_RATE[name.split(" Scroll: ")[1]] + "%"; return n.includes(q) || q.split(/\s+/).some(w => /^\d+%?$/.test(w)) && q.split(/\s+/).every(w => /^\d+%?$/.test(w) ? r.startsWith(w) : n.includes(w)); };
+const dropHit = (name, q) => { const low = t => t.toLowerCase().replace(/’/g, "'"), n = low(name), r = SC_RATE[name.split(" Scroll: ")[1]] + "%";
+  return low(q).split(/\s+/).every(w => (w === "int" ? n.replace(": intermediate", "") : n).includes(w) || /^\d+%?$/.test(w) && r.startsWith(w)); };
 /* the columns: what stands there by itself, and the properties the + behind the last title adds. A click on a title sorts, the funnel of an added one (f.h_<key>) shows only the items that have it.
    Per device: S.dlCols = the shown ones, S.dlW = the widths, {s: phone, w: wider} */
 const IC_BASE = [["lv", "Item level", "Lv"], ["stats", "Stats"], ["mobs", "Dropped by", "Mobs"], ["price", "Price"]], IC_X = [...STAT_LBL.map(([k, l]) => [k, l.replace("DEF", "Def")]), ["slots", "Slots"], ["spd", "Attack speed", "Speed "], ["job", "Job"], ["rate", "Scroll success", "Success"]];
@@ -102,7 +103,7 @@ const icVal = (x, k) => (k === "slots" ? x.it && x.it.slots : k === "spd" ? x.it
 const icText = (v, k) => v === undefined || v === false || v === null ? '<span class="dim">—</span>' : k === "spd" ? itemSpd(v) : k === "rate" ? v + "%" : k === "slots" || k === "job" ? v : v ? (v > 0 ? "+" : "") + v : "✓";
 const icOn = () => S.dlCols || (icSlim() ? ["lv", "stats", "price"] : IC_BASE.map(c => c[0]));
 /* [narrowest, normal width, does it grow along] of a column; the last one also holds the + */
-const icW = (k, last) => { const [a, b, g] = icSlim() ? {name:[92, 150, 1], lv:[46, 48], mobs:[44, 60], price:[50, 58]}[k] || [54, 68] : {name:[170, 260, 1], lv:[72, 108], stats:[80, 220, 1], mobs:[76, 200, 1], price:[60, 100], spd:[60, 120], job:[60, 120], rate:[60, 110]}[k] || [64, 100]; return [a + last * 22, b + last * 22, g]; };
+const icW = (k, last) => { const [a, b, g] = icSlim() ? {name:[92, 150, 1], lv:[46, 48], mobs:[44, 60], price:[50, 58]}[k] || [54, 68] : {name:[170, 260, 1], lv:[72, 128], stats:[80, 220, 1], mobs:[76, 200, 1], price:[60, 100], spd:[60, 120], job:[60, 120], rate:[60, 110]}[k] || [64, 100]; return [a + last * 22, b + last * 22, g]; };
 const icNeed = K => K.reduce((t, k, i) => { const [a, b, g] = icW(k, i === K.length - 1); return t + (g || icWid() ? a : b); }, 0), icWid = () => (S.dlW || {})[icSlim() ? "s" : "w"], icRoom = () => $("mobTable").clientWidth ? $("mobTable").clientWidth - 18 : 1e4;   // 18: the edge around the rows
 /* the shown columns: the fixed ones in their own order, then the added ones; also what the list is sorted or filtered by. What doesn't fit on this screen stays away */
 function icCols(){
@@ -193,7 +194,7 @@ const mapsOpened = () => { try { return JSON.parse(localStorage.getItem(MAPS_KEY
 const mapsAdd = id => { try { localStorage.setItem(MAPS_KEY, JSON.stringify({opened:mapsSeen(mapsOpened(), id, Date.now())})); } catch(e){} };
 function renderMapList(){
   const every = Object.entries({...NPC_MAPS, ...MAP_NAMES}).map(([id, [map, street]]) => { const mobs = mapMobs(id), n = mobs.reduce((t, q) => t + q.n, 0), L = mobs.map(q => q.e.level);
-    return {id, map, street, area:mapArea(id), mobs, n, lv:n && mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, npcs:(MAP_NPCS[id] || []).map(q => q[1]), lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }), all = every.filter(r => r.n), q = MLS.q.trim().toLowerCase(), hit = t => t.toLowerCase().includes(q);
+    return {id, map, street, area:mapArea(id), mobs, n, lv:n && mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, npcs:(MAP_NPCS[id] || []).map(q => q[1]), lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }), all = every.filter(r => r.n), q = MLS.q.trim().toLowerCase(), words = q.split(/\s+/), hit = t => words.every(w => t.toLowerCase().includes(w));
   const slim = matchMedia("(max-width:759px)").matches, cat = MAP_AREAS[MLS.cat], f = MLS.f;
   { const o = document.querySelector('#fPanel [data-mf="el"] [value="mine"]'); o.hidden = o.disabled = !RR.sk.el; if (!RR.sk.el && f.el === "mine") f.el = ""; }
   listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 68px" : "minmax(200px,1.2fr) 142px minmax(140px,1fr) minmax(64px,90px) minmax(84px,130px)");
