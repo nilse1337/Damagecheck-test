@@ -56,29 +56,36 @@ const perHitPct = (e, base) => base.avgHit > 0 ? e.v.avgHit / base.avgHit - 1 : 
 
 /* best wearable item per slot (current item counts as a candidate) */
 /* never measured on the monster you picked: always on the plain target at your level (gTarget), so the advice is the same whatever is selected */
-function computeSets(){
+/* goal: what every slot is picked for first (the Goal buttons); equal for the goal = the most damage */
+function computeSets(goal = "damage"){
   const mob = gTarget();
   const model = gearModel(), base = valueWith({}, model, mob), cls = S.char.cls;
   const single = (slot, nw) => evalLoadout({[slot]: nw}, model, mob, base).pct;
+  // the weapon goes for damage under every goal but Attack: a weak weapon with some accuracy or crit is never the best one
+  const magic = RR.sk.type === "magic", prim = magic ? "int" : model.wm.P;
+  const goalOf = (slot, st) => goal === "attack" ? (magic ? st.matk : st.watk) || 0 : slot === "weapon" ? 0
+    : goal === "crit" ? (st.critRate || 0) + (st.critDamage || 0) * 0.5 : goal === "main" ? st[prim] || 0 : goal === "accuracy" ? (st.acc || 0) + accFromStats(st) : 0;
+  const beats = (a, b) => Math.abs(a.m - b.m) > 1e-6 ? a.m > b.m : a.pct > b.pct + 1e-6;   // {m: for the goal, pct: damage}
+  const same = (a, b) => !beats(a, b) && !beats(b, a);
   const grade = S.scrollGrade;   // global default (per-slot choice via gradeOf)
   // value of an item after filling its free slots with the best scroll of the chosen grade
   const scOpts = {};
   const potential = (slot, st, sub, free) => {
     const raw = single(slot, {st, sub});
     const g = gradeOf(slot);
-    if (!(free > 0) || !g) return {pct:raw, raw, sc:null, st};
+    if (!(free > 0) || !g) return {pct:raw, m:goalOf(slot, st), raw, sc:null, st};
     const target = SCROLL_TARGET[sub], ck = target + "|" + g;
     const opts = scOpts[ck] || (scOpts[ck] = scrollsFor(target, g));
-    let bp = raw, bsc = null, bst = st;
-    for (const sc of opts){ const s2 = addSt(st, sc.st, free), p = single(slot, {st:s2, sub}); if (p > bp + 1e-9){ bp = p; bsc = sc; bst = s2; } }
-    return {pct:bp, raw, sc:bsc, st:bst};
+    let best = {pct:raw, m:goalOf(slot, st), raw, sc:null, st};
+    for (const sc of opts){ const s2 = addSt(st, sc.st, free), o = {pct:single(slot, {st:s2, sub}), m:goalOf(slot, s2), raw, sc, st:s2}; if (beats(o, best)) best = o; }
+    return best;
   };
   const pick = {};
   for (const slot of SET_SLOTS){
     const cur = S.gear[slot];
     const subs = slot === "weapon" ? jobOf().weapons : SLOT_SUBS[slot];
     let best = null, keepBest = null;
-    if (cur){ const pv = potential(slot, cur.st, cur.sub, cur.slots || 0); keepBest = {keep:true, it:null, st:cur.st, name:cur.name || SUBTYPES[cur.sub], sub:cur.sub, slots:cur.slots || 0, pct:pv.pct, raw:pv.raw, potSt:pv.st}; }
+    if (cur){ const pv = potential(slot, cur.st, cur.sub, cur.slots || 0); keepBest = {keep:true, it:null, st:cur.st, name:cur.name || SUBTYPES[cur.sub], sub:cur.sub, slots:cur.slots || 0, pct:pv.pct, m:pv.m, raw:pv.raw, potSt:pv.st}; }
     for (const it of ITEMS){
       if (!subs.includes(it.sub) || !usable(it, cls)) continue;
       if (slot === "weapon" && !weaponOK(it.sub)) continue;
@@ -87,11 +94,11 @@ function computeSets(){
       // best fresh item (all slots free) for your level, regardless of what you wear now;
       // equal damage (e.g. shields, ACC-only hats): the higher-level / sturdier item wins
       const tot = st => Object.values(st).reduce((a,v) => a + v, 0);
-      if (!best || pv.pct > best.pct + 1e-6 || (Math.abs(pv.pct - best.pct) <= 1e-6 && (best.keep || it.lv > best.it.lv || (it.lv === best.it.lv && tot(it.st) > tot(best.it.st))))) best = {keep:false, it, st:it.st, name:it.name, sub:it.sub, slots:it.slots, pct:pv.pct, raw:pv.raw, potSt:pv.st};
+      if (!best || beats(pv, best) || (same(pv, best) && (best.keep || it.lv > best.it.lv || (it.lv === best.it.lv && tot(it.st) > tot(best.it.st))))) best = {keep:false, it, st:it.st, name:it.name, sub:it.sub, slots:it.slots, pct:pv.pct, m:pv.m, raw:pv.raw, potSt:pv.st};
     }
     if (!best) best = keepBest;   // nothing in MeowDB you can wear for this slot
-    // never suggest a swap that lowers your damage: keep what you wear when it is as good or better
-    else if (keepBest && keepBest.pct >= best.pct - 1e-6) best = keepBest;
+    // keep what you wear when it is as good or better for the goal
+    else if (keepBest && !beats(best, keepBest)) best = keepBest;
     if (slot === "shield" && pick.weapon && TWO_HANDED.includes(pick.weapon.sub)) best = null;   // no shield with a two-handed weapon
     if (best) pick[slot] = best;
   }
@@ -102,7 +109,7 @@ function computeSets(){
   const ovVal = pick.overall ? evalLoadout(ovLoad, model, mob, base).pct : -1e9;
   const tbVal = (pick.top || pick.bottom) ? evalLoadout(tbLoad, model, mob, base).pct : -1e9;
   const load = {};
-  const useOverall = !!pick.overall && ovVal >= tbVal - 1e-9;
+  const useOverall = !!pick.overall && !beats({m:(pick.top ? pick.top.m : 0) + (pick.bottom ? pick.bottom.m : 0), pct:tbVal}, {m:pick.overall.m, pct:ovVal});
   for (const slot of SET_SLOTS){
     if (useOverall && (slot === "top" || slot === "bottom")){ if (S.gear[slot]) load[slot] = null; continue; }
     if (!useOverall && slot === "overall"){ if (S.gear.overall) load.overall = null; continue; }
@@ -121,8 +128,8 @@ function computeSets(){
     let bestSc = null;
     for (const sc of opts){
       const trial = Object.assign({}, load, {[slot]: {st:addSt(p.st, sc.st), sub:p.sub}});
-      const g = evalLoadout(trial, model, mob, base).pct - set.pct;
-      if (g > 1e-6 && (!bestSc || g > bestSc.g)) bestSc = {sc, g};
+      const g = evalLoadout(trial, model, mob, base).pct - set.pct, o = {sc, g, pct:g, m:goalOf(slot, sc.st)};
+      if (beats(o, bestSc || {m:0, pct:0})) bestSc = o;
     }
     // no scroll changes the damage (e.g. ACC on a hat): still apply the useful one you picked
     if (!bestSc && opts.length && free > 0){
@@ -135,7 +142,7 @@ function computeSets(){
   }
   const loadScrolled = Object.assign({}, load, scrolled);
   const withScrolls = evalLoadout(loadScrolled, model, mob, base);
-  return {mob, base, model, pick, load, set, useOverall, scrollRows, loadScrolled, withScrolls, grade};
+  return {mob, base, model, pick, load, set, useOverall, scrollRows, loadScrolled, withScrolls, grade, goal};
 }
 
 /* character stats as they would be with a loadout: used for the Monsters page preview */
@@ -169,6 +176,7 @@ function setWhy(R){
   else if (bk === "none") focus = `you play ${B.l}, so it puts everything into ${main} and ${atk} and only picks gear you can wear without adding ${sec}`;
   else if (bk === "low") focus = `you play ${B.l}, so it goes for ${main} and ${atk} and only uses ${sec} where an item needs it`;
   else focus = `you play ${B ? B.l : "your build"}, so it goes for ${main} and ${atk}, using the ${sec} you keep for gear to wear the best items for Lv ${S.level}`;
+  if (R.goal !== "damage") focus = `you picked the goal <b>${esc(goalLabel(R.goal, GOALS.find(g => g[0] === R.goal)[1]))}</b>, so every slot takes the item and scrolls that give the most of it; damage decides between equal ones${R.goal === "attack" ? "" : ". Your weapon always goes for damage"}`;
   // the build's goal and why this kind of set suits it
   const M = main, SE = sec;
   const goal = !G ? "" : (gk === "bandit" && bk === "str") ? `Goal of a STR bandit: the most damage per hit. Bandit damage comes from LUK, and STR-requirement daggers hit harder than DEX ones, so every point that isn't needed for a dagger goes into LUK; DEX gives a bandit almost nothing, so it's left out.`
@@ -184,7 +192,7 @@ function setWhy(R){
   const open = S.whyOpen === true;
   if (!open) return `<div class="setwhy closed" data-whytog="1" title="Show why this set was picked"><span class="whycar">▸</span> <b>🧭 Build goal & why this set</b></div>`;
   return `<div class="setwhy"><div class="whyhead" data-whytog="1" title="Hide"><span class="whycar">▾</span> <b>🧭 Build goal & why this set</b></div>${goal ? `<div class="sgoal"><b>Build goal:</b> ${goal}</div>` : ''}<b>Why this set:</b> ${focus}.
-    ${pct > 0.0005 ? `Compared to what you wear it adds ${d || 'stats'} → <b class="ok">+${(pct*100).toFixed(1)}% damage</b>.` : `Your current gear is already the best for this build — nothing here beats it.`}
+    ${pct > 0.0005 || (R.goal !== "damage" && d) ? `Compared to what you wear it changes ${d || 'stats'} → <b class="${pct < 0 ? 'bad' : 'ok'}">${pct < 0 ? '−' : '+'}${Math.abs(pct*100).toFixed(1)}% damage</b>.` : `Your current gear is already the best for this build — nothing here beats it.`}
     ${gains.length ? `Biggest gains: ${gains.slice(0, 3).map(([l, g, n]) => `${esc(n)} (${l.toLowerCase()}, +${(g*100).toFixed(1)}%)`).join(', ')}.` : ''}</div>`;
 }
 function setColumn(R){
@@ -212,7 +220,7 @@ function setColumn(R){
       const cur = S.gear[slot], sr = R.scrollRows[slot], gd = sr && sr.bestSc ? sr.bestSc.sc : null;
       const rawOne = p.keep ? 0 : evalLoadout({[slot]: {st:p.st, sub:p.sub}}, R.model, R.mob, R.base).pct;
       const dl = deltaLine(diff(scSt, curSt));
-      if (p.keep) return `<b>Keep your ${esc(p.name)}</b><ul><li>No ${label.toLowerCase()} you can wear at Lv ${S.level} beats it for your build — even a fresh one with every scroll working.</li>${gd && sr.free > 0 ? `<li>Its ${sr.free} free slot${sr.free > 1 ? 's' : ''} with ${esc(gd.target)} ${esc(gd.stat)} ${gd.grade} scrolls are counted in the set total.</li>` : ''}</ul>`;
+      if (p.keep) return `<b>Keep your ${esc(p.name)}</b><ul><li>No ${label.toLowerCase()} you can wear at Lv ${S.level} beats it for ${R.goal === "damage" ? "your build" : "this goal"} — even a fresh one with every scroll working.</li>${gd && sr.free > 0 ? `<li>Its ${sr.free} free slot${sr.free > 1 ? 's' : ''} with ${esc(gd.target)} ${esc(gd.stat)} ${gd.grade} scrolls are counted in the set total.</li>` : ''}</ul>`;
       const same = cur && cur.name && cur.name.toLowerCase() === String(p.name).toLowerCase();
       return `<b>Why ${same ? 'a fresh ' : ''}${esc(p.name)}</b><ul>${same ? `<li>Same item as yours, but new: all ${p.it ? p.it.slots : ''} slots free, so every scroll can still work (yours has failed or used slots).</li>` : ''}
         <li>${cur ? `Compared to your ${esc(cur.name || SUBTYPES[cur.sub])}` : `You have nothing in this slot`}: ${dl || 'same stats'}.</li>
@@ -719,14 +727,15 @@ function renderSets0(){
     $("setTotals").innerHTML = ""; $("scrTotals").innerHTML = "";
     return null;
   }
-  const R = computeSets();
+  const R = computeSets(S.usefulGoal);
   $("colCurHead").innerHTML = colHead("Current gear", "what you pasted", 0, R.base.ko, R.base.ko, "current");
-  $("colSetHead").innerHTML = colHead("Best possible upgrades", "best item per slot for your level and build, all slots free, with the scrolls you pick", R.withScrolls.pct, R.withScrolls.ko, R.base.ko, "set");
-  const ug = S.usefulGrade === undefined ? 60 : S.usefulGrade;
   const segs = (attr, opts, cur, tipf) => `<div class="seg">${opts.map(([v, l]) => `<button data-${attr}="${v}" class="${cur === v ? 'on' : ''}"${tipf ? ` data-tip="${esc(tipf(v))}"` : ''}>${l}</button>`).join("")}</div>`;
+  const goalRow = `<div class="uopt goalrow"><span class="ulbl">Goal</span>${segs("ugoal", GOALS.map(([k, l]) => [k, goalLabel(k, l) + (k === "damage" ? '<span class="gadv">Advice</span>' : '')]), S.usefulGoal || "damage", goalTip)}</div>`;
+  $("colSetHead").innerHTML = colHead("Best possible upgrades", "best item per slot for your level and build, all slots free, with the scrolls you pick", R.withScrolls.pct, R.withScrolls.ko, R.base.ko, "set") + `<div class="utool setgoal">${goalRow}</div>`;
+  const ug = S.usefulGrade === undefined ? 60 : S.usefulGrade;
   $("colScrHead").innerHTML = `<div class="colhead uhead"><div><h3>Most useful upgrades</h3><div class="note">${S.gearView === "set" ? '<b style="color:var(--accent)">on top of the Best possible upgrades</b> · ' : ''}for the goal you pick — keeps going as far as you want</div>
     <div class="utool">
-      <div class="uopt" id="goalRow"><span class="ulbl">Goal</span>${segs("ugoal", GOALS.map(([k, l]) => [k, goalLabel(k, l) + (k === "damage" ? '<span class="gadv">Advice</span>' : '')]), S.usefulGoal || "damage", goalTip)}</div>
+      ${goalRow}
       <div class="uopt"><span class="ulbl">Scrolls</span>${segs("uscroll", [[1,"Yes"],[0,"No"]], S.usefulScroll === false ? 0 : 1, v => v ? 'Count scrolls (pick 100 / 60 / 10% or Chaos per item below)' : 'Leave scrolls out')}</div>
       <div class="uopt"><span class="ulbl">New items</span>${segs("unew", [[1,"Yes"],[0,"No"]], S.usefulNew === false ? 0 : 1)}</div>
     </div>

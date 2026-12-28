@@ -1,4 +1,4 @@
-// Most useful upgrades: Sorting on Fixed keeps the rows in place when a scroll % changes, Auto sorts again; the Chaos choice only uses Chaos scrolls; equal for the goal = most damage first. The selected monster changes nothing.
+// Most useful upgrades: Sorting on Fixed keeps the rows in place when a scroll % changes, Auto sorts again; the Chaos choice only uses Chaos scrolls; equal for the goal = most damage first. The selected monster changes nothing. Best possible upgrades follows the goal.
 // Needs the readable build that build.py leaves behind (/tmp/index.full.html): node src/test/sorting_test.js [screenshot folder]
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('assert');
 const R=path.join(__dirname,'../..'),OUT=process.argv[2];
@@ -46,4 +46,11 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  const gloves=n=>ev(`(()=>{setJob('fpmage');Object.assign(S.char,{int:400,luk:46,magic:500});S.level=80;S.usefulGoal='attack';S.usefulRowGrade={};S.gear={weapon:{name:'',sub:17,st:{matk:90},slots:0},gloves:{name:'${n}',sub:4,st:{int:4,critRate:2,matk:8},slots:0}};renderAll();
   return stackBuys(usefulList(computeSets(),20)).filter(x=>x.slot==='gloves').flatMap(x=>[x,...x.alts||[]]).map(x=>x.name)})()`);
  assert.deepEqual(await gloves('Blue Arten'),['Blue Arten','Dark Arten','Red Arten']);assert.equal((await gloves('Work Gloves'))[0],'Blue Arten');
+ // Best possible upgrades follows the goal: for its own goal no other set gives more, the buttons work, the Perfect build tile stays on damage
+ const goals=['damage','attack','accuracy','crit','main'],out=await ev(`(()=>{S.gear={weapon:{name:'',sub:17,st:{matk:90},slots:0},hat:{name:'',sub:0,st:{int:3},slots:2}};const T={};for(const g of ${JSON.stringify(goals)}){const R=computeSets(g),t={damage:R.withScrolls.pct,attack:0,accuracy:0,crit:0,main:0};
+  for(const [k,v] of Object.entries(R.loadScrolled))if(v&&k!=='stars'){t.attack+=v.st.matk||0;if(k==='weapon')continue;t.accuracy+=(v.st.acc||0)+accFromStats(v.st);t.crit+=(v.st.critRate||0)+(v.st.critDamage||0)/2;t.main+=v.st.int||0;}T[g]=t;}return T})()`);
+ console.log(out);for(const g of goals)for(const o of goals)assert.ok(out[g][g]>=out[o][g]-1e-6,g+' vs '+o);
+ assert.ok(out.accuracy.accuracy>out.damage.accuracy);
+ await ev(`S.gearShow='set';S.usefulGoal='damage';renderAll()`);const perf=await ev(`JSON.stringify(gPerfect(60).pc)`),list=()=>p.$eval('#setList',e=>e.textContent),dmg=await list();
+ await click('#colSetHead [data-ugoal="accuracy"]');assert.notEqual(await list(),dmg);assert.equal(await p.$eval('#colSetHead .goalrow .on',e=>e.dataset.ugoal),'accuracy');assert.equal(await ev(`JSON.stringify(gPerfect(60).pc)`),perf);
  console.log('errs',errs);assert.equal(errs.length,0);await b.close();console.log('OK');})().catch(e=>{console.error(e);process.exit(1)});
