@@ -2760,11 +2760,11 @@ body.mdrawer .dbgstyle{display:none!important}
 #tbody .rct{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;color:var(--text);background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .mmark{width:19px;height:19px;margin-right:5px;vertical-align:-5px}.ipic .mmark{width:57px;height:57px;margin:0;image-rendering:pixelated}.pchip .mmark{margin:0 1px 0 -3px}
 .dlst{display:flex;flex-wrap:wrap;gap:0 10px;max-height:2.8em;overflow:hidden;line-height:1.4;font-size:12.5px;font-weight:600}.dlst>span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}   /* two lines; a stat that doesn't fit is left out whole */
-/* the item list's own columns: lines to drag between the titles, a funnel on the added ones, the + behind the last; text that doesn't fit is cut off with … */
-.list.drops #mobTable th{position:relative;display:flex;align-items:center;gap:4px;min-width:0;box-sizing:border-box}.list.drops #mobTable th.c-stats{cursor:default}.list.drops #mobTable th:last-child{padding-right:30px!important}
-.list.drops .thl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list.drops th .arr{flex:none}
-.list.drops #tbody td{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list.drops #tbody td.c-lv{text-overflow:clip}@media (max-width:759px){.list.drops #mobTable th{gap:2px}.list.drops #mobTable th:last-child{padding-right:30px!important}.list.drops .thfun{width:16px}}.list.drops #tbody tr.listload td,.list.drops #tbody td.empty{white-space:normal}
-.list.drops .mc,.list.drops .mline{min-width:0}.list.drops .mname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0;overflow:hidden;overflow-wrap:break-word;white-space:normal}.list.drops .dlkind{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the columns of the three lists: lines to drag between the titles; on the item list also a funnel on the added ones, the + behind the last; text that doesn't fit is cut off with … */
+.list #mobTable th{position:relative;display:flex;align-items:center;gap:4px;min-width:0;box-sizing:border-box}.list.drops #mobTable th.c-stats{cursor:default}.list.drops #mobTable th:last-child{padding-right:30px!important}
+.list .thl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list th .arr{flex:none}
+.list #tbody td{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list #tbody td:is(.c-lv,.c-level,.c-hit){text-overflow:clip}.list #tbody td.mcell{white-space:normal}@media (max-width:759px){.list #mobTable th{gap:2px}.list:not(.drops) .thdrag{left:-6px;width:12px}.list:not(.drops) .thdrag::before{left:5px}.list.drops #mobTable th:last-child{padding-right:30px!important}.list.drops .thfun{width:16px}}.list #tbody tr.listload td,.list #tbody td.empty{white-space:normal}
+.list .mc,.list .mline{min-width:0}#tbody .mline.mline{flex-wrap:wrap}.list .mname{min-width:0;overflow-wrap:break-word}.list.drops .mname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal}.list.drops .dlkind{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .thdrag{position:absolute;left:-9px;top:0;bottom:0;z-index:1;width:18px;cursor:col-resize;touch-action:none;outline:none}
 .thdrag::before{content:"";position:absolute;left:8px;top:22%;bottom:22%;width:2px;border-radius:2px;background:color-mix(in srgb,var(--muted) 55%,transparent);transition:background .15s}.thdrag:is(:hover,:focus-visible,:active)::before{top:0;bottom:0;background:var(--accent)}
 body.coldrag,body.coldrag *{cursor:col-resize!important;user-select:none!important}
@@ -3776,7 +3776,7 @@ const EXCLUDES = [["boss","👑 Bosses", e => e.isBoss],["undead","💀 Undead",
   ["fs","🔥 Resists fire", e => e.fire === -1],["is","❄ Resists ice", e => e.ice === -1],["miss","❌ Can't hit 100%", e => e.raw < 1],["hit","✅ Can hit 100%", e => e.raw >= 1],["hidden","✕ Hidden by you", e => (S.blacklist || []).includes(e.id)]];
 const ELEMENT_FILTERS = [["all","All elements"],["mine","✔ Weak to my skill"],["fw","🔥 Weak to fire"],["iw","❄ Weak to ice"],["hw","✨ Weak to holy"],["undead","💀 Undead"]];
 /* monster list columns: Lv, HP and EXP by default, the rest can be added under Filters */
-const MCOLS = [["level","Lv","90px"],["hp","HP","110px"],["exp","EXP","100px"],["avoid","Avoid","90px"],["hit","Hit rate","170px"],["missing","ACC","100px"],["ko","Hits","100px"],["eph","EXP / hit","110px"],["mesos","Mesos","100px"]];
+const MCOLS = [["level","Lv"],["hp","HP"],["exp","EXP"],["avoid","Avoid"],["hit","Hit rate"],["missing","ACC"],["ko","Hits"],["eph","EXP / hit"],["mesos","Mesos"]];
 const MCOL_DEF = ["level","hp","exp"];
 const mobCols = () => { const on = Array.isArray(S.mobCols) ? S.mobCols : MCOL_DEF; return MCOLS.filter(c => on.includes(c[0])); };
 const LIMITS = {level:[1,200], baseAcc:[0,9999], darkness:[0,100], skillLv:[1,30], bPrimary:[0,9999], bLuk:[0,9999], bGear:[0,9999]};
@@ -4870,9 +4870,8 @@ function renderList(){
     }
   const [sKey, sDir] = S.sort.split(":");
   const cols = mobCols();
-  const slim = matchMedia("(max-width:759px)").matches;   // (innerWidth made phones lay out the page in the middle of drawing it)
-  $("mobTable").style.setProperty("--mcols", [slim ? "minmax(110px,1fr)" : "minmax(200px,1fr)", ...cols.map(c => slim ? "auto" : c[2])].join(" "));
-  $("thead").innerHTML = [["name","Monster"], ...cols].map(([k,l]) => `<th data-sort="${k}" class="c-${k} ${sKey===k?'sorted':''}">${l} ${sKey===k?`<span class="arr${+sDir>0?'':' dn'}"></span>`:''}</th>`).join("");
+  $("mobTable").style.setProperty("--mcols", icGrid(["name", ...cols.map(c => c[0])]));   // widths: COL_W in droplist.js
+  $("thead").innerHTML = [["name","Monster"], ...cols].map(([k,l],i) => `<th data-sort="${k}" data-col="${k}" class="c-${k} ${sKey===k?'sorted':''}"><span class="thl">${l}</span> ${sKey===k?`<span class="arr${+sDir>0?'':' dn'}"></span>`:''}${colLine(i, l)}</th>`).join("");
   const rows0 = EVAL.filter(passFilters).sort(sorter()), rows = [...rows0.filter(e => S.pinned[e.id]), ...rows0.filter(e => !S.pinned[e.id])];   // pinned ★ monsters first
   const nSpec = S.showSpecial ? 0 : EVAL.filter(isSpecialMob).length;
   $("countNote").innerHTML = `${rows.length} of ${EVAL.length} monsters${nSpec ? ` · ${nSpec} job test / tutorial / (alt) hidden` : ''}${rows.length < EVAL.length ? ' · <a href="#" data-resetf="1" style="color:var(--accent)">show all</a>' : ''}${linkNote()}`;

@@ -93,7 +93,7 @@ const SC_RATE = {Lesser:100, Intermediate:60, Greater:10, Chaos:10};
 const dropHit = (name, q) => { const low = t => t.toLowerCase().replace(/’/g, "'"), n = low(name), r = SC_RATE[name.split(" Scroll: ")[1]] + "%";
   return low(q).split(/\s+/).every(w => (w === "int" ? n.replace(": intermediate", "") : n).includes(w) || /^\d+%?$/.test(w) && r.startsWith(w)); };
 /* the columns: what stands there by itself, and the properties the + behind the last title adds. A click on a title sorts, the funnel of an added one (f.h_<key>) shows only the items that have it.
-   Per device: S.dlCols = the shown ones, S.dlW = the widths, {s: phone, w: wider} */
+   Per device: S.dlCols = the shown ones, S.dlW = the widths, {s: phone, w: wider; sMaps, wMaps, sMobs, wMobs: the other two lists} */
 const IC_BASE = [["lv", "Item level", "Lv"], ["stats", "Stats"], ["mobs", "Dropped by", "Mobs"], ["price", "Price"]], IC_X = [...STAT_LBL.map(([k, l]) => [k, l.replace("DEF", "Def")]), ["slots", "Slots"], ["spd", "Attack speed", "Speed "], ["job", "Job"], ["rate", "Scroll success", "Success"]];
 const icSlim = () => matchMedia("(max-width:759px)").matches, icWide = () => matchMedia("(min-width:1000px)").matches;   // in between: the stats stand under the name
 const itemJobs = it => Object.entries(JOB_BIT).filter(([, b]) => b && it.job & b).map(([k]) => k[0].toUpperCase() + k.slice(1)), itemSpd = n => n <= 3 ? "Faster" : n <= 5 ? "Fast" : n === 6 ? "Normal" : n <= 8 ? "Slow" : "Slower";
@@ -104,7 +104,7 @@ const icText = (v, k) => v === undefined || v === false || v === null ? '<span c
 const icOn = () => S.dlCols || (icSlim() ? ["lv", "stats", "price"] : IC_BASE.map(c => c[0]));
 /* [narrowest, normal width, does it grow along] of a column; the last one also holds the + */
 const icW = (k, last) => { const [a, b, g] = icSlim() ? {name:[92, 150, 1], lv:[46, 48], mobs:[44, 60], price:[50, 58]}[k] || [54, 68] : {name:[170, 260, 1], lv:[72, 128], stats:[80, 220, 1], mobs:[76, 200, 1], price:[60, 100], spd:[60, 120], job:[60, 120], rate:[60, 110]}[k] || [64, 100]; return [a + last * 22, b + last * 22, g]; };
-const icNeed = K => K.reduce((t, k, i) => { const [a, b, g] = icW(k, i === K.length - 1); return t + (g || icWid() ? a : b); }, 0), icWid = () => (S.dlW || {})[icSlim() ? "s" : "w"], icRoom = () => $("mobTable").clientWidth ? $("mobTable").clientWidth - 18 : 1e4;   // 18: the edge around the rows
+const icNeed = K => K.reduce((t, k, i) => { const [a, b, g] = icW(k, i === K.length - 1); return t + (g || icWid() ? a : b); }, 0), colKey = () => (icSlim() ? "s" : "w") + ({drops:"", maps:"Maps"}[S.listTab] ?? "Mobs"), icWid = () => (S.dlW || {})[colKey()], icRoom = () => $("mobTable").clientWidth ? $("mobTable").clientWidth - 18 : 1e4;   // 18: the edge around the rows
 /* the shown columns: the fixed ones in their own order, then the added ones; also what the list is sorted or filtered by. What doesn't fit on this screen stays away */
 function icCols(){
   const on = [...icOn()]; for (const [k] of [...IC_BASE, ...IC_X]) if ((DLS.sort === k || DLS.f["h_" + k]) && !on.includes(k)) on.push(k);
@@ -112,9 +112,14 @@ function icCols(){
   while (K.length > 2 && icNeed(K) > icRoom()) K.pop();
   return K;
 }
-const icGrid = K => K.map((k, i) => { const [a, b, g] = icW(k, i === K.length - 1), w = icWid(); return w ? `minmax(${a}px,${w[k] || b}fr)` : g ? `minmax(${a}px,${b}fr)` : b + "px"; }).join(" ");
+/* the same for the columns of Maps and Monsters; without a normal width: as wide as what stands in it; a fourth number: dragging stops there, many columns may still squeeze it */
+const COL_W = {maps:{w:{name:[200, 240, 1], lv:[72, 142], mobs:[80, 200, 1], n:[64, 90], exp:[72, 130]}, s:{name:[134, 150, 1], lv:[48, 58], exp:[50, 68]}},
+  mobs:{w:{name:[200, 400, 1, 230], level:[62, 90], hp:[64, 110], exp:[62, 100], avoid:[72, 90], hit:[86, 170], missing:[66, 100], ko:[62, 100], eph:[86, 110], mesos:[74, 100]}, s:{name:[110, 200, 1, 168], level:[40], hp:[40], exp:[36], avoid:[46], hit:[54], missing:[44], ko:[40], eph:[46], mesos:[46]}}};
+const colW = (k, last) => S.listTab === "drops" ? icW(k, last) : COL_W[S.listTab === "maps" ? "maps" : "mobs"][icSlim() ? "s" : "w"][k];
+const icGrid = K => K.map((k, i) => { const [a, b, g] = colW(k, i === K.length - 1), w = icWid(); return w ? `minmax(${a}px,${w[k] || b || a}fr)` : g ? `minmax(${a}px,${b}fr)` : b ? `minmax(${a}px,${b}px)` : "max-content"; }).join(" ");
+const colLine = (i, title) => i ? `<i class="thdrag" data-dragcol="${i}" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of ${title}" title="Drag to change the width. Double-click: back to normal"></i>` : "";
 const icTitle = k => { const c = [["name", "Item"], ...IC_BASE, ...IC_X].find(c => c[0] === k); return icSlim() && c[2] || c[1]; };
-const icHead = (k, i, K) => (i ? `<i class="thdrag" data-dragcol="${i}" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of ${icTitle(k)}" title="Drag to change the width. Double-click: back to normal"></i>` : "")
+const icHead = (k, i, K) => colLine(i, icTitle(k))
   + (IC_X.some(c => c[0] === k) ? `<button type="button" class="thfun${DLS.f["h_" + k] ? " on" : ""}" data-dhas="${k}" aria-pressed="${!!DLS.f["h_" + k]}" title="Only items with ${icTitle(k)}" aria-label="Only items with ${icTitle(k)}"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 2h13l-5 6.2V13l-3 1.5V8.2z"/></svg></button>` : "")
   + (i === K.length - 1 ? `<button type="button" class="thplus" id="dlPlus" aria-haspopup="true" aria-expanded="${!!$("dlPop")}" title="Add or remove columns" aria-label="Add or remove columns">+</button>` : "");
 function renderDropList(){
@@ -136,11 +141,11 @@ function renderDropList(){
   listDraw(rows, rowHtml, LIST_FIRST, "drops");
 }
 
-/* the lines between the titles: what the column on one side gets, the one on the other side gives */
-{ const mins = K => K.map((k, i) => icW(k, i === K.length - 1)[0]);
-  const now = () => { const T = [...$("thead").querySelectorAll("th")]; return {K:T.map(t => t.dataset.col), w:T.map(t => t.offsetWidth), z:T[0].getBoundingClientRect().width / T[0].offsetWidth || 1}; };
+/* the lines between the titles, on all three lists: what the column on one side gets, the one on the other side gives */
+{ const mins = K => K.map((k, i) => { const c = colW(k, i === K.length - 1); return c[3] || c[0]; });
+  const now = () => { const T = [...$("thead").querySelectorAll("th")]; const K = T.map(t => t.dataset.col), m = mins(K); return {K, w:T.map((t, i) => Math.max(m[i], t.offsetWidth)), z:T[0].getBoundingClientRect().width / T[0].offsetWidth || 1}; };
   const put = ({K, w}, i, d) => { const m = mins(K), v = [...w]; d = Math.max(m[i - 1] - w[i - 1], Math.min(w[i] - m[i], d)); v[i - 1] += d; v[i] -= d;
-    const s = icSlim() ? "s" : "w"; S.dlW = {...S.dlW, [s]:{...(S.dlW || {})[s], ...Object.fromEntries(K.map((k, n) => [k, v[n]]))}}; $("mobTable").style.setProperty("--mcols", icGrid(K)); };
+    const s = colKey(); S.dlW = {...S.dlW, [s]:{...(S.dlW || {})[s], ...Object.fromEntries(K.map((k, n) => [k, v[n]]))}}; $("mobTable").style.setProperty("--mcols", icGrid(K)); };
   const head = $("thead"), hit = ev => ev.target.closest(".thdrag");
   head.addEventListener("pointerdown", ev => { const h = hit(ev); if (!h || ev.button) return; ev.preventDefault();
     const a = now(), i = +h.dataset.dragcol, x0 = ev.clientX, id = ev.pointerId; let moved = false; document.body.classList.add("coldrag");
@@ -148,9 +153,9 @@ function renderDropList(){
     const end = e => { if (e.pointerId !== id) return; removeEventListener("pointermove", move); for (const t of ["pointerup", "pointercancel"]) removeEventListener(t, end); document.body.classList.remove("coldrag");
       if (moved){ save(); COL_DRAG = true; setTimeout(() => COL_DRAG = false); } };   // the click that follows must not sort
     addEventListener("pointermove", move); for (const t of ["pointerup", "pointercancel"]) addEventListener(t, end); });
-  head.addEventListener("dblclick", ev => { if (!hit(ev) || !S.dlW) return; S.dlW = {...S.dlW, [icSlim() ? "s" : "w"]:undefined}; save(); renderList(); });
+  head.addEventListener("dblclick", ev => { if (!hit(ev) || !S.dlW) return; S.dlW = {...S.dlW, [colKey()]:undefined}; save(); renderList(); });
   head.addEventListener("keydown", ev => { const h = hit(ev), d = {ArrowLeft:-16, ArrowRight:16}[ev.key]; if (h && d){ ev.preventDefault(); put(now(), +h.dataset.dragcol, d); save(); } });
-  for (const m of ["(max-width:759px)", "(min-width:1000px)"]) matchMedia(m).addEventListener("change", () => { icClose(); if (S.listTab === "drops") renderList(); });
+  for (const m of ["(max-width:759px)", "(min-width:1000px)"]) matchMedia(m).addEventListener("change", () => { icClose(); renderList(); });
 }
 let COL_DRAG = false;
 /* the window of the + : which columns there are */
@@ -197,7 +202,8 @@ function renderMapList(){
     return {id, map, street, area:mapArea(id), mobs, n, lv:n && mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, npcs:(MAP_NPCS[id] || []).map(q => q[1]), lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }), all = every.filter(r => r.n), q = MLS.q.trim().toLowerCase(), words = q.split(/\s+/), hit = t => words.every(w => t.toLowerCase().includes(w));
   const slim = matchMedia("(max-width:759px)").matches, cat = MAP_AREAS[MLS.cat], f = MLS.f;
   { const o = document.querySelector('#fPanel [data-mf="el"] [value="mine"]'); o.hidden = o.disabled = !RR.sk.el; if (!RR.sk.el && f.el === "mine") f.el = ""; }
-  listTop(MLS, MAP_AREAS, slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]], slim ? "minmax(110px,1fr) 58px 68px" : "minmax(200px,1.2fr) 142px minmax(140px,1fr) minmax(64px,90px) minmax(84px,130px)");
+  const C = slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]];
+  listTop(MLS, MAP_AREAS, C.map(([k, l], i) => [k, l, colLine(i, l)]), icGrid(C.map(c => c[0])));
   const val = {lv:r => r.lv, mobs:r => r.mobs.length, n:r => r.n, exp:r => r.xr ? r.xr.exp : 0}[MLS.sort], nm = (a, b) => a.map.localeCompare(b.map), last = r => r.map.toLowerCase() === q ? -1 : MLS.sort !== "name" && !r.n || MLS.sort === "exp" && !(r.xr && r.xr.near);   // the map with exactly this name first; no monsters, or EXP tracked at another level: behind the rest
   // a map without monsters only shows up when you search for it or its NPCs
   const found = r => !q || [r.map, r.street, r.area, ...r.mobs.map(m => m.e.name), ...r.npcs].some(hit), fits = r => (!cat || r.area === cat[0]) && (r.n ? mapFits(r, f) : !fCount(f)) && found(r), rows = (q ? every : all).filter(fits).sort((a, b) => last(a) - last(b) || (val ? (val(a) - val(b)) * MLS.dir || nm(a, b) : nm(a, b) * MLS.dir));
@@ -364,7 +370,7 @@ document.addEventListener("click", ev => {   // capture: before the row or tile 
   if (COL_DRAG || q(".thdrag")){ ev.stopPropagation(); return; }
   if (q("#dlPlus")){ if ($("dlPop")) icClose(); else icMenu(); return; }
   if (b = q("[data-dcol]")){ icPick(b.dataset.dcol); return; }
-  if (q("[data-dcolreset]")){ S.dlCols = S.dlW = undefined; DLS.f = Object.fromEntries(Object.entries(DLS.f).filter(([k]) => !k.startsWith("h_"))); if (IC_X.some(c => c[0] === DLS.sort)) Object.assign(DLS, {sort:"lv", dir:1}); save(); icClose(); renderList(); return; }
+  if (q("[data-dcolreset]")){ S.dlCols = undefined; S.dlW = {...S.dlW, s:undefined, w:undefined}; DLS.f = Object.fromEntries(Object.entries(DLS.f).filter(([k]) => !k.startsWith("h_"))); if (IC_X.some(c => c[0] === DLS.sort)) Object.assign(DLS, {sort:"lv", dir:1}); save(); icClose(); renderList(); return; }
   if (b = q("[data-dhas]")){ const k = "h_" + b.dataset.dhas; DLS.f = {...DLS.f, [k]:!DLS.f[k]}; renderList(); return; }
   if (b = q("[data-dsort]")){ const L = listState(), k = b.dataset.dsort; L.dir = L.sort === k ? -L.dir : ["name", "lv", "spd", "job"].includes(k) ? 1 : -1; L.sort = k; renderList(); return; }
   if (b = q("#tbody tr[data-item]")){ winOpen("item", b.dataset.item); return; }
