@@ -245,7 +245,7 @@ td.num{font-family:var(--mono)}
 .msub{font-size:11px;color:var(--dim)}
 .pin{color:var(--dim);margin-right:6px;cursor:pointer;font-size:13px}.pin.on{color:var(--accent2)}
 .tag{display:inline-block;font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:5px;margin-left:5px;vertical-align:1px}
-.t-soon{background:#facc15;color:#422006;white-space:nowrap}.t-boss{background:rgba(239,68,68,.15);color:var(--bad)}.t-und{background:rgba(168,85,247,.16);color:var(--tviolet,#c084fc)}.t-pq{background:rgba(99,102,241,.16);color:var(--tviolet,#a5b4fc)}.t-cus{background:rgba(245,158,11,.16);color:var(--accent2)}
+.t-soon{background:#facc15;color:#422006;white-space:nowrap}#summary .t-soon{order:-1;align-self:flex-start;margin:5px 0 0;font-size:10px}.kmnew{cursor:pointer}html body #topTrain .tthead .kmnew.kmnew{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:6px;border:0;padding:4px 0;background:none}#topTrain .kmnew .kmlbl.kmlbl{flex:none;margin:0;font-size:13px;letter-spacing:-.01em;cursor:pointer}.kmnew input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--accent);cursor:pointer}.t-boss{background:rgba(239,68,68,.15);color:var(--bad)}.t-und{background:rgba(168,85,247,.16);color:var(--tviolet,#c084fc)}.t-pq{background:rgba(99,102,241,.16);color:var(--tviolet,#a5b4fc)}.t-cus{background:rgba(245,158,11,.16);color:var(--accent2)}
 .el{font-size:12px;margin-left:5px}
 .el.res{opacity:.45;filter:grayscale(1)}
 .hit{display:flex;align-items:center;gap:8px}
@@ -3892,6 +3892,7 @@ document.addEventListener("click", ev => { const t = ev.target.closest("[data-tg
 document.addEventListener("click", ev => { const h = ev.target.closest("[data-hk]"); if (h){ ev.stopPropagation(); if (tileJump({k:"train", g:S.trainGoal, hk:+h.dataset.hk}, "train")) return; S.hitsKill = +h.dataset.hk; renderAll(); } }, true);
 document.addEventListener("click", ev => { const k = ev.target.closest("[data-kmode]"); if (k){ ev.stopPropagation(); S.koMode = k.dataset.kmode; renderAll(); } }, true);
 const elemVal = v => v === "1" ? true : v === "0" ? false : v;   // "fire" / "ice" / "lightning" = a White Knight's charge
+document.addEventListener("change", ev => { if (ev.target.matches("[data-newc]")){ S.newC = ev.target.checked; renderAll(); } });   // Include new content: one switch for all tiles
 document.addEventListener("click", ev => { const k = ev.target.closest("[data-crit],[data-wkcrit],[data-elem],[data-wkelem]"); if (!k) return; ev.stopPropagation(); if (k.getAttribute("aria-disabled")) return;   // + Crit and + Elemental
   const ev1 = k.dataset.elem; if (ev1 != null){ S.elem = elemVal(ev1); renderAll(); return; }
   if (k.dataset.crit != null) S.crit = k.dataset.crit === "1"; else S.wkCrit = k.dataset.wkcrit === "1"; renderAll(); }, true);
@@ -4478,6 +4479,7 @@ if (window.TTOPTS === undefined) window.TTOPTS = true;   // the Top 5 filters ar
   window.addEventListener("keydown", ev => { const d = ev.key === "Escape" && document.querySelector(".kdd.open"); if (d){ ev.stopPropagation(); shut(); d.firstElementChild.focus(); } }, true); }
 function renderSummary(){
   const all = EVAL.filter(e => !/\(alt\d*\)/i.test(e.name));   // "(alt)" copies of a monster (job tests, PQs) never show up in these tiles or their top 5s
+  const pay = S.newC ? [...all, ...EVAL_SOON.filter(e => e.exp > 0)] : all;   // "Include new content": the monsters that are not in the game yet count too, in the tiles about EXP, mesos and maps only
   const hit100 = all.filter(e => e.raw >= 1);
   const sk = RR.sk;
   // best training target: weak to skill (or any) at 100% hit, fewest hits, highest exp per hit
@@ -4522,7 +4524,7 @@ function renderSummary(){
   const okMob = e => !e.isPQ && !e.isBoss && !/\((?:[^)]*PQ|[^)]*Job Test)\)/i.test(e.name) && !(noFly && e.isFly) && !bl.has(e.id) && !blNames.has(baseName(e.name)) && e.raw >= 1 && Number.isFinite(kof(e));
   let hk = S.hitsKill || 0; const hkOk = e => { if (!hk) return true; const ki = km === 'low' ? koInfo(e, cr) : null, two = ki && ki.two, lo = two ? ki.lowN : e._ko, hi = e._ko;   // a '2–3' monster shows up under 2 hits and under 3 hits
     return hk >= 3 ? hi >= 3 : (lo === hk || hi === hk); };
-  let pool = all.filter(e => okMob(e) && elOk(e, cr) && e.level <= S.level + 15);   // lower levels count too: a low monster you kill fast can give the most EXP per hit
+  let pool = pay.filter(e => okMob(e) && elOk(e, cr) && e.level <= S.level + 15);   // lower levels count too: a low monster you kill fast can give the most EXP per hit
   pool.forEach(e => { e._ko = kof(e); e._low = e.level < S.level - 15; });
   pool = pool.filter(hkOk);
   const lowerUsed = pool.some(e => e._low);
@@ -4533,6 +4535,9 @@ function renderSummary(){
   const mrOf = new Map(), mrKey = e => { if (!mrOf.has(e)){ const x = mapMesoRate(mobMap(e)); mrOf.set(e, x ? [x.near ? 2 : 1, x.mesos] : [0, 0]); } return mrOf.get(e); };   // mesos / hr: the same order
   const byMr = (a, b) => mrKey(b)[0] - mrKey(a)[0] || mrKey(b)[1] - mrKey(a)[1];
   const oneMap = (L, key = xrKey) => { const seen = new Set(); return L.filter(e => { const m = mobMap(e), k = m && key(e)[0] ? m.map + "~" + m.street : null; if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; }); };   // the rate belongs to the map: list each map once, with the monster that comes first here
+  /* nobody knows EXP or mesos per hour of the new monsters yet: in those two orders they come after the others, the most EXP per hit first, and get their own places under the top 5 */
+  const perHr = g => g === "exphr" || g === "mesos", newLast = (L, g, ko) => perHr(g) && L.some(e => e.soon) ? [...L.filter(e => !e.soon), ...L.filter(e => e.soon).sort((a, b) => b.exp / ko(b) - a.exp / ko(a))] : L;
+  const top5 = (L, g) => perHr(g) ? [...L.filter(e => !e.soon).slice(0, 5), ...L.filter(e => e.soon).slice(0, 5)] : L.slice(0, 5);
   const slow = (a, b, ko) => (ko(a) > 10) - (ko(b) > 10), ko1 = e => e._ko, ko2 = e => wInfo.get(e).ko;   // a map's rate says little when you need more than 10 hits per kill there: those come last
   const byXr = (a, b) => xrKey(b)[0] - xrKey(a)[0] || xrKey(b)[1] - xrKey(a)[1];
   if (tg === "exphr") pool.sort((a,b) => slow(a, b, ko1) || byXr(a, b) || b._eph - a._eph || a._ko - b._ko);
@@ -4541,8 +4546,9 @@ function renderSummary(){
   else pool.sort((a,b) => (b.exp / b._ko) - (a.exp / a._ko) || a._ko - b._ko || b.exp - a.exp);
   { const seen = new Set(); pool = pool.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; }); }   // one row per monster
   if (tg === "exphr") pool = oneMap(pool); else if (tg === "mesos") pool = oneMap(pool, mrKey);
+  pool = newLast(pool, tg, ko1);
   const train = pool[0];
-  const weakPool = all.filter(e => e.myWeak && !e.isBoss && !e.isPQ && e.raw >= 1).sort((a,b) => b.level - a.level);   // no bosses or PQ / job-test monsters
+  const weakPool = pay.filter(e => e.myWeak && !e.isBoss && !e.isPQ && e.raw >= 1).sort((a,b) => b.level - a.level);   // no bosses or PQ / job-test monsters
   // the weak list has its own damage range / hits to kill / priority choices; the tile shows the #1 of that list
   const wkm = S.wkKo || "low", wcr = wOpts(S.wkCrit), whk = S.wkHk || 0, wtg = S.wkGoal || "level";
   const kofW = e => koN(e, wkm, wcr);
@@ -4558,18 +4564,19 @@ function renderSummary(){
     else if (wtg === "exph") weakSorted.sort((a,b) => (b.exp / W(b).ko) - (a.exp / W(a).ko) || W(a).ko - W(b).ko);
     const seen = new Set(); weakSorted = weakSorted.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; }); }
   if (wtg === "exphr") weakSorted = oneMap(weakSorted); else if (wtg === "mesos") weakSorted = oneMap(weakSorted, mrKey);
+  weakSorted = newLast(weakSorted, wtg, ko2);
   const weakBest = weakSorted[0];
   /* the list behind one of your own tiles: the same rules as the two lists above, with that tile's own Priority, Hits to kill and Damage range */
   const xRank = t => { const g = t.g || "exph", hk = t.hk || 0, md = t.ko || "low", weak = t.k === "weak", tc = weak ? wOpts(t.cr) : opts(t.cr, t.el);
     const kf = e => koN(e, md, tc);
-    const I = new Map(), W = e => I.get(e), ko = e => I.get(e).ko, src = weak ? weakPool.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name))) : all.filter(e => okMob(e) && elOk(e, tc) && e.level <= S.level + 15);
+    const I = new Map(), W = e => I.get(e), ko = e => I.get(e).ko, src = weak ? weakPool.filter(e => !bl.has(e.id) && !blNames.has(baseName(e.name))) : pay.filter(e => okMob(e) && elOk(e, tc) && e.level <= S.level + 15);
     let L = src.filter(e => Number.isFinite(kf(e))).filter(e => { const n = kf(e), mz = mobMesos(e); I.set(e, {ko:n, mz, mph:mesosPerHour(e, n, trainPlan(e)), eph:e.exp * killsPerHour(e, n, trainPlan(e))});
       if (!hk) return true; const ki = md === "low" ? koInfo(e, tc) : null, lo = ki && ki.two ? ki.lowN : n; return hk >= 3 ? n >= 3 : (lo === hk || n === hk); });
     const perHit = (a, b) => b.exp / ko(b) - a.exp / ko(a) || ko(a) - ko(b);
     L.sort(g === "level" ? (a, b) => b.level - a.level : g === "mesos" ? (a, b) => slow(a, b, ko) || byMr(a, b) || W(b).mph - W(a).mph || ko(a) - ko(b) : g === "exp" ? (a, b) => b.exp - a.exp || ko(a) - ko(b) : g === "exphr" ? (a, b) => slow(a, b, ko) || byXr(a, b) || W(b).eph - W(a).eph || ko(a) - ko(b) : perHit);
     const seen = new Set(); L = L.filter(e => { const k = baseName(e.name); if (seen.has(k)) return false; seen.add(k); return true; });
     if (g === "exphr") L = oneMap(L); else if (g === "mesos") L = oneMap(L, mrKey);
-    return {L, W}; };
+    return {L:newLast(L, g, ko), W}; };
   const weakHid = weakPool.filter(e => bl.has(e.id) || blNames.has(baseName(e.name)));
   const weakLbl = sk.el ? `${{fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el]} Weak to ${sk.el}` : "🔥/❄ weak monsters";
   const fwN = all.filter(e => e.fire === 1).length, iwN = all.filter(e => e.ice === 1).length;
@@ -4595,9 +4602,10 @@ function renderSummary(){
     + cvRow("Weak to", W.length ? W.map(([k]) => `<span class="cvwk" style="--ec:${WKC[k]}" title="Takes extra damage from ${k}">${k}</span>`).join("") : '<i class="cvno">nothing</i>', "", "wk") + "</span>"; };
   const estHr = v => "~" + fmt(Math.round(v / 100) * 100);   // our own estimate, when no tracked map stands for the monster
   // the one number a training tile is about
-  const tileRate = (m, ko, g) => { const x = (v, l, f) => cvRow(l, v, f);
+  const tileRate = (m, ko, g) => { const x = (v, l, f) => cvRow(l, v, f).replace(/<\/span>$/, m.soon ? SOON_TAG + "</span>" : "$&");
     if (g === "exph") return x(fmt(Math.round(m.exp / ko)), "EXP / hit"); if (g === "exp") return x(fmt(m.exp), "EXP / kill");
     const mp = mobMap(m), ms = g === "mesos", xr = ms ? mapMesoRate(mp) : mapExpRate(mp), u = ms ? "mesos / hr" : "EXP / hr";
+    if (m.soon) return x("—", u, "Not available yet");
     return xr ? x(fmt(ms ? xr.mesos : xr.exp), u, rateFrom(xr)) : x(estHr(ms ? mesosPerHour(m, Number.isFinite(ko) ? ko : 99, trainPlan(m)) : m.exp * killsPerHour(m, Number.isFinite(ko) ? ko : 99, trainPlan(m))), u, "estimate"); };
   const tileExp = m => Number.isFinite(m.dmg.ko) ? tileRate(m, koInfo(m).n, "exph") : tileRate(m, 1, "exp");
   // the element of the monster on the tile (what it resists): colours the tile. No element: silver, so red always means fire
@@ -4613,7 +4621,7 @@ function renderSummary(){
   const accN = target ? Math.min(5, accPool().filter(e => !e.isPQ).length) : 0;
   const accHid = all.filter(e => e.raw < 1 && (bl.has(e.id) || blNames.has(baseName(e.name))));
   // the ↺ button of a top list brings back only the monsters hidden from that list (the other lists keep theirs); no hidden ones there = no button
-  const trainHid = all.filter(e => (bl.has(e.id) || blNames.has(baseName(e.name))) && !e.isPQ && !e.isBoss && !(noFly && e.isFly) && e.raw >= 1 && e.level <= S.level + 15);
+  const trainHid = pay.filter(e => (bl.has(e.id) || blNames.has(baseName(e.name))) && !e.isPQ && !e.isBoss && !(noFly && e.isFly) && e.raw >= 1 && e.level <= S.level + 15);
   // hidden monsters belong to the tile / list they were skipped or ✕'d on (S.skipFrom); older ones without that count for every list they'd be in
   window.__hidIds = {acc: hidIds(accHid, "acc"), weak: hidIds(weakHid, "weak"), train: hidIds(trainHid, "train")};
   const blReset = k => { const n = window.__hidIds[k].length; return n ? `<button type="button" class="blreset${Date.now() - (window.__blPulse || 0) < 1500 ? ' spin' : ''}" data-blreset="${k}" data-tip="${esc(`Show the ${n} monster${n > 1 ? 's' : ''} you hid from this list with ✕ or Skip again`)}" aria-label="Show hidden monsters again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>${n}</span></button>` : ''; };
@@ -4644,6 +4652,7 @@ function renderSummary(){
     if (!sk.el) return btn(false, true, `<b>+ Elemental</b><br>This changes nothing with <b>${esc(sk.name)}</b>: that skill has no element. Pick one that has, such as ${esc(elSkills[0].name)}.`);
     return btn(cr.x, false, `<b>+ Elemental: ${cr.x ? "on" : "off"}</b><br>${esc(sk.name)} does <b>${sk.el}</b> damage. ${cr.x ? "Now" : "Switch this on and"}:${rules}${cr.x ? "Click to show all monsters again." : "While it is off you see all monsters. Their weakness or resistance is still counted in the hits to kill."}`); };
   const dmgCtrl = (P, km) => `<span class="kmgrp kmdr" data-tip="${esc(TIP_DMG)}"><span class="kmlbl">Damage range:</span><div class="seg kmode kmdmg">${[["low","Lowest"],["avg","Average"],["high","Highest"]].map(([k,l]) => `<button data-${P}kmode="${k}" class="${km===k?'on':''}" aria-pressed="${km===k}" data-tip="${esc(dmgTip[k]())}">${l}</button>`).join("")}</div>${km === "high" ? critBtn(P) : ""}${elBtn(P)}</span>`;   // + Crit only counts for Highest, so it only shows there
+  const newBox = () => `<label class="kmgrp kmnew" data-tip="${esc("<b>Include new content</b><br>Also counts the monsters and maps of Orbis and El Nath in the tiles about EXP, mesos and maps. They are not in the game yet: the numbers come from the closed test and can still change. EXP and mesos per hour are not known yet.")}"><input type="checkbox" data-newc ${S.newC ? "checked" : ""}><span class="kmlbl">Include new content</span></label>`;
   const highest = (key, at, ex) => { // no element: the highest monster you can still hit at all (even at a low hit chance), and what you do to it
           const nbL = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit), nb = nbL[0];
           const nbHid = all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && (bl.has(e.id) || blNames.has(baseName(e.name))));
@@ -4664,7 +4673,7 @@ function renderSummary(){
   // a tile without a monster: a big value, a line and something under it, in its own colour
   const plain = (t, at, ico, col, lbl, val, sub, ex) => tile(`t-hit t-own${S.topList === "x" + t.id ? " open" : ""}`, `${at} data-el="none" style="--elc:${col}"`, ico, lbl, val, sub, '', (ex || '') + tctl(t));
   const lvlUp = () => { const pc = S.expOf === S.level ? S.expPct : null; if (!(pc >= 1) || !(S.exp > 0) || S.level >= 200) return null;   // from the EXP on your scan: number and % give what the whole level takes
-    const need = S.exp * (100 - pc) / pc, m = xRank({k:"train", g:"exphr"}).L[0], mp = m && mobMap(m), xr = mp && mapExpRate(mp); return {pc, need, m, mp, xr, min:xr && xr.exp ? need / xr.exp * 60 : null}; };
+    const need = S.exp * (100 - pc) / pc, m = xRank({k:"train", g:"exphr"}).L.find(e => !e.soon), mp = m && mobMap(m), xr = mp && mapExpRate(mp); return {pc, need, m, mp, xr, min:xr && xr.exp ? need / xr.exp * 60 : null}; };
   const dur = m => m < 1 ? "under 1 min" : m < 60 ? `${Math.round(m)} min` : m < 6000 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60) % 60).padStart(2, "0")} min` : `${fmt(m / 60)} h`;
   const progress = () => { if (!hasChar()) return null; const k = curKey(), now = {lv:scanLv(), max:S.char.atkMax, acc:S.baseAcc}, L = HIST.snaps.filter(x => skey(x) === k && x.st).sort((a, b) => b.t - a.t);
     const old = L.find(x => x.lv !== now.lv || x.st.atkMax !== now.max || x.st.acc !== now.acc); return old ? {old, rows:[["Level", lvOf(old) || now.lv, now.lv], ["Highest attack", old.st.atkMax, now.max], ["ACC", old.st.acc, now.acc]].filter(r => r[1] != null && r[2] != null)} : null; };
@@ -4691,17 +4700,17 @@ function renderSummary(){
       <div class="dsw">${m ? `<span class="dmob on"><button type="button" data-dmob="1" title="Select another monster">🎯 <b>${esc(m.name)}</b></button><button type="button" class="dmobx" data-dmobx="1" title="Back to your damage without a monster" aria-label="Clear the monster">✕</button></span>` : `<button type="button" class="dmob" data-dmob="1"><i>🎯</i> <b>Select mob</b></button>`}${crB}${elB}</div></div>${tctl(t)}`, null, `<div class="tsplit dmsp"><span class="tst ${op ? "isopen" : ""}" data-ttfold="${key}">${UNF}<em>${op ? "Show less info" : "Show more info"}</em>${UNFD}</span></div>`); };
   const hitLine = m => cvRow("Hit rate", `${Math.round(m.hit * 100)}%`) + cvRow("Hits to kill", Number.isFinite(m.dmg.ko) ? fmt(koInfo(m).n) : "∞");
   /* the map tiles: maps instead of monsters, ranked by what players get there per hour */
-  const mapTop = t => mapRank(t.g, e => !e.isPQ && !e.isBoss && !(noFly && e.isFly) && e.raw >= 1 && koInfo(e).n <= 10);
+  const mapOk = e => !e.isPQ && !e.isBoss && !(noFly && e.isFly) && e.raw >= 1 && koInfo(e).n <= 10, mapTop = t => mapRank(t.g, mapOk);
   const mapHits = e => { const n = koInfo(e).n; return !Number.isFinite(n) ? "can't hit" : `${n} hit${n === 1 ? "" : "s"}`; };
   const mapPic = m => `<img class="tmap" src="maps/small/${m.id}.webp" alt="" onerror="this.remove()">`;
   const mapTile = (t, at, op, ctl) => { const m = mapTop(t)[0], ms = t.g === "mesos";
     return tile(`t-own t-map ${op}`, `${at} data-el="none" style="--elc:${ms ? "#d9a514" : "#22a45a"}"`, ms ? "🪙" : "🗺️", ms ? "Best mesos per map" : "Best EXP per map", m ? `<span class="tvname">${esc(m.map)}</span>` : "—",
       m ? `<span class="cvf">${cvRow("Lv", m.lvs, "", "lv")}<span class="cvr wk"><b><span class="tmobs">${esc(m.mobs[0].e.name)}</span>${m.mobs.length > 1 ? `+${m.mobs.length - 1}` : ""}</b></span></span>${cvRow(ms ? "mesos / hr" : "EXP / hr", fmt(m.v), rateFrom(m.r))}` : EXPR.st === "loading" ? "Loading…" : "Too few players tracked yet on maps where you always hit",
       "", ctl, m && mapPic(m), split(m, "x" + t.id, 5, "", m && m.id)); };
-  const mapList = (t, key) => { const L = mapTop(t).slice(0, 5), ms = t.g === "mesos", C = [["exp", "EXP / Hr", mapExpRate, expRateTip], ["mesos", "Mesos / Hr", mapMesoRate, mesoRateTip]];
-    const num = (m, [k, l, f, tip]) => { const r = f(m); return `<span class="ttstat m4${k === t.g ? " mpk" : ""}"${r ? ` data-tip="${esc(tip(m, r))}"` : ""}><b>${r ? fmt(r[k]) : "—"}</b><small><u>${l}</u>${r && r.far ? ` Lv ${r.lv}` : ""}</small></span>`; };
-    return `<div class="tthead"><button class="ttfold" data-ttfold="${key}" title="Hide the list">▴</button><b>${ms ? "🪙 Best mesos per map" : "🗺️ Best EXP per map"}</b><span class="note">A typical hour for players around your level. Records are higher.</span></div>
-      ${L.length ? `<div class="ttlist ttmaps"><div class="tthdr"><span></span><span></span><span class="thn">Map</span><span class="thn">Monsters: level, number, hits to kill</span>${C.map(([k, l]) => `<span class="thc${k === t.g ? " on" : ""}">${l}</span>`).join("")}</div>${L.map((m, i) => `<div class="ttrow" data-map="${m.id}"><span class="ttrank">${i + 1}</span><span class="ttpic">${mapPic(m)}</span><span class="ttname"><a class="ttnm" href="${mapHref(m.id)}">${esc(m.map)}</a><small>Lv ${m.lvs} · ${m.n} spawns</small></span>
+  const mapList = (t, key) => { const L = mapTop(t).slice(0, 5), N = S.newC ? mapNew(mapOk, e => koInfo(e).n).slice(0, 5) : [], ms = t.g === "mesos", C = [["exp", "EXP / Hr", mapExpRate, expRateTip], ["mesos", "Mesos / Hr", mapMesoRate, mesoRateTip]];
+    const num = (m, [k, l, f, tip]) => { const r = f(m); return `<span class="ttstat m4${k === t.g ? " mpk" : ""}"${r ? ` data-tip="${esc(tip(m, r))}"` : ""}><b>${r ? fmt(r[k]) : "—"}</b><small><u>${l}</u>${m.soon ? " not available" : r && r.far ? ` Lv ${r.lv}` : ""}</small></span>`; };
+    return `<div class="tthead"><button class="ttfold" data-ttfold="${key}" title="Hide the list">▴</button><b>${ms ? "🪙 Best mesos per map" : "🗺️ Best EXP per map"}</b><span class="note">A typical hour for players around your level. Records are higher.${N.length ? " New maps: nothing is known per hour yet, the most EXP per hit first." : ""}</span>${newBox()}</div>
+      ${L.length + N.length ? `<div class="ttlist ttmaps"><div class="tthdr"><span></span><span></span><span class="thn">Map</span><span class="thn">Monsters: level, number, hits to kill</span>${C.map(([k, l]) => `<span class="thc${k === t.g ? " on" : ""}">${l}</span>`).join("")}</div>${[...L, ...N].map((m, i) => `<div class="ttrow" data-map="${m.id}"><span class="ttrank">${m.soon ? "–" : i + 1}</span><span class="ttpic">${mapPic(m)}</span><span class="ttname"><a class="ttnm" href="${mapHref(m.id)}">${esc(m.map)}</a>${m.soon ? " " + SOON_TAG : ""}<small>Lv ${m.lvs} · ${m.n} spawns</small></span>
         <span class="ttmobs">${m.mobs.slice(0, 3).map(q => `<button type="button" data-jump="${esc(q.e.id)}" title="${esc(q.e.name)}, Lv ${q.e.level}: ${q.n} on this map">${mobPic(q.e)}<span>${esc(q.e.name)}<small>Lv ${q.e.level} · ${q.n}× · ${mapHits(q.e)}</small></span></button>`).join("")}${m.mobs.length > 3 ? `<small>+${m.mobs.length - 3}</small>` : ""}</span>${C.map(c => num(m, c)).join("")}</div>`).join("")}</div>` : `<div class="note" style="padding:10px">Too few players tracked yet on maps where you always hit.</div>`}${TTCLOSE}`; };
   const xTile = t => { const key = "x" + t.id, at = ` data-xt="${t.id}" data-tid="${t.id}"${t === S.rnd ? " data-rnd" : ""}`, ctl = tctl(t), op = S.topList === key ? 'open' : '';
     if (t.k === "ask"){ const [col, L] = TILE_ASK[t.n] || TILE_ASK[0];
@@ -4737,7 +4746,7 @@ function renderSummary(){
   const safe = t => { try { return xTile(t); } catch(e){ console.error(e); return plain(t, ` data-xt="${t.id}"`, "❔", "#8c9bb8", "This tile didn't load", "—", "Use Change to pick something else."); } };
   setTiles($("summary"), (tileOpen() === 1 ? addTile("l") : "") + TT.map(x => typeof x === "string" ? STD[x]() : safe(tileLive(x))).join("") + Array.from({length:tileOpen()}, (_, i) => addTile("r", i)).join(""));
   if (!DRAG) deckApply(); tileResetBtn();   // (deckFit: the ResizeObserver above calls it; here it made every render lay out the page twice)
-  const top = pool.slice(0, 5);
+  const top = top5(pool, tg);
   const wkOf = m => ["fire","ice","lightning","holy","poison"].filter(k => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1));
   // the columns of the list, always in this order (the picked Priority only sorts and lights up its column; Level stands under the name). The names stand in a header row above the monsters (phones: under the number)
   let colSel = tg;
@@ -4749,12 +4758,12 @@ function renderSummary(){
     const t5 = colSel === "exphr";
     return `<div class="ttlist ttcols ${t5 ? 'tt5' : ''}" style="--gc:${w(colKeys())};--gt:${w(colKeys().filter(k => k !== (t5 ? "exp" : "exphr")))}">${colHead(P)}${L.map(trRow).join("")}</div>`; };
   const trRow = (e, i) => `<div class="ttrow ${wkOf(e).length ? 'elrow' : ''}" data-jump="${esc(e.id)}" ${wkOf(e).length ? `style="--ec:${WKC[wkOf(e)[0]]}"` : ''}>${wkOf(e).length ? wkBg(wkOf(e), true) : ''}
-      <span class="ttrank">${i+1}</span><span class="ttpic">${mobPic(e)}</span><span class="ttname"><span class="ttnm">${esc(e.name)}</span>${e.isFly ? ' <span class="ttag">🪽 flying</span>' : ''}${e.isBoss ? ' <span class="ttag">👑 boss</span>' : ''}${e.isUndead ? ' <span class="ttag">💀 undead</span>' : ''}${S.showTypeTags === false ? '' : monsterWeak(e).map(([k, l]) => ` <span class="tag t-el-${k}" title="Takes extra damage from ${k}">${l} WEAKNESS</span>`).join('')}<small>Lv ${e.level}${e._low ? ` <span style="color:#f5a524">(${S.level - e.level} levels below you)</span>` : ''}${e.region ? `<span class="rgn"> · ${esc(e.region)}</span>` : ''}</small>${(() => { const t = trainPlan(e); if (!t) return ''; const m = t.m;
+      <span class="ttrank">${e.soon && perHr(colSel) ? "–" : i+1}</span><span class="ttpic">${mobPic(e)}</span><span class="ttname"><span class="ttnm">${esc(e.name)}</span>${e.soon ? " " + SOON_TAG : ""}${e.isFly ? ' <span class="ttag">🪽 flying</span>' : ''}${e.isBoss ? ' <span class="ttag">👑 boss</span>' : ''}${e.isUndead ? ' <span class="ttag">💀 undead</span>' : ''}${S.showTypeTags === false ? '' : monsterWeak(e).map(([k, l]) => ` <span class="tag t-el-${k}" title="Takes extra damage from ${k}">${l} WEAKNESS</span>`).join('')}<small>Lv ${e.level}${e._low ? ` <span style="color:#f5a524">(${S.level - e.level} levels below you)</span>` : ''}${e.region ? `<span class="rgn"> · ${esc(e.region)}</span>` : ''}</small>${(() => { const t = trainPlan(e); if (!t) return ''; const m = t.m;
         const cond = t.cond.filter(([l]) => l !== "ok" || !/No special/.test(t.cond[0][1]));
         const T = (txt) => `data-tip="${esc(txt)}"`;
         const url = mapUrl(m), per = t.per >= 10 ? Math.round(t.per) : t.per.toFixed(1);
         const chips = [
-          `<span class="pchip map" ${T(`<b>${esc(m.map)}</b> · ${esc(m.street)}<br>${m.best ? `The best average EXP / hr of the maps with plenty of ${esc(e.name)}.` : `The map with the most ${esc(e.name)} (MeowDB).`}${url ? '<br>Click to see the whole map.' : ''}`)}>${mapMark(mapId(m))} ${url ? `<a class="maplink" href="${url}" onclick="event.stopPropagation()">${esc(m.map)}</a>` : esc(m.map)}</span>`,
+          `<span class="pchip map" ${T(`<b>${esc(m.map)}</b> · ${esc(m.street)}<br>${m.best ? `The best average EXP / hr of the maps with plenty of ${esc(e.name)}.` : `The map with the most ${esc(e.name)}${e.soon ? "" : " (MeowDB)"}.`}${url ? '<br>Click to see the whole map.' : ''}`)}>${mapMark(mapId(m))} ${url ? `<a class="maplink" href="${url}" onclick="event.stopPropagation()">${esc(m.map)}</a>` : esc(m.map)}</span>`,
           `<span class="pchip pspawn" ${T(`${(() => { const mid = mapId(m); return mid ? spawnMapHtml(mid, String(e.id).replace(/^m/, ""), (e.fire === 1 ? WKC.fire : e.ice === 1 ? WKC.ice : "#f43f5e")) : ""; })()}<b>${m.n} ${esc(e.name)}</b> spawn on ${esc(m.map)}${m.total > m.n ? ` (${m.total} monsters in total)` : ''}.`)}>👾 ${m.n} <span class="spw">spawnpoints</span></span>`,
           (() => { const r = mapExpRate(m); return r ? `<span class="pchip pexp" ${T(expRateTip(m, r))}>📈 ${fmt(r.exp)} EXP/hr <small>${rateFrom(r)}</small></span>` : ''; })(),   // phones and tablets; wider screens have it as a column
           // (party size chip removed: keep the top 5 short)
@@ -4766,14 +4775,15 @@ function renderSummary(){
       ${(() => { const mz = e._mz, mph = e._mph, est = mz.est ? '~' : '';
         const mTitle = `<b>Mesos / kill: ${est}${fmt(Math.round(mz.avg))}</b> (${mz.est ? 'no player reports on MeowDB yet: estimated from level' : `MeowDB reports ${mz.min}–${mz.max}`})`;
         const mm = mobMap(e), mr = mapMesoRate(mm);   // tracked mesos per hour on the map, else our own estimate (~)
-        const cMph = mr ? `<span class="ttstat ttmph ${mr.own ? 'own' : ''}" data-tip="${esc(mesoRateTip(mm, mr) + '<br>' + mTitle)}"><b>${fmt(mr.mesos)}</b><small><u>mesos / hr</u>${rateFrom(mr)}</small></span>`
+        const none = (c, u) => `<span class="ttstat ${c}" title="Not available yet: this monster is not in the game"><b>—</b><small><u>${u}</u>not available</small></span>`;
+        const cMph = e.soon ? none("ttmph", "mesos / hr") : mr ? `<span class="ttstat ttmph ${mr.own ? 'own' : ''}" data-tip="${esc(mesoRateTip(mm, mr) + '<br>' + mTitle)}"><b>${fmt(mr.mesos)}</b><small><u>mesos / hr</u>${rateFrom(mr)}</small></span>`
           : `<span class="ttstat ttmph" data-tip="${esc(mTitle + '<br>' + TIP_MESOS)}"><b>${estHr(mph)}</b><small><u>mesos / hr</u>estimate</small></span>`;
         const cEh = `<span class="ttstat" data-tip="${esc(TIP_EXP)}"><b>${fmt(Math.round(e.exp / e._ko))}</b><small><u>EXP / hit</u></small></span>`;
         const kc = km === 'low' ? koCell(e) : {txt:String(e._ko), tip:''};
         const cKo = `<span class="ttstat ${kc.two ? 'kotwo' : ''}" title="${kc.tip ? kc.tip + ' · ' : ''}low ${koInfo(e, cr).n} · avg ${koN(e, "avg", cr)} · high ${koTop(e, cr)}"><b>${kc.txt}</b><small><u>hits to kill</u></small></span>`;
         const cE = `<span class="ttstat ttmob" data-tip="${esc(TIP_EXP)}"><b>${fmt(e.exp)}</b><small><u>EXP</u></small></span>`;
         const xm = mobMap(e), xr = mapExpRate(xm);   // EXP per hour on the map (your class, else the average)
-        const cXr = xr ? `<span class="ttstat ttxr ${xr.own ? 'own' : ''}" data-tip="${esc(expRateTip(xm, xr))}"><b>${fmt(xr.exp)}</b><small><u>EXP / hr</u>${rateFrom(xr)}</small></span>` : `<span class="ttstat ttxr" data-tip="${esc(TIP_XPHR)}"><b>${estHr(e.exp * killsPerHour(e, e._ko, trainPlan(e)))}</b><small><u>EXP / hr</u>estimate</small></span>`;
+        const cXr = e.soon ? none("ttxr", "EXP / hr") : xr ? `<span class="ttstat ttxr ${xr.own ? 'own' : ''}" data-tip="${esc(expRateTip(xm, xr))}"><b>${fmt(xr.exp)}</b><small><u>EXP / hr</u>${rateFrom(xr)}</small></span>` : `<span class="ttstat ttxr" data-tip="${esc(TIP_XPHR)}"><b>${estHr(e.exp * killsPerHour(e, e._ko, trainPlan(e)))}</b><small><u>EXP / hr</u>estimate</small></span>`;
         const cell = {exph:cEh, exphr:cXr, exp:cE, mesos:cMph, ko:cKo};
         const four = [...new Set([colSel === "level" ? "ko" : colSel, "ko", "exphr", "mesos", "exph"])].slice(0, 4);   // phones show these four in a strip under the name
         return colKeys().map(k => four.includes(k) ? cell[k].replace('class="ttstat', `class="ttstat m4${k === colSel ? ' mpk' : ''}`) : cell[k]).join(""); })()}
@@ -4789,14 +4799,14 @@ function renderSummary(){
     return `    <span class="kmgrp"><span class="kmlbl">Priority:</span><div class="seg kmode kmpri">${loose("level", "Level", "<b>Level</b><br>Highest level first: the strongest weak monster you can take on.")}<span class="kxp${cur ? " on" : ""}"><button type="button" data-${P}tgoal="${xu[0]}" class="${cur ? "on" : ""}" aria-pressed="${!!cur}">EXP</button>${kdd(false, `EXP per: ${xu[1]}`, `per ${xu[1]}${GOALI[xu[0]]}`, XP.map(([k, l, d]) => opt(`data-${P}tgoal="${k}"`, tg === k, l + GOALI[k], d)).join(""))}</span>${loose("mesos", "Mesos", TIP_MESOS)}</div></span>
     <span class="kmgrp"><span class="kmlbl">Hits to kill:</span><div class="seg kmode">${kdd(hk > 0, `Hits to kill: ${hkTip[hk]}`, hkLbl(hk), [0,1,2,3].map(k => opt(`data-${P}hk="${k}"`, hk === k, hkLbl(k), hkTip[k])).join(""))}</div></span>`; };
   // the bar above the list: Filters (unfolded by default; folded it says what is picked); the damage range, + Crit and + Elemental fold along
-  const optFold = (P, tg, km, hk, C) => `<button type="button" class="ttoptbtn" data-ttopts="1" aria-expanded="${!!window.TTOPTS}" title="Show or hide the filters"><em><b>Filters:</b> <span class="fsum">${{level:"Level", exph:"EXP / Hit", exphr:"EXP / Hour", exp:"EXP / Mob", mesos:"Mesos"}[tg] || ""} · ${hk ? hkLbl(hk) : "Any hits"} · ${{low:"Lowest", avg:"Average", high:"Highest"}[km]}${km === "high" && crOn() ? " + Crit" : ""}${!elFix && elK(cr) ? " · + Elemental" : ""}</span></em> <span>${window.TTOPTS ? "▴" : "▾"}</span></button>
-    <div class="ttopts ${window.TTOPTS ? "open" : ""}">${C}${dmgCtrl(P, km)}</div>${blReset(P === "x" ? S.topList : P === "wk" ? "weak" : "train")}`;
+  const optFold = (P, tg, km, hk, C) => `<button type="button" class="ttoptbtn" data-ttopts="1" aria-expanded="${!!window.TTOPTS}" title="Show or hide the filters"><em><b>Filters:</b> <span class="fsum">${{level:"Level", exph:"EXP / Hit", exphr:"EXP / Hour", exp:"EXP / Mob", mesos:"Mesos"}[tg] || ""} · ${hk ? hkLbl(hk) : "Any hits"} · ${{low:"Lowest", avg:"Average", high:"Highest"}[km]}${km === "high" && crOn() ? " + Crit" : ""}${!elFix && elK(cr) ? " · + Elemental" : ""}${S.newC ? " · + New content" : ""}</span></em> <span>${window.TTOPTS ? "▴" : "▾"}</span></button>
+    <div class="ttopts ${window.TTOPTS ? "open" : ""}">${C}${dmgCtrl(P, km)}${newBox()}</div>${blReset(P === "x" ? S.topList : P === "wk" ? "weak" : "train")}`;
   const elTry = n => { const L = [!elFix && elK(cr) && "switch + Elemental off", n && "try another hits-to-kill option"].filter(Boolean); return L.length ? ` (${L.join(" or ")})` : ""; };   // what to do about an empty list
   const trCtrls = mkCtrls("", km, hk, tg, [["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]);
   const tc = S.topList !== "train";   // closed by default; opens from the "Best EXP per hit" tile
   const ox = /^x/.test(S.topList || "") ? tileLive(tileById(S.topList.slice(1))) : null, tk = ox ? ox.k : S.topList;   // ox = the list of one of your own tiles
   if (ox && (tk === "train" || tk === "weak")){
-    const R = xRank(ox), list = R.L.slice(0, 5), g = ox.g || "exph"; km = ox.ko || "low"; elFix = tk === "weak"; cr = elFix ? wOpts(ox.cr) : opts(ox.cr, ox.el); ctlL = list; hk = ox.hk || 0; colSel = g;
+    const R = xRank(ox), list = top5(R.L, ox.g || "exph"), g = ox.g || "exph"; km = ox.ko || "low"; elFix = tk === "weak"; cr = elFix ? wOpts(ox.cr) : opts(ox.cr, ox.el); ctlL = list; hk = ox.hk || 0; colSel = g;
     list.forEach(e => { const w = R.W(e); e._ko = w.ko; e._low = e.level < S.level - 15; e._mz = w.mz; e._mph = w.mph; });
     const G = [["exph","Hit"],["exphr","Hr"],["exp","Mob"],["mesos","Mesos"]]; if (tk === "weak") G.unshift(["level","Level"]);
     $("topTrain").style.display = "";
@@ -4812,7 +4822,7 @@ function renderSummary(){
     let list;
     if (isAcc) list = accPool().filter(e => !e.isPQ).sort((a,b) => a.missing - b.missing || b.level - a.level).slice(0, 5);
     else {   // weak monsters: the same rows and options as "Best EXP per hit", still ranked highest level first
-      list = weakSorted.slice(0, 5);
+      list = top5(weakSorted, wtg);
       list.forEach(e => { const w = wInfo.get(e); e._ko = w.ko; e._low = e.level < S.level - 15; e._mz = w.mz; e._mph = w.mph; });
       km = wkm; cr = wcr; elFix = true; ctlL = list; hk = whk; colSel = wtg;   // the rows show this list's own choices
       $("topTrain").style.display = "";

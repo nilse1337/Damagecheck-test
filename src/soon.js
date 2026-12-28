@@ -1,7 +1,7 @@
 /* ---------- Monsters and maps that are not in the game yet: Orbis and El Nath ----------
    soon.json is made by scripts/build_soon.py (closed test of August 2026; the drops are those of old MapleStory, so a guess).
-   They are only in the lists and windows of Monsters and Maps, always with the label. EVAL never holds these monsters (they are in EVAL_SOON),
-   so no tile, top 5 or advice can count them. */
+   They are in the lists and windows of Monsters and Maps, always with the label. EVAL never holds these monsters (they are in EVAL_SOON), so no tile, top 5 or advice
+   counts them, except the tiles about EXP, mesos and maps once "Include new content" is ticked (S.newC, off by default). */
 const SOON = /*__SOON__*/{};
 const mapSoon = id => !!(SOON.maps[id] || SOON.npcMaps[id]);
 const SOON_TAG = '<span class="tag t-soon" title="From the closed test of August 2026. Can still change before the release.">Not in game yet</span>';

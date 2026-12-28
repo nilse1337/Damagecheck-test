@@ -16,6 +16,7 @@ function mobMain(e, m, n, x){
    out of the maps with at least half as many of that monster as its fullest map where it is a main monster (mobMain). None tracked: the fullest map, without a rate (side) */
 const MM = {d:0, lv:0, c:new Map()};
 function mobMap(e){
+  if (e.soon){ const [id, n] = (MOB_MAPS[e.id.slice(1)] || []).reduce((t, q) => q[1] > t[1] ? q : t, ["", 0]); return n ? {map:MAP_NAMES[id][0], street:MAP_NAMES[id][1], id, n, total:Object.values(MOB_MAPS).reduce((t, L) => t + ((L.find(q => q[0] === id) || [0, 0])[1]), 0), side:1} : null; }   // not in the game yet: its fullest map
   const base = MOB_MAP[e.name] || MOB_MAP[String(e.name).replace(/\s*\(.*\)$/, "")] || null;
   if (!base || base.n <= 1 || !EXPR.d) return base;
   if (MM.d !== EXPR.d || MM.lv !== S.level || MM.cls !== jobOf().cls){ MM.d = EXPR.d; MM.lv = S.level; MM.cls = jobOf().cls; MM.c.clear(); }
