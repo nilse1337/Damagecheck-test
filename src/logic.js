@@ -267,13 +267,14 @@ const ownBuffs = job => { const j = JOBS[job] || {}, tg = j.tags || [], sub = j.
 function buffSum(){ return BUFFS.reduce((s,[k,,v]) => s + (S.buffs[k] && buffFits(k, S.char.job, (S.gear || {}).weapon) ? v : 0), 0); }
 function totalAcc(){ return Math.max(0, S.baseAcc + potSum("acc") + buffSum()); }
 
-function monsters(){
-  const base = RAW.map(([id,name,level,avoid,region,flags,code,hp,pdef,mdef,exp]) => {
-    const ov = S.overrides[id] || null;
+/* raw: RAW, or SOON.mobs (not in the game yet: ids without the m) */
+function monsters(raw = RAW){
+  const soon = raw !== RAW, base = raw.map(([rid,name,level,avoid,region,flags,code,hp,pdef,mdef,exp]) => {
+    const id = soon ? "m" + rid : rid, ov = S.overrides[id] || null;
     const el = parseEl(code);
     const fire = ov && ov.fire !== undefined ? ov.fire : el.fire, ice = ov && ov.ice !== undefined ? ov.ice : el.ice;
     return {
-      id, name, region, isBoss:!!(flags&1), isUndead:!!(flags&2), isPQ:!!(flags&4), isFly:FLYING_MOBS.has(String(name).replace(/\s*\(.*\)\s*$/,"").trim().toLowerCase()), isCustom:false,
+      id, name, region, soon, isBoss:!!(flags&1), isUndead:!!(flags&2), isPQ:!!(flags&4), isFly:FLYING_MOBS.has(String(name).replace(/\s*\(.*\)\s*$/,"").trim().toLowerCase()), isCustom:false,
       def:{level, avoid, fire:el.fire, ice:el.ice, hp, pdef, mdef},
       level: ov ? clamp(ov.level,1,200,level) : level,
       avoid: ov ? clamp(ov.avoid,0,999,avoid) : avoid,
@@ -283,6 +284,7 @@ function monsters(){
       isEdited: !!ov
     };
   });
+  if (soon) return base;
   const cus = S.customMobs.map(m => Object.assign({}, m, {isCustom:true, isEdited:false, elSrc:"custom", exp:0,
     el:{fire:m.fire, ice:m.ice, lightning:0, holy:0, poison:0}, def:{level:m.level, avoid:m.avoid, fire:m.fire, ice:m.ice, hp:m.hp, pdef:m.pdef, mdef:m.mdef}}));
   return base.concat(cus);
