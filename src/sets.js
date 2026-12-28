@@ -338,9 +338,9 @@ function usefulList(R, max = 10){
       // the same item you already wear is never an 'upgrade' (scrolling it is its own row)
       if (cur && cur.name) list = list.filter(it => it.name.toLowerCase() !== cur.name.toLowerCase());
       else if (cur) list = list.filter(it => !couldBe(it, cur));   // unnamed: skip items your current one could be (its base + scrolls fit)
-      // never worse than what you have: skip items whose base your current item already beats on every stat (and slots)
+      // never worse than what you have: skip items whose base your current item already beats on every stat (and slots); another weapon type hits differently with the same W.ATK, so that one is left to the damage
       if (cur){ const bi = cur.name ? ITEMS.find(it => it.name.toLowerCase() === cur.name.toLowerCase()) : null, cb = bi ? bi.st : cur.st, cs = bi ? bi.slots : 99;
-        list = list.filter(it => !(GSTATS.every(([k]) => (it.st[k] || 0) <= (cb[k] || 0) + 0.1) && it.slots <= cs)); }
+        list = list.filter(it => slot === "weapon" && it.sub !== cur.sub || !(GSTATS.every(([k]) => (it.st[k] || 0) <= (cb[k] || 0) + 0.1) && it.slots <= cs)); }
       return list;
     };
     cands = clean(cands);
