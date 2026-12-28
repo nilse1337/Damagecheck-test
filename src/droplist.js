@@ -208,13 +208,14 @@ function renderMapList(){
   const more = L => `${esc(L[0])}${L.length > 1 ? ` <span class="dim">+${L.length - 1} more</span>` : ""}`;
   const npc = r => { const L = q ? r.npcs.filter(hit) : []; return L.length ? `<span class="npcf">🧑 ${more(L)}</span>` : ""; };
   const row = r => `<tr data-map="${r.id}" tabindex="0">
-      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}${rec.includes(r) ? ` <span class="rct">Opened ${ago(when.get(r.id))}</span>` : ""}</small>${npc(r)}</div></div></td>
+      <td class="mcell c-name"><div class="mc"><span class="dlpic dlmap"><img src="maps/small/${r.id}.webp" loading="lazy" alt="" onerror="this.remove()"></span><div class="mtxt"><div class="mline"><span class="mname">${esc(r.map)}</span></div><small class="dim">${mapMark(r.id)}${esc(slim ? r.area || r.street : [r.area, r.street].filter(Boolean).join(" · "))}${!S.rcShut && rec.includes(r) ? ` <span class="rct">Opened ${ago(when.get(r.id))}</span>` : ""}</small>${npc(r)}</div></div></td>
       <td class="num c-lv">${!r.n ? '<span class="dim">—</span>' : `<span class="lvpill ${r.lv > S.level ? "up" : ""}">${slim ? "" : "Lv "}${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`}</span>`}</td>
       ${slim ? "" : `<td class="c-mobs">${r.n ? more(r.mobs.map(m => m.e.name)) : `<span class="dim">${NPC_MAPS[r.id] ? "No monsters" : "—"}</span>`}</td><td class="num c-n">${r.n || '<span class="dim">—</span>'}</td>`}
       <td class="num c-exp">${r.xr ? `<span class="${r.xr.near ? "eph" : "dim"}">${fmtMz(r.xr.exp)}</span>${r.xr.near || slim ? "" : ` <small class="dim">Lv ${r.xr.lv}</small>`}` : '<span class="dim">—</span>'}</td></tr>`;
   // the framed ones are a table in one row, so they look and line up like every other row
-  const box = `<tr class="rcm"><td><div class="rch"><b>🕘 Recent maps</b></div><table><tbody>${rec.map(row).join("")}</tbody></table></td></tr>`;
-  listDraw(rec.length ? [box, ...rows.filter(r => !rec.includes(r))] : rows, r => r === box ? box : row(r), LIST_FIRST, "maps");
+  // folded (S.rcShut): only the title; its maps are back at their own place in the list
+  const box = `<tr class="rcm"><td><button type="button" class="rch" aria-expanded="${!S.rcShut}"><b>🕘 Recent maps</b><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>${S.rcShut ? "" : `<table><tbody>${rec.map(row).join("")}</tbody></table>${foldEnd(".rch", "Recent maps")}`}</td></tr>`;
+  listDraw(rec.length ? [box, ...S.rcShut ? rows : rows.filter(r => !rec.includes(r))] : rows, r => r === box ? box : row(r), LIST_FIRST, "maps");
 }
 /* a level button in the panel: "20-29", or "me" = within 10 levels of yours */
 const mapLv = b => b.dataset.mlv === "me" ? [Math.max(1, S.level - 10), S.level + 10] : b.dataset.mlv.split("-").map(v => +v || "");
@@ -367,6 +368,7 @@ document.addEventListener("click", ev => {   // capture: before the row or tile 
   if (b = q("[data-dhas]")){ const k = "h_" + b.dataset.dhas; DLS.f = {...DLS.f, [k]:!DLS.f[k]}; renderList(); return; }
   if (b = q("[data-dsort]")){ const L = listState(), k = b.dataset.dsort; L.dir = L.sort === k ? -L.dir : ["name", "lv", "spd", "job"].includes(k) ? 1 : -1; L.sort = k; renderList(); return; }
   if (b = q("#tbody tr[data-item]")){ winOpen("item", b.dataset.item); return; }
+  if (q(".rch")){ S.rcShut = !S.rcShut; save(); renderList(); document.querySelector(".rch").focus({preventScroll:true}); return; }
   if (b = q("#tbody tr[data-map]")){ winOpen("map", b.dataset.map); return; }
   // map links, and links to an item (data-item), open our own window (ctrl or middle click: in a new tab)
   b = q(":is(#pageCalc,#pageGear) a[data-item],#pageCalc a[href^='#maps/map-']");
