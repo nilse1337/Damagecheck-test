@@ -5925,13 +5925,15 @@ function statRead(src, W, H, mode){
     let res = null, c = null, sc = 1; let cut = statCrop(src, W, H);
     const nv = r => r ? Object.keys(r.values || {}).length : 0;
     const odd = v => v > 1.12 && Math.abs(v - Math.round(v)) > 0.08;
+    // cells whose text looks like a stat value ("2324/2324", "355-864", "250(231+19)", "11%"); "(55- 864" or ")05" does not
+    const fmt = r => r && r.raw ? Object.values(r.raw).filter(t => /^-?\d+(\/\d+|-\d+|%)?(\([+-]?\d+(\+\d+)?%?\))?( |$)/.test(String(t).replace(/ ?- ?/, "-"))).length : 0;
     if (cut && mode !== "cut" && (odd(cut.sx) || odd(cut.sy) || Math.abs(cut.sx - cut.sy) > 0.08)){
       // stretched game window (e.g. 1366×768 on a 1920×1080 screen): shrink the whole picture back to the game's own size first, then cut the window out
       const n = document.createElement("canvas"); n.width = Math.round(W / cut.sx); n.height = Math.round(H / cut.sy);
       const nx = n.getContext("2d", {willReadFrequently:true}); nx.imageSmoothingEnabled = true; nx.imageSmoothingQuality = "high"; nx.drawImage(src, 0, 0, n.width, n.height);
       const c2 = statCrop(n, n.width, n.height);
       if (c2){ let r2 = null; try { r2 = StatOCR.read(c2.c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, c2.c.width, c2.c.height)); } catch(e){}
-        if (mode === "shrink" || nv(r2) >= nv(cut.full)){ const dr = statDeRed(c2.c, r2); return {res:dr.res, c:dr.c, sc:cut.sc, src, W, H}; } }
+        if (mode === "shrink" || (nv(r2) >= nv(cut.full) && fmt(r2) >= fmt(cut.full))){ const dr = statDeRed(c2.c, r2); return {res:dr.res, c:dr.c, sc:cut.sc, src, W, H}; } }
     }
     if (cut){ c = cut.c; sc = cut.sc; try { res = StatOCR.read(c.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, c.width, c.height)); } catch(err){ res = null; }
       if (nv(cut.full) > nv(res)) res = cut.full, c = null; }   // the cut-out read worse: use the whole picture
