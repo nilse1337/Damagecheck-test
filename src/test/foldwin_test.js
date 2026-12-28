@@ -18,10 +18,10 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  for(const [vw,mouse] of [[1500,1],[1300,1],[1000,1]]){   // from 1366 px the page is 110%
   const p=await open({viewport:{width:vw,height:1000}},{});
   assert.equal(await p.locator('.edb:visible').count(),3,'the three buttons always stand there');assert(!await p.isVisible('#edWin'));await pic(p,'#charbar','pc-dicht-'+vw);
-  // the hatch: shut at first, the double arrow opens it and shuts it again, in steps and without the page scrolling
-  assert(!/want to edit/.test(await p.innerText('#charbar')));{const shut=()=>p.$eval('#edBox',e=>e.classList.contains('shut')),h=await H(p,'#edBox');assert(await shut());
-   for(const open of [1,0]){const h0=await H(p,'#edBox');await p.evaluate(()=>scrollTo({top:60,behavior:'instant'}));await heights(p,'#edBox');await p.click('.edlid button');await p.waitForTimeout(600);const h1=await H(p,'#edBox'),L=await p.evaluate(()=>window.__hs);
-    assert.equal(await shut(),!open);assert(open?h1>h0+30:h1===h,`hatch ${h0} ${h1}`);assert(L.some(x=>x>Math.min(h0,h1)&&x<Math.max(h0,h1)),`hatch in steps: ${L}`);assert(L.every(x=>x>=Math.min(h0,h1)-1&&x<=Math.max(h0,h1)+1),`no jump: ${L}`);assert.equal(await p.evaluate(()=>scrollY),60);if(open)await pic(p,'#charbar','pc-luik-'+vw);}}
+  // only the tops of the buttons, no arrows; the one under the mouse rises until its second line shows, also with the mouse at its lowest edge
+  assert(!/want to edit/.test(await p.innerText('#charbar')));assert.equal(await p.locator('#edBox .ttclose:visible').count(),0);const top=await H(p,'#edBox');
+  {const e=p.locator('.edb[data-ed=pots]'),y=async()=>(await e.boundingBox()).y,op=()=>e.locator('small').evaluate(x=>+getComputedStyle(x).opacity),b=await e.boundingBox(),y0=b.y;assert.equal(await op(),0);
+   await p.mouse.move(b.x+90,b.y+b.height-20);await p.waitForTimeout(500);const y1=await y();assert(y0-y1>14,'rises');assert.equal(await op(),1);await pic(p,'#charbar','pc-muis-'+vw);await p.waitForTimeout(400);assert.equal(await y(),y1,'stays up');await p.mouse.move(5,5);await p.waitForTimeout(400);assert.equal(await y(),y0);}
   // a click: the window flows out, joined to its button by one line
   await heights(p,'#edWin');await p.click('.edb[data-ed=char]');await p.waitForTimeout(700);{const h=await H(p,'#edWin'),L=await p.evaluate(()=>window.__hs);assert(L.some(x=>x>0&&x<h),`flows out: ${L}`);}
   assert.equal(await p.locator('#edBox>.ttsvg').count(),1);await pic(p,'#charbar','pc-begin-'+vw);
@@ -34,7 +34,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   await p.reload();await p.waitForTimeout(1200);assert(!await p.isVisible('#edWin'),'starts closed');
   // another button: the same window goes over to that part
   for(const [k,on,off] of [['pots','.mpots','.mbuffs,#cbGroups'],['buffs','.mbuffs','.mpots,#cbGroups'],['char','#cbGroups','.mpots,.mbuffs']]){await ed(p,k);assert(await p.isVisible(on),k);assert.equal(await p.locator(off).filter({visible:true}).count(),0,k);assert.equal(await p.getAttribute(`.edb[data-ed=${k}]`,'aria-expanded'),'true');assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await pic(p,'#charbar','pc-'+k+'-'+vw);}
-  assert(await p.isDisabled('[data-cbfold=char]'),'the boxes stay open on pc');assert(!await p.isVisible('#cb-char .ttclose'));await fold(p,'#edWin');assert(!await p.isVisible('#cbGroups'));assert.equal(await p.locator('#edBox>.ttsvg').count(),0,'the line goes too');
+  assert(await p.isDisabled('[data-cbfold=char]'),'the boxes stay open on pc');assert(!await p.isVisible('#cb-char .ttclose'));await fold(p,'#edWin');assert(!await p.isVisible('#cbGroups'));assert.equal(await p.locator('#edBox>.ttsvg').count(),0,'the line goes too');await p.waitForTimeout(300);assert.equal(await H(p,'#edBox'),top,'only the tops again');
   await ed(p,'pots');await ed(p,'pots');assert(!await p.isVisible('#edWin'),'the button itself closes too');
   // the page itself never scrolls: not on opening (also on a low screen), not on closing from the bottom
   await p.setViewportSize({width:vw,height:700});for(const k of ['char','pots','buffs'])for(const go of [`.edb[data-ed=${k}]`,'[data-edclose]']){
