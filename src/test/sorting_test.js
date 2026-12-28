@@ -49,6 +49,11 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  const gloves=n=>ev(`(()=>{setJob('fpmage');Object.assign(S.char,{int:400,luk:46,magic:500});S.level=80;S.usefulGoal='attack';S.usefulRowGrade={};S.gear={weapon:{name:'',sub:17,st:{matk:90},slots:0},gloves:{name:'${n}',sub:4,st:{int:4,critRate:2,matk:8},slots:0}};renderAll();
   return stackBuys(usefulList(computeSets(),20)).filter(x=>x.slot==='gloves').flatMap(x=>[x,...x.alts||[]]).map(x=>x.name)})()`);
  assert.deepEqual(await gloves('Blue Arten'),['Blue Arten','Dark Arten','Red Arten']);assert.equal((await gloves('Work Gloves'))[0],'Blue Arten');
+ // the same for W.ATK: a warrior gets the glove with STR/W.ATK that hits hardest, and an axe with the W.ATK of your sword is offered because it hits harder
+ const war=(slot,it)=>ev(`(()=>{setJob('fighter');S.statRef=null;Object.assign(S.char,{str:320,dex:100,int:4,luk:4,atkMin:240,atkMax:400});S.level=80;S.usefulGoal='attack';S.usefulRowGrade={};S.gear={weapon:{name:'',sub:12,st:{watk:60},slots:0}};S.gear.${slot}=${JSON.stringify(it)};renderAll();
+  const L=stackBuys(usefulList(computeSets(),20)).filter(x=>x.slot==='${slot}'&&x.kind==='item').flatMap(x=>[x,...x.alts||[]]);return L.map(x=>[x.name,x.m,x.g])})()`);
+ let w=await war('gloves',{name:'Work Gloves',sub:4,st:{critRate:1},slots:0});assert.ok(w.length>2&&w.every((x,i)=>!i||w[i-1][1]>x[1]||w[i-1][1]===x[1]&&w[i-1][2]>=x[2]),JSON.stringify(w));
+ w=await war('weapon',{name:'Lion’s Fang',sub:12,st:{watk:73},slots:0});assert.equal(w[0][0],'The Rising');
  // Best possible upgrades follows the goal: for its own goal no other set gives more, the buttons work, the Perfect build tile stays on damage
  const goals=['damage','attack','accuracy','crit','main'],out=await ev(`(()=>{S.gear={weapon:{name:'',sub:17,st:{matk:90},slots:0},hat:{name:'',sub:0,st:{int:3},slots:2}};const T={};for(const g of ${JSON.stringify(goals)}){const R=computeSets(g),t={damage:R.withScrolls.pct,attack:0,accuracy:0,crit:0,main:0};
   for(const [k,v] of Object.entries(R.loadScrolled))if(v&&k!=='stars'){t.attack+=v.st.matk||0;if(k==='weapon')continue;t.accuracy+=(v.st.acc||0)+accFromStats(v.st);t.crit+=(v.st.critRate||0)+(v.st.critDamage||0)/2;t.main+=v.st.int||0;}T[g]=t;}return T})()`);
