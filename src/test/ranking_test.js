@@ -37,7 +37,7 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
       sent.push([u.hostname.split(".")[0] + u.pathname, q.postData()]); return r.fulfill({headers, json: {ok: true, saved: true}}); });
     const p = await c.newPage(); p.on("pageerror", e => { throw e; }); await p.goto("https://damagecheck.it/"); await p.waitForFunction("window.__ev");
     await p.evaluate(() => __ev(`$("welcome") && $("welcome").classList.remove("on"); const pic = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").fillRect(0, 0, w, h); return c.toDataURL("image/png"); };
-      $("resetNew").onclick(); setJob("bandit"); S.level = 45; S.charName = "Alpha"; S.charImported = Date.now(); S.scanOf = cpId({world:cozyWorld(), name:"Alpha"});
+      $("btnNewScan").onclick(); setJob("bandit"); S.level = 45; S.charName = "Alpha"; S.charImported = Date.now(); S.scanOf = cpId({world:cozyWorld(), name:"Alpha"});
       S.gear = {weapon:{name:"Maple Wagner", sub:21, plus:2, slots:1, st:{watk:60}}, cape:{name:"Old Raggedy Cape", sub:6, st:{dex:1}}, hat:{name:"Metal Gear", sub:1, st:{str:1}}};
       IMGS.weapon = {src:pic(300, 400), t:Date.now()}; IMGS.cape = {src:pic(260, 200), t:Date.now()}; IMGS.hat = {src:pic(99, 99), t:5}; IMPW.step = "done"; renderLive();`));   // the hat's picture is from an older import
     await p.evaluate(() => document.querySelector("#impFinish").click()); await p.waitForTimeout(1500); await c.close();
