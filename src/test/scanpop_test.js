@@ -1,4 +1,4 @@
-// The scan notice on top of the game: opens with the share, says read / not read, closes with the scan. The shared screen is faked with a canvas.
+// The scan notice on top of the game: opens with the share, says read / not read, closes with the scan; stopping keeps the window with the gear that was read. The shared screen is faked with a canvas.
 // Against the built index.html in the repo root; run: node src/test/scanpop_test.js [a real full-screen screenshot with an item tooltip] [screenshot folder] [build folder]
 const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs'),path=require('path');
 const R=path.join(__dirname,'../..'),SHOT=process.argv[2],OUT=process.argv[3],B=process.argv[4]||R;
@@ -31,5 +31,19 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   await p.evaluate(()=>{ map(); __mf.LIVE.tipDone=[]; }); await p.waitForFunction(()=>__mf.LIVE.cur===null); await p.evaluate(()=>{ __mf.LIVE.last=''; item(); }); await until(/Item already scanned.*Scanned 2×/); }   // read again with the same stats
  await p.evaluate(()=>documentPictureInPicture.window.close()); await p.locator('[data-pipopen]:visible').first().waitFor(); await shot('closed'); await p.locator('[data-pipopen]:visible').first().click(); await until(/^\|Hover/);
  await p.evaluate(()=>st.getVideoTracks()[0].dispatchEvent(new Event('ended'))); await p.waitForTimeout(500); assert.equal(await say(),null,'closes with the scan');
+ // updating the gear: stopping the share (button on the page or the browser's own) leaves the window as it is; Looks good stops the share by itself; with nothing read it asks to share again
+ const open=()=>p.evaluate(()=>{ map(); const b=document.createElement('button'); b.dataset.update='gear'; document.body.append(b); b.click(); b.remove(); });
+ const share=async()=>{ await p.click('#impLive [data-liveupdgear]'); await p.waitForFunction(()=>__mf.LIVE.stream&&__mf.LIVE.timer); };
+ const end=async()=>{ await p.evaluate(()=>st.getVideoTracks()[0].dispatchEvent(new Event('ended'))); assert.equal(await p.evaluate(()=>!!__mf.LIVE.stream),false); };
+ const good=p.locator('#impGear [data-impgo="done"]'), again=p.locator('#impLive [data-liveupdgear]:visible');
+ await open(); await share(); await end(); await again.waitFor(); assert.equal(await good.count(),0,'nothing read: share again');
+ await share(); await p.evaluate(()=>{ __mfGear.S().gear.hat={sub:100,name:'Hat A',st:{def:5},slots:7}; __mf.IMPW.slots.hat=1; __mfGear.renderImp(); }); await good.waitFor();
+ const rows=()=>p.locator('#impGear .impitems').innerText(), was=await rows(); await end(); await shot('stopped');
+ assert.equal(await rows(),was,'the items stay'); assert.equal(await again.count(),0,'not back to the first step');
+ const on=()=>p.evaluate(()=>!!__mf.LIVE.stream);
+ await p.click('#impGear [data-liveupdgear]'); await p.waitForFunction(()=>__mf.LIVE.stream&&__mf.LIVE.timer); assert.equal(await rows(),was,'sharing again keeps the items');
+ await good.click(); assert.equal(await on(),false,'Looks good stops the sharing'); await p.locator('#impFinish').waitFor(); await shot('looksgood');
+ await p.click('#impSumGear [data-impgo="gear"]'); assert.equal(await rows(),was,'Change: the items are still there'); await good.click(); await p.click('#impFinish'); assert.equal(await p.evaluate(()=>__mfGear.S().gear.hat.name),'Hat A'); assert.equal(await p.locator('#impModal.open').count(),0);
+ await open(); await again.waitFor(); assert.equal(await good.count(),0,'the next update starts at sharing');
  console.log('scan pop-up ok'); await b.close();
 })().catch(e=>{console.error(e);process.exit(1)});
