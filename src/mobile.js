@@ -1,4 +1,4 @@
-/* ---------- phone layout helpers: shorter lists with "show more", a foldable character editor, a slim sticky header ---------- */
+/* ---------- phone layout helpers: a foldable character editor, a slim sticky header ---------- */
 (function(){
   const MQ = matchMedia("(max-width:900px)");
   const isM = () => MQ.matches;
@@ -13,48 +13,6 @@
       if (still >= 4 || !document.documentElement.classList.contains("boot")){ clearInterval(t); show(); }
     }, 40);
   };
-
-  /* the monster list (items and maps have their own Load more, listDraw): the first half, the rest follows while scrolling (computers only: phones show every row at once, adding rows blinked) */
-  const LISTS = [
-    {box:"tbody", item:"tr[data-id]", first:15, step:15, what:"monsters", table:true, auto:true, half:true, all:true},
-  ];
-  const shown = {};
-  function page(L){
-    const box = document.getElementById(L.box); if (!box) return;
-    box.querySelectorAll(":scope > .mmore").forEach(e => e.remove());
-    const items = [...box.querySelectorAll(":scope > " + L.item)];
-    const first = L.half ? Math.max(L.first, Math.ceil(items.length / 2)) : L.first;
-    const lim = shown[L.box] || first;
-    const on = !isM() && L.all, rest = items.length - lim, fade = on && rest > 0 && !!L.auto;
-    // mf1..mf3: the last three shown rows fade out while more is coming
-    items.forEach((e, i) => { e.classList.toggle("mhid", on && i >= lim); for (let k = 1; k <= 3; k++) e.classList.toggle("mf" + k, fade && i === lim - k); });
-    const wrap = box.closest(".tablewrap"); if (wrap) wrap.classList.toggle("hasmore", on && rest > 0 && !!L.auto);
-    if (!on || rest <= 0) return;
-    const n = Math.min(rest, L.step), lbl = `Show ${n === rest ? "all " : ""}${n} more ${L.what} ▾`;
-    const btn = `<button type="button" class="btn mmorebtn" data-mmore="${L.box}">${lbl}<small>${items.length - rest} of ${items.length} shown</small></button>`;
-    box.insertAdjacentHTML("beforeend", L.table ? `<tr class="mmore"><td colspan="99">${btn}</td></tr>` : `<div class="mmore">${btn}</div>`);
-    // the monster list loads the next ones by itself when you scroll to its end
-    if (L.auto && "IntersectionObserver" in window){
-      const m = box.querySelector(":scope > .mmore");
-      if (!L.io) L.io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) more(L); }, {rootMargin:"0px 0px 600px 0px"});
-      L.io.disconnect(); L.io.observe(m);
-    }
-  }
-  function more(L){ const box = document.getElementById(L.box), n = box ? box.querySelectorAll(":scope > " + L.item).length : 0;
-    const first = L.half ? Math.max(L.first, Math.ceil(n / 2)) : L.first; shown[L.box] = (shown[L.box] || first) + L.step; busy.add(L.box); page(L); setTimeout(() => busy.delete(L.box), 0); }
-  const busy = new Set();
-  function watch(L){
-    const box = document.getElementById(L.box); if (!box || box.__mw) return; box.__mw = true;
-    new MutationObserver(() => { if (busy.has(L.box)) return; busy.add(L.box); try { page(L); } finally { setTimeout(() => busy.delete(L.box), 0); } }).observe(box, {childList:true});
-    page(L);
-  }
-  document.addEventListener("click", e => {
-    const b = e.target.closest("[data-mmore]"); if (!b) return;
-    const L = LISTS.find(x => x.box === b.dataset.mmore); if (!L) return;
-    more(L);
-  });
-  // a new search / filter starts the monster list short again
-  document.addEventListener("input", e => { if (e.target.closest("#inSearch, .toolbar, #filterPanel")) delete shown.tbody; }, true);
 
   /* sticky header: on phones only the page tabs stay on screen, the rest scrolls away */
   function hdr(){
@@ -83,9 +41,8 @@
     if (on) setTimeout(() => box.scrollIntoView({behavior:"smooth", block:"nearest"}), 30);
   });
 
-  function all(){ LISTS.forEach(watch); LISTS.forEach(page); hdr(); }
-  MQ.addEventListener("change", all);
+  MQ.addEventListener("change", hdr);
   addEventListener("resize", hdr);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(all, 0)); else setTimeout(all, 0);
-  setTimeout(all, 800);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(hdr, 0)); else setTimeout(hdr, 0);
+  setTimeout(hdr, 800);
 })();

@@ -79,8 +79,13 @@ document.addEventListener("click", ev => { const c = $("qChips"); if (ev.target.
 const searchState = (t, busy) => { document.querySelector(".msearch").classList.toggle("busy", !!busy); $("sNone").textContent = t || ""; };
 /* a list without rows; what = item, map or monster, there = the search does find something, but the picked filters hide it */
 const listEmpty = (what, q, there) => { searchState(q && (there ? "Filtered out" : "Not found"));
-  $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">${!q ? `No ${what}s match these filters.` : there ? `Your filters hide what matches “${esc(q)}”.` : `No ${what} found for “${esc(q)}”.`}</td></tr>`; $("tbody")._html = ""; LIST_REST = null; };
-const listBusy = t => { searchState("", true); $("tbody").innerHTML = `<tr class="listload"><td colspan="99"><span class="spin"></span> ${t}</td></tr>`; $("tbody")._html = ""; LIST_REST = null; };
+  $("tbody").innerHTML = `<tr><td class="empty" style="grid-column:1/-1">${!q ? `No ${what}s match these filters.` : there ? `Your filters hide what matches “${esc(q)}”.` : `No ${what} found for “${esc(q)}”.`}</td></tr>`; $("tbody")._html = $("tbody").style.minHeight = ""; LIST = null; };
+const listBusy = t => { searchState("", true); $("tbody").innerHTML = `<tr class="listload"><td colspan="99"><span class="spin"></span> ${t}</td></tr>`; $("tbody")._html = ""; LIST = null; };
+/* another list was clicked: its title and a turning circle at once, the rows right after. The page keeps its height meanwhile */
+function listSoon(){
+  document.querySelectorAll("[data-listtab]").forEach(b => { const on = b.dataset.listtab === S.listTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  const tb = $("tbody"); tb.style.minHeight = Math.min(tb.offsetHeight, 1200) + "px"; listBusy("Loading…"); if (S.listTab === "maps") mapData(); afterPaint(renderList);
+}
 /* the stats an equip or scroll gives; scrolls we have no numbers for: from their name */
 const SCR_ST = [["hp", / HP /], ["mp", / MP /], ["wdef", / DEF |Weapon Def/], ["mdef", /Magic Def/], ["avoid", /Evasion/], ["speed", /Speed/], ["jump", /Jump/], ["critDamage", /Crit\. Damage/]];
 const dropGives = (x, k) => x.it ? x.st[k] > 0 : x.sc ? x.sc.st[k] > 0 : x.cat === 2 && SCR_ST.some(([s, re]) => s === k && re.test(x.name));
@@ -138,7 +143,7 @@ function renderDropList(){
   const rowHtml = r => { const x = r.x; return `<tr data-item="${x.id}" tabindex="0">
       <td class="mcell c-name"><div class="mc">${itemPic(x)}<div class="mtxt"><div class="mline"><span class="mname">${esc(x.name)}</span></div><small class="dlkind" style="--qc:${DROP_COL[x.cat]}">${itemKind(x)}</small>${under ? stats(x) : ""}</div></div></td>
       ${K.slice(1).map(k => `<td class="c-${k}">${cell[k] ? cell[k](r) : icText(icVal(x, k), k)}</td>`).join("")}</tr>`; };
-  listDraw(rows, rowHtml, LIST_FIRST, "drops");
+  listDraw(rows, rowHtml, "drops");
 }
 
 /* the lines between the titles, on all three lists: what the column on one side gets, the one on the other side gives */
@@ -188,7 +193,9 @@ const mapMark = id => { const m = id && (MAP_MARKS[id] || MAP_MARKS[id.slice(0, 
 const mapMobFits = (e, f) => (!f.lo || e.level >= f.lo) && (!f.hi || e.level <= f.hi) && (!f.hit || e.raw >= 1) && (!f.ko || (e.hit > 0 && e.dmg.ko <= f.ko))
   && (!f.el || (f.el === "mine" ? e.myWeak : f.el === "holy" ? !!(e.el && e.el.holy === 1) : e[f.el] === 1));
 const mapFits = (r, f) => r.mobs.reduce((t, q) => t + (mapMobFits(q.e, f) ? q.n : 0), 0) * 2 >= r.n && r.n >= (f.sp || 0) && (!f.boss || (f.boss === "yes") === r.mobs.some(q => q.e.isBoss)) && (!f.xp || !!(r.xr && r.xr.near));
-const mapMobs = id => Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.find(q => q[0] === id) || [0, 0])[1], e:BYID.get("m" + mob)})).filter(q => q.n && q.e && (S.showSpecial || !isSpecialMob(q.e))).sort((a, b) => b.n - a.n);
+let MAP_MOBS = null;   // map id -> [[monster, spawns]]: looking through every monster for every map made opening the list slow
+const mapMobs = id => { if (!MAP_MOBS){ MAP_MOBS = {}; for (const mob in MOB_MAPS) for (const [map, n] of MOB_MAPS[mob]) (MAP_MOBS[map] = MAP_MOBS[map] || []).push([mob, n]); }
+  return (MAP_MOBS[id] || []).map(([mob, n]) => ({mob, n, e:BYID.get("m" + mob)})).filter(q => q.n && q.e && (S.showSpecial || !isSpecialMob(q.e))).sort((a, b) => b.n - a.n); };
 /* the maps that pay you the most EXP or mesos per hour (g). At least half of what spawns there must be a monster you can train on (ok);
    maps tracked around your level first, and none where only players more than 10 levels above you were tracked */
 const mapRank = (g, ok) => Object.entries(MAP_NAMES).map(([id, [map, street]]) => ({id, map, street, r:(g === "mesos" ? mapMesoRate : mapExpRate)({map, street, id})})).filter(m => m.r && m.r.lv <= S.level + 10)
@@ -205,6 +212,7 @@ const mapsAdd = id => { try { localStorage.setItem(MAPS_KEY, JSON.stringify({ope
 function renderMapList(){
   const every = Object.entries({...NPC_MAPS, ...MAP_NAMES}).map(([id, [map, street]]) => { const mobs = mapMobs(id), n = mobs.reduce((t, q) => t + q.n, 0), L = mobs.map(q => q.e.level);
     return {id, map, street, area:mapArea(id), mobs, n, lv:n && mobs.reduce((t, q) => t + q.n * q.e.level, 0) / n, npcs:(MAP_NPCS[id] || []).map(q => q[1]), lo:Math.min(...L), hi:Math.max(...L), xr:mapExpRate({map, street, id})}; }), all = every.filter(r => r.n), q = MLS.q.trim().toLowerCase(), words = q.split(/\s+/), hit = t => words.every(w => t.toLowerCase().includes(w));
+  if (q && !mapData.ok) mapData().then(() => { if (mapData.ok && listState() === MLS) renderList(); });   // the NPCs come with it
   const slim = matchMedia("(max-width:759px)").matches, cat = MAP_AREAS[MLS.cat], f = MLS.f;
   { const o = document.querySelector('#fPanel [data-mf="el"] [value="mine"]'); o.hidden = o.disabled = !RR.sk.el; if (!RR.sk.el && f.el === "mine") f.el = ""; }
   const C = slim ? [["name", "Map"], ["lv", "Lv"], ["exp", "EXP/hr"]] : [["name", "Map"], ["lv", "Monster level"], ["mobs", "Monsters"], ["n", "Spawns"], ["exp", "EXP/hr"]];
@@ -226,7 +234,7 @@ function renderMapList(){
   // the framed ones are a table in one row, so they look and line up like every other row
   // folded (S.rcShut): only the title; its maps are back at their own place in the list
   const box = `<tr class="rcm"><td><button type="button" class="rch" aria-expanded="${!S.rcShut}"><b>🕘 Recent maps</b><svg class="gchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 8.3 12 14.9l6.6-6.6 1.9 1.9L12 18.7l-8.5-8.5z"/></svg></button>${S.rcShut ? "" : `<table><tbody>${rec.map(row).join("")}</tbody></table>${foldEnd(".rch", "Recent maps")}`}</td></tr>`;
-  listDraw(rec.length ? [box, ...S.rcShut ? rows : rows.filter(r => !rec.includes(r))] : rows, r => r === box ? box : row(r), LIST_FIRST, "maps");
+  listDraw(rec.length ? [box, ...S.rcShut ? rows : rows.filter(r => !rec.includes(r))] : rows, r => r === box ? box : row(r), "maps");
 }
 /* a level button in the panel: "20-29", or "me" = within 10 levels of yours */
 const mapLv = b => b.dataset.mlv === "me" ? [Math.max(1, S.level - 10), S.level + 10] : b.dataset.mlv.split("-").map(v => +v || "");
@@ -309,21 +317,34 @@ function winOpen(k, id, from){
   const nx = WINS[i + 1];
   if (i >= 0 && nx && nx.k === k && nx.id === String(id) && $(WIN_EL[k]).classList.contains("linked")){ winShow(WINS.slice(0, i + 1)); return; }   // the one that is open already: closes it, like a tile and its top 5
   const keep = i >= 0 && k === "map" && WINS[i].k === k ? i : i + 1;   // from map to map: the next one takes its place, like walking through the portal
-  winShow([...WINS.slice(0, keep), {k, id:String(id)}]); $(WIN_EL[k]).scrollTop = 0;
+  winShow([...WINS.slice(0, keep), {k, id:String(id)}], true); $(WIN_EL[k]).scrollTop = 0;
 }
-function winShow(L){
+/* later = opened with a click: first the window, then what is in it */
+function winShow(L, later){
   const m = L[L.length - 1]; if (m && m.k === "map" && !WINS.some(w => w.k === "map" && w.id === m.id)){ mapsAdd(m.id); MAPS_NEW = true; }
   else if (MAPS_NEW && !L.some(w => w.k === "map")){ MAPS_NEW = false; if (S.listTab === "maps") renderList(); }   // only once the map is closed: the rows must not move under your mouse
   WINS = L; shareSync(); MDRAWER = L.length > 0; document.body.classList.toggle("mdrawer", MDRAWER);
   if (!MDRAWER){ $("winBack").hidden = true; $("winLines").innerHTML = ""; document.body.classList.remove("mback", "mapfront"); Object.values(WIN_EL).forEach(x => $(x).classList.remove("on", "under", "linked")); return; }
   const mob = L.filter(w => w.k === "mob").pop();
-  if (mob && mob.id !== S.selectedId){ S.selectedId = mob.id; renderAll(); } else winDraw();
-  winPlace();
+  const k = m.k, fill = () => { if (WINS !== L) return; if (mob && (mob.id !== S.selectedId || k === "mob")){ S.selectedId = mob.id; mobPicked(); } else winDraw(); winPlace(); };
+  if (!later || $(WIN_EL[k]).classList.contains("on")) return fill();
+  $(WIN_EL[k]).classList.add("busy"); winPlace(); afterPaint(fill);   // clicked: the window opens at once with a turning circle, what is in it comes right after
 }
-function winDraw(){
+/* fn once the browser has shown what is on the page now */
+const afterPaint = fn => requestAnimationFrame(() => setTimeout(fn));
+/* another monster was picked: only its window changes, not the tiles and lists (the suggested set and the Gear page do calculate with it) */
+function mobPicked(){
+  if (S.gearView !== "current" || $("pageGear").classList.contains("on")) return renderAll();
+  listSel(); renderInspector(); winDraw(); save(); afterPaint(() => { if (MDRAWER) renderKillGoals(); });
+}
+/* now = also without the map data (it could not be loaded) */
+function winDraw(now){
+  $("mobDrawer").classList.remove("busy");
   for (const [k, html] of [["item", itemHtml], ["map", mapHtml]]){
-    const w = WINS.filter(q => q.k === k).pop(); if (!w) continue;
-    const el = $(WIN_EL[k]).firstElementChild, h = html(w.id); if (el._h !== h){ el.innerHTML = h; el._h = h; }
+    const w = WINS.filter(q => q.k === k).pop(), box = $(WIN_EL[k]); if (!w) continue;
+    if (k === "item"){ loadDrops(); if (DROPS.st === "loading"){ box.classList.add("busy"); continue; } }   // loadDrops draws it
+    if (k === "map" && !mapData.ok && now !== true){ box.classList.add("busy"); mapData().then(() => { winDraw(true); winPlace(); }); continue; }
+    box.classList.remove("busy"); const el = box.firstElementChild, h = html(w.id); if (el._h !== h){ el.innerHTML = h; el._h = h; }
   }
 }
 function winPlace(){
@@ -366,10 +387,12 @@ function winLink(){
   const ro = new ResizeObserver(again); document.querySelectorAll("#mobWins .panel").forEach(p => ro.observe(p)); }   // pictures that load or "+N more" move the rows
 const winBack = () => winShow(WINS.slice(0, -1));
 
+/* the mouse on Items or Maps: their data starts loading, so it is often there by the click */
+document.addEventListener("pointerover", ev => { const b = ev.target.closest && ev.target.closest("[data-listtab]"); if (b) b.dataset.listtab === "drops" ? loadDrops() : b.dataset.listtab === "maps" && mapData(); });
 document.addEventListener("click", ev => {   // capture: before the row or tile a link lies in
   const q = s => ev.target.closest && ev.target.closest(s); let b;
   if (q("#winBack") || (q("#mobShade") && document.body.classList.contains("mapfront") && WINS.length > 1)){ ev.stopPropagation(); winBack(); return; }
-  if (b = q("[data-listtab]")){ if (S.listTab !== b.dataset.listtab){ S.listTab = b.dataset.listtab; save(); renderList(); } return; }
+  if (b = q("[data-listtab]")){ if (S.listTab !== b.dataset.listtab){ S.listTab = b.dataset.listtab; save(); listSoon(); } return; }
   if (b = q("[data-dcat]")){ const L = listState(); L.cat = L.cat === +b.dataset.dcat ? -1 : +b.dataset.dcat; renderList(); return; }
   if ($("dlPop") && !q("#dlPop,#dlPlus")) icClose();
   if (COL_DRAG || q(".thdrag")){ ev.stopPropagation(); return; }

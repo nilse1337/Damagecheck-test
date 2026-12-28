@@ -1,6 +1,16 @@
 p=open('page2.html').read(); g=open('gear.js').read()
-s=p.replace("/*__RAW__*/",open('raw.js').read()).replace("/*__LOGIC__*/",open('logic.js').read() + "\n" + open('skillicons.js').read()).replace("/*__JOBS__*/",open('jobs.js').read() + "\n" + open('mapspawns.js').read() + "\n" + open('spawns.js').read() + "\n" + open('soon.js').read().replace("/*__SOON__*/{}", open('soon.json').read()))
-import json as _j
+s=p.replace("/*__RAW__*/",open('raw.js').read()).replace("/*__LOGIC__*/",open('logic.js').read() + "\n" + open('skillicons.js').read()).replace("/*__JOBS__*/",open('jobs.js').read() + "\n" + open('mapspawns.js').read() + "\n" + open('spawns.js').read() + "\n" + open('soon.js').read())
+import json as _j, re
+# mapdata.json: the map data that only an open map (or its explanation) needs, loaded by mapData() in soon.js. The source files keep it all, for pages.js and the scripts
+_soon=_j.load(open('soon.json')); _md={}
+def _out(name, end):
+    global s
+    m=re.search(r'const '+name+r'\s*=\s*(.*);'+end, s); v=_j.loads(m[1]); s=s[:m.start(1)]+_j.dumps(type(v)())+s[m.end(1):]; return v
+_md['spawns']=_out('MOB_SPAWNS_RAW','')+'#'+_soon['spawns']; _soon['spawns']=''
+for _k,_n in (('npcs','MAP_NPCS'),('links','MAP_LINKS')): _md[_k]={**_out(_n,''),**_soon[_k]}; _soon[_k]={}
+_md['drops']=_soon['drops']; _soon['drops']={}
+_j.dump(_md, open('/home/claude/acc-sim/mapdata.json','w'), ensure_ascii=False, separators=(',',':'))
+s=s.replace("/*__SOON__*/{}", _j.dumps(_soon, ensure_ascii=False, separators=(',',':')))
 _items=_j.load(open('items.json')); _req=_j.load(open('reqs.json'))
 for it in _items: it.append(_req.get(it[0],""))
 # quest-only items whose quest is not in MeowDB's quest database (not in MSCW yet: Ossyria quests, events)

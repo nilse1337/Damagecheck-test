@@ -854,7 +854,9 @@ window.__mf = {computeSets, usefulColumn, usefulList, setJob, histSnapshot, rend
   function showNow(el, html){
     {
       if (!tip){ tip = document.createElement("div"); tip.className = "ftip"; document.body.appendChild(tip); }
-      tip.innerHTML = html || el.dataset.tip; tip.style.display = "block"; tip.classList.toggle("live", !!tip.querySelector("[data-spawntog]")); const game = !!tip.querySelector(".mtip"); tip.classList.toggle("mt", game);
+      tip.innerHTML = html || el.dataset.tip;
+      const sp = tip.querySelector("[data-spmap]"); if (sp) mapData().then(() => { if (!mapData.ok || !sp.isConnected) return; const h = el.dataset.tip.replace(/<span data-spmap="([^"]*)"><\/span>/, (_, a) => spawnMapHtml(...a.split("|"))); el.dataset.tip = h; if (cur === el) showNow(el); });
+      tip.style.display = "block"; tip.classList.toggle("live", !!tip.querySelector("[data-spawntog]")); const game = !!tip.querySelector(".mtip"); tip.classList.toggle("mt", game);
       const r = el.getBoundingClientRect(), vw = document.body.getBoundingClientRect().right, w = game ? 236 : Math.min(340, vw - 20);   // body, not the window: the scrollbar strip covers the rest
       tip.style.width = w + "px";
       tip.style.left = Math.max(10, Math.min(vw - w - 10, r.left + r.width/2 - w/2)) + "px";
