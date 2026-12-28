@@ -57,7 +57,7 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2];
     } else assert.match(await req(dc).locator(".aibox").innerText(), /working on it/);
     await p.click('[data-app="quester"]'); await req(q).locator("summary").click(); assert.match(await req(q).locator(".aibox").innerText(), /No answer/); await req(q).locator("[data-ai]").click(); assert.match(await p.locator("dialog").innerText(), /Quester has no test site/); await p.waitForTimeout(200); await shot("quester");
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.click("dialog .row [data-x]");
-    await p.goto("https://damagecheck.it/admin.html#user=22222"); await p.waitForSelector(".req"); assert.equal(await p.locator(".req summary .tag").count(), 3); await c.close();
+    await p.goto("https://damagecheck.it/admin.html#user=22222"); await p.click('[data-sec="requests"]'); await p.waitForSelector(".req"); assert.equal(await p.locator(".req summary .tag").count(), 3); await c.close();
   }
   await b.close(); await mf.dispose(); console.log("admin page ok");
 })().catch(e => { console.error(e); process.exit(1); });

@@ -42,8 +42,10 @@ const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_med
 // row: the five places next to the character once you arranged them yourself (null = the newest five) · inv, code, admin: from the login Worker
 let MED = {ev:{}, got:{}, row:null, rowT:0};
 try { MED = Object.assign(MED, JSON.parse(localStorage.getItem(MEDAL_KEY) || "{}")); } catch(e){}
+// what an admin changed for this account (admin.html): min / max = ranks given or held back per medal, on / off = borders given or locked. Kept apart: got stays what you earned yourself
+const medalFix = w => (MED.fix || {})[w] || {}, frameSetTo = (w, k) => ((MED.fix || {})[w] || []).includes(k);
 const medalDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const medalRank = k => medalOf(k) ? (MED.got[k] || []).length : 0, medalTier = (m, r) => m.at.length > 1 ? r : 3, medalName = (m, r) => MEDAL_RANKS[medalTier(m, r) - 1], medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
+const medalRank = k => medalOf(k) ? Math.min(medalFix("max")[k] ?? 9, Math.max((MED.got[k] || []).length, medalFix("min")[k] || 0)) : 0, medalTier = (m, r) => m.at.length > 1 ? r : 3, medalName = (m, r) => MEDAL_RANKS[medalTier(m, r) - 1], medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
 // your saves, without the random example characters · their levels, per character
 function ownSnaps(){ const fake = new Set(HIST.snaps.filter(s => s.why === "Random character").map(skey)); return HIST.snaps.filter(s => s.name && +s.lv && !fake.has(skey(s))); }
 function medalChars(){ const by = {}; ownSnaps().forEach(s => { const L = by[charKey(s.name)] = by[charKey(s.name)] || []; if (lvOf(s)) L.push(+lvOf(s)); }); return Object.values(by); }
@@ -79,8 +81,9 @@ function medalScore(){ const n = gearScore().n; if (n > medalVal(medalOf("score"
 // any new rank? A rank you have never goes away again
 function medalCheck(){
   let any = false;
-  MEDALS.forEach(m => { const v = medalVal(m), r = m.at.filter(a => v >= a).length, had = medalRank(m.k); if (r <= had) return;
-    any = true; medalNew.add(m.k); MED.got[m.k] = [...(MED.got[m.k] || []), ...Array(r - had).fill(Date.now())]; medalQ = [...medalQ.filter(q => q !== m.k), m.k];
+  MEDALS.forEach(m => { const v = medalVal(m), r = m.at.filter(a => v >= a).length, had = (MED.got[m.k] || []).length, was = medalRank(m.k); if (r <= had) return;
+    any = true; MED.got[m.k] = [...(MED.got[m.k] || []), ...Array(r - had).fill(Date.now())]; if (medalRank(m.k) <= was) return;   // an admin already gave this rank, or holds it back
+    medalNew.add(m.k); medalQ = [...medalQ.filter(q => q !== m.k), m.k];
     if (MED.row && !MED.row.includes(m.k) && MED.row.includes(null)) medalPlace(m.k, MED.row.indexOf(null)); });
   if (any){ medalSave(); medalDraw(); medalCheck(); }   // again: a new medal counts for Show-off
 }
@@ -91,7 +94,7 @@ async function medalSync(){
     if (by) localStorage.removeItem("dc_invite_v1");
     if (r.xmas) setTimeout(xmasGift, 0);
     // changed something meanwhile (a border put on)? Then yours stays, and that save syncs again
-    MED = {...MED, ...(JSON.stringify(MED) === sent ? r.medals : {}), code:r.code, inv:r.invited, admin:!!r.admin, mitrandir:!!r.mitrandir, inakula:!!r.inakula}; if (JSON.stringify(MED) === sent) return;
+    MED = {...MED, ...(JSON.stringify(MED) === sent ? r.medals : {}), fix:r.fix, code:r.code, inv:r.invited, admin:!!r.admin, mitrandir:!!r.mitrandir, inakula:!!r.inakula}; if (JSON.stringify(MED) === sent) return;
     try { localStorage.setItem(MEDAL_KEY, JSON.stringify(MED)); } catch(e){} medalCheck(); medalDraw(); } catch(e){}
 }
 
@@ -119,20 +122,20 @@ function medalSvg(shape, k, rank){
 const medalPic = (k, rank = medalRank(k)) => medalSvg(MEDALS.findIndex(m => m.k === k), k, rank);
 
 /* ---- the five places next to the character (computer); the buttons to the medals window are on My Profile (charpage.js) ---- */
-const medalWon = () => MEDALS.filter(m => medalRank(m.k)).map(m => m.k).sort((a, b) => Math.max(...MED.got[b]) - Math.max(...MED.got[a]));
+const medalWon = () => MEDALS.filter(m => medalRank(m.k)).map(m => m.k).sort((a, b) => Math.max(0, ...MED.got[b] || []) - Math.max(0, ...MED.got[a] || []));
 const medalRow = () => { const L = (MED.row || medalWon()).slice(0, 5).map(k => medalRank(k) ? k : null); while (L.length < 5) L.push(null); return L; };
 // the border around the character block: MED.frame, saved and synced like the row. Every 7 achievements (each rank of each medal is one) you choose
 // one to unlock; the choices are kept in MED.ev.border. Admins have them all. The secret ones can't be chosen, and you only see those you have (Niels): no word or number gives away that there are more. Christmas: register or scan at Christmas (kept in MED.ev.border too). Tiger: for whoever plays Tijgertje123. Sakura Castle and Horntail: for the account that scanned Mitrandir or iNakula (the Worker says so). Cherry blossom: for whoever plays AngelsResist (now or in
 // the character history) or is in the guild EightySix on 86Hub (GUILD: found with the Discord login, guild.js)
 // An admin can switch a border off (kept with the switches, read from /online): nobody can see or wear it then, and whoever had chosen it may choose another.
 const frameOff = k => (window.__siteOff || []).includes("border-" + k);
-const FRAME_SECRET = ["cherry", "xmas", "tiger", "sakura", "horntail"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k)),
+const FRAME_SECRET = ["cherry", "xmas", "tiger", "sakura", "horntail"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k) && !frameSetTo("off", k)),
   framePlays = n => [S, ...HIST.snaps].some(x => (x.charName || x.name || "").toLowerCase() === n),
   frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && GUILD.mine.includes("EightySix"),
-  frameHas = k => !frameOff(k) && (!!MED.admin || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : k === "sakura" ? !!MED.mitrandir : k === "horntail" ? !!MED.inakula : (MED.ev.border || []).includes(k)));
+  frameHas = k => !frameOff(k) && (!!MED.admin || !frameSetTo("off", k) && (frameSetTo("on", k) || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : k === "sakura" ? !!MED.mitrandir : k === "horntail" ? !!MED.inakula : (MED.ev.border || []).includes(k))));
 // a secret border you just got and weren't told about yet
 const frameWon = () => FRAME_SECRET.find(k => annOwn(k === "xmas" ? "xmas" : "border") && !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" ? MED.ev.xmas : !MED.admin && frameHas(k)));
-const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !FRAME_SECRET.includes(f.k) && !frameOff(f.k) && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
+const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !FRAME_SECRET.includes(f.k) && !frameOff(f.k) && !frameSetTo("off", f.k) && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
 function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 // what you see behind it (scripts/build_skies.py); Sakura Castle and Horntail have their own in page2.html. Only a border you wear or look at loads it
 const frameSky = k => k && !["sakura", "horntail"].includes(k) ? `url(borders/${k}-sky.webp)` : "none";
@@ -175,13 +178,13 @@ function frameCards(){
     <div class="fgrid">${FRAME_SETS.map(([name, all], t) => {
       const L = MED.admin ? all : all.filter(k => !frameOff(k) && (!FRAME_SECRET.includes(k) || frameHas(k))), fresh = L.findIndex(k => medalGlow.has("b-" + k)); if (!L.length) return "";
       if (!(t in frameAt)) frameAt[t] = fresh >= 0 ? fresh : L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
-      const at = Math.min(frameAt[t], L.length - 1), k = L[at], off = frameOff(k), left = off ? 0 : picks, f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
+      const at = Math.min(frameAt[t], L.length - 1), k = L[at], off = frameOff(k), left = off || frameSetTo("off", k) ? 0 : picks, f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
       return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"${glow("b-" + k)}><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox" style="${has || left ? `--pic:${frameSky(k)};` : ""}${f.mid ? "margin-top:126px" : ""}">${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : "Locked"}</small></button>
         ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin ? `<button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}</div>`;
 }
 function frameClick(k){
   if (frameHas(k)) return frameSet(k);
-  if (!framePicks() || FRAME_SECRET.includes(k)) return;
+  if (!framePicks() || FRAME_SECRET.includes(k) || frameSetTo("off", k)) return;
   if (frameAsk !== k){ frameAsk = k; medalWindow(); $("medalBody").querySelector(`[data-frame="${k}"]`).focus({preventScroll:true}); return; }
   frameAsk = null; medalGlow.add("b-" + k); medalAdd("border", k); MED.frame = null; frameSet(k); toast(`${frameOf(k).n} unlocked!`);
 }
