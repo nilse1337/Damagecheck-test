@@ -54,9 +54,10 @@ def main():
         for q in json.load(open(os.path.join(CACHE, f"{mid}.json"), encoding="utf-8")).get("mobs") or []:
             at = where.setdefault(B.SAME.get(q["id"], q["id"]), {})
             at[mid] = at.get(mid, 0) + 1
+    live = {x["id"] for x in load("mob", "livemobs.json", LIVE)}
     mobs, area = [], lambda m: max(AREAS, key=lambda a: sum(n for k, n in where.get(m, {}).items() if k[:6] == a))
     for m in sorted({*where, SHIP} - {26}):
-        d = load(f"mob/{m}", f"mob{m}.json"); s = d["meta"]
+        d = (m in live and load(f"mob/{m}", f"live{m}.json", LIVE)) or load(f"mob/{m}", f"mob{m}.json"); s = d["meta"]   # the live game already has newer numbers for two
         mobs.append([m, d["name"], s["level"], s.get("evasion", 0), AREAS[area(m)], (1 if s.get("isBoss") else 0) + (2 if s.get("isUndead") else 0),
                      element(s.get("elementalAttributes")), s["maxHP"], s.get("physicalDefense", 0), s.get("magicDefense", 0), s.get("exp", 0)])
     mobs.sort(key=lambda r: (r[2], r[0]))
