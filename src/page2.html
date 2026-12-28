@@ -2985,6 +2985,15 @@ html body #summary.ttflat > #topTrain.ttlinked{margin-top:-12px!important;paddin
   #topTrain .ttplan .tpl:first-child{flex-wrap:nowrap}#topTrain .ttplan .pchip.map{min-width:0;flex:0 1 auto}#topTrain .ttplan .pspawn{flex:none}#topTrain .ttplan .tcond{display:none}
   body.day #topTrain .ttrow > .ttstat.m4{background:rgba(255,255,255,.35)}
 }
+/* the map tiles and their top 5: the map in place of a monster, its monsters as buttons */
+.tmap{width:100%;height:100%;object-fit:cover;border-radius:10px;background:linear-gradient(#27405f,#111a2b)}html body #summary .tile.tile .tbpic .tmap{position:absolute;inset:0;object-fit:cover;image-rendering:auto}
+html body #summary .tile.tile.t-map .tbody .tbpic{margin-left:152px}@container tile (max-width:310px){html body #summary .tile.tile.t-map .tbody .tbpic{margin-left:108px}}
+#summary .t-map .cvf{min-width:0;overflow:hidden}#summary .t-map .cvr.wk,#summary .t-map .cvr.wk b{min-width:0}#summary .tmobs{overflow:hidden;text-overflow:ellipsis}
+.ttmaps .ttnm{color:inherit;text-decoration:none}.ttmaps .ttnm:hover{text-decoration:underline}.ttmaps .ttpic{height:56px;align-self:center}
+.ttmobs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-width:0}.ttmobs button{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;border:0;border-radius:8px;background:none;color:inherit;font:700 13px/1.2 Nunito,system-ui,sans-serif;text-align:left;cursor:pointer}.ttmobs button:hover{background:color-mix(in srgb,var(--text) 12%,transparent)}
+.ttmobs small{display:block;white-space:nowrap;color:var(--muted);font-size:11px;font-weight:600}.ttmobs .mobpic{flex:none;width:36px;height:36px;min-height:0}.ttmobs .mobpic img{height:auto;max-width:36px;max-height:36px}
+@media (min-width:701px){#topTrain .ttmaps :is(.tthdr,.ttrow){grid-template-columns:26px 92px minmax(0,1fr) minmax(0,2.1fr) 86px 86px}.ttmaps .ttstat u{display:none}}@media (min-width:701px) and (max-width:1000px){#topTrain .ttmaps :is(.tthdr,.ttrow){grid-template-columns:22px 64px minmax(0,1.2fr) minmax(0,1.7fr) 66px 74px}.ttmaps .ttpic{height:44px}}
+@media (max-width:700px){#topTrain .ttmaps .ttrow.ttrow{grid-template-columns:repeat(2,minmax(0,1fr))!important}#topTrain .ttmaps .ttrow > .ttname{padding-right:8px;min-height:62px}#topTrain .ttmaps .ttrow > .ttmobs{grid-column:1/-1;grid-row:2;padding:0 8px 8px}#topTrain .ttmaps .ttrow > .ttstat.m4.m4{grid-row:3}}
 /* ===== your own tiles: one row of tiles that moves under four places, with an arrow on both sides and a hint of the next tile behind it ===== */
 .tview{position:relative}.tarr{display:none}
 #summary .tile.tadd{display:flex;align-items:center;justify-content:center;gap:4px;font:inherit;color:var(--text);cursor:pointer;text-align:center;min-height:150px;background:color-mix(in srgb,var(--panel) 45%,transparent)!important;border:2px dashed color-mix(in srgb,var(--text) 45%,transparent)!important;box-shadow:none!important;transition:border-color .2s,background .2s}
@@ -4257,7 +4266,7 @@ $("tileReset").onclick = () => tilesReset();
 $("btnTilePref").onclick = () => { $("setModal").classList.remove("open"); location.hash = "#calc"; tilesReset(true); setTimeout(() => $("glanceBox").scrollIntoView({block:"center"}), 200); };
 const tileId = x => typeof x === "string" ? x : x.id;
 /* no tile twice: this says what a tile shows (its Damage range doesn't make it another tile) */
-function tileSig(x){ const k = typeof x === "string" ? x : x.k; return k === "train" ? typeof x === "string" ? `train:${S.trainGoal || "exph"}:${S.hitsKill || 0}` : `train:${x.g || "exph"}:${x.hk || 0}` : k === "mob" ? "mob:" + x.mob : k === "ask" ? "ask:" + x.n : k; }
+function tileSig(x){ const k = typeof x === "string" ? x : x.k; return k === "train" ? typeof x === "string" ? `train:${S.trainGoal || "exph"}:${S.hitsKill || 0}` : `train:${x.g || "exph"}:${x.hk || 0}` : k === "mob" ? "mob:" + x.mob : k === "maps" ? "maps:" + x.g : k === "ask" ? "ask:" + x.n : k; }
 /* what is on the page: magicians get no ACC tile (Niels's choice), everyone else no element tile; both can still be added with the +. An own tile that shows the same as a standard one stays away as long as it does */
 const tileOut = () => jobOf().cls === "magician" ? "acc" : "weak";
 const tilesOn = () => { const out = tileOut(), t = myTiles().filter(x => x !== out), std = new Set(t.filter(x => typeof x === "string").map(tileSig)); let n = std.size;
@@ -4271,9 +4280,11 @@ const deckEnds = () => { const add = tileOpen(), l = add === 1 ? 1 : 0; return [
 /* the choices behind the + : key, icon, name, what it shows, what the tile starts with */
 const TILE_KINDS = [
   ["exph", "⭐", "Best EXP per hit", "The most EXP for every hit you do.", {k:"train", g:"exph"}],
-  ["exphr", "⭐", "Best EXP per hour", "The map where players really get the most EXP.", {k:"train", g:"exphr"}],
+  ["exphr", "⭐", "Best EXP per hour", "The monster to train on, on the map where players get the most EXP.", {k:"train", g:"exphr"}],
   ["exp", "⭐", "Best EXP per mob", "The monster that gives the most EXP per kill.", {k:"train", g:"exp"}],
-  ["mesos", "💰", "Best mesos per hour", "Where the most mesos drop.", {k:"train", g:"mesos"}],
+  ["mesos", "💰", "Best mesos per hour", "The monster to hunt, on the map where players get the most mesos.", {k:"train", g:"mesos"}],
+  ["mapx", "🗺️", "Best EXP per map", "The top 5 maps for EXP per hour, with the monsters on them.", {k:"maps", g:"exp"}],
+  ["mapm", "🪙", "Best mesos per map", "The top 5 maps for mesos per hour, with the monsters on them.", {k:"maps", g:"mesos"}],
   ["one", "🎯", "Best one-hit kill", "The most EXP you can get in a single hit.", {k:"train", g:"exp", hk:1}],
   ["weak", "🔥", "Weak to your skill", "The best monster that takes extra damage from you.", {k:"weak", g:"level"}],
   ["mob", "📌", "A monster you pick", "Keep an eye on any monster: hit rate and hits to kill.", {k:"mob"}],
@@ -4293,7 +4304,7 @@ const TILE_KINDS = [
   ["rnd", "🎲", "Random", "Turns into another tile every 5 minutes.", {k:"rnd"}]];
 /* the window's categories: icon, title, what it is about, colour, the choices in it (keys of TILE_KINDS and GTILE_KINDS, each in one category) */
 const TILE_CATS = [
-  ["⭐", "Where to train", "The best monster or map for you", "#22c55e", "exph exphr exp mesos one weak"],
+  ["⭐", "Where to train", "The best monster or map for you", "#22c55e", "mapx mapm exph exphr exp mesos one weak"],
   ["🎯", "Monster goals", "Monsters to work towards or keep an eye on", "#f59e0b", "acc boss mob"],
   ["💥", "Your damage", "How hard you hit and what raises it", "#ef4444", "dmg hit stat"],
   ["🛡️", "Your gear", "What to wear, buy and scroll", "#3b82f6", "upg perf slots next"],
@@ -4572,7 +4583,7 @@ function renderSummary(){
   const fwN = all.filter(e => e.fire === 1).length, iwN = all.filter(e => e.ice === 1).length;
   // hover split (the three right tiles): left half = View (the tile's own click), right half = See top N (unfolds the list below)
   const UNF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="17" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>', UNFD = '<svg class="unf-d" viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="c1" d="M6 2l6 5 6-5"/><path class="c2" d="M6 7l6 5 6-5"/></svg>';
-  const split = (m, k, n, strip) => m ? `<div class="tsplit${k || strip ? '' : ' one'}"><span class="tsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>View mob</span>${k ? `<span class="tst ${S.topList === k ? 'isopen' : ''}" data-ttfold="${k}">${UNF}<em>${S.topList === k ? 'Show less info' : 'Show more info'}</em>${UNFD}</span>` : strip || ''}</div>` : '';
+  const split = (m, k, n, strip, map) => m ? `<div class="tsplit${k || strip ? '' : ' one'}"><span class="tsv"${map ? ` data-map="${map}"` : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>View ${map ? "map" : "mob"}</span>${k ? `<span class="tst ${S.topList === k ? 'isopen' : ''}" data-ttfold="${k}">${UNF}<em>${S.topList === k ? 'Show less info' : 'Show more info'}</em>${UNFD}</span>` : strip || ''}</div>` : '';
   // header button on those tiles: skip this monster, the next best one takes its place (asks first, undo in Settings)
   // Skip = the top right corner of the tile. Hover: the monster shows its death frame and the next one slides in; click: it falls out and the next takes its place
   // Undo on a tile: shown while any monster of that tile is hidden, brings back the last one skipped there (one per click); all skipped: only the Undo stays
@@ -4599,8 +4610,8 @@ function renderSummary(){
   const tileExp = m => Number.isFinite(m.dmg.ko) ? tileRate(m, koInfo(m).n, "exph") : tileRate(m, 1, "exp");
   // the element of the monster on the tile (what it resists): colours the tile. No element: silver, so red always means fire
   const TILE_EL = {fire:"#ef3b3b", ice:"#38bdf8", lightning:"#e0ac0c", holy:"#c9b98a", poison:"#74b01c", none:"#8c9bb8"};
-  const tileEl = m => { if (!m) return ""; const k = (monsterElements(m)[0] || ["none"])[0]; return ` data-el="${k}" style="--elc:${TILE_EL[k]}"`; };
-  const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp, skp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}${skp ? ' has-skip' : ''}" ${attrs}${tileEl(pic)}><i class="tgrip" aria-hidden="true"></i><div class="th"><span class="ti">${TICO[ico] || ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${mobPic(pic)}${skp ? mobDie(pic) : ''}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}${sp || ''}${skp || ''}</div>`;
+  const tileEl = m => { if (!m || typeof m === "string") return ""; const k = (monsterElements(m)[0] || ["none"])[0]; return ` data-el="${k}" style="--elc:${TILE_EL[k]}"`; };
+  const tile = (cls, attrs, ico, lbl, val, sub, foot, extra, pic, sp, skp) => `<div class="panel tile ${cls}${sp ? ' has-split' : ''}${skp ? ' has-skip' : ''}" ${attrs}${tileEl(pic)}><i class="tgrip" aria-hidden="true"></i><div class="th"><span class="ti">${TICO[ico] || ico}</span><span class="lbl">${lbl}</span>${foot ? `<div class="tf">${foot}</div>` : ''}</div>${pic ? `<div class="tbody"><span class="tbpic">${typeof pic === "string" ? pic : mobPic(pic)}${skp ? mobDie(pic) : ''}</span><div class="tbtxt"><div class="v">${val}</div><div class="s">${sub}</div></div></div>` : `<div class="v">${val}</div><div class="s">${sub}</div>`}${extra || ''}${sp || ''}${skp || ''}</div>`;
   const vpic = m => m ? `<span class="tvpic">${mobPic(m)}</span>` : '';
   const vname = (m, cls) => `<span class="tvname ${cls || ''}">${m ? esc(m.name) : '—'}</span>`;
   // Hit rate tile: one ring with a line per monster, lowest level at the top and then clockwise
@@ -4687,6 +4698,19 @@ function renderSummary(){
       <div class="dlh">${num("low", "Lowest")}${num("high", "Highest")}</div></div>
       <div class="dsw">${m ? `<span class="dmob on"><button type="button" data-dmob="1" title="Select another monster">🎯 <b>${esc(m.name)}</b></button><button type="button" class="dmobx" data-dmobx="1" title="Back to your damage without a monster" aria-label="Clear the monster">✕</button></span>` : `<button type="button" class="dmob" data-dmob="1"><i>🎯</i> <b>Select mob</b></button>`}${crB}${elB}</div></div>${tctl(t)}`, null, `<div class="tsplit dmsp"><span class="tst ${op ? "isopen" : ""}" data-ttfold="${key}">${UNF}<em>${op ? "Show less info" : "Show more info"}</em>${UNFD}</span></div>`); };
   const hitLine = m => cvRow("Hit rate", `${Math.round(m.hit * 100)}%`) + cvRow("Hits to kill", Number.isFinite(m.dmg.ko) ? fmt(koInfo(m).n) : "∞");
+  /* the map tiles: maps instead of monsters, ranked by what players get there per hour */
+  const mapTop = t => mapRank(t.g, e => !e.isPQ && !e.isBoss && !(noFly && e.isFly) && e.raw >= 1 && koInfo(e).n <= 10);
+  const mapHits = e => { const n = koInfo(e).n; return !Number.isFinite(n) ? "can't hit" : `${n} hit${n === 1 ? "" : "s"}`; };
+  const mapPic = m => `<img class="tmap" src="maps/small/${m.id}.webp" alt="" onerror="this.remove()">`;
+  const mapTile = (t, at, op, ctl) => { const m = mapTop(t)[0], ms = t.g === "mesos";
+    return tile(`t-own t-map ${op}`, `${at} data-el="none" style="--elc:${ms ? "#d9a514" : "#22a45a"}"`, ms ? "🪙" : "🗺️", ms ? "Best mesos per map" : "Best EXP per map", m ? `<span class="tvname">${esc(m.map)}</span>` : "—",
+      m ? `<span class="cvf">${cvRow("Lv", m.lvs, "", "lv")}<span class="cvr wk"><b><span class="tmobs">${esc(m.mobs[0].e.name)}</span>${m.mobs.length > 1 ? `+${m.mobs.length - 1}` : ""}</b></span></span>${cvRow(ms ? "mesos / hr" : "EXP / hr", fmt(m.v), rateFrom(m.r))}` : EXPR.st === "loading" ? "Loading…" : "Too few players tracked yet on maps where you always hit",
+      "", ctl, m && mapPic(m), split(m, "x" + t.id, 5, "", m && m.id)); };
+  const mapList = (t, key) => { const L = mapTop(t).slice(0, 5), ms = t.g === "mesos", C = [["exp", "EXP / Hr", mapExpRate, expRateTip], ["mesos", "Mesos / Hr", mapMesoRate, mesoRateTip]];
+    const num = (m, [k, l, f, tip]) => { const r = f(m); return `<span class="ttstat m4${k === t.g ? " mpk" : ""}"${r ? ` data-tip="${esc(tip(m, r))}"` : ""}><b>${r ? fmt(r[k]) : "—"}</b><small><u>${l}</u>${r && r.far ? ` Lv ${r.lv}` : ""}</small></span>`; };
+    return `<div class="tthead"><button class="ttfold" data-ttfold="${key}" title="Hide the list">▴</button><b>${ms ? "🪙 Best mesos per map" : "🗺️ Best EXP per map"}</b><span class="note">A typical hour for players around your level. Records are higher.</span></div>
+      ${L.length ? `<div class="ttlist ttmaps"><div class="tthdr"><span></span><span></span><span class="thn">Map</span><span class="thn">Monsters: level, number, hits to kill</span>${C.map(([k, l]) => `<span class="thc${k === t.g ? " on" : ""}">${l}</span>`).join("")}</div>${L.map((m, i) => `<div class="ttrow" data-map="${m.id}"><span class="ttrank">${i + 1}</span><span class="ttpic">${mapPic(m)}</span><span class="ttname"><a class="ttnm" href="${mapHref(m.id)}">${esc(m.map)}</a><small>Lv ${m.lvs} · ${m.n} spawns</small></span>
+        <span class="ttmobs">${m.mobs.slice(0, 3).map(q => `<button type="button" data-jump="${esc(q.e.id)}" title="${esc(q.e.name)}, Lv ${q.e.level}: ${q.n} on this map">${mobPic(q.e)}<span>${esc(q.e.name)}<small>Lv ${q.e.level} · ${q.n}× · ${mapHits(q.e)}</small></span></button>`).join("")}${m.mobs.length > 3 ? `<small>+${m.mobs.length - 3}</small>` : ""}</span>${C.map(c => num(m, c)).join("")}</div>`).join("")}</div>` : `<div class="note" style="padding:10px">Too few players tracked yet on maps where you always hit.</div>`}${TTCLOSE}`; };
   const xTile = t => { const key = "x" + t.id, at = ` data-xt="${t.id}" data-tid="${t.id}"${t === S.rnd ? " data-rnd" : ""}`, ctl = tctl(t), op = S.topList === key ? 'open' : '';
     if (t.k === "ask"){ const [col, L] = TILE_ASK[t.n] || TILE_ASK[0];
       return plain(t, at + " data-ask", "❔", col, "What do you want to do?", "", "", `<div class="task">${L.filter(([, , k]) => !tileTaken(tileKind(k)[4])).map(([ic, l, k]) => `<button type="button" data-tileask="${k}"><i aria-hidden="true">${ic}</i><b>${l}</b></button>`).join("")}<button type="button" class="tamore" data-tilechange="${t.id}">Something else…</button></div>`); }
@@ -4701,6 +4725,7 @@ function renderSummary(){
       return tile(`t-acc ${op}`, `data-jump="${target ? target.id : ''}"${at}`, "📈", "Next ACC goal", target ? vname(target, 'near') : `<span class="near">${accHid.length ? "No next goal" : "Everything!"}</span>`, target ? `${tileLv(target)}${cvRow("ACC needed", `+${target.missing}`)}` : accHid.length ? "You skipped every monster you still miss" : "You hit every monster", '', ctl, target, split(target, accN ? key : '', accN), skipBtn(target, accNext, key, accHid)); }
     if (t.k === "boss"){ const A = bosses(), L = vis(A), m = L[0], hid = A.filter(e => !L.includes(e));
       return tile("neutral", `data-jump="${m ? m.id : ''}"${at}`, "👑", "Strongest boss", m ? vname(m) : '—', m ? tileLv(m) + hitLine(m) : hid.length ? "You skipped every boss you can hit" : "No boss you can hit yet", '', ctl, m || null, split(m), skipBtn(m, L[1], key, hid)); }
+    if (t.k === "maps") return mapTile(t, at, op, ctl);
     if (t.k === "mob"){ const m = BYID.get(t.mob); return tile("neutral", `data-jump="${m ? m.id : ''}"${at}`, "📌", "Your monster", m ? vname(m) : '—', m ? tileLv(m) + hitLine(m) : "This monster is gone. Use Change to pick another one.", '', ctl, m || null, split(m, "", 0, `<span class="tst" data-mobchange="${t.id}">⇄ Change monster</span>`)); }
     if (t.k === "dmg") return dmgTile(t, at);
     if (GTILE[t.k]) return gearTile(t, at, plain);
@@ -4713,7 +4738,7 @@ function renderSummary(){
       return plain(t, `${at} data-tilego="#history"`, "📊", "#8b5cf6", "Your progress", !hasChar() ? '—' : d ? `${d > 0 ? "+" : ""}${d} <span class="vunit">level${Math.abs(d) === 1 ? "" : "s"}</span>` : `Lv ${S.level}`, G.svg ? G.sub : p ? since : hasChar() ? "Your level graph starts here. It fills in as you level up." : "Scan your character to follow your level.",
         (G.svg || "") + (rows.length ? `<div class="xrows">${rows.map(([l, a, b]) => `<div${G.svg ? ` data-tip="${since}"` : ''}><span>${l}</span><b>${fmt(a)} → ${fmt(b)}${b !== a ? ` <i class="${b > a ? 'up' : 'down'}">${b > a ? '+' : '−'}${fmt(Math.abs(b - a))}</i>` : ''}</b></div>`).join("")}</div>` : '')); }
     return plain(t, at, "❔", "#8c9bb8", "Empty tile", "—", "Use Change to pick what to show."); };
-  TILE_NOW = t => { const nm = m => m ? m.name : ""; if (t.k === "train") return nm(xRank(t).L[0]); if (t.k === "weak") return sk.el ? nm(xRank(t).L[0]) : nm(all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit)[0]); if (t.k === "acc") return nm(target); if (t.k === "boss") return nm(vis(bosses())[0]);
+  TILE_NOW = t => { const nm = m => m ? m.name : ""; if (t.k === "train") return nm(xRank(t).L[0]); if (t.k === "weak") return sk.el ? nm(xRank(t).L[0]) : nm(all.filter(e => e.hit > 0.005 && !e.isBoss && !e.isPQ && !isSpecialMob(e) && !bl.has(e.id) && !blNames.has(baseName(e.name))).sort((a, b) => b.level - a.level || b.hit - a.hit)[0]); if (t.k === "acc") return nm(target); if (t.k === "boss") return nm(vis(bosses())[0]); if (t.k === "maps") return (mapTop(t)[0] || {}).map || "";
     if (t.k === "lvl"){ const u = lvlUp(); return u && u.min != null ? "~" + dur(u.min) : ""; } if (GTILE[t.k]) return gearNow(t); if (GUILD_LBL[t.k]) return guildNow(t); if (t.k === "friends") return friendNow(); if (t.k === "quest" && QUESTS_ON){ const L = myQuests(); return L.length ? `${L.length} at Lv ${L[0].lv}` : ""; } if (t.k === "dmg") return `${fmt(dmgOf.low)}–${fmt(dmgOf.high)}`; if (t.k === "hit") return `${hit100.length} / ${all.length}`; return ""; };
   rndPick();
   const TT = tilesOn(), freeT = TILE_MAX - TT.length, addTile = (side, x) => freeT ? `<button type="button" class="panel tile tadd${x ? " txtra" : ""}" data-tileadd="${side}"><span class="tplus" aria-hidden="true">+</span><b>Add your own tile</b><small>Room for ${freeT} more</small></button>` : '';
@@ -4787,6 +4812,7 @@ function renderSummary(){
       ${list.length ? colList("x", list) : `<div class="note" style="padding:10px">No monster${!elFix && elK(cr) ? ` weak to <b>${elK(cr)}</b>` : ""} here with these filters${elTry(hk)}.</div>`}${TTCLOSE}`;
     return;
   }
+  if (tk === "maps"){ $("topTrain").style.display = ""; $("topTrain").innerHTML = mapList(ox, S.topList); return; }
   if (tk === "next" && gHasGear() && gSoonAll().length){ $("topTrain").style.display = ""; $("topTrain").innerHTML = gSoonList(S.topList) + TTCLOSE; return; }
   if (tk === "dmg" && DMX){ $("topTrain").style.display = ""; $("topTrain").innerHTML = dmiPanel(DMX, S.topList) + TTCLOSE; return; }
   if (tk === "acc" || tk === "weak"){   // the other two tiles: a simple top 5 about their own subject
