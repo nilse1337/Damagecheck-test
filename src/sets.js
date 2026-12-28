@@ -275,6 +275,7 @@ function couldBe(it, cur){
   for (const [k] of GSTATS){ const b = it.st[k] || 0, c = cur.st[k] || 0; if (b > c + 0.1) return false; extra += c - b; }
   return extra <= (it.slots - (cur.slots || 0)) * 6 + 3;
 }
+const byGoal = (a, b) => b.m - a.m || b.g - a.g;   // equal for the goal (same M.ATK): the one that adds the most damage first
 function usefulList(R, max = 10){
   const model = R.model, mob = R.mob, base = R.base, out = [];
   // scrolls on or off for the whole list, and per row which scroll % (100 / 60 / 10) is counted
@@ -356,9 +357,10 @@ function usefulList(R, max = 10){
         goal: goalWord(fromSt, b.to, slot, it.sub, extra), name:it.name, id:itemIconId(it.name), lv:it.lv, d:diff(b.to, fromSt), sc: b.sc ? {n:it.slots, sc:b.sc, rate:gradeFor(slot)} : null};
     };
     let bestItem = null;
-    for (const it of cands){ const b = bestFor(slot, it.st, it.sub, it.slots, fromSt, extra); if (bestItem && b.m <= bestItem.b.m) continue;
+    for (const it of cands){ const b = bestFor(slot, it.st, it.sub, it.slots, fromSt, extra); if (bestItem && b.m < bestItem.m) continue;
       if (!passes(it, b)) continue;
-      bestItem = {it, b}; }
+      const x = {it, b, m:b.m, g:gainOf(Object.assign({}, extra, {[slot]: {st:b.to, sub:it.sub}}))};
+      if (!bestItem || byGoal(x, bestItem) < 0) bestItem = x; }
     if (bestItem && bestItem.b.m > 1e-6){
       const top = mk(bestItem.it, bestItem.b);
       // smaller upgrades for the same slot (shown when the row is opened): every wearable item that still beats yours for this goal
@@ -366,8 +368,7 @@ function usefulList(R, max = 10){
       const pool = goal === "damage" ? clean(ITEMS.filter(it => subs.includes(it.sub) && usable(it, S.char.cls) && (slot !== "weapon" || weaponOK(it.sub)) && wearCheck(it, cur).ok)) : cands;
       const alts = [];
       for (const it of pool){ if (it === bestItem.it) continue; const b = bestFor(slot, it.st, it.sub, it.slots, fromSt, extra); if (b.m < bestItem.b.m + 1e-9 && passes(it, b)) alts.push({it, b}); }
-      alts.sort((a, b) => b.b.m - a.b.m);
-      top.alts = alts.slice(0, 6).map(a => mk(a.it, a.b)).filter(x => x.g > 0.0005);
+      top.alts = alts.map(a => mk(a.it, a.b)).filter(x => x.g > 0.0005).sort(byGoal).slice(0, 6);
       if (goal !== "damage" || top.g > 0.0005) out.push(top);
     }
     // failed scrolls on what you wear: a fresh copy of the same item, scrolled with all its slots, can beat it
@@ -406,7 +407,7 @@ function usefulList(R, max = 10){
       if (m > 0) out.push({kind:"stars", slot:"stars", g, raw:g, m, share:1, hit, goal:"Attack", name:bs[0], id:bs[2], d:{watk:bs[1] - c[1]}, sc:null}); }
   }
   // other goals: skip changes that cost more than 5% damage
-  return out.filter(x => x.g > 0.0005 && (S.usefulNew !== false || x.kind === "scroll")).sort((a,b) => b.m - a.m).slice(0, max);   // a change that lowers damage is never useful
+  return out.filter(x => x.g > 0.0005 && (S.usefulNew !== false || x.kind === "scroll")).sort(byGoal).slice(0, max);   // a change that lowers damage is never useful
 }
 function goalValue(x, goal){
   const d = x.d || {}, f = v => (v > 0 ? '+' : '') + (Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1));
@@ -554,7 +555,7 @@ function usefulColumn(R){
       for (const alt of [60, 10, 100, CHAOS].filter(v => v !== g)){
         S.usefulRowGrade = Object.assign({}, keepRG, {[slot]: alt});
         let L2 = []; try { L2 = list(); } finally { S.usefulRowGrade = keepRG; }
-        const rows = L2.filter(x => x.slot === slot); if (rows.length){ rows.forEach(x => { x.noGrade = g; x.altGrade = alt; }); L = L.concat(rows).sort((a, b) => b.m - a.m); break; }
+        const rows = L2.filter(x => x.slot === slot); if (rows.length){ rows.forEach(x => { x.noGrade = g; x.altGrade = alt; }); L = L.concat(rows).sort(byGoal); break; }
       }
     }
   } catch(e){ console.error(e); return `<div class="empty">Something went wrong working out upgrades for your gear (${esc(e && e.message || "error")}). Please send feedback.</div>`; }
@@ -566,7 +567,7 @@ function usefulColumn(R){
 function stackBuys(L){
   const top = {};
   return L.filter(x => { const t = top[x.slot]; if (x.kind !== "item") return true; if (!t){ top[x.slot] = x; return true; }
-    t.alts = [...(t.alts || []), x, ...(x.alts || [])].sort((a, b) => b.m - a.m); return false; });
+    t.alts = [...(t.alts || []), x, ...(x.alts || [])].sort(byGoal); return false; });
 }
 /* Sorting on Fixed: the rows stay where they are when you pick another scroll %. Another goal or other gear is a new list, so that sorts once more.
    A row that wasn't there before comes right after the other row of its slot */
