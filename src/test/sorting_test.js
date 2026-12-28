@@ -20,6 +20,9 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  const start=await rows();console.log(start);const last=[...start].reverse().find(x=>x[0]!=='stars')[0],top=start[0][0];assert.ok(start.length>=4);
  let L=await pick(last,-10);assert.match(L.find(x=>x[0]===last)[2],/Chaos 10%/);assert.match(await p.textContent('#scrollList'),/can destroy the item/);
  L=await pick(last,10);assert.doesNotMatch(L.find(x=>x[0]===last)[2],/Chaos/);await pick(last,60);
+ // item · scrolls · total: adds up, a minus is red (bad) and a plus green (ok)
+ const split=(raw,g)=>ev(`splitLine({kind:"item",sc:{},raw:${raw},g:${g}})`);
+ assert.match(await split(-0.0123,0.0482),/"bad">item −1\.2%.*"ok">scrolls \+6\.0%.*"ok">total \+4\.8%/);assert.match(await split(0.0364,0.0848),/item \+3\.6%.*scrolls \+4\.9%.*total \+8\.5%/);
  const sorted=L=>L.every((x,i)=>!i||L[i-1][1]>=x[1]-0.05);
  // Auto: sorted by gain after a change
  L=await pick(top,100);assert.ok(sorted(L));const autoOrder=order(L);await pick(top,60);
