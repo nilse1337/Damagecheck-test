@@ -75,8 +75,7 @@ export function initMapView(ctx) {
 
   // ---- map window -----------------------------------------------------------
   const dlg = $("#mapDlg");
-<<<<<<< HEAD
-  let cur = null, spawns = true, names = false;
+  let cur = null, spawns = true, names = true; // on until someone turns them off
 
   const markIcon = (id) => {
     const m = marks[id] || marks[id.slice(0, 6)];
@@ -93,27 +92,6 @@ export function initMapView(ctx) {
       if (back && !out.some((q) => q[1] === other)) out.push([side(100 - back[1], 100 - back[2]), other]);
     }
     return out.sort((a, b) => (a[2] ?? 999) - (b[2] ?? 999));
-=======
-  let cur = null;
-  let names = true; // on until someone turns them off
-  function openViewer(id, { hl = [], from = null } = {}) {
-    const m = data.maps[id];
-    if (!m) return;
-    cur = { id, hl, from, zoom: 1 };
-    const npcs = (m.np || []).map((n) => n[0]);
-    const lit = hl.filter((n) => npcs.includes(n));
-    dlg.innerHTML = `<div class="mvd-head">
-        <div><b>${esc(m.n)}</b><span class="muted small">${esc(m.s || "")} · ${esc(ctx.regionName(m.r))}${lit.length ? ` · <span class="hltxt">● ${esc(lit.join(", "))}</span>` : ""}</span></div>
-        <span class="mvd-tools">
-          <button class="btn small" data-zoom="-1" title="Zoom out">−</button><button class="btn small" data-zoom="1" title="Zoom in">+</button>
-          <span class="chip ${names ? "on" : ""}" data-labels title="Show every name">Names</span>
-          <a class="btn small" href="#here/${id}" data-close>📍 Quests on this map</a>
-          <button class="btn ghost" data-close title="Close">✕</button>
-        </span></div>
-      <div class="mvd-body">${mapView(id, { fit: { w: innerWidth - 90, h: innerHeight * 0.72, minH: 320 }, min: 1, max: 6, hl, from, labels: names })}</div>
-      <div class="muted small mvd-foot">🌀 portals: click one to look at the next map. Scroll to move around.</div>`;
-    if (!dlg.open) dlg.showModal();
->>>>>>> origin/main
   }
   function nearCard([, to, x], i, arrow) {
     const lv = mapInfo(to).mobs.map(([mob]) => data.mobs[mob]?.level).filter(Boolean), lo = Math.min(...lv), hi = Math.max(...lv);
@@ -152,7 +130,7 @@ export function initMapView(ctx) {
         <div class="smapwrap"><div class="smapbox"><div class="bigmap ${info.sharp ? "" : "mini"} ${spawns ? "" : "off"} ${names ? "names" : ""}" style="--ar:${info.ar || 1.5}">
           <img alt="Map of ${esc(m.n)}" src="${info.pic}" onload="this.parentNode.style.setProperty('--ar',this.naturalWidth/this.naturalHeight)" onerror="this.closest('.smapbox').innerHTML='<div class=empty>There is no picture of this map.</div>'">
           ${mobs.map(([, , spots, c]) => spots.map(([x, y]) => `<i style="${at(x, y)};--sc:${c}"></i>`).join("")).join("")}
-          ${info.npcs.map(([name, img, x, y, w]) => `<span class="npc ${hl.includes(name) ? "hl" : ""}" style="${at(x, y)};width:${w}%" title="${esc(name)}">${img ? `<img alt="" src="${esc(img)}">` : "<i></i>"}<b>${esc(name)}</b></span>`).join("")}
+          ${info.npcs.map(([name, img, x, y, w]) => `<span class="npc ${hl.includes(name) ? "hl" : ""}" style="${at(x, y)};width:${w}%" title="${esc(name)}">${img ? `<img alt="" src="${esc(img)}">` : "<i></i>"}<b>${esc(name.replace(/ \(.*\)$/, ""))}</b></span>`).join("")}
           ${nears.map(([, to, x, y], i) => (x == null ? "" : `<a class="prt ${to === from ? "from" : ""}" data-go="${to}" href="#here/${to}" title="To ${esc(data.maps[to].n)}" style="${at(clamp(x, 2), clamp(y, 4))}">${i + 1}</a>`)).join("")}
         </div></div>
         <div class="mw-tools">${mobs.some((q) => q[3]) ? `<button class="chip ${spawns ? "on" : ""}" data-spawns aria-pressed="${spawns}">Show spawns</button>` : ""}${info.npcs.length ? `<button class="chip ${names ? "on" : ""}" data-names aria-pressed="${names}">NPC names</button>` : ""}<button class="btn small" data-zoom="-1" title="Zoom out" aria-label="Zoom out">−</button><button class="btn small" data-zoom="1" title="Zoom in" aria-label="Zoom in">+</button><a class="btn small" href="#here/${id}" data-close>📍 Quests on this map</a></div></div>
@@ -187,19 +165,8 @@ export function initMapView(ctx) {
       if (e.target.closest("a")) $("#questDlg").close(); // on to the "Where am I?" page
       return dlg.close();
     }
-<<<<<<< HEAD
     const go = e.target.closest("[data-go]");
     if (go && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-=======
-    if (e.target.closest("[data-labels]")) {
-      names = !names;
-      e.target.closest("[data-labels]").classList.toggle("on");
-      dlg.querySelector(".mv")?.classList.toggle("labels", names);
-      return;
-    }
-    const p = e.target.closest("[data-portal]");
-    if (p) {
->>>>>>> origin/main
       e.preventDefault();
       return openViewer(go.dataset.go, { from: cur.id });
     }
