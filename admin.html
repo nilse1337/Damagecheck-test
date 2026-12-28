@@ -301,7 +301,7 @@ async function showUser(id){
   <div id="qcard"></div>
   ${scanCard(j.reports, S.charName, snaps)}
   <div class="card wide"><h3>Scanner reports sent while logged in as this account (${j.reports.length})</h3>${repTable(j.reports, false)}</div>
-  <div class="card"><h3>Suggestions (${j.requests.length})</h3>${j.requests.map(r => reqItem(r, j.topics)).join("") || `<p class="muted">None.</p>`}</div>
+  <div class="card"><h3>Suggestions (${j.requests.length})</h3>${j.requests.map(r => reqItem(r, topicsOf(r, j))).join("") || `<p class="muted">None.</p>`}</div>
   <div class="card"><h3>Admin log of this account (${j.audit.length})</h3>${j.audit.length ? `<div style="overflow:auto"><table><tr><th>When</th><th>Action</th><th>By</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${esc(r.by || "?")}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table></div>` : `<p class="muted">Nothing yet.</p>`}</div>`;
   loadPics(); questerCard(id); bindReqs(j.requests, route);
   main.querySelector("#acts").addEventListener("click", act);
@@ -755,7 +755,8 @@ async function showAdmins(){
 /* ---- suggestions from the site's form, per topic: open, judge, and after "Accept" the sender gets one thank-you on the site ---- */
 const REQST = [["new", "New"], ["accepted", "Accepted"], ["declined", "Declined"], ["replies", "Replies"]];   // Replies: the conversations a player wrote back in
 const answers = r => r.letters.filter(l => !l.admin), unreadRe = r => answers(r).filter(l => !l.readt).length, OPENREQ = new Set();
-let REQ = null, reqView = "new";
+let REQ = null, reqView = "new", reqApp = "dc";
+const isQ = r => r.site === "quester", topicsOf = (r, j) => isQ(r) ? j.qtopics : j.topics;   // feedback from Quester has its own list and its own topics: the parts of that site
 const DRAFT = {};   // messages being typed: the list is drawn again after every click
 // one suggestion with its buttons: on the Requests tab and on the profile of the account that sent it
 function reqItem(r, topics){
@@ -763,14 +764,14 @@ function reqItem(r, topics){
   return `<details class="req" data-id="${esc(r.id)}"${OPENREQ.has(r.id) ? " open" : ""}>
       <summary><span class="t">${esc(r.msg)}</span>${unreadRe(r) ? `<span class="newre">${unreadRe(r)} new</span>` : ""}<span class="muted small" title="${esc(when(r.t))}">${ago(r.t)}</span></summary>
       <p class="note">${esc(r.msg)}</p>
-      <div class="kv small"><span>Sent</span><span>${esc(when(r.t))} · ${esc(r.site)} site</span>
+      <div class="kv small"><span>Sent</span><span>${esc(when(r.t))} · ${isQ(r) ? "Quester" : esc(r.site) + " site"}</span>
         <span>Linked to</span><span>${r.user ? `Discord account <a href="#user=${esc(r.user)}">${esc(r.uname || r.user)}</a> and the browser it was sent from` : "The browser it was sent from (not logged in)"}</span>
         ${r.char ? `<span>Character</span><span>${esc(r.char)} <span class="muted">(as shown on their page)</span></span>` : ""}${r.sender ? `<span>Name in form</span><span>${esc(r.sender)}</span>` : ""}
         ${r.decided ? `<span>${r.status === "accepted" ? "Accepted" : "Declined"}</span><span>${esc(when(r.decided))}</span>` : ""}
-        ${r.seen || r.status === "accepted" ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
+        ${!isQ(r) && (r.seen || r.status === "accepted") ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
       ${r.letters.length ? `<div class="talk">${r.letters.map(l => `<div class="${l.admin ? "us" : ""}"><small>${l.admin ? "Damage Check" : esc(r.uname || r.user)} · ${esc(when(l.t))}${l.admin ? ` · ${l.readt ? "read" : "not read yet"} · <button data-drop="${l.id}">Take back</button>` : ""}</small>${esc(l.msg)}</div>`).join("")}</div>` : ""}
       <div class="reqmsg">${r.user ? `<label for="m-${esc(r.id)}">Message to ${esc(r.uname || r.user)}</label><textarea id="m-${esc(r.id)}" maxlength="2000">${esc(DRAFT[r.id] || "")}</textarea>
-        <p class="muted small" style="margin:0">They read it in their inbox on the site, from "Damage Check", and can write back. Accept and Decline also send what you typed here.</p>`
+        <p class="muted small" style="margin:0">They read it in their inbox on ${isQ(r) ? "damagecheck.it (not on Quester)" : "the site"}, from "Damage Check", and can write back. Accept and Decline also send what you typed here.</p>`
         : `<p class="muted small" style="margin:0">✉ No message possible: this was sent without logging in, so there is no inbox.</p>`}</div>
       <div class="row" style="margin-top:12px">${r.user ? `<button class="btn" data-msg>✉ Send message</button>` : ""}${acts(r)}<select aria-label="Topic">${topics.map(x => `<option value="${esc(x.k)}"${x.k === r.topic ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></details>`;
 }
@@ -782,7 +783,7 @@ function bindReqs(list, done){
       catch (e) { el.disabled = false; toast("Failed: " + e.message); } };
     const T = d.querySelector("textarea"), text = () => T.value.trim(); if (T) T.oninput = () => { DRAFT[r.id] = T.value; };
     d.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { const s = b.dataset.st, reply = T && s !== "new" && text() ? {reply: text()} : {};
-      save(b, {status: s, ...reply}, (s === "accepted" && !r.seen ? "Accepted. They see a thank-you on the site" : "Saved") + (reply.reply ? ", message sent" : "")); });
+      save(b, {status: s, ...reply}, (s === "accepted" && !r.seen && !isQ(r) ? "Accepted. They see a thank-you on the site" : "Saved") + (reply.reply ? ", message sent" : "")); });
     const M = d.querySelector("[data-msg]"); if (M) M.onclick = () => text() ? save(M, {reply: text()}, "Message sent") : T.focus();
     d.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => save(b, {drop: b.dataset.drop}, "Message taken back"));
     d.ontoggle = () => { OPENREQ[d.open ? "add" : "delete"](r.id); if (!d.open || !unreadRe(r)) return;   // opened = their answers are read
@@ -792,11 +793,14 @@ function bindReqs(list, done){
 }
 async function showRequests(){ REQ = await api("/admin/requests"); drawRequests(); }
 function drawRequests(){
-  const of = s => REQ.requests.filter(r => s === "replies" ? answers(r).length : r.status === s), n = s => of(s).length, L = of(reqView), re = REQ.requests.filter(unreadRe).length; REQN = REQ.requests.filter(r => r.status === "new" || unreadRe(r)).length; nav();
-  main.innerHTML = `<nav class="scanview" style="margin-bottom:16px">${REQST.map(([k, l]) => `<button data-rv="${k}" class="${reqView === k ? "on" : ""}">${l} (${n(k)})${k === "replies" && re ? ` <span class="newre">${re} new</span>` : ""}</button>`).join("")}</nav>`
-    + (REQ.topics.map(t => [t, L.filter(r => r.topic === t.k)]).filter(x => x[1].length).map(([t, R]) => `<div class="card"><h3>${esc(t.name)} (${R.length})</h3>${R.map(r => reqItem(r, REQ.topics)).join("")}</div>`).join("")
+  const todo = r => r.status === "new" || unreadRe(r), ALL = REQ.requests, APP = ALL.filter(r => isQ(r) === (reqApp === "quester")), topics = reqApp === "quester" ? REQ.qtopics : REQ.topics;
+  const apps = [["dc", "Damage Check"], ["quester", "Quester"]].map(([k, l]) => { const n = ALL.filter(r => isQ(r) === (k === "quester") && todo(r)).length; return `<button data-app="${k}" class="${reqApp === k ? "on" : ""}">${l}${n ? ` <span class="newre">${n}</span>` : ""}</button>`; }).join("");
+  const of = s => APP.filter(r => s === "replies" ? answers(r).length : r.status === s), n = s => of(s).length, L = of(reqView), re = APP.filter(unreadRe).length; REQN = ALL.filter(todo).length; nav();
+  main.innerHTML = `<div><nav class="scanview" aria-label="Website" style="margin-bottom:10px">${apps}</nav></div><nav class="scanview" style="margin-bottom:16px">${REQST.map(([k, l]) => `<button data-rv="${k}" class="${reqView === k ? "on" : ""}">${l} (${n(k)})${k === "replies" && re ? ` <span class="newre">${re} new</span>` : ""}</button>`).join("")}</nav>`
+    + (topics.map(t => [t, L.filter(r => r.topic === t.k)]).filter(x => x[1].length).map(([t, R]) => `<div class="card"><h3>${esc(t.name)} (${R.length})</h3>${R.map(r => reqItem(r, topics)).join("")}</div>`).join("")
     || `<div class="card"><p class="muted" style="margin:0">Nothing here.</p></div>`)
-    + `<p class="muted small">The topic is guessed from the words in the text; change it with the list if it is wrong. Only suggestions sent since this page exists are here.</p>`;
+    + `<p class="muted small">${reqApp === "quester" ? "Sent with the Feedback button on Quester. The sender picks the part of the website; change it with the list if it is wrong." : "The topic is guessed from the words in the text; change it with the list if it is wrong. Only suggestions sent since this page exists are here."}</p>`;
+  main.querySelectorAll("[data-app]").forEach(b => b.onclick = () => { reqApp = b.dataset.app; drawRequests(); });
   main.querySelectorAll("[data-rv]").forEach(b => b.onclick = () => { reqView = b.dataset.rv; drawRequests(); });
   bindReqs(REQ.requests, () => { if (view === "requests") drawRequests(); });
 }
