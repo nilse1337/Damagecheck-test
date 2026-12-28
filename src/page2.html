@@ -4041,11 +4041,10 @@ function renderChar(){
         const il = tg.includes("I/L") || tg.includes("I/L Mage");
         return (fpil ? `<button type="button" class="ittile ${S.dmgBuffs.meditation?'on':''}" data-dbuff="meditation">${itIcon(il ? 2201000 : 2101000, '🧘', 'skill')}<span><b>Meditation</b><small>+25 Magic</small></span>${S.dmgBuffs.meditation ? '<i class="itok">✓</i>' : ''}</button>` : '')
           + (third ? `<button type="button" class="ittile ${S.dmgBuffs.amp?'on':''}" data-dbuff="amp">${itIcon(0, '🔮')}<span><b>Element Amp</b><small>×${(ampMul() > 1 ? ampMul() : (alv >= 30 ? 1.35 : (104 + alv) / 100)).toFixed(2)} damage</small></span>${S.dmgBuffs.amp ? '<i class="itok">✓</i>' : ''}</button><select class="amplv" data-amplv="1" title="Your Element Amplification skill level">${Array.from({length:30}, (_, i) => `<option value="${i+1}" ${alv === i+1 ? 'selected' : ''}>Lv ${i+1}</option>`).join('')}</select>` : ''); })() : "");
-  { const tg = (JOBS[ch.job] || {}).tags || [], sub = (JOBS[ch.job] || {}).sub, ownMed = tg.includes("F/P") || tg.includes("I/L"),
-      mine = w => !w || w === ch.cls || (w === "2nd" ? !!sub && ch.cls !== "magician" : w === "bow2" ? !!sub && ch.cls === "bowman" : w === "CLERIC" ? tg.includes("Cleric") : w === "SPEARMAN" && /SPEARMAN|DRAGON/.test(sub || "")),
-      tile = ([k, n, , ic, fx]) => { const on = S.dmgBuffs[k]; return `<button type="button" class="ittile ${on ? 'on' : 'bx'}" data-dbuff="${k}">${itIcon(ic[JOBS[ch.job].weapons[0]] || ic, '⚡', 'skill')}<span><b>${n}</b><small>${fx}</small></span>${on ? '<i class="itok">✓</i>' : ''}</button>`; };
+  { const tg = (JOBS[ch.job] || {}).tags || [], ownMed = tg.includes("F/P") || tg.includes("I/L"),
+      tile = ([k, n, , ic, fx]) => { const on = S.dmgBuffs[k]; return `<button type="button" class="ittile ${on ? 'on' : 'bx'}" data-dbuff="${k}">${itIcon(ic, '⚡', 'skill')}<span><b>${n}</b><small>${fx}</small></span>${on ? '<i class="itok">✓</i>' : ''}</button>`; };
     patchHTML($("moreBuffs"), '<div class="itgrid bx"><div class="itgh">Party buffs</div>' + PARTY_BUFFS.filter(b => !(b[0] === "meditation" && ownMed)).map(tile).join("")
-      + '</div><div class="itgrid bx"><div class="itgh">Your own skills</div>' + OWN_BUFFS.filter(b => mine(b[2])).map(tile).join("")
+      + '</div><div class="itgrid bx"><div class="itgh">Your own skills</div>' + ownBuffs(ch.job).map(tile).join("")
       + `</div><div class="note bx" style="grid-column:1/-1">At the highest skill level. Speed, jump and defense don't change your numbers here.</div><button type="button" class="itmore" data-buffall="1" aria-expanded="${!!window.BUFF_ALL}">${window.BUFF_ALL ? 'Show less ▴' : 'Show all ▾'}</button>`);
     $("moreBuffs").classList.toggle("all", !!window.BUFF_ALL); }
   // under every button: what you have now
@@ -6386,15 +6385,12 @@ let IMP_BUFFS = null;   // {sel:Set of ids, lv:{skill id: level}, ask:{skill id:
 const MED_MAGIC = lv => lv >= 20 ? 25 : lv + 4;
 function impBuffList(job){
   const j = JOBS[job] || {}, cls = j.cls || "", tg = j.tags || [], mage = cls === "magician", out = [];
-  const fpil = tg.includes("F/P") || tg.includes("I/L") || tg.includes("F/P Mage") || tg.includes("I/L Mage"), il = tg.includes("I/L") || tg.includes("I/L Mage");
-  // skills: the job's own (Bless changes nothing in the window)
-  // party skills of other jobs count too (MeowDB): Meditation (F/P, I/L wizard) for every magician, Rage (fighter) for the
-  // physical jobs, Haste (assassin, bandit) for everyone; Iron Will is the spearman's own
-  if (mage) out.push({id:"meditation", cat:"skill", name:fpil ? "Meditation" : "Meditation (party)", icon:itIcon(il ? 2201000 : 2101000, "🧘", "skill"), magic:25, lv:20});
-  if (!mage) out.push({id:"rage", cat:"skill", name:job === "fighter" ? "Rage" : "Rage (party)", icon:itIcon(1101004, "😤", "skill"), lv:30});
-  if (job === "spearman") out.push({id:"ironwill", cat:"skill", name:"Iron Will", icon:itIcon(1301004, "🛡", "skill"), lv:30});
-  out.push({id:"haste", cat:"skill", name:cls === "thief" && j.sub ? "Haste" : "Haste (party)", icon:itIcon(4101001, "💨", "skill"), lv:20});
-  BUFFS.filter(([k, , v]) => v && buffFits(k, job)).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", name:n, icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
+  const il = tg.includes("I/L"), LV = {rage:30, meditation:20, haste:20, ironwill:30};
+  // skills: every party buff for every job, then the job's own (Niels 28 Dec). `fx` = only a text: it changes no number we save
+  const skill = grp => ([k, n, , ic, fx]) => out.push({id:k, cat:"skill", grp, name:n, icon:itIcon(ic, "⚡", "skill"), lv:LV[k], fx:LV[k] ? "" : fx});
+  PARTY_BUFFS.map(b => b[0] === "meditation" && il ? [b[0], b[1], "", 2201000] : b).concat([["bless", "Bless", "", BUFF_ICON.bless, "−15% damage taken"]]).forEach(skill("Party buffs"));
+  BUFFS.filter(([k, , v]) => v && buffFits(k, job)).forEach(([k, n, v]) => out.push({id:"buff_" + k, cat:"skill", grp:"Your own skills", name:n, icon:itIcon(BUFF_ICON[k], BUFF_EMO[k] || "✨", "skill"), acc:v}));
+  ownBuffs(job).forEach(skill("Your own skills"));
   // potions: magic for a magician, accuracy for the others; "(event)" ones under event
   // (W.ATK ones for the others too: they turn the ATTACK red like Rage, but leave W.Def alone)
   POTIONS.filter(p => mage ? p[3].matk : p[2] === "acc" || p[3].watk).forEach(p => out.push({id:"pot_" + p[0], cat:/\(event\)/.test(p[1]) ? "event" : "potion", name:p[1].replace(/ \(event\)/, ""), icon:itIcon(POT_ICON[p[0]], "🧪", "item"), magic:mage ? p[3].matk || 0 : 0, acc:mage ? 0 : p[3].acc || 0, watk:mage ? 0 : p[3].watk || 0}));
@@ -6464,13 +6460,13 @@ function renderImpBuffs(){
   const mage = (JOBS[job] || {}).cls === "magician";
   const tot = list.filter(b => st.sel.has(b.id)).reduce((t, b) => { const a = impBuffAmt(b, st); for (const k in a) t[k] = (t[k] || 0) + (a[k] || 0); return t; }, {magic:0, acc:0}), anyTot = Object.values(tot).some(n => n);
   const row = b => { const on = st.sel.has(b.id), a = impBuffAmt(b, st);
-    return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
+    return `<div class="impbufrow ${on ? "on" : ""}"><button type="button" class="ittile ${on ? "on" : ""}" data-impbuff="${b.id}">${b.icon}<span><b>${esc(b.name)}</b><small>${b.custom ? "type how much it gave" : b.fx || fx(a)}</small></span>${on ? '<i class="itok">✓</i>' : ""}</button>
       ${b.lv && on ? `<label class="impbufin ${st.ask && st.ask[b.id] ? "ask" : ""}">${st.ask && st.ask[b.id] ? "Which level?" : "Level"}<input type="number" min="1" max="${b.lv}" inputmode="numeric" data-implv="${b.id}" value="${buffLv(st, b)}"></label>` : ""}
       ${b.custom && on ? evFields(st, mage) : ""}</div>`; };
   box.innerHTML = `<div class="impbufbox"><button type="button" class="impbufbar open" data-impbufclose="1" aria-expanded="true">✨ ${seen ? "Were these buffs active?" : "Buffs active?"}<i class="impbufchev">▴</i></button><div class="impbufhead"><span class="note">${seen ? `The window showed ${[fx({magic:mb, acc:ab, wdef:wb, speed:spb}), red ? "a red ATTACK (a weapon attack buff)" : ""].filter(Boolean).join(" and ")} on top of your own stats. We picked what fits — change it if something else was on. Things add up.` : "Pick what was on while you scanned — it's taken off, so your own stats are saved."}</span></div>
     <div class="impbuftabs">${cats.map(([c, l]) => { const n = list.filter(b => b.cat === c && st.sel.has(b.id)).length; return `<button type="button" class="${c === tab ? "on" : ""}" data-impbuftab="${c}">${l}${n ? ` <i>${n}</i>` : ""}</button>`; }).join("")}</div>
-    <div class="impbuflist">${list.filter(b => b.cat === tab).map(row).join("")}</div>
-    <div class="impbufsum">${anyTot ? `Taken off your stats: <b>${fx(tot)}</b>` : "No buffs picked — the stats stay as scanned."}</div>${foldEnd("[data-impbufclose]", "the buffs")}</div>`;
+    <div class="impbuflist">${list.filter(b => b.cat === tab).map((b, i, L) => (b.grp && b.grp !== (L[i - 1] || {}).grp ? `<div class="itgh">${b.grp}</div>` : "") + row(b)).join("")}</div>
+    <div class="impbufsum">${anyTot ? `Taken off your stats: <b>${fx(tot)}</b>` : nSel ? "What you picked doesn't change these stats, they stay as scanned." : "No buffs picked — the stats stay as scanned."}</div>${foldEnd("[data-impbufclose]", "the buffs")}</div>`;
 }
 document.addEventListener("click", e => {
   if (e.target.closest("[data-impbufopen]")){ IMP_BUFFS.open = true; renderImpBuffs(); return; }
