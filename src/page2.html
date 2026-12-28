@@ -3680,7 +3680,6 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
     <div class="mhead"><h3>↺ Reset or start over?</h3><button class="btn small" data-close="resetModal" style="margin-left:auto">✕</button></div>
     <p class="note" style="margin:0 0 12px">Pinned ★ monsters, monsters you edited and the theme always stay.</p>
     <div class="ropts">
-      <button class="ropt" id="resetNew" hidden><span class="ri">📷</span><span><b>Scan a new character</b><small>Scan a character (this one again, or another one). Your current character is saved to your history first.</small></span></button>
       <button class="ropt" id="resetYes"><span class="ri">↺</span><span><b>Reset this character</b><small>Clears <span id="resetWho">this character</span> from the tool: stats, gear, choices, buffs. Your saved character history stays — every character, this one too.</small></span></button>
       <button class="ropt danger" id="resetAll"><span class="ri">🗑</span><span><b>Reset all characters</b><small>Clears everything, including the history of every character. Can't be undone.</small></span></button>
     </div>
@@ -5541,8 +5540,7 @@ $("btnNewScan").onclick = () => { NEWSCAN_NOTOUR = !FROM_WELCOME; FROM_WELCOME =
   // "Add new character": the character you have now is saved first (unless you deleted it from your saved characters);
   // the scan then becomes a new saved character, or only updates this one when it is the same character (see impFinish)
   try { IMPW.fromName = hasChar() ? charKey(S.charName) : null; if (histDirty() && !(S.histNoAuto && skey(snapNow("")) === S.histNoAuto)){ histSnapshot("Saved before adding a new character"); toast(`💾 ${S.charName || "Your character"} saved to your saved characters`); } } catch(e){}
-  $("resetNew").onclick(); };
-$("resetNew").onclick = () => { if ($("resetModal").classList.contains("open")) NEWSCAN_NOTOUR = true; $("resetModal").classList.remove("open"); IMPW.from = Date.now(); IMPW.hub = ""; $("impHub").textContent = ""; IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.man = IMPW.cr = null; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
+  IMPW.from = Date.now(); IMPW.hub = ""; $("impHub").textContent = ""; IMPW.only = null; IMPW.step = "stat"; IMPW.gearKept = false; IMPW.live = false; IMPW.man = IMPW.cr = null; IMPW.slots = {}; IMPW.q = null; IMPW.qview = false; $("impModal").classList.add("open"); try { renderLive(); } catch(e){} };
 $("resetAll").onclick = () => { histClear(); resetEverything(); };
 $("btnResetAll").onclick = () => { $("btnResetAll").classList.remove("sure"); $("btnResetAll").textContent = "Reset everything"; resetEverything(); };
 
