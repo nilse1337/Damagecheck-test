@@ -6692,8 +6692,8 @@ $("impNext").onclick = () => { if (!impReady()) return; applyImpFields();
 function toast(html){ const t = $("toast"); t.innerHTML = html; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), 4000); }
 
 /* Christmas lights hanging from the top bar (same as the admin page): MapleStory's miniature bulbs from maplestory.io (iconRaw = without the grey shadow under the item), a glowing dot if one can't load.
-   Only in the season (1 Dec - 1 Jan 10:00, the visitor's own clock); a page open at that moment: xmasEnd in style2.js. */
-(() => { const d = new Date(), m = d.getMonth(), day = d.getDate(); if (!(m === 11 || (m === 0 && day === 1 && d.getHours() < 10))) return;
+   Only in the season (xmasOn in style2.js); a page open at that moment: xmasEnd in style2.js. */
+(() => { if (!xmasOn()) return;
   const hd = document.querySelector("body > header"); if (!hd) return;
   const box = document.createElement("div"); box.id = "xlights"; box.setAttribute("aria-hidden", "true"); hd.appendChild(box);
   const BULBS = [[3992013, "#ff4d4d"], [3992015, "#ffd84d"], [3992016, "#4dff7a"], [3992014, "#4da6ff"], [3992011, "#ff7ad9"], [3992012, "#ffa04d"]];
