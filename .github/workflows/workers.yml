@@ -7,6 +7,7 @@
 # Optional: STATREC_TOKEN (GitHub token, Actions read+write on this repo) goes on damagecheck-auth too, for the admin "Train now" button.
 # Optional: CLASSICRANK_KEY (ClassicRank API key) is put on damagecheck-auth as a secret, for the level history on Your progress.
 # Optional: CLAUDE_ANNOUNCE_TOKEN (API token of the Claude task "Design an announcement") goes on damagecheck-auth too, for admin > Announcements.
+# Optional: CLAUDE_REQUEST_TOKEN (API token of the Claude task "Handle a request") goes on damagecheck-auth too, for admin > Requests > Send to Claude.
 # Optional: HUB86_KEY (86Hub API key) goes on damagecheck-auth too, for the guild tiles.
 # Optional: MCT_KEY (Maple Classic Tracker key) goes on damagecheck-auth too, for the level and EXP of players who track there.
 # Only the code is replaced: every binding, variable and secret set in the Cloudflare dashboard (DB, DISCORD_*, ADMIN_IDS, GH_TOKEN, ...)
@@ -52,6 +53,7 @@ jobs:
           STATREC_TOKEN: ${{ secrets.STATREC_TOKEN }}
           CLAUDE_ROUTINE_TOKEN: ${{ secrets.CLAUDE_ROUTINE_TOKEN }}
           CLAUDE_ANNOUNCE_TOKEN: ${{ secrets.CLAUDE_ANNOUNCE_TOKEN }}
+          CLAUDE_REQUEST_TOKEN: ${{ secrets.CLAUDE_REQUEST_TOKEN }}
           HUB86_KEY: ${{ secrets.HUB86_KEY }}
           MCT_KEY: ${{ secrets.MCT_KEY }}
           WHICH: ${{ github.event.inputs.which }}
@@ -97,6 +99,11 @@ jobs:
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
               echo "Secret CLAUDE_ANNOUNCE_TOKEN set on damagecheck-auth"
             fi
+            if [ -n "$CLAUDE_REQUEST_TOKEN" ]; then   # Claude carries out requests
+              jq -n '{name: "CLAUDE_REQUEST_TOKEN", text: (env.CLAUDE_REQUEST_TOKEN | gsub("^\\s*(Bearer\\s+)?|\\s+$"; "")), type: "secret_text"}' \
+                | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
+              echo "Secret CLAUDE_REQUEST_TOKEN set on damagecheck-auth"
+            else echo "::warning::Secret CLAUDE_REQUEST_TOKEN is not set: no Send to Claude on requests"; fi
             if [ -n "$HUB86_KEY" ]; then
               jq -n '{name: "HUB86_KEY", text: (env.HUB86_KEY | gsub("^\\s+|\\s+$"; "")), type: "secret_text"}' \
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
