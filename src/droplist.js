@@ -189,6 +189,11 @@ const mapMobFits = (e, f) => (!f.lo || e.level >= f.lo) && (!f.hi || e.level <= 
   && (!f.el || (f.el === "mine" ? e.myWeak : f.el === "holy" ? !!(e.el && e.el.holy === 1) : e[f.el] === 1));
 const mapFits = (r, f) => r.mobs.reduce((t, q) => t + (mapMobFits(q.e, f) ? q.n : 0), 0) * 2 >= r.n && r.n >= (f.sp || 0) && (!f.boss || (f.boss === "yes") === r.mobs.some(q => q.e.isBoss)) && (!f.xp || !!(r.xr && r.xr.near));
 const mapMobs = id => Object.entries(MOB_MAPS).map(([mob, L]) => ({mob, n:(L.find(q => q[0] === id) || [0, 0])[1], e:BYID.get("m" + mob)})).filter(q => q.n && q.e && (S.showSpecial || !isSpecialMob(q.e))).sort((a, b) => b.n - a.n);
+/* the maps that pay you the most EXP or mesos per hour (g). At least half of what spawns there must be a monster you can train on (ok);
+   maps tracked around your level first, and none where only players more than 10 levels above you were tracked */
+const mapRank = (g, ok) => Object.entries(MAP_NAMES).map(([id, [map, street]]) => ({id, map, street, r:(g === "mesos" ? mapMesoRate : mapExpRate)({map, street, id})})).filter(m => m.r && m.r.lv <= S.level + 10)
+  .map(m => { const mobs = mapMobs(m.id), L = mobs.map(q => q.e.level); return {...m, mobs, v:g === "mesos" ? m.r.mesos : m.r.exp, n:mobs.reduce((t, q) => t + q.n, 0), good:mobs.reduce((t, q) => t + (ok(q.e) ? q.n : 0), 0), lvs:[...new Set([Math.min(...L), Math.max(...L)])].join("–")}; })
+  .filter(m => m.n && m.good * 2 >= m.n).sort((a, b) => b.r.near - a.r.near || b.v - a.v);
 /* every map with a name: the ones with monsters, and the towns, shops and other maps that only have NPCs (NPC_MAPS in spawns.js) */
 const mapName = id => MAP_NAMES[id] || NPC_MAPS[id];
 const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); };
@@ -376,6 +381,7 @@ document.addEventListener("click", ev => {   // capture: before the row or tile 
   if (b = q("#tbody tr[data-item]")){ winOpen("item", b.dataset.item); return; }
   if (q(".rch")){ S.rcShut = !S.rcShut; save(); renderList(); document.querySelector(".rch").focus({preventScroll:true}); return; }
   if (b = q("#tbody tr[data-map]")){ winOpen("map", b.dataset.map); return; }
+  if ((b = q("#glanceBox [data-map]")) && !q("[data-jump]")){ ev.stopPropagation(); winOpen("map", b.dataset.map); return; }   // the map tiles and their top 5
   // map links, and links to an item (data-item), open our own window (ctrl or middle click: in a new tab)
   b = q(":is(#pageCalc,#pageGear) a[data-item],#pageCalc a[href^='#maps/map-']");
   if (!b || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
