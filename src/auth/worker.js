@@ -502,6 +502,7 @@ function mergeMedals(a, b){
   return {ev: both(a.ev, b.ev, (x, y) => [...new Set([...x, ...y])].slice(-100)), row: nw.row, frame: nw.frame, rowT: nw.rowT,
     got: both(a.got, b.got, (x, y) => Array.from({length: Math.max(x.length, y.length)}, (_, i) => Math.min(x[i] || Infinity, y[i] || Infinity)))};
 }
+const ownsSecret = async (env, id) => (await env.DB.prepare("SELECT name FROM chars WHERE world = 'windia' AND name IN ('mitrandir', 'inakula') AND user = ? AND lvby IN ('scan', 'admin') AND fault IS NULL").bind(id).all()).results.map(c => c.name);
 async function medals(req, env, user, out){
   const t = await req.text(); if (t.length > 40000) return out({ok: false, error: "too big"}, 413);
   let b; try { b = JSON.parse(t); } catch (e) {} if (!b || typeof b !== "object") return out({ok: false, error: "bad json"}, 400);
@@ -509,13 +510,13 @@ async function medals(req, env, user, out){
   if (!old || old.data !== data) await env.DB.prepare("INSERT INTO medals (user, code, data, t) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user) DO UPDATE SET data = ?3, t = ?4").bind(user.id, rand(8), data, now).run();
   if (typeof b.by === "string" && /^[\w-]{11}$/.test(b.by)) await env.DB.prepare("INSERT OR IGNORE INTO invited (who, by, t) SELECT ?1, m.user, ?2 FROM medals m WHERE m.code = ?3 AND m.user != ?4 AND EXISTS (SELECT 1 FROM users WHERE id = ?4 AND created > ?5)")
     .bind(await sha("invited" + user.id), now, b.by, user.id, now - 36e5).run();
-  const r = await env.DB.prepare("SELECT code, (SELECT COUNT(*) FROM invited WHERE by = ?1) AS n FROM medals WHERE user = ?1").bind(user.id).first();
+  const r = await env.DB.prepare("SELECT code, fix, (SELECT COUNT(*) FROM invited WHERE by = ?1) AS n FROM medals WHERE user = ?1").bind(user.id).first();
   // Christmas gift: registered or scanned from 24 to 26 December, wherever you live (so a bit wider in UTC). Until spring it's about last Christmas
   const y = new Date(now - 90 * 864e5).getUTCFullYear(), xm = [user.id, Date.UTC(y, 11, 23, 10), Date.UTC(y, 11, 27, 12)];
   const xmas = !!await env.DB.prepare("SELECT 1 FROM users WHERE id = ?1 AND created BETWEEN ?2 AND ?3 UNION SELECT 1 FROM reports WHERE user = ?1 AND kind = 'stats' AND t BETWEEN ?2 AND ?3").bind(...xm).first();
   // Sakura Castle and Horntail: only the account that owns Mitrandir or iNakula (Windia), and only through a stat window scan (typed in = lvby 'cr')
-  const own = (await env.DB.prepare("SELECT name FROM chars WHERE world = 'windia' AND name IN ('mitrandir', 'inakula') AND user = ? AND lvby IN ('scan', 'admin') AND fault IS NULL").bind(user.id).all()).results.map(c => c.name);
-  return out({ok: true, medals: m, code: r.code, invited: r.n, xmas, mitrandir: own.includes("mitrandir"), inakula: own.includes("inakula"), admin: await isAdmin(env, user.id)});   // admin: every border on the site is unlocked
+  const own = await ownsSecret(env, user.id);
+  return out({ok: true, medals: m, fix: r.fix ? JSON.parse(r.fix) : null, code: r.code, invited: r.n, xmas, mitrandir: own.includes("mitrandir"), inakula: own.includes("inakula"), admin: await isAdmin(env, user.id)});   // admin: every border on the site is unlocked
 }
 
 /* ---------- scanned characters: one row per world + name (table chars), for the character pages (charpage.js on the site) and the tiles that compare characters ----------
@@ -796,7 +797,7 @@ async function ensure(env){
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_char ON reports(LOWER(char), t)").run();   // without it every saved character reads all reports (fillChars)
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
-  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
   try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
   try { await oldLevels(env.DB); } catch (e) { console.log("old levels", e.message); }
   ready = true;
@@ -843,7 +844,9 @@ async function admin(req, url, env, me, out){
     const requests = await withLetters(db, "WHERE user = ? ORDER BY t DESC LIMIT 100", id);
     const audit = (await db.prepare("SELECT t, action, detail, (SELECT name FROM users WHERE id = admin) AS by FROM audit WHERE target = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
-    return out({ok: true, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, requests, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
+    const mr = u && await db.prepare("SELECT data, fix FROM medals WHERE user = ?").bind(id).first(), md = mr && JSON.parse(mr.data), own = u ? await ownsSecret(env, id) : [];
+    const medals = u && {got: md && md.got || {}, border: [...(md && md.ev && md.ev.border || []), ...(own.includes("mitrandir") ? ["sakura"] : []), ...(own.includes("inakula") ? ["horntail"] : [])], frame: md && md.frame, fix: mr && mr.fix ? JSON.parse(mr.fix) : {}, off: (await offKeys(env)).filter(k => k.startsWith("border-")).map(k => k.slice(7))};
+    return out({ok: true, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, medals, sessions, reports, requests, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
   }
   if (p === "reports" && req.method === "GET"){
     const {results} = await db.prepare(REP + " ORDER BY t DESC LIMIT 300").all();
@@ -1042,6 +1045,16 @@ async function admin(req, url, env, me, out){
       await log(a, id, u.name); return out({ok: true});
     }
     if (a === "removeadmin"){ await db.prepare("DELETE FROM admins WHERE id = ?").bind(id).run(); await log(a, id); return out({ok: true}); }
+    if (a === "medal" || a === "border"){   // give or take a rank of a medal (rank = what it becomes) or a border (on) for one account. Kept in medals.fix, apart from what the player earned: devices keep sending that
+      const k = String(b.k || ""), name = plain(b.name, 40) || k; if (!/^[a-z]{2,10}$/.test(k) || !(a === "medal" ? [0, 1, 2, 3, 4].includes(b.rank) : typeof b.on === "boolean")) return out({ok: false, error: "bad request"}, 400);
+      if (!await db.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first()) return out({ok: false, error: "no account"}, 404);
+      await db.prepare("INSERT OR IGNORE INTO medals (user, code, data, t) VALUES (?, ?, '{}', ?)").bind(id, rand(8), now).run();
+      const r = await db.prepare("SELECT data, fix FROM medals WHERE user = ?").bind(id).first(), f = {min: {}, max: {}, on: [], off: [], ...JSON.parse(r.fix || "{}")};
+      if (a === "medal"){ const got = ((JSON.parse(r.data).got || {})[k] || []).length; delete f.min[k]; delete f.max[k]; if (b.rank !== got) f[b.rank > got ? "min" : "max"][k] = b.rank; }
+      else { f.on = f.on.filter(x => x !== k); f.off = f.off.filter(x => x !== k); f[b.on ? "on" : "off"].push(k); }
+      await db.prepare("UPDATE medals SET fix = ? WHERE user = ?").bind(JSON.stringify(f), id).run();
+      await log(a, id, a === "medal" ? `${name}: ${b.rank ? "rank " + b.rank : "none"}` : `${name}: ${b.on ? "unlocked" : "locked"}`); return out({ok: true, fix: f});
+    }
     if (a === "logout"){ const r = await db.prepare("DELETE FROM sessions WHERE user = ?").bind(id).run(); await log(a, id, r.meta.changes + " sessions"); return out({ok: true}); }
     if (a === "wipe"){   // saved character + history gone, and logged out everywhere (or a logged-in device would just save its copy again)
       await db.batch([db.prepare("UPDATE users SET data = NULL, updated = ? WHERE id = ?").bind(now, id), db.prepare("DELETE FROM sessions WHERE user = ?").bind(id)]);
