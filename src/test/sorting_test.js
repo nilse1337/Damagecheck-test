@@ -1,4 +1,4 @@
-// Most useful upgrades: Sorting on Fixed keeps the rows in place when a scroll % changes, Auto sorts again; the Chaos choice only uses Chaos scrolls.
+// Most useful upgrades: Sorting on Fixed keeps the rows in place when a scroll % changes, Auto sorts again; the Chaos choice only uses Chaos scrolls. The selected monster changes nothing.
 // Needs the readable build that build.py leaves behind (/tmp/index.full.html): node src/test/sorting_test.js [screenshot folder]
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('assert');
 const R=path.join(__dirname,'../..'),OUT=process.argv[2];
@@ -34,6 +34,11 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  for(const s of new Set(o)){assert.deepEqual(order(await pick(s,100)),o)}
  await p.reload();await p.waitForTimeout(3000);assert.deepEqual(order(await rows()),o);
  if(OUT){await ev(`document.querySelectorAll('.modal.open,.welcome').forEach(m=>m.classList.remove('open'))`);await pick(last,-10);for(const w of [1500,1366,1250,1050,1001,901,820,761,701,700,390]){await p.setViewportSize({width:w,height:950});await p.waitForTimeout(500);await p.locator('#scrColP').screenshot({path:`${OUT}/sort_${w}.png`});}}
+ // the monster you selected changes nothing in either list, also not one you can't hit
+ for(const show of ['useful','set']){const seen=[];for(const id of ['EVAL.reduce((a,b)=>b.level>a.level?b:a).id','EVAL.reduce((a,b)=>b.level<a.level?b:a).id','(EVAL.find(e=>e.el.fire<0)||EVAL[9]).id']){
+   await ev(`S.gearShow='${show}';S.whyOpen=true;S.selectedId=${id};renderAll()`);seen.push(await p.evaluate(()=>['setList','scrollList','colSetHead','colScrHead'].map(i=>document.getElementById(i).innerHTML).join('')));}
+  assert.ok(seen[0].length>2000);assert.equal(seen[1],seen[0],show);assert.equal(seen[2],seen[0],show);}
+ await ev(`S.gearShow='useful';renderAll()`);
  // Auto again: sorted again
  await click('[data-usort="0"]');await p.waitForTimeout(400);assert.ok(sorted(await rows()));
  assert.equal(await ev(`SCROLLS.filter(s=>s.destroy).length`),32);
