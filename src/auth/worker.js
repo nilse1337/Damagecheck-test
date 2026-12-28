@@ -12,6 +12,7 @@
 //                          put here by the "Deploy workers" Action from the repository secret with the same name). Without it Train now starts the GitHub Action
 //   CLAUDE_ANNOUNCE_TOKEN  optional: the API token of the Claude task that designs announcements (secret, put here by the same Action). Without it an
 //                          announcement keeps the standard look
+//   CLAUDE_REQUEST_TOKEN   optional: the API token of the Claude task that carries out requests (secret, put here by the same Action), for "Send to Claude"
 //   CLASSICRANK_KEY        optional: ClassicRank API key (secret, put here by the "Deploy workers" Action from the repository secret with the same
 //                          name), for the level history on the Your progress tile
 //   HUB86_KEY              optional: 86Hub API key (secret, put here by the same Action from the repository secret with the same name), for the guild tiles
@@ -23,6 +24,7 @@ const STATREC_REPO = "nilse1337/Damagecheck-test", STATREC_AT = 50;
 // Niels (24 Dec): "Train now" starts a Claude task (it reads the photos itself, then trains) — the scheduled task "Train phone stat model"
 const STATREC_ROUTINE = "trig_01TKvPkokLtfd79g5sdqPoY6";   // where the stat model Action lives, and how many new debug photos start it
 const ANN_ROUTINE = "trig_01JToKTwpDVjLE6ErREjnHmk";   // the scheduled task "Design an announcement": Claude makes the look of a notice on the site (announce below)
+const REQ_ROUTINE = "trig_011i2B4TyNVfqwTVPFsTTrKS";   // the scheduled task "Handle a request": Claude carries out a request from the admin page (askClaude below)
 const SESSION_DAYS = 30, MAX_DATA = 1.5e6, STATE_MIN = 10;
 const okOrigin = o => ORIGINS.some(r => r.test(o || ""));
 
@@ -43,6 +45,7 @@ export default {
       if (url.pathname === "/online") return await online(origin, env, out);
       if (url.pathname === "/announcements") return await announcements(origin, env, out);
       if (url.pathname === "/announce-look" && req.method === "POST") return await announceLook(req, env, out);   // from Claude, with the one-time key of that request
+      if (url.pathname === "/request-done" && req.method === "POST") return await requestDone(req, env, out);   // from Claude, with the one-time key of that request
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
       if (url.pathname === "/char") return await charNow(origin, url, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
@@ -455,7 +458,37 @@ async function inbox(req, env, user, out){
 async function withLetters(db, where, ...bind){
   const [S, L] = (await db.batch([db.prepare("SELECT * FROM suggestions " + where).bind(...bind), db.prepare(`SELECT * FROM letters WHERE sugg IN (SELECT id FROM suggestions ${where}) ORDER BY id`).bind(...bind)])).map(r => r.results), by = {};
   for (const l of L) (by[l.sugg] = by[l.sugg] || []).push(l);
-  return S.map(s => ({...s, letters: by[s.id] || []}));
+  return S.map(s => ({...s, ai: s.ai ? {...JSON.parse(s.ai), key: undefined} : null, letters: by[s.id] || []}));
+}
+/* "Send to Claude" on a request: the Worker starts a Claude task with the request, the owner's comment and whether it may go live. suggestions.ai (JSON) =
+   {t, comment, live, state: busy | live | test | pr | none | stuck, url, text, done}. Claude reports through /request-done with a key that works once.
+   The player's text is untrusted: it goes along under its own name, and the task is told that only comment and live come from the owner. */
+const AI_KEEP = 24 * 3600e3, AI_BUSY = 3 * 3600e3;   // how long the key works; after AI_BUSY without an answer it can be sent again
+async function askClaude(b, env, me, out, log){
+  if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can send a request to Claude"}, 403);
+  if (!env.CLAUDE_REQUEST_TOKEN) return out({ok: false, error: "Claude isn't connected yet (CLAUDE_REQUEST_TOKEN)"}, 400);
+  const db = env.DB, id = String(b.request || ""), now = Date.now(), [r] = await withLetters(db, "WHERE id = ?", id); if (!r) return out({ok: false, error: "no such suggestion"}, 404);
+  const key = rand(32), hash = await sha(key), live = b.live === true, comment = plain(b.comment, 3000), ai = {t: now, comment, live, state: "busy", key: hash}, was = r.ai;
+  if (!(await db.prepare("UPDATE suggestions SET ai = ?1 WHERE id = ?2 AND (ai IS NULL OR json_extract(ai, '$.state') != 'busy' OR json_extract(ai, '$.t') < ?3)").bind(JSON.stringify(ai), id, now - AI_BUSY).run()).meta.changes)
+    return out({ok: false, error: "Claude is already working on it"}, 409);
+  const text = JSON.stringify({id, key, site: r.site === "quester" ? "quester" : "damagecheck", live, comment, request: r.msg, topic: ((r.site === "quester" ? QUESTER_PARTS : TOPICS).find(x => x[0] === r.topic) || [])[1],
+    talk: r.letters.slice(-10).map(l => ({from: l.admin ? "Damage Check" : "player", msg: l.msg})), before: was && was.state !== "busy" ? {state: was.state, text: was.text, url: was.url, comment: was.comment} : null});
+  const a = await fetch(`https://api.anthropic.com/v1/claude_code/routines/${REQ_ROUTINE}/fire`, {method: "POST", headers: {"Authorization": `Bearer ${env.CLAUDE_REQUEST_TOKEN}`, "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
+    body: JSON.stringify({text})}).catch(e => ({ok: false, status: e.message, json: async () => ({})}));
+  const j = await a.json().catch(() => ({})), mine = "WHERE id = ? AND json_extract(ai, '$.key') = ?";
+  if (!a.ok){ await db.prepare(`UPDATE suggestions SET ai = ? ${mine}`).bind(was ? JSON.stringify(was) : null, id, hash).run(); return out({ok: false, error: "Claude: " + ((j.error && j.error.message) || a.status)}, 502); }
+  if (/^https:\/\/claude\.ai\//.test(j.claude_code_session_url)) await db.prepare(`UPDATE suggestions SET ai = json_set(ai, '$.run', ?) ${mine}`).bind(j.claude_code_session_url, id, hash).run();
+  await log("claude", id, (live ? "sent to Claude, may go live" : "sent to Claude") + (comment ? ": " + comment : ""));
+  return out({ok: true, ai: (await withLetters(db, "WHERE id = ?", id))[0].ai});
+}
+async function requestDone(req, env, out){
+  const b = await readSmall(req) || {}, id = String(b.id || ""), hash = await sha(String(b.key)), bad = {ok: false, error: "this key doesn't work (any more)"};
+  const r = await env.DB.prepare("SELECT ai FROM suggestions WHERE id = ? AND json_extract(ai, '$.key') = ?").bind(id, hash).first(), ai = r && JSON.parse(r.ai);
+  if (!ai || Date.now() - ai.t > AI_KEEP) return out(bad, 403);
+  const text = plain(b.text, 600); if (!["live", "test", "pr", "none", "stuck"].includes(b.state) || !text) return out({ok: false, error: "state must be live, test, pr, none or stuck, and text can't be empty"}, 400);
+  const url = /^https:\/\/github\.com\/nilse1337\/[\w.\/-]{1,120}$/i.test(b.url) ? b.url : "";
+  const done = await env.DB.prepare("UPDATE suggestions SET ai = ? WHERE id = ? AND json_extract(ai, '$.key') = ?").bind(JSON.stringify({...ai, key: undefined, state: b.state, text, url, done: Date.now()}), id, hash).run();
+  return done.meta.changes ? out({ok: true}) : out(bad, 403);
 }
 
 /* ---------- medals (medals.js on the site): the achievements of an account, merged over its devices, and who came in through its invite link ----------
@@ -763,7 +796,7 @@ async function ensure(env){
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_char ON reports(LOWER(char), t)").run();   // without it every saved character reads all reports (fillChars)
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
-  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
   try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
   try { await oldLevels(env.DB); } catch (e) { console.log("old levels", e.message); }
   ready = true;
@@ -810,7 +843,7 @@ async function admin(req, url, env, me, out){
     const requests = await withLetters(db, "WHERE user = ? ORDER BY t DESC LIMIT 100", id);
     const audit = (await db.prepare("SELECT t, action, detail, (SELECT name FROM users WHERE id = admin) AS by FROM audit WHERE target = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
-    return out({ok: true, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, requests, topics: topicList(), qtopics: questerList(), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
+    return out({ok: true, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, sessions, reports, requests, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
   }
   if (p === "reports" && req.method === "GET"){
     const {results} = await db.prepare(REP + " ORDER BY t DESC LIMIT 300").all();
@@ -886,7 +919,7 @@ async function admin(req, url, env, me, out){
     const scans = ids.map(id => ({id, changed: changed[id] || null, user: who[id] && who[id].user || null, uname: who[id] && who[id].user ? who[id].name || "" : "", created: who[id] && who[id].t || null}));
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
   }
-  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), requests: await withLetters(db, "ORDER BY t DESC LIMIT 1000")});
+  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), requests: await withLetters(db, "ORDER BY t DESC LIMIT 1000")});
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
   if (p === "statrec" && req.method === "GET"){
@@ -962,6 +995,7 @@ async function admin(req, url, env, me, out){
         ...(s.fault ? [] : [db.prepare("INSERT OR IGNORE INTO charlevels (world, name, level, t) SELECT world, name, level, ?2 FROM chars WHERE name = ?1 AND t >= ?2 - 600000").bind(name, row.t)])]); }
       await log(a, row.char, V ? `Lv ${s.lv}, ${s.job}` : "correction taken back"); return out({ok: true});
     }
+    if (a === "claude") return await askClaude(b, env, me, out, log);
     if (a === "announce") return await announce(b, env, me, out, log);
     if (a === "borderoff"){   // take a border off the site for everyone, or put it back: kept with the switches, so /online tells the page
       if (!/^[a-z]{2,20}$/.test(b.border) || typeof b.on !== "boolean") return out({ok: false, error: "no such border"}, 400);
