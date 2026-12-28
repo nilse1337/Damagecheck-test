@@ -139,6 +139,11 @@ textarea{width:min(900px,90vw);height:55vh;background:var(--panel2);color:var(--
 a{color:#8ab4ff}
 h3{margin:0 0 8px;font-size:15px}
 #nav svg{width:18px;height:18px;flex:none;margin-right:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.8}#nav button .l{flex:1}#nav button.on svg{opacity:1}
+/* account page: the row of buttons and what opens under it */
+#secs{display:flex;margin:0 0 16px}.foldup{text-align:center;margin:0 0 16px}.foldup svg{width:18px;height:18px;margin-right:6px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}#secs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bpic{font-size:26px}.unl{width:auto;max-width:1180px}.unl h4{margin:16px 0 8px;font-size:13px;color:var(--muted)}.ulist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:8px}
+.ulist label{display:flex;align-items:center;gap:10px;min-width:0;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);cursor:pointer}.ulist label>span:not(.bpic){flex:1;min-width:0}.ulist small{display:block;color:var(--muted);font-size:12px}.ulist .tag{margin:0 6px 0 0}
+.ulist .no b,.ulist .no .bpic{opacity:.55}.ulist select{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:6px 8px;font:inherit;font-size:14px}.ulist .sw{flex:none}.bpic{flex:0 0 72px;height:38px;display:grid;place-items:center}.bpic img{max-width:72px;max-height:38px;object-fit:contain}
 /* announcements */
 .anntab td:first-child{width:80px}@media (min-width:901px){.anntab th:nth-child(3){width:260px}.anntab th:nth-child(4){width:220px}}.anntab td:nth-child(2){min-width:240px;white-space:normal!important}.anntab .fold{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}.anntab .fold:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:0;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}dialog::backdrop{background:rgba(4,8,18,.7)}
@@ -273,6 +278,9 @@ async function showUser(id){
   const pic = imgOk(S.charPic) || (snaps[0] && imgOk((H.pics || {})[snaps[0].pic]));
   const gear = Object.entries(S.gear || {}).filter(([, g]) => g && g.name);
   const self = id === ME.id, locked = !self && (j.role === "owner" || (j.role === "admin" && !j.canManage));
+  const M = j.medals, secs = [...(u ? [["char", "Character"], ["medals", "Achievements & borders"], ["history", "History", snaps.length]] : []), ["scans", "Stat scans", j.reports.filter(r => r.kind === "stats").length], ["reports", "Scanner reports", j.reports.length], ["requests", "Suggestions", j.requests.length], ["quester", "Quester"], ["log", "Admin log", j.audit.length]];
+  const sec = (k, ...h) => `<section id="sec-${k}" hidden>${h.join("")}${foldup()}</section>`;
+  if (M) M.names = [S, ...snaps].map(x => String(x.charName || x.name || "").toLowerCase());
   main.innerHTML = `<p><a href="#users">← All accounts</a></p>
   <div class="grid">
   <div class="card profile"><div class="head">${pic ? `<img class="ch" src="${esc(pic)}" alt="">` : u ? `<img src="${esc(avOk(u.avatar))}" alt="">` : ""}<div><h2>${esc(S.charName || u && u.name || j.ban && "Banned user" || "No account")}${roleTag(j.role)}${j.ban ? '<span class="tag red">banned</span>' : ""}${self ? '<span class="tag">you</span>' : ""}</h2>
@@ -301,7 +309,8 @@ async function showUser(id){
     </div>
     <p class="muted small" style="margin:8px 0 0">Red buttons ask for a second click. Every action goes in the admin log.</p></div>
   </div>
-  ${d ? `<div class="grid">
+  <nav class="scanview" id="secs" aria-label="Parts of this account">${secs.map(([k, l, n]) => `<button data-sec="${k}" aria-expanded="false">${l}${n === undefined ? "" : ` <span class="muted">${n}</span>`}</button>`).join("")}</nav>
+  ${u ? sec("char", d ? `<div class="grid">
     <div class="card"><h3>Current character</h3>
       ${!locked && /^[A-Za-z0-9]{3,12}$/.test(S.charName || "") ? `<div class="row" style="margin:0 0 10px"><button class="btn" data-a="crpic">🔄 Refresh picture from ClassicRank</button></div><div id="crbox"></div>` : ""}
       <div class="kv"><span>Name</span><span>${esc(S.charName || "–")}</span><span>Level</span><span>${esc(S.level || "–")}</span><span>Job</span><span>${esc(c.job || "–")}</span><span>Fame</span><span>${esc(S.fame ?? "–")}</span>
@@ -309,20 +318,59 @@ async function showUser(id){
       ${S.skill ? `<span>Skill</span><span>${esc(S.skill)}${S.skillLv ? " Lv " + esc(S.skillLv) : ""}</span>` : ""}</div></div>
     ${gear.length ? `<div class="card"><h3>Equipment</h3>${gearTable(gear)}</div>` : ""}
   </div>
-  <div id="edit"></div>
-  <div class="card wide"><h3>Character history (${snaps.length})</h3>${snaps.length ? `<table><tr><th></th><th>When</th><th>Name</th><th>Lv</th><th>Job</th><th>Build</th><th>Why</th><th></th></tr>
+  ` : `<div class="card"><p class="muted">Nothing saved for this account.</p></div>`, `<div id="edit"></div>`) + sec("medals", `<div id="medals"></div>`) + sec("history", `<div class="card wide"><h3>Character history (${snaps.length})</h3>${snaps.length ? `<table><tr><th></th><th>When</th><th>Name</th><th>Lv</th><th>Job</th><th>Build</th><th>Why</th><th></th></tr>
     ${snaps.map(s => `<tr class="snap"><td>${imgOk((H.pics || {})[s.pic]) ? `<img src="${esc(H.pics[s.pic])}" alt="">` : ""}</td><td>${esc(when(s.t))}</td><td>${esc(s.name)}</td><td class="num">${esc(s.lv)}</td><td>${esc(s.job)}</td><td>${esc(s.build || "")}</td><td class="muted">${esc(s.why || "")}</td>
-      <td><button class="btn red" data-a="delsnap" data-snap="${esc(s.id)}">Delete</button></td></tr>`).join("")}</table>` : `<p class="muted">No snapshots.</p>`}</div>` : u ? `<div class="card"><p class="muted">Nothing saved for this account.</p></div>` : ""}
-  <div id="qcard"></div>
-  ${scanCard(j.reports, S.charName, snaps)}
-  <div class="card wide"><h3>Scanner reports sent while logged in as this account (${j.reports.length})</h3>${repTable(j.reports, false)}</div>
-  <div class="card"><h3>Suggestions (${j.requests.length})</h3>${j.requests.map(r => reqItem(r, topicsOf(r, j))).join("") || `<p class="muted">None.</p>`}</div>
-  <div class="card"><h3>Admin log of this account (${j.audit.length})</h3>${j.audit.length ? `<div style="overflow:auto"><table><tr><th>When</th><th>Action</th><th>By</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${esc(r.by || "?")}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table></div>` : `<p class="muted">Nothing yet.</p>`}</div>`;
-  loadPics(); questerCard(id); bindReqs(j.requests, route);
+      <td><button class="btn red" data-a="delsnap" data-snap="${esc(s.id)}">Delete</button></td></tr>`).join("")}</table>` : `<p class="muted">No snapshots.</p>`}</div>`) : ""}
+  ${sec("scans", scanCard(j.reports, S.charName, snaps) || `<div class="card"><p class="muted">No stat window scans.</p></div>`)}
+  ${sec("reports", `<div class="card wide"><h3>Scanner reports sent while logged in as this account (${j.reports.length})</h3>${repTable(j.reports, false)}</div>`)}
+  ${sec("requests", `<div class="card"><h3>Suggestions (${j.requests.length})</h3>${j.requests.map(r => reqItem(r, topicsOf(r, j))).join("") || `<p class="muted">None.</p>`}</div>`)}
+  ${sec("quester", `<div id="qcard"></div>`)}
+  ${sec("log", `<div class="card"><h3>Admin log of this account (${j.audit.length})</h3>${j.audit.length ? `<div style="overflow:auto"><table><tr><th>When</th><th>Action</th><th>By</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${esc(r.by || "?")}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table></div>` : `<p class="muted">Nothing yet.</p>`}</div>`)}`;
+  if (USEC.id !== id) USEC = {id, k: ""}; drawMedals(locked); questerCard(id); if (USEC.k) openSec(USEC.k); bindReqs(j.requests, route);
   main.querySelector("#acts").addEventListener("click", act);
   main.querySelectorAll('[data-a="delsnap"],[data-a="delrep"]').forEach(b => b.addEventListener("click", act));
   { const cb = main.querySelector('[data-a="crpic"]'); if (cb) cb.closest(".card").addEventListener("click", act); }   // ClassicRank picture check
 }
+
+/* ---- the parts of an account: one open at a time, under the row of buttons; it stays open when the page is drawn again after a change ---- */
+let USEC = {id: "", k: ""};
+const foldup = () => `<p class="foldup"><button class="btn" data-secup>${svg("M6 15l6-6 6 6M6 20l6-6 6 6")}Close</button></p>`;
+function openSec(k){
+  USEC.k = k; main.querySelectorAll("[data-sec]").forEach(b => { const on = b.dataset.sec === k; b.classList.toggle("on", on); b.setAttribute("aria-expanded", on); $("#sec-" + b.dataset.sec).hidden = !on; });
+  if (k === "scans") loadPics();
+}
+main.addEventListener("click", e => {
+  const b = e.target.closest("[data-sec]"); if (b && b.dataset.sec !== USEC.k) return openSec(b.dataset.sec);
+  if (!b && !e.target.closest("[data-secup]") || !USEC.k) return;
+  const s = $("#sec-" + USEC.k), bar = main.querySelector(`[data-sec="${USEC.k}"]`);
+  s.style.overflow = "clip"; s.animate([{height: s.offsetHeight + "px"}, {height: 0}], {duration: matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 300, easing: "ease-in-out"}).onfinish = () => {
+    s.style.overflow = ""; if (!s.isConnected) return; openSec(""); if (!b){ bar.scrollIntoView({block: "nearest"}); bar.focus({preventScroll: true}); } };
+});
+
+/* ---- achievements and borders of an account. The same names as MEDALS (medals.js: key, name, number of ranks) and FRAME_SETS (frames.js); src/test/adminunlock_test.js checks that ---- */
+const MEDALS = "day Regular 4|use Up to date 4|gear Fully equipped 4|climb Climber 4|alts Full roster 3|share Town crier 4|invite Party leader 4|idea Bright idea 4|login Linked up 1|tabs Explorer 1|level High level 4|fame Famous 4|mobs Monster scholar 4|diary Bookkeeper 4|shop Smart shopper 4|tour Tour guide 1|frame Show-off 4|rank On the charts 1|top Top of the charts 4|claim That's me 1|hub Guild mate 4|mct Time keeper 4|score Powerhouse 4".split("|").map(x => x.match(/^(\S+) (.+) (\d)$/).slice(1));
+const BORDERS = [["Crowns", "bronze Maple leaf|silver Silver wings|gold Golden crown|diamond Diamond king"], ["Jewels", "garnet Garnet|amethyst Amethyst|aqua Aquamarine|emerald Emerald|opal Opal|sapphire Sapphire|topaz Topaz|brilliant Diamond|black Black Crystal"], ["Monsters", "slime Slime|orange Orange Mushroom|horny Horny Mushroom|rotten Rotten Mushroom|zombie Zombie Mushroom"], ["Bosses", "bat Balrog|zakum Zakum|pinkbean Pink Bean"],
+  ["Places", "lith Lith Harbor|garden Henesys|ellinia Ellinia|perion Perion|kerning Kerning City|sleepy Sleepywood|hollow Forgotten Hollow|sea Aqua Road|clock Ludibrium clock"], ["Secret", "cherry Cherry blossom|xmas Christmas|tiger Tiger|sakura Sakura Castle|horntail Horntail"]].map(([n, L]) => [n, L.split("|").map(x => x.match(/^(\S+) (.+)$/).slice(1))]);
+const RANKS = ["Bronze", "Silver", "Gold", "Diamond"];
+function drawMedals(locked){
+  const M = cur.medals, box = $("#medals"); if (!M) return; const F = Object.assign({min: {}, max: {}, on: [], off: []}, M.fix), adm = !!cur.role, dis = locked ? " disabled" : "";
+  const rk = (n, r) => !r ? "none" : n < 2 ? "Gold" : RANKS[r - 1], got = k => M.got[k] || [], rank = k => Math.min(F.max[k] ?? 9, Math.max(got(k).length, F.min[k] || 0));   // as medalRank on the site
+  const own = k => M.border.includes(k) || k === "cherry" && M.names.includes("angelsresist") || k === "tiger" && M.names.includes("tijgertje123"), has = k => adm || !F.off.includes(k) && (F.on.includes(k) || own(k));
+  const all = BORDERS.flatMap(b => b[1]);
+  box.innerHTML = `<div class="card unl"><h3>Achievements (${MEDALS.filter(([k]) => rank(k)).length} of ${MEDALS.length})</h3><p class="muted small">Pick the rank this account should have. The player sees it when the site next loads. A rank you lower stays there until you raise it again.</p>
+    <div class="ulist">${MEDALS.map(([k, n, max]) => { const r = rank(k), e = got(k).length; return `<label class="${r ? "" : "no"}"><span><b>${esc(n)}</b><small>${r !== e ? `<span class="tag warn">by admin</span> earned: ${rk(max, e)}` : e ? "since " + esc(when(got(k)[e - 1])) : "not earned yet"}</small></span>
+      <select data-mrank="${k}"${dis}>${Array.from({length: +max + 1}, (_, i) => `<option value="${i}"${i === r ? " selected" : ""}>${i ? rk(max, i) : "None"}</option>`).join("")}</select></label>`; }).join("")}</div></div>
+    <div class="card unl"><h3>Borders (${all.filter(([k]) => has(k)).length} of ${all.length})</h3><p class="muted small">${adm ? "Admins always have every border, so there is nothing to switch here." : "A border you give doesn't use up a choice of the player. Take away one the player chose, and they may choose another. Cherry blossom also opens by itself for members of the guild EightySix; that isn't shown here."}</p>
+    ${BORDERS.map(([t, L]) => `<h4>${t}</h4><div class="ulist">${L.map(([k, n]) => { const on = has(k); return `<label class="${on ? "" : "no"}"><span class="bpic">${k === "cherry" ? "🌸" : `<img src="borders/${k}-top.webp" alt="" loading="lazy">`}</span><span><b>${esc(n)}</b><small>${M.off.includes(k) ? '<span class="tag red">off for everyone</span>' : ""}${on && M.frame === k ? '<span class="tag ok">wearing</span>' : ""}${!adm && (F.off.includes(k) || F.on.includes(k) && !own(k)) ? '<span class="tag warn">by admin</span>' : ""}</small></span>
+      <input type="checkbox" class="sw" data-bord="${k}" aria-label="${esc(n)}"${on ? " checked" : ""}${adm ? " disabled" : dis}></label>`; }).join("")}</div>`).join("")}</div>`;
+}
+main.addEventListener("change", async e => {
+  const m = e.target.dataset.mrank, k = m || e.target.dataset.bord; if (!k) return;
+  const c = cur, name = m ? MEDALS.find(x => x[0] === k)[1] : BORDERS.flatMap(b => b[1]).find(x => x[0] === k)[1]; e.target.disabled = true;
+  try { c.medals.fix = (await api("/admin/action", "POST", {action: m ? "medal" : "border", id: c.user.id, k, name, ...(m ? {rank: +e.target.value} : {on: e.target.checked})})).fix; toast("Saved: " + name); }
+  catch (x) { toast("Not saved: " + x.message); }
+  if (cur === c && $("#medals")){ drawMedals(); const f = main.querySelector(m ? `[data-mrank="${k}"]` : `[data-bord="${k}"]`); if (f) f.focus({preventScroll: true}); }
+});
 
 /* ---- editor: every saved value of the current character (S), as fields or as raw JSON ---- */
 const UI_ONLY = ["tab", "search", "moreOpen", "topCollapsed", "topList", "sort", "region", "status", "elFilter", "selectedId"];
@@ -400,7 +448,7 @@ function crAvatar(name, world){ return new Promise(res => {
 /* red buttons: first click arms, second click does it */
 async function act(e){
   const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a, id = cur && (cur.user ? cur.user.id : location.hash.split("=")[1]);
-  if (a === "edit"){ editor(); return; }
+  if (a === "edit"){ openSec("char"); editor(); return; }
   // ClassicRank picture check: fetch a fresh picture of this character, show it next to the saved one, save only on "Use this picture"
   if (a === "crpic"){ const S = cur.user.data.S || {}, w = String(S.cozyWorld || "windia").toLowerCase(), box = $("#crbox"); b.disabled = true; b.textContent = "Asking ClassicRank…";
     const pic = await crAvatar(S.charName, w); b.disabled = false; b.textContent = "🔄 Refresh picture from ClassicRank";
