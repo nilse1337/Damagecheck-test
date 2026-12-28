@@ -903,9 +903,11 @@ async function showLog(){
   main.innerHTML = `<p class="count"><b>Last ${j.audit.length} actions</b></p>${j.audit.length ? `<div class="tb"><table><tr><th>When</th><th>Action</th><th>Account</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${/^\d+$/.test(r.target) ? `<a href="#user=${esc(r.target)}">${esc((USERS.find(u => u.id === r.target) || {}).name || r.target)}</a>` : esc(r.target)}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table></div>` : ""}`;
 }
 
-/* ---- Christmas lights: MapleStory's miniature bulbs (icons from maplestory.io), a plain glowing dot if one can't load ---- */
+/* ---- Christmas lights: MapleStory's miniature bulbs (icons from maplestory.io), a plain glowing dot if one can't load. Only in December and until 1 January 10:00, like the site ---- */
 const BULBS = [[3992013, "#ff4d4d"], [3992015, "#ffd84d"], [3992016, "#4dff7a"], [3992014, "#4da6ff"], [3992011, "#ff7ad9"], [3992012, "#ffa04d"]];
+const season = () => { const d = new Date(), m = d.getMonth(); return m === 11 || (m === 0 && d.getDate() === 1 && d.getHours() < 10); };
 function lights(){
+  if (!season()) return $("#lights").replaceChildren();
   const box = $("#lights"), w = box.clientWidth, gap = 64, n = Math.max(2, Math.round(w / gap)), step = w / n, sag = 12;
   let path = "M0 4", html = "";
   for (let i = 0; i < n; i++){ const x0 = i * step, x1 = x0 + step; path += ` Q${x0 + step / 2} ${4 + sag * 2} ${x1} 4`; }
@@ -917,7 +919,7 @@ function lights(){
   box.querySelectorAll("img.b").forEach(im => im.onerror = () => { const d = document.createElement("span"); d.className = im.className + " css"; d.style.cssText = im.style.cssText + `;background:${im.dataset.c}`; im.replaceWith(d); });
 }
 let lt = 0; addEventListener("resize", () => { clearTimeout(lt); lt = setTimeout(lights, 150); });
-lights();
+lights(); setInterval(() => { if (!season()) lights(); }, 60e3);
 start();
 })();
 </script>

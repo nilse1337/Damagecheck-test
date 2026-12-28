@@ -2,13 +2,13 @@
 (() => {
   const KEY = "msacc-style";
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
-  // season: everyone starts on the Christmas style (button 7) until New Year (they can still switch away);
-  // on 1 January 2027 (visitor's local time) anyone still on it goes back to style 1, which is the default from then on
+  // season: everyone starts on the Christmas style (button 7) until 1 January 2027, 10:00 on the visitor's own clock (they can still switch away);
+  // from then on its button is gone, and anyone still on it goes back to style 1, the default (xmasEnd below also does this on a page that is open at that moment)
+  const xmasOver = () => new Date() >= new Date(2027, 0, 1, 10);
   try {
-    const ny = new Date() >= new Date(2027, 0, 1);
-    if (!ny && !localStorage.getItem("msacc-xmas26")){ cur = "9"; localStorage.setItem("msacc-xmas26", "1"); localStorage.setItem(KEY, cur); }
-    if (ny && !localStorage.getItem("msacc-ny27")){ if (cur === "9") cur = "1"; localStorage.setItem("msacc-ny27", "1"); localStorage.setItem(KEY, cur); }
+    if (!xmasOver() && !localStorage.getItem("msacc-xmas26")){ cur = "9"; localStorage.setItem("msacc-xmas26", "1"); localStorage.setItem(KEY, cur); }
   } catch(e){}
+  if (cur === "9" && xmasOver()) cur = "1";
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
   box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button><button data-st="10">8</button><i class="stmin" title="Hide the style picker" role="button" aria-label="Hide">‹</i>`;
   document.body.appendChild(box);
@@ -235,4 +235,6 @@
     document.addEventListener("click", ev => { if (moved && box.contains(ev.target)){ moved = false; ev.stopImmediatePropagation(); ev.preventDefault(); } }, true); }
   box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
   apply(cur);
+  const xmasEnd = () => { if (!xmasOver()) return; clearInterval(xmasT); box.querySelector('[data-st="9"]').remove(); const li = document.getElementById("xlights"); if (li) li.remove(); if (cur === "9") apply("1"); };
+  const xmasT = setInterval(xmasEnd, 60e3); xmasEnd();   // every minute: one long timer would run late on a computer that slept
 })();
