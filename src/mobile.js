@@ -8,15 +8,15 @@
     let still = 0;
     const pics = () => [...document.querySelectorAll("main img")].some(i => !i.complete && !i.closest(".mobpic.spr") && i.offsetParent && i.getBoundingClientRect().top < innerHeight * 1.5);
     const t = setInterval(() => {
-      const busy = RS_T || dataBusy() || !(MOBSPR.d || MOBSPR.off) || (document.fonts && document.fonts.status === "loading") || pics();
+      const busy = RS_T || dataBusy() || (document.fonts && document.fonts.status === "loading") || pics();
       still = busy ? 0 : still + 1;
       if (still >= 4 || !document.documentElement.classList.contains("boot")){ clearInterval(t); show(); }
     }, 40);
   };
 
-  /* long lists: the first half, the rest follows while scrolling (computers only: phones show every row at once, adding rows blinked) */
+  /* the monster list (items and maps have their own Load more, listDraw): the first half, the rest follows while scrolling (computers only: phones show every row at once, adding rows blinked) */
   const LISTS = [
-    {box:"tbody", item:":is(tr[data-id],tr[data-item],tr[data-map])", first:15, step:15, what:"monsters", table:true, auto:true, half:true, all:true},
+    {box:"tbody", item:"tr[data-id]", first:15, step:15, what:"monsters", table:true, auto:true, half:true, all:true},
   ];
   const shown = {};
   function page(L){
