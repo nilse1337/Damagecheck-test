@@ -2378,7 +2378,8 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .gcpause .btn{display:flex;flex-direction:column;gap:4px;padding:16px 22px;font-size:17px}.gcpause small{font-weight:500;opacity:.85}
 /* stat camera: 1 2 3 at the top of the outline, each lights up when its photo is taken */
 .gcnum{position:absolute;left:0;right:0;top:8px;display:flex;justify-content:center;gap:10px;z-index:3;pointer-events:none}
-.gcnum{display:none!important}   /* the 1-2-3 lights are off for now (Niels 12 Dec) */
+/* a photo taken: a flash in the box, under the grey around the window's shape */
+.gcframe.shutter::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.75);pointer-events:none}
 .gcflash{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(22,163,74,.82);color:#fff;pointer-events:none;animation:gcflash 1.25s ease-out forwards}
 .gcflash i{font:900 96px/1 system-ui;font-style:normal;text-shadow:0 2px 12px rgba(0,0,0,.25);animation:gcflashi .35s cubic-bezier(.2,1.6,.4,1)}
 .gcflash b{font:800 22px/1 system-ui;letter-spacing:.04em}
@@ -2394,7 +2395,7 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 @keyframes gcpop{0%{transform:scale(.4)}60%{transform:scale(1.45)}100%{transform:scale(1.15)}}
 .gcpuff{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:radial-gradient(circle,#fff 0 35%,rgba(255,255,255,.7) 36% 60%,transparent 62%);animation:gcpuff .6s ease-out forwards;pointer-events:none}
 @keyframes gcpuff{0%{transform:translate(0,0) scale(.4);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1.3);opacity:0}}
-@media (prefers-reduced-motion:reduce){.gcnum i.pop,.gcpuff{animation:none}.gcpuff{display:none}}
+@media (prefers-reduced-motion:reduce){.gcframe.shutter::before{display:none}.gcnum i.pop,.gcpuff{animation:none}.gcpuff{display:none}}
 .gcam.camoff .gcnum{display:none}
 /* the stat check after a camera scan: green = sure, orange = read but not sure, red = nothing read */
 .impgrid .txt.sure{border-color:#22c55e;box-shadow:0 0 0 1px #22c55e}.impgrid .txt.unsure{border-color:#f59e0b;box-shadow:0 0 0 1px #f59e0b}.impgrid .txt.miss{box-shadow:0 0 0 1px var(--bad)}
