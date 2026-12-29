@@ -1138,6 +1138,14 @@ async function partyEdit(env, world, f){   // f(list, now) changes the list and 
     if ((await save.run()).meta.changes) return {...a, v: r ? Math.max(now, r.t + 1) : now, inv, gone: [...(a.gone || []), ...all.filter(p => p.til <= now)]}; }
   throw new Error("busy, try again");
 }
+/* The level of who waits or plays comes from the page of that player, which may be closed or show another character. So ClassicRank is asked too, every half hour, 20 names in one request:
+   a higher level counts at once (cr: never under it again). Only in the party finder: the character's own page, the rankings and partners keep the scanned level */
+const lvAt = {};
+async function partyLevels(env, world, L){
+  const now = Date.now(), M = L.flatMap(p => [...p.mem, ...p.ask]).filter(m => !(now - m.crT < PARTY_H / 2)).slice(0, 20), k = world + M.map(m => m.n); if (!M.length || !env.CLASSICRANK_KEY || now - lvAt[world + "t"] < 6e4 && lvAt[world] === k) return; lvAt[world] = k; lvAt[world + "t"] = now;
+  if (!await crRoom(env, 1)) return; const t = await crGet(env, `/characters?names=${M.map(m => m.n.toLowerCase()).join(",")}&world=${world}&fields=name,level,family`); if (!t) return; const D = new Map(JSON.parse(t).data.map(d => [String(d.name).toLowerCase(), d])), names = new Set(M.map(m => m.n));
+  const a = await partyEdit(env, world, L => { for (const m of L.flatMap(p => [...p.mem, ...p.ask])) if (names.has(m.n)){ const d = D.get(m.n.toLowerCase()); m.crT = now; if (d && (m.job === "beginner" || !FAM[d.family] || FAM[d.family].test(m.job)) && pLv(d.level)){ m.cr = d.level; m.lv = Math.max(m.lv, d.level); } } return {}; }); await partyTell(env, world, a);
+}
 // what someone may choose for a party of their own; null = something is wrong with it
 function partyConf(b, now){
   const pq = b.kind === "pq" && PARTY_PQ[b.what], from = Math.max(pq ? pq.lv : 1, Math.round(cNum(b.lvMin, 200) || 1)), to = Math.min(PARTY_CAP, Math.round(cNum(b.lvMax, 200) || 200)), size = pq ? pq.size : Math.round(+b.size), run = pq && Array.isArray(b.run) ? ["rush", "bonus"].filter(x => b.run.includes(x)) : [], [note, msg] = [[b.note, 120], [b.msg, 200]].map(([s, n]) => plain(s, n).replace(/\s+/g, " ")), vc = String(b.vc || "").trim().replace(/^(?!https?:)(?=discord\.)/i, "https://"), at = b.at ? Math.round(+b.at) : null;
@@ -1201,7 +1209,7 @@ function partyOp(L, now, me, b, adm){
   if (!mine) return {no: "You are not in a party."};
   if (op === "leave"){ const p = mine, asked = p.ask.some(m => m.u === me.u), was = p.mem.find(m => m.u === me.u); if (was) pOut(p, was, now, 1); p.mem = p.mem.filter(m => m.u !== me.u); p.ask = p.ask.filter(m => m.u !== me.u);
     if (!p.mem.length){ L.splice(L.indexOf(p), 1); return {ev: "close", gone: [p]}; } return {p, ev: asked ? "" : "left", gone: asked ? [] : pLess(L, p, now)}; }
-  if (op === "lv"){ const m = [...mine.mem, ...mine.ask].find(m => m.u === me.u), lv = pLv(b.lv); if (!lv || m.n !== b.name) return {no: "This is another character."}; m.lv = lv; return {p: mine, ev: ""}; }   // a new level while you wait or play
+  if (op === "lv"){ const m = [...mine.mem, ...mine.ask].find(m => m.u === me.u), lv = pLv(b.lv); if (!lv || m.n !== b.name) return {no: "This is another character."}; m.lv = Math.max(lv, m.cr || 0); return {p: mine, ev: ""}; }   // a new level while you wait or play
   if (op === "keep" && mine.on && mine.mem.some(m => m.u === me.u)){ mine.til = pTil(mine, now); return {p: mine, ev: ""}; }
   if (!lead) return {no: "Only the leader can do that."}; const p = lead; if (!p.what && op !== "keep") return {no: "Pick a party quest or a map first."};
   if (op === "invite"){ const q = L.find(q => pQ(q) && q !== p && q.mem[0].n === b.n), m = q && q.mem[0], i = m && (p.inv || []).find(i => i.u === m.u); if (!m) return {no: "They are not in the queue any more."}; if (!pRoom(p)) return {no: "Your party has no free place."};
@@ -1243,7 +1251,8 @@ async function party(req, url, env, user, out, ctx){
   } else {
     // &wait=<v of the last answer>: who is in a party or the queue gets the answer as soon as something changes, or after 25 seconds. One row read every 2.5 seconds
     const v = +url.searchParams.get("wait"), at = () => env.DB.prepare("SELECT t FROM parties WHERE world = ?").bind(world).first(); if (u && v) for (let i = 0; i < 10; i++){ const r = await at(); if (!r || r.t !== v) break; await nap(2500); }
-    const r = await env.DB.prepare("SELECT data, t FROM parties WHERE world = ?").bind(world).first(), now = Date.now(); a.v = r ? r.t : 0; L = r ? JSON.parse(r.data).filter(p => p.til > now) : []; }
+    const r = await env.DB.prepare("SELECT data, t FROM parties WHERE world = ?").bind(world).first(), now = Date.now(); a.v = r ? r.t : 0; L = r ? JSON.parse(r.data).filter(p => p.til > now) : [];
+    if (u) ctx.waitUntil(partyLevels(env, world, L).catch(e => console.log("party levels", e.message))); }
   const mine = u && pOf(L, u);
   const off = u && !mine && L.map(p => ({p, o: (p.out || []).find(o => o.u === u && !o.left && Date.now() - o.t < PARTY_H / 2)})).filter(x => x.o).sort((x, y) => y.o.t - x.o.t)[0];   // sent away from a party less than half an hour ago: the page asks if they want to queue again
   return out({ok: true, v: a.v, in: !!u, kicked: off ? {n: off.o.n, t: off.o.t, kind: off.p.kind, what: off.p.what, run: off.p.run || []} : undefined, mine: mine ? pView(mine, u) : null, queue: L.filter(p => p !== mine && pQ(p)).map(p => pView(p, u)), invites: mine && pQ(mine) ? L.filter(p => pRoom(p) && (p.inv || []).some(i => i.u === u && !i.no)).map(p => pView(p, u)) : [],
