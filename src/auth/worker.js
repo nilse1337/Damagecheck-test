@@ -46,6 +46,7 @@ export default {
       if (url.pathname === "/announcements") return await announcements(origin, env, out);
       if (url.pathname === "/announce-look" && req.method === "POST") return await announceLook(req, env, out);   // from Claude, with the one-time key of that request
       if (url.pathname === "/request-done" && req.method === "POST") return await requestDone(req, env, out);   // from Claude, with the one-time key of that request
+      if (url.pathname === "/visitors" && req.method === "POST") return await visitors(req, env, out);   // from the stats Action of the live site, with GitHub's own signature
       if (url.pathname === "/spots") return await spots(origin, env, out);
       if (url.pathname.startsWith("/spot/")) return await spotPic(url, env);
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
@@ -199,6 +200,24 @@ async function online(origin, env, out){
     await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('online', ?, ?)").bind(JSON.stringify(c), now).run(); }
   await styleTimers(env); const off = await offKeys(env), ann = (await env.DB.prepare("SELECT MAX(t) AS t FROM announcements").first()).t || 0;   // ann: changed = the page fetches /announcements again
   return out({ok: true, ...c, off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
+}
+
+/* ---------- visitor numbers for the home page of the admin: the Action "Update visitor stats" in Mob-Filer sends a summary (scripts/fetch_stats.mjs there).
+   No shared secret: GitHub signs who the Action is (OIDC token), and only that workflow on main is let in. Kept in the answers table hub86, given to admins only (/admin/stats) ---------- */
+const GH_OIDC = "https://token.actions.githubusercontent.com", VIS_FLOW = "nilse1337/mob-filer/.github/workflows/stats.yml@refs/heads/main";
+async function ghToken(t){
+  const [h, b, s] = String(t || "").split("."), raw = x => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)), json = x => JSON.parse(new TextDecoder().decode(raw(x)));
+  try {
+    const c = json(b), now = Date.now() / 1e3, head = json(h); if (head.alg !== "RS256" || c.iss !== GH_OIDC || c.aud !== "damagecheck-auth" || !(c.exp > now) || c.nbf > now + 60) return null;
+    const jwk = (await (await fetch(GH_OIDC + "/.well-known/jwks")).json()).keys.find(k => k.kid === head.kid), alg = {name: "RSASSA-PKCS1-v1_5", hash: "SHA-256"};
+    const key = await crypto.subtle.importKey("jwk", {kty: jwk.kty, n: jwk.n, e: jwk.e}, alg, false, ["verify"]);
+    return await crypto.subtle.verify(alg, key, raw(s), new TextEncoder().encode(h + "." + b)) ? c : null;
+  } catch (e) { return null; }
+}
+async function visitors(req, env, out){
+  const c = await ghToken((req.headers.get("Authorization") || "").replace(/^Bearer /, "")); if (!c || String(c.workflow_ref).toLowerCase() !== VIS_FLOW) return out({ok: false, error: "not allowed"}, 403);
+  const b = await readSmall(req); if (!b || !b.days || !b.tot || !b.lists) return out({ok: false, error: "bad request"}, 400);
+  await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('visitors', ?, ?)").bind(JSON.stringify({days: b.days, tot: b.tot, lists: b.lists}), Date.now()).run(); return out({ok: true});
 }
 
 /* ---------- announcements: the notices on the site (announce.js), managed on the admin page. One row each, everything in data (JSON). t = version, always goes up ----------
@@ -914,7 +933,8 @@ async function admin(req, url, env, me, out){
       one("SELECT json_extract(data, '$.frame') AS k, COUNT(*) AS n FROM medals WHERE json_extract(data, '$.frame') != '' GROUP BY 1 ORDER BY n DESC"),
       one("SELECT CASE WHEN topic = 'ads' THEN 'ads' WHEN site = 'quester' THEN 'quester' ELSE 'site' END AS k, COUNT(*) AS n, SUM(status = 'new') AS fresh FROM suggestions GROUP BY 1"),
       one("SELECT (SELECT COUNT(*) FROM reports WHERE kind = 'equip') AS equip, (SELECT COUNT(*) FROM reports WHERE kind = 'item') AS item, (SELECT COUNT(*) FROM charlevels) AS levels, (SELECT COUNT(*) FROM crlevels) AS crlevels, (SELECT COUNT(*) FROM letters) AS letters, (SELECT COUNT(*) FROM announcements) AS notices, (SELECT COUNT(*) FROM spots WHERE state = 'on' AND til > ?1) AS spots, (SELECT COUNT(*) FROM audit) AS audit").bind(now)])).map(r => r.results);
-    return out({ok: true, scans: scans[0], days, chars: chars[0], jobs, levels, gear: gear[0], medals: medals[0], got, frames, msgs, rest: rest[0]});
+    const vis = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'visitors'").first();
+    return out({ok: true, visitors: vis && {...JSON.parse(vis.data), t: vis.t}, scans: scans[0], days, chars: chars[0], jobs, levels, gear: gear[0], medals: medals[0], got, frames, msgs, rest: rest[0]});
   }
   if (p === "user" && req.method === "GET"){
     const id = url.searchParams.get("id"); if (!okId(id)) return out({ok: false, error: "bad id"}, 400);

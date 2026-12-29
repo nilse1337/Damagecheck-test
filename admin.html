@@ -148,9 +148,11 @@ h3{margin:0 0 8px;font-size:15px}
 .ulist>*{display:flex;align-items:center;gap:10px;min-width:0;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);}.ulist label{cursor:pointer}.ulist .btn{flex:none;padding:5px 11px;font-size:13px}.ulist .sel{border-color:var(--ok)}.ulist>*>span:not(.bpic){flex:1;min-width:0}.ulist small{display:block;color:var(--muted);font-size:12px}.ulist .tag{margin:0 6px 0 0}
 .ulist .no b,.ulist .no .bpic{opacity:.55}.ulist select{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:6px 8px;font:inherit;font-size:14px}.bpic{flex:0 0 72px;height:38px;display:grid;place-items:center}.bpic img{max-width:72px;max-height:38px;object-fit:contain}
 /* home: all the numbers */
-.home h2{margin:28px 0 12px;font-size:18px}.home h2:first-child{margin-top:0}.home .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-bottom:12px}.home .stat{min-width:0}
-.home .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:12px;align-items:start}.home .card{width:auto;margin:0;min-width:0;overflow:visible}
-.hb{display:grid;grid-template-columns:minmax(90px,max-content) 1fr max-content;gap:7px 12px;align-items:center;font-size:14px}.hb i{height:10px;border-radius:0 4px 4px 0;background:var(--acc);min-width:2px}.hb b{text-align:right;font-variant-numeric:tabular-nums}
+/* cards under each other in as many columns as fit, so the page is filled from left to right and no row gets long */
+.home{columns:3 340px;column-gap:12px}.home .card,.nums{width:auto;margin:0 0 12px;min-width:0;break-inside:avoid;overflow:visible}
+.nums dl{margin:0}.nums dl div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.nums dl div:first-child{border:0}.nums dt{color:var(--muted)}.nums dt::first-letter{text-transform:uppercase}.nums dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.nums.two{width:760px}.nums.two dl{columns:2 260px;column-gap:40px}.nums.two dl div{break-inside:avoid;border-top:0;border-bottom:1px solid var(--line)}
+.hb{display:grid;grid-template-columns:fit-content(55%) minmax(60px,1fr) max-content;gap:7px 12px;align-items:center;font-size:14px}.hb span{overflow-wrap:anywhere}.hb i{height:10px;border-radius:0 4px 4px 0;background:var(--acc);min-width:2px}.hb b{text-align:right;font-variant-numeric:tabular-nums}
 .hd{display:flex;gap:2px;height:120px;border-bottom:1px solid var(--line)}.hd div{flex:1;position:relative;display:flex;align-items:flex-end}.hd i{flex:1;border-radius:4px 4px 0 0;background:var(--acc)}.hd div:hover i{background:#8b95f7}
 .hd div:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);z-index:3;padding:4px 9px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);font-size:13px;white-space:nowrap;pointer-events:none}.hd div:nth-child(-n+5):hover::after{left:0;transform:none}.hd div:nth-last-child(-n+5):hover::after{left:auto;right:0;transform:none}
 .hx{display:flex;justify-content:space-between;margin-top:6px}
@@ -249,7 +251,7 @@ main.addEventListener("click", e => { const r = e.target.closest("[data-user]");
 
 /* ---- home: everything that is collected, in numbers (counts: /admin/stats; accounts: the list of the Accounts page) ---- */
 const num = n => Math.round(n || 0).toLocaleString("en-US");
-const tiles = L => `<div class="stats">${L.map(([n, l]) => `<div class="stat"><b>${typeof n === "string" ? n : num(n)}</b><span class="muted">${l}</span></div>`).join("")}</div>`;
+const rows = (t, L, cls = "") => `<div class="card nums${cls}">${t ? `<h3>${t}</h3>` : ""}<dl>${L.map(([n, l]) => `<div><dt>${l}</dt><dd>${typeof n === "string" ? n : num(n)}</dd></div>`).join("")}</dl></div>`;
 const hbars = (t, L) => { const max = Math.max(1, ...L.map(x => x[1])); return `<div class="card"><h3>${t}</h3>${L.length ? `<div class="hb">${L.map(([l, n]) => `<span>${esc(l)}</span><i style="width:${n / max * 100}%"></i><b>${num(n)}</b>`).join("")}</div>` : `<p class="muted">Nothing yet.</p>`}</div>`; };
 // 30 days, today last: v[0] = 29 days ago
 const hdays = (t, v) => { const max = Math.max(1, ...v), date = i => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return d.toLocaleDateString("en-GB", {day: "numeric", month: "short"}); };
@@ -265,18 +267,20 @@ async function showHome(){
   USERS.forEach(u => { const d = 29 - ago0(u.created); if (d in fresh) fresh[d]++; }); j.days.forEach(x => { if (x.d in scans) scans[x.d] = x.n; });
   const by = k => Object.entries(USERS.reduce((a, u) => { if (u[k]) a[u[k]] = (a[u[k]] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]), last = n => fresh.slice(-n).reduce((a, b) => a + b, 0), saved = n => USERS.filter(u => u.updated && ago0(u.updated) < n).length;
   const named = (L, N) => L.map(x => [(N.find(m => m[0] === x.k) || [0, x.k])[1], x.n]);
+  const V = j.visitors, vday = i => { const d = new Date(); d.setDate(d.getDate() - i); return V.days[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`] || 0; };
   main.innerHTML = `<div class="home">
-    <h2>Accounts</h2>${tiles([[USERS.length, "accounts"], [last(1), "new today"], [last(7), "new in 7 days"], [saved(1), "saved today"], [saved(7), "saved in 7 days"], [sum("sessions"), "active logins"], [USERS.filter(u => u.cname || u.lv).length, "with a saved character"], [sum("snaps"), "history snapshots"], [kb(sum("size")), "stored"], [USERS.filter(u => u.role).length, "admins"], [BANS.length, "banned"]])}
-    <div class="charts">${hdays("New accounts per day", fresh)}${hbars("Style they use", by("style"))}</div>
-    <h2>Scans</h2>${tiles([[S.n, "stat window scans"], [S.today, "today"], [S.week, "in 7 days"], [S.chars, "different characters"], [S.login, "sent while logged in"], [S.fixed, "corrected by an admin"], [R.equip, "equipment scans"], [R.item, "item feedback"]])}
-    <div class="charts">${hdays("Stat window scans per day", scans)}</div>
-    <h2>Characters</h2>${tiles([[C.n, "characters"], [C.windia, "in Windia"], [C.zenith, "in Zenith"], [C.claimed, "claimed by a player"], [C.typed, "never scanned"], [C.fault, "with values that can't be right"], [C.scored, "with a gear score"], [C.avg, "average gear score"], [C.top, "highest gear score"], [j.gear.n, "pieces of equipment"], [j.gear.chars, "characters with equipment"], [R.levels, "levels reached, from scans"], [R.crlevels, "level histories from ClassicRank"]])}
-    <div class="charts">${hbars("Jobs", j.jobs.map(x => [jobName(x.k), x.n]))}${hbars("Levels, from scans", j.levels.map(x => [`${x.k * 10 || 1} to ${x.k * 10 + 9}`, x.n]))}</div>
-    <h2>Achievements</h2>${tiles([[j.medals.players, "players with an achievement"], [j.got.reduce((a, x) => a + x.n, 0), "achievements earned"], [j.medals.invited, "players invited"], [j.frames.reduce((a, x) => a + x.n, 0), "players with a border on"]])}
-    <div class="charts">${hbars("Players per achievement", named(j.got, MEDALS))}${hbars("Border they wear", named(j.frames, BORDERS.flatMap(b => b[1])))}</div>
-    <h2>Messages and ads</h2>${tiles([[msg("site").n, "requests for Damage Check"], [msg("quester").n, "requests for Quester"], [msg("site").fresh + msg("quester").fresh, "requests still new"], [R.letters, "messages in conversations"], [msg("ads").n, "ad requests"], [R.spots, "ads online now"], [R.notices, "announcements"], [R.audit, "actions in the admin log"]])}
-    <h2>Game data</h2>${tiles([...(drops ? [[size(drops.m), "monsters with drops from MeowDB"]] : []), ...(mct ? [[size(mct.m), "monsters with drops from Maple Classic Tracker"]] : []), ...(rates ? [[new Set(Object.values(rates.r.All || {}).flatMap(Object.keys)).size, "maps with EXP per hour"]] : []), ...(prices ? [[new Set(Object.values(prices.w).flatMap(Object.keys)).size, "items with a market price"]] : [])])}
-    <p class="muted small">Visitors without an account are counted apart, on the <a href="https://damagecheck.it/stats/" target="_blank" rel="noopener">visitor stats page</a>.</p></div>`;
+    ${V ? `${rows("Visitors", [[vday(0), "today"], [vday(1), "yesterday"], [V.tot[7], "last 7 days"], [V.tot[30], "last 30 days"], [V.tot[90], "last 90 days"], [V.tot[365], "last year"], [V.tot[30] / 30, "average per day, 30 days"], [ago(V.t), "counted"]])}
+    ${hdays("Visitors per day", Array.from({length: 30}, (_, i) => vday(29 - i)))}${Object.entries(V.lists).map(([t, L]) => hbars(esc(t), L)).join("")}` : `<div class="card"><h3>Visitors</h3><p class="muted">No numbers yet: they come with the next run of "Visitor stats" (Actions).</p></div>`}
+    ${rows("Accounts", [[USERS.length, "accounts"], [last(1), "new today"], [last(7), "new in 7 days"], [saved(1), "saved today"], [saved(7), "saved in 7 days"], [sum("sessions"), "active logins"], [USERS.filter(u => u.cname || u.lv).length, "with a saved character"], [sum("snaps"), "history snapshots"], [USERS.filter(u => u.role).length, "admins"], [BANS.length, "banned"]])}
+    ${hdays("New accounts per day", fresh)}${hbars("Style they use", by("style"))}
+    ${rows("Scans", [[S.n, "stat window scans"], [S.today, "today"], [S.week, "in 7 days"], [S.chars, "different characters"], [S.login, "sent while logged in"], [S.fixed, "corrected by an admin"], [R.equip, "equipment scans"], [R.item, "item feedback"]])}
+    ${hdays("Stat window scans per day", scans)}
+    ${rows("Characters", [[C.n, "characters"], [C.windia, "in Windia"], [C.zenith, "in Zenith"], [C.claimed, "claimed by a player"], [C.typed, "never scanned"], [C.fault, "with values that can't be right"], [C.scored, "with a gear score"], [C.avg, "average gear score"], [C.top, "highest gear score"], [j.gear.n, "pieces of equipment"], [j.gear.chars, "characters with equipment"], [R.levels, "levels reached, from scans"], [R.crlevels, "level histories from ClassicRank"]])}
+    ${hbars("Jobs", j.jobs.map(x => [jobName(x.k), x.n]))}${hbars("Levels, from scans", j.levels.map(x => [`${x.k * 10 || 1} to ${x.k * 10 + 9}`, x.n]))}
+    ${rows("Achievements", [[j.medals.players, "players with an achievement"], [j.got.reduce((a, x) => a + x.n, 0), "achievements earned"], [j.medals.invited, "players invited"], [j.frames.reduce((a, x) => a + x.n, 0), "players with a border on"]])}
+    ${hbars("Players per achievement", named(j.got, MEDALS))}${hbars("Border they wear", named(j.frames, BORDERS.flatMap(b => b[1])))}
+    ${rows("Messages and ads", [[msg("site").n, "requests for Damage Check"], [msg("quester").n, "requests for Quester"], [msg("site").fresh + msg("quester").fresh, "requests still new"], [R.letters, "messages in conversations"], [msg("ads").n, "ad requests"], [R.spots, "ads online now"], [R.notices, "announcements"], [R.audit, "actions in the admin log"]])}
+    ${rows("Game data", [...(drops ? [[size(drops.m), "monsters with drops from MeowDB"]] : []), ...(mct ? [[size(mct.m), "monsters with drops from Maple Classic Tracker"]] : []), ...(rates ? [[new Set(Object.values(rates.r.All || {}).flatMap(Object.keys)).size, "maps with EXP per hour"]] : []), ...(prices ? [[new Set(Object.values(prices.w).flatMap(Object.keys)).size, "items with a market price"]] : [])])}</div>`;
 }
 
 /* ---- all accounts ---- */
@@ -286,15 +290,9 @@ async function loadUsers(){
 }
 async function showUsers(){
   await loadUsers();
-  const tot = USERS.reduce((a, u) => (a.size += u.size || 0, a.sess += u.sessions || 0, a.rep += u.reports || 0, a.chars += u.cname || u.lv ? 1 : 0, a), {size: 0, sess: 0, rep: 0, chars: 0});
+  const tot = USERS.reduce((a, u) => (a.sess += u.sessions || 0, a.rep += u.reports || 0, a.chars += u.cname || u.lv ? 1 : 0, a), {sess: 0, rep: 0, chars: 0});
   const day = Date.now() - 864e5, week = Date.now() - 7 * 864e5;
-  main.innerHTML = `<div class="stats">
-    <div class="stat"><b>${USERS.length}</b><span class="muted">accounts</span></div>
-    <div class="stat"><b>${tot.chars}</b><span class="muted">with a saved character</span></div>
-    <div class="stat"><b>${USERS.filter(u => u.updated > day).length} / ${USERS.filter(u => u.updated > week).length}</b><span class="muted">saved today / this week</span></div>
-    <div class="stat"><b>${tot.sess}</b><span class="muted">active logins</span></div>
-    <div class="stat"><b>${kb(tot.size)}</b><span class="muted">stored</span></div>
-    <div class="stat"><b>${tot.rep}</b><span class="muted">reports from accounts</span></div></div>
+  main.innerHTML = `${rows("", [[USERS.length, "accounts"], [tot.chars, "with a saved character"], [USERS.filter(u => u.updated > day).length, "saved today"], [USERS.filter(u => u.updated > week).length, "saved this week"], [tot.sess, "active logins"], [tot.rep, "reports from accounts"]], " two")}
     <p class="count" id="cnt"></p><div id="tbl" class="tb"></div>`;
   table();
 }
