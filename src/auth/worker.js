@@ -1610,15 +1610,16 @@ async function ensure(env){
 }
 
 /* a scan whose name was misread goes to the right character (back: to what was read, kept in readas), with the picture of its equipment, sent up to an hour later.
-   The page the misread name got from it moves along, or goes when the right name has one already. Then both pages show their own last scan again. fillChars makes the pages that are missing */
+   The page the misread name got from it moves along, or goes when the right name has one already. Then both pages show their own last scan again. fillChars makes the pages that are missing.
+   row.owner: the account it belongs to although it was sent without a login, so the page that account has moves along too */
 async function renameScan(db, row, to, back){
   const a = row.char.toLowerCase(), b = to.toLowerCase(), H = 36e5;
-  const page = await db.prepare("SELECT world FROM chars WHERE name = ?1 AND t >= ?2 AND (user IS NULL OR user = ?3) ORDER BY t LIMIT 1").bind(a, row.t - 6e5, row.user).first();
+  const page = await db.prepare("SELECT world, user FROM chars WHERE name = ?1 AND t >= ?2 AND (user IS NULL OR user = ?3) ORDER BY t LIMIT 1").bind(a, row.t - 6e5, row.owner || row.user).first();
   await db.prepare(`UPDATE reports SET char = ?1, readas = CASE WHEN ?2 THEN NULL ELSE COALESCE(readas, char) END WHERE id = ?3 OR kind = 'equip' AND LOWER(char) = ?4 AND user IS ?5 AND t BETWEEN ?6 AND ?6 + ${H} AND (readas IS NOT NULL OR NOT ?2)`).bind(to, back ? 1 : 0, row.id, a, row.user, row.t).run();
   await db.prepare("DELETE FROM charmiss WHERE name = ?").bind(b).run();
   if (a === b) return void await db.prepare("UPDATE chars SET shown = ? WHERE name = ?").bind(to, a).run();
   const last = n => db.prepare(`SELECT r.t, r.vals, r.fix FROM reports r WHERE LOWER(r.char) = ? AND ${REAL} ORDER BY r.t DESC LIMIT 1`).bind(n).first();
-  if (page && !await last(a)) await db.batch([
+  if (page && (row.owner && page.user === row.owner || !await last(a))) await db.batch([
     db.prepare("UPDATE OR IGNORE chars SET name = ?1, shown = ?2 WHERE name = ?3 AND world = ?4").bind(b, to, a, page.world), db.prepare("DELETE FROM chars WHERE name = ? AND world = ?").bind(a, page.world),
     db.prepare("UPDATE OR IGNORE charlevels SET name = ?1 WHERE name = ?2 AND world = ?3").bind(b, a, page.world), db.prepare("DELETE FROM charlevels WHERE name = ? AND world = ?").bind(a, page.world)]);
   const own = readScan(row.vals, row.fix), lv = own && !own.fault && own.lv;   // the day it reached this level goes along
@@ -1834,6 +1835,9 @@ async function admin(req, url, env, me, out){
     const a = String(b.action || ""), id = String(b.id || "");
     if (a === "nameok"){ await db.prepare("UPDATE reports SET namok = 1 WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify((Array.isArray(b.reports) ? b.reports : []).slice(0, 100).map(String))).run(); await log(a, b.reports && b.reports[0]); return out({ok: true}); }
     if (a === "delreport"){ await db.prepare("DELETE FROM reports WHERE id = ?").bind(String(b.report || "")).run(); await log(a, b.report); return out({ok: true}); }
+    if (a === "delchar"){   // a character off the ranking: all its scans, its page and its levels. An account that saved it keeps it
+      const name = String(b.char || "").toLowerCase(), n = name && (await db.prepare("DELETE FROM reports WHERE LOWER(char) = ? AND kind IN ('stats', 'equip')").bind(name).run()).meta.changes; if (!n) return out({ok: false, error: "no such character"}, 404);
+      await db.batch(["chars", "charlevels"].map(t => db.prepare(`DELETE FROM ${t} WHERE name = ?`).bind(name))); await log(a, b.char, n + " scans"); return out({ok: true}); }
     if (a === "request"){   // judge a suggestion, move it to another topic, or write to its sender (reply), alone or together; drop: take one of our messages back; read: their answers up to this one were read. Already thanked stays thanked: never twice
       const rid = String(b.request || ""), topic = b.topic !== undefined, status = b.status !== undefined, text = plain(b.reply, 2000), set = [];
       if (!(topic || status || text || b.drop || b.read) || status && !["new", "accepted", "declined"].includes(b.status)) return out({ok: false, error: "bad request"}, 400);
@@ -1970,9 +1974,16 @@ async function admin(req, url, env, me, out){
       if (!("charPic" in S) && old.charPic) S.charPic = old.charPic;   // the editor leaves the big picture out; keep it unless it was removed on purpose
       if (S.charPic === null) delete S.charPic;
       const keys = new Set([...Object.keys(old), ...Object.keys(S)]), changed = [...keys].filter(k => JSON.stringify(old[k]) !== JSON.stringify(S[k]));
+      // the name goes to its scans in the ranking too, but only one an admin put there (now or earlier), never one the player typed
+      const was = String(old.charName || "").toLowerCase(), named = charName(S.charName) && (changed.includes("charName") || !changed.includes("charPic") && await db.prepare("SELECT 1 FROM audit WHERE action = 'setchar' AND target = ? AND detail LIKE '%charName%'").bind(id).first());
+      const scans = !named ? [] : (await db.prepare(`SELECT id, char, readas, user, kind, t, vals, fix FROM reports WHERE id IN (SELECT id FROM reports WHERE user = ?1 AND LOWER(char) = ?2 AND kind IN ('stats', 'equip') UNION SELECT r.id FROM ${SAVED_SCANS} AND a.user = ?1 AND (a.cur OR LOWER(r.char) = ?2)) AND char != ?3 ORDER BY t DESC`).bind(id, was, S.charName).all()).results;
       d.S = S; d.t = now; const t = JSON.stringify(d); if (t.length > MAX_DATA) return out({ok: false, error: "too big"}, 413);
       await db.prepare("UPDATE users SET data = ?, updated = ? WHERE id = ?").bind(t, now, id).run();
-      await log(a, id, changed.length ? "changed: " + changed.join(", ") : "no changes"); return out({ok: true, updated: now});
+      // the newest scan of each old name takes the page along, the others only need the name
+      const lead = scans.filter((r, i) => r.kind === "stats" && scans.findIndex(x => x.kind === "stats" && x.char.toLowerCase() === r.char.toLowerCase()) === i);
+      if (scans.length) await db.prepare("UPDATE reports SET readas = COALESCE(readas, char), char = ? WHERE id IN (SELECT value FROM json_each(?))").bind(S.charName, JSON.stringify(scans.filter(r => !lead.includes(r)).map(r => r.id))).run();
+      for (const r of lead) await renameScan(db, {...r, owner: id}, S.charName);
+      await log(a, id, (changed.length ? "changed: " + changed.join(", ") : "no changes") + (scans.length ? `. Name of ${scans.length} scans: ${[...new Set(scans.map(r => r.char))].join(", ")} → ${S.charName}` : "")); return out({ok: true, updated: now});
     }
     if (a === "delete"){
       await db.batch([db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM users WHERE id = ?").bind(id), db.prepare("DELETE FROM admins WHERE id = ?").bind(id), ...forget(env, id),
