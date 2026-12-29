@@ -5726,7 +5726,7 @@ const TOURS = {short: [
   {page:"hist", sel:"#histBody", t:"Characters", x:"Every import is saved here. Pick a character to see its saves and how it grew, and switch to use it on every page."},
   {page:"tools", sel:"#toolList", t:"Tools", x:"Other free fan-made tools that work well next to this one, such as an EXP tracker, a guild manager and player rankings."},
   {page:"calc", sel:".hbtns,.dcbtn", t:"The buttons at the top", x:"Pick your <b>world</b> for the right item prices. <b>New scan</b> adds a character, or updates it when you already have that name, <b>↺</b> starts over and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device.", n:"Pick your <b>world</b> for the right item prices. <b>Get started</b> imports your character and <b>⚙</b> opens the settings. Log in with <b>Discord</b> to find your characters on every device."},
-  {page:"calc", sel:".dbgstyle", solo:1, t:"Make it yours", x:"The <b>Style</b> tab has 8 different looks. The light and dark version is at the bottom of the page. You can start a tour again with the <b>?</b> at the top."}
+  {page:"calc", sel:".dbgstyle", solo:1, t:"Make it yours", x:"The <b>Style</b> tab has different looks. The light and dark version is at the bottom of the page. You can start a tour again with the <b>?</b> at the top."}
 ]};
 const TOUR_PAGE = {calc:["pageCalc", "#calc", "Home"], gear:["pageGear", "#gear", "Gear & Upgrades"], hist:["pageHist", "#history", "Characters"], tools:["pageTools", "#tools", "Tools"]};
 const tourList = k => TOURS[k].filter(st => (!st.char || S.charImported || S.charTemplate) && !(st.open && st.open.top && !document.querySelector("#summary .tile:not(.off) [data-ttfold]")));   // no Show more info while the tiles still ask what you want to do
@@ -6869,7 +6869,7 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
   let last = 0;
   const get = () => { last = Date.now();
     fetch(API, {cache: "no-store"}).then(r => r.json()).then(d => {
-      if (!d || !d.ok) return; window.__siteOff = d.off || []; window.__annT = d.ann || 0; document.documentElement.classList.toggle("hubpower", !!d.hub);   // switched off on the admin page
+      if (!d || !d.ok) return; window.__siteOff = d.off || []; if (window.__styleOff) __styleOff(window.__siteOff); window.__annT = d.ann || 0; document.documentElement.classList.toggle("hubpower", !!d.hub);   // switched off on the admin page
       if (d.n > 0){ onl.querySelector("em").textContent = fmt(d.n); onl.title = fmt(d.n) + (d.n === 1 ? " person" : " people") + " logged in on damagecheck.it"; onl.hidden = false; el.hidden = false; }
       if (typeof d.scans === "number") setScans(d.scans);
     }).catch(() => {}); };

@@ -1,0 +1,52 @@
+// Styles switched off on the admin page: the Worker (button 4 starts off once, who may switch, the counts), the admin page and the site.
+// Against the built index.html in the repo root. Needs miniflare@3 and playwright; run: node src/test/styles_test.js [screenshot folder]
+const {Miniflare} = require("miniflare"), {chromium} = require("playwright"), assert = require("assert"), fs = require("fs"), path = require("path"), crypto = require("crypto");
+const R = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "text/html", js: "text/javascript", json: "application/json", webp: "image/webp", png: "image/png", woff2: "font/woff2", css: "text/css"};
+(async () => {
+  const start = () => new Miniflare({modules: true, script: fs.readFileSync(path.join(R, "src/auth/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, d1Persist: dir, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111"}, outboundService: () => new Response("{}", {status: 404})});
+  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "styles-")); let mf = start();
+  const db = await mf.getD1Database("DB");
+  for (const q of fs.readFileSync(path.join(R, "src/auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await db.prepare(q).run();
+  const T = {11111: "a".repeat(30), 22222: "b".repeat(30), 33333: "c".repeat(30)};
+  for (const id in T){ await db.prepare("INSERT INTO users (id, name, updated, created) VALUES (?, 'Tester', 0, 1)").bind(id).run(); await db.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)").bind(crypto.createHash("sha256").update(T[id]).digest("base64url"), id, Date.now() + 1e8).run(); }
+  const call = async (p, id, body) => (await mf.dispatchFetch("https://a" + p, {method: body ? "POST" : "GET", headers: {Origin: "https://damagecheck.it", ...(id ? {Authorization: "Bearer " + T[id]} : {})}, body: body && JSON.stringify(body)})).json();
+  const sw = (k, on, id = 11111) => call("/admin/action", id, {action: "switch", k, on}), off = async () => (await call("/online")).off;
+
+  assert.deepEqual(await off(), ["style-6"]);                        // button 4 starts off
+  assert((await sw("style-6", true)).ok); assert.deepEqual(await off(), []);
+  await mf.dispose(); mf = start(); assert.deepEqual(await off(), []);   // a new Worker start leaves what the owner chose alone
+  assert.equal((await call("/admin/audit", 11111)).audit.filter(r => r.target === "style-6").length, 2);
+  for (const k of ["style-1", "style-3", "style-11", "style-", "style-66"]) assert(!(await sw(k, false)).ok, k);
+  assert.equal((await sw("style-2", false, 22222)).error, "not allowed"); assert.equal((await call("/admin/styles", 22222)).error, "not allowed");
+  await call("/me?style=6", 22222); await call("/me?style=12", 33333);   // New Year is counted too
+  const used = Object.fromEntries((await call("/admin/styles", 11111)).used.map(u => [u.style, u.n])); assert.deepEqual(used, {null: 1, 6: 1, 12: 1});
+  assert((await sw("style-6", false)).ok); console.log("worker ok");
+
+  /* ---- in the browser ---- */
+  const b = await chromium.launch(), open = async (o, key, val, time) => { const c = await b.newContext(o), p = await c.newPage(); p.on("pageerror", e => { console.log("ERR", e.message); process.exitCode = 1; });
+    await c.route("**/*", async r => { const q = r.request(), u = new URL(q.url());
+      if (u.hostname.startsWith("damagecheck-auth")){ if (q.method() === "OPTIONS") return r.fulfill({status: 204, headers: {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}});
+        const x = await mf.dispatchFetch(q.url(), {method: q.method(), headers: {Origin: "https://damagecheck.it", ...(q.headers().authorization ? {Authorization: q.headers().authorization} : {})}, body: q.postData() || undefined}); return r.fulfill({status: x.status, body: Buffer.from(await x.arrayBuffer()), headers: {"Access-Control-Allow-Origin": "*", "Content-Type": x.headers.get("content-type") || "text/plain"}}); }
+      if (u.hostname !== "damagecheck.it") return r.abort();
+      const f = path.join(R, u.pathname === "/" ? "index.html" : u.pathname); return fs.existsSync(f) ? r.fulfill({body: fs.readFileSync(f), contentType: mime[f.split(".").pop()] || "application/octet-stream"}) : r.fulfill({status: 404}); });
+    await c.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); localStorage.setItem("msacc-xmas26", "1"); localStorage.setItem("msacc-stylemin", "0"); }, [key, val]); if (time) await p.clock.install({time: new Date(time)}); return p; };
+  const look = p => p.evaluate(() => ({buttons: [...document.querySelectorAll(".dbgstyle [data-st]")].filter(x => !x.hidden).map(x => x.textContent).join(""), on: document.querySelector(".dbgstyle .on").textContent, st6: document.body.classList.contains("st6"), saved: localStorage.getItem("msacc-style")}));
+  const heard = p => p.waitForFunction(() => localStorage.getItem("msacc-styleoff")), W = {viewport: {width: 1440, height: 900}};
+  // someone who had button 4: style 1, but the choice stays; the next visit starts in style 1 at once, without waiting for the Worker
+  let p = await open(W, "msacc-style", "6", "2026-11-10T12:00:00Z"); await p.goto("https://damagecheck.it/"); await heard(p); assert.deepEqual(await look(p), {buttons: "123568", on: "1", st6: false, saved: "6"});
+  if (OUT) await p.screenshot({path: `${OUT}/site.png`});
+  await p.route("**/online", r => r.abort()); await p.reload(); assert.deepEqual(await look(p), {buttons: "123568", on: "1", st6: false, saved: "6"}); await p.unroute("**/online");
+  // on again: it comes back; off while the page is open: gone within a minute
+  await sw("style-6", true); await p.reload(); await p.waitForFunction(() => localStorage.getItem("msacc-styleoff") === "[]"); await p.reload(); assert.deepEqual(await look(p), {buttons: "1234568", on: "4", st6: true, saved: "6"});
+  await sw("style-6", false); await p.clock.runFor(61e3); await p.waitForFunction(() => !document.body.classList.contains("st6")); assert.equal((await look(p)).buttons, "123568"); await p.context().close();
+  // New Year: its season still decides, and the switch goes on top of that
+  p = await open(W, "msacc-style", "12", "2026-12-30T12:00:00Z"); await p.goto("https://damagecheck.it/"); await heard(p); assert.deepEqual([(await look(p)).buttons, (await look(p)).on], ["12356789", "9"]);
+  await sw("style-12", false); await sw("style-9", false); await p.clock.runFor(61e3); await p.waitForFunction(() => !document.body.classList.contains("ny")); assert.deepEqual([(await look(p)).buttons, (await look(p)).on], ["123568", "1"]); await p.clock.runFor(61e3); assert.equal((await look(p)).buttons, "123568"); await p.context().close();
+  await sw("style-12", true); await sw("style-9", true);
+  // the admin page, on a computer and a phone
+  for (const [n, o] of [["admin-pc", {viewport: {width: 1440, height: 800}, deviceScaleFactor: 2}], ["admin-telefoon", {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2}]]){
+    p = await open(o, "dc_admin_v1", T[11111]); await p.goto("https://damagecheck.it/admin.html#styles"); const s = p.locator('[data-k="style-6"]'); await s.waitFor(); assert(!await s.isChecked()); assert(await p.locator('[data-k="style-1"]').isDisabled()); assert.equal(await p.locator(".sw").count(), 9);
+    if (OUT){ await p.waitForTimeout(400); await p.screenshot({path: `${OUT}/${n}.png`}); }
+    await s.click(); await p.getByText("4 · Synthwave is on").waitFor(); assert.deepEqual(await off(), []); await s.click(); await p.getByText("4 · Synthwave is off").waitFor(); assert.deepEqual(await off(), ["style-6"]); await p.context().close(); }
+  await b.close(); await mf.dispose(); fs.rmSync(dir, {recursive: true}); console.log("ok");
+})().catch(e => { console.error(e); process.exit(1); });
