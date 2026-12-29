@@ -55,14 +55,14 @@
       "name": "level_from",
       "description": "Lowest level",
       "min_value": 1,
-      "max_value": 200
+      "max_value": 100
      },
      {
       "type": 4,
       "name": "level_to",
       "description": "Highest level",
       "min_value": 1,
-      "max_value": 200
+      "max_value": 100
      },
      {
       "type": 3,

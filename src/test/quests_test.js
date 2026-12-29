@@ -11,4 +11,5 @@ assert.deepEqual(ids(15, "bowman"), []);
 const real = JSON.parse(fs.readFileSync(__dirname + "/../../quests.json", "utf8")).q;
 assert.equal(new Set(real.map(q => q.id)).size, real.length);
 for (const q of real) assert(q.n && q.lv > 1 && q.npc.length === 3 && q.npc[0], q.id);
+for (const q of real) assert(!q.npc[1] || fs.existsSync(`${__dirname}/../../maps/npc/${q.npc[1]}.webp`), "no picture of " + q.npc[0]);
 console.log("ok");

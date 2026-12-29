@@ -1,6 +1,6 @@
 /* ================= AT A GLANCE: THE NEXT QUESTS =================
    The first level above yours at which a quest opens for your job; a dot for every quest of that level (the dots of About your job, geartiles.js).
-   quests.json (scripts/fetch_quests.py, only quests that open by reaching a level): {t: time, q: [{id, n: name, lv, npc: [name, picture, map], self: 1 = starts by itself,
+   quests.json (scripts/fetch_quests.py, only quests that open by reaching a level): {t: time, q: [{id, n: name, lv, npc: [name, picture in maps/npc/, map], self: 1 = starts by itself,
    job: [class] (none = everyone), from, to: dates of an event, exp, mesos, fame, tx: [rewards as text], it: [item], rnd: [[class, [item]]] = one of these at random, pick: the same, but you choose}]}
    item = [icon id, name, how many, class it is for]. Every quest links to its own page on NiaDB, which their reuse rules ask for */
 /* only on the test site: Niels doesn't want this tile live yet (23 Dec). Off = not in the + menu, never picked by Random */
@@ -24,7 +24,7 @@ function questTile(t, at, plain){
   const one = (q, k) => { const [npc, pic, place] = q.npc, R = [q.exp && chip("<b>EXP</b>", fmt(q.exp)), q.mesos && chip('<i class="kxi meso" aria-hidden="true"></i>', `${fmt(q.mesos)} mesos`), q.fame && chip("<b>Fame</b>", `+${q.fame}`),
       ...(q.it || []).filter(g => mine(g[3])).map(g => chip(ico(g), cnt(g) + esc(g[1]))), ...some(q.rnd, "one at random"), ...some(q.pick, "pick one"), ...(q.tx || []).map(x => chip("", esc(x)))].filter(Boolean);
     return `<div class="gtip quest${k === i ? " on" : ""}" aria-hidden="${k !== i}"><b><a class="gctl" href="https://meowdb.com/msclassic/quest-tracker/${+q.id}" target="_blank" rel="noopener" title="Open this quest on NiaDB">${esc(q.n)}</a></b>
-      <div class="qnpc">${pic ? img("https://meowdb.com" + pic, "qface") : ""}<span><b>${esc(npc)}</b><small>${q.self ? "Starts by itself" + (place ? " · " : "") : ""}${esc(place)}</small></span></div><div class="qrws">${R.join("") || "<small>No reward listed</small>"}</div></div>`; };
+      <div class="qnpc">${pic ? img(`maps/npc/${+pic}.webp`, "qface") : ""}<span><b>${esc(npc)}</b><small>${q.self ? "Starts by itself" + (place ? " · " : "") : ""}${esc(place)}</small></span></div><div class="qrws">${R.join("") || "<small>No reward listed</small>"}</div></div>`; };
   const d = L[0].lv - S.level;
   return out(`Lv ${L[0].lv} <span class="vunit">in ${d} level${d === 1 ? "" : "s"}</span>`, `Quest <span class="gtn">${i + 1}</span> of ${n} · Source: <a class="gctl" href="https://meowdb.com/msclassic/quest-tracker" target="_blank" rel="noopener">NiaDB</a>`,
     `<div class="gtips">${L.map(one).join("")}</div>` + gtipNav(t.id, L, i, "quest"));
