@@ -83,8 +83,7 @@ function statFit(c, opt){
   // 1) coarse: size, aspect and place, axis-aligned, on a small copy
   const M1 = srClassMap(c, 160), I1 = [null, 1, 2, 3, 4, 5].map(cl => cl && srIntegral(M1, cl));
   let best = {s:-9};
-  // whole: the live camera, where the whole window is in the picture and not tiny (a lot fewer sizes and places to try)
-  const smin = M1.w * (opt.whole ? 0.45 : 0.3) / 736, m0 = opt.whole ? 0.05 : 0.15, m1 = opt.whole ? 0.95 : 0.6, smax = M1.w * 1.08 / 736;
+  const smin = M1.w * 0.3 / 736, m0 = 0.15, m1 = 0.6, smax = M1.w * 1.08 / 736;
   for (let sx = smin; sx <= smax; sx *= 1.05) for (const a of [0.88, 0.94, 1, 1.06, 1.12]){ const sy = sx * a;
     for (let ty = -556 * sy * m0; ty <= M1.h - 556 * sy * m1; ty += 2) for (let tx = -736 * sx * m0; tx <= M1.w - 736 * sx * m1; tx += 2){
       const s = srScoreAxis(I1, M1.w, M1.h, sx, sy, tx, ty, SR_COARSE); if (s > best.s) best = {s, sx, sy, tx, ty}; } }
@@ -151,17 +150,55 @@ function statStrips(c, fit){
    value strips, so size and tilt don't matter: the paper's brightness, how dark the ink is on it, how hard the letters' edges are.
    Limits from 124 debug photos (24 Dec): the blurry ones score up to 0.46, the 42 hand-checked readable ones from 0.6 */
 function statFault(c, w){   // w: the window as the camera just found it (photoWindow): its value fields, without the slow statFit
-  let S = w && w.cells.filter(q => q[0] === 4).slice(2).map(([, x0, y0, x1, y1]) => { const o = document.createElement("canvas"), h = Math.max(1, y1 - y0); o.width = Math.max(8, Math.round((x1 - x0) / h * 32)); o.height = 32;
+  const nums = (c, fit) => Object.entries(statStrips(c, fit)).filter(([k]) => k !== "name" && k !== "job1" && k !== "job2").map(q => q[1]);
+  let S = w && w.at ? nums(w.canvas, w.at) : w && w.cells.filter(q => q[0] === 4).slice(2).map(([, x0, y0, x1, y1]) => { const o = document.createElement("canvas"), h = Math.max(1, y1 - y0); o.width = Math.max(8, Math.round((x1 - x0) / h * 32)); o.height = 32;
     const g = o.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(w.canvas, x0, y0, x1 - x0, h, 0, 0, o.width, 32); return o; });
   if (!S || !S.length){ let fit = null; try { fit = statFit(c); } catch(e){} if (!fit || !(fit.score > 0)) return null;
-    S = Object.entries(statStrips(c, fit)).filter(([k]) => k !== "name" && k !== "job1" && k !== "job2").map(q => q[1]); }
+    S = nums(c, fit); }
   const paper = [], ink = [], edge = [], pct = (a, q) => a.sort((x, y) => x - y)[Math.floor((a.length - 1) * q)];
   for (const s of S){
     const W = s.width, w = Math.min(W, 130), d = s.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, W, s.height).data, v = [], g = [];
     for (let y = 4; y < 28; y++) for (let x = 2; x < w; x++){ const i = (y * W + x) * 4; v.push(d[i]); if (x + 2 < w) g.push(Math.abs(d[i + 8] - d[i])); }
     const hi = pct(v, 0.9), con = hi - pct(v, 0.02); paper.push(hi); ink.push(con); edge.push(pct(g, 0.98) / Math.max(15, con)); }
   const f = pct(paper, 0.5) >= 243 && pct(ink, 0.5) < 40 ? "bright" : pct(edge, 0.75) < 0.48 ? "blur" : null;
-  return f && w && w.cells.length ? statFault(c) : f;   // the camera's fields can sit a bit off on a tilted window: only the exact fit turns a photo down
+  return f && w && !w.at && w.cells.length ? statFault(c) : f;   // the camera's fields can sit a bit off on a tilted window: only the exact fit turns a photo down
+}
+/* where the window lies, by a trained model (ocr/paddle/statloc.onnx, src/train/statrec/loc.py; Niels 29 Dec: learn from the bad photos themselves,
+   no rules): turned, seen from the side, partly out of focus. For 64 × 64 spots of the picture it says "this is the window, at this place of its
+   layout"; the perspective is laid through all those spots (weighted least squares, the ones far off dropped). Once more on the part around the
+   window, for the exact rows. {H: layout → picture, corners, ok: which part of the spots agrees} or null */
+const STATLOC = {sess:null, ready:null};
+function statLocStart(){
+  return STATLOC.ready = STATLOC.ready || (async () => { await paddleStart(); const b = await (await fetch(PADDLE_BASE + "statloc.onnx")).arrayBuffer();
+    STATLOC.sess = await window.ort.InferenceSession.create(b, {executionProviders:["wasm"], graphOptimizationLevel:"all"}); return true; })()
+    .catch(e => { STATLOC.ready = null; console.warn("window model:", e && e.message || e); return false; });
+}
+// the perspective through points [x, y, u, v] by least squares (all about 1 in size)
+function srHomogFit(P){
+  const n = 8, A = Array.from({length:n}, () => new Float64Array(n + 1));
+  for (const [x, y, u, v] of P) for (const r of [[x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]]) for (let i = 0; i < n; i++) for (let j = 0; j <= n; j++) A[i][j] += r[i] * r[j];
+  for (let c = 0; c < n; c++){ let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; if (Math.abs(A[c][c]) < 1e-9) return null;
+    for (let r = 0; r < n; r++) if (r !== c){ const f = A[r][c] / A[c][c]; for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]; } }
+  return [...A.map((r, i) => r[n] / r[i]), 1];
+}
+async function statLocOnce(c){   // → {H: layout → pixels of c, ok}
+  const S = 256, k = Math.min(1, S / Math.max(c.width, c.height)), t = shrinkCanvas(c, 0, 0, c.width, c.height, S), d = t.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, t.width, t.height).data, f = new Float32Array(3 * S * S).fill(-1);
+  for (let y = 0; y < t.height; y++) for (let x = 0; x < t.width; x++) for (let q = 0; q < 3; q++) f[(q * S + y) * S + x] = d[(y * t.width + x) * 4 + q] / 127.5 - 1;
+  const {y} = await STATLOC.sess.run({x:new window.ort.Tensor("float32", f, [1, 3, S, S])}), G = y.dims[3], o = y.data, N = G * G, all = [];
+  for (let i = 0; i < N; i++) if (o[2 * N + i] > 0) all.push([o[i], o[N + i], (i % G + 0.5) / G, (((i / G) | 0) + 0.5) / G]);
+  if (all.length < 40) return null;
+  const err = (H, [x, y, u, v]) => { const [a, b] = srMap(H, x, y); return Math.hypot(a - u, b - v) * G; };
+  let P = all, H = null; for (let n = 0; n < 6; n++){ H = srHomogFit(P); if (!H) return null; const e = all.map(p => err(H, p)), lim = Math.max(0.5, e.slice().sort((a, b) => a - b)[e.length >> 1] * 2.5); P = all.filter((p, i) => e[i] < lim); if (P.length < 30) return null; }
+  const HH = srHomog(SR_CORN, SR_CORN.map(([X, Y]) => srMap(H, X / 736, Y / 556).map(v => v * S / k)));
+  return HH && {H:HH, ok:all.filter(p => err(H, p) < 1).length / all.length};
+}
+async function statLoc(c){
+  if (!STATLOC.sess && !(await statLocStart())) return null;
+  let r = await statLocOnce(c), corners = r && SR_CORN.map(([X, Y]) => srMap(r.H, X, Y));
+  // a second look at the window cut out straight by the first: there it sees the rows exactly
+  if (r){ const s = straightOn(c, (x, y) => srMap(r.H, x, y), 0.8), q = await statLocOnce(s); if (!q) return null;
+    corners = SR_CORN.map(([X, Y]) => { const [u, v] = srMap(q.H, X, Y); return srMap(r.H, u / s.__S - s.__M, v / s.__S - s.__M); }); r = {H:srHomog(SR_CORN, corners), ok:q.ok}; }
+  return r && r.H ? Object.assign(r, {corners}) : null;
 }
 /* the stat-cell model: ocr/paddle/statrec.onnx, loaded once the mobile scanner's ONNX runtime is there */
 const STATREC = {sess:null, ready:null, alpha:"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ()+-/%.,' "};
@@ -192,7 +229,8 @@ async function statRecRun(strips){
 // the whole stat window from one photo: {values, name, job, txt, p (per field), fit} or null
 async function statRecRead(c){
   if (!(await statRecStart())) return null;
-  let fit = statFit(c); if (!fit || fit.score < SR_FIT){ const f2 = statFit(evenWhite(c)); if (f2 && !(fit && fit.score >= f2.score)) fit = f2; }   // a tinted picture: the labels on evened colours
+  let fit = await statLoc(c); if (fit) fit.score = fit.ok;
+  else fit = statFit(c); if (!fit || fit.score < SR_FIT){ const f2 = statFit(evenWhite(c)); if (f2 && !(fit && fit.score >= f2.score)) fit = f2; }   // a tinted picture: the labels on evened colours
   if (!fit) return null;
   const R = await statRecRun(statStrips(c, fit)), values = {}, p = {}, txt = {}, tp = {};
   for (const [k, r] of Object.entries(R)){ txt[k] = r.t; tp[k] = r.p; if (k === "name" || k === "job1" || k === "job2") continue;
@@ -212,12 +250,14 @@ function statRecMerge(old, r){
   const base = old || {values:{}, name:"", job:null, txt:{}, cells:{}, canvas:null, ang:0}, v = Object.assign({}, base.values), from = {};
   const odd = (v, k) => v[k] === undefined || (v[k + "Base"] !== undefined && v[k + "Bonus"] !== undefined && v[k + "Base"] + v[k + "Bonus"] !== v[k])
     || ((k === "hp" || k === "mp") && v["max" + k[0].toUpperCase() + k.slice(1)] !== undefined && v[k] > v["max" + k[0].toUpperCase() + k.slice(1)]);
-  for (const k of Object.keys(r.values)){ const p = r.p[k] || 0; if (p >= SR_HI || (p >= SR_LO && odd(v, k) && !odd(r.values, k))){ v[k] = r.values[k]; from[k] = 1; } }
+  // the window model found the window: every number has its own field, and of about 800 numbers the model gave 0.3 or more one was wrong (45 bad photos)
+  const at = r.fit.ok, hi = at ? SR_LO : SR_HI;
+  for (const k of Object.keys(r.values)){ const p = r.p[k] || 0; if (p >= hi || (p >= SR_LO && odd(v, k) && !odd(r.values, k))){ v[k] = r.values[k]; from[k] = 1; } }
   // "385 (343+42)": when the model took the total, its bracket comes with it (or the old bracket goes)
   for (const k of ["str","dex","int","luk"]) if (from[k] && !from[k + "Base"]){ delete v[k + "Base"]; delete v[k + "Bonus"]; }
   // the model is sure of a number without a bracket: the other reader's "(+24)" behind it was a speck
   for (const k of SR_BLUE) if (from[k] && !from[k + "Buff"]) delete v[k + "Buff"];
   if (!old && Object.keys(v).length < 6) return null;
-  return Object.assign({}, base, {values:v, job:base.job || (r.pJob >= SR_LO ? r.job : null), nameRec:r.pName >= SR_LO && r.name.length >= 3 ? r.name : "", txt:Object.assign({}, base.txt, {statrec:r.txt}), recFrom:Object.keys(from), canvas:base.canvas || null});
+  return Object.assign({}, base, {values:v, name:at && r.pName >= 0.6 && r.name.length >= 3 ? r.name : base.name, job:at && r.pJob >= 0.5 && r.job || base.job || (r.pJob >= SR_LO ? r.job : null), nameRec:r.pName >= SR_LO && r.name.length >= 3 ? r.name : "", txt:Object.assign({}, base.txt, {statrec:r.txt}), recFrom:Object.keys(from), canvas:base.canvas || null});
 }
-window.__statRec = {fault: (c, w) => statFault(c, w), win: c => photoWindow(c), read: c => statRecRead(c), dbg: (c, sx, sy, tx, ty) => { const M1 = srClassMap(c, 160), I1 = [null, 1, 2, 3, 4, 5].map(cl => cl && srIntegral(M1, cl)); return [M1.w, M1.h, srScoreAxis(I1, M1.w, M1.h, sx, sy, tx, ty, SR_RECTS), SR_RECTS.map(q => +srFrac(I1[q.cl], M1.w, M1.h, tx + q.r[0] * sx, ty + q.r[1] * sy, tx + q.r[2] * sx, ty + q.r[3] * sy).toFixed(2))]; }, cmap: (c, w) => srClassMap(c, w), fit: (c, o) => statFit(c, o), strips: (c, f) => statStrips(c, f), fields: SR_FIELDS};
+window.__statRec = {loc: c => statLoc(c), run: s => statRecStart().then(() => statRecRun(s)), fault: (c, w) => statFault(c, w), win: c => statWindow(c), read: c => statRecRead(c), dbg: (c, sx, sy, tx, ty) => { const M1 = srClassMap(c, 160), I1 = [null, 1, 2, 3, 4, 5].map(cl => cl && srIntegral(M1, cl)); return [M1.w, M1.h, srScoreAxis(I1, M1.w, M1.h, sx, sy, tx, ty, SR_RECTS), SR_RECTS.map(q => +srFrac(I1[q.cl], M1.w, M1.h, tx + q.r[0] * sx, ty + q.r[1] * sy, tx + q.r[2] * sx, ty + q.r[3] * sy).toFixed(2))]; }, cmap: (c, w) => srClassMap(c, w), fit: (c, o) => statFit(c, o), strips: (c, f) => statStrips(c, f), fields: SR_FIELDS};

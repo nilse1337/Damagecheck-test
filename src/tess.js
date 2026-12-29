@@ -859,17 +859,17 @@ function evenWhite(c){
   for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = d[i + k] * m / top[k];
   x.putImageData(id, 0, 0); return o;
 }
-// the window on a tinted or tilted picture: the whole layout fitted on the evened colours (statrec.js), all of it in the picture
-function photoWindowFit(c){
-  const cv = evenWhite(c), f = statFit(cv, {whole:true}); if (!f || f.score < 0.12) return null;
-  const xs = f.corners.map(p => p[0]), ys = f.corners.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
-  if (x0 < -0.04 * cv.width || y0 < -0.04 * cv.height || x1 > 1.04 * cv.width || y1 > 1.04 * cv.height) return null;
-  const box = {x:Math.max(0, x0), y:Math.max(0, y0)}; box.w = Math.min(cv.width, x1) - box.x; box.h = Math.min(cv.height, y1) - box.y;
-  const at = (k, r) => { const a = srMap(f.H, r[0], r[1]), b = srMap(f.H, r[2], r[3]); return [k, ...a, ...b].map(Math.round); };
+/* the window as the trained model sees it (statLoc, statrec.js): turned, from the side, tinted or partly out of focus. straight(): cut out head-on.
+   Without the model (not loaded): photoWindow, by the colours of the labels */
+async function statWindow(c){
+  const at = await statLoc(c); if (!at || at.ok < 0.5) return photoWindow(c);
+  const xs = at.corners.map(p => p[0]), ys = at.corners.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+  const edge = at.ok < 0.65 || x0 < -0.05 * c.width || y0 < -0.05 * c.height || x1 > 1.05 * c.width || y1 > 1.05 * c.height, box = {x:Math.max(0, x0), y:Math.max(0, y0)}; box.w = Math.min(c.width, x1) - box.x; box.h = Math.min(c.height, y1) - box.y;
+  const cell = (k, r) => { const a = srMap(at.H, r[0], r[1]), b = srMap(at.H, r[2], r[3]); return [k, ...a, ...b].map(Math.round); };
   const lab = [["pink", 1], ["kh", 2], ["blue", 3]].flatMap(([g, k]) => STAT_TPL[g].map(t => [k, t]));
-  return {good:true, near:true, edge:false, canvas:cv, box, ol:box, shape:STAT_SHAPE.map(([x, y]) => srMap(f.H, x, y)), ang:0,
-    straight:() => { const o = straightOn(cv, (x, y) => srMap(f.H, x, y), box.w / 736 * 1.5); o.__fit = true; return o; },
-    cells:[...lab.map(([k, t]) => at(k, t)), ...lab.map(([k, t]) => at(4, [t[2] + 2, t[1], t[2] + 2 + (t[2] - t[0]) * (k === 3 ? 1.65 : 2.5), t[3]]))]};
+  return {at, good:!edge, near:true, edge, canvas:c, box, ol:box, shape:STAT_SHAPE.map(([x, y]) => srMap(at.H, x, y)), ang:0,
+    straight:() => { const o = straightOn(evenWhite(c), (x, y) => srMap(at.H, x, y), Math.hypot(at.corners[1][0] - at.corners[0][0], at.corners[1][1] - at.corners[0][1]) / 736 * 1.5); o.__fit = true; return o; },
+    cells:[...lab.map(([k, t]) => cell(k, t)), ...lab.map(([k, t]) => cell(4, [t[2] + 2, t[1], t[2] + 2 + (t[2] - t[0]) * (k === 3 ? 1.65 : 2.5), t[3]]))]};
 }
 // the label colours all clear, or the layout fits and at least two of the window's fixed marks are where it says (a
 // camera at an angle or a washed-out screen pales the labels, the marks are still there)
@@ -877,7 +877,7 @@ function cellsGood(L){
   const q = L.q || {}, full = L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
   return full && ((q.b > 0.3 && q.k > 0.2 && q.p > 0.45 && q.b + q.k + q.p > 1.55) || (L.tplShape && L.anchorN >= 2 && q.b + q.k + q.p > 0.9 && Math.max(q.b, q.k, q.p) > 0.4));
 }
-// a picture photoWindowFit cut out straight, where the labels' colours stay unclear: every label is where the layout says
+// a picture statWindow cut out straight, where the labels' colours stay unclear: every label is where the layout says
 function layoutCells(c){
   const S = c.__S, at = (g, k) => STAT_TPL[g].map(t => { const [x0, y0, x1, y1] = t.map(v => Math.round((v + c.__M) * S)); return {k, x0, y0, x1, y1}; });
   return {pink:at("pink", 1), kh:at("kh", 2), blue:at("blue", 3), pitch:36 * S, canvas:c, ang:0, q:{b:1, k:1, p:1}};
@@ -885,7 +885,6 @@ function layoutCells(c){
 function photoWindow(c){
   const L = photoCells(c);
   const good = cellsGood(L);
-  if (!good){ const w = photoWindowFit(c); if (w) return w; }
   const box = good ? photoBox(L) : null, cv = L.canvas || c;
   const edge = good && (Math.min(...L.blue.map(b => b.y0)) < 2 || Math.max(...L.kh.map(b => b.y1), ...L.blue.map(b => b.y1)) > cv.height - 3 || Math.min(...L.pink.map(b => b.x0)) < 2);
   // for the camera's debug view: the value field right of every label (kind 4) and the window's outline, also while
@@ -1071,6 +1070,7 @@ async function photoStat(c, opt){
   opt = opt || {};
   const useRec = !opt.strips && !opt.only && typeof statRecRead === "function" && !window.__statRecOff && (window.__statRecOn || ocrMobile());
   if (!useRec) return photoStatCells(c, opt);
+  if (!c.__fit){ const w = await statWindow(c); if (w.straight) c = w.straight(); }   // the photo itself: head-on first
   const rec = statRecRead(c).catch(() => null), old = await photoStatCells(c, opt);
   return statRecMerge(old, await rec);
 }
@@ -1274,7 +1274,7 @@ async function photoStatCells(c, opt){
   return {values:out, name:(txt.name || "").replace(/[^A-Za-z0-9]/g, ""), job:jobFromText(txt.job), txt, cells, canvas:statWinCut(L, c), ang:L.ang};
 }
 window.__tessStat = {read:(...a) => tessStat(...a), merge:(...a) => mergeStat(...a)};   // test hook: the PC double-check (Tesseract over the stat window) and its merge
-window.__tess = {corners: c => { const L = photoCells(c), H = statHomography(L); if (!H) return {why:L.hWhy}; const r = statCorners(L, H, window.__cornR || 50); const off = {}; const want = {tl:[0,0], tr:[736,0], bl:[0,556], br:[736,556], dtr:[736,(74-16)*CLK[1]]}; for (const k in r.C) if (r.C[k]){ const b = H.map(...want[k]); off[k] = +Math.hypot(r.C[k][0]-b[0], r.C[k][1]-b[1]).toFixed(1); } const ln = {}; for (const k in r.lines) ln[k] = {found:r.lines[k].found, res:+r.lines[k].res.toFixed(2)}; return {off, ln, unit:36 * L.tpl.ky, bad:L.badLines, pts:L.__allPts, C:r.C}; }, region: c => tipRegion(c), tipq: c => { const b = tipBox(c); const q = tipQuality(c, b); return Object.assign({b, cor:q.ln ? tipCorners(c, q.ln) : null}, q); }, straight: (c, C, k) => tipStraight(c, C, k), sphoto: (c, k) => tipStraightPhoto(c, k), win: c => photoWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state, inkRed: (c, a, b, x, y) => inkRed(c, a, b, x, y)};
+window.__tess = {corners: c => { const L = photoCells(c), H = statHomography(L); if (!H) return {why:L.hWhy}; const r = statCorners(L, H, window.__cornR || 50); const off = {}; const want = {tl:[0,0], tr:[736,0], bl:[0,556], br:[736,556], dtr:[736,(74-16)*CLK[1]]}; for (const k in r.C) if (r.C[k]){ const b = H.map(...want[k]); off[k] = +Math.hypot(r.C[k][0]-b[0], r.C[k][1]-b[1]).toFixed(1); } const ln = {}; for (const k in r.lines) ln[k] = {found:r.lines[k].found, res:+r.lines[k].res.toFixed(2)}; return {off, ln, unit:36 * L.tpl.ky, bad:L.badLines, pts:L.__allPts, C:r.C}; }, region: c => tipRegion(c), tipq: c => { const b = tipBox(c); const q = tipQuality(c, b); return Object.assign({b, cor:q.ln ? tipCorners(c, q.ln) : null}, q); }, straight: (c, C, k) => tipStraight(c, C, k), sphoto: (c, k) => tipStraightPhoto(c, k), win: c => statWindow(c), warp: c => { const L = photoCells(c); const w = statWarp(L); return {w, why:L.hWhy, n:[L.pink.length, L.kh.length, L.blue.length], anchors:L.anchorN, ky:L.tpl && L.tpl.ky}; }, tip: c => photoTip(c), parse: t => { const r = parseTipText(t); const ph = photoTipLines(r.lines); for (const [k, val] of Object.entries(ph)) if (r.values[k] === undefined){ r.values[k] = val; if (ph.__base && ph.__base[k] !== undefined){ (r.ok = r.ok || {})[k] = true; (r.base = r.base || {})[k] = ph.__base[k]; } } return r; }, photo: c => photoStat(c), photoO: (c, o) => photoStat(c, o), cut: null, cells: c => photoCells(c), start: () => tessStart(), text: (c, o) => tessText(c, o), state: () => TESS.state, inkRed: (c, a, b, x, y) => inkRed(c, a, b, x, y)};
 /* ---------- the status bar at the bottom of the game (PC scans): "LV. 53 | Spearman / xEris | HP[2360/2360] MP[929/929]
    EXP 105,570[12.67%]". It shows the name, HP, MP and EXP again in another font, so it double-checks the stat window.
    Found by its HP (red) and MP (blue) gauges: the MP gauge's left end minus the HP gauge's left end (P) sets the scale,
