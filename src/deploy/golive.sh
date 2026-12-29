@@ -46,7 +46,7 @@ mkdir -p "$O"; rm -rf "$O"/{monster,item,map,sitefoot.js}; cp drops.json mctdrop
 (cd "$L/src" && python3 build.py); rm "$L/mctdrops.json"   # not on the branch
 rm -rf monster item map
 cp -r "$O"/{index.html,scan.js,mapdata.json,price_names.json,mscw_icons.json,pages.css,sitemap.xml,monster,item,map} .
-for d in maps borders mobs fonts icons ocr tools api party-finder maple-leaf; do [ ! -d "$L/$d" ] || { rm -rf "$d"; cp -r "$L/$d" .; }; done
+for d in maps borders mobs fonts icons ocr tools api party-finder maple-leaf maple-leaf; do [ ! -d "$L/$d" ] || { rm -rf "$d"; cp -r "$L/$d" .; }; done
 cp "$L/admin.html" "$L"/*.webp .; for f in "$L/sw.js" "$L/dcwin.js" "$O/sitefoot.js"; do [ ! -f "$f" ] || cp "$f" .; done   # not on `live` yet
 git add -A
 stamp(){ sed -E 's/\b1[0-9]{9}\b/0/g'; }

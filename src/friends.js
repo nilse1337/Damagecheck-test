@@ -47,7 +47,7 @@ function friendTile(t, at, plain){ setTimeout(frDraw);
     <div class="xrows frows" tabindex="0" role="group" aria-label="Your friends"></div><button type="button" class="btn small frscanb" data-fropen="1">📷 Scan buddy list</button></div>`); }
 const frPutHtml = (el, h) => { if (el && el._h !== h){ el._h = h; el.innerHTML = h; } };
 function frDraw(){
-  const B = document.querySelectorAll("#summary .frbox"), win = $("friendModal").classList.contains("open"); if (!B.length && !win) return; frLoad();
+  const B = document.querySelectorAll("#summary .frbox:not(.scbox)"), win = $("friendModal").classList.contains("open"); if (!B.length && !win) return; frLoad();
   const R = frRows(), n = R.length;
   B.forEach(b => { const q = s => b.querySelector(s), Q = q("[data-frq]"), s = q("[data-frsort]"); b.classList.toggle("adding", FR.add); b.classList.toggle("none", !n && !FR.add); q("[data-fradd]").setAttribute("aria-expanded", FR.add); q("[data-fradd]").textContent = FR.add ? "✕ Close" : "＋ Add friend"; q(".fradd").inert = !FR.add;
     if (Q.value !== FR.q) Q.value = FR.q; s.value = S.frSort || "lvd";
