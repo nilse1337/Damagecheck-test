@@ -234,7 +234,7 @@ function route(){
 }
 $("#q").oninput = () => { q = $("#q").value; if (view !== "quester" && $("#tbl")) table(); };
 $("#find").onsubmit = e => { e.preventDefault(); if (view !== "users") location.hash = "users"; };   // the list there filters on what is typed
-const STYLES = {1: "1 · Standard", 2: "2 · Digital", 5: "3 · Adventurer", 6: "4 · Synthwave", 7: "5 · Forest", 8: "6 · Kerning", 9: "7 · Christmas", 10: "8 · Game window"};   // saved key → button number on the site
+const STYLES = {1: "1 · Standard", 2: "2 · Digital", 5: "3 · Adventurer", 6: "4 · Synthwave", 7: "5 · Forest", 8: "6 · Kerning", 9: "7 · Christmas", 10: "8 · Game window", 12: "9 · New Year"};   // saved key → button number on the site
 const goUser = id => { location.hash = "user=" + id; };
 main.addEventListener("click", e => { const r = e.target.closest("[data-user]"); if (r && !e.target.closest("button,a")) goUser(r.dataset.user); });
 

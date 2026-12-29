@@ -23,6 +23,13 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   let l=await at('2027-12-01T08:00:00Z'); assert.deepEqual([l.style,l.seven,l.lights,l.saved],['7',true,true,'9'],'December 2027 '+s);
   if(s==='6'){await p.evaluate(()=>document.querySelector('.dbgstyle [data-st="6"]').click()); assert.equal((await at('2027-12-20T08:00:00Z')).saved,'6'); assert.equal((await at('2028-01-01T08:59:00Z')).saved,'6','no second time on 1 January');}
   assert.deepEqual(await at('2028-01-01T09:01:00Z'),s==='6'?{...gone('4'),saved:'6'}:gone('1'),'January 2028 '+s); assert(!errs.length,errs.join()); await c.close();}
+ // New Year (button 9): only 29 December until 7 January 10:00, never by itself; other layers than Christmas; whoever still has it afterwards goes to style 1, also on an open page
+ for(const [t,s,on] of [['2026-12-28T12:00:00Z','12',0],['2026-12-29T12:00:00Z','12',1],['2027-01-07T08:55:00Z','12',1],['2027-01-07T09:05:00Z','12',0],['2027-01-02T12:00:00Z','6',1]]){const {p,c,errs}=await open('Europe/Amsterdam',t,s);
+  const ny=()=>p.evaluate(()=>({b:!document.querySelector('.dbgstyle [data-st="12"]').hidden,on:document.body.classList.contains('ny'),town:!!document.querySelector('#st9bg .nytown'),saved:localStorage.getItem('msacc-style')})),want=(b,o)=>({b:!!b,on:!!o,town:!!o,saved:o?'12':s==='12'?'1':s});
+  await p.evaluate(()=>document.documentElement.classList.remove('lite')); if(on&&s==='12')await p.evaluate(()=>document.querySelector('.dbgstyle [data-st="12"]').click()); assert.deepEqual(await ny(),want(on,on&&s==='12'),'New Year '+t+' '+s);
+  if(t.includes('08:55')){await p.clock.runFor(7*60e3);assert.deepEqual(await ny(),want(0,0),'New Year over');}
+  if(t.startsWith('2026-12-29')){await p.evaluate(()=>document.querySelector('.dbgstyle [data-st="9"]').click());assert(await p.evaluate(()=>!document.querySelector('.nytown')&&!!document.querySelector('#st9bg .town')&&document.querySelectorAll('#st9bg,#st9aurora,#st9snow').length===3),'Christmas again');}
+  assert(!errs.length,errs.join()); await c.close();}
  // the admin page: only the lights
  {const {p,c}=await open('Europe/Amsterdam','2027-01-01T08:55:00Z',null,'admin.html'),n=()=>p.locator('#lights .b').count(); assert(await n()>0); await p.clock.runFor(7*60e3); assert.equal(await n(),0); await c.close();}
  await b.close(); console.log('ok');})().catch(e=>{console.error(e);process.exit(1);});
