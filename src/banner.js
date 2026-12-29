@@ -99,4 +99,4 @@ function bannerTick(){
 }
 bannerReg(); setInterval(bannerTick, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && MED.banner && MED.banner.last && ["ask", "busy"].includes(MED.banner.last.state)) bannerLoad(); });
-if ("serviceWorker" in navigator) navigator.serviceWorker.onmessage = e => { if (e.data === "banner") bannerShow(); };   // you clicked the notification
+if ("serviceWorker" in navigator) navigator.serviceWorker.onmessage = e => { if (e.data === "banner") $("impModal").classList.contains("open") ? toast("Your banner is ready. You find it on My Profile after your scan.") : bannerShow(); };   // you clicked the notification
