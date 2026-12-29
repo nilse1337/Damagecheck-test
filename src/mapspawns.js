@@ -341,7 +341,7 @@ function dropsHtml(e){
   if (!L) return `<div class="idrops">${head}<div class="note">Loading drops…</div></div>`;
   if (!L.length) return `<div class="idrops">${head}<div class="note">${e.soon ? "No drops known." : "No confirmed drops known yet."}</div></div>`;
   const chip = (r, i) => { const [iid, ico, name, t, kills] = r;
-    const p = (typeof priceOf === "function" && PRICES.d) ? priceOf(name) : null;
+    const p = iid ? itemPrice(dropItems().get(+iid)) : priceOf(name);
     const tip = `<b>${esc(name)}</b><br>${DROP_T[t] || "Item"}${itemLv(iid) ? ` · ${itemLv(iid)}` : ""}${kills ? `<br>About 1 in ${fmt(kills)} kills (Maple Classic Tracker)` : ""}${p ? `<br>Usual price ~${p[0].toLocaleString()} mesos` : ''}${iid ? "<br>Click for its stats and where it drops." : ""}`, tag = iid ? "a" : "span";
     return `<${tag} class="idrop d${t}${i >= DROP_SHOW ? ' imx' : ''}"${iid ? ` data-item="${+iid}" href="#drops/item-${+iid}"` : ""} data-tip="${esc(tip)}">${ico ? `<img src="icons/${esc(ico)}.png" referrerpolicy="no-referrer" loading="lazy" alt="">` : ''}<span>${esc(name)}</span>${itemLv(iid) ? `<small>${itemLv(iid)}</small>` : ""}</${tag}>`; };
   const cats = DROP_CATS.map((n, c) => [n, L.filter(r => dropCat(r) === c)]).filter(q => q[1].length);
