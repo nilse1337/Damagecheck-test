@@ -43,5 +43,5 @@ if __name__ == "__main__":
             ss = []
             for k, s in strips(gray, Hj).items():
                 f = "%s_%d__%s.png" % (x["id"], jn, k); cv2.imwrite(os.path.join(outd, f), s); ss.append({"k": k, "f": f})
-            meta.append({"id": "%s_%d" % (x["id"], jn), "src": x["src"], "name": x.get("name"), "strips": ss})
+            meta.append({"id": "%s_%d" % (x["id"], jn), "src": x["src"], "name": x.get("name"), "texts": x.get("texts", {}), "strips": ss})
     json.dump(meta, open(os.path.join(outd, "meta.json"), "w")); print(len(meta))
