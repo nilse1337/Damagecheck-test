@@ -1489,7 +1489,7 @@ function statCam(kind){
   const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam" + (dbgM && !DBG_AUTO ? " dbgm" : "");
   ov.innerHTML = `<video playsinline autoplay muted></video>
-    <div class="gcframe"><canvas class="gcdbg"></canvas>${ci ? "" : `<div class="gcnum"><i>1</i><i>2</i></div>`}</div>
+    <div class="gcframe"><canvas class="gcdbg"></canvas>${ci ? "" : camNums()}</div>
     <div class="gctop"><button type="button" class="btn small" data-sc="close" aria-label="Close">✕</button>${dbgM ? `<b class="gcstate">🐞 Debug photos</b><b class="gccount">0 photos</b><button type="button" class="btn small go" data-sc="done">Done</button>` : ""}</div>
     ${dbgM && !DBG_AUTO ? `<div class="gcbot"><button type="button" class="gcshut on" data-sc="shut" aria-label="Take a photo"></button></div>` : ""}
     <div class="gcguide"><b>Point at your ${WN} window</b><small>${ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory"}</small></div>
@@ -1717,8 +1717,7 @@ function statCam(kind){
       if (!manual && shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", ""); continue; }   // much softer than the best one: again
       if (!dbgM && (fault = statFault(pic, w))){ say("bad", fault === "bright" ? "Too bright — dim your screen or tilt your phone" : "Too blurry — hold still", ""); await new Promise(ok => setTimeout(ok, 700)); continue; }
       shots.push({pic, sh});   // Niels (12 Dec): the photos straight after each other, the reading only starts when all are taken
-      frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
-      say("good", "📸 Hold still", "");
+      say("good", "📸 Hold still", ""); if (!dbgM){ lit(shots.length); await new Promise(ok => setTimeout(ok, CAM_GAP)); }
       if (dbgM){ const n = shots.length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " photo" : " photos");
         say("good", `📸 ${n} photo${n === 1 ? "" : "s"}`, n >= DBG_MAX ? "That's the most — reading now" : "Move or tilt a little for the next one · Done when finished");
         if (!manual) await new Promise(ok => setTimeout(ok, 900)); }
@@ -1869,18 +1868,21 @@ document.addEventListener("click", async ev => {
   IMPW.cinfo = {pic, level:S.level, job:S.char.job, jobText:(JOBS[S.char.job] || {}).label || "", fame:S.fame, name:S.charName, cr:true}; IMPW.step = "cinfocheck"; LIVE.mode = "idle";
   try { renderAll(); renderLive(); } catch(e){}
 });
-const CAM_PHOTOS = 2;   // photos per scan of the phone camera, stat window and items (Niels, 29 Dec: tried with 2, it was 3); a value counts once two photos agree on it
-/* the 1-2 photo lights of the cameras: a photo taken turns its number into an orange badge with a pop and a poof */
+const CAM_PHOTOS = 3;   // photos per scan of the phone camera, stat window and items; a value counts once two photos agree on it (2 was tried on 29 Dec)
+const CAM_GAP = 350;   // ms after each photo: time to see its flash and its light, and never more than 3 flashes a second
+const camNums = () => `<div class="gcnum">${Array.from({length:CAM_PHOTOS}, (_, i) => `<i>${i + 1}</i>`).join("")}</div>`;
+/* the numbered photo lights of the cameras: a photo taken turns its number into an orange badge with a pop and a poof */
 /* Niels (12 Dec): the photos are taken → the screen goes green with a white tick in the middle and "Scanned" under it, fading away */
 function camFlash(ov){ const f = document.createElement("div"); f.className = "gcflash"; f.innerHTML = `<i>✓</i><b>Scanned</b>`; ov.appendChild(f); setTimeout(() => f.remove(), 1300); }
-function camLit(ov, n){ ov.querySelectorAll(".gcnum i").forEach((el, i) => { const was = el.classList.contains("on"); el.classList.toggle("on", i < n);
-    if (i < n && !was){   // just taken: pop + a poof of little puffs
+function camLit(ov, n){ const fr = ov.querySelector(".gcframe"); ov.querySelectorAll(".gcnum i").forEach((el, i) => { const was = el.classList.contains("on"); el.classList.toggle("on", i < n);
+    if (i < n && !was){   // just taken: a flash in the box, pop + a poof of little puffs
+      fr.classList.add("shutter"); setTimeout(() => fr.classList.remove("shutter"), 140);   // no css animation: those are off on slow phones (html.lite)
       el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
       for (let j = 0; j < 7; j++){ const p = document.createElement("span"), a = j / 7 * Math.PI * 2; p.className = "gcpuff"; p.style.setProperty("--dx", Math.round(Math.cos(a) * 26) + "px"); p.style.setProperty("--dy", Math.round(Math.sin(a) * 26) + "px"); el.appendChild(p); setTimeout(() => p.remove(), 700); } } }); }
 function gearCam(resume){
   const ov = document.createElement("div"); ov.className = "gcam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
-    <div class="gcframe"><canvas class="gcdbg"></canvas><div class="gcnum"><i>1</i><i>2</i></div><span>Put the item tooltip in this box</span><b class="gcnext">✓ Scanned — processing<br><small>Move to the next item</small></b></div>
+    <div class="gcframe"><canvas class="gcdbg"></canvas>${camNums()}<span>Put the item tooltip in this box</span><b class="gcnext">✓ Scanned — processing<br><small>Move to the next item</small></b></div>
     <div class="gctop"><button type="button" class="btn small" data-gc="close" aria-label="Close">✕</button>
       <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
@@ -1920,11 +1922,11 @@ function gearCam(resume){
       const pics = []; let best = 0;
       // CAM_PHOTOS photos, each checked at full size: the whole tooltip, sharp, its corner points found (one taken while the
       // phone moved is taken again, up to 7 tries); each good one lights its number. Not all → nothing taken, try again
-      for (let i = 0; i < 7 && pics.length < CAM_PHOTOS; i++){ if (i) await new Promise(r => setTimeout(r, 200)); if (!stream) break; const c = grab(); if (!c) continue;
+      for (let i = 0; i < 7 && pics.length < CAM_PHOTOS; i++){ if (i) await new Promise(r => setTimeout(r, pics.length ? CAM_GAP : 200)); if (!stream) break; const c = grab(); if (!c) continue;
         let q = null, C = null; try { const s = shrinkCanvas(c, 0, 0, c.width, c.height, 560); q = tipQuality(s, tipBox(s), {noEdge:true}); C = q.ok && q.ln ? tipCorners(s, q.ln) : null; } catch(e){}
         if (!q || !q.ok || !C || !C.tl) continue; const sh = q.sharp; if (pics.length && sh < best * 0.6) continue; best = Math.max(best, sh); pics.push(c); camLit(ov, pics.length); }
       if (pics.length < CAM_PHOTOS){ capGone = true; capSig = null; capRun = 0; setTimeout(() => { if (!capBusy) camLit(ov, 0); }, 400); return; }
-      setTimeout(() => camLit(ov, 0), 1300);
+      await new Promise(r => setTimeout(r, CAM_GAP)); setTimeout(() => camLit(ov, 0), 1300);
       const ph = thumb(pics[0], "wait pend proc"); ph.querySelector("small").innerHTML = SKEL;
       try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 400);
       camFlash(ov);
