@@ -887,7 +887,7 @@ async function fillChars(env, user, hand){   // hand = the button on the Ranking
   const now = Date.now(), db = env.DB;
   if (!user && !hand){ if (now - fillAt < 864e5) return; fillAt = now; if (!(await db.prepare("UPDATE charmiss SET t = ?1 WHERE name = '' AND t < ?1 - 86400000").bind(now).run()).meta.changes) return; }
   if (!env.CLASSICRANK_KEY || (await offKeys(env)).includes("scans")) return {off: true};
-  if (hand !== "count") await crLevels(env, now);
+  if (hand !== "count"){ if (!user) await fixPages(db); await crLevels(env, now); }
   const miss = new Set((await db.prepare("SELECT name FROM charmiss WHERE t > ?").bind(now - MISS_KEEP).all()).results.map(r => r.name)), L = new Map();
   const add = (c, v) => { try { v = JSON.parse(v); } catch (e) { return; } const l = c.last && JSON.parse(c.last), s = l && readScan(l.vals, l.fix), ok = s && s.lv && /^[a-z]{4,14}$/.test(s.job);   // s: its last scan. Without one the saved level only helps to find the world
     if (ok) v = {...v, lv: s.lv, job: s.job, st: s.st, exp: {pct: s.exp}}; if (v && charName(v.name) && !miss.has(c.name) && !L.has(c.name) && /^[a-z]{4,14}$/.test(v.job) && +v.lv >= 1) L.set(c.name, {...c, v, lv: Math.round(v.lv), s: ok ? s : null, t: ok ? l.t : c.t}); };
@@ -1564,6 +1564,16 @@ async function fixNames(env){
   const row = await db.prepare("SELECT id, char, readas, user, t, vals, fix FROM reports WHERE id = ?").bind(x[0]).first(); await renameScan(db, row, x[2]);
   await db.prepare("INSERT INTO audit (t, admin, action, target, detail) VALUES (?, '', 'namescan', ?, ?)").bind(now, x[2], "was " + row.char + " (names.json)").run();
 }
+const movePage = (db, world, a, to, b = to.toLowerCase()) => db.batch([
+  db.prepare("UPDATE OR IGNORE chars SET name = ?1, shown = ?2 WHERE name = ?3 AND world = ?4").bind(b, to, a, world), db.prepare("DELETE FROM chars WHERE name = ? AND world = ?").bind(a, world),
+  db.prepare("UPDATE OR IGNORE charlevels SET name = ?1 WHERE name = ?2 AND world = ?3").bind(b, a, world), db.prepare("DELETE FROM charlevels WHERE name = ? AND world = ?").bind(a, world)]);
+/* claimed pages still under a misread name: moved once the scan's name is corrected and the account has that name too. Not when that name's page is someone else's */
+async function fixPages(db){
+  const L = (await db.prepare(`SELECT DISTINCT c.world, c.name, r.char FROM reports r JOIN chars c ON c.name = LOWER(r.readas) JOIN users u ON u.id = c.user
+    WHERE r.kind = 'stats' AND r.readas IS NOT NULL AND LOWER(r.char) != c.name AND LOWER(json_extract(u.data, '$.S.charName')) = LOWER(r.char) AND (r.user IS NULL OR r.user = c.user)
+    AND NOT EXISTS (SELECT 1 FROM reports x WHERE LOWER(x.char) = c.name AND x.user = c.user) AND NOT EXISTS (SELECT 1 FROM chars o WHERE o.world = c.world AND o.name = LOWER(r.char) AND o.user != c.user)`).all()).results;
+  for (const c of L) await movePage(db, c.world, c.name, c.char);
+}
 /* a scan whose name was misread goes to the right character (back: to what was read, kept in readas), with the picture of its equipment, sent up to an hour later.
    The page the misread name got from it moves along, or goes when the right name has one already. Then both pages show their own last scan again. fillChars makes the pages that are missing.
    row.owner: the account it belongs to although it was sent without a login, so the page that account has moves along too */
@@ -1574,9 +1584,7 @@ async function renameScan(db, row, to, back){
   await db.prepare("DELETE FROM charmiss WHERE name = ?").bind(b).run();
   if (a === b) return void await db.prepare("UPDATE chars SET shown = ? WHERE name = ?").bind(to, a).run();
   const last = n => db.prepare(`SELECT r.t, r.vals, r.fix FROM reports r WHERE LOWER(r.char) = ? AND ${REAL} ORDER BY r.t DESC LIMIT 1`).bind(n).first();
-  if (page && (row.owner && page.user === row.owner || !await last(a))) await db.batch([
-    db.prepare("UPDATE OR IGNORE chars SET name = ?1, shown = ?2 WHERE name = ?3 AND world = ?4").bind(b, to, a, page.world), db.prepare("DELETE FROM chars WHERE name = ? AND world = ?").bind(a, page.world),
-    db.prepare("UPDATE OR IGNORE charlevels SET name = ?1 WHERE name = ?2 AND world = ?3").bind(b, a, page.world), db.prepare("DELETE FROM charlevels WHERE name = ? AND world = ?").bind(a, page.world)]);
+  if (page && (row.owner && page.user === row.owner || !await last(a))) await movePage(db, page.world, a, to);
   const own = readScan(row.vals, row.fix), lv = own && !own.fault && own.lv;   // the day it reached this level goes along
   if (lv) await db.batch([db.prepare("DELETE FROM charlevels WHERE name = ? AND level = ? AND t BETWEEN ? AND ?").bind(a, lv, row.t - 6e5, row.t + 6e5),
     db.prepare("INSERT INTO charlevels (world, name, level, t) SELECT world, name, ?2, ?3 FROM chars WHERE name = ?1 AND (SELECT COUNT(*) FROM chars WHERE name = ?1) = 1 ON CONFLICT DO UPDATE SET t = MIN(t, excluded.t)").bind(b, lv, row.t)]);
@@ -1816,7 +1824,7 @@ async function admin(req, url, env, me, out){
       const V = b.vals, id = String(b.report || ""), row = await db.prepare(`SELECT r.id, r.char, r.readas, r.user, r.t, r.vals, r.fix FROM reports r WHERE r.id = ? AND ${REAL}`).bind(id).first(); if (!row) return out({ok: false, error: "no such scan"}, 404);
       if (b.name && !charName(b.name)) return out({ok: false, error: "a name has 3 to 12 letters and digits"}, 400);
       if (V && (!/^[a-z]{4,14}$/.test(V.job) || !(cNum(V.level, 200) >= 1) || ["str", "dex", "int", "luk"].some(k => cNum(V[k]) === undefined))) return out({ok: false, error: "job, level, STR, DEX, INT and LUK are needed"}, 400);
-      const to = b.name || !V && row.readas; if (to && to !== row.char){ await renameScan(db, row, to, !b.name); await log("namescan", to, "was " + row.char); row.char = to; }
+      const to = b.name || !V && row.readas; if (to && to !== row.char){ await renameScan(db, row, to, !b.name); await log("namescan", to, "was " + row.char); row.char = to; await fixPages(db); }
       if (b.name && !V) return out({ok: true});
       const fix = V ? JSON.stringify({...JSON.parse(row.vals), ...Object.fromEntries(["job", "level", "expPct", ...RKEYS.map(x => x[1])].filter(k => k in V).map(k => [k, plain(V[k], 14)])), scanLevel: String(Math.round(V.level))}) : null, s = readScan(row.vals, fix), name = row.char.toLowerCase(), was = readScan(row.vals);
       await db.prepare("UPDATE reports SET fix = ? WHERE id = ?").bind(fix, id).run();
@@ -1935,6 +1943,7 @@ async function admin(req, url, env, me, out){
       const lead = scans.filter((r, i) => r.kind === "stats" && scans.findIndex(x => x.kind === "stats" && x.char.toLowerCase() === r.char.toLowerCase()) === i);
       if (scans.length) await db.prepare("UPDATE reports SET readas = COALESCE(readas, char), char = ? WHERE id IN (SELECT value FROM json_each(?))").bind(S.charName, JSON.stringify(scans.filter(r => !lead.includes(r)).map(r => r.id))).run();
       for (const r of lead) await renameScan(db, {...r, owner: id}, S.charName);
+      if (named) await fixPages(db);
       await log(a, id, (changed.length ? "changed: " + changed.join(", ") : "no changes") + (scans.length ? `. Name of ${scans.length} scans: ${[...new Set(scans.map(r => r.char))].join(", ")} → ${S.charName}` : "")); return out({ok: true, updated: now});
     }
     if (a === "delete"){

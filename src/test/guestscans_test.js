@@ -33,6 +33,11 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], src = f => fs.re
   assert((await rename("33333", "Fixed")).ok); const C = await chr(); assert.deepEqual([C.login, C.old, C.shared, C.far, C.older, C.bad], ["Fixed", "Fixed", "Shared", "Stranger", "Older", "Main"]);   // the namesake's scan keeps its name
   const pages = async () => (await all("SELECT name, shown FROM chars ORDER BY name")).map(r => r.name + " " + r.shown); assert.deepEqual(await pages(), ["fixed Fixed", "main main", "nachopeak NachoPeak"]);
   assert.deepEqual((await all("SELECT name FROM charlevels ORDER BY name")).map(r => r.name), ["fixed", "main", "nachopeak"]);
+  // the scan's name was corrected first and the account's page stayed behind: it follows when the account has that name, not while it has another, and never over someone else's page
+  const behind = u => db.prepare("UPDATE chars SET name = 'misread', shown = 'Misread', user = ? WHERE name IN ('nachopeak', 'misread')").bind(u).run(), save = async () => { const u = (await call("/admin/user?id=11111")).user; assert((await act({action: "setchar", id: "11111", base: u.updated, S: {charName: "Owner"}})).ok); };
+  await db.prepare("UPDATE reports SET readas = 'Misread' WHERE id = 'peak'").run(); await behind("44444"); await save(); assert((await pages()).includes("misread Misread"));
+  await behind("22222"); await db.prepare("INSERT INTO chars (world, name, shown, user, data) VALUES ('windia', 'nachopeak', 'x', '44444', '{}')").run(); await db.prepare("INSERT INTO audit (t, admin, action, target, detail) VALUES (1, '11111', 'setchar', '11111', 'changed: charName')").run(); await save(); assert((await pages()).includes("misread Misread"));
+  await db.prepare("DELETE FROM chars WHERE name = 'nachopeak'").run(); await save(); assert.deepEqual(await pages(), ["fixed Fixed", "main main", "nachopeak NachoPeak"]);
   assert.equal((await act({action: "delchar", char: "MAIN"})).ok, true); assert.equal((await act({action: "delchar", char: "Main"})).ok, false); assert.equal((await act({action: "delchar"})).ok, false);
   assert.equal((await chr()).bad, undefined); assert.deepEqual(await pages(), ["fixed Fixed", "nachopeak NachoPeak"]); assert.equal((await all("SELECT 1 FROM users")).length, 4); console.log("worker ok");
 
