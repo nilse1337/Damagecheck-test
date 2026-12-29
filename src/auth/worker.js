@@ -18,6 +18,8 @@
 //   HUB86_KEY              optional: 86Hub API key (secret, put here by the same Action from the repository secret with the same name), for the guild tiles
 //   DISCORD_BOT_TOKEN, DISCORD_PUBLIC_KEY, DISCORD_APP_ID   optional: the party finder's Discord bot (put here by the same Action, all three from the repository secret DISCORD_BOT_TOKEN)
 //   MCT_KEY                optional: Maple Classic Tracker key (secret, put here by the same Action), for the level and EXP while you track there
+//   TG_TOKEN, TG_CHAT      optional: Niels's own Telegram bot (token from @BotFather) and his chat id (put here by the same Action from the repository
+//                          secrets with the same names): a message for every big event, a daily summary at 22:00 and answers to his commands (telegram below)
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
 const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -44,9 +46,10 @@ export default {
       if (url.pathname === "/login") return login(url, env, redirect);
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
       if (url.pathname === "/discord" && req.method === "POST") return await discord(req, env, ctx);   // the party finder's bot, signed by Discord
+      if (url.pathname === "/telegram" && req.method === "POST") return await telegram(req, env);   // Niels's Telegram bot, with the secret Telegram got from setWebhook
       if (url.pathname === "/online" || url.pathname === "/chars") ctx.waitUntil(fillChars(env).catch(e => console.log("fill", e.message)));
       if (url.pathname === "/online") ctx.waitUntil(mlTick(env).catch(e => console.log("maple leaf", e.message)));
-      if (url.pathname === "/online") return await online(origin, env, out);
+      if (url.pathname === "/online") return await online(req, origin, env, out);
       if (url.pathname === "/announcements") return await announcements(origin, env, out);
       if (url.pathname === "/announce-look" && req.method === "POST") return await announceLook(req, env, out);   // from Claude, with the one-time key of that request
       if (url.pathname === "/request-done" && req.method === "POST") return await requestDone(req, env, out);   // from Claude, with the one-time key of that request
@@ -107,7 +110,9 @@ export default {
       }
       return out({ok: false, error: "not found"}, 404);
     } catch (e) { return out({ok: false, error: String(e.message || e).slice(0, 120)}, 500); }
-  }
+  },
+  // the daily summary on Telegram (cron trigger set by the "Deploy workers" Action: 21:00 UTC = 22:00 in the Netherlands in winter)
+  async scheduled(ev, env, ctx){ if (env.DB && tgOn(env)) ctx.waitUntil(ensure(env).then(async () => tg(env, "🌙 Daily summary\n\n" + await tgStats(env), "daily")).catch(e => console.log("tg", e.message))); }
 };
 
 const pub = u => ({id: u.id, name: u.name, avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=96`
@@ -147,7 +152,8 @@ async function callback(req, url, env, redirect){
   const du = await ur.json(), id = String(du.id || ""); if (!/^\d{5,25}$/.test(id)) return page("Couldn't read your Discord profile.", 502);
   if (await env.DB.prepare("SELECT 1 FROM bans WHERE id = ?").bind(id).first()) return page("This Discord account can't log in here.", 403);
   const name = String(du.global_name || du.username || "Discord user").slice(0, 40), avatar = /^(a_)?[0-9a-f]{32}$/.test(du.avatar || "") ? du.avatar : null;
-  const token = rand(32), now = Date.now();
+  const token = rand(32), now = Date.now(), fresh = !(await env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first());
+  if (fresh) await tg(env, `🆕 New account: ${name} (Discord ${id})`, "account");
   await env.DB.batch([
     env.DB.prepare("INSERT INTO users (id, name, avatar, updated, created) VALUES (?, ?, ?, 0, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar").bind(id, name, avatar, now),
     env.DB.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)").bind(await sha(token), id, now + SESSION_DAYS * 864e5),
@@ -170,6 +176,11 @@ let ready = false;
    entry starts on. The GitHub Actions and the site read the off list from /online, the relay Worker reads the table; if that fails, things stay on. ---------- */
 const API_OPEN = "all";   // the public API (publicApi below, described in api/openapi.json): "claimed" = scores of claimed characters, "all" = every scanned character, "" = closed. Niels, 29 Dec: all
 const HUB_POWER = false;   // gear scores to 86Hub (hubPower below). true only once 86Hub has the call, our key has its permission and Niels says go
+// the kinds of Telegram message, each with its own switch on the admin page (Actions)
+const TG_KINDS = [["comments", "Feedback comments", "Item feedback notes and the contact form (sent by the relay Worker)."], ["account", "New accounts", "Someone logs in with Discord for the first time."],
+  ["quester", "Quester suggestions", "A suggestion sent on Quester."], ["apikey", "API key requests", "Someone asks for a key for the public API."], ["ad", "Ad requests", "Someone wants to advertise."],
+  ["inbox", "Inbox answers", "A player answers a message you sent."], ["kofi", "Ko-fi", "A payment through Ko-fi (only the amount)."], ["claude", "Claude finished a request", "After Send to Claude."],
+  ["daily", "Daily summary", "Visitors, new accounts, scans and open requests of the day."]];
 const SWITCHES = [
   {k: "live-drops", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops."},
   {k: "live-exprates", group: "Live site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
@@ -187,7 +198,9 @@ const SWITCHES = [
   {k: "social", group: "Outside GitHub · both sites", name: "Maple Leaf automatic posts", when: "every few minutes", what: "Looks for new levels, guilds and training sessions of people on Maple Leaf (ClassicRank, 86Hub, Maple Classic Tracker) and makes their automatic posts."},
   {k: "scans", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
   {k: "party", group: "Outside GitHub · both sites", name: "Party finder", when: "always", what: "Lets players queue for a party and make one, on the page and with the Discord bot. While off, parties that are there stay to be seen."},
-  {k: "whatsapp", group: "Outside GitHub · both sites", name: "Telegram messages", when: "with every comment", what: "Sends feedback and contact form comments to Niels's Telegram."},
+  {k: "whatsapp", group: "Outside GitHub · both sites", name: "Telegram messages", when: "with every comment and big event", what: "Sends comments, new accounts, requests, Ko-fi and a daily summary to Niels's Telegram. His commands keep working."},
+  // which messages go to Telegram (the switch above stops them all); names here = TG_KINDS
+  ...TG_KINDS.map(([k, name, what]) => ({k: "tg-" + k, group: "Telegram · which messages", name, when: k === "daily" ? "22:00" : "when it happens", what})),
   {k: "backup", group: "Outside GitHub · both sites", name: "Backup of the GitHub repos", when: "daily", what: "Saves a full copy of the three repos, with their history, in the private project files; the last 3 are kept."},
   ...(API_OPEN ? [{k: "api", group: "Outside GitHub · both sites", name: "Public API", when: "always", what: "Gives other sites and tools the gear scores (damagecheck.it/api). Scores hidden on My Profile are never in it."}] : []),
   ...(HUB_POWER ? [{k: "hubpower", group: "Outside GitHub · both sites", name: "Gear scores to 86Hub", when: "after a scan by a logged-in player", what: "Sends the gear score of a claimed character to 86Hub, and tells players so."}] : []),
@@ -203,30 +216,41 @@ async function styleTimers(env){
 }
 // "N online" under the site's logo = the number of active logins (unexpired sessions), the same number as "active logins" on the admin page,
 // plus "N scans" = how many stat window scans have been saved, and off = the switches that are off (the site and the GitHub Actions read it here).
-async function online(origin, env, out){
+async function online(req, origin, env, out){
   if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
   // both counts read every row, and every open page asks each minute: counted once per 5 minutes for all visitors (D1's free plan allows 5 million rows a day), kept in the answers table hub86
   const now = Date.now(), old = await env.DB.prepare("SELECT data FROM hub86 WHERE k = 'online' AND t > ?").bind(now - 3e5).first();
   let c = old && JSON.parse(old.data);
   if (!c){
-    c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COALESCE(SUM(usd), 0) FROM kofi WHERE t >= ?) AS got").bind(now, monthStart(now)).first();
+    c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COALESCE(SUM(eur), 0) FROM kofi WHERE t >= ?) AS got").bind(now, monthStart(now)).first();
     await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('online', ?, ?)").bind(JSON.stringify(c), now).run(); }
   await styleTimers(env); const off = await offKeys(env), ann = (await env.DB.prepare("SELECT MAX(t) AS t FROM announcements").first()).t || 0;   // ann: changed = the page fetches /announcements again
-  return out({ok: true, ...c, goal: COST, off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
+  const fx = await rates(env), cur = MONEY[(req.cf || {}).country], per = fx[cur] || 1;   // the support bar in the money of the visitor's country; not known = euros
+  return out({ok: true, ...c, got: c.got * per, goal: COST * per, cur: fx[cur] ? cur : "EUR", off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
 }
 
 /* ---------- the support bar in the footer: what came in through Ko-fi this calendar month (UTC) against what the website costs ----------
    Ko-fi calls /kofi after every payment (ko-fi.com/manage/webhooks; form field "data" = JSON). Only the SHA-256 of the token there is kept (hub86 'kofi'), an owner
-   fills it in on the admin page, Ads. We keep the id, the amount in dollars and the moment, never who paid. Its test button counts as 0: it only shows that the link works. */
-const COST = 200, KOFI_USD = {USD: 1, EUR: 1.07, GBP: 1.28}, KOFI_TEST = "00000000-1111-2222-3333-444444444444";   // dollars a month; about what a coin is worth, good enough for a bar
+   fills it in on the admin page, Ads. We keep the id, the amount in euros and the moment, never who paid. Its test button counts as 0: it only shows that the link works. */
+const COST = 110, KOFI_TEST = "00000000-1111-2222-3333-444444444444";   // euros a month
+// country -> money, only what the European Central Bank has a rate for
+const MONEY = Object.fromEntries("USD US PR GU EC SV PA,JPY JP,CZK CZ,DKK DK GL FO,GBP GB IM JE GG,HUF HU,PLN PL,RON RO,SEK SE,CHF CH LI,ISK IS,NOK NO,TRY TR,AUD AU,BRL BR,CAD CA,CNY CN,HKD HK,IDR ID,ILS IL,INR IN,KRW KR,MXN MX,MYR MY,NZD NZ,PHP PH,SGD SG,THB TH,ZAR ZA".split(",").flatMap(x => { const [m, ...L] = x.split(" "); return L.map(c => [c, m]); }));
+// what one euro is worth, from the European Central Bank, looked up twice a day (hub86 'fx'). No answer: the last ones stay, tried again after an hour
+async function rates(env){
+  const now = Date.now(), old = await env.DB.prepare("SELECT data, t FROM hub86 WHERE k = 'fx'").first(), was = old ? JSON.parse(old.data) : {}; if (old && old.t > now - 12 * 3600e3) return was;
+  let fx = {}; try { const x = await (await fetch("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml", {signal: AbortSignal.timeout(4000)})).text(); for (const [, m, r] of x.matchAll(/currency=['"]([A-Z]{3})['"] rate=['"]([\d.]+)['"]/g)) if (+r > 0) fx[m] = +r; } catch (e) {}
+  const ok = Object.keys(fx).length > 0; if (!ok) fx = was;
+  await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('fx', ?, ?)").bind(JSON.stringify(fx), ok ? now : now - 11 * 3600e3).run(); return fx;
+}
 const monthStart = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
 async function kofi(req, env, out){
   const t = await req.text(); let b; if (t.length < 60000) try { b = JSON.parse(new URLSearchParams(t).get("data")); } catch (e) {}
   const key = await env.DB.prepare("SELECT data FROM hub86 WHERE k = 'kofi'").first();
   if (!b || !key || await sha(String(b.verification_token || "")) !== key.data) return out({ok: false, error: "not allowed"}, 403);
   const n = +b.amount, id = String(b.message_id || "").slice(0, 80), at = Date.parse(b.timestamp) || Date.now(); if (!id || !(n >= 0 && n < 1e6)) return out({ok: false, error: "bad request"}, 400);
-  await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO kofi (id, usd, t) VALUES (?, ?, ?)").bind(id, b.kofi_transaction_id === KOFI_TEST ? 0 : Math.round(n * (KOFI_USD[b.currency] || 1) * 100) / 100, at),   // sent twice = the same id, counts once
+  await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO kofi (id, eur, t) VALUES (?, ?, ?)").bind(id, b.kofi_transaction_id === KOFI_TEST ? 0 : Math.round(n / ((await rates(env))[b.currency] || 1) * 100) / 100, at),   // sent twice = the same id, counts once
     env.DB.prepare("UPDATE hub86 SET t = 0 WHERE k = 'online'")]);   // counted again at the next look, so the bar moves right away
+  if (b.kofi_transaction_id !== KOFI_TEST) await tg(env, `☕ Ko-fi: ${n} ${String(b.currency || "").replace(/[^A-Z]/g, "").slice(0, 3)} came in (${String(b.type || "payment").replace(/[^\w ]/g, "").slice(0, 30)})`, "kofi");
   return out({ok: true});
 }
 
@@ -494,6 +518,8 @@ async function suggest(req, env, user, origin, out){
   await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
     env.DB.prepare("INSERT INTO suggestions (id, user, uname, char, sender, msg, topic, site, status, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)").bind(id, user ? user.id : null, user ? user.name : null,
       plain(b.char, 60) || null, plain(b.from, 80) || null, msg, qu ? (QUESTER_PARTS.some(x => x[0] === b.part) ? b.part : "other") : topicOf(msg), qu ? "quester" : /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
+  // the site's own form already reaches Telegram through the relay (/note); Quester's doesn't
+  if (qu) await tg(env, `💡 Quester suggestion from ${user ? user.name : plain(b.from, 80) || "someone not logged in"}\n\n“${tgText(msg, 600)}”`, "quester");
   return out({ok: true, id});
 }
 // {ids: the ids this browser has}: its accepted suggestions, plus those of the logged-in account, not thanked yet. {seen: ids}: the thank-you was shown
@@ -512,7 +538,8 @@ async function inbox(req, env, user, out){
     const to = String(b.to), msg = plain(b.msg, 2000); if (!msg) return out({ok: false, error: "no message"}, 400);
     if (!await env.DB.prepare("SELECT 1 FROM suggestions WHERE id = ? AND user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1)").bind(to, user.id).first()) return out({ok: false, error: "no such conversation"}, 404);
     if ((await env.DB.prepare(`SELECT COUNT(*) AS n FROM letters WHERE admin = 0 AND t > ? AND ${mine}`).bind(now - 36e5, user.id).first()).n >= 10) return out({ok: false, error: "too many"}, 429);
-    await env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 0, ?, ?)").bind(to, msg, now).run(); return out({ok: true});
+    await env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 0, ?, ?)").bind(to, msg, now).run();
+    await tg(env, `✉️ ${user.name} answered in the inbox\n\n“${tgText(msg, 600)}”`, "inbox"); return out({ok: true});
   }
   const L = (await withLetters(env.DB, "WHERE user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id) ORDER BY (SELECT MAX(id) FROM letters WHERE sugg = suggestions.id) DESC LIMIT 50", user.id));
   return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, ad: s.topic === "ads", api: s.topic === "api", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
@@ -551,6 +578,7 @@ async function requestDone(req, env, out){
   const text = plain(b.text, 600); if (!["live", "test", "pr", "none", "stuck"].includes(b.state) || !text) return out({ok: false, error: "state must be live, test, pr, none or stuck, and text can't be empty"}, 400);
   const url = /^https:\/\/github\.com\/nilse1337\/[\w.\/-]{1,120}$/i.test(b.url) ? b.url : "";
   const done = await env.DB.prepare("UPDATE suggestions SET ai = ? WHERE id = ? AND json_extract(ai, '$.key') = ?").bind(JSON.stringify({...ai, key: undefined, state: b.state, text, url, done: Date.now()}), id, hash).run();
+  if (done.meta.changes) await tg(env, `🤖 Claude finished a request: ${b.state}\n${tgText(text, 400)}${url ? "\n" + url : ""}`, "claude");
   return done.meta.changes ? out({ok: true}) : out(bad, 403);
 }
 
@@ -654,6 +682,7 @@ async function apiKey(req, env, user, origin, out){
   if (!name || what.length < 10) return out({ok: false, error: "bad request"}, 400);
   const id = rand(16), r = await db.prepare(`INSERT INTO suggestions (id, user, uname, msg, topic, site, status, t) SELECT ?1, ?2, ?3, ?4, 'api', ?5, 'new', ?6 WHERE NOT EXISTS (SELECT 1 FROM suggestions WHERE user = ?2 AND topic = 'api' AND (status != 'declined' OR t > ?7))`)
     .bind(id, user.id, user.name, `API key request: ${name}\n${link.href}\n${what}`, /damagecheck\.it$/.test(origin) ? "live" : "test", now, now - 864e5).run();   // one at a time, and at most one a day
+  if (r.meta.changes) await tg(env, `🔑 API key request from ${user.name}: ${tgText(name, 60)}\n${tgText(link.href, 300)}\n\n“${tgText(what, 400)}”`, "apikey");
   return r.meta.changes ? out({ok: true}) : out({ok: false, error: "too many"}, 429);
 }
 // typing mistakes between what is typed so far and the start of a name: a letter wrong, missing, extra or swapped with the next. l, 1 and I look alike, and so do O and 0
@@ -1070,6 +1099,7 @@ async function spotAsk(req, env, user, origin, out){
   const [r] = await env.DB.batch([env.DB.prepare("INSERT INTO spots (id, user, name, link, weeks, state, t) SELECT ?1, ?2, ?3, ?4, ?5, 'new', ?6 WHERE (SELECT COUNT(*) FROM spots WHERE user = ?2 AND state IN ('new', 'yes')) < ?7").bind(id, user.id, name, link.href, +b.weeks, now, SPOT_OPEN),
     env.DB.prepare("INSERT INTO spotpics (id, pic) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM spots WHERE id = ?1)").bind(id, pic),
     env.DB.prepare("INSERT INTO suggestions (id, user, uname, msg, topic, site, status, t) SELECT ?1, ?2, ?3, ?4, 'ads', ?5, 'new', ?6 WHERE EXISTS (SELECT 1 FROM spots WHERE id = ?1)").bind(id, user.id, user.name, `Ad request: ${name}, ${b.weeks} week${b.weeks > 1 ? "s" : ""}, ${link.href}`, /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
+  if (r.meta.changes) await tg(env, `📢 Ad request from ${user.name}: ${tgText(name, 60)}, ${b.weeks} week${b.weeks > 1 ? "s" : ""}\n${tgText(link.href, 300)}`, "ad");
   return r.meta.changes ? out({ok: true}) : out({ok: false, error: "too many"}, 429);
 }
 // the admin page: approve or decline (with a message), put an approved one online on a side, take one off
@@ -1302,7 +1332,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS spots (id TEXT PRIMARY KEY, user TEXT, name TEXT, link TEXT, side TEXT, weeks INTEGER, state TEXT, t INTEGER, at INTEGER, til INTEGER)"),   // ads and requests for one
     env.DB.prepare("CREATE TABLE IF NOT EXISTS parties (world TEXT PRIMARY KEY, data TEXT, t INTEGER)"),   // the party finder: one row per world
     env.DB.prepare("CREATE TABLE IF NOT EXISTS partybots (guild TEXT, world TEXT, channel TEXT, PRIMARY KEY (guild, world))"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS kofi (id TEXT PRIMARY KEY, usd REAL, t INTEGER)"),   // payments through Ko-fi, for the support bar
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS kofi (id TEXT PRIMARY KEY, eur REAL, t INTEGER)"),   // payments through Ko-fi, for the support bar
     env.DB.prepare("CREATE TABLE IF NOT EXISTS spotpics (id TEXT PRIMARY KEY, pic TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
@@ -1326,7 +1356,7 @@ async function ensure(env){
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_char ON reports(LOWER(char), t)").run();   // without it every saved character reads all reports (fillChars)
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
-  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT", "kofi RENAME COLUMN usd TO eur"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
   try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
   try { await oldLevels(env.DB); } catch (e) { console.log("old levels", e.message); }
   ready = true;
@@ -1473,7 +1503,7 @@ async function admin(req, url, env, me, out){
   if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), requests: await withLetters(db, "WHERE topic IS NOT 'ads' ORDER BY t DESC LIMIT 1000")});
   if (p === "spots" && req.method === "GET"){
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
-    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN usd END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
+    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   if (p === "styles" && req.method === "GET"){ await styleTimers(env); return out({ok: true, timers: (await db.prepare("SELECT k, at, state FROM styletimers ORDER BY at").all()).results, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
@@ -1663,4 +1693,72 @@ async function admin(req, url, env, me, out){
     return out({ok: false, error: "unknown action"}, 400);
   }
   return out({ok: false, error: "not found"}, 404);
+}
+
+/* ---------- Niels's Telegram bot: a message for every big event, a daily summary, and answers to his commands ----------
+   Only his chat (TG_CHAT) gets messages and answers; anybody else who writes to the bot gets nothing. Telegram proves a call to /telegram is its own with
+   the secret we gave it in setWebhook (a hash of the token, worked out the same way by the "Deploy workers" Action). The commands only read, never change.
+   Whatever a player wrote is shown as plain text (no formatting, links made unclickable): it is information, never a command.
+   The admin switch "whatsapp" (its old key, label Telegram messages) stops all messages, the tg-<kind> switches one kind each (TG_KINDS); commands keep working. */
+const tgOn = env => !!(env.TG_TOKEN && /^-?\d{3,20}$/.test(String(env.TG_CHAT || "").trim()));
+const tgText = (v, n) => plain(v, n).replace(/\n{3,}/g, "\n\n").replace(/(https?):\/\//gi, "$1[:]//").replace(/(\[:\]\/\/)(\S+)/g, (m, a, b) => a + b.replace(/\./g, "[.]")).replace(/www\./gi, "www[.]");
+const tgSecret = async env => (await sha("tg" + env.TG_TOKEN)).slice(0, 40);
+async function tg(env, text, kind){
+  if (!tgOn(env)) return;
+  try { const off = await offKeys(env); if (off.includes("whatsapp") || off.includes("tg-" + kind)) return; } catch (e) {}
+  await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({chat_id: String(env.TG_CHAT).trim(), text: String(text).slice(0, 4000), link_preview_options: {is_disabled: true}})}).catch(e => console.log("tg", e.message));
+}
+// midnight in the Netherlands, for "today"
+const nlDay = t => { const s = new Date(t).toLocaleString("sv-SE", {timeZone: "Europe/Amsterdam"}), off = Math.round((Date.parse(s.replace(" ", "T") + "Z") - t) / 6e4) * 6e4;
+  return {start: Date.parse(s.slice(0, 10) + "T00:00:00Z") - off, date: s.slice(0, 10)}; };
+const nlTime = t => new Date(t).toLocaleString("en-GB", {timeZone: "Europe/Amsterdam", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+async function tgStats(env){
+  const db = env.DB, now = Date.now(), d = nlDay(now), week = d.start - 6 * 864e5;
+  const [r] = (await db.batch([db.prepare(`SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM users WHERE created >= ?1) AS newToday, (SELECT COUNT(*) FROM users WHERE created >= ?2) AS newWeek,
+    (SELECT COUNT(*) FROM sessions WHERE expires > ?3) AS logins, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COUNT(*) FROM reports WHERE kind = 'stats' AND t >= ?1) AS scansToday,
+    (SELECT COUNT(*) FROM reports WHERE kind = 'stats' AND t >= ?2) AS scansWeek, (SELECT COUNT(*) FROM chars) AS chars, (SELECT COUNT(*) FROM suggestions WHERE status = 'new') AS open,
+    (SELECT COUNT(*) FROM suggestions WHERE t >= ?1) AS suggToday, (SELECT COUNT(*) FROM reports WHERE kind = 'item' AND t >= ?1) AS fbToday, (SELECT COALESCE(SUM(eur), 0) FROM kofi WHERE t >= ?4) AS kofi`)
+    .bind(d.start, week, now, monthStart(now))]))[0].results;
+  const v = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'visitors'").first().catch(() => null), vis = v && JSON.parse(v.data);
+  const today = vis && vis.days ? vis.days[d.date] : null;
+  return [`📅 Today (${d.date})`, `👥 Visitors: ${today != null ? today : "?"}${vis && vis.tot && vis.tot["7"] != null ? ` · 7 days: ${vis.tot["7"]}` : ""}${v ? ` (counted ${nlTime(v.t)})` : ""}`,
+    `🆕 New accounts: ${r.newToday} · 7 days: ${r.newWeek}`, `📸 Stat scans: ${r.scansToday} · 7 days: ${r.scansWeek}`, `💬 Item feedback: ${r.fbToday} · requests: ${r.suggToday}`, "",
+    `In all: ${r.users} accounts (${r.logins} logged in), ${r.chars} characters, ${r.scans} scans`, `📥 Open requests: ${r.open}`, `☕ Ko-fi this month: €${Math.round(r.kofi)} of €${COST}`].join("\n");
+}
+const TG_HELP = "Commands:\n/stats – today and totals\n/requests – the open requests\n/feedback – the last item feedback comments\n/users – the newest accounts\n/user <name> – find an account\n/switches – what is switched off\n/help – this list";
+async function tgAnswer(env, text){
+  const db = env.DB, [cmd, ...rest] = text.trim().split(/\s+/), arg = rest.join(" ").slice(0, 40), c = cmd.toLowerCase().replace(/@\w+$/, "");
+  if (c === "/start" || c === "/help") return TG_HELP;
+  if (c === "/stats" || c === "/today") return await tgStats(env);
+  if (c === "/requests"){
+    const {results} = await db.prepare("SELECT uname, sender, msg, topic, site, t FROM suggestions WHERE status = 'new' ORDER BY t DESC LIMIT 6").all();
+    const n = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE status = 'new'").first()).n;
+    return results.length ? `📥 ${n} open request${n === 1 ? "" : "s"}${n > 6 ? ", newest 6" : ""}:\n\n` + results.map(r => `• ${nlTime(r.t)} · ${tgText(r.uname || r.sender || "not logged in", 40)} · ${r.site}/${r.topic}\n“${tgText(r.msg, 200)}”`).join("\n\n") + "\n\nAnswer them on the admin page: https://damagecheck.it/admin.html" : "📥 No open requests.";
+  }
+  if (c === "/feedback"){
+    const {results} = await db.prepare("SELECT name, slot, item, reason, note, t FROM reports WHERE kind = 'item' AND COALESCE(note, '') != '' ORDER BY t DESC LIMIT 6").all();
+    return results.length ? "💬 Last item feedback:\n\n" + results.map(r => `• ${nlTime(r.t)} · ${tgText(r.name || "?", 40)} · ${tgText(r.slot || "item", 12)}: ${tgText(r.item || "?", 60)}${r.reason ? " · " + tgText(r.reason, 40) : ""}\n“${tgText(r.note, 200)}”`).join("\n\n") : "💬 No item feedback with a comment yet.";
+  }
+  if (c === "/users"){
+    const {results} = await db.prepare("SELECT id, name, created FROM users ORDER BY created DESC LIMIT 8").all();
+    return "🆕 Newest accounts:\n" + results.map(u => `• ${nlTime(u.created || 0)} · ${tgText(u.name, 40)} (${u.id})`).join("\n");
+  }
+  if (c === "/user"){
+    if (arg.length < 2) return "Type a name after it, e.g. /user Thranduil";
+    const q = "%" + arg.replace(/[%_]/g, "") + "%", {results} = await db.prepare(`SELECT u.id, u.name, u.created, (SELECT COUNT(*) FROM chars WHERE user = u.id) AS chars, (SELECT COUNT(*) FROM reports WHERE user = u.id AND kind = 'stats') AS scans,
+      (SELECT MAX(expires) FROM sessions WHERE user = u.id) AS seen, EXISTS (SELECT 1 FROM bans WHERE id = u.id) AS banned FROM users u WHERE u.name LIKE ?1 OR u.id = ?2 OR u.id IN (SELECT user FROM chars WHERE name LIKE ?1) LIMIT 5`).bind(q, arg).all();
+    return results.length ? results.map(u => `👤 ${tgText(u.name, 40)} (${u.id})${u.banned ? " · BANNED" : ""}\nSince ${nlTime(u.created || 0)} · ${u.chars} characters · ${u.scans} scans${u.seen ? ` · last login ${nlTime(u.seen - SESSION_DAYS * 864e5)}` : ""}`).join("\n\n") : "Nobody found with that name.";
+  }
+  if (c === "/switches"){ const off = await offKeys(env); return off.length ? "Switched off: " + off.map(k => (SWITCHES.find(x => x.k === k) || {name: k}).name).join(", ") : "Everything is switched on."; }
+  return "I only know these.\n\n" + TG_HELP;
+}
+async function telegram(req, env){
+  const ok = new Response("ok");
+  if (!tgOn(env) || req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== await tgSecret(env)) return new Response("not allowed", {status: 403});
+  const t = await req.text(); let u; if (t.length < 20000) try { u = JSON.parse(t); } catch (e) {}
+  const m = u && u.message; if (!m || !m.chat || String(m.chat.id) !== String(env.TG_CHAT).trim() || typeof m.text !== "string") return ok;   // not Niels: no answer at all
+  let text; try { text = await tgAnswer(env, m.text); } catch (e) { text = "That didn't work: " + String(e.message || e).slice(0, 100); }
+  // the answer goes back in the reply to Telegram's call: no second request
+  return new Response(JSON.stringify({method: "sendMessage", chat_id: m.chat.id, text: text.slice(0, 4000), link_preview_options: {is_disabled: true}}), {headers: {"Content-Type": "application/json"}});
 }
