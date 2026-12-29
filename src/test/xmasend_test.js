@@ -9,7 +9,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   if(style)await c.addInitScript(s=>{if(!localStorage.getItem('msacc-xmas26')){localStorage.setItem('msacc-xmas26','1');localStorage.setItem('msacc-ny26','1');localStorage.setItem('msacc-style',s);}},style);
   const p=await c.newPage(); p.on('pageerror',e=>errs.push(e.message)); await p.clock.install({time:new Date(time)}); await p.goto('https://damagecheck.it/'+file); await p.waitForTimeout(800); return {p,c,errs};};
  const look=p=>p.evaluate(()=>({style:document.querySelector('.dbgstyle .on').textContent,seven:!!document.querySelector('.dbgstyle [data-st="9"]'),lights:document.querySelectorAll('#xlights .b').length>0,snow:!!document.getElementById('st9bg')||document.body.classList.contains('st9'),saved:localStorage.getItem('msacc-style')}));
- const gone=s=>({style:s==='10'?'8':s,seven:false,lights:false,snow:false,saved:s});
+ const gone=s=>({style:s==='10'?'7':s,seven:false,lights:false,snow:false,saved:s});
  // open at the moment itself, in three time zones (10:00 there, as UTC)
  for(const [tz,at] of [['Europe/Amsterdam','2027-01-01T09:00:00Z'],['America/Los_Angeles','2027-01-01T18:00:00Z'],['Asia/Tokyo','2027-01-01T01:00:00Z']]){
   const {p,c,errs}=await open(tz,new Date(+new Date(at)-5*60e3),'9'); let l=await look(p); assert.deepEqual([l.style,l.seven,l.lights],['7',true,true],tz+' before');
@@ -23,7 +23,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   let l=await at('2027-12-01T08:00:00Z'); assert.deepEqual([l.style,l.seven,l.lights,l.saved],['7',true,true,'9'],'December 2027 '+s);
   if(s==='6'){await p.evaluate(()=>document.querySelector('.dbgstyle [data-st="6"]').click()); assert.equal((await at('2027-12-20T08:00:00Z')).saved,'6'); }
   l=await at('2028-01-01T08:59:00Z'); assert.deepEqual([l.style,l.seven,l.saved],['9',true,'12'],'New Year 2028 '+s); if(s==='6')await p.evaluate(()=>document.querySelector('.dbgstyle [data-st="6"]').click());
-  assert.deepEqual(await at('2028-01-01T09:01:00Z'),s==='6'?{...gone('4'),saved:'6'}:{style:'9',seven:false,lights:false,snow:true,saved:'12'},'January 2028 '+s);
+  assert.deepEqual(await at('2028-01-01T09:01:00Z'),s==='6'?{...gone('4'),saved:'6'}:{style:'8',seven:false,lights:false,snow:true,saved:'12'},'January 2028 '+s);
   if(s==='9')assert.deepEqual(await at('2028-01-08T09:00:00Z'),gone('1'),'after New Year 2028'); assert(!errs.length,errs.join()); await c.close();}
  // the start of New Year, 30 December 7:00 on everyone's own clock: before it nothing changes, after it a new visitor and whoever had another style start on it, once
  for(const [tz,at] of [['Europe/Amsterdam','2026-12-30T06:00:00Z'],['America/Los_Angeles','2026-12-30T15:00:00Z'],['Asia/Tokyo','2026-12-29T22:00:00Z']]){const {p,c,errs}=await open(tz,new Date(+new Date(at)-2*60e3)),go=async m=>{await p.clock.setSystemTime(new Date(+new Date(at)+m*60e3));await p.reload();await p.waitForTimeout(500);return (await look(p)).style;},pick=n=>p.evaluate(n=>document.querySelector(`.dbgstyle [data-st="${n}"]`).click(),n);

@@ -1217,10 +1217,11 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() + d.getHour
     document.addEventListener("click", ev => { if (moved && box.contains(ev.target)){ moved = false; ev.stopImmediatePropagation(); ev.preventDefault(); } }, true); }
   box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
   // a style that is off has no button and shows as style 1. What the visitor chose stays saved: it counts on the admin page and comes back when the style is on again
-  const offDraw = () => { box.querySelectorAll("[data-st]").forEach(b => { b.hidden = isOff(b.dataset.st) || (b.dataset.st === "12" && !nyOn()); }); if (isOff(cur)) apply("1", false); };
+  // The buttons that are there are always numbered 1, 2, 3, ... without gaps (admin.html counts the same way)
+  const offDraw = () => { let n = 0; box.querySelectorAll("[data-st]").forEach(b => { b.hidden = isOff(b.dataset.st) || (b.dataset.st === "12" && !nyOn()); if (!b.hidden) b.textContent = ++n; }); if (isOff(cur)) apply("1", false); };
   window.__styleOff = off => { offs = off.filter(k => k.startsWith("style-")); try { localStorage.setItem(OFFKEY, JSON.stringify(offs)); } catch(e){} offDraw(); };
   if (!isOff(cur)) apply(cur); offDraw();
-  const xmasEnd = () => { if (xmasOn()) return; clearInterval(xmasT); box.querySelector('[data-st="9"]').remove(); const li = document.getElementById("xlights"); if (li) li.remove(); if (cur === "9") apply("1"); };
+  const xmasEnd = () => { if (xmasOn()) return; clearInterval(xmasT); box.querySelector('[data-st="9"]').remove(); offDraw(); const li = document.getElementById("xlights"); if (li) li.remove(); if (cur === "9") apply("1"); };
   const nyEnd = () => { offDraw(); if (!nyOn() && cur === "12") apply("1"); }; setInterval(nyEnd, 60e3); nyEnd();
   const xmasT = setInterval(xmasEnd, 60e3); xmasEnd();   // every minute: one long timer would run late on a computer that slept
 })();
