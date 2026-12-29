@@ -239,8 +239,9 @@ async function online(req, origin, env, out){
 
 /* ---------- the support bar in the footer: what came in through Ko-fi this calendar month (UTC) against what the website costs ----------
    Ko-fi calls /kofi after every payment (ko-fi.com/manage/webhooks; form field "data" = JSON). Only the SHA-256 of the token there is kept (hub86 'kofi'), an owner
-   fills it in on the admin page, Ads. We keep the id, the amount in euros and the moment, never a name or e-mail address. For the custom banner also the payer's Discord id, or else a hash of
-   the address that can't be turned back (until it is claimed, a year at most). Its test button counts as 0: it only shows that the link works. */
+   fills it in on the admin page, Ads. We keep the id, the amount in euros, the moment and, for a year at most, what an admin needs to approve the donation (Niels, 29 Dec): kofi.info = the name and message from Ko-fi, what was paid
+   for, and the characters linked to the account at that moment. Whose it is: the payer's Discord id, or else a hash of the address that can't be turned back (until it is claimed); never the address itself.
+   kofi.ok: empty = waits on the admin page, 1 = approved, 0 = declined. Its test button counts as 0: it only shows that the link works. */
 const COST = 110, KOFI_TEST = "00000000-1111-2222-3333-444444444444";   // euros a month
 const KOFI_CODE = /\bDC[-\s]?([2-9A-HJ-NP-Z]{6})\b/i;   // in the message of a payment: whose it is (kofilink)
 const KOFI_WAIT = 36e5;   // someone who fills in an address we don't know yet: a payment with it in the next hour is theirs (kofiwait)
@@ -267,22 +268,38 @@ async function kofi(req, env, out){
   if (!who && addr) who = ((await env.DB.prepare("SELECT user FROM kofilink WHERE mail = ?").bind(addr).first()) || {}).user || null;
   let mail = who ? null : addr;
   if (mail){ const w = await env.DB.prepare("DELETE FROM kofiwait WHERE mail = ? AND t > ? RETURNING user").bind(mail, Date.now() - KOFI_WAIT).first(); if (w){ who = w.user; mail = null; via = "mail"; } }   // the buyer was on the site before this message
-  await env.DB.batch([env.DB.prepare("UPDATE kofi SET mail = NULL WHERE mail IS NOT NULL AND t < ?").bind(Date.now() - 365 * 864e5),
-    env.DB.prepare("INSERT OR IGNORE INTO kofi (id, eur, t, user, mail, via) VALUES (?, ?, ?, ?, ?, ?)").bind(id, test ? 0 : Math.round(n / ((await rates(env))[b.currency] || 1) * 100) / 100, at, who, mail, who ? via : null),   // sent twice = the same id, counts once
+  const info = test ? null : JSON.stringify({name: kofiFrom(b), msg: plain(b.message, 500), paid: `${n.toFixed(2)} ${kofiCur(b)}`, what: [kofiHead(b), ...kofiItems(b)].join(" · "), chars: who ? await linkedChars(env, who) : []});
+  await env.DB.batch([env.DB.prepare("UPDATE kofi SET mail = NULL, info = NULL WHERE (mail IS NOT NULL OR info IS NOT NULL) AND t < ?").bind(Date.now() - 365 * 864e5),
+    env.DB.prepare("INSERT OR IGNORE INTO kofi (id, eur, t, user, mail, via, info) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, test ? 0 : Math.round(n / ((await rates(env))[b.currency] || 1) * 100) / 100, at, who, mail, who ? via : null, info),   // sent twice = the same id, counts once
     env.DB.prepare("UPDATE hub86 SET t = 0 WHERE k = 'online'")]);   // counted again at the next look, so the bar moves right away
   await tg(env, kofiText(b, n, test, who && await env.DB.prepare("SELECT name FROM users WHERE id = ?").bind(who).first()), "kofi");   // Ko-fi's own test button too, so the link can be checked
   return out({ok: true});
 }
 
 // one Telegram message for everything from Ko-fi: a donation and a purchase (shop order) look alike, with what kind it is on top. What a supporter typed is information only
+const kofiCur = b => String(b.currency || "").replace(/[^A-Z]/g, "").slice(0, 3), kofiFrom = b => plain(b.is_public === false ? "(private)" : b.from_name || "?", 60);
+const kofiHead = b => { const type = String(b.type || ""); return /shop/i.test(type) ? "🛒 Ko-fi purchase" : /subscr/i.test(type) || b.is_subscription_payment ? "⭐ Ko-fi membership" : /commission/i.test(type) ? "🎨 Ko-fi commission" : "☕ Ko-fi donation"; };
+const kofiItems = b => [...(Array.isArray(b.shop_items) && b.shop_items.length ? ["Product: " + b.shop_items.slice(0, 5).map(i => `${plain(i.variation_name || i.direct_link_code || "item", 60)}${+i.quantity > 1 ? " ×" + (+i.quantity) : ""}`).join(", ")] : []), ...(b.tier_name ? ["Tier: " + plain(b.tier_name, 60)] : [])];
+// the characters linked to an account right now, as text
+const linkedChars = async (env, id) => (await env.DB.prepare("SELECT shown, world, level, job FROM chars WHERE user = ? ORDER BY level DESC LIMIT 10").bind(id).all()).results.map(c => `${c.shown} (${[c.level && "Lv. " + c.level, c.job, c.world].filter(Boolean).join(", ")})`);
+// an admin judges a donation. Only a yes opens the custom banner, and tells the player in the inbox on the site (Niels, 29 Dec). to: the Discord id or character name an admin filled in, for a payment that wasn't matched, or wrongly
+async function kofiJudge(env, b, out, log){
+  const db = env.DB, now = Date.now(), id = String(b.id || ""), K = await db.prepare("SELECT eur, user, info FROM kofi WHERE id = ? AND eur > 0 AND ok IS NOT 1").bind(id).first(); if (!K) return out({ok: false, error: "no such donation, or it is approved already"}, 404);
+  if (b.yes !== true){ await db.prepare("UPDATE kofi SET ok = 0 WHERE id = ? AND ok IS NULL").bind(id).run(); await log("donation", K.user, `€${K.eur} declined`); return out({ok: true}); }
+  const to = plain(b.to, 40), L = to ? (await db.prepare("SELECT id FROM users WHERE id = ?1 UNION SELECT user FROM chars WHERE name = ?2 AND user IS NOT NULL").bind(to, to.toLowerCase()).all()).results : [], who = to ? L.length === 1 && L[0].id : K.user;
+  if (!who) return out({ok: false, error: !to ? "fill in whose donation it is first" : L.length ? "more accounts have a character with that name, use the Discord id" : "no account on the site with that Discord id or character"}, 400);
+  const U = await db.prepare("SELECT name FROM users WHERE id = ?").bind(who).first(); if (!U) return out({ok: false, error: "that account is gone"}, 404);
+  const info = JSON.stringify({...JSON.parse(K.info || "{}"), ...(who === K.user ? {} : {chars: await linkedChars(env, who)})}), s = rand(16), mine = "EXISTS (SELECT 1 FROM kofi WHERE id = ? AND ok IS NOT 1)";
+  // seen: the inbox and its number are the notice, not the thank-you for a suggestion
+  const r = await db.batch([db.prepare(`INSERT INTO letters (sugg, admin, msg, t) SELECT ?, 1, ?, ? WHERE ${mine}`).bind(s, "Your donation is approved, thank you so much for your support! As a thank-you you can get your own custom banner: a border around your character that nobody else has. Click the button to tell us how it should look, now or whenever you like.", now, id),
+    db.prepare(`INSERT INTO suggestions (id, user, uname, msg, topic, status, t, decided, seen) SELECT ?, ?, ?, ?, 'kofi', 'accepted', ?, ?, ? WHERE ${mine}`).bind(s, who, U.name, `Your donation of €${K.eur} on Ko-fi`, now, now, now, id),
+    db.prepare(`UPDATE kofi SET ok = 1, user = ?, mail = NULL, via = CASE WHEN user IS ? THEN via ELSE 'admin' END, info = ? WHERE id = ? AND ok IS NOT 1`).bind(who, who, info, id)]);
+  if (r[2].meta.changes) await log("donation", who, `€${K.eur} approved`); return out({ok: true});
+}
 function kofiText(b, n, test, user){
-  const type = String(b.type || ""), cur = String(b.currency || "").replace(/[^A-Z]/g, "").slice(0, 3), items = Array.isArray(b.shop_items) ? b.shop_items.slice(0, 5) : [];
-  const head = /shop/i.test(type) ? "🛒 Ko-fi purchase" : /subscr/i.test(type) || b.is_subscription_payment ? "⭐ Ko-fi membership" : /commission/i.test(type) ? "🎨 Ko-fi commission" : "☕ Ko-fi donation";
-  return [`${test ? "🧪 TEST from Ko-fi · " : ""}${head}: ${Number.isFinite(n) ? n.toFixed(2) : "?"} ${cur}`,
-    ...(items.length ? ["Product: " + items.map(i => `${tgText(i.variation_name || i.direct_link_code || "item", 60)}${+i.quantity > 1 ? " ×" + (+i.quantity) : ""}`).join(", ")] : []),
-    ...(b.tier_name ? ["Tier: " + tgText(b.tier_name, 60)] : []),
-    `From: ${tgText(b.is_public === false ? "(private)" : b.from_name || "?", 60)}${user ? ` · account: ${tgText(user.name, 40)}` : " · not linked to an account yet"}`,
-    ...(b.message ? ["", "“" + tgText(b.message, 400) + "”"] : [])].join("\n");
+  return [`${test ? "🧪 TEST from Ko-fi · " : ""}${kofiHead(b)}: ${Number.isFinite(n) ? n.toFixed(2) : "?"} ${kofiCur(b)}`, ...kofiItems(b).map(x => tgText(x, 300)),
+    `From: ${tgText(kofiFrom(b), 60)}${user ? ` · account: ${tgText(user.name, 40)}` : " · not linked to an account yet"}`,
+    ...(b.message ? ["", "“" + tgText(b.message, 400) + "”"] : []), ...(test ? [] : ["", "Waits for a yes: https://damagecheck.it/admin.html#ads"])].join("\n");
 }
 
 /* ---------- the custom banner of a Ko-fi supporter (src/banner.js): a border around the character block, made by Claude ----------
@@ -293,14 +310,14 @@ function kofiText(b, n, test, user){
 const BANNER_ROUTINE = "trig_013NPo8wcuh8fPNgDQMaFeC8", BANNER_MAX = 3, BANNER_BUSY = 3 * 3600e3, BANNER_DAY = 25;
 const BANNER_WHY = {rules: "it doesn't fit our rules", person: "it shows a real person", unclear: "we couldn't tell what it should look like", other: "it can't be made as a banner", owner: "it wasn't approved"};
 const bannerOpen = async env => !!env.CLAUDE_BANNER_TOKEN && !(await offKeys(env)).includes("banner");
-const bannerPaid = async (env, id) => !!await env.DB.prepare("SELECT 1 FROM kofi WHERE user = ? AND eur > 0").bind(id).first();   // Ko-fi itself told us of the payment (kofi), and it belongs to this account
+const bannerPaid = async (env, id) => !!await env.DB.prepare("SELECT 1 FROM kofi WHERE user = ? AND eur > 0 AND ok = 1").bind(id).first();   // Ko-fi itself told us of the payment (kofi), it belongs to this account, and an admin approved it
 async function bannerState(env, user){
   const db = env.DB, now = Date.now();
   await db.prepare("UPDATE banners SET state = 'late', key = NULL WHERE user = ? AND state = 'busy' AND t < ?").bind(user.id, now - BANNER_BUSY).run();
   const L = (await db.prepare("SELECT id, k, state, why, img, t FROM banners WHERE user = ? ORDER BY t").bind(user.id).all()).results, last = L[L.length - 1];
   const wait = !L.length && !!await db.prepare("SELECT 1 FROM kofiwait WHERE user = ? AND t > ?").bind(user.id, now - KOFI_WAIT).first();
-  const paid = await bannerPaid(env, user.id), can = paid;   // only a real donation, also for an owner (Niels, 29 Dec)
-  return {can, paid, wait: wait && !can, open: await bannerOpen(env), left: Math.max(0, BANNER_MAX - L.filter(b => ["ask", "busy", "done", "gone"].includes(b.state)).length), last: last ? {state: last.state, why: BANNER_WHY[last.why], k: last.k, t: last.t} : null,
+  const paid = await bannerPaid(env, user.id), can = paid, check = !can && !!await db.prepare("SELECT 1 FROM kofi WHERE user = ? AND eur > 0 AND ok IS NULL").bind(user.id).first();   // only a real donation, also for an owner (Niels, 29 Dec)
+  return {can, paid, check, wait: wait && !can && !check, open: await bannerOpen(env), left: Math.max(0, BANNER_MAX - L.filter(b => ["ask", "busy", "done", "gone"].includes(b.state)).length), last: last ? {state: last.state, why: BANNER_WHY[last.why], k: last.k, t: last.t} : null,
     list: L.filter(b => b.state === "done").map(b => ({k: b.k, id: b.id, ...JSON.parse(b.img)}))};
 }
 async function banner(req, env, user, out){
@@ -316,7 +333,7 @@ async function banner(req, env, user, out){
   if (b.op === "mail"){
     const who = await sha("kofi" + user.id), mail = plain(b.mail, 200).toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(mail)) return out({ok: false, error: "bad address"}, 400);
     const [, tried] = await db.batch([db.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(who, now), db.prepare("SELECT COUNT(*) AS n FROM suggrate WHERE ip = ? AND t > ?").bind(who, now - 36e5)]); if (tried.results[0].n > 5) return out({ok: false, error: "too many"}, 429);
-    const h = await hmac(env, "kofi" + mail), r = await db.prepare("UPDATE kofi SET user = ?, mail = NULL, via = 'mail' WHERE mail = ? AND user IS NULL").bind(user.id, h).run();
+    const h = await hmac(env, "kofi" + mail), r = await db.prepare("UPDATE kofi SET user = ?, mail = NULL, via = 'mail', info = json_set(COALESCE(info, '{}'), '$.chars', json(?)) WHERE mail = ? AND user IS NULL").bind(user.id, JSON.stringify(await linkedChars(env, user.id)), h).run();
     if (!r.meta.changes) await db.batch([db.prepare("DELETE FROM kofiwait WHERE user = ? OR t < ?").bind(user.id, now - KOFI_WAIT), db.prepare("INSERT OR IGNORE INTO kofiwait (mail, user, t) VALUES (?, ?, ?)").bind(h, user.id, now)]); return all(); }
   if (b.op !== "ask") return out({ok: false, error: "bad request"}, 400);
   const name = String(b.name || "").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 20), wish = plain(String(b.wish || "").replace(/[^\p{L}\p{N}\s.,!?'’"&():;+-]/gu, " ").replace(/\s+/g, " "), 300), pic = (/^data:image\/jpeg;base64,(\/9j\/[A-Za-z0-9+\/]+=*)$/.exec(b.pic) || [])[1]; if (wish.length < 5 && !pic) return out({ok: false, error: "no wish"}, 400);
@@ -636,7 +653,7 @@ const questerList = () => QUESTER_PARTS.map(([k, name]) => ({k, name}));
 const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
 const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
 // an account is deleted: its medals, invites and claimed characters go, its suggestions stay without a name
-const forget = (env, id) => ["UPDATE kofi SET user = NULL WHERE user = ?", "DELETE FROM kofiwait WHERE user = ?", "DELETE FROM kofilink WHERE user = ?", "DELETE FROM bannerpics WHERE id IN (SELECT id FROM banners WHERE user = ?)", "DELETE FROM banners WHERE user = ?", "DELETE FROM push WHERE user = ?", "DELETE FROM spotpics WHERE id IN (SELECT id FROM spots WHERE user = ?)", "DELETE FROM spots WHERE user = ?", "DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM apikeys WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?", ...ML_FORGET].map(q => env.DB.prepare(q).bind(id));
+const forget = (env, id) => ["UPDATE kofi SET user = NULL, info = NULL, ok = COALESCE(ok, 0) WHERE user = ?", "DELETE FROM kofiwait WHERE user = ?", "DELETE FROM kofilink WHERE user = ?", "DELETE FROM bannerpics WHERE id IN (SELECT id FROM banners WHERE user = ?)", "DELETE FROM banners WHERE user = ?", "DELETE FROM push WHERE user = ?", "DELETE FROM spotpics WHERE id IN (SELECT id FROM spots WHERE user = ?)", "DELETE FROM spots WHERE user = ?", "DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM apikeys WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?", ...ML_FORGET].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
   const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(), qu = !!b && b.app === "quester"; if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
@@ -666,13 +683,13 @@ async function inbox(req, env, user, out){
   if (b.seen !== undefined){ await env.DB.prepare(`UPDATE letters SET readt = ? WHERE admin = 1 AND readt IS NULL AND id <= ? AND ${mine}`).bind(now, +b.seen || 0, user.id).run(); return out({ok: true}); }
   if (b.to !== undefined){
     const to = String(b.to), msg = plain(b.msg, 2000); if (!msg) return out({ok: false, error: "no message"}, 400);
-    if (!await env.DB.prepare("SELECT 1 FROM suggestions WHERE id = ? AND user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1)").bind(to, user.id).first()) return out({ok: false, error: "no such conversation"}, 404);
+    if (!await env.DB.prepare("SELECT 1 FROM suggestions WHERE id = ? AND user = ? AND topic IS NOT 'kofi' AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1)").bind(to, user.id).first()) return out({ok: false, error: "no such conversation"}, 404);
     if ((await env.DB.prepare(`SELECT COUNT(*) AS n FROM letters WHERE admin = 0 AND t > ? AND ${mine}`).bind(now - 36e5, user.id).first()).n >= 10) return out({ok: false, error: "too many"}, 429);
     await env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 0, ?, ?)").bind(to, msg, now).run();
     await tg(env, `✉️ ${user.name} answered in the inbox\n\n“${tgText(msg, 600)}”`, "inbox"); return out({ok: true});
   }
   const L = (await withLetters(env.DB, "WHERE user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id) ORDER BY (SELECT MAX(id) FROM letters WHERE sugg = suggestions.id) DESC LIMIT 50", user.id));
-  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, ad: s.topic === "ads", api: s.topic === "api", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
+  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, ad: s.topic === "ads", api: s.topic === "api", kofi: s.topic === "kofi", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
 }
 // suggestions with their conversation, oldest message first
 async function withLetters(db, where, ...bind){
@@ -1540,7 +1557,7 @@ async function ensure(env){
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE mlbuds ADD COLUMN ask TEXT").run(); } catch (e) {}   // already there. The character that was asked, of somebody who isn't on Maple Leaf yet
-  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "kofi ADD COLUMN via TEXT", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "kofi ADD COLUMN via TEXT", "kofi ADD COLUMN info TEXT", "kofi ADD COLUMN ok INTEGER", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
   await env.DB.batch([env.DB.prepare("CREATE INDEX IF NOT EXISTS kofi_user ON kofi(user)")]);
   try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
   try { await oldLevels(env.DB); } catch (e) { console.log("old levels", e.message); }
@@ -1576,7 +1593,7 @@ async function admin(req, url, env, me, out){
     const bans = (await db.prepare("SELECT id, name, reason, t FROM bans ORDER BY t DESC").all()).results;
     const admins = (await db.prepare("SELECT id, name, by, t FROM admins ORDER BY t").all()).results;
     const requests = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions s WHERE topic IS NOT 'ads' AND (status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL))").first()).n;
-    const ads = (await db.prepare("SELECT COUNT(*) + (SELECT COUNT(*) FROM banners WHERE state = 'ask') AS n FROM suggestions s WHERE topic = 'ads' AND (status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL))").first()).n;
+    const ads = (await db.prepare("SELECT COUNT(*) + (SELECT COUNT(*) FROM banners WHERE state = 'ask') + (SELECT COUNT(*) FROM kofi WHERE eur > 0 AND ok IS NULL) AS n FROM suggestions s WHERE topic = 'ads' AND (status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL))").first()).n;
     return out({ok: true, requests, ads, me: me.id, owner: isOwner(env, me.id), owners: String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), admins, users: results.map(r => Object.assign(r, {role: isOwner(env, r.id) ? "owner" : r.admin ? "admin" : "",avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined, st: undefined, page: undefined}, accountChar(r))), bans});
   }
   // the numbers on the home page of the admin: counts only. tz = the browser's getTimezoneOffset(), so a day starts at its own midnight
@@ -1592,7 +1609,7 @@ async function admin(req, url, env, me, out){
       one("SELECT (SELECT COUNT(DISTINCT m.user) FROM medals m, json_each(m.data, '$.got') j WHERE j.value != '[]') AS players, (SELECT COUNT(*) FROM invited) AS invited"),
       one("SELECT j.key AS k, COUNT(*) AS n FROM medals m, json_each(m.data, '$.got') j WHERE j.value != '[]' GROUP BY j.key ORDER BY n DESC"),
       one("SELECT json_extract(data, '$.frame') AS k, COUNT(*) AS n FROM medals WHERE json_extract(data, '$.frame') != '' GROUP BY 1 ORDER BY n DESC"),
-      one("SELECT CASE WHEN topic = 'ads' THEN 'ads' WHEN site = 'quester' THEN 'quester' ELSE 'site' END AS k, COUNT(*) AS n, SUM(status = 'new') AS fresh FROM suggestions GROUP BY 1"),
+      one("SELECT CASE WHEN topic = 'ads' THEN 'ads' WHEN site = 'quester' THEN 'quester' ELSE 'site' END AS k, COUNT(*) AS n, SUM(status = 'new') AS fresh FROM suggestions WHERE topic IS NOT 'kofi' GROUP BY 1"),
       one("SELECT (SELECT COUNT(*) FROM reports WHERE kind = 'equip') AS equip, (SELECT COUNT(*) FROM reports WHERE kind = 'item') AS item, (SELECT COUNT(*) FROM charlevels) AS levels, (SELECT COUNT(*) FROM crlevels) AS crlevels, (SELECT COUNT(*) FROM letters) AS letters, (SELECT COUNT(*) FROM announcements) AS notices, (SELECT COUNT(*) FROM spots WHERE state = 'on' AND til > ?1) AS spots, (SELECT COUNT(*) FROM audit) AS audit, (SELECT COUNT(*) FROM parties, json_each(parties.data) j WHERE json_extract(j.value, '$.til') > ?1) AS parties, (SELECT COUNT(DISTINCT guild) FROM partybots) AS partybots, (SELECT COUNT(*) FROM mlusers) AS mlusers, (SELECT COUNT(*) FROM mlposts) AS mlposts, (SELECT COUNT(*) FROM mlnotes) AS mlnotes, (SELECT COUNT(*) FROM banners WHERE state = 'done') AS banners, (SELECT COUNT(DISTINCT user) FROM kofi) AS supporters").bind(now)])).map(r => r.results);
     const vis = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'visitors'").first();
     return out({ok: true, visitors: vis && {...JSON.parse(vis.data), t: vis.t}, scans: scans[0], days, chars: chars[0], jobs, levels, gear: gear[0], medals: medals[0], got, frames, msgs, rest: rest[0]});
@@ -1604,7 +1621,7 @@ async function admin(req, url, env, me, out){
     const reports = (await db.prepare(REP + " WHERE user = ? ORDER BY t DESC LIMIT 300").bind(id).all()).results.map(withFault);
     const ban = await db.prepare("SELECT reason, t FROM bans WHERE id = ?").bind(id).first(), adm = await db.prepare("SELECT by, t FROM admins WHERE id = ?").bind(id).first();
     const role = isOwner(env, id) ? "owner" : adm ? "admin" : "";
-    const requests = await withLetters(db, "WHERE user = ? AND topic IS NOT 'ads' ORDER BY t DESC LIMIT 100", id);
+    const requests = await withLetters(db, "WHERE user = ? AND topic IS NOT 'ads' AND topic IS NOT 'kofi' ORDER BY t DESC LIMIT 100", id);
     const audit = (await db.prepare("SELECT t, action, detail, (SELECT name FROM users WHERE id = admin) AS by FROM audit WHERE target = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
     const mr = u && await db.prepare("SELECT data, fix FROM medals WHERE user = ?").bind(id).first(), md = mr && JSON.parse(mr.data), own = u ? await ownsSecret(env, id) : [];
@@ -1686,10 +1703,10 @@ async function admin(req, url, env, me, out){
     const scans = ids.map(id => ({id, changed: changed[id] || null, user: who[id] && who[id].user || null, uname: who[id] && who[id].user ? who[id].name || "" : "", created: who[id] && who[id].t || null}));
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
   }
-  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), requests: await withLetters(db, "WHERE topic IS NOT 'ads' ORDER BY t DESC LIMIT 1000")});
+  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), requests: await withLetters(db, "WHERE topic IS NOT 'ads' AND topic IS NOT 'kofi' ORDER BY t DESC LIMIT 1000")});
   if (p === "spots" && req.method === "GET"){
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
-    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, banners: (await db.prepare("SELECT b.id, b.user, b.name, b.redo, b.wish, b.state, b.why, b.t, u.name AS uname, CASE WHEN b.state = 'ask' THEN (SELECT pic FROM bannerpics WHERE id = b.id AND part = 'wish') END AS pic, (SELECT json_object('eur', eur, 't', t, 'via', via) FROM kofi WHERE user = b.user AND eur > 0 ORDER BY via = 'mail', t DESC LIMIT 1) AS paid FROM banners b LEFT JOIN users u ON u.id = b.user ORDER BY b.t DESC LIMIT 100").all()).results, claude: !!env.CLAUDE_BANNER_TOKEN, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
+    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, banners: (await db.prepare("SELECT b.id, b.user, b.name, b.redo, b.wish, b.state, b.why, b.t, u.name AS uname, CASE WHEN b.state = 'ask' THEN (SELECT pic FROM bannerpics WHERE id = b.id AND part = 'wish') END AS pic, (SELECT json_object('eur', eur, 't', t, 'via', via) FROM kofi WHERE user = b.user AND eur > 0 AND ok = 1 ORDER BY via = 'mail', t DESC LIMIT 1) AS paid FROM banners b LEFT JOIN users u ON u.id = b.user ORDER BY b.t DESC LIMIT 100").all()).results, donations: (await db.prepare("SELECT k.id, k.eur, k.t, k.user, k.via, k.info, k.ok, u.name AS uname FROM kofi k LEFT JOIN users u ON u.id = k.user WHERE k.eur > 0 ORDER BY k.ok IS NOT NULL, k.t DESC LIMIT 50").all()).results, claude: !!env.CLAUDE_BANNER_TOKEN, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   if (p === "styles" && req.method === "GET"){ await styleTimers(env); return out({ok: true, timers: (await db.prepare("SELECT k, at, state FROM styletimers ORDER BY at").all()).results, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
@@ -1799,6 +1816,7 @@ async function admin(req, url, env, me, out){
       if (typeof b.yes === "boolean"){ const r = await bannerJudge(env, id, b.yes, out); if (r.ok) await log(a, id, b.yes ? "approved" : "declined"); return r; }
       const r = await db.prepare("UPDATE banners SET state = 'gone' WHERE id = ? AND state = 'done'").bind(id).run(); if (!r.meta.changes) return out({ok: false, error: "no such banner"}, 404);
       await db.prepare("DELETE FROM bannerpics WHERE id = ?").bind(id).run(); await log(a, id, "removed"); return out({ok: true}); }
+    if (a === "donation") return await kofiJudge(env, b, out, log);   // every admin may (Niels)
     if (a === "kofi"){
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can link Ko-fi"}, 403); const k = String(b.token || "").trim(); if (!/^[\w-]{16,80}$/.test(k)) return out({ok: false, error: "that is not a token"}, 400);
       await db.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('kofi', ?, ?)").bind(await sha(k), now).run(); await log(a, "", "token filled in"); return out({ok: true});
@@ -1909,7 +1927,7 @@ async function tgStats(env){
   const [r] = (await db.batch([db.prepare(`SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM users WHERE created >= ?1) AS newToday, (SELECT COUNT(*) FROM users WHERE created >= ?2) AS newWeek,
     (SELECT COUNT(*) FROM sessions WHERE expires > ?3) AS logins, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COUNT(*) FROM reports WHERE kind = 'stats' AND t >= ?1) AS scansToday,
     (SELECT COUNT(*) FROM reports WHERE kind = 'stats' AND t >= ?2) AS scansWeek, (SELECT COUNT(*) FROM chars) AS chars, (SELECT COUNT(*) FROM suggestions WHERE status = 'new') AS open,
-    (SELECT COUNT(*) FROM suggestions WHERE t >= ?1) AS suggToday, (SELECT COUNT(*) FROM reports WHERE kind = 'item' AND t >= ?1) AS fbToday, (SELECT COALESCE(SUM(eur), 0) FROM kofi WHERE t >= ?4) AS kofi`)
+    (SELECT COUNT(*) FROM suggestions WHERE t >= ?1 AND topic IS NOT 'kofi') AS suggToday, (SELECT COUNT(*) FROM reports WHERE kind = 'item' AND t >= ?1) AS fbToday, (SELECT COALESCE(SUM(eur), 0) FROM kofi WHERE t >= ?4) AS kofi`)
     .bind(d.start, week, now, monthStart(now))]))[0].results;
   const v = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'visitors'").first().catch(() => null), vis = v && JSON.parse(v.data);
   const today = vis && vis.days ? vis.days[d.date] : null;
