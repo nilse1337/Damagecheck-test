@@ -1106,7 +1106,7 @@ const IMPBACK = `<button type="button" class="btn impback" data-close="impModal"
 const liveScanOn = () => navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
 /* the framed "in testing" card; btn: its button. Phones: data-statcam / data-gearcam open the explanation first (camTut) */
 const betaCard = btn => `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value — and please be patient if you decide to use this.</small>${btn}</div>`;
-const camCard = kind => liveScanOn() ? betaCard(`<button type="button" class="btn" ${kind === "gear" ? 'data-gearcam="1"' : `data-statcam="${kind}"`}>Try it</button>`) : "";
+const camCard = kind => liveScanOn() && !(window.__siteOff || []).includes("phonescan") ? betaCard(`<button type="button" class="btn" ${kind === "gear" ? 'data-gearcam="1"' : `data-statcam="${kind}"`}>Try it</button>`) : "";
 function phoneShot(kind, next){
   const what = kind === "gear" ? "Screenshots of your item tooltips" : kind === "cinfo" ? "Screenshot of your CHARACTER INFO window" : "Stat window screenshot, DETAIL open";
   const opt = (ico, t, sub) => `<span class="mpico" aria-hidden="true">${ico}</span><span class="mptxt"><b>${t}</b><small>${sub}</small></span>`;
