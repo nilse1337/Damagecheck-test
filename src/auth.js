@@ -19,7 +19,7 @@
   const hm = location.hash.match(/^#dcauth=([\w-]+)/);
   if (hm){
     let adv = null; try { adv = sessionStorage.getItem("dc_adv_v1"); sessionStorage.removeItem("dc_adv_v1"); } catch(e){}   // logged in from the page Advertise or the window of the custom banner: back to it
-    history.replaceState(null, "", location.pathname + location.search + (adv || ""));
+    history.replaceState(null, "", location.pathname + location.search + (adv === "#banner" ? "" : adv || "")); if (adv === "#banner"){ WELCOME_PEEK = true; setTimeout(bannerShow, 0); }
     if (hm[1] !== "cancel"){ auth = {token: hm[1], user: null}; meta = {first: 1, gone: meta.gone || []}; save1(); keep(); }
   }
   // came in through a player's invite link: kept until you log in; it only counts for a new account (medals.js sends it, the Worker checks)
