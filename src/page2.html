@@ -115,14 +115,18 @@ button,input,select{font:inherit;color:inherit}
 /* header */
 header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 20px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 /* the bar on top to switch between our sites; the same one is on Quester (its assets/style.css) */
-#siteSw{position:relative;z-index:2;display:flex;gap:2px;height:34px;padding:0 20px;overflow-x:auto;scrollbar-width:none;background:color-mix(in srgb,var(--bg) 80%,var(--panel));border-bottom:1px solid var(--line);font-size:12.5px;font-weight:700}
-#siteSw a{display:flex;align-items:center;gap:6px;padding:0 12px;white-space:nowrap;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+#siteSw{position:fixed;left:0;right:0;top:0;z-index:45;display:flex;justify-content:center;gap:4px;height:46px;padding:0 12px;background:linear-gradient(var(--panel),var(--panel)) var(--bg);border-bottom:1px solid var(--line2);font-size:14px;font-weight:700;transform:translateY(-101%);transition:transform .22s ease .15s}
+#siteSw.open{transform:none;box-shadow:0 8px 24px #0007;transition-delay:.08s}
+#siteSw::after{content:"";position:absolute;left:0;right:0;top:100%;height:6px}
+#siteSw a{display:flex;align-items:center;gap:7px;padding:0 16px;white-space:nowrap;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}
+#siteSw:not(.open) a{visibility:hidden;transition:visibility 0s .4s}
 #siteSw a[hidden]{display:none}
 #siteSw a:hover{color:var(--text)}
 #siteSw a[aria-current]{color:var(--text);border-color:var(--accent)}
-#siteSw a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-@media (max-width:700px){#siteSw{padding:0 4px}#siteSw a{flex:1;justify-content:center;padding:0 6px}}
-@media (min-width:1500px){#siteSw{padding-inline:max(20px,calc((100% - var(--pageW,1357px))/2 + 20px))}}
+#siteSw :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#siteSw button{position:absolute;z-index:1;top:100%;left:50%;transform:translateX(-50%);height:16px;padding:0 12px;border:1px solid var(--line2);border-top:0;border-radius:0 0 9px 9px;background:var(--panel2);color:var(--muted);font-family:inherit;font-weight:700;font-size:10px;line-height:1;white-space:nowrap;cursor:pointer}
+@media (max-width:700px){#siteSw{padding:0 4px;font-size:12.5px}#siteSw a{flex:1;justify-content:center;padding:0 4px}#siteSw button{left:auto;right:62px;transform:none;width:44px;height:20px;padding:0;font-size:12px}#siteSw button span{display:none}}
+@media (prefers-reduced-motion:reduce){#siteSw{transition:none}}
 .logo{width:38px;height:38px;display:grid;place-items:center;background:none;border:0}
 .title b.pxbrand,body[class] .title b.pxbrand{font-family:"Press Start 2P",var(--mono)!important;font-size:13px!important;line-height:1.25;letter-spacing:0;font-weight:400;white-space:nowrap;margin-bottom:3px}
 .title b.pxbrand i{font-style:normal;color:var(--accent)}
@@ -3357,11 +3361,18 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
 .ei.crosshair{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M232%2C116h-4.72A100.21%2C100.21%2C0%2C0%2C0%2C140%2C28.72V24a12%2C12%2C0%2C0%2C0-24%2C0v4.72A100.21%2C100.21%2C0%2C0%2C0%2C28.72%2C116H24a12%2C12%2C0%2C0%2C0%2C0%2C24h4.72A100.21%2C100.21%2C0%2C0%2C0%2C116%2C227.28V232a12%2C12%2C0%2C0%2C0%2C24%2C0v-4.72A100.21%2C100.21%2C0%2C0%2C0%2C227.28%2C140H232a12%2C12%2C0%2C0%2C0%2C0-24Zm-92%2C87v-3a12%2C12%2C0%2C0%2C0-24%2C0v3a76.15%2C76.15%2C0%2C0%2C1-63-63h3a12%2C12%2C0%2C0%2C0%2C0-24H53a76.15%2C76.15%2C0%2C0%2C1%2C63-63v3a12%2C12%2C0%2C0%2C0%2C24%2C0V53a76.15%2C76.15%2C0%2C0%2C1%2C63%2C63h-3a12%2C12%2C0%2C0%2C0%2C0%2C24h3A76.15%2C76.15%2C0%2C0%2C1%2C140%2C203ZM128%2C84a44%2C44%2C0%2C1%2C0%2C44%2C44A44.05%2C44.05%2C0%2C0%2C0%2C128%2C84Zm0%2C64a20%2C20%2C0%2C1%2C1%2C20-20A20%2C20%2C0%2C0%2C1%2C128%2C148Z'/%3E%3C/svg%3E")}
 </style>
 <button type="button" class="skiplink" id="skipLink">Skip to content</button>
-<nav id="siteSw" aria-label="Our sites"><a href="./">🍁 Damage Check</a><a href="quester/">📜 Quester</a><a href="party-finder/" hidden>⚔️ Party Finder</a></nav>
+<nav id="siteSw" aria-label="Our sites"><button type="button" aria-expanded="false" aria-label="Switch site"><span>Switch site </span>▾</button><a href="./">🍁 Damage Check</a><a href="quester/">📜 Quester</a><a href="party-finder/" hidden>⚔️ Party Finder</a></nav>
 <script>
-{ const [dc, q, pf] = document.getElementById("siteSw").children;
+{ const [dc, q, pf] = document.querySelectorAll("#siteSw a");
   (window.__party ? pf : dc).setAttribute("aria-current", "page");
   if (location.hostname !== "damagecheck.it"){ pf.hidden = false; q.href = "quester-proef/"; } }   // the party finder is only on the test site so far, Quester has a trial copy there
+{ const n = document.getElementById("siteSw"), b = n.querySelector("button"), set = o => { n.classList.toggle("open", o); b.setAttribute("aria-expanded", o); };
+  // a mouse at the top edge opens it, a tap or the keyboard does so on the button
+  addEventListener("pointermove", e => { const o = n.contains(e.target); if (e.pointerType === "mouse" && o !== n.classList.contains("open")) set(o); }, {passive: true});
+  document.documentElement.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") set(false); });   // out of the window
+  b.onclick = e => { if (e.pointerType !== "mouse") set(!n.classList.contains("open")); };
+  n.onfocusout = e => { if (!n.contains(e.relatedTarget)) set(false); };
+  addEventListener("pointerdown", e => { if (!n.contains(e.target)) set(false); }); }
 </script>
 <header>
   <div class="logo" title="MS Classic Damage Check"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></div>
