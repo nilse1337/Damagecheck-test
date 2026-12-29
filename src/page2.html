@@ -5805,7 +5805,7 @@ const tourPending = () => S.tour === undefined || S.tour === "on";
 // the tour only comes after a complete import (stat window → equipment → build → Apply)
 window.__tourAfterImport = () => tourAfterImport();
 function tourAfterImport(){ S.importDone = Date.now(); if (NEWSCAN_NOTOUR){ NEWSCAN_NOTOUR = false; if (S.tour === undefined) S.tour = "off"; save(); return false; } save(); if (!tourPending()) return false; setTimeout(() => { tourStart("short"); }, 450); return true; }
-setTimeout(() => { if (S.importDone && tourPending() && !$("setModal").classList.contains("open") && !$("impModal").classList.contains("open")) tourStart("short"); }, 400);
+setTimeout(() => { if (S.importDone && tourPending() && !document.querySelector(".modal.open")) tourStart("short"); }, 400);
 var WELCOME_PEEK = !!window.__inPart;
 $("welcomeLogo").src = document.querySelector("header .logo img").src;
 $("welcomeClose").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); };
