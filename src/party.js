@@ -112,7 +112,7 @@ function ownCard(p){
       <div class="pf-act">${admin && !lead ? b(`data-close="${p.id}"`, "Take away") : ""}</div></article>`;
 }
 let had = ""; const big = matchMedia("(min-width:1200px)");   // room for both: your party on the left, the tabs with the others on the right (Niels)
-big.addEventListener("change", () => { if (!big.matches && had) tab = "mine"; draw(); });
+big.addEventListener("change", () => draw());
 function drawOwn(){   // a new party of yours opens its tab by itself; on the other tabs one line leads back to it
   const p = P.mine && !queued(P.mine) ? P.mine : null, k = p ? p.id + !!p.asked : "", o = $("own"), h = p ? ownCard(p) : "", T = $("tab").children[0], bar = $("bar"), name = p && p.asked ? "Your request" : "Your party";
   if (k !== had){ if (k) tab = "mine"; else if (tab === "mine") tab = "open"; had = k; } const side = !!p && big.matches; if (side && tab === "mine") tab = "open"; box.classList.toggle("pf-two", side);
