@@ -521,11 +521,12 @@ async function act(e){
   if (a === "delete") body.reports = false;
   if (a === "delsnap") body.snap = b.dataset.snap;
   if (a === "delrep"){ body = {action: "delreport", report: b.dataset.rep}; }
+  if (a === "delchar") body = {action: a, char: b.dataset.char};
   b.disabled = true;
   try {
     if (a === "delreports"){ for (const r of cur.reports) await api("/admin/action", "POST", {action: "delreport", report: r.id}); }
     else await api("/admin/action", "POST", body);
-    toast({makeadmin: "Now an admin", removeadmin: "No longer admin", logout: "Logged out everywhere", wipe: "Saved data deleted", ban: "Banned", unban: "Unbanned", delete: "Account deleted", delsnap: "Snapshot deleted", delrep: "Report removed from the list", delreports: "Report list deleted"}[a] || "Done");
+    toast({makeadmin: "Now an admin", removeadmin: "No longer admin", logout: "Logged out everywhere", wipe: "Saved data deleted", ban: "Banned", unban: "Unbanned", delete: "Account deleted", delsnap: "Snapshot deleted", delrep: "Report removed from the list", delreports: "Report list deleted", delchar: "Character deleted"}[a] || "Done");
     if (a === "delete") location.hash = "users"; else route();
   } catch (x) { b.disabled = false; toast("Failed: " + x.message); }
 }
@@ -748,7 +749,7 @@ async function foldRank(tr){
   b.setAttribute("aria-expanded", open); if (!open){ ROPEN.delete(name); tr.nextElementSibling.remove(); return; }
   ROPEN.add(name); tr.insertAdjacentHTML("afterend", `<tr class="more"><td colspan="${RCOLS.length + 1}"><p class="muted">Loading…</p></td></tr>`);
   const box = tr.nextElementSibling.firstElementChild;
-  try { box.innerHTML = await (RDET[name] = RDET[name] || rankInfo(name)); if (box.isConnected){ drawPic(tr, box); bindFix(name, box); loadPics(); } }
+  try { box.innerHTML = await (RDET[name] = RDET[name] || rankInfo(name)); if (box.isConnected){ drawPic(tr, box); bindFix(name, box); loadPics(); box.querySelector('[data-a="delchar"]').onclick = act; } }
   catch (e) { delete RDET[name]; box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 /* the character's picture comes straight from ClassicRank, nothing is stored: works without an account too. No world = ClassicRank didn't know the name */
@@ -790,7 +791,8 @@ async function rankInfo(name){
     <div><h3>Account</h3>${a ? `<a href="#user=${esc(a.id)}">${esc(a.name)}</a> <span class="muted small">has this character saved${a.as && a.as.toLowerCase() !== name.toLowerCase() ? " as " + esc(a.as) : ""}</span>` : who ? `<a href="#user=${esc(who.user)}">${esc(who.name || who.user)}</a> <span class="tag warn" title="The Discord id the browser sent with the scan, not checked by the server">unverified</span>` : `<span class="muted">Scanned without logging in</span>`}
       <h3 style="margin-top:14px">Equipment</h3>${gear.length ? `<p class="muted small" style="margin:0 0 6px">${seen.length ? "Scanned " + esc(when(j.gear.t)) : "From the account"}</p>` + gearTable(gear) : `<p class="muted" style="margin:0">No equipment scanned yet.</p>`}
       ${eq ? `${eq.haspic ? `<img class="sp" data-pic="${esc(eq.id)}" alt="Scanned items" style="margin-top:10px">` : ""}<button class="btn" data-photos="${esc(eq.id)}" style="margin-top:8px">📷 Items (${esc(when(eq.t))})</button>` : ""}</div>
-    ${j.scans.length < 2 ? "" : `<div><h3>Scans (${j.scans.length})</h3><table>${j.scans.map(x => `<tr><td>${esc(when(x.t))}</td><td class="sv" style="white-space:normal;max-width:460px">${scanVals(x)}</td><td><button class="btn" data-photos="${esc(x.id)}">📷</button></td></tr>`).join("")}</table></div>`}</div>`;
+    ${j.scans.length < 2 ? "" : `<div><h3>Scans (${j.scans.length})</h3><table>${j.scans.map(x => `<tr><td>${esc(when(x.t))}</td><td class="sv" style="white-space:normal;max-width:460px">${scanVals(x)}</td><td><button class="btn" data-photos="${esc(x.id)}">📷</button></td></tr>`).join("")}</table></div>`}</div>
+    <div class="row" style="margin-top:14px"><button class="btn red" data-a="delchar" data-char="${esc(name)}">Delete character</button><span class="muted small">All its scans and its page, for good. An account that saved it keeps it, and a new scan brings it back.</span></div>`;
 }
 
 /* ---- flagged notes: reports/flagged.txt in the debug repo (written by the scanner task) ---- */

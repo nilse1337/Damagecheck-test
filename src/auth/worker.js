@@ -46,6 +46,7 @@ export default {
       if (url.pathname === "/callback") return await callback(req, url, env, redirect);
       if (url.pathname === "/discord" && req.method === "POST") return await discord(req, env, ctx);   // the party finder's bot, signed by Discord
       if (url.pathname === "/online" || url.pathname === "/chars") ctx.waitUntil(fillChars(env).catch(e => console.log("fill", e.message)));
+      if (url.pathname === "/online") ctx.waitUntil(fixNames(env).catch(e => console.log("names", e.message)));
       if (url.pathname === "/online") ctx.waitUntil(mlTick(env).catch(e => console.log("maple leaf", e.message)));
       if (url.pathname === "/online") return await online(req, origin, env, out);
       if (url.pathname === "/announcements") return await announcements(origin, env, out);
@@ -1540,7 +1541,7 @@ async function ensure(env){
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_char ON reports(LOWER(char), t)").run();   // without it every saved character reads all reports (fillChars)
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
-  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "medals ADD COLUMN fix TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "kofi ADD COLUMN via TEXT", "kofi ADD COLUMN info TEXT", "kofi ADD COLUMN ok INTEGER", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "reports ADD COLUMN readas TEXT", "reports ADD COLUMN namok INTEGER", "medals ADD COLUMN fix TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "kofi ADD COLUMN via TEXT", "kofi ADD COLUMN info TEXT", "kofi ADD COLUMN ok INTEGER", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE mlbuds ADD COLUMN ask TEXT").run(); } catch (e) {}   // already there. The character that was asked, of somebody who isn't on Maple Leaf yet
   await env.DB.batch([env.DB.prepare("CREATE INDEX IF NOT EXISTS kofi_user ON kofi(user)")]);
   try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
@@ -1548,6 +1549,44 @@ async function ensure(env){
   ready = true;
 }
 
+const debugFile = async (env, f) => { const r = await fetch(`https://api.github.com/repos/${env.DEBUG_REPO}/contents/${f}`, {headers: {"Authorization": `Bearer ${env.GH_TOKEN}`,
+  "Accept": "application/vnd.github.raw+json", "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28"}});
+  return r.status === 404 ? "" : r.ok ? (await r.text()).slice(-200000) : `(GitHub: ${r.status})`; };
+/* the misread names that are certain (sure: true in names.json) are corrected along with visits, one scan each time; the list is looked at once an hour.
+   namok = somebody decided about this scan already, so a name put back on the Ranking tab stays */
+let nameAt = 0, nameQ = [];
+async function fixNames(env){
+  if (!env.GH_TOKEN || !env.DEBUG_REPO) return; const now = Date.now(), db = env.DB;
+  if (now - nameAt > 36e5){ nameAt = now; const L = JSON.parse(await debugFile(env, "names.json") || "[]").filter(n => n.sure && charName(n.to)), open = new Set((await db.prepare("SELECT id FROM reports WHERE id IN (SELECT value FROM json_each(?)) AND namok IS NULL").bind(JSON.stringify(L.flatMap(n => n.ids))).all()).results.map(r => r.id));
+    nameQ = L.flatMap(n => n.ids.filter(i => open.has(i)).map(i => [i, n.read, n.to])); }
+  const x = nameQ.shift(); if (!x) return;
+  if (!(await db.prepare("UPDATE reports SET namok = 1 WHERE id = ? AND namok IS NULL AND LOWER(char) = LOWER(?)").bind(x[0], x[1]).run()).meta.changes) return;
+  const row = await db.prepare("SELECT id, char, readas, user, t, vals, fix FROM reports WHERE id = ?").bind(x[0]).first(); await renameScan(db, row, x[2]);
+  await db.prepare("INSERT INTO audit (t, admin, action, target, detail) VALUES (?, '', 'namescan', ?, ?)").bind(now, x[2], "was " + row.char + " (names.json)").run();
+}
+/* a scan whose name was misread goes to the right character (back: to what was read, kept in readas), with the picture of its equipment, sent up to an hour later.
+   The page the misread name got from it moves along, or goes when the right name has one already. Then both pages show their own last scan again. fillChars makes the pages that are missing.
+   row.owner: the account it belongs to although it was sent without a login, so the page that account has moves along too */
+async function renameScan(db, row, to, back){
+  const a = row.char.toLowerCase(), b = to.toLowerCase(), H = 36e5;
+  const page = await db.prepare("SELECT world, user FROM chars WHERE name = ?1 AND t >= ?2 AND (user IS NULL OR user = ?3) ORDER BY t LIMIT 1").bind(a, row.t - 6e5, row.owner || row.user).first();
+  await db.prepare(`UPDATE reports SET char = ?1, readas = CASE WHEN ?2 THEN NULL ELSE COALESCE(readas, char) END WHERE id = ?3 OR kind = 'equip' AND LOWER(char) = ?4 AND user IS ?5 AND t BETWEEN ?6 AND ?6 + ${H} AND (readas IS NOT NULL OR NOT ?2)`).bind(to, back ? 1 : 0, row.id, a, row.user, row.t).run();
+  await db.prepare("DELETE FROM charmiss WHERE name = ?").bind(b).run();
+  if (a === b) return void await db.prepare("UPDATE chars SET shown = ? WHERE name = ?").bind(to, a).run();
+  const last = n => db.prepare(`SELECT r.t, r.vals, r.fix FROM reports r WHERE LOWER(r.char) = ? AND ${REAL} ORDER BY r.t DESC LIMIT 1`).bind(n).first();
+  if (page && (row.owner && page.user === row.owner || !await last(a))) await db.batch([
+    db.prepare("UPDATE OR IGNORE chars SET name = ?1, shown = ?2 WHERE name = ?3 AND world = ?4").bind(b, to, a, page.world), db.prepare("DELETE FROM chars WHERE name = ? AND world = ?").bind(a, page.world),
+    db.prepare("UPDATE OR IGNORE charlevels SET name = ?1 WHERE name = ?2 AND world = ?3").bind(b, a, page.world), db.prepare("DELETE FROM charlevels WHERE name = ? AND world = ?").bind(a, page.world)]);
+  const own = readScan(row.vals, row.fix), lv = own && !own.fault && own.lv;   // the day it reached this level goes along
+  if (lv) await db.batch([db.prepare("DELETE FROM charlevels WHERE name = ? AND level = ? AND t BETWEEN ? AND ?").bind(a, lv, row.t - 6e5, row.t + 6e5),
+    db.prepare("INSERT INTO charlevels (world, name, level, t) SELECT world, name, ?2, ?3 FROM chars WHERE name = ?1 AND (SELECT COUNT(*) FROM chars WHERE name = ?1) = 1 ON CONFLICT DO UPDATE SET t = MIN(t, excluded.t)").bind(b, lv, row.t)]);
+  for (const n of [a, b]){
+    const l = await last(n), s = l && readScan(l.vals, l.fix), P = (await db.prepare("SELECT world, t FROM chars WHERE name = ?").bind(n).all()).results, p = page && P.find(x => x.world === page.world) || P.length === 1 && P[0];
+    if (!p || !s || !s.lv || p.t > Math.max(l.t, row.t) + H) continue;   // newer than its last scan here: from the account
+    await db.batch([db.prepare("UPDATE chars SET level = ?1, job = ?2, lvby = ?3, fault = ?4, score = NULL, t = ?5, data = json_set(data, '$.st', json(?6), '$.exp', ?7) WHERE world = ?8 AND name = ?9").bind(s.lv, s.job, s.by, s.fault, l.t, JSON.stringify(s.st), s.exp ?? null, p.world, n),
+      db.prepare("DELETE FROM charlevels WHERE world = ? AND name = ? AND level > ?").bind(p.world, n, s.fault ? 200 : s.lv),
+      ...(s.fault ? [] : [db.prepare("INSERT OR IGNORE INTO charlevels (world, name, level, t) VALUES (?, ?, ?, ?)").bind(p.world, n, s.lv, l.t)])]); }
+}
 /* ---------- admin (admin.html): see every account and what is linked to it, and clean up ---------- */
 // owners: the ids in the Worker setting ADMIN_IDS (can't be changed from the page). Admins: owners + whoever an owner made admin (table admins)
 const isOwner = (env, id) => String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(x => /^\d{5,25}$/.test(x)).includes(String(id));
@@ -1560,7 +1599,7 @@ const SAVED_SCANS = `reports r JOIN (SELECT id AS user, 1 AS cur, json_extract(d
 const isAdmin = async (env, id) => isOwner(env, id) || !!(await env.DB.prepare("SELECT 1 FROM admins WHERE id = ?").bind(String(id)).first());
 const okId = id => /^\d{5,25}$/.test(String(id || ""));
 // report rows without their picture (fetched one by one with /admin/reportpic, so a list stays small)
-const REP = "SELECT id, user, name, kind, slot, item, reason, note, t, char, vals, fix, auto, (pic IS NOT NULL) AS haspic FROM reports";
+const REP = "SELECT id, user, name, kind, slot, item, reason, note, t, char, readas, vals, fix, auto, (pic IS NOT NULL) AS haspic FROM reports";
 // an account's character on the list: the level that counts (else what is saved, typed: true) and what is wrong with it. Never scanned: the check is on what was typed in
 const accountChar = r => { const p = r.page && JSON.parse(r.page), ok = p && p.lv && p.by !== "cr"; return {lv: p && p.lv || r.lv, typed: !!r.lv && !ok, fault: ok ? p.fault : r.st && r.cname ? scanFault(r.job, r.lv, JSON.parse(r.st)) : null}; };
 async function admin(req, url, env, me, out){
@@ -1727,12 +1766,17 @@ async function admin(req, url, env, me, out){
     return out({ok: true, count, at: STATREC_AT, err, canStart: !!(env.STATREC_TOKEN || env.CLAUDE_ROUTINE_TOKEN) && isOwner(env, me.id), byClaude: !!env.CLAUDE_ROUTINE_TOKEN, claude, owner: isOwner(env, me.id), last});
   }
   if (p === "audit" && req.method === "GET") return out({ok: true, audit: (await db.prepare("SELECT * FROM audit ORDER BY t DESC LIMIT 200").all()).results});
-  if (p === "flagged" && req.method === "GET"){
+  if ((p === "flagged" || p === "names") && req.method === "GET"){
     // from the private debug repo, read only: the hostile notes the scanner task wrote down, and the list of processed reports
-    if (!env.GH_TOKEN || !env.DEBUG_REPO) return out({ok: true, setup: false});
-    const get = async f => { const r = await fetch(`https://api.github.com/repos/${env.DEBUG_REPO}/contents/${f}`, {headers: {"Authorization": `Bearer ${env.GH_TOKEN}`,
-      "Accept": "application/vnd.github.raw+json", "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28"}});
-      return r.status === 404 ? "" : r.ok ? (await r.text()).slice(-200000) : `(GitHub: ${r.status})`; };
+    if (!env.GH_TOKEN || !env.DEBUG_REPO) return out({ok: true, setup: false, list: []});
+    const get = f => debugFile(env, f);
+    if (p === "names"){   // names that are probably misread (names.json, made by Claude: [{ids, read, to, why}]), without those already corrected or left as they are, and without the sure ones (fixNames does those); other = the scan of the right name closest in time
+      let N = []; try { N = JSON.parse(await get("names.json") || "[]"); } catch (e) { return out({ok: false, error: "names.json can't be read"}, 502); }
+      N = N.filter(n => !n.sure); const rows = new Map((await db.prepare(REP + " WHERE id IN (SELECT value FROM json_each(?)) AND namok IS NULL").bind(JSON.stringify(N.flatMap(n => n.ids))).all()).results.map(r => [r.id, withFault(r)])), list = [];
+      for (const n of N){ const S = n.ids.map(i => rows.get(i)).filter(r => r && r.char.toLowerCase() === n.read.toLowerCase()).sort((a, b) => b.t - a.t); if (!S.length || n.read === n.to) continue;
+        list.push({...n, ids: S.map(r => r.id), scan: S[0], other: n.to && withFault(await db.prepare(REP + " WHERE kind = 'stats' AND LOWER(char) = LOWER(?) ORDER BY ABS(t - ?) LIMIT 1").bind(n.to, S[0].t).first() || {}) || null}); }
+      return out({ok: true, list});
+    }
     const [flagged, scans] = await Promise.all([get("reports/flagged.txt"), get("reports/scans.txt")]);
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, flagged, scans});
   }
@@ -1742,7 +1786,11 @@ async function admin(req, url, env, me, out){
   if (p === "action" && req.method === "POST"){
     let b; try { b = await req.json(); } catch (e) { return out({ok: false, error: "bad json"}, 400); }
     const a = String(b.action || ""), id = String(b.id || "");
+    if (a === "nameok"){ await db.prepare("UPDATE reports SET namok = 1 WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify((Array.isArray(b.reports) ? b.reports : []).slice(0, 100).map(String))).run(); await log(a, b.reports && b.reports[0]); return out({ok: true}); }
     if (a === "delreport"){ await db.prepare("DELETE FROM reports WHERE id = ?").bind(String(b.report || "")).run(); await log(a, b.report); return out({ok: true}); }
+    if (a === "delchar"){   // a character off the ranking: all its scans, its page and its levels. An account that saved it keeps it
+      const name = String(b.char || "").toLowerCase(), n = name && (await db.prepare("DELETE FROM reports WHERE LOWER(char) = ? AND kind IN ('stats', 'equip')").bind(name).run()).meta.changes; if (!n) return out({ok: false, error: "no such character"}, 404);
+      await db.batch(["chars", "charlevels"].map(t => db.prepare(`DELETE FROM ${t} WHERE name = ?`).bind(name))); await log(a, b.char, n + " scans"); return out({ok: true}); }
     if (a === "request"){   // judge a suggestion, move it to another topic, or write to its sender (reply), alone or together; drop: take one of our messages back; read: their answers up to this one were read. Already thanked stays thanked: never twice
       const rid = String(b.request || ""), topic = b.topic !== undefined, status = b.status !== undefined, text = plain(b.reply, 2000), set = [];
       if (!(topic || status || text || b.drop || b.read) || status && !["new", "accepted", "declined"].includes(b.status)) return out({ok: false, error: "bad request"}, 400);
@@ -1764,9 +1812,12 @@ async function admin(req, url, env, me, out){
       if (b.first){ await db.prepare("DELETE FROM charmiss WHERE name != ''").run(); await log(a, "", "older characters taken over by hand"); }
       return out({ok: true, ...await fillChars(env, null, b.first ? "count" : true)});
     }
-    if (a === "fixscan"){   // correct the values of a scan, or take that back (no vals). What was scanned stays in vals. A correction counts as right
-      const V = b.vals, id = String(b.report || ""), row = await db.prepare(`SELECT r.char, r.t, r.vals FROM reports r WHERE r.id = ? AND ${REAL}`).bind(id).first(); if (!row) return out({ok: false, error: "no such scan"}, 404);
+    if (a === "fixscan"){   // correct the values (vals) and/or the name of a scan, or take both back (neither). What was scanned stays in vals and readas. A correction counts as right
+      const V = b.vals, id = String(b.report || ""), row = await db.prepare(`SELECT r.id, r.char, r.readas, r.user, r.t, r.vals, r.fix FROM reports r WHERE r.id = ? AND ${REAL}`).bind(id).first(); if (!row) return out({ok: false, error: "no such scan"}, 404);
+      if (b.name && !charName(b.name)) return out({ok: false, error: "a name has 3 to 12 letters and digits"}, 400);
       if (V && (!/^[a-z]{4,14}$/.test(V.job) || !(cNum(V.level, 200) >= 1) || ["str", "dex", "int", "luk"].some(k => cNum(V[k]) === undefined))) return out({ok: false, error: "job, level, STR, DEX, INT and LUK are needed"}, 400);
+      const to = b.name || !V && row.readas; if (to && to !== row.char){ await renameScan(db, row, to, !b.name); await log("namescan", to, "was " + row.char); row.char = to; }
+      if (b.name && !V) return out({ok: true});
       const fix = V ? JSON.stringify({...JSON.parse(row.vals), ...Object.fromEntries(["job", "level", "expPct", ...RKEYS.map(x => x[1])].filter(k => k in V).map(k => [k, plain(V[k], 14)])), scanLevel: String(Math.round(V.level))}) : null, s = readScan(row.vals, fix), name = row.char.toLowerCase(), was = readScan(row.vals);
       await db.prepare("UPDATE reports SET fix = ? WHERE id = ?").bind(fix, id).run();
       // its page, when this is the scan the page is made of
@@ -1875,9 +1926,16 @@ async function admin(req, url, env, me, out){
       if (!("charPic" in S) && old.charPic) S.charPic = old.charPic;   // the editor leaves the big picture out; keep it unless it was removed on purpose
       if (S.charPic === null) delete S.charPic;
       const keys = new Set([...Object.keys(old), ...Object.keys(S)]), changed = [...keys].filter(k => JSON.stringify(old[k]) !== JSON.stringify(S[k]));
+      // the name goes to its scans in the ranking too, but only one an admin put there (now or earlier), never one the player typed
+      const was = String(old.charName || "").toLowerCase(), named = charName(S.charName) && (changed.includes("charName") || !changed.includes("charPic") && await db.prepare("SELECT 1 FROM audit WHERE action = 'setchar' AND target = ? AND detail LIKE '%charName%'").bind(id).first());
+      const scans = !named ? [] : (await db.prepare(`SELECT id, char, readas, user, kind, t, vals, fix FROM reports WHERE id IN (SELECT id FROM reports WHERE user = ?1 AND LOWER(char) = ?2 AND kind IN ('stats', 'equip') UNION SELECT r.id FROM ${SAVED_SCANS} AND a.user = ?1 AND (a.cur OR LOWER(r.char) = ?2)) AND char != ?3 ORDER BY t DESC`).bind(id, was, S.charName).all()).results;
       d.S = S; d.t = now; const t = JSON.stringify(d); if (t.length > MAX_DATA) return out({ok: false, error: "too big"}, 413);
       await db.prepare("UPDATE users SET data = ?, updated = ? WHERE id = ?").bind(t, now, id).run();
-      await log(a, id, changed.length ? "changed: " + changed.join(", ") : "no changes"); return out({ok: true, updated: now});
+      // the newest scan of each old name takes the page along, the others only need the name
+      const lead = scans.filter((r, i) => r.kind === "stats" && scans.findIndex(x => x.kind === "stats" && x.char.toLowerCase() === r.char.toLowerCase()) === i);
+      if (scans.length) await db.prepare("UPDATE reports SET readas = COALESCE(readas, char), char = ? WHERE id IN (SELECT value FROM json_each(?))").bind(S.charName, JSON.stringify(scans.filter(r => !lead.includes(r)).map(r => r.id))).run();
+      for (const r of lead) await renameScan(db, {...r, owner: id}, S.charName);
+      await log(a, id, (changed.length ? "changed: " + changed.join(", ") : "no changes") + (scans.length ? `. Name of ${scans.length} scans: ${[...new Set(scans.map(r => r.char))].join(", ")} → ${S.charName}` : "")); return out({ok: true, updated: now});
     }
     if (a === "delete"){
       await db.batch([db.prepare("DELETE FROM sessions WHERE user = ?").bind(id), db.prepare("DELETE FROM users WHERE id = ?").bind(id), db.prepare("DELETE FROM admins WHERE id = ?").bind(id), ...forget(env, id),
