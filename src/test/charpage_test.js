@@ -141,14 +141,14 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
     await p.evaluate(() => { location.hash = "#profile"; }); await p.waitForTimeout(600); assert(await p.locator("#charBody [data-dcgo]").isVisible()); assert(await p.locator("#profMedals .mall").isVisible()); await shot(p, "uitgelogd"); await c.close();
     // logged in: My Profile from the menu, switching between your characters, releasing one
     ({c, p} = await open("b", "")); if (await p.locator("#welcomeClose").isVisible()) await p.locator("#welcomeClose").click();
-    await p.locator('.dcbtn[data-dc="menu"]').click(); if (OUT) await p.screenshot({path: `${OUT}/${n}-menu.png`}); await p.locator('[data-dc="profile"]').click(); await p.waitForTimeout(900);
+    await p.locator('.dcbtn[data-dc="menu"]').click(); if (OUT) await p.screenshot({path: `${OUT}/${n}-menu.png`}); assert.equal(await p.locator(".dcmenu [data-dc='admin']").count(), 0, "Admin Panel is for admins only"); await p.locator('[data-dc="profile"]').click(); await p.waitForTimeout(900);
     assert.equal(new URL(p.url()).hash, "#profile"); assert.equal(await p.locator("#charBody a.hchr").count(), 3); await shot(p, "profiel");
     await p.locator("a.hchr", {hasText: "Mine"}).click(); await p.waitForTimeout(700); assert.equal(await p.locator("#charBody h2").innerText(), "Mine");
     // the stats over time next to the levels, which take a third on a computer; a stat that never changed has no line
     await p.waitForSelector(".cpover.cpboth .kst svg"); assert.equal(await p.locator(".cpover .kst svg").count(), 3); if (n === "pc"){ const r = await p.evaluate(() => document.querySelector(".cpover .lvc").offsetWidth / document.querySelector(".cpover").offsetWidth); assert(r > .3 && r < .34, "a third: " + r); }
     await shot(p, "over-tijd"); await c.close();
     // an admin looks at a character nobody claimed
-    ({c, p} = await open("a", "#char/windia/Loose")); assert(await p.locator(".cpfree").isVisible()); assert.equal(await p.locator("#charBody :is([data-newscan],[data-dcgo])").count(), 0); await shot(p, "niet-geclaimd"); await c.close();   // no claim offer on someone else's page
+    ({c, p} = await open("a", "#char/windia/Loose")); await p.locator('.dcbtn[data-dc="menu"]').click(); assert(await p.locator(".dcmenu").getByRole("button", {name: "Admin Panel"}).isVisible()); if (OUT) await p.screenshot({path: `${OUT}/${n}-menu-admin.png`}); await p.locator('.dcbtn[data-dc="menu"]').click(); assert(await p.locator(".cpfree").isVisible()); assert.equal(await p.locator("#charBody :is([data-newscan],[data-dcgo])").count(), 0); await shot(p, "niet-geclaimd"); await c.close();   // no claim offer on someone else's page
     // old characters: there on opening My Profile, the misread name not, gear scores filled in. Then hide a part
     await reset(); ({c, p} = await open("d", "#profile", {"msacc-history-v1": JSON.stringify(HD)})); await p.waitForSelector("#charBody a.hchr", {timeout: 20000});
     assert.deepEqual((await p.locator("#charBody a.hchr h3").allInnerTexts()).sort(), ["Oldthief", "Oldzen"]); await p.waitForTimeout(800); assert.deepEqual((await db.prepare("SELECT world, name, score > 0 AS s FROM chars WHERE user = '44444' ORDER BY name").all()).results, [{world: "windia", name: "oldthief", s: 1}, {world: "zenith", name: "oldzen", s: 1}]);
