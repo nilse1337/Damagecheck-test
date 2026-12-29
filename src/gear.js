@@ -2291,8 +2291,9 @@ function scanResumeOffer(){
   let sv = null; try { sv = JSON.parse(localStorage.getItem(SCAN_KEY) || "null"); } catch(e){}
   if (!sv || !sv.t || Date.now() - sv.t > 24 * 3600e3){ scanClear(); return; }
   const n = sv.cam && sv.cam.found ? Object.keys(sv.cam.found).length : 0, step = sv.imp && sv.imp.step;
-  if (!n && (!step || step === "stat" || step === "check" || step === "done")){ scanClear(); return; }   // nothing worth coming back for yet
-  const where = sv.cam ? (sv.cam.review ? "checking your items" : "scanning your items") : step === "gear" ? "the equipment step" : step === "build" ? "the build step" : step === "done" ? "the last step" : "the stats step";
+  const chk = step === "stat" && !sv.cam && sv.chk;   // on the check of your stat window
+  if (!n && !chk && (!step || step === "stat" || step === "check" || step === "done")){ scanClear(); return; }   // nothing worth coming back for yet
+  const where = sv.cam ? (sv.cam.review ? "checking your items" : "scanning your items") : step === "gear" ? "the equipment step" : step === "build" ? "the build step" : step === "done" ? "the last step" : chk ? "checking your stats" : "the stats step";
   const box = document.createElement("div"); box.className = "gcresume"; box.setAttribute("role", "dialog");
   box.innerHTML = `<div class="gcresc"><b>📷 Continue your scan?</b><small>You were busy with ${where}${n ? ` — ${n} item${n > 1 ? "s" : ""} scanned` : ""}. Pick up right where you left off.</small>
     <div class="gcaddb"><button type="button" class="btn" data-res="no">Start over</button><button type="button" class="btn primary" data-res="yes">▶ Continue</button></div></div>`;
@@ -2304,6 +2305,7 @@ function scanResumeOffer(){
     if (IMPW.step === "check" || IMPW.step === "cinfo" || IMPW.step === "cinfocheck") IMPW.step = "stat";
     $("impModal").classList.add("open"); try { renderAll(); renderLive(); } catch(e){}
     if (sv.cam) gearCam(sv.cam);
+    else if (chk){ const im = new Image(); im.onload = () => statFromPhoto(chk, shrinkCanvas(im, 0, 0, im.width, im.height, 900), null); im.src = chk.pic; }
   });
 }
 setTimeout(scanResumeOffer, 900);
