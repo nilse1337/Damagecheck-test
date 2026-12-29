@@ -60,7 +60,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}.ck{display:flex;align-items:ce
 .skel{height:122px;opacity:.6}.bot{margin-top:28px}.bot ol{margin:10px 0 16px;padding-left:22px}.bot li{margin:4px 0}.bot code{font:600 14px ui-monospace,monospace;background:var(--field);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
 footer{border-top:1px solid var(--line);padding:20px 0 32px;color:var(--muted);font-size:14px}footer p + p{margin-top:8px}
 @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr);padding-top:18px}}
-@media (max-width:560px){.wrap{padding-left:14px;padding-right:14px}.logo{flex-basis:100%;font-size:15px}.user span,.user img{display:none}.panel{padding:16px}.party{grid-template-columns:72px minmax(0,1fr);column-gap:12px}.party .pic{width:72px;height:52px}.party > .pic{grid-row:1}.party .body > .slots,.party .act,.party .body > .note{grid-column:1/-1}.party .act{grid-row:auto;justify-items:stretch;text-align:left;max-width:none;margin-top:8px}.slots li{flex:1 1 40%}}
+@media (max-width:560px){.wrap{padding-left:14px;padding-right:14px}header .wrap{gap:10px}header .btn{padding:8px 10px}.seg button{padding:4px 10px}.logo{flex-basis:100%;font-size:15px}.user span,.user img{display:none}.panel{padding:16px}.party{grid-template-columns:72px minmax(0,1fr);column-gap:12px}.party .pic{width:72px;height:52px}.party > .pic{grid-row:1}.party .body > .slots,.party .act,.party .body > .note{grid-column:1/-1}.party .act{grid-row:auto;justify-items:stretch;text-align:left;max-width:none;margin-top:8px}.slots li{flex:1 1 40%}}
 </style>
 </head>
 <body>
@@ -127,7 +127,7 @@ const base = j => THIRD[j] ? THIRD[j][1] : j, jobN = j => THIRD[j] ? THIRD[j][0]
 
 let D = null, chars = null, user = null, admin = false, P = null, failed = false, editing = false, busy = false, seen = null;
 let world = localStorage.getItem("partyfinder.world") || "windia", kind = "pq", what = "", show = "", link = null;
-{ const m = location.hash.match(/^#(windia|zenith)\/([\w-]{8})$/); if (m){ world = m[1]; link = m[2]; } } if (!WN[world]) world = "windia";
+{ const m = location.hash.match(/^#(windia|zenith)(?:\/([\w-]{8}))?$/); if (m){ world = m[1]; link = m[2]; } } if (!WN[world]) world = "windia";
 const mineHere = () => (chars || []).filter(c => c.world === world && ["scan", "admin"].includes(c.lvBy) && !c.fault), me = () => { const L = mineHere(); return L.find(c => c.name === ($("char") || {}).value) || L[0] || null; };
 const title = p => p.kind === "pq" ? (D.pq[p.what] || {}).name || "Party quest" : (D.maps[p.what] || ["Map"])[0], pic = p => `<img class="pic" src="../maps/small/${p.kind === "pq" ? (D.pq[p.what] || {}).pic : p.what}.webp" alt="" loading="lazy">`;
 const who = (id) => ((D.maps[id] || [])[1] || []).map(m => `${m[1]} (${m[2]})`).join(", ");

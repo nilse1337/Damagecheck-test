@@ -2,12 +2,12 @@
 const assert = require("assert"), fs = require("fs"), path = require("path");
 module.exports = async ({mf, db, T, R, OUT, mime, chromium, call}) => {
   await db.prepare("DELETE FROM parties").run(); const b = await chromium.launch(), PC = {viewport: {width: 1360, height: 900}}, PHONE = {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true};
-  const open = async (o, who, url = "party-finder/", theme = "dark") => { const c = await b.newContext({...o, deviceScaleFactor: 2}), p = await c.newPage(); p.on("pageerror", e => { console.log("ERR", e.message); process.exitCode = 1; });
+  const open = async (o, who, url = "party-finder/", theme = "dark", save = null) => { const c = await b.newContext({...o, deviceScaleFactor: 2}), p = await c.newPage(); p.on("pageerror", e => { console.log("ERR", e.message); process.exitCode = 1; });
     await c.route("**/*", async r => { const q = r.request(), u = new URL(q.url());
       if (u.hostname.startsWith("damagecheck-auth")){ if (q.method() === "OPTIONS") return r.fulfill({status: 204, headers: {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}});
         const x = await mf.dispatchFetch(q.url(), {method: q.method(), headers: {Origin: "https://damagecheck.it", ...(q.headers().authorization ? {Authorization: q.headers().authorization} : {})}, body: q.postData() || undefined}); return r.fulfill({status: x.status, body: Buffer.from(await x.arrayBuffer()), headers: {"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}}); }
       if (u.hostname !== "damagecheck.it") return r.abort(); const f = path.join(R, u.pathname.replace(/\/$/, "/index.html")); return fs.existsSync(f) ? r.fulfill({body: fs.readFileSync(f), contentType: mime[f.split(".").pop()] || "application/octet-stream"}) : r.fulfill({status: 404}); });
-    await c.addInitScript(([t, th]) => { if (t) localStorage.setItem("dc_auth_v1", JSON.stringify({token: t, user: null})); localStorage.setItem("partyfinder.theme", th); }, [T[who], theme]); await p.goto("https://damagecheck.it/" + url); return p; };
+    await c.addInitScript(([t, th, s]) => { if (s) localStorage.setItem("msacc-fire-ice-v4", JSON.stringify(s)); if (t) localStorage.setItem("dc_auth_v1", JSON.stringify({token: t, user: null})); localStorage.setItem("partyfinder.theme", th); }, [T[who], theme, save]); await p.goto("https://damagecheck.it/" + url); return p; };
   const shot = async (p, n) => { if (OUT){ await p.waitForTimeout(500); await p.screenshot({path: `${OUT}/${n}.png`, fullPage: true}); } }, wide = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
   // nobody logged in: the page works and says what to do
@@ -24,5 +24,11 @@ module.exports = async ({mf, db, T, R, OUT, mime, chromium, call}) => {
   // the list, with one that doesn't suit; on a phone nothing sticks out
   await call("Gus", {op: "make", kind: "pq", what: "kpq", lvMin: 21, lvMax: 40, note: "Two runs", ch: 4}); await call("Carl", {op: "queue", kind: "pq", what: "kpq"}); await call("Emil", {op: "make", kind: "pq", what: "road", voice: true, lvMin: 55, at: Date.now() + 864e5});
   const s = await open(PC, "Dora"); await s.locator(".party").nth(2).waitFor(); await s.getByText("Needs level 55").waitFor(); await shot(s, "lijst"); await s.locator("#fit").check(); assert.equal(await s.locator(".party").count(), 2); await s.context().close(); const l = await open(PC, "Dora", "party-finder/", "light"); await l.locator(".party").nth(2).waitFor(); await shot(l, "licht"); await l.context().close();
+  // the tile on Damage Check: the parties for the level and job of your character, then your own party
+  const save = {tiles: [{id: "pt1", k: "party"}, {id: "fr1", k: "friends"}, "train"], level: 28, job: "hunter", charImported: 1, cozyWorld: "windia"};
+  for (const [o, n] of [[PC, "tegel"], [PHONE, "tegel-telefoon"]]){ const h = await open(o, "Dora", "", "dark", save), box = h.locator("#summary .ptbox"); await box.getByText("for your level and job").waitFor(); await box.getByText("Kerning City Party Quest").first().waitFor(); assert.equal(await box.locator(".g2").count(), 2); assert.equal(await box.getByText("The Road Home").count(), 0);
+    if (OUT) await h.evaluate(() => { for (const m of document.querySelectorAll(".modal.open")) m.classList.remove("open"); document.querySelector("#summary .ptbox").scrollIntoView({block: "center"}); }), await h.waitForTimeout(5000), await box.locator("xpath=ancestor::*[contains(@class,'tile')][1]").screenshot({path: `${OUT}/${n}.png`});
+    if (o === PC){ await call("Dora", {op: "queue", kind: "map", what: "000001000"}); await h.evaluate(() => { const d = Date.now; Date.now = () => d() + 2e5; document.dispatchEvent(new Event("visibilitychange")); }); await box.getByText("Your party needs 5 more").waitFor(); assert.equal(await box.locator("a.btn").getAttribute("href"), "party-finder/#windia"); await call("Dora", {op: "leave"}); }
+    await h.context().close(); }
   const t = await open(PHONE, "Dora"); await t.locator(".party").nth(2).waitFor(); assert(await wide(t) <= 0, "sticks out"); await shot(t, "telefoon"); await t.context().close(); await p.context().close(); await b.close(); console.log("page ok");
 };
