@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """The city of the New Year style (Niels, 29 Dec): New Leaf City at night, from pieces of the game on maplestory.io.
+In it one sign of New Leaf City, cars and people at a New Year's party; 3600 wide, so that no screen shows the same twice. On a PC of 1920 px about x 880-1100 and 2500-2720 are seen beside the page.
 Run by hand (needs Pillow): python3 scripts/build_nytown.py -> nytown.webp (the skyline; its left and right side fit together, so the page can repeat it) and nyben.webp (Bigger Ben, one minute to twelve)."""
 import math, os, random, subprocess
 from PIL import Image, ImageDraw, ImageFilter
 from build_skies import CACHE, get
-W, H, FLOOR, NIGHT = 2400, 620, 82, (22, 20, 52)   # NIGHT = the sky behind the town: the further away, the more of it
+from ny_pieces import banner, big, mob, npc, pet, pic
+W, H, FLOOR, NIGHT = 3600, 620, 82, (22, 20, 52)   # NIGHT = the sky behind the town: the further away, the more of it
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 T, rnd = "Map/Back/ThemeBack2.img/back/", random.Random(2027)
 F = os.path.join(CACHE, "nlc.png")
@@ -27,19 +29,36 @@ def put(a, x, foot):   # over the right side it goes on at the left
 ground = H - FLOOR
 P = {n: get("GMS/83", T + str(n), True) for n in (0, 1, 2, 3, 4)}
 far = lights(night(size(P[1], 1.15), .5, .55), 7, 8, 2, 3, .3, 34, 150)
-for k in range(3): put(far, k * 800, ground)
-for n, x, s in ((0, -40, .95), (2, 520, .95), (0, 1090, .9), (2, 1660, 1)): put(lights(night(size(P[n], s), .46, .3), 9, 11, 3, 4, .24, 52, 190), x, ground)
-for n, x, s in ((3, 180, .85), (4, 1290, .85), (3, 1930, .72)): put(lights(night(size(P[n], s), .55, .1), 10, 12, 3, 5, .26, 62, 215), x, ground)
+for k in range(4): put(far, k * 900, ground)
+for n, x, s in ((0, -40, .95), (2, 520, .95), (0, 1090, .9), (2, 1660, 1), (0, 2240, .92), (2, 2900, .95)): put(lights(night(size(P[n], s), .46, .3), 9, 11, 3, 4, .24, 52, 190), x, ground)
+for n, x, s in ((3, 180, .85), (4, 1290, .85), (3, 1930, .72), (4, 2420, .8), (3, 3080, .85)): put(lights(night(size(P[n], s), .55, .1), 10, 12, 3, 5, .26, 62, 215), x, ground)
 # the street: bricks of the town, the second half mirrored; lamps and the town's own sights on it
-brick = night(size(CITY.crop((1100, 2325, 1100 + W, 2325 + 2 * FLOOR)), .5), .5, .12)
-for x, a in ((0, brick), (W // 2, brick.transpose(Image.FLIP_LEFT_RIGHT))): im.paste(a, (x, ground))
+brick = night(size(CITY.crop((1100, 2325, 3500, 2325 + 2 * FLOOR)), .5), .5, .12); back = brick.transpose(Image.FLIP_LEFT_RIGHT)
+for x, a in ((0, brick), (1200, back), (2400, brick.crop((0, 0, 600, FLOOR))), (3000, back.crop((600, 0, 1200, FLOOR)))): im.paste(a, (x, ground))
 def sight(k, x, s, light=.8): put(night(size(get("GMS/83", "Map/Obj/ThemeGL.img/Themetown/" + k + "/0", True), s), light, .06), x, ground + 2)
-sight("Yetinx/0", 820, .5); sight("NLCsign/0", 1840, .62, .95); sight("SlimeStatue/1", 470, .5); sight("SlimeStatue/1", 1240, .5)
-for x in (60, 690, 1120, 1720, 2250):
+sight("Yetinx/0", 1660, .5); sight("NLCsign/0", 905, .66, .95); sight("SlimeStatue/1", 470, .5); sight("SlimeStatue/1", 3130, .5)
+def by(a, x, foot=12, f=.92): put(night(a, f, .02), round(x - a.width / 2), ground + foot)   # x = the middle, foot = how far to the front of the street
+hall = "Map/Obj/houseGL.img/house0/basic/0/0"; by(big(pic(hall), .72), 2640, 4, .85); by(big(pic(hall), .72), 330, 4, .85)
+for x in (60, 760, 1130, 1500, 2060, 2440, 2850, 3370):
     sight("Streetlight/1", x, .62, 1)
     for dx, dy in ((13, 181), (46, 188), (79, 181)):   # the lamps are on
         glow = Image.new("RGBA", (90, 90)); ImageDraw.Draw(glow).ellipse((30, 30, 60, 60), fill=(255, 206, 110, 200)); im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(11)), (x + dx - 45, ground - dy - 45))
-im.save(os.path.join(OUT, "nytown.webp"), quality=80, method=6)
+for x in (1360, 2230): by(banner(), x, -150, .95)
+CARS = {"taxi": "Map/Obj/thai.img/town/car/0/0", "jeep": "Map/Obj/citySG.img/CBD/artificiality/0/0", "limo": "Map/Obj/citySG.img/CBD/artificiality/1/0"}
+def car(k, x, s, riders=(), foot=30, flip=False):   # riders = who has a party on the roof: (picture, dx, dy)
+    for a, dx, dy in riders: by(a, x + dx, foot - dy)
+    a = big(pic(CARS[k]), s); by(a.transpose(Image.FLIP_LEFT_RIGHT) if flip else a, x, foot, .88)
+car("taxi", 1052, .82, ((pet("00", "stand0", 1, h=0), 14, 88),), 52, True)
+car("jeep", 2560, .8, ((pet("08", "stand0", 1, h=1), -6, 83), (pet("02", "stand0", 1, h=2), 40, 83), (pet("23", "stand0", 1, True, h=3), 84, 83)))
+car("limo", 1330, .62, ((pet("01", "stand0", 1, h=2), -40, 63), (pet("06", "stand0", 1, True, h=0), 20, 63), (pet("21", "stand0", 1, h=3), 80, 63)), 40)
+car("limo", 3130, .62, ((pet("07", "stand0", 1, h=1), 0, 63), (pet("13", "stand0", 1, h=4), 70, 63)), 40, True)
+car("taxi", 640, .9, ((pet("05", "stand0", 1, h=1), 0, 97),), 34); car("jeep", 2030, .8, ((pet("04", "stand0", 1, h=0), 20, 83),), 30, True); car("taxi", 2880, .9, ((pet("44", "stand0", 1, h=2), 0, 97),), 34, True)
+for n, x, foot, f, h in (("9201032", 892, 52, 1, 1), ("9201063", 952, 56, 0, 2), ("9000002", 1160, 48, 0, None), ("9201092", 2700, 40, 0, None), ("9000010", 2660, 54, 0, None), ("9201035", 2760, 46, 0, None), ("9201050", 740, 42, 1, 0), ("9201007", 540, 40, 0, 3), ("9201052", 1880, 46, 0, None), ("9201091", 2330, 44, 0, None),
+        ("9201021", 430, 50, 1, None), ("9201011", 240, 44, 0, None), ("9000049", 170, 50, 1, None), ("9201020", 1590, 46, 0, 4), ("9201078", 1700, 52, 1, 1), ("9201003", 2150, 50, 0, 0), ("9201097", 2440, 38, 0, None), ("9201120", 2970, 46, 0, None), ("9201057", 3340, 46, 1, None), ("9201059", 3440, 50, 0, 2), ("9000029", 3530, 46, 0, None)): by(npc(n, 1, bool(f), h=h), x, foot, .95)
+d = ImageDraw.Draw(im)   # confetti on the street and in the air
+for _ in range(420):
+    x, y, k = rnd.randrange(6, W - 16), rnd.choice((rnd.randrange(ground + 4, H - 14), rnd.randrange(ground - 210, ground))), rnd.randrange(4); d.polygon([(x, y), (x + 5, y + 2 * k - 3), (x + 6, y + 3), (x + 1, y + 5)], fill=rnd.choice(("#ff5a5f", "#ffd75e", "#58d68d", "#5cb8ff", "#d58bff")))
+im.save(os.path.join(OUT, "nytown.webp"), quality=70, method=6)
 
 ben = CITY.crop((1130, 262, 1545, 2100)); d = ImageDraw.Draw(ben)
 for cx, cy, rx, ry in ((88, 637, 31, 45), (283, 634, 49, 44)):   # both clocks lit, their own hands painted out

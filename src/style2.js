@@ -92,8 +92,8 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
     kY = y; el.style.transform = `translate3d(0,${-(kP * (kL - innerHeight)) | 0}px,0)`;
   }
   // New Year: at the top of the page you see the whole city; scrolling goes down under the street, at a third of the page's speed. A longer page gets more ground under it (the picture repeats)
-  function nyScroll(el){ const u = el.querySelector(".nyunder"), h = Math.ceil(Math.max(0, document.documentElement.scrollHeight - innerHeight) * .3) + 60 + "px"; if (u.style.height !== h) u.style.height = h;
-    el.style.transform = `translate3d(0,${-(Math.max(0, scrollY) * .3).toFixed(1)}px,0)`; }
+  function nyScroll(el){ const u = el.querySelector(".nyunder"), h = Math.ceil(Math.max(0, document.documentElement.scrollHeight - innerHeight) * .36) + 60 + "px"; if (u.style.height !== h) u.style.height = h;
+    el.style.transform = `translate3d(0,${-(Math.max(0, scrollY) * .36).toFixed(1)}px,0)`; }
   let kTick = 0; const kOnScroll = () => { if (kTick) return; kTick = requestAnimationFrame(() => { kTick = 0; const el = document.getElementById("st8bg"), ny = document.querySelector(".ny #st9bg"); if (el) kerningScroll(el); if (ny) nyScroll(ny); }); };
   function kerning(on){
     let el = document.getElementById("st8bg");
