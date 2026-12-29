@@ -993,7 +993,8 @@ async function admin(req, url, env, me, out){
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
     const mr = u && await db.prepare("SELECT data, fix FROM medals WHERE user = ?").bind(id).first(), md = mr && JSON.parse(mr.data), own = u ? await ownsSecret(env, id) : [];
     const medals = u && {got: md && md.got || {}, border: [...(md && md.ev && md.ev.border || []), ...(own.includes("mitrandir") ? ["sakura"] : []), ...(own.includes("inakula") ? ["horntail"] : [])], frame: md && md.frame, fix: mr && mr.fix ? JSON.parse(mr.fix) : {}, off: (await offKeys(env)).filter(k => k.startsWith("border-")).map(k => k.slice(7))};
-    return out({ok: true, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, medals, sessions, reports, requests, topics: topicList(), qtopics: questerList(), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
+    const key = await db.prepare("SELECT t FROM apikeys WHERE user = ?").bind(id).first();   // the public API: when the key was made; it works while the last request in `requests` is accepted
+    return out({ok: true, apiKey: key ? key.t : null, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, medals, sessions, reports, requests, topics: topicList(), qtopics: questerList(), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
   }
   if (p === "reports" && req.method === "GET"){
     const {results} = await db.prepare(REP + " ORDER BY t DESC LIMIT 300").all();

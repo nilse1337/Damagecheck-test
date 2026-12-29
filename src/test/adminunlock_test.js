@@ -25,6 +25,9 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], src = f => fs.re
   await call("/medals", {ev: {border: ["gold"]}, got: {day: [t, t + 1], idea: [t]}, frame: "gold", rowT: 5}, 22222);
   assert.deepEqual((await act({action: "medal", k: "day", rank: 1})).fix.max, {day: 1}); assert.deepEqual((await act({action: "medal", k: "alts", rank: 3})).fix.min, {alts: 3}); assert.deepEqual((await act({action: "medal", k: "day", rank: 2})).fix.max, {});
   let m = await call("/medals", {got: {day: [t, t + 1]}, fix: {min: {top: 4}}}, 22222); assert.deepEqual([m.medals.got.day.length, m.medals.got.alts, m.fix], [2, undefined, {min: {alts: 3}, max: {}, give: []}]);
+  // the public API: only with a login, and found back on the account that asked
+  const ask = {name: "Guild site", link: "https://example.com/", what: "Scores of our guild"}; for (const h of [{}, {Authorization: "Bearer " + "z".repeat(30)}]) assert.equal((await mf.dispatchFetch("https://a/apikey", {method: "POST", headers: {Origin: "https://damagecheck.it", ...h}, body: JSON.stringify(ask)})).status, 401);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM suggestions").first()).n, 0); assert((await call("/apikey", {...ask, user: "44444", uname: "x"}, 22222)).ok); const req = (await call("/admin/user?id=22222", null, 11111)).requests[0]; assert.deepEqual([req.user, req.uname, req.topic], ["22222", "T", "api"]);
   assert((await act({action: "medal", k: "alts", rank: 0})).ok); console.log("worker ok");
 
   const b = await chromium.launch(), mime = {html: "text/html", js: "text/javascript", json: "application/json", webp: "image/webp", png: "image/png", woff2: "font/woff2"};
@@ -51,6 +54,10 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], src = f => fs.re
       await shot("achievements"); if (OUT) await p.locator("#medals .unl").nth(1).screenshot({path: `${OUT}/pc-borders.png`});
       await p.reload(); await sec("log"); assert.match(await p.innerText("#sec-log"), /Regular: none/); assert.match(await p.innerText("#sec-log"), /Slime: unlocked/);
     } else await shot("achievements");
+    await sec("api"); const api = s => p.waitForFunction(s => ((document.querySelector("#sec-api > .card > p") || {}).textContent || "").startsWith(s), s);
+    if (n === "pc"){ await api("asked for"); await p.click("#sec-api .req summary"); assert.match(await p.innerText("#sec-api .req"), /Discord account T · id 22222 · open in Discord/); assert(!/Guild site/.test(await p.locator("#sec-requests").textContent())); await shot("api");
+      await p.click('#sec-api [data-st="accepted"]'); await api("approved, key not made yet"); assert((await call("/apikey", {make: true}, 22222)).key); await p.reload(); await sec("api"); await api("in use"); await p.click("#sec-api .req summary"); await shot("api-sleutel"); await p.click('#sec-api [data-st="declined"]'); await api("declined"); }
+    else { await api("declined"); await shot("api"); }
     if (n === "pc"){ await p.goto("https://damagecheck.it/admin.html#user=33333"); await p.waitForSelector("#acts"); await sec("medals"); assert.equal(await p.locator("#medals .unl:last-child .no, [data-bgive]").count(), 0); }   // an admin has every border
     await c.close();
   }

@@ -320,7 +320,8 @@ async function showUser(id){
   const pic = imgOk(S.charPic) || (snaps[0] && imgOk((H.pics || {})[snaps[0].pic]));
   const gear = Object.entries(S.gear || {}).filter(([, g]) => g && g.name);
   const self = id === ME.id, locked = !self && (j.role === "owner" || (j.role === "admin" && !j.canManage));
-  const M = j.medals, secs = [...(u ? [["char", "Character"], ["medals", "Achievements & borders"], ["history", "History", snaps.length]] : []), ["scans", "Stat scans", j.reports.filter(r => r.kind === "stats").length], ["reports", "Scanner reports", j.reports.length], ["requests", "Suggestions", j.requests.length], ["quester", "Quester"], ["log", "Admin log", j.audit.length]];
+  const API = j.requests.filter(r => r.topic === "api"), SUGG = j.requests.filter(r => r.topic !== "api");
+  const M = j.medals, secs = [...(u ? [["char", "Character"], ["medals", "Achievements & borders"], ["history", "History", snaps.length]] : []), ["scans", "Stat scans", j.reports.filter(r => r.kind === "stats").length], ["reports", "Scanner reports", j.reports.length], ["api", "API key", API.length], ["requests", "Suggestions", SUGG.length], ["quester", "Quester"], ["log", "Admin log", j.audit.length]];
   const sec = (k, ...h) => `<section id="sec-${k}" hidden>${h.join("")}${foldup()}</section>`;
   if (M) M.names = [S, ...snaps].map(x => String(x.charName || x.name || "").toLowerCase());
   main.innerHTML = `<p><a href="#users">← All accounts</a></p>
@@ -328,7 +329,7 @@ async function showUser(id){
   <div class="card profile"><div class="head">${pic ? `<img class="ch" src="${esc(pic)}" alt="">` : u ? `<img src="${esc(avOk(u.avatar))}" alt="">` : ""}<div><h2>${esc(S.charName || u && u.name || j.ban && "Banned user" || "No account")}${roleTag(j.role)}${j.ban ? '<span class="tag red">banned</span>' : ""}${self ? '<span class="tag">you</span>' : ""}</h2>
     ${S.charName ? `<div>${esc([S.level && "Lv " + S.level, c.job].filter(Boolean).join(" · "))}</div>` : u ? `<div class="muted">No character${d ? " name" : ""}</div>` : ""}
     <div class="muted small">Discord ${u ? `<b>${esc(u.name)}</b> · ` : ""}id ${esc(id)} · <a href="https://discord.com/users/${esc(id)}" target="_blank" rel="noopener">open in Discord</a></div></div></div>
-    <div class="kv">${u ? `<span>Account since</span><span>${esc(when(u.created))}</span><span>Last save</span><span>${u.updated ? esc(when(u.updated)) + " (" + ago(u.updated) + ")" : "never"}</span><span>Stored</span><span>${kb(u.size)}</span><span>Site style</span><span>${esc(STYLES[u.style] || "not known yet")}</span>` : `<span>Account</span><span>deleted / never logged in</span>`}
+    <div class="kv">${u ? `<span>Account since</span><span>${esc(when(u.created))}</span><span>Last save</span><span>${u.updated ? esc(when(u.updated)) + " (" + ago(u.updated) + ")" : "never"}</span><span>Stored</span><span>${kb(u.size)}</span><span>Site style</span><span>${esc(STYLES[u.style] || "not known yet")}</span><span>API key</span><span>${esc(apiState(API[0], j))}</span>` : `<span>Account</span><span>deleted / never logged in</span>`}
       <span>Logins</span><span>${j.sessions.filter(s => s.expires > Date.now()).length} active${j.sessions.length ? ", last " + esc(when(j.sessions[0].start)) : ""}</span>
       ${j.adminSince ? `<span>Admin since</span><span>${esc(when(j.adminSince))}</span>` : ""}
       ${j.ban ? `<span>Banned</span><span>${esc(when(j.ban.t))}${j.ban.reason ? " · " + esc(j.ban.reason) : ""}</span>` : ""}</div></div>
@@ -365,7 +366,8 @@ async function showUser(id){
       <td><button class="btn red" data-a="delsnap" data-snap="${esc(s.id)}">Delete</button></td></tr>`).join("")}</table>` : `<p class="muted">No snapshots.</p>`}</div>`) : ""}
   ${sec("scans", scanCard(j.reports, S.charName, snaps) || `<div class="card"><p class="muted">No stat window scans.</p></div>`)}
   ${sec("reports", `<div class="card wide"><h3>Scanner reports sent while logged in as this account (${j.reports.length})</h3>${repTable(j.reports, false)}</div>`)}
-  ${sec("requests", `<div class="card"><h3>Suggestions (${j.requests.length})</h3>${j.requests.map(r => reqItem(r, topicsOf(r, j))).join("") || `<p class="muted">None.</p>`}</div>`)}
+  ${sec("api", `<div class="card"><h3>API key</h3><p>${esc(apiState(API[0], j))}</p>${API.map(r => reqItem(r, topicsOf(r, j))).join("")}${API.length ? `<p class="muted small">Decline an accepted request and its key stops at once.</p>` : ""}</div>`)}
+  ${sec("requests", `<div class="card"><h3>Suggestions (${SUGG.length})</h3>${SUGG.map(r => reqItem(r, topicsOf(r, j))).join("") || `<p class="muted">None.</p>`}</div>`)}
   ${sec("quester", `<div id="qcard"></div>`)}
   ${sec("log", `<div class="card"><h3>Admin log of this account (${j.audit.length})</h3>${j.audit.length ? `<div style="overflow:auto"><table><tr><th>When</th><th>Action</th><th>By</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${esc(r.by || "?")}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table></div>` : `<p class="muted">Nothing yet.</p>`}</div>`)}`;
   if (USEC.id !== id) USEC = {id, k: ""}; drawMedals(locked); questerCard(id); if (USEC.k) openSec(USEC.k); bindReqs(j.requests, route);
@@ -863,6 +865,8 @@ const answers = r => r.letters.filter(l => !l.admin), unreadRe = r => answers(r)
 let REQ = null, reqView = "new", reqApp = "dc";
 const isQ = r => r.site === "quester", topicsOf = (r, j) => isQ(r) ? j.qtopics : j.topics;   // feedback from Quester has its own list and its own topics: the parts of that site
 const DRAFT = {};   // messages being typed: the list is drawn again after every click
+// the public API on an account: its last request (api/) and the key made with it
+const apiState = (r, j) => !r ? "never asked for" : r.status === "new" ? "asked for " + ago(r.t) + ", waits for you" : r.status === "declined" ? "declined, no working key" : j.ban ? "stopped, this account is banned" : j.apiKey ? "in use, made " + when(j.apiKey) : "approved, key not made yet";
 // one suggestion with its buttons: on the Requests tab and on the profile of the account that sent it
 function reqItem(r, topics){
   const acts = r => [["accepted", "✓ Accept", "acc"], ["declined", "Decline", "red"], ["new", "Back to new", ""]].filter(x => x[0] !== r.status).map(([s, l, c]) => `<button class="btn ${c}" data-st="${s}">${l}</button>`).join("");
@@ -870,10 +874,10 @@ function reqItem(r, topics){
       <summary><span class="t">${esc(r.msg)}</span>${unreadRe(r) ? `<span class="newre">${unreadRe(r)} new</span>` : ""}<span class="muted small" title="${esc(when(r.t))}">${ago(r.t)}</span></summary>
       <p class="note">${esc(r.msg)}</p>
       <div class="kv small"><span>Sent</span><span>${esc(when(r.t))} · ${isQ(r) ? "Quester" : esc(r.site) + " site"}</span>
-        <span>Linked to</span><span>${r.user ? `Discord account <a href="#user=${esc(r.user)}">${esc(r.uname || r.user)}</a> and the browser it was sent from` : "The browser it was sent from (not logged in)"}</span>
+        <span>Linked to</span><span>${r.user ? `Discord account <a href="#user=${esc(r.user)}">${esc(r.uname || r.user)}</a>${r.topic === "api" ? ` · id ${esc(r.user)} · <a href="https://discord.com/users/${esc(r.user)}" target="_blank" rel="noopener">open in Discord</a>` : " and the browser it was sent from"}` : r.topic === "api" ? "A Discord account that has been deleted since" : "The browser it was sent from (not logged in)"}</span>
         ${r.char ? `<span>Character</span><span>${esc(r.char)} <span class="muted">(as shown on their page)</span></span>` : ""}${r.sender ? `<span>Name in form</span><span>${esc(r.sender)}</span>` : ""}
         ${r.decided ? `<span>${r.status === "accepted" ? "Accepted" : "Declined"}</span><span>${esc(when(r.decided))}</span>` : ""}
-        ${!isQ(r) && (r.seen || r.status === "accepted") ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
+        ${!isQ(r) && r.topic !== "api" && (r.seen || r.status === "accepted") ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
       ${r.letters.length ? `<div class="talk">${r.letters.map(l => `<div class="${l.admin ? "us" : ""}"><small>${l.admin ? "Damage Check" : esc(r.uname || r.user)} · ${esc(when(l.t))}${l.admin ? ` · ${l.readt ? "read" : "not read yet"} · <button data-drop="${l.id}">Take back</button>` : ""}</small>${esc(l.msg)}</div>`).join("")}</div>` : ""}
       <div class="reqmsg">${r.user ? `<label for="m-${esc(r.id)}">Message to ${esc(r.uname || r.user)}</label><textarea id="m-${esc(r.id)}" maxlength="2000">${esc(DRAFT[r.id] || "")}</textarea>
         <p class="muted small" style="margin:0">They read it in their inbox on ${isQ(r) ? "damagecheck.it (not on Quester)" : "the site"}, from "Damage Check", and can write back. Accept and Decline also send what you typed here.</p>`
@@ -888,7 +892,7 @@ function bindReqs(list, done){
       catch (e) { el.disabled = false; toast("Failed: " + e.message); } };
     const T = d.querySelector("textarea"), text = () => T.value.trim(); if (T) T.oninput = () => { DRAFT[r.id] = T.value; };
     d.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { const s = b.dataset.st, reply = T && s !== "new" && text() ? {reply: text()} : {};
-      save(b, {status: s, ...reply}, (s === "accepted" && !r.seen && !isQ(r) ? "Accepted. They see a thank-you on the site" : "Saved") + (reply.reply ? ", message sent" : "")); });
+      save(b, {status: s, ...reply}, (r.topic === "api" ? (s === "accepted" ? "Accepted. They get a message and can make their key" : "Saved") : s === "accepted" && !r.seen && !isQ(r) ? "Accepted. They see a thank-you on the site" : "Saved") + (reply.reply ? ", message sent" : "")); });
     const M = d.querySelector("[data-msg]"); if (M) M.onclick = () => text() ? save(M, {reply: text()}, "Message sent") : T.focus();
     d.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => save(b, {drop: b.dataset.drop}, "Message taken back"));
     d.ontoggle = () => { OPENREQ[d.open ? "add" : "delete"](r.id); if (!d.open || !unreadRe(r)) return;   // opened = their answers are read
