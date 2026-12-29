@@ -133,6 +133,7 @@ h3{margin:0 0 10px;font-size:16px}
 .req summary .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.req[open] summary .t{visibility:hidden}.req summary::before{content:"▸";color:var(--muted)}.req[open] summary::before{content:"▾"}
 .req summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.req .note{max-width:none;margin:8px 0 12px}.req select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:14px}
 .req textarea{width:100%;height:92px;font:inherit;font-size:14px;resize:vertical;margin:4px 0}.talk{display:flex;flex-direction:column;gap:8px;margin-top:12px}.talk div{max-width:85%;border-radius:10px;padding:8px 12px;background:var(--panel2);align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.talk .us{align-self:flex-end;background:rgba(88,101,242,.22)}.talk small{display:block;color:var(--muted);font-size:12px;white-space:normal}.talk small button{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}.newre{background:#dc2626;color:#fff;border-radius:9px;padding:1px 8px;font-size:12px;font-weight:700}
+.adrow{width:min(760px,calc(100vw - 84px));display:flex;flex-wrap:wrap;gap:16px;padding:14px 0;border-top:1px solid var(--line)}.adrow > div{flex:1 1 320px;min-width:0;max-width:640px}.adrow img{border-radius:8px}.adrow h4{margin:0 0 6px;font-size:16px}.adrow .kv span{overflow-wrap:anywhere}.adrow label{display:block;margin-top:12px;font-weight:600}.adrow textarea{width:100%;height:92px;font:inherit;font-size:14px;resize:vertical;margin:4px 0 10px}
 .reqmsg{margin-top:12px}.reqmsg label{font-weight:600;font-size:14px}
 .acttab td:nth-child(3){max-width:520px}
 textarea{width:min(900px,90vw);height:55vh;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
@@ -210,7 +211,7 @@ async function logout(){ try { await api("/logout", "POST"); } catch (e) {} tok 
 $("#me").addEventListener("click", e => { if (e.target.closest("[data-out]")) logout();
   if (e.target.closest("[data-newuser]")){ localStorage.setItem("dc_newuser", Date.now()); open("./?newuser=1", "_blank", "noopener"); } });   // the site only takes ?newuser=1 right after this
 
-let ME = null, USERS = [], BANS = [], REQN = 0, view = "home", sort = {k: "recent", d: -1}, q = "", cur = null;
+let ME = null, USERS = [], BANS = [], REQN = 0, ADN = 0, view = "home", sort = {k: "recent", d: -1}, q = "", cur = null;
 async function start(){
   $("#nav").hidden = $("#find").hidden = true; $("#title").textContent = ""; $("#me").innerHTML = "";
   if (!tok){ main.innerHTML = `<div class="center"><div><p>Admin only. Log in with the Discord account that has admin access.</p><button class="btn acc" id="go">Log in with Discord</button></div></div>`; $("#go").onclick = login; return; }
@@ -224,12 +225,12 @@ async function start(){
 }
 
 /* ---- navigation: #home (the name of the page, top left), #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
-const TABS = [["users", "Accounts"], ["ranking", "Ranking"], ["quester", "Quester"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["announcements", "Announcements"], ["styles", "Styles"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
+const TABS = [["users", "Accounts"], ["ranking", "Ranking"], ["quester", "Quester"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["announcements", "Announcements"], ["ads", "Ads"], ["styles", "Styles"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
 // a picture per page of the menu (24 x 24 line drawings)
 const ICONS = {users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8", ranking: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4", quester: "M4 4a3 3 0 0 1 3 3v11a3 3 0 0 0 3 3h9a2 2 0 0 0 2-2v-1H10M4 4a2 2 0 0 0-2 2v2h5M4 4h11a2 2 0 0 1 2 2v9M11 8h3M11 12h3",
   scans: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16", reports: "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h6", flagged: "M5 22V4M5 4c5-3 9 3 14 0v11c-5 3-9-3-14 0", requests: "M21 12a8 8 0 0 1-8 8H4l2.300-3A8 8 0 1 1 21 12zM9 10h8M9 14h5",
-  announcements: "M3 10v4a1 1 0 0 0 1 1h3l9 5V4L7 9H4a1 1 0 0 0-1 1zM7 15l1 6h3l-1-4.300M20 9a4 4 0 0 1 0 6", styles: "M12 3a9 9 0 1 0 0 18c1.500 0 2-1 2-2 0-1.500-1-1.500-1-2.500s1-1.500 2-1.500h2a4 4 0 0 0 4-4c0-4.500-4-8-9-8zM7.500 11h.01M10.500 7.500h.01M15 7.500h.01", actions: "M13 2L4 14h7l-1 8 9-12h-7z", admins: "M12 22s8-3.500 8-10V5l-8-3-8 3v7c0 6.500 8 10 8 10zM9 12l2 2 4-4", bans: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.700 5.700l12.600 12.600", log: "M12 21a9 9 0 1 0-9-9M3 5v7h7M12 7v5l3 2"};
-function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${svg(ICONS[k])}<span class="l">${l}</span>${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : k === "requests" && REQN ? `<span class="n">${REQN}</span>` : ""}</button>`).join("");
+  announcements: "M3 10v4a1 1 0 0 0 1 1h3l9 5V4L7 9H4a1 1 0 0 0-1 1zM7 15l1 6h3l-1-4.300M20 9a4 4 0 0 1 0 6", ads: "M3 4h5v16H3zM16 4h5v16h-5zM11 8h2M11 12h2M11 16h2", styles: "M12 3a9 9 0 1 0 0 18c1.500 0 2-1 2-2 0-1.500-1-1.500-1-2.500s1-1.500 2-1.500h2a4 4 0 0 0 4-4c0-4.500-4-8-9-8zM7.500 11h.01M10.500 7.500h.01M15 7.500h.01", actions: "M13 2L4 14h7l-1 8 9-12h-7z", admins: "M12 22s8-3.500 8-10V5l-8-3-8 3v7c0 6.500 8 10 8 10zM9 12l2 2 4-4", bans: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.700 5.700l12.600 12.600", log: "M12 21a9 9 0 1 0-9-9M3 5v7h7M12 7v5l3 2"};
+function nav(){ $("#nav").innerHTML = TABS.map(([k, l]) => `<button data-v="${k}" class="${view === k || (k === "users" && view === "user") ? "on" : ""}">${svg(ICONS[k])}<span class="l">${l}</span>${k === "users" && USERS.length ? `<span class="n">${USERS.length}</span>` : k === "bans" && BANS.length ? `<span class="n">${BANS.length}</span>` : k === "requests" && REQN ? `<span class="n">${REQN}</span>` : k === "ads" && ADN ? `<span class="n">${ADN}</span>` : ""}</button>`).join("");
   const n = $("#nav"), b = n.querySelector(".on"); if (b) n.scrollLeft = b.offsetLeft - n.offsetLeft - 60; }   // phone: the menu is one row that scrolls
 $("#nav").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) location.hash = b.dataset.v; });
 addEventListener("hashchange", () => { if (ME) route(); });
@@ -238,7 +239,7 @@ function route(){
   view = m ? "user" : TABS.some(t => t[0] === h) ? h : "home"; nav();
   $("#title").textContent = view === "home" ? "Home" : TABS.find(t => t[0] === (m ? "users" : view))[1];
   main.innerHTML = `<p class="muted">Loading…</p>`;
-  const f = {home: showHome, users: showUsers, user: () => showUser(m[1]), reports: showReports, ranking: showRanking, quester: showQuester, scans: showScans, flagged: showFlagged, requests: showRequests, announcements: showAnns, styles: showStyles, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
+  const f = {home: showHome, users: showUsers, user: () => showUser(m[1]), reports: showReports, ranking: showRanking, quester: showQuester, scans: showScans, flagged: showFlagged, requests: showRequests, announcements: showAnns, ads: showAds, styles: showStyles, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
   f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
 $("#q").oninput = () => { q = $("#q").value; if (view !== "quester" && $("#tbl")) table(); };
@@ -283,7 +284,7 @@ async function showHome(){
 
 /* ---- all accounts ---- */
 async function loadUsers(){
-  const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; REQN = j.requests || 0; nav();
+  const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; REQN = j.requests || 0; ADN = j.ads || 0; nav();
   USERS.forEach(u => { u.lead = u.cname || u.name; u.recent = Math.max(u.scan || 0, u.created || 0); u.style = STYLES[u.style]; });   // the character leads, Discord when there is none
 }
 async function showUsers(){
@@ -906,6 +907,39 @@ function drawRequests(){
   main.querySelectorAll("[data-app]").forEach(b => b.onclick = () => { reqApp = b.dataset.app; drawRequests(); });
   main.querySelectorAll("[data-rv]").forEach(b => b.onclick = () => { reqView = b.dataset.rv; drawRequests(); });
   bindReqs(REQ.requests, () => { if (view === "requests") drawRequests(); });
+}
+/* ---- ads beside the page (src/spots.js): a switch per side, and the requests. Paying happens outside the site: approve = send how to pay, then put it online ---- */
+let ADS = null;
+const ADST = [["new", "New requests"], ["yes", "Approved, waiting for payment"], ["on", "Online"], ["past", "Ended or declined"]], adSt = a => a.state === "on" && a.til < Date.now() || a.state === "no" || a.state === "stop" ? "past" : a.state;
+async function showAds(){ ADS = await api("/admin/spots"); drawAds(); }
+const adPay = a => `Your ad "${a.name}" is approved! Send $${ADS.price[a.weeks]} for ${a.weeks} week${a.weeks > 1 ? "s" : ""} at https://ko-fi.com/damagecheck and put the name of your ad in the message. We put it online once the payment is in.`;
+function adItem(a){
+  const s = adSt(a), own = ADS.owner, n = side => ADS.ads.filter(x => adSt(x) === "on" && x.side === side).length, link = /^https:\/\//.test(a.link) ? a.link : "";
+  return `<div class="adrow" data-ad="${esc(a.id)}">${a.pic ? `<img src="data:image/jpeg;base64,${esc(a.pic)}" alt="The ad" width="100" height="375">` : ""}<div><h4>${esc(a.name)}</h4>
+    <div class="kv small"><span>Link</span><span><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(a.link)}</a></span><span>From</span><span><a href="#user=${esc(a.user)}">${esc(a.uname || a.user)}</a> · ${esc(when(a.t))}</span><span>How long</span><span>${a.weeks} week${a.weeks > 1 ? "s" : ""} · $${esc(ADS.price[a.weeks])}</span>
+      ${a.til ? `<span>Online</span><span>${esc(a.side)}, ${esc(when(a.at))} until ${esc(when(a.til))}</span>` : s === "past" ? "<span>Answer</span><span>Declined</span>" : ""}</div>
+    ${a.letters.length ? `<div class="talk">${a.letters.map(l => `<div class="${l.admin ? "us" : ""}"><small>${l.admin ? "Damage Check" : esc(a.uname || a.user)} · ${esc(when(l.t))}${l.admin ? ` · ${l.readt ? "read" : "not read yet"}` : ""}</small>${esc(l.msg)}</div>`).join("")}</div>` : ""}
+    ${own ? `<label class="small" for="ad-${esc(a.id)}">Message to ${esc(a.uname || a.user)}</label><textarea id="ad-${esc(a.id)}" maxlength="2000">${esc(DRAFT[a.id] ?? (s === "new" ? adPay(a) : ""))}</textarea>
+    <div class="row">${s === "new" ? `<button class="btn acc" data-op="yes">Approve and send message</button>` : `<button class="btn" data-op="msg">Send message</button>`}
+      ${s === "yes" ? ["left", "right"].map(x => `<button class="btn acc" data-op="on" data-side="${x}"${n(x) >= ADS.max ? " disabled" : ""}>Paid, put online ${x} (${n(x)}/${ADS.max})</button>`).join("") : ""}
+      ${s === "new" || s === "yes" ? `<button class="btn red" data-op="no">Decline</button>` : s === "on" ? `<button class="btn red" data-op="stop">Take offline</button>` : ""}</div>` : ""}</div></div>`;
+}
+function drawAds(){
+  if (view !== "ads") return; const fresh = a => a.letters.some(l => !l.admin && !l.readt); ADN = ADS.ads.filter(a => a.state === "new" || fresh(a)).length; nav();
+  main.innerHTML = `<div class="tb" style="margin-bottom:22px"><table class="acttab"><tr><th>On</th><th>Spot</th><th>What</th></tr>${["left", "right"].map(s => `<tr><td><input type="checkbox" role="switch" class="sw" data-k="spot-${s}" aria-label="Ads on the ${s}"${ADS.off.includes("spot-" + s) ? "" : " checked"}${ADS.owner ? "" : " disabled"}></td>
+      <td>Ads on the ${s}</td><td class="muted small">${ADS.ads.filter(a => adSt(a) === "on" && a.side === s).length} of ${ADS.max} online</td></tr>`).join("")}</table></div>
+    <p class="muted small">A spot that is on without an ad shows "Your ad here". Phones never show ads. Both websites follow these switches within a minute.${ADS.owner ? "" : " Only an owner can change ads."}</p>`
+    + ADST.map(([k, l]) => [l, ADS.ads.filter(a => adSt(a) === k)]).filter(x => x[1].length).map(([l, L]) => `<div class="card"><h3>${l} (${L.length})</h3>${L.map(adItem).join("")}</div>`).join("");
+  main.querySelectorAll(".sw").forEach(c => c.onchange = async () => { c.disabled = true;
+    try { await api("/admin/action", "POST", {action: "switch", k: c.dataset.k, on: c.checked}); toast(c.ariaLabel + (c.checked ? " are on" : " are off")); } catch (e) { c.checked = !c.checked; toast("Failed: " + e.message); } c.disabled = false; });
+  main.querySelectorAll("[data-ad]").forEach(d => { const id = d.dataset.ad, T = d.querySelector("textarea"), a = ADS.ads.find(x => x.id === id); if (T) T.oninput = () => { DRAFT[id] = T.value; };
+    // their answers are on the screen now, so they are read
+    const L = a.letters.filter(l => !l.admin); if (fresh(a)) api("/admin/action", "POST", {action: "request", request: id, read: L[L.length - 1].id}).catch(() => {});
+    d.querySelectorAll("[data-op]").forEach(b => b.onclick = async () => { const op = b.dataset.op, reply = T.value.trim(); if (op === "msg" && !reply) return T.focus();
+      if (op === "stop" && !b.classList.contains("sure")){ b.classList.add("sure"); b.textContent = "Sure? Its picture is deleted"; return; }
+      b.disabled = true; const say = op === "no" && DRAFT[id] === undefined && a.state === "new" ? "" : reply;   // the ready-made text about paying never goes along with a no
+      try { await api("/admin/action", "POST", op === "msg" ? {action: "request", request: id, reply} : {action: "spot", op, id, side: b.dataset.side, reply: say}); delete DRAFT[id]; toast({yes: "Approved, message sent", no: "Declined", on: "Online", stop: "Taken offline", msg: "Message sent"}[op]); await showAds(); }
+      catch (e) { b.disabled = false; toast("Failed: " + e.message); } }); });
 }
 /* ---- the looks of the site: on/off, and how many accounts use each one ---- */
 async function showStyles(){

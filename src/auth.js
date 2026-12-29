@@ -18,7 +18,8 @@
   /* ---- coming back from Discord: #dcauth=<token> ---- */
   const hm = location.hash.match(/^#dcauth=([\w-]+)/);
   if (hm){
-    history.replaceState(null, "", location.pathname + location.search);
+    let adv = null; try { adv = sessionStorage.getItem("dc_adv_v1"); sessionStorage.removeItem("dc_adv_v1"); } catch(e){}   // logged in from the page Advertise: back to it
+    history.replaceState(null, "", location.pathname + location.search + (adv ? "#advertise" : ""));
     if (hm[1] !== "cancel"){ auth = {token: hm[1], user: null}; meta = {first: 1, gone: meta.gone || []}; save1(); keep(); }
   }
   // came in through a player's invite link: kept until you log in; it only counts for a new account (medals.js sends it, the Worker checks)
@@ -151,7 +152,7 @@
     try {
       const r = await api("/inbox", "POST", {}); if (!r.ok) throw 0; const last = Math.max(0, ...r.talks.flatMap(k => k.letters.filter(l => l.fresh).map(l => l.id)));
       const line = (us, t, msg, fresh) => `<div class="inl${us ? " us" : ""}"><small><b>${us ? "Damage Check" : "You"}</b> · ${esc(ago(t))}${fresh ? ' · <b class="inew">New</b>' : ""}</small>${esc(msg)}</div>`;
-      box.innerHTML = r.talks.map(k => `<article class="inmsg">${k.status === "new" ? "" : `<span class="inst${k.status === "accepted" ? "" : " no"}">${k.api ? (k.status === "accepted" ? "✓ API key approved" : "API key not approved") : k.status === "accepted" ? "✓ Suggestion accepted" : "Suggestion declined"}</span>`}${line(0, k.t, k.msg)}${k.letters.map(l => line(l.admin, l.t, l.msg, l.fresh)).join("")}
+      box.innerHTML = r.talks.map(k => `<article class="inmsg">${k.status === "new" ? "" : `<span class="inst${k.status === "accepted" ? "" : " no"}">${k.ad ? (k.status === "accepted" ? "✓ Ad approved" : "Ad not approved") : k.api ? (k.status === "accepted" ? "✓ API key approved" : "API key not approved") : k.status === "accepted" ? "✓ Suggestion accepted" : "Suggestion declined"}</span>`}${line(0, k.t, k.msg)}${k.letters.map(l => line(l.admin, l.t, l.msg, l.fresh)).join("")}
         <form class="inform" data-talk="${esc(k.id)}"><textarea class="txt" rows="1" maxlength="2000" required placeholder="Write back…" aria-label="Write back">${esc(talkDraft[k.id] || "")}</textarea><button class="btn primary small">Send</button></form></article>`).join("")
         || '<p class="note" style="margin:0">No messages yet. When we answer a suggestion you sent while logged in, you find the answer here.</p>';
       if (!last || (await api("/inbox", "POST", {seen: last})).ok) setUnread(0);
@@ -309,6 +310,7 @@ body > header > .dcwrap{margin-left:8px}
   }
   function show(){ menu.classList.toggle("open", menuOpen); place(); }
   const login = () => { if (window.__newUser) return toast("Logging in is off in Debug view.");   // it would mix the test character into your real account
+    try { if (location.hash === "#advertise") sessionStorage.setItem("dc_adv_v1", "1"); } catch(e){}
     location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + location.pathname + location.search); };
   const onClick = async ev => {
     const b = ev.target.closest("[data-dc]"); if (!b) return; ev.stopPropagation();

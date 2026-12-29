@@ -45,6 +45,8 @@ export default {
       if (url.pathname === "/announcements") return await announcements(origin, env, out);
       if (url.pathname === "/announce-look" && req.method === "POST") return await announceLook(req, env, out);   // from Claude, with the one-time key of that request
       if (url.pathname === "/visitors" && req.method === "POST") return await visitors(req, env, out);   // from the stats Action of the live site, with GitHub's own signature
+      if (url.pathname === "/spots") return await spots(origin, env, out);
+      if (url.pathname.startsWith("/spot/")) return await spotPic(url, env);
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
       if (url.pathname === "/char") return await charNow(origin, url, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
@@ -68,6 +70,7 @@ export default {
         if (!await isAdmin(env, user.id)) return out({ok: false, error: "not allowed"}, 403);
         return await admin(req, url, env, user, out);
       }
+      if (url.pathname === "/spotask") return await spotAsk(req, env, user, origin, out);
       if (url.pathname === "/apikey") return await apiKey(req, env, user, origin, out);
       if (url.pathname === "/inbox" && req.method === "POST") return await inbox(req, env, user, out);
       if (url.pathname === "/tracker" && req.method === "GET") return await tracker(env, user, url.searchParams.get("name") || "", out);
@@ -166,6 +169,8 @@ const SWITCHES = [
   {k: "test-exprates", group: "Test site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
   {k: "test-statrec", group: "Test site · GitHub Actions", name: "Retrain phone stat model", when: "every 50 debug photos", what: "Trains the phone scanner's stat model on the debug-camera photos; a better model goes on the test site."},
   {k: "workers", group: "Test site · GitHub Actions", name: "Deploy workers", when: "when their code changes", what: "Puts new Cloudflare Worker code live. Code pushed while this is off is not deployed by itself later: switch it on, then run the Action by hand on GitHub."},
+  {k: "spot-left", group: "Ads · both sites", name: "Ad spot on the left", when: "computers only", what: "The spot left of the page: the ads, or \"Your ad here\"."},
+  {k: "spot-right", group: "Ads · both sites", name: "Ad spot on the right", when: "computers only", what: "The spot right of the page: the ads, or \"Your ad here\"."},
   {k: "crdaily", group: "Outside GitHub · both sites", name: "Daily ClassicRank refresh", when: "daily per visitor", what: "Refreshes a visitor's characters from ClassicRank when they open the site."},
   {k: "mctexp", group: "Outside GitHub · both sites", name: "Level and EXP from Maple Classic Tracker", when: "every minute while a player tracks", what: "Asks Maple Classic Tracker, by Discord id, for the level and EXP of a logged-in visitor who has the site open."},
   {k: "scans", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
@@ -440,7 +445,7 @@ const questerList = () => QUESTER_PARTS.map(([k, name]) => ({k, name}));
 const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
 const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
 // an account is deleted: its medals, invites and claimed characters go, its suggestions stay without a name
-const forget = (env, id) => ["DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM apikeys WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?"].map(q => env.DB.prepare(q).bind(id));
+const forget = (env, id) => ["DELETE FROM spotpics WHERE id IN (SELECT id FROM spots WHERE user = ?)", "DELETE FROM spots WHERE user = ?", "DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM apikeys WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?"].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
   const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(), qu = !!b && b.app === "quester"; if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
@@ -459,7 +464,7 @@ async function thanks(req, env, user, out){
   const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
   const seen = list(b.seen), ids = list(b.ids);
   if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
-  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'api' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND topic IS NOT 'api' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
   return out({ok: true, thanks: results.map(r => r.id), letter: !!user && results.some(r => r.letter && r.user === user.id)});   // letter: there is an unread personal message with it, in the inbox
 }
 // the inbox: the conversations an admin started about a suggestion, only those of the logged-in account. {seen: id}: read up to this message; {to: suggestion, msg}: write back
@@ -473,7 +478,7 @@ async function inbox(req, env, user, out){
     await env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 0, ?, ?)").bind(to, msg, now).run(); return out({ok: true});
   }
   const L = (await withLetters(env.DB, "WHERE user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id) ORDER BY (SELECT MAX(id) FROM letters WHERE sugg = suggestions.id) DESC LIMIT 50", user.id));
-  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, api: s.topic === "api", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
+  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, ad: s.topic === "ads", api: s.topic === "api", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
 }
 // suggestions with their conversation, oldest message first
 async function withLetters(db, where, ...bind){
@@ -798,6 +803,50 @@ async function hideParts(req, env, user, out){
   return r.meta.changes ? out({ok: true, hide: L}) : out({ok: false, error: "not yours"}, 403);
 }
 
+/* ---------- the ad spots beside the page (src/spots.js) ----------
+   A request is a row in spots, its picture in spotpics (JPEG, base64), and a suggestion with topic "ads" and the same id, so the conversation with the sender
+   is the inbox that suggestions have. state: new -> yes (approved, not paid yet) or no; yes -> on (from at until til) -> stop. Paying happens outside the site. */
+const SPOT_PRICE = {1: 10, 4: 30}, SPOT_MAX = 3, SPOT_OPEN = 3, spotSide = s => s === "left" || s === "right";   // dollars per number of weeks; ads that share a spot; open requests per account
+async function spots(origin, env, out){
+  if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
+  const L = (await env.DB.prepare("SELECT id, name, link, side, til FROM spots WHERE state = 'on' AND til > ? ORDER BY at").bind(Date.now()).all()).results;
+  return out({ok: true, ads: L, price: SPOT_PRICE, off: (await offKeys(env)).filter(k => k.startsWith("spot-"))});
+}
+// only of an ad that is online: what nobody looked at yet can't be seen from outside
+async function spotPic(url, env){
+  const r = await env.DB.prepare("SELECT p.pic FROM spots s JOIN spotpics p ON p.id = s.id WHERE s.id = ? AND s.state = 'on' AND s.til > ?").bind(url.pathname.slice(6), Date.now()).first();
+  return r ? new Response(Uint8Array.from(atob(r.pic), c => c.charCodeAt(0)), {headers: {"Content-Type": "image/jpeg", "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff"}}) : new Response("", {status: 404});
+}
+async function spotAsk(req, env, user, origin, out){
+  if (req.method === "GET") return out({ok: true, ads: (await env.DB.prepare("SELECT name, weeks, state, til FROM spots WHERE user = ? ORDER BY t DESC LIMIT 20").bind(user.id).all()).results});
+  if (req.method !== "POST") return out({ok: false, error: "not found"}, 404);
+  const t = await req.text(); if (t.length > 900000) return out({ok: false, error: "too big"}, 413);
+  let b; try { b = JSON.parse(t); } catch (e) {} if (!b || typeof b !== "object") return out({ok: false, error: "bad json"}, 400);
+  const name = plain(b.name, 60).replace(/\n/g, " "), pic = (/^data:image\/jpeg;base64,(\/9j\/[A-Za-z0-9+\/]+=*)$/.exec(b.pic) || [])[1], now = Date.now(), id = rand(16);
+  let link; try { link = new URL(String(b.link)); } catch (e) {} if (!link || link.protocol !== "https:" || link.username || link.password || link.href.length > 300) return out({ok: false, error: "bad link"}, 400);
+  if (!name || !pic || !Object.hasOwn(SPOT_PRICE, b.weeks)) return out({ok: false, error: "bad request"}, 400);
+  await env.DB.prepare("DELETE FROM spotpics WHERE id IN (SELECT id FROM spots WHERE state = 'on' AND til < ?)").bind(now).run();   // ended: the picture goes
+  const [r] = await env.DB.batch([env.DB.prepare("INSERT INTO spots (id, user, name, link, weeks, state, t) SELECT ?1, ?2, ?3, ?4, ?5, 'new', ?6 WHERE (SELECT COUNT(*) FROM spots WHERE user = ?2 AND state IN ('new', 'yes')) < ?7").bind(id, user.id, name, link.href, +b.weeks, now, SPOT_OPEN),
+    env.DB.prepare("INSERT INTO spotpics (id, pic) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM spots WHERE id = ?1)").bind(id, pic),
+    env.DB.prepare("INSERT INTO suggestions (id, user, uname, msg, topic, site, status, t) SELECT ?1, ?2, ?3, ?4, 'ads', ?5, 'new', ?6 WHERE EXISTS (SELECT 1 FROM spots WHERE id = ?1)").bind(id, user.id, user.name, `Ad request: ${name}, ${b.weeks} week${b.weeks > 1 ? "s" : ""}, ${link.href}`, /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
+  return r.meta.changes ? out({ok: true}) : out({ok: false, error: "too many"}, 429);
+}
+// the admin page: approve or decline (with a message), put an approved one online on a side, take one off
+async function spotEdit(b, env, out, log){
+  const db = env.DB, id = String(b.id || ""), now = Date.now(), text = plain(b.reply, 2000), S = await db.prepare("SELECT * FROM spots WHERE id = ?").bind(id).first(); if (!S) return out({ok: false, error: "no such ad"}, 404);
+  const letter = m => db.prepare("INSERT INTO letters (sugg, admin, msg, t) SELECT id, 1, ?, ? FROM suggestions WHERE id = ? AND user IS NOT NULL").bind(m, now, id), noPic = db.prepare("DELETE FROM spotpics WHERE id = ?").bind(id);
+  const judge = s => db.prepare("UPDATE suggestions SET status = ?, decided = ? WHERE id = ?").bind(s, now, id);
+  if (b.op === "yes" && S.state === "new") await db.batch([db.prepare("UPDATE spots SET state = 'yes' WHERE id = ?").bind(id), judge("accepted"), ...(text ? [letter(text)] : [])]);
+  else if (b.op === "no" && (S.state === "new" || S.state === "yes")) await db.batch([db.prepare("UPDATE spots SET state = 'no' WHERE id = ?").bind(id), noPic, judge("declined"), ...(text ? [letter(text)] : [])]);
+  else if (b.op === "on" && S.state === "yes" && spotSide(b.side)){ const til = now + S.weeks * 7 * 864e5;
+    const r = await db.prepare("UPDATE spots SET state = 'on', side = ?1, at = ?2, til = ?3 WHERE id = ?4 AND state = 'yes' AND (SELECT COUNT(*) FROM spots WHERE state = 'on' AND side = ?1 AND til > ?2) < ?5").bind(b.side, now, til, id, SPOT_MAX).run();
+    if (!r.meta.changes) return out({ok: false, error: `there are already ${SPOT_MAX} ads on the ${b.side}`}, 409);
+    await letter(`Your ad "${S.name}" is online, until ${new Date(til).toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"})}. Thank you!`).run(); }
+  else if (b.op === "stop" && S.state === "on") await db.batch([db.prepare("UPDATE spots SET state = 'stop', til = MIN(til, ?) WHERE id = ?").bind(now, id), noPic]);
+  else return out({ok: false, error: "not possible now, reload the page"}, 409);
+  await log("ad", id, `${b.op} ${S.name}${b.op === "on" ? " " + b.side : ""}`); return out({ok: true});
+}
+
 async function ensure(env){
   if (ready) return;
   await env.DB.batch([
@@ -818,6 +867,8 @@ async function ensure(env){
     env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_user ON suggestions(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS letters (id INTEGER PRIMARY KEY AUTOINCREMENT, sugg TEXT, admin INTEGER, msg TEXT, t INTEGER, readt INTEGER)"),   // the conversation about a suggestion; admin 1 = from us, 0 = from its sender
     env.DB.prepare("CREATE INDEX IF NOT EXISTS letters_sugg ON letters(sugg)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS spots (id TEXT PRIMARY KEY, user TEXT, name TEXT, link TEXT, side TEXT, weeks INTEGER, state TEXT, t INTEGER, at INTEGER, til INTEGER)"),   // ads and requests for one
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS spotpics (id TEXT PRIMARY KEY, pic TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS invited_by ON invited(by)"),
@@ -873,8 +924,9 @@ async function admin(req, url, env, me, out){
       FROM users u ORDER BY COALESCE(NULLIF(u.updated, 0), u.created) DESC LIMIT 2000`).bind(now).all();
     const bans = (await db.prepare("SELECT id, name, reason, t FROM bans ORDER BY t DESC").all()).results;
     const admins = (await db.prepare("SELECT id, name, by, t FROM admins ORDER BY t").all()).results;
-    const requests = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions s WHERE status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL)").first()).n;
-    return out({ok: true, requests, me: me.id, owner: isOwner(env, me.id), owners: String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), admins, users: results.map(r => Object.assign(r, {role: isOwner(env, r.id) ? "owner" : r.admin ? "admin" : "",avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined, st: undefined, page: undefined}, accountChar(r))), bans});
+    const requests = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions s WHERE topic IS NOT 'ads' AND (status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL))").first()).n;
+    const ads = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions s WHERE topic = 'ads' AND (status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL))").first()).n;
+    return out({ok: true, requests, ads, me: me.id, owner: isOwner(env, me.id), owners: String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), admins, users: results.map(r => Object.assign(r, {role: isOwner(env, r.id) ? "owner" : r.admin ? "admin" : "",avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined, st: undefined, page: undefined}, accountChar(r))), bans});
   }
   // the numbers on the home page of the admin: counts only. tz = the browser's getTimezoneOffset(), so a day starts at its own midnight
   if (p === "stats" && req.method === "GET"){
@@ -901,7 +953,7 @@ async function admin(req, url, env, me, out){
     const reports = (await db.prepare(REP + " WHERE user = ? ORDER BY t DESC LIMIT 300").bind(id).all()).results.map(withFault);
     const ban = await db.prepare("SELECT reason, t FROM bans WHERE id = ?").bind(id).first(), adm = await db.prepare("SELECT by, t FROM admins WHERE id = ?").bind(id).first();
     const role = isOwner(env, id) ? "owner" : adm ? "admin" : "";
-    const requests = await withLetters(db, "WHERE user = ? ORDER BY t DESC LIMIT 100", id);
+    const requests = await withLetters(db, "WHERE user = ? AND topic IS NOT 'ads' ORDER BY t DESC LIMIT 100", id);
     const audit = (await db.prepare("SELECT t, action, detail, (SELECT name FROM users WHERE id = admin) AS by FROM audit WHERE target = ? ORDER BY t DESC LIMIT 100").bind(id).all()).results;
     if (!u && !reports.length && !ban) return out({ok: false, error: "not found"}, 404);
     const mr = u && await db.prepare("SELECT data, fix FROM medals WHERE user = ?").bind(id).first(), md = mr && JSON.parse(mr.data), own = u ? await ownsSecret(env, id) : [];
@@ -982,7 +1034,10 @@ async function admin(req, url, env, me, out){
     const scans = ids.map(id => ({id, changed: changed[id] || null, user: who[id] && who[id].user || null, uname: who[id] && who[id].user ? who[id].name || "" : "", created: who[id] && who[id].t || null}));
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
   }
-  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), requests: await withLetters(db, "ORDER BY t DESC LIMIT 1000")});
+  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), requests: await withLetters(db, "WHERE topic IS NOT 'ads' ORDER BY t DESC LIMIT 1000")});
+  if (p === "spots" && req.method === "GET"){
+    const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
+    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   if (p === "styles" && req.method === "GET") return out({ok: true, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results});
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
@@ -1085,6 +1140,7 @@ async function admin(req, url, env, me, out){
       if (r.status !== 204) return out({ok: false, error: "GitHub " + r.status}, 502);
       await log(a, "statrec.yml", "started by hand"); return out({ok: true});
     }
+    if (a === "spot"){ if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can change ads"}, 403); return await spotEdit(b, env, out, log); }
     if (a === "switch"){
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can switch actions"}, 403);
       const s = STYLE_KEY.test(b.k) ? {k: b.k} : SWITCHES.find(x => x.k === b.k); if (!s || typeof b.on !== "boolean") return out({ok: false, error: "no such action"}, 400);
