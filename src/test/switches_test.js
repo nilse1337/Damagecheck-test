@@ -3,7 +3,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
 const src = f => fs.readFileSync(path.join(__dirname, "..", f, "worker.js"), "utf8");
 (async () => {
   const w = (name, f, bindings) => ({name, modules: true, script: src(f), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings});
-  const mf = new Miniflare({workers: [w("auth", "auth", {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111"}), w("relay", "relay", {WA_PHONE: "x", WA_KEY: "x"})]});
+  const mf = new Miniflare({workers: [w("auth", "auth", {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111"}), w("relay", "relay", {TG_TOKEN: "x", TG_CHAT: "1"})]});
   const db = await mf.getD1Database("DB", "auth"), auth = await mf.getWorker("auth"), relay = await mf.getWorker("relay"), O = {Origin: "https://damagecheck.it"};
   for (const q of fs.readFileSync(path.join(__dirname, "../auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await db.prepare(q).run();
   const tok = n => n.repeat(30), add = async (id, t) => { await db.prepare("INSERT INTO users (id, name, updated, created) VALUES (?, 'T', 0, 1)").bind(id).run();
@@ -21,7 +21,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f, "worker.js"), "ut
   assert((await sw("scans", false)).ok);                            // twice is fine
   assert.deepEqual((await off()).sort(), ["scans", "test-drops", "whatsapp"]);
   assert.deepEqual(await scan(), {ok: true, id: null, task: "off"});
-  assert.equal((await (await relay.fetch("https://r/note", {method: "POST", headers: O, body: JSON.stringify({note: "hi"})})).json()).whatsapp, "off");
+  assert.equal((await (await relay.fetch("https://r/note", {method: "POST", headers: O, body: JSON.stringify({note: "hi"})})).json()).notify, "off");
   assert.equal((await call("/admin/switches", tok("a"))).switches.find(s => s.k === "scans").on, false);
   assert((await sw("scans", true)).ok); assert.equal((await scan()).error, "relay not set up");
   assert(!(await sw("nope", false)).ok); assert(!(await sw("scans", "false")).ok);
