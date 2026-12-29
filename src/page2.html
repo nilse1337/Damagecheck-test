@@ -1473,7 +1473,10 @@ body.st10 .hsv>.gh :is(.hdate,.hbuild,.hdel,.hin){color:#fff}body.st10 .hsv>.gh 
 .impwarn{margin-top:10px;padding:10px 12px;border:1px solid rgba(245,158,11,.55);border-radius:10px;background:rgba(245,158,11,.1);font-size:12.5px}.impwarn b{color:var(--tamber,#fbbf24)}.impwarn ul{margin:6px 0;padding-left:18px}.impwarn li{margin:3px 0}.impwarn small{color:var(--muted)}
 .impok{margin-top:10px;padding:8px 12px;border:1px solid rgba(16,185,129,.4);border-radius:10px;background:rgba(16,185,129,.08);font-size:12.5px;color:var(--tgreen,#34d399)}
 #impGrid input.warnfld{border-color:#f59e0b!important;box-shadow:0 0 0 2px rgba(245,158,11,.25)}
-.sf-kofi{color:var(--accent);font-weight:700;text-decoration:none}.sf-kofi:hover{text-decoration:underline}
+.sf-kofi{color:var(--accent);font-weight:700;text-decoration:none}.sf-kofi:hover > span{text-decoration:underline}
+/* how much of this month's website costs came in (/online; the Worker hears it from Ko-fi) */
+.sitefoot .sf-kofi{display:grid;gap:3px;align-content:center;align-self:center}.costbar{display:block;height:5px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--text) 22%,transparent)}.costbar[hidden]{display:none}.costbar i{display:block;height:100%;width:var(--cost,0%);border-radius:3px;background:var(--accent);transition:width .8s}
+#costNow{margin:0 0 10px;font-size:13px}#costNow .costbar{height:9px;border-radius:5px;margin-top:6px}
 .dbgstyle{animation:dbgpop .7s cubic-bezier(.2,1.6,.4,1) .6s both}
 @keyframes dbgpop{0%{transform:translate(-120%,-50%) scale(.6);opacity:0}55%{transform:translate(6px,-50%) scale(1.12);opacity:1}75%{transform:translate(-2px,-50%) scale(.96)}100%{transform:translate(0,-50%) scale(1)}}
 @media (prefers-reduced-motion:reduce){.dbgstyle{animation:none}}
@@ -3564,7 +3567,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
       <button type="button" data-sfpop="sfLegal">Disclaimer</button>
       <a class="sfadv" href="#advertise">Advertise</a>
       <a class="sfapi" href="api/">API</a>
-      <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener">☕ <span class="sfl">Support me on </span>Ko-fi</a>
+      <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener"><span>☕ <span class="sfl">Support me on </span>Ko-fi</span><i class="costbar" hidden><i></i></i></a>
     </nav>
   </div>
   <div class="sf-legal">© <span id="sfYear">2026</span> MS Classic Damage Check · damagecheck.it · Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon. All <a href="monster/" style="color:inherit">monsters</a>, <a href="item/" style="color:inherit">items</a> and <a href="map/" style="color:inherit">maps</a></div>
@@ -3576,6 +3579,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
 <div class="modal" id="kofiModal"><div class="panel" style="max-width:440px;padding:14px">
   <div class="mhead"><h3>☕ Support Damage Check</h3><button class="btn small" data-close="kofiModal" style="margin-left:auto">✕</button></div>
   <p class="note" style="margin:0 0 10px">The tool is free. If it helped you, a coffee keeps it updated. Thank you!</p>
+  <div id="costNow" hidden><b></b> of the website costs this month<i class="costbar"><i></i></i></div>
   <div id="kofiFrame" style="border-radius:10px;overflow:hidden;background:#f9f9f9;min-height:200px"></div>
   <p class="note" style="margin:8px 0 0;text-align:center"><a href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener" style="color:var(--accent)">Open Ko-fi in a new tab ↗</a></p>
 </div></div>
@@ -6814,6 +6818,8 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
       if (!d || !d.ok) return; window.__siteOff = d.off || []; if (window.__styleOff) __styleOff(window.__siteOff); window.__annT = d.ann || 0; document.documentElement.classList.toggle("hubpower", !!d.hub);   // switched off on the admin page
       if (d.n > 0){ onl.querySelector("em").textContent = fmt(d.n); onl.title = fmt(d.n) + (d.n === 1 ? " person" : " people") + " logged in on damagecheck.it"; onl.hidden = false; el.hidden = false; }
       if (typeof d.scans === "number") setScans(d.scans);
+      if (d.goal){ const k = document.querySelector(".sf-kofi"), box = $("costNow"), t = `$${Math.round(d.got || 0)} of $${d.goal}`; document.documentElement.style.setProperty("--cost", Math.min(100, (d.got || 0) / d.goal * 100) + "%");
+        box.querySelector("b").textContent = t; k.title = t + " of the website costs this month"; box.hidden = k.lastElementChild.hidden = false; }
     }).catch(() => {}); };
   get(); setInterval(() => { if (document.visibilityState === "visible") get(); }, 60e3);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - last > 20e3) get(); });

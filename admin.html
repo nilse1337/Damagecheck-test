@@ -924,14 +924,20 @@ function adItem(a){
       ${s === "yes" ? ["left", "right"].map(x => `<button class="btn acc" data-op="on" data-side="${x}"${n(x) >= ADS.max ? " disabled" : ""}>Paid, put online ${x} (${n(x)}/${ADS.max})</button>`).join("") : ""}
       ${s === "new" || s === "yes" ? `<button class="btn red" data-op="no">Decline</button>` : s === "on" ? `<button class="btn red" data-op="stop">Take offline</button>` : ""}</div>` : ""}</div></div>`;
 }
+/* the support bar in the footer of the site: Ko-fi tells the login Worker about every payment, once its token is filled in here */
+const kofiCard = k => `<div class="card"><h3>Support bar</h3><p style="margin:0 0 8px"><b>$${Math.round(k.got)} of $${k.goal}</b> this month through Ko-fi, including ads that were paid there.</p>
+    <p class="muted small">${!k.set ? "Not linked to Ko-fi yet, so the bar stays at $0." : k.last ? `Linked. Last message from Ko-fi: ${esc(when(k.last))}.` : "Token saved. No message from Ko-fi yet: press the test button on its webhooks page."}</p>
+    ${ADS.owner ? `<details${k.set ? "" : " open"}><summary>${k.set ? "Link again" : "How to link"}</summary><ol class="small" style="padding-left:20px;line-height:1.7"><li>Open <a href="https://ko-fi.com/manage/webhooks" target="_blank" rel="noopener">ko-fi.com/manage/webhooks</a>.</li><li>Fill in this webhook URL there: <code style="user-select:all;overflow-wrap:anywhere">https://damagecheck-auth.damagecheck.workers.dev/kofi</code></li><li>Copy the verification token from that page into this field.</li><li>Press the test button on Ko-fi and reload this page. A test counts as $0.</li></ol>
+      <form id="kofiF" class="row"><input name="token" type="password" autocomplete="off" required aria-label="Verification token from Ko-fi" placeholder="Verification token"><button class="btn acc">Save token</button></form></details>` : ""}</div>`;
 function drawAds(){
   if (view !== "ads") return; const fresh = a => a.letters.some(l => !l.admin && !l.readt); ADN = ADS.ads.filter(a => a.state === "new" || fresh(a)).length; nav();
   main.innerHTML = `<div class="tb" style="margin-bottom:22px"><table class="acttab"><tr><th>On</th><th>Spot</th><th>What</th></tr>${["left", "right"].map(s => `<tr><td><input type="checkbox" role="switch" class="sw" data-k="spot-${s}" aria-label="Ads on the ${s}"${ADS.off.includes("spot-" + s) ? "" : " checked"}${ADS.owner ? "" : " disabled"}></td>
       <td>Ads on the ${s}</td><td class="muted small">${ADS.ads.filter(a => adSt(a) === "on" && a.side === s).length} of ${ADS.max} online</td></tr>`).join("")}</table></div>
     <p class="muted small">A spot that is on without an ad shows "Your ad here". Phones never show ads. Both websites follow these switches within a minute.${ADS.owner ? "" : " Only an owner can change ads."}</p>`
-    + ADST.map(([k, l]) => [l, ADS.ads.filter(a => adSt(a) === k)]).filter(x => x[1].length).map(([l, L]) => `<div class="card"><h3>${l} (${L.length})</h3>${L.map(adItem).join("")}</div>`).join("");
+    + kofiCard(ADS.kofi) + ADST.map(([k, l]) => [l, ADS.ads.filter(a => adSt(a) === k)]).filter(x => x[1].length).map(([l, L]) => `<div class="card"><h3>${l} (${L.length})</h3>${L.map(adItem).join("")}</div>`).join("");
   main.querySelectorAll(".sw").forEach(c => c.onchange = async () => { c.disabled = true;
     try { await api("/admin/action", "POST", {action: "switch", k: c.dataset.k, on: c.checked}); toast(c.ariaLabel + (c.checked ? " are on" : " are off")); } catch (e) { c.checked = !c.checked; toast("Failed: " + e.message); } c.disabled = false; });
+  const KF = document.getElementById("kofiF"); if (KF) KF.onsubmit = async e => { e.preventDefault(); try { await api("/admin/action", "POST", {action: "kofi", token: KF.token.value}); toast("Token saved"); await showAds(); } catch (x) { toast("Failed: " + x.message); } };
   main.querySelectorAll("[data-ad]").forEach(d => { const id = d.dataset.ad, T = d.querySelector("textarea"), a = ADS.ads.find(x => x.id === id); if (T) T.oninput = () => { DRAFT[id] = T.value; };
     // their answers are on the screen now, so they are read
     const L = a.letters.filter(l => !l.admin); if (fresh(a)) api("/admin/action", "POST", {action: "request", request: id, read: L[L.length - 1].id}).catch(() => {});
