@@ -1224,6 +1224,7 @@ async function party(req, url, env, user, out, ctx){
   if (b){
     if (!u) return out({ok: false, error: "not logged in"}, 401); if ((await offKeys(env)).includes("party")) return out({ok: false, error: "The party finder is closed for a moment. Try again later."}, 503);
     if (b.op === "report") return await partyReport(env, req, user, world, b, out);
+    if (b.op === "who") return await partyWho(env, u, world, b.n, out);
     let me = {u}; if (["queue", "make", "join"].includes(b.op)){ const r = (await pMine(env, u)).find(r => r.world === world && r.shown === b.name); if (!r) return out({ok: false, error: "Scan this character on Damage Check first."}, 400); me = {...pMember(r, u, b.dm === true), lv: pLv(b.lv) || r.level}; }
     const adm = b.op === "close" && !!b.id && await isAdmin(env, u); a = await partyEdit(env, world, (l, now) => { L = l; return partyDo(l, now, me, b, adm); }); if (a.no) return out({ok: false, error: a.no}, 400);
     ctx.waitUntil(partyTell(env, world, a, u).catch(e => console.log("party", e.message)));
@@ -1235,6 +1236,14 @@ async function party(req, url, env, user, out, ctx){
   const off = u && !mine && L.map(p => ({p, o: (p.out || []).find(o => o.u === u && !o.left && Date.now() - o.t < PARTY_H / 2)})).filter(x => x.o).sort((x, y) => y.o.t - x.o.t)[0];   // sent away from a party less than half an hour ago: the page asks if they want to queue again
   return out({ok: true, v: a.v, in: !!u, kicked: off ? {n: off.o.n, t: off.o.t, kind: off.p.kind, what: off.p.what, run: off.p.run || []} : undefined, mine: mine ? pView(mine, u) : null, queue: L.filter(p => p !== mine && pQ(p)).map(p => pView(p, u)), invites: mine && pQ(mine) ? L.filter(p => pRoom(p) && (p.inv || []).some(i => i.u === u && !i.no)).map(p => pView(p, u)) : [],
     list: L.filter(p => p !== mine && p.what && pRoom(p) && !(u && p.no.includes(u))).map(p => pView(p, u)), active: L.filter(p => p !== mine && p.full).map(p => pView(p, u)), bot: env.DISCORD_BOT_TOKEN && env.DISCORD_APP_ID || null});
+}
+// the mini profile of somebody in your own party: the border and the five medals next to their character, as they chose them, with what an admin changed. Only for who is in it too.
+// The rest of that profile the page takes from /chars and /char. Who donated is private, so never the supporter medal or an own banner
+async function partyWho(env, u, world, n, out){
+  const r = await env.DB.prepare("SELECT data FROM parties WHERE world = ?").bind(world).first(), p = r && JSON.parse(r.data).find(p => p.til > Date.now() && p.mem.some(m => m.u === u)), m = p && p.mem.find(m => m.n === n); if (!m) return out({ok: false, error: "Not in your party."}, 400);
+  const d = await env.DB.prepare("SELECT data, fix FROM medals WHERE user = ?").bind(m.u).first(), M = cleanMedals(d ? JSON.parse(d.data) : {}), {min = {}, max = {}} = d && d.fix ? JSON.parse(d.fix) : {}, got = k => M.got[k] || [], rank = k => k === "kofi" ? 0 : Math.min(max[k] ?? 9, Math.max(got(k).length, min[k] || 0));
+  const row = M.row || [...new Set([...Object.keys(M.got), ...Object.keys(min)])].filter(rank).sort((x, y) => Math.max(0, ...got(y)) - Math.max(0, ...got(x))).slice(0, 5);
+  return out({ok: true, row: row.filter(k => k && rank(k)).map(k => [k, rank(k)]), frame: /^my/.test(M.frame || "") ? null : M.frame});
 }
 // the leader reports somebody of the party, or who went away less than half an hour ago: a request for the admins (page Requests), and nothing happens to anybody by itself.
 // Without why: the public key for the spam filter. The player's name and reason are in msg; the account only in about, because the sender can see msg in the inbox
