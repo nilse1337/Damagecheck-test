@@ -891,6 +891,23 @@ async function admin(req, url, env, me, out){
     const ads = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions s WHERE topic = 'ads' AND (status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL))").first()).n;
     return out({ok: true, requests, ads, me: me.id, owner: isOwner(env, me.id), owners: String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), admins, users: results.map(r => Object.assign(r, {role: isOwner(env, r.id) ? "owner" : r.admin ? "admin" : "",avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined, st: undefined, page: undefined}, accountChar(r))), bans});
   }
+  // the numbers on the home page of the admin: counts only. tz = the browser's getTimezoneOffset(), so a day starts at its own midnight
+  if (p === "stats" && req.method === "GET"){
+    const off = Math.max(-840, Math.min(840, +url.searchParams.get("tz") || 0)) * 60e3, today = Math.floor((now - off) / 864e5), one = q => db.prepare(q), day = d => (today - d) * 864e5 + off;
+    const [scans, days, chars, jobs, levels, gear, medals, got, frames, msgs, rest] = (await db.batch([
+      one("SELECT COUNT(*) AS n, SUM(t >= ?1) AS today, SUM(t >= ?2) AS week, COUNT(DISTINCT LOWER(char)) AS chars, COUNT(user) AS login, COUNT(fix) AS fixed FROM reports WHERE kind = 'stats'").bind(day(0), day(6)),
+      one("SELECT CAST((t - ?1) / 86400000 AS INTEGER) - ?2 + 29 AS d, COUNT(*) AS n FROM reports WHERE kind = 'stats' AND t >= ?3 GROUP BY 1").bind(off, today, day(29)),
+      one("SELECT COUNT(*) AS n, COUNT(user) AS claimed, SUM(world = 'windia') AS windia, SUM(world = 'zenith') AS zenith, SUM(COALESCE(INSTR(hide, ',auto,'), 0) > 0) AS typed, COUNT(fault) AS fault, COUNT(CASE WHEN fault IS NULL THEN score END) AS scored, AVG(CASE WHEN fault IS NULL THEN score END) AS avg, MAX(CASE WHEN fault IS NULL THEN score END) AS top FROM chars"),
+      one("SELECT job AS k, COUNT(*) AS n FROM chars GROUP BY job ORDER BY n DESC, k"),
+      one("SELECT level / 10 AS k, COUNT(*) AS n FROM chars WHERE level > 0 AND fault IS NULL AND lvby IN ('scan', 'admin') GROUP BY 1 ORDER BY 1"),
+      one("SELECT COUNT(*) AS n, COUNT(DISTINCT c.world || c.name) AS chars FROM chars c, json_each(c.data, '$.gear')"),
+      one("SELECT (SELECT COUNT(DISTINCT m.user) FROM medals m, json_each(m.data, '$.got') j WHERE j.value != '[]') AS players, (SELECT COUNT(*) FROM invited) AS invited"),
+      one("SELECT j.key AS k, COUNT(*) AS n FROM medals m, json_each(m.data, '$.got') j WHERE j.value != '[]' GROUP BY j.key ORDER BY n DESC"),
+      one("SELECT json_extract(data, '$.frame') AS k, COUNT(*) AS n FROM medals WHERE json_extract(data, '$.frame') != '' GROUP BY 1 ORDER BY n DESC"),
+      one("SELECT CASE WHEN topic = 'ads' THEN 'ads' WHEN site = 'quester' THEN 'quester' ELSE 'site' END AS k, COUNT(*) AS n, SUM(status = 'new') AS fresh FROM suggestions GROUP BY 1"),
+      one("SELECT (SELECT COUNT(*) FROM reports WHERE kind = 'equip') AS equip, (SELECT COUNT(*) FROM reports WHERE kind = 'item') AS item, (SELECT COUNT(*) FROM charlevels) AS levels, (SELECT COUNT(*) FROM crlevels) AS crlevels, (SELECT COUNT(*) FROM letters) AS letters, (SELECT COUNT(*) FROM announcements) AS notices, (SELECT COUNT(*) FROM spots WHERE state = 'on' AND til > ?1) AS spots, (SELECT COUNT(*) FROM audit) AS audit").bind(now)])).map(r => r.results);
+    return out({ok: true, scans: scans[0], days, chars: chars[0], jobs, levels, gear: gear[0], medals: medals[0], got, frames, msgs, rest: rest[0]});
+  }
   if (p === "user" && req.method === "GET"){
     const id = url.searchParams.get("id"); if (!okId(id)) return out({ok: false, error: "bad id"}, 400);
     const u = await db.prepare("SELECT id, name, avatar, style, created, updated, data FROM users WHERE id = ?").bind(id).first();

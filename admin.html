@@ -16,7 +16,7 @@ body{margin:0;min-height:100vh;display:grid;grid-template-columns:200px minmax(0
 /* menu on the left, on the right: search bar, page title, page */
 aside{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:18px 10px;border-right:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;padding:0 10px;font-weight:700;line-height:1.35}
-.brand img{width:28px;height:28px;image-rendering:pixelated}
+.brand,.brand:hover{color:var(--txt);text-decoration:none}.brand:hover{color:#a9b8ff}.brand:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:4px}.brand img{width:28px;height:28px;image-rendering:pixelated}
 .me{margin-top:auto;padding:0 10px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:14px}
 .me img{width:28px;height:28px;border-radius:50%}
 header{position:relative;min-height:15px;padding:14px 24px;border-bottom:1px solid var(--line)}
@@ -147,6 +147,13 @@ h3{margin:0 0 8px;font-size:15px}
 .bpic{font-size:26px}.unl{width:auto;max-width:1180px}.unl h4{margin:16px 0 8px;font-size:13px;color:var(--muted)}.ulist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:8px}
 .ulist>*{display:flex;align-items:center;gap:10px;min-width:0;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);}.ulist label{cursor:pointer}.ulist .btn{flex:none;padding:5px 11px;font-size:13px}.ulist .sel{border-color:var(--ok)}.ulist>*>span:not(.bpic){flex:1;min-width:0}.ulist small{display:block;color:var(--muted);font-size:12px}.ulist .tag{margin:0 6px 0 0}
 .ulist .no b,.ulist .no .bpic{opacity:.55}.ulist select{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:6px 8px;font:inherit;font-size:14px}.bpic{flex:0 0 72px;height:38px;display:grid;place-items:center}.bpic img{max-width:72px;max-height:38px;object-fit:contain}
+/* home: all the numbers */
+.home h2{margin:28px 0 12px;font-size:18px}.home h2:first-child{margin-top:0}.home .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-bottom:12px}.home .stat{min-width:0}
+.home .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:12px;align-items:start}.home .card{width:auto;margin:0;min-width:0;overflow:visible}
+.hb{display:grid;grid-template-columns:minmax(90px,max-content) 1fr max-content;gap:7px 12px;align-items:center;font-size:14px}.hb i{height:10px;border-radius:0 4px 4px 0;background:var(--acc);min-width:2px}.hb b{text-align:right;font-variant-numeric:tabular-nums}
+.hd{display:flex;gap:2px;height:120px;border-bottom:1px solid var(--line)}.hd div{flex:1;position:relative;display:flex;align-items:flex-end}.hd i{flex:1;border-radius:4px 4px 0 0;background:var(--acc)}.hd div:hover i{background:#8b95f7}
+.hd div:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);z-index:3;padding:4px 9px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);font-size:13px;white-space:nowrap;pointer-events:none}.hd div:nth-child(-n+5):hover::after{left:0;transform:none}.hd div:nth-last-child(-n+5):hover::after{left:auto;right:0;transform:none}
+.hx{display:flex;justify-content:space-between;margin-top:6px}
 /* announcements */
 .anntab td:first-child{width:80px}@media (min-width:901px){.anntab th:nth-child(3){width:260px}.anntab th:nth-child(4){width:220px}}.anntab td:nth-child(2){min-width:240px;white-space:normal!important}.anntab .fold{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}.anntab .fold:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:0;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}dialog::backdrop{background:rgba(4,8,18,.7)}
@@ -161,7 +168,7 @@ dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);bor
 </head>
 <body>
 <aside>
-  <div class="brand"><img src="https://maplestory.io/api/GMS/83/item/3992026/icon" alt="" onerror="this.remove()">Damage Check Admin</div>
+  <a class="brand" href="#home" title="To the home page of the admin"><img alt="" onerror="this.remove()">Damage Check Admin</a>
   <nav id="nav" hidden></nav>
   <div class="me" id="me"></div>
 </aside>
@@ -202,7 +209,7 @@ async function logout(){ try { await api("/logout", "POST"); } catch (e) {} tok 
 $("#me").addEventListener("click", e => { if (e.target.closest("[data-out]")) logout();
   if (e.target.closest("[data-newuser]")){ localStorage.setItem("dc_newuser", Date.now()); open("./?newuser=1", "_blank", "noopener"); } });   // the site only takes ?newuser=1 right after this
 
-let ME = null, USERS = [], BANS = [], REQN = 0, ADN = 0, view = "users", sort = {k: "recent", d: -1}, q = "", cur = null;
+let ME = null, USERS = [], BANS = [], REQN = 0, ADN = 0, view = "home", sort = {k: "recent", d: -1}, q = "", cur = null;
 async function start(){
   $("#nav").hidden = $("#find").hidden = true; $("#title").textContent = ""; $("#me").innerHTML = "";
   if (!tok){ main.innerHTML = `<div class="center"><div><p>Admin only. Log in with the Discord account that has admin access.</p><button class="btn acc" id="go">Log in with Discord</button></div></div>`; $("#go").onclick = login; return; }
@@ -215,7 +222,7 @@ async function start(){
   } catch (e) { if (e.message !== "logged out") main.innerHTML = `<div class="center"><div><p class="err">Couldn't reach the login server: ${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div></div>`; }
 }
 
-/* ---- navigation: #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
+/* ---- navigation: #home (the name of the page, top left), #users, #user=<id>, #reports, #flagged, #bans, #log ---- */
 const TABS = [["users", "Accounts"], ["ranking", "Ranking"], ["scans", "Debug scans"], ["reports", "Scanner reports"], ["flagged", "Flagged notes"], ["requests", "Requests"], ["announcements", "Announcements"], ["ads", "Ads"], ["styles", "Styles"], ["actions", "Actions"], ["admins", "Admins"], ["bans", "Bans"], ["log", "Admin log"]];
 // a picture per page of the menu (24 x 24 line drawings)
 const ICONS = {users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8", ranking: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4", quester: "M4 4a3 3 0 0 1 3 3v11a3 3 0 0 0 3 3h9a2 2 0 0 0 2-2v-1H10M4 4a2 2 0 0 0-2 2v2h5M4 4h11a2 2 0 0 1 2 2v9M11 8h3M11 12h3",
@@ -227,10 +234,10 @@ $("#nav").addEventListener("click", e => { const b = e.target.closest("[data-v]"
 addEventListener("hashchange", () => { if (ME) route(); });
 function route(){
   const h = location.hash.slice(1).split("?")[0], m = h.match(/^user=(\d{5,25})$/);
-  view = m ? "user" : TABS.some(t => t[0] === h) ? h : "users"; nav();
-  $("#title").textContent = TABS.find(t => t[0] === (m ? "users" : view))[1];
+  view = m ? "user" : TABS.some(t => t[0] === h) ? h : "home"; nav();
+  $("#title").textContent = view === "home" ? "Home" : TABS.find(t => t[0] === (m ? "users" : view))[1];
   main.innerHTML = `<p class="muted">Loading…</p>`;
-  const f = {users: showUsers, user: () => showUser(m[1]), reports: showReports, ranking: showRanking, scans: showScans, flagged: showFlagged, requests: showRequests, announcements: showAnns, ads: showAds, styles: showStyles, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
+  const f = {home: showHome, users: showUsers, user: () => showUser(m[1]), reports: showReports, ranking: showRanking, scans: showScans, flagged: showFlagged, requests: showRequests, announcements: showAnns, ads: showAds, styles: showStyles, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
   f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
 $("#q").oninput = () => { q = $("#q").value; if ($("#tbl")) table(); };
@@ -239,10 +246,45 @@ const STYLES = {1: "1 · Standard", 2: "2 · Digital", 5: "3 · Adventurer", 6: 
 const goUser = id => { location.hash = "user=" + id; };
 main.addEventListener("click", e => { const r = e.target.closest("[data-user]"); if (r && !e.target.closest("button,a")) goUser(r.dataset.user); });
 
+/* ---- home: everything that is collected, in numbers (counts: /admin/stats; accounts: the list of the Accounts page) ---- */
+const num = n => Math.round(n || 0).toLocaleString("en-US");
+const tiles = L => `<div class="stats">${L.map(([n, l]) => `<div class="stat"><b>${typeof n === "string" ? n : num(n)}</b><span class="muted">${l}</span></div>`).join("")}</div>`;
+const hbars = (t, L) => { const max = Math.max(1, ...L.map(x => x[1])); return `<div class="card"><h3>${t}</h3>${L.length ? `<div class="hb">${L.map(([l, n]) => `<span>${esc(l)}</span><i style="width:${n / max * 100}%"></i><b>${num(n)}</b>`).join("")}</div>` : `<p class="muted">Nothing yet.</p>`}</div>`; };
+// 30 days, today last: v[0] = 29 days ago
+const hdays = (t, v) => { const max = Math.max(1, ...v), date = i => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return d.toLocaleDateString("en-GB", {day: "numeric", month: "short"}); };
+  return `<div class="card"><h3>${t}</h3><div class="hd" role="img" aria-label="${t}, last 30 days: ${v.map((n, i) => date(i) + " " + n).join(", ")}">${v.map((n, i) => `<div data-tip="${date(i)}: ${num(n)}"><i style="height:${n / max * 100}%"></i></div>`).join("")}</div>
+    <div class="hx muted small"><span>${date(0)}</span><span>most in a day: ${num(max === 1 ? Math.max(...v) : max)}</span><span>today</span></div></div>`; };
+const jobName = k => k ? ({fpwizard: "F/P Wizard", ilwizard: "I/L Wizard", fpmage: "F/P Mage", ilmage: "I/L Mage", whiteknight: "White Knight", dragonknight: "Dragon Knight", chiefbandit: "Chief Bandit"}[k] || k[0].toUpperCase() + k.slice(1)) : "Unknown";
+async function showHome(){
+  const file = f => fetch(f).then(r => r.ok ? r.json() : null).catch(() => null);   // the site's own data; the prices are only there on the live site
+  const [, j, drops, mct, rates, prices] = await Promise.all([loadUsers(), api("/admin/stats?tz=" + new Date().getTimezoneOffset()), file("drops.json"), file("mctdrops.json"), file("exprates.json"), file("prices.json")]);
+  if (view !== "home") return; cur = null;
+  const S = j.scans, C = j.chars, R = j.rest, sum = k => USERS.reduce((a, u) => a + (u[k] || 0), 0), size = o => Object.keys(o || {}).length, msg = k => j.msgs.find(m => m.k === k) || {n: 0, fresh: 0};
+  const day0 = new Date().setHours(0, 0, 0, 0), ago0 = t => Math.round((day0 - new Date(t).setHours(0, 0, 0, 0)) / 864e5), fresh = Array(30).fill(0), scans = Array(30).fill(0);
+  USERS.forEach(u => { const d = 29 - ago0(u.created); if (d in fresh) fresh[d]++; }); j.days.forEach(x => { if (x.d in scans) scans[x.d] = x.n; });
+  const by = k => Object.entries(USERS.reduce((a, u) => { if (u[k]) a[u[k]] = (a[u[k]] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]), last = n => fresh.slice(-n).reduce((a, b) => a + b, 0), saved = n => USERS.filter(u => u.updated && ago0(u.updated) < n).length;
+  const named = (L, N) => L.map(x => [(N.find(m => m[0] === x.k) || [0, x.k])[1], x.n]);
+  main.innerHTML = `<div class="home">
+    <h2>Accounts</h2>${tiles([[USERS.length, "accounts"], [last(1), "new today"], [last(7), "new in 7 days"], [saved(1), "saved today"], [saved(7), "saved in 7 days"], [sum("sessions"), "active logins"], [USERS.filter(u => u.cname || u.lv).length, "with a saved character"], [sum("snaps"), "history snapshots"], [kb(sum("size")), "stored"], [USERS.filter(u => u.role).length, "admins"], [BANS.length, "banned"]])}
+    <div class="charts">${hdays("New accounts per day", fresh)}${hbars("Style they use", by("style"))}</div>
+    <h2>Scans</h2>${tiles([[S.n, "stat window scans"], [S.today, "today"], [S.week, "in 7 days"], [S.chars, "different characters"], [S.login, "sent while logged in"], [S.fixed, "corrected by an admin"], [R.equip, "equipment scans"], [R.item, "item feedback"]])}
+    <div class="charts">${hdays("Stat window scans per day", scans)}</div>
+    <h2>Characters</h2>${tiles([[C.n, "characters"], [C.windia, "in Windia"], [C.zenith, "in Zenith"], [C.claimed, "claimed by a player"], [C.typed, "never scanned"], [C.fault, "with values that can't be right"], [C.scored, "with a gear score"], [C.avg, "average gear score"], [C.top, "highest gear score"], [j.gear.n, "pieces of equipment"], [j.gear.chars, "characters with equipment"], [R.levels, "levels reached, from scans"], [R.crlevels, "level histories from ClassicRank"]])}
+    <div class="charts">${hbars("Jobs", j.jobs.map(x => [jobName(x.k), x.n]))}${hbars("Levels, from scans", j.levels.map(x => [`${x.k * 10 || 1} to ${x.k * 10 + 9}`, x.n]))}</div>
+    <h2>Achievements</h2>${tiles([[j.medals.players, "players with an achievement"], [j.got.reduce((a, x) => a + x.n, 0), "achievements earned"], [j.medals.invited, "players invited"], [j.frames.reduce((a, x) => a + x.n, 0), "players with a border on"]])}
+    <div class="charts">${hbars("Players per achievement", named(j.got, MEDALS))}${hbars("Border they wear", named(j.frames, BORDERS.flatMap(b => b[1])))}</div>
+    <h2>Messages and ads</h2>${tiles([[msg("site").n, "requests for Damage Check"], [msg("quester").n, "requests for Quester"], [msg("site").fresh + msg("quester").fresh, "requests still new"], [R.letters, "messages in conversations"], [msg("ads").n, "ad requests"], [R.spots, "ads online now"], [R.notices, "announcements"], [R.audit, "actions in the admin log"]])}
+    <h2>Game data</h2>${tiles([...(drops ? [[size(drops.m), "monsters with drops from MeowDB"]] : []), ...(mct ? [[size(mct.m), "monsters with drops from Maple Classic Tracker"]] : []), ...(rates ? [[new Set(Object.values(rates.r.All || {}).flatMap(Object.keys)).size, "maps with EXP per hour"]] : []), ...(prices ? [[new Set(Object.values(prices.w).flatMap(Object.keys)).size, "items with a market price"]] : [])])}
+    <p class="muted small">Visitors without an account are counted apart, on the <a href="https://damagecheck.it/stats/" target="_blank" rel="noopener">visitor stats page</a>.</p></div>`;
+}
+
 /* ---- all accounts ---- */
-async function showUsers(){
+async function loadUsers(){
   const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; REQN = j.requests || 0; ADN = j.ads || 0; nav();
   USERS.forEach(u => { u.lead = u.cname || u.name; u.recent = Math.max(u.scan || 0, u.created || 0); u.style = STYLES[u.style]; });   // the character leads, Discord when there is none
+}
+async function showUsers(){
+  await loadUsers();
   const tot = USERS.reduce((a, u) => (a.size += u.size || 0, a.sess += u.sessions || 0, a.rep += u.reports || 0, a.chars += u.cname || u.lv ? 1 : 0, a), {size: 0, sess: 0, rep: 0, chars: 0});
   const day = Date.now() - 864e5, week = Date.now() - 7 * 864e5;
   main.innerHTML = `<div class="stats">
@@ -1008,6 +1050,12 @@ async function showLog(){
 /* ---- Christmas lights: MapleStory's miniature bulbs (icons from maplestory.io), a plain glowing dot if one can't load. Only in December and until 1 January 10:00, like the site ---- */
 const BULBS = [[3992013, "#ff4d4d"], [3992015, "#ffd84d"], [3992016, "#4dff7a"], [3992014, "#4da6ff"], [3992011, "#ff7ad9"], [3992012, "#ffa04d"]];
 const season = () => { const d = new Date(), m = d.getMonth(); return m === 11 || (m === 0 && d.getDate() === 1 && d.getHours() < 10); };
+// the picture beside the name goes along with the time of the year (icons from maplestory.io): [until month * 100 + day, item]. The bell stays as long as the lights, and like those a day turns at 10:00
+const MARKS = [[107, 5120009], [207, 5120003], [215, 4140100], [301, 5120003], [601, 5240005], [901, 3010065], [1015, 4001126], [1101, 4031903], [1201, 4001126]];   // fireworks, snow, Valentine, snow, spring clover, beach chair, autumn leaf, Halloween, autumn leaf
+function mark(){
+  const im = $(".brand img"), d = new Date(Date.now() - 36e6), k = (d.getMonth() + 1) * 100 + d.getDate(); if (!im) return;
+  const src = `https://maplestory.io/api/GMS/83/item/${season() ? 3992026 : (MARKS.find(m => k < m[0]) || [0, 4001126])[1]}/icon`; if (im.src !== src) im.src = src;
+}
 function lights(){
   if (!season()) return $("#lights").replaceChildren();
   const box = $("#lights"), w = box.clientWidth, gap = 64, n = Math.max(2, Math.round(w / gap)), step = w / n, sag = 12;
@@ -1021,7 +1069,7 @@ function lights(){
   box.querySelectorAll("img.b").forEach(im => im.onerror = () => { const d = document.createElement("span"); d.className = im.className + " css"; d.style.cssText = im.style.cssText + `;background:${im.dataset.c}`; im.replaceWith(d); });
 }
 let lt = 0; addEventListener("resize", () => { clearTimeout(lt); lt = setTimeout(lights, 150); });
-lights(); setInterval(() => { if (!season()) lights(); }, 60e3);
+lights(); mark(); setInterval(() => { mark(); if (!season()) lights(); }, 60e3);
 start();
 })();
 </script>
