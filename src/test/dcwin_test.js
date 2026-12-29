@@ -18,9 +18,10 @@ const PAGE = `<!doctype html><meta name=viewport content="width=device-width"><b
     await p.click("#m"); await on(); await f.locator("#mapDrawer .npc.hit").first().waitFor({state:"attached"}); assert.equal(await f.locator("#mapDrawer .npcs .lit").count(), 1); await pic("npc"); await p.keyboard.press("Escape"); await off();
     await p.click("#o"); await on(); await f.locator("#mobDrawer.on").waitFor(); await p.goBack(); await off(); assert.equal(new URL(p.url()).pathname, "/x/");   // Back closes only the window
     if (n === "pc"){ await p.click("#i"); await on(); await p.mouse.click(40, 450); await off(); }
+    assert.equal(await kept(), was);   // before the new tab below: that is the main site itself, which may write
     const [tab] = await Promise.all([c.waitForEvent("page"), p.click("#u")]); await off(); await tab.close();   // not known there: the old way, a new tab
     assert.equal(await p.evaluate(() => new Promise(r => dcWin("#maps/map-999999999", () => r("missing")))), "missing");
-    assert.equal(await kept(), was); assert(!away.some(u => /\/online|\/spots|\/announcements|goatcounter|\/data/.test(u)), away.join("\n")); assert.deepEqual(errs, []);
+    assert(!away.some(u => /\/online|\/spots|\/announcements|goatcounter|\/data/.test(u)), away.join("\n")); assert.deepEqual(errs, []);
   }));
   await b.close(); srv.close(); console.log("dcwin ok");
 })().catch(e => { console.error(e); process.exit(1); });
