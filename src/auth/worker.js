@@ -977,6 +977,7 @@ function dcCard(p, world, closed){   // a party as a Discord message
 async function dcDm(env, u, body){ const c = await dcApi(env, "/users/@me/channels", "POST", {recipient_id: u}); if (c) await dcApi(env, `/channels/${c.id}/messages`, "POST", body); }
 // after a change: the messages on Discord follow, a new party goes to the servers that want it, and members who asked for it get a message. by = who did it, they see it already; from = the channel it was done in
 async function partyTell(env, world, a, by, from){
+  if (a.ev === "full") for (const m of a.p.mem) await mlEvent(env, m.u, world, m.n, "party", {what: pName(a.p), n: a.p.mem.length});   // a post on Maple Leaf, for who wants that
   if (!env.DISCORD_BOT_TOKEN) return; const {p, ev} = a, patch = (q, closed) => (q.posts || []).map(([c, m]) => dcApi(env, `/channels/${c}/messages/${m}`, "PATCH", dcCard(q, world, closed)));
   await Promise.all([...(a.gone || []).flatMap(q => patch(q, true)), ...(p ? patch(p) : [])]);
   if (!p) return;
@@ -1110,6 +1111,7 @@ async function mlEvent(env, user, world, name, kind, data){
   // a few levels in one evening stay one post
   if (kind === "level"){ const p = await env.DB.prepare("SELECT id, data FROM mlposts WHERE user = ? AND t > ? AND kind = 'level' AND auto = 1 AND world = ? AND name = ? ORDER BY t DESC LIMIT 1").bind(user, now - 3 * 36e5, world, name).first();
     if (p){ await env.DB.prepare("UPDATE mlposts SET data = ?, t = ? WHERE id = ?").bind(JSON.stringify({...JSON.parse(p.data), lv: data.lv}), now, p.id).run(); return true; } }
+  if (kind === "party" && await env.DB.prepare("SELECT 1 FROM mlposts WHERE user = ? AND t > ? AND kind = 'party'").bind(user, now - 3 * 36e5).first()) return false;   // one party an evening is news enough
   await env.DB.prepare("INSERT INTO mlposts (id, user, world, name, kind, text, data, see, auto, t) VALUES (?, ?, ?, ?, ?, '', ?, ?, 1, ?)").bind(rand(12), user, world, name, kind, JSON.stringify(data), u.see, now).run(); return true;
 }
 /* what is known now about a character (level, score, guild {name, mark}), from src: scan, cr or mct. The first time a source is asked only sets the starting point: that is no news.
@@ -1359,7 +1361,7 @@ async function admin(req, url, env, me, out){
       one("SELECT j.key AS k, COUNT(*) AS n FROM medals m, json_each(m.data, '$.got') j WHERE j.value != '[]' GROUP BY j.key ORDER BY n DESC"),
       one("SELECT json_extract(data, '$.frame') AS k, COUNT(*) AS n FROM medals WHERE json_extract(data, '$.frame') != '' GROUP BY 1 ORDER BY n DESC"),
       one("SELECT CASE WHEN topic = 'ads' THEN 'ads' WHEN site = 'quester' THEN 'quester' ELSE 'site' END AS k, COUNT(*) AS n, SUM(status = 'new') AS fresh FROM suggestions GROUP BY 1"),
-      one("SELECT (SELECT COUNT(*) FROM reports WHERE kind = 'equip') AS equip, (SELECT COUNT(*) FROM reports WHERE kind = 'item') AS item, (SELECT COUNT(*) FROM charlevels) AS levels, (SELECT COUNT(*) FROM crlevels) AS crlevels, (SELECT COUNT(*) FROM letters) AS letters, (SELECT COUNT(*) FROM announcements) AS notices, (SELECT COUNT(*) FROM spots WHERE state = 'on' AND til > ?1) AS spots, (SELECT COUNT(*) FROM audit) AS audit, (SELECT COUNT(*) FROM parties, json_each(parties.data) j WHERE json_extract(j.value, '$.til') > ?1) AS parties, (SELECT COUNT(DISTINCT guild) FROM partybots) AS partybots").bind(now)])).map(r => r.results);
+      one("SELECT (SELECT COUNT(*) FROM reports WHERE kind = 'equip') AS equip, (SELECT COUNT(*) FROM reports WHERE kind = 'item') AS item, (SELECT COUNT(*) FROM charlevels) AS levels, (SELECT COUNT(*) FROM crlevels) AS crlevels, (SELECT COUNT(*) FROM letters) AS letters, (SELECT COUNT(*) FROM announcements) AS notices, (SELECT COUNT(*) FROM spots WHERE state = 'on' AND til > ?1) AS spots, (SELECT COUNT(*) FROM audit) AS audit, (SELECT COUNT(*) FROM parties, json_each(parties.data) j WHERE json_extract(j.value, '$.til') > ?1) AS parties, (SELECT COUNT(DISTINCT guild) FROM partybots) AS partybots, (SELECT COUNT(*) FROM mlusers) AS mlusers, (SELECT COUNT(*) FROM mlposts) AS mlposts, (SELECT COUNT(*) FROM mlnotes) AS mlnotes").bind(now)])).map(r => r.results);
     const vis = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'visitors'").first();
     return out({ok: true, visitors: vis && {...JSON.parse(vis.data), t: vis.t}, scans: scans[0], days, chars: chars[0], jobs, levels, gear: gear[0], medals: medals[0], got, frames, msgs, rest: rest[0]});
   }
