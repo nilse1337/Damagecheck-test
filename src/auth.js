@@ -84,7 +84,7 @@
     const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false; try { if (typeof LIVE !== "undefined" && LIVE.stream) return false; } catch(e){} return true; }
   // the other open sessions follow: every 45 s a tiny check (only the save time) and a load when the account has something newer
   setInterval(async () => { if (!auth || busy || pushT || document.hidden || !quiet()) return;
-    try { const me = await api("/me" + myStyle()); if (me.ok) setUnread(me.unread); if (me.ok && me.updated && me.updated !== meta.base && !busy) pull("tick"); } catch(e){} }, 45e3);
+    try { const me = await api("/me" + myStyle()); setMe(me); if (me.ok && me.updated && me.updated !== meta.base && !busy) pull("tick"); } catch(e){} }, 45e3);
   // the other device's newer data: a small bar with Load (the account menu has the same button)
   function offer(r){
     newer = r; state = "newer"; draw();
@@ -142,6 +142,7 @@
   let unread = 0, called = MED.call;   // called: a new border waits on My Profile (medals.js)
   window.__dcMark = () => { if (called !== MED.call){ called = MED.call; draw(); } };
   const setUnread = n => { if ((n = n || 0) !== unread){ unread = n; draw(); } };
+  const setMe = me => { if (auth && me.ok){ if (!!auth.admin !== !!me.admin){ auth.admin = !!me.admin; save1(); draw(); } setUnread(me.unread); } };   // admin only shows the link in the menu: the Worker checks every admin call itself
   const talkDraft = {};   // answers being typed, by suggestion: closing the window doesn't lose them
   async function inboxOpen(){
     $("inList").innerHTML = '<p class="note">Loading…</p>'; $("inboxModal").classList.add("open"); setTimeout(() => $("inboxModal").querySelector("[data-close]").focus(), 30); await inboxLoad();
@@ -302,7 +303,7 @@ body > header > .dcwrap{margin-left:8px}
     menu.innerHTML = `
         <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span><button type="button" class="dcbtn dcinb" data-dc="inbox" title="Inbox" aria-label="Inbox${unread ? `, ${unread} new` : ""}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>${unread ? `<i class="dcnum">${unread}</i>` : ""}</button></div>
         <p class="dcst${state === "err" ? " err" : ""}">${st}</p>
-        <div class="dcrow"><button type="button" class="btn primary" data-dc="profile">My Profile</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites${called ? '<i class="dcnum">1</i>' : ""}</button><button type="button" class="btn" data-dc="out">Log out</button></div>
+        <div class="dcrow"><button type="button" class="btn primary" data-dc="profile">My Profile</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites${called ? '<i class="dcnum">1</i>' : ""}</button>${auth.admin ? '<button type="button" class="btn" data-dc="admin">Admin Panel</button>' : ""}<button type="button" class="btn" data-dc="out">Log out</button></div>
         <p class="note">Your character and character history are saved to your account and loaded on every device you log in on. Your characters have a public page: choose what others see on My Profile.</p>
         <button type="button" class="dcdel${delSure ? " sure" : ""}" data-dc="del">${delSure ? "Sure? Click again to delete everything saved online" : "Delete my saved data"}</button>`;
     show();
@@ -316,6 +317,7 @@ body > header > .dcwrap{margin-left:8px}
     const a = b.dataset.dc;
     if (a === "menu"){ menuOpen = !menuOpen; delSure = false; draw(); return; }
     if (a === "go"){ login(); return; }
+    if (a === "admin"){ location.href = "admin.html"; return; }
     if (a === "profile"){ menuOpen = false; draw(); location.hash = "#profile"; return; }
     if (a === "inbox"){ menuOpen = false; draw(); inboxOpen(); return; }
     if (a === "medals"){ menuOpen = false; draw(); medalOpen(); return; }
@@ -338,7 +340,7 @@ body > header > .dcwrap{margin-left:8px}
   draw(); renderCharPage();   // opened on a character page: the login is known now
 
   if (auth){
-    api("/me" + myStyle()).then(me => { if (me.ok) setUnread(me.unread); }).catch(() => {});
+    api("/me" + myStyle()).then(setMe).catch(() => {});
     if (meta.adopt){ delete meta.adopt; keep(); lastPull = Date.now(); state = "ok"; draw(); setTimeout(seen, 1500); }   // just loaded: only what the site adds on start-up (e.g. an automatic snapshot) is saved back
     else { seenSig = sigOf(local()); pull("load"); }
   }
