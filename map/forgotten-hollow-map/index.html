@@ -33,6 +33,11 @@ body.light{
 }
 header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 20px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .logo{width:38px;height:38px;display:grid;place-items:center;background:none;border:0}
+header .logo{width:auto;height:42px;display:flex;align-items:center;gap:5px;padding:0 6px 0 3px;border:1px solid transparent;border-radius:10px;background:none;color:var(--muted);cursor:pointer;flex:none;filter:none}
+header .logo::after{content:"";width:6px;height:6px;margin-top:-3px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+header .logo:is(:hover,[aria-expanded=true]){background:var(--panel2);border-color:var(--line2);color:var(--text)}
+header .logo[aria-expanded=true]::after{transform:translateY(3px) rotate(225deg)}
+html body > header.smenu{z-index:30!important}
 .title b.pxbrand,body[class] .title b.pxbrand{font-family:"Press Start 2P",var(--mono)!important;font-size:13px!important;line-height:1.25;letter-spacing:0;font-weight:400;white-space:nowrap;margin-bottom:3px}
 .title b.pxbrand i{font-style:normal;color:var(--accent)}
 body.st6 .title b.pxbrand i{-webkit-text-fill-color:#2ef5c8}
@@ -358,7 +363,7 @@ html body header .btn.newscan{background:linear-gradient(180deg,#22c55e,#16a34a)
 html body header .btn.resetbtn{background:linear-gradient(180deg,#ef4444,#dc2626)!important;border-color:#b91c1c!important;color:#fff!important;text-shadow:0 1px 0 rgba(0,0,0,.25)}
 html body header .btn.newscan:hover{filter:brightness(1.08)}
 html body header .btn.resetbtn:hover{filter:brightness(1.08)}
-body > header .logo,body > header .title{cursor:pointer}
+body > header .title{cursor:pointer}
 .sfgap{position:fixed;z-index:39;bottom:-2px;left:0;right:0;height:5px;margin:0 auto;background:var(--bg);pointer-events:none}
 body.mdrawer > .sfgap{z-index:0}
 @media (min-width:901px){.sfgap{max-width:calc(var(--pageW,1357px) + 84px)}
@@ -507,7 +512,7 @@ if (window.__party) document.documentElement.classList.add("party");
 </head>
 <body>
 <header class="hc1">
-  <div class="logo" title="MS Classic Damage Check"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></div>
+  <button type="button" class="logo" id="siteBtn" title="Switch site" aria-label="Switch site" aria-expanded="false"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></button>
   <div class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span></div>
   <nav class="nav" aria-label="Pages"><a href="../../#calc" id="navCalc"><i class=mhome></i> Home</a><a href="../../#gear" id="navGear">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="../../#history" id="navHist">📜 Characters</a><a href="../../#tools" id="navTools">🧰 Tools</a></nav>
     <div class="hbtns">
