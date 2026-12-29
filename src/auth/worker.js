@@ -21,6 +21,8 @@
 //   MCT_KEY                optional: Maple Classic Tracker key (secret, put here by the same Action), for the level and EXP while you track there
 //   TG_TOKEN, TG_CHAT      optional: Niels's own Telegram bot (token from @BotFather) and his chat id (put here by the same Action from the repository
 //                          secrets with the same names): a message for every big event, a daily summary at 22:00 and answers to his commands (telegram below)
+//   TURNSTILE_SITEKEY, TURNSTILE_SECRET   the two keys of our Cloudflare Turnstile widget, the spam filter of "Ask for help" in the inbox (put here by the same
+//                          Action from the repository secrets with the same names). Without them nobody can ask for help
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
 const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -90,6 +92,7 @@ export default {
       if (url.pathname === "/apikey") return await apiKey(req, env, user, origin, out);
       if (url.pathname === "/social" && req.method === "POST") return await social(req, env, user, origin, out);
       if (url.pathname === "/inbox" && req.method === "POST") return await inbox(req, env, user, out);
+      if (url.pathname === "/help" && req.method === "POST") return await help(req, env, user, origin, out);
       if (url.pathname === "/tracker" && req.method === "GET") return await tracker(env, user, url.searchParams.get("name") || "", out);
       if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0, admin: await isAdmin(env, user.id), owner: isOwner(env, user.id), unread: (await env.DB.prepare("SELECT COUNT(*) AS n FROM suggestions s JOIN letters l ON l.sugg = s.id WHERE s.user = ? AND l.admin = 1 AND l.readt IS NULL").bind(user.id).first()).n});
       if (url.pathname === "/data" && req.method === "GET"){
@@ -183,7 +186,7 @@ const HUB_POWER = false;   // gear scores to 86Hub (hubPower below). true only o
 // the kinds of Telegram message, each with its own switch on the admin page (Actions)
 const TG_KINDS = [["comments", "Feedback comments", "Item feedback notes and the contact form (sent by the relay Worker)."], ["account", "New accounts", "Someone logs in with Discord for the first time."],
   ["quester", "Quester suggestions", "A suggestion sent on Quester."], ["apikey", "API key requests", "Someone asks for a key for the public API."], ["ad", "Ad requests", "Someone wants to advertise."],
-  ["inbox", "Inbox answers", "A player answers a message you sent."], ["kofi", "Ko-fi donations and purchases", "Every donation, shop purchase or membership on Ko-fi, with the amount, the product and who."], ["banner", "Custom banners", "A Ko-fi supporter asks for a custom banner (you approve it on the admin page, Ads), and it is ready or refused."], ["claude", "Claude finished a request", "After Send to Claude."],
+  ["inbox", "Inbox answers", "A player answers a message you sent."], ["help", "Ask for help", "A player asks for help at the bottom of their inbox."], ["kofi", "Ko-fi donations and purchases", "Every donation, shop purchase or membership on Ko-fi, with the amount, the product and who."], ["banner", "Custom banners", "A Ko-fi supporter asks for a custom banner (you approve it on the admin page, Ads), and it is ready or refused."], ["claude", "Claude finished a request", "After Send to Claude."],
   ["daily", "Daily summary", "Visitors, new accounts, scans and open requests of the day."]];
 // topic = the part it stands under on the admin page (Actions); group = where it runs
 const SWITCHES = [
@@ -627,6 +630,7 @@ const TOPICS = [["scanner", "Scanner & import", /\b(scan\w*|ocr|screenshots?|imp
   ["design", "Design & layout", /\b(design|layout|colou?rs?|themes?|dark|light|buttons?|fonts?|mobile|phone|tablet|tiles?|languages?|translat\w*)\b/gi],
   ["account", "Account & characters", /\b(accounts?|log ?in|discord|sync\w*|sav(e|ed|ing)|history|characters?|profiles?)\b/gi],
   ["api", "API keys", /(?!)/g],   // sent from the page api/ (apiKey below), never guessed from words. Accepted = the sender can make a key; declined afterwards = the key stops
+  ["help", "Asked for help", /(?!)/g],   // from the inbox (help below)
   ["social", "Maple Leaf reports", /(?!)/g],   // a reported post (social, op "report")
   ["other", "Other", null]];
 const topicList = () => TOPICS.map(([k, name]) => ({k, name}));
@@ -657,7 +661,7 @@ async function thanks(req, env, user, out){
   const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
   const seen = list(b.seen), ids = list(b.ids);
   if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
-  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND topic IS NOT 'api' AND topic IS NOT 'social' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND topic IS NOT 'api' AND topic IS NOT 'help' AND topic IS NOT 'social' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
   return out({ok: true, thanks: results.map(r => r.id), letter: !!user && results.some(r => r.letter && r.user === user.id)});   // letter: there is an unread personal message with it, in the inbox
 }
 // the inbox: the conversations an admin started about a suggestion, only those of the logged-in account. {seen: id}: read up to this message; {to: suggestion, msg}: write back
@@ -672,7 +676,21 @@ async function inbox(req, env, user, out){
     await tg(env, `✉️ ${user.name} answered in the inbox\n\n“${tgText(msg, 600)}”`, "inbox"); return out({ok: true});
   }
   const L = (await withLetters(env.DB, "WHERE user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id) ORDER BY (SELECT MAX(id) FROM letters WHERE sugg = suggestions.id) DESC LIMIT 50", user.id));
-  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, ad: s.topic === "ads", api: s.topic === "api", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
+  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.topic === "help" ? "new" : s.status, ad: s.topic === "ads", api: s.topic === "api", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
+}
+// "Ask for help" at the bottom of the inbox: straight to Niels's Telegram, and kept as a request so an admin can answer in that same inbox.
+// {}: the public key for Cloudflare's spam filter (Turnstile); {msg, token}: the message with the proof the filter gave the page, which works once
+async function help(req, env, user, origin, out){
+  if (!env.TURNSTILE_SITEKEY || !env.TURNSTILE_SECRET) return out({ok: false, error: "not set up"}, 503);
+  const b = await readSmall(req) || {}, now = Date.now(); if (b.msg === undefined) return out({ok: true, sitekey: env.TURNSTILE_SITEKEY});
+  const msg = plain(b.msg, 2000); if (!msg) return out({ok: false, error: "no message"}, 400);
+  if ((await env.DB.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE user = ? AND topic = 'help' AND t > ?").bind(user.id, now - 36e5).first()).n >= 3) return out({ok: false, error: "too many"}, 429);
+  const v = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({secret: env.TURNSTILE_SECRET, response: String(b.token || ""), remoteip: req.headers.get("CF-Connecting-IP") || undefined})}).then(r => r.json()).catch(() => ({}));
+  if (v.success !== true) return out({ok: false, error: "spam filter"}, 403);
+  await env.DB.prepare("INSERT INTO suggestions (id, user, uname, msg, topic, site, status, t) VALUES (?, ?, ?, ?, 'help', ?, 'new', ?)").bind(rand(16), user.id, user.name, msg, /damagecheck\.it$/.test(origin) ? "live" : "test", now).run();
+  await tg(env, `🆘 ${user.name} asks for help (Discord ${user.id})\n\n“${tgText(msg, 2000)}”\n\nAnswer: https://damagecheck.it/admin.html#requests`, "help");
+  return out({ok: true});
 }
 // suggestions with their conversation, oldest message first
 async function withLetters(db, where, ...bind){
