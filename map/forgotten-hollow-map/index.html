@@ -117,7 +117,8 @@ header .nav{overflow-x:auto;scrollbar-width:none}
 .sf-legal{margin-top:10px;font-size:11.5px;line-height:1.5;opacity:.8}
 :is(body.day,body.st10.light,body.light:not([class*="st"])) .heqc .gchip.mn{color:var(--text)}
 .sf-kofi{color:var(--accent);font-weight:700;text-decoration:none}
-.sf-kofi:hover{text-decoration:underline}
+.sf-kofi:hover > span{text-decoration:underline}
+.sitefoot .sf-kofi{display:grid;gap:3px;align-content:center;align-self:center}
 body.st2{--bg:#0b0b12;--panel:rgba(14,16,28,.86);--panel2:rgba(20,23,40,.92);--line:#262a44;--line2:#363c62;--text:#eef1ff;--muted:#8c93b8;--dim:#5a6088;
   --accent:#ffe04a;--accent2:#fff27a;--good:#3dff8b;--warn:#ffe04a;--bad:#ff4f6d;--c-char:#3ef2ff;--c-glance:#ff4fd8;--c-mobs:#ffe04a;
   --mono:"Space Mono",ui-monospace,monospace;--sh:#2b2f6b;
@@ -1297,7 +1298,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() + d.getHour
       <button type="button" data-sfpop="sfLegal">Disclaimer</button>
       <a class="sfadv" href="../../#advertise">Advertise</a>
       <a class="sfapi" href="api/">API</a>
-      <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener">☕ <span class="sfl">Support me on </span>Ko-fi</a>
+      <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener"><span>☕ <span class="sfl">Support me on </span>Ko-fi</span><i class="costbar" hidden><i></i></i></a>
     </nav>
   </div>
   <div class="sf-legal">© <span id="sfYear">2026</span> MS Classic Damage Check · damagecheck.it · Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon. All <a href="../../monster/" style="color:inherit">monsters</a>, <a href="../../item/" style="color:inherit">items</a> and <a href="../../map/" style="color:inherit">maps</a></div>
