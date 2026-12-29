@@ -45,7 +45,7 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "t
   assert.deepEqual(await bar(), [0, 110]); assert.equal(await pay({verification_token: "wrong"}), 403); assert.equal(await pay(), 200); assert.equal(await pay(), 200); assert.deepEqual(await bar(), [10, 110]);
   await pay({message_id: "m2", currency: "USD", amount: "25"}); await pay({message_id: "m3", kofi_transaction_id: "00000000-1111-2222-3333-444444444444"}); await pay({message_id: "m4", timestamp: "2026-01-05T00:00:00Z"}); assert.equal(await pay({message_id: "m5", amount: "-5"}), 400); assert.deepEqual(await bar(), [30, 110]);
   assert.deepEqual(await from("US"), [37.5, 137.5, "USD"]); assert.equal((await from("KR"))[2], "KRW"); for (const c of ["NL", "TW", "BR", "constructor"]) assert.deepEqual(await from(c), [30, 110, "EUR"], c);
-  assert.deepEqual(Object.keys((await db.prepare("SELECT * FROM kofi").first())).sort(), ["eur", "id", "mail", "t", "user", "via"]); assert(!/tok-|jo@/.test(JSON.stringify((await db.prepare("SELECT * FROM hub86").all()).results) + JSON.stringify((await db.prepare("SELECT * FROM audit").all()).results)));
+  assert.deepEqual(Object.keys((await db.prepare("SELECT * FROM kofi").first())).sort(), ["eur", "id", "info", "mail", "ok", "t", "user", "via"]); assert(!/tok-|jo@/.test(JSON.stringify((await db.prepare("SELECT * FROM hub86").all()).results) + JSON.stringify((await db.prepare("SELECT * FROM audit").all()).results)));
   { const k = (await call("/admin/spots", null, 11111)).kofi; assert.deepEqual([k.set, k.got, k.goal, k.last > 0], [true, 30, 110, true]); }
   console.log("worker ok");
 
