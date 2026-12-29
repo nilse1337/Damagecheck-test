@@ -28,6 +28,12 @@ const {chromium} = require("playwright"), assert = require("assert"), fs = requi
     await open("#drops"); for (const k of ["dex", "wdef", "job", "spd", "slots", "rate", "luk", "int", "acc", "hp", "mp", "watk", "matk"]) await p.evaluate(k => { if (!document.getElementById("dlPop")) document.getElementById("dlPlus").click(); const b = document.querySelector(`#dlPop [data-dcol="${k}"]`); if (!b.disabled) b.click(); }, k);
     s = await st(); assert.equal(s.over, 0, s.cols + ""); assert(await p.locator("#dlPop button:disabled").count() > 0); await shot("full");
     await p.click("[data-dcolreset]"); s = await st(); assert.deepEqual(s.cols, s0.cols);
+    // what an item doesn't have stays out: attack speed is for weapons only, an unknown amount is never shown as ✓; equips without a level count as level 1
+    const all = h => open(h).then(() => p.evaluate(() => { return {n:parseInt(document.getElementById("countNote").textContent), rows:[...document.querySelectorAll("#tbody tr[data-item]")].map(r => [r.querySelector(".dlkind").textContent, r.lastElementChild.innerText.trim()])}; }));
+    let r = await all("#drops?sort=spd&f.h_spd=true"); assert(r.n > 150 && r.n < 200, "attack speed: " + r.n); assert(r.rows.every(q => !/^(Hat|Top|Overall|Bottom|Gloves|Shoes|Cape|Shield|Earring)$/.test(q[0]) && q[1] !== "—"), JSON.stringify(r.rows.slice(0, 5)));
+    r = await all("#drops?sort=wdef&f.h_wdef=true&f.rate=Greater"); assert(r.n >= 5 && r.rows.every(q => /^\+\d+$/.test(q[1])), JSON.stringify(r));
+    r = await all("#drops?q=sword&f.lo=1&f.hi=9"); assert(r.n >= 1, "level 1-9 has the Sword"); r = await all("#drops?f.rate=Chaos"); assert(r.n > 20, "Chaos " + r.n);
+    await open();
     if (phone){ await pick("mobs"); s = await st(); assert(s.cols.includes("mobs")); await pick("mobs"); }
     assert.deepEqual(errs, []); await c.close();
   }));

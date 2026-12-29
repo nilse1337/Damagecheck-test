@@ -41,7 +41,8 @@ function dropItems(){
   for (const [id, i] of ico) if (!i.off) add(id, i.name, "E", i);
   for (const s of SCROLLS) add(scrollIconId(s), scName(s), "U", null, s);
   for (const r of MORE_ITEMS.split("|")){ const [id, n] = r.split("="); add(id, n, {2:"U", 3:"S"}[id[0]] || "O", null, sc.get(key(n))); }
-  for (const x of DIX.by.values()) if (x.it) x.st = {...x.it.st, ...MORE_ST[itemIconId(x.it.name)]};
+  const moon = [...DIX.by.values()].find(x => x.ico === "1032011"); if (moon) moon.it = {name:moon.name, sub:8, lv:40, job:0, slots:5, spd:0, st:parseCode("v3f33"), req:[0, 0, 0, 0]};   // the earring, not the top of the same name
+  for (const x of DIX.by.values()){ const star = STAR_LIST.find(s => s[0] === x.name), w = /^(\d+) W\.ATK$/.exec(USE_FX[x.name]); x.st = x === moon ? x.it.st : x.it ? {...x.it.st, ...MORE_ST[itemIconId(x.it.name)]} : x.sc ? x.sc.st : star ? {watk:star[1]} : w ? {watk:+w[1]} : MORE_ST[x.ico] || {}; }
   DIX.ids = new Map([...DIX.by.values()].flatMap(x => [[pnorm(x.name), x.id], [x.sc, x.id], [pnorm(x.it ? x.it.name : x.name), x.id]]));
   return DIX.by;
 }
@@ -96,11 +97,8 @@ function listSoon(){
   document.querySelectorAll("[data-listtab]").forEach(b => { const on = b.dataset.listtab === S.listTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
   const tb = $("tbody"); tb.style.minHeight = Math.min(tb.offsetHeight, 1200) + "px"; listBusy("Loading…"); if (S.listTab === "maps") mapData(); afterPaint(renderList);
 }
-/* the stats an equip or scroll gives; scrolls we have no numbers for: from their name */
-const SCR_ST = [["hp", / HP /], ["mp", / MP /], ["wdef", / DEF |Weapon Def/], ["mdef", /Magic Def/], ["avoid", /Evasion/], ["speed", /Speed/], ["jump", /Jump/], ["critDamage", /Crit\. Damage/]];
-const dropGives = (x, k) => x.it ? x.st[k] > 0 : x.sc ? x.sc.st[k] > 0 : x.cat === 2 && SCR_ST.some(([s, re]) => s === k && re.test(x.name));
-const dropFits = ({x, mobs, lv, p}, f) => (!f.lo || lv >= f.lo) && (!f.hi || lv && lv <= f.hi) && (!f.hit || mobs.some(q => q.e.raw >= 1)) && (!f.job || x.it && jobFits(x.it, f.job === "me" ? S.char.cls : f.job))
-  && (!f.boss || (f.boss === "yes" ? mobs.length && mobs.every(q => q.e.isBoss) : mobs.some(q => !q.e.isBoss))) && (!f.sub || x.it && "e" + x.it.sub === f.sub) && (!f.st || dropGives(x, f.st)) && (!f.rate || x.cat === 2 && x.name.endsWith(": " + f.rate)) && (!f.price || p && p[0] >= f.price) && (!f.priceHi || p && p[0] <= f.priceHi) && IC_X.every(([k]) => !f["h_" + k] || icVal(x, k) !== undefined);
+const dropFits = ({x, mobs, lv, p}, f) => (!f.lo || (x.it ? lv || 1 : 0) >= f.lo) && (!f.hi || x.it && lv <= f.hi) && (!f.hit || mobs.some(q => q.e.raw >= 1)) && (!f.job || x.it && jobFits(x.it, f.job === "me" ? S.char.cls : f.job))
+  && (!f.boss || (f.boss === "yes" ? mobs.length && mobs.every(q => q.e.isBoss) : mobs.some(q => !q.e.isBoss))) && (!f.sub || x.it && "e" + x.it.sub === f.sub) && (!f.st || x.st[f.st] > 0) && (!f.rate || x.cat === 2 && x.name.endsWith(": " + f.rate)) && (!f.price || p && p[0] >= f.price) && (!f.priceHi || p && p[0] <= f.priceHi) && IC_X.every(([k]) => !f["h_" + k] || icVal(x, k) !== undefined);
 $("fSub").insertAdjacentHTML("beforeend", SUBTYPES.map((n, i) => `<option value="e${i}">${n}</option>`).join(""));
 $("fSt").insertAdjacentHTML("beforeend", STAT_LBL.map(([k, l]) => `<option value="${k}">${l}</option>`).join(""));
 /* the search: every word somewhere in the name, in any order; a number is a scroll's success rate ("int cape", "60% gloves attack"). Halfway typed counts too, "10%" is not 100%, and "int" is the stat, not Intermediate */
@@ -112,10 +110,9 @@ const dropHit = (name, q) => { const low = t => t.toLowerCase().replace(/’/g, 
 const IC_BASE = [["lv", "Item level", "Lv"], ["stats", "Stats"], ["mobs", "Dropped by", "Mobs"], ["price", "Price"]], IC_X = [...STAT_LBL.map(([k, l]) => [k, l.replace("DEF", "Def")]), ["slots", "Slots"], ["spd", "Attack speed", "Speed "], ["job", "Job"], ["rate", "Scroll success", "Success"]];
 const icSlim = () => matchMedia("(max-width:759px)").matches, icWide = () => matchMedia("(min-width:1000px)").matches;   // in between: the stats stand under the name
 const itemJobs = it => Object.entries(JOB_BIT).filter(([, b]) => b && it.job & b).map(([k]) => k[0].toUpperCase() + k.slice(1)), itemSpd = n => n <= 3 ? "Faster" : n <= 5 ? "Fast" : n === 6 ? "Normal" : n <= 8 ? "Slow" : "Slower";
-const itemSt = x => { const w = STAR_LIST.find(s => s[0] === x.name); return x.it ? x.st : x.sc ? x.sc.st : w ? {watk:w[1]} : {}; };
-/* undefined = the item doesn't have it, 0 = a scroll that gives it, but we don't know how much */
-const icVal = (x, k) => (k === "slots" ? x.it && x.it.slots : k === "spd" ? x.it && x.it.spd : k === "job" ? x.it && (itemJobs(x.it).join(", ") || "All") : k === "rate" ? SC_RATE[x.name.split(" Scroll: ")[1]] : itemSt(x)[k] || (dropGives(x, k) ? 0 : undefined)) ?? undefined;
-const icText = (v, k) => v === undefined || v === false || v === null ? '<span class="dim">—</span>' : k === "spd" ? itemSpd(v) : k === "rate" ? v + "%" : k === "slots" || k === "job" ? v : v ? (v > 0 ? "+" : "") + v : "✓";
+/* undefined = the item doesn't have it (attack speed: only weapons) */
+const icVal = (x, k) => (k === "slots" || k === "spd" ? x.it && x.it[k] : k === "job" ? x.it && (itemJobs(x.it).join(", ") || "All") : k === "rate" ? SC_RATE[x.name.split(" Scroll: ")[1]] : x.st[k]) || undefined;
+const icText = (v, k) => v === undefined ? '<span class="dim">—</span>' : k === "spd" ? itemSpd(v) : k === "rate" ? v + "%" : k === "slots" || k === "job" ? v : (v > 0 ? "+" : "") + v;
 const icOn = () => S.dlCols || (icSlim() ? ["lv", "stats", "price"] : IC_BASE.map(c => c[0]));
 /* [narrowest, normal width, does it grow along] of a column; the last one also holds the + */
 const icW = (k, last) => { const [a, b, g] = icSlim() ? {name:[92, 150, 1], lv:[46, 48], mobs:[44, 60], price:[50, 58]}[k] || [54, 68] : {name:[170, 260, 1], lv:[72, 128], stats:[80, 220, 1], mobs:[76, 200, 1], price:[60, 100], spd:[60, 120], job:[60, 120], rate:[60, 110]}[k] || [64, 100]; return [a + last * 22, b + last * 22, g]; };
@@ -142,7 +139,7 @@ function renderDropList(){
   const every = [...dropItems().values()].map(x => ({x, mobs:dropMobs(x), lv:x.it ? x.it.lv : 0, p:itemPrice(x)})), q = DLS.q.trim().toLowerCase(), all = every.filter(r => r.mobs.length || !r.x.by.length);
   const slim = icSlim(), wide = icWide(), K = icCols(), under = !wide && icOn().includes("stats"), dim = '<span class="dim">—</span>';
   listTop(DLS, DROP_CATS.map((n, c) => [n, DROP_COL[c]]), K.map((k, i) => [k, icTitle(k), icHead(k, i, K)]), icGrid(K));
-  const stats = x => { const L = statList(itemSt(x)); return L.length ? `<span class="dlst" title="${L.join(", ")}">${L.map(t => `<span>${t}</span>`).join("")}</span>` : wide ? dim : ""; };
+  const stats = x => { const L = statList(x.st); return L.length ? `<span class="dlst" title="${L.join(", ")}">${L.map(t => `<span>${t}</span>`).join("")}</span>` : wide ? dim : ""; };
   const by = DLS.sort, own = IC_X.some(c => c[0] === by), val = {lv:r => r.lv || undefined, mobs:r => r.mobs.length, price:r => r.p ? r.p[0] : 0}[by] || (own ? r => icVal(r.x, by) : null), nm = (a, b) => a.x.name.localeCompare(b.x.name);
   const cmp = (a, b) => { const v = val(a), w = val(b); return v === undefined || w === undefined ? (v === undefined) - (w === undefined) : (typeof v === "string" ? v.localeCompare(w) : v - w) * DLS.dir; };   // without a level or that property: always last
   const rows = all.filter(r => (DLS.cat < 0 || r.x.cat === DLS.cat) && (!q || dropHit(r.x.name, q)) && dropFits(r, DLS.f)).sort((a, b) => val ? cmp(a, b) || a.x.cat - b.x.cat || nm(a, b) : nm(a, b) * DLS.dir);
@@ -270,7 +267,7 @@ function priceBlock(x){
 const winHead = (pic, name, tags, note) => `<div class="ihead2"><div class="ipic">${pic}</div><div class="iwho"><h2>${esc(name)}</h2><div class="itags">${tags}</div>${note ? `<div class="note">${note}</div>` : ""}</div></div>`;
 function itemHtml(id){
   const x = dropItems().get(+id); if (!x) return "";
-  const {it, sc} = x, B = [], K = [], star = STAR_LIST.find(s => s[0] === x.name), fx = USE_FX[x.name], pet = /^Pet Equip (\w+) Scroll: (\w+)/.exec(x.name);
+  const {it, sc} = x, B = [], K = [], star = STAR_LIST.find(s => s[0] === x.name), fx = USE_FX[x.name], rate = icVal(x, "rate");
   if (it){
     const req = REQ_LBL.map((l, i) => ["Needs " + l, it.req[i]]).filter(q => q[1]), jobs = itemJobs(it);
     const wpn = SUB_TO_SLOT(it.sub) === "weapon", mag = x.st.matk > (x.st.watk || 0) ? "matk" : "watk", hi = it.lv > S.level;
@@ -281,7 +278,7 @@ function itemHtml(id){
     B.push(...st.splice(0, 2));   // a weapon: its attack and speed; other items: their first two stats
     K.push(["Item level", hi ? `<span class="bad" title="${it.lv - S.level} above you">${it.lv}</span>` : it.lv || "Any"], ...st.map(q => q.slice(0, 2)), ...req, ["Job", jobs.join(", ") || "All", jobs.length > 1]);
   } else if (sc) B.push(["Effect", stText(sc.st), `on ${esc(sc.target)}`, "ok"], ["Success", sc.rate + "%", sc.destroy ? "can destroy the item" : "", sc.rate >= 60 ? "ok" : sc.rate >= 30 ? "near" : "bad"]);
-  else if (pet) B.push(["Effect", `+${{Lesser:1, Intermediate:2, Greater:3}[pet[2]]} ${pet[1]}`, "on Pet Equip", "ok"], ["Success", SC_RATE[pet[2]] + "%", "", pet[2] === "Greater" ? "bad" : "ok"]);
+  else if (rate) B.push(["Effect", stText(x.st), `on ${/^((Overall|Pet) )?\w+/.exec(x.name)[0]}`, "ok"], ["Success", rate + "%", /Chaos$/.test(x.name) ? "can destroy the item" : "", rate >= 60 ? "ok" : "bad"]);
   else if (star) B.push(["W.ATK", star[1], "", "ok"]);
   else if (fx) B.push(["Effect", ...fx.split(/, (?=\d+ min$)/).concat("").slice(0, 2), "ok"]);
   // the maps: every map one of these monsters spawns on, most of them first
