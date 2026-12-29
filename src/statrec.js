@@ -192,7 +192,8 @@ async function statRecRun(strips){
 // the whole stat window from one photo: {values, name, job, txt, p (per field), fit} or null
 async function statRecRead(c){
   if (!(await statRecStart())) return null;
-  const fit = statFit(c); if (!fit) return null;
+  let fit = statFit(c); if (!fit || fit.score < SR_FIT){ const f2 = statFit(evenWhite(c)); if (f2 && !(fit && fit.score >= f2.score)) fit = f2; }   // a tinted picture: the labels on evened colours
+  if (!fit) return null;
   const R = await statRecRun(statStrips(c, fit)), values = {}, p = {}, txt = {}, tp = {};
   for (const [k, r] of Object.entries(R)){ txt[k] = r.t; tp[k] = r.p; if (k === "name" || k === "job1" || k === "job2") continue;
     const o = {}; statCellVals(k, r.t, o); for (const [kk, vv] of Object.entries(o)){ values[kk] = vv; p[kk] = r.p; } }
@@ -200,9 +201,12 @@ async function statRecRead(c){
   return {values, p, txt, tp, name:(R.name ? R.name.t : "").replace(/[^A-Za-z0-9]/g, ""), pName:R.name ? R.name.p : 0, job, pJob:Math.min(R.job1 ? R.job1.p : 0, R.job2 ? R.job2.p : 1), fit, fitScore:fit.score, fitCoarse:fit.coarse};
 }
 // the cell reader's result + the model's: a model read it is sure of wins; a less sure one only fills a gap (nothing read, or
-// something impossible: a bracket that doesn't add up, HP above max). Name and job stay the cell reader's (the model's names
-// are not good enough yet)
+// something impossible: a bracket that doesn't add up, HP above max). Name and job stay the cell reader's (a single name by
+// the model isn't good enough, two photos that agree are: nameRecPick)
 const SR_HI = 0.8, SR_LO = 0.3, SR_FIT = 0.14;
+// the name the model read exactly alike in two photos or more: on the 12 scans of three photos always right, or no two alike (29 Dec: it does read
+// the "j" of Tijgertje123, which the cell reader makes an "i")
+function nameRecPick(names){ return names.find((n, i) => n && names.indexOf(n) !== i) || ""; }
 function statRecMerge(old, r){
   if (!r || !r.values || !(r.fitScore >= SR_FIT)) return old;   // a poor layout fit: the strips may be cut in the wrong place
   const base = old || {values:{}, name:"", job:null, txt:{}, cells:{}, canvas:null, ang:0}, v = Object.assign({}, base.values), from = {};
@@ -211,7 +215,9 @@ function statRecMerge(old, r){
   for (const k of Object.keys(r.values)){ const p = r.p[k] || 0; if (p >= SR_HI || (p >= SR_LO && odd(v, k) && !odd(r.values, k))){ v[k] = r.values[k]; from[k] = 1; } }
   // "385 (343+42)": when the model took the total, its bracket comes with it (or the old bracket goes)
   for (const k of ["str","dex","int","luk"]) if (from[k] && !from[k + "Base"]){ delete v[k + "Base"]; delete v[k + "Bonus"]; }
+  // the model is sure of a number without a bracket: the other reader's "(+24)" behind it was a speck
+  for (const k of SR_BLUE) if (from[k] && !from[k + "Buff"]) delete v[k + "Buff"];
   if (!old && Object.keys(v).length < 6) return null;
-  return Object.assign({}, base, {values:v, txt:Object.assign({}, base.txt, {statrec:r.txt}), recFrom:Object.keys(from), canvas:base.canvas || null});
+  return Object.assign({}, base, {values:v, job:base.job || (r.pJob >= SR_LO ? r.job : null), nameRec:r.pName >= SR_LO && r.name.length >= 3 ? r.name : "", txt:Object.assign({}, base.txt, {statrec:r.txt}), recFrom:Object.keys(from), canvas:base.canvas || null});
 }
 window.__statRec = {fault: (c, w) => statFault(c, w), win: c => photoWindow(c), read: c => statRecRead(c), dbg: (c, sx, sy, tx, ty) => { const M1 = srClassMap(c, 160), I1 = [null, 1, 2, 3, 4, 5].map(cl => cl && srIntegral(M1, cl)); return [M1.w, M1.h, srScoreAxis(I1, M1.w, M1.h, sx, sy, tx, ty, SR_RECTS), SR_RECTS.map(q => +srFrac(I1[q.cl], M1.w, M1.h, tx + q.r[0] * sx, ty + q.r[1] * sy, tx + q.r[2] * sx, ty + q.r[3] * sy).toFixed(2))]; }, cmap: (c, w) => srClassMap(c, w), fit: (c, o) => statFit(c, o), strips: (c, f) => statStrips(c, f), fields: SR_FIELDS};

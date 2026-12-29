@@ -430,7 +430,7 @@ function statCellVals(k, t, out){
       // no "4" left of the "(+": the biggest sensible value, the rest (2–3 digits, no leading 0, not more than it) the buff
       for (let i = Math.min(4, d.length - 2); i >= 2; i--){ const v = +d.slice(0, i), rest = d.slice(i);
         if (v <= MAXV[k] && v >= 10 && rest.length >= 2 && rest.length <= 3 && rest[0] !== "0" && +rest <= v){ out[k] = v; out[k + "Buff"] = +rest; return; } } }
-    if (nums[0] !== undefined) out[k] = k === "fame" && /^-\d/.test(t) ? -nums[0] : nums[0]; const bf = t.match(/^\d+\(([+\-])(\d+)\)?/); if (bf) out[k + "Buff"] = (bf[1] === "-" ? -1 : 1) * +bf[2]; return; }
+    if (nums[0] !== undefined) out[k] = k === "fame" && /^-\d/.test(t) ? -nums[0] : nums[0]; const bf = t.match(/^\d+%?\(([+\-])(\d+)%?\)?/); if (bf) out[k + "Buff"] = (bf[1] === "-" ? -1 : 1) * +bf[2]; return; }
   if (["str","dex","int","luk"].includes(k)){
     // the "(" read as a 1 ("5 (4+1)" → "5104+1)"): the 1 where total = base + bonus is the bracket
     { const z = t.match(/^(\d+)\+(\d+)\)?$/); if (z) for (let i = 1; i < z[1].length - 1; i++) if (z[1][i] === "1"){ const tot = +z[1].slice(0, i), bs = +z[1].slice(i + 1), bo = +z[2];

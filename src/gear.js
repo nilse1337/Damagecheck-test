@@ -1475,6 +1475,9 @@ function dbgCam(){
     if (b.dataset.dc === "done" && photos.length && !busy && !sending) send(); });
   ov.querySelector('input[type="file"]').addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) gallery(f); });
 }
+// what a value in the stat window can be
+const STAT_RANGE = {level:[1, 200], str:[4, 999], dex:[4, 999], int:[4, 999], luk:[4, 999], hp:[1, 99999], maxHp:[50, 99999], mp:[1, 99999], maxMp:[5, 99999], expPct:[0, 99], fame:[-999, 9999],
+    attackMin:[1, 9999], attackMax:[1, 9999], wdef:[0, 3000], magic:[0, 2000], mdef:[0, 3000], accuracy:[0, 999], evasion:[0, 999], critRate:[0, 100], critDamage:[100, 400], speed:[100, 140], jump:[100, 123]};
 function statCam(kind){
   if (kind === "statdbg") return dbgCam();   // debug photos: only photos, nothing read here
   // Niels (23 Dec), test site: "statdbg" = photos of the stat window only, as many as you like; Done → read, check, and all
@@ -1652,8 +1655,6 @@ function statCam(kind){
     : ["critRate","critDamage","speed","jump"].includes(k) ? v[k] + "%" : String(v[k]);
   // which read keys make up one field (HP is "hp/maxHp", STR is "total (base+bonus)")
   const parts = k => k === "hp" ? ["hp","maxHp"] : k === "mp" ? ["mp","maxMp"] : k === "attack" ? ["attackMin","attackMax"] : k === "exp" ? ["exp","expPct"] : ["str","dex","int","luk"].includes(k) ? [k, k + "Base", k + "Bonus"] : [k];
-  const RANGE = {level:[1, 200], str:[4, 999], dex:[4, 999], int:[4, 999], luk:[4, 999], hp:[1, 99999], maxHp:[50, 99999], mp:[1, 99999], maxMp:[5, 99999], expPct:[0, 99], fame:[-999, 9999],
-    attackMin:[1, 9999], attackMax:[1, 9999], wdef:[0, 3000], magic:[0, 2000], mdef:[0, 3000], accuracy:[0, 999], evasion:[0, 999], critRate:[0, 100], critDamage:[100, 400], speed:[100, 140], jump:[100, 123]};
   async function multiRead(){
     dbgCap = true;
     const card = document.createElement("div"); card.className = "scread";
@@ -1673,7 +1674,7 @@ function statCam(kind){
         const ps = parts(k), needQ = k === "exp" || ["str","dex","int","luk"].includes(k) ? [ps[0]] : ps;
         if (needQ.some(q => v[q] === undefined)) continue;
         if (v[k + "Base"] !== undefined && v[k + "Base"] + v[k + "Bonus"] !== v[k]) continue;   // "385 (343+42)" must add up to count
-        if (ps.some(q => v[q] !== undefined && RANGE[q] && (v[q] < RANGE[q][0] || v[q] > RANGE[q][1]))) continue;   // impossible numbers don't vote
+        if (ps.some(q => v[q] !== undefined && STAT_RANGE[q] && (v[q] < STAT_RANGE[q][0] || v[q] > STAT_RANGE[q][1]))) continue;   // impossible numbers don't vote
         if ((k === "hp" || k === "mp") && v[ps[0]] > v[ps[1]]) continue;
         const val = {}; ps.forEach(q => { if (v[q] !== undefined) val[q] = v[q]; }); vote(k, val, ps.map(q => v[q]));
       } };
@@ -1759,7 +1760,8 @@ function statCam(kind){
     const clean = r => !/[A-Za-z][0-9]+[A-Za-z]/.test(r), pool = [...nameReads, ...nameRaw], cl = pool.filter(clean);
     // the phone's grey reads (PaddleOCR) agree on one name and it was read more often than anything else: that's it (xEris 18-45:
     // the pixel-font model read "XETS"/"XENS"/"XETiS" in every way, the medoid landed in between; Paddle read xEris 6 of 6)
-    if (pool.length){ const nm = nameGreyPick(nameRaw, nameGrey, 4) || nameMedoid(cl.length >= 2 ? cl : pool); sure.name = {name:nm}; fill("name", {name:nm}); nameReads.splice(0, nameReads.length, ...(cl.length >= 2 ? cl : pool)); }
+    const recName = nameRecPick(pics.map(q => q.pv.nameRec));
+    if (recName || pool.length){ const nm = recName || nameGreyPick(nameRaw, nameGrey, 4) || nameMedoid(cl.length >= 2 ? cl : pool); sure.name = {name:nm}; fill("name", {name:nm}); nameReads.splice(0, nameReads.length, ...(cl.length >= 2 ? cl : pool)); }
     window.__statPics = manualDbg ? [] : pics.map(q => q.pic);   // for "↻ read again" on the name
     // test site: everything this scan saw, for the 🐞 button in the next step
     window.__scanDebug = Object.assign({source:"camera", session:scanSession(true)}, vidInfo, {photos:pics.map(q => ({pic:q.pic, blob:q.blob, w:q.w, h:q.h, values:q.pv.values, name:q.pv.name, job:q.pv.job, txt:q.pv.txt, log:q.log || [], careful:q.careful || null}))
@@ -1767,7 +1769,7 @@ function statCam(kind){
     // only what's sure is filled in: the rest stays empty for you to type (a single read of a photo is too often wrong)
     const out = {values:{}, name:"", job:null, txt:{}, ang:0};
     for (const k of keys){ const val = sure[k];
-      if (!val) continue; if (k === "name"){ out.name = val.name; out.nameSure = nameReads.length >= 3 && nameReads.filter(x => x === val.name).length >= 2; } else if (k === "job"){ out.job = val.job; out.jobSure = true; } else Object.assign(out.values, val); }
+      if (!val) continue; if (k === "name"){ out.name = val.name; out.nameSure = !!recName || nameReads.length >= 3 && nameReads.filter(x => x === val.name).length >= 2; } else if (k === "job"){ out.job = val.job; out.jobSure = true; } else Object.assign(out.values, val); }
     // which fields are sure (green in the check), and the best guess for the rest (orange: read once, or the photos disagreed)
     out.sureKeys = Object.entries(sure).filter(([k]) => k !== "name" && k !== "job").flatMap(([, val]) => Object.keys(val));
     out.unsureKeys = [];
@@ -1777,7 +1779,7 @@ function statCam(kind){
       for (const [q, x] of Object.entries(top.val)) if (out.values[q] === undefined){ out.values[q] = x; out.unsureKeys.push(q); } }
     // a buff the window showed ("342 (+25)"): the check step offers to take it off
     // (also W.Def "(-40)" from Rage, Speed "(+30)" from Haste, and a red ATTACK when most photos saw it)
-    for (const bk of ["magicBuff", "accuracyBuff", "wdefBuff", "speedBuff"]){ const mb = pics.map(q => q.pv.values[bk]).filter(x => x && Number.isFinite(x) && (bk === "wdefBuff" || x > 0)); if (mb.length) out.values[bk] = mb.sort((a, b) => mb.filter(x => x === b).length - mb.filter(x => x === a).length)[0]; }
+    for (const bk of SEEN_BUFFS){ const mb = pics.map(q => q.pv.values[bk]).filter(x => x && Number.isFinite(x) && (bk === "wdefBuff" || x > 0)); if (mb.length > (/^crit/.test(bk) ? 1 : 0)) out.values[bk] = mb.sort((a, b) => mb.filter(x => x === b).length - mb.filter(x => x === a).length)[0]; }
     if (pics.filter(q => q.pv.values.attackRed).length * 2 > pics.length) out.values.attackRed = true;
     const best = pics.sort((a, b) => b.n - a.n)[0];
     if (best && manualDbg && best.blob){ try { best.pic = await blobPic(best); } catch(e){} }
