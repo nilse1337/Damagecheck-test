@@ -22,8 +22,10 @@ const bannerAsk = () => { const h = bannerBtn(); return h && `<div class="fcard"
 
 /* ---- the Ko-fi window: before you pay, whether you are logged in (Niels). Who is and got nothing can look for the payment ---- */
 function kofiIn(){
-  const inn = banIn(), h = inn ? "✓ You're logged in with Discord, so you can receive your rewards." : `Make sure you're logged in with Discord to receive your rewards.<button type="button" class="btn small primary" data-dcgo="1">Log in with Discord</button>`, box = $("kofiIn");
-  $("kofiLost").hidden = !inn || !!(MED.banner && MED.banner.paid); if (box.dataset.h !== h){ box.dataset.h = h; box.innerHTML = h; box.classList.toggle("in", inn); }
+  const inn = banIn(), paid = !!(MED.banner && MED.banner.paid);
+  if (inn && !paid && !BAN.code && $("kofiModal").classList.contains("open")){ BAN.code = "…"; __dcPost("/banner", {op:"code"}).then(r => { BAN.code = r.ok ? r.code : "-"; kofiIn(); }, () => { BAN.code = "-"; }); }
+  const h = inn ? paid ? `✓ Thank you for your support!<button type="button" class="btn small" data-banner>See your rewards</button>` : /^DC/.test(BAN.code) ? `✓ You're logged in with Discord. Put your code in the message when you donate, so we know it's you:<span class="kofcode"><code>${BAN.code}</code><button type="button" class="btn small primary" data-bancode>Copy</button></span><small>We keep your Ko-fi address as an unreadable code, so your next donation counts by itself.</small>` : "✓ You're logged in with Discord, so you can receive your rewards." : `Make sure you're logged in with Discord to receive your rewards.<button type="button" class="btn small primary" data-dcgo="1">Log in with Discord</button>`, box = $("kofiIn");
+  $("kofiLost").hidden = !inn || paid; if (box.dataset.h !== h){ box.dataset.h = h; box.innerHTML = h; box.classList.toggle("in", inn); }
 }
 
 /* ---- the window ---- */
@@ -78,7 +80,7 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-banpush]")) return void bannerPush();
   if (ev.target.closest("[data-bankofi]")){ $("bannerModal").classList.remove("open"); document.querySelector(".sf-kofi").click(); return; }
   if (ev.target.closest("[data-banner]")){ document.querySelectorAll("#medalModal,#kofiModal").forEach(m => m.classList.remove("open")); bannerShow(); }
-  if (ev.target.closest(".sf-kofi")) kofiIn();
+  if (ev.target.closest("[data-bancode]")){ navigator.clipboard.writeText(BAN.code).then(() => toast("✓ Code copied. Paste it in the message on Ko-fi."), () => toast("Couldn't copy. Type the code over.")); return; }
   if (ev.target.closest(".sf-kofi,#kofiModal a")) banKeep({kofi:Date.now(), got:window.__kofiGot || 0}); });
 
 /* ---- pling: two soft bells. Browsers only allow sound after a click, so sending your wish gets it ready ---- */
