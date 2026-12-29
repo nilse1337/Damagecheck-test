@@ -164,6 +164,7 @@ const SWITCHES = [
   {k: "live-exprates", group: "Live site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
   {k: "live-prices", group: "Live site · GitHub Actions", name: "Cozy Markets prices", when: "4x a day", what: "Fetches the item prices, also used by the test site."},
   {k: "live-stats", group: "Live site · GitHub Actions", name: "Visitor stats", when: "every hour", what: "Fetches the visitor numbers for the stats page."},
+  {k: "live-quester", group: "Live site · GitHub Actions", name: "Copy Quester", when: "every 15 minutes", what: "Puts the latest Quester (repository Quester, main) on damagecheck.it/quester."},
   {k: "test-drops", group: "Test site · GitHub Actions", name: "MeowDB drops and quests", when: "daily", what: "Fetches the confirmed drops and the quests."},
   {k: "test-exprates", group: "Test site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
   {k: "test-statrec", group: "Test site · GitHub Actions", name: "Retrain phone stat model", when: "every 50 debug photos", what: "Trains the phone scanner's stat model on the debug-camera photos; a better model goes on the test site."},
