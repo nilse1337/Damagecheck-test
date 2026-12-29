@@ -899,20 +899,25 @@ const REQST = [["new", "New"], ["accepted", "Accepted"], ["declined", "Declined"
 const answers = r => r.letters.filter(l => !l.admin), unreadRe = r => answers(r).filter(l => !l.readt).length, OPENREQ = new Set();
 let REQ = null, reqView = "new", reqApp = "dc";
 const isQ = r => r.site === "quester", topicsOf = (r, j) => isQ(r) ? j.qtopics : j.topics;   // feedback from Quester has its own list and its own topics: the parts of that site
+// a flag from the party finder: how often this player was flagged, how often the sender was right, and the marks at their names there
+const flagRows = r => { const all = REQ ? REQ.requests.filter(x => x.topic === "party") : [], sum = L => !L.length ? "" : `, ${L.length} flag${L.length > 1 ? "s" : ""}: ${L.filter(x => x.status === "accepted").length} right, ${L.filter(x => x.status === "declined").length} wrong`;
+  const row = (label, id, name, L) => { const m = (REQ && REQ.pmarks || {})[id] || 0; return `<span>${label}</span><span>${id ? `<a href="#user=${esc(id)}">${esc(name)}</a>${sum(L)}${m ? ` <span class="tag warn">${m & 1 ? "🚩" : ""}${m & 2 ? "🏳️" : ""} in the party finder</span> <button class="btn" data-unmark="${esc(id)}">Take away</button>` : ""}` : "Account deleted since"}</span>`; };
+  return row("Flagged player", r.about, r.msg.split(" flagged by ")[0], all.filter(x => x.about && x.about === r.about)) + row("Flagged by", r.user, r.uname || r.user, all.filter(x => x.user && x.user === r.user)); };
 const DRAFT = {};   // messages being typed: the list is drawn again after every click
 // the public API on an account: its last request (api/) and the key made with it
 const apiState = (r, j) => !r ? "never asked for" : r.status === "new" ? "asked for " + ago(r.t) + ", waits for you" : r.status === "declined" ? "declined, no working key" : j.ban ? "stopped, this account is banned" : j.apiKey ? "in use, made " + when(j.apiKey) : "approved, key not made yet";
 // one suggestion with its buttons: on the Requests tab and on the profile of the account that sent it
 function reqItem(r, topics){
-  const acts = r => [["accepted", "✓ Accept", "acc"], ["declined", "Decline", "red"], ["new", "Back to new", ""]].filter(x => x[0] !== r.status).map(([s, l, c]) => `<button class="btn ${c}" data-st="${s}">${l}</button>`).join("");
+  const acts = r => [["accepted", r.topic === "party" ? "✓ Right to flag" : "✓ Accept", "acc"], ["declined", r.topic === "party" ? "Wrong reason" : "Decline", "red"], ["new", "Back to new", ""]].filter(x => x[0] !== r.status).map(([s, l, c]) => `<button class="btn ${c}" data-st="${s}">${l}</button>`).join("");
   return `<details class="req" data-id="${esc(r.id)}"${OPENREQ.has(r.id) ? " open" : ""}>
       <summary><span class="t">${esc(r.msg)}</span>${unreadRe(r) ? `<span class="newre">${unreadRe(r)} new</span>` : ""}<span class="muted small" title="${esc(when(r.t))}">${ago(r.t)}</span></summary>
       <p class="note">${esc(r.msg)}</p>
       <div class="kv small"><span>Sent</span><span>${esc(when(r.t))} · ${isQ(r) ? "Quester" : esc(r.site) + " site"}</span>
         <span>Linked to</span><span>${r.user ? `Discord account <a href="#user=${esc(r.user)}">${esc(r.uname || r.user)}</a>${r.topic === "api" ? ` · id ${esc(r.user)} · <a href="https://discord.com/users/${esc(r.user)}" target="_blank" rel="noopener">open in Discord</a>` : " and the browser it was sent from"}` : r.topic === "api" ? "A Discord account that has been deleted since" : "The browser it was sent from (not logged in)"}</span>
+        ${r.topic === "party" ? flagRows(r) : ""}
         ${r.char ? `<span>Character</span><span>${esc(r.char)} <span class="muted">(as shown on their page)</span></span>` : ""}${r.sender ? `<span>Name in form</span><span>${esc(r.sender)}</span>` : ""}
         ${r.decided ? `<span>${r.status === "accepted" ? "Accepted" : "Declined"}</span><span>${esc(when(r.decided))}</span>` : ""}
-        ${!isQ(r) && r.topic !== "api" && r.topic !== "help" && (r.seen || r.status === "accepted") ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
+        ${!isQ(r) && !["api", "help", "party", "social"].includes(r.topic) && (r.seen || r.status === "accepted") ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
       ${r.letters.length ? `<div class="talk">${r.letters.map(l => `<div class="${l.admin ? "us" : ""}"><small>${l.admin ? "Damage Check" : esc(r.uname || r.user)} · ${esc(when(l.t))}${l.admin ? ` · ${l.readt ? "read" : "not read yet"} · <button data-drop="${l.id}">Take back</button>` : ""}</small>${esc(l.msg)}</div>`).join("")}</div>` : ""}
       <div class="reqmsg">${r.user ? `<label for="m-${esc(r.id)}">Message to ${esc(r.uname || r.user)}</label><textarea id="m-${esc(r.id)}" maxlength="2000">${esc(DRAFT[r.id] || "")}</textarea>
         <p class="muted small" style="margin:0">They read it in their inbox on ${isQ(r) ? "damagecheck.it (not on Quester)" : "the site"}, from "Damage Check", and can write back. Accept and Decline also send what you typed here.</p>`
@@ -923,11 +928,12 @@ function bindReqs(list, done){
   main.querySelectorAll(".req").forEach(d => {
     const r = list.find(x => x.id === d.dataset.id);
     const save = async (el, ch, msg) => { el.disabled = true;
-      try { const j = await api("/admin/action", "POST", {action: "request", request: r.id, ...ch}); for (const k in j) if (k !== "ok") r[k] = j[k]; if (ch.reply) delete DRAFT[r.id]; toast(msg); done(); }
+      try { const j = await api("/admin/action", "POST", {action: "request", request: r.id, ...ch}); if (REQ && j.pmarks) REQ.pmarks = j.pmarks; for (const k in j) if (k !== "ok" && k !== "pmarks") r[k] = j[k]; if (ch.reply) delete DRAFT[r.id]; toast(msg); done(); }
       catch (e) { el.disabled = false; toast("Failed: " + e.message); } };
     const T = d.querySelector("textarea"), text = () => T.value.trim(); if (T) T.oninput = () => { DRAFT[r.id] = T.value; };
     d.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { const s = b.dataset.st, reply = T && s !== "new" && text() ? {reply: text()} : {};
-      save(b, {status: s, ...reply}, (r.topic === "api" ? (s === "accepted" ? "Accepted. They get a message and can make their key" : "Saved") : s === "accepted" && !r.seen && !isQ(r) && r.topic !== "help" ? "Accepted. They see a thank-you on the site" : "Saved") + (reply.reply ? ", message sent" : "")); });
+      save(b, {status: s, ...reply}, (r.topic === "api" ? (s === "accepted" ? "Accepted. They get a message and can make their key" : "Saved") : s === "accepted" && !r.seen && !isQ(r) && !["help", "party", "social"].includes(r.topic) ? "Accepted. They see a thank-you on the site" : "Saved") + (reply.reply ? ", message sent" : "")); });
+    d.querySelectorAll("[data-unmark]").forEach(b => b.onclick = async () => { b.disabled = true; try { REQ.pmarks = (await api("/admin/action", "POST", {action: "unmark", id: b.dataset.unmark})).pmarks; toast("Flag taken away"); done(); } catch (e) { b.disabled = false; toast("Failed: " + e.message); } });
     const M = d.querySelector("[data-msg]"); if (M) M.onclick = () => text() ? save(M, {reply: text()}, "Message sent") : T.focus();
     d.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => save(b, {drop: b.dataset.drop}, "Message taken back"));
     d.ontoggle = () => { OPENREQ[d.open ? "add" : "delete"](r.id); if (!d.open || !unreadRe(r)) return;   // opened = their answers are read

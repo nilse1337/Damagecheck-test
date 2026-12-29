@@ -170,6 +170,8 @@
   /* ---- "Ask for help" under the inbox: goes to Telegram through the Worker, behind Cloudflare's spam filter (Turnstile), which is only loaded once this is opened ---- */
   let tsJs = null, tsId = null;
   const tsLoad = () => tsJs = tsJs || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.onload = ok; s.onerror = () => { tsJs = null; s.remove(); no(); }; document.head.appendChild(s); });
+  const tsDraw = (at, sitekey, ready) => turnstile.render(at, {sitekey, size: "flexible", theme: document.body.classList.contains("lt") ? "light" : "dark", callback: () => ready(true), "expired-callback": () => ready(false), "error-callback": () => ready(false)});
+  window.__dcTs = {load: tsLoad, draw: tsDraw};   // also for a report in the party finder
   $("helpAsk").onclick = async () => {
     const box = $("helpBox"), open = box.hidden; box.hidden = !open; $("helpAsk").setAttribute("aria-expanded", open); if (!open) return;
     if (!box.firstChild){
@@ -178,7 +180,7 @@
     box.querySelector("textarea").focus(); if (tsId !== null) return;
     const say = t => { $("helpTs").innerHTML = `<p class="note" role="status">${t}</p>`; }, ready = on => { box.querySelector("form .btn").disabled = !on; }; say("Loading the spam filter…");
     try { const r = await api("/help", "POST", {}); if (!r.ok) throw 0; await tsLoad(); if (tsId !== null) return; $("helpTs").innerHTML = "";
-      tsId = turnstile.render("#helpTs", {sitekey: r.sitekey, size: "flexible", theme: document.body.classList.contains("lt") ? "light" : "dark", callback: () => ready(true), "expired-callback": () => ready(false), "error-callback": () => ready(false)});
+      tsId = tsDraw("#helpTs", r.sitekey, ready);
     } catch(e){ say("Asking for help doesn't work right now. Close this and try again in a moment."); }
   };
   async function helpSend(ev){ ev.preventDefault(); const T = ev.target.querySelector("textarea"), b = ev.target.querySelector(".btn"), msg = T.value.trim(); if (!msg) return;

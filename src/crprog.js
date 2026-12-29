@@ -124,9 +124,9 @@ async function crLevel(click){   // true = ClassicRank answered
   if (!click && k === crLvName && Date.now() - crLvT < CR_LV) return;
   crLvName = k; crLvT = Date.now(); crDayBusy = true;
   try {
-    const d = (await crAsk([name], w) || []).find(x => charKey(x.name) === name); if (!d || !(+d.level > S.level)) return true;
+    const d = (await crAsk([name], w) || []).find(x => charKey(x.name) === name); if (!d || !(+d.level > mctReal().level)) return true;   // what the tracker said by name may not be saved, so a save waits for ClassicRank to say it too
     d.pic = await crAvatar(d.name, w, true);
-    if (crFree() && !mctTries() && k === cozyWorld() + "/" + charKey(S.charName) && +d.level > S.level && crRefresh(d)){ histSave(); save(); renderAll(); renderHistory(); }
+    if (crFree() && !mctTries() && k === cozyWorld() + "/" + charKey(S.charName) && +d.level > mctReal().level && crRefresh(d)){ histSave(); save(); renderAll(); renderHistory(); }
     return true;
   } catch(e){} finally { crDayBusy = false; }
 }
@@ -161,7 +161,7 @@ function mctApply(d){
   const up = lv > S.level, e = Number.isFinite(d.pct) && d.pct >= 0 && d.pct < 100 ? {lv, pct:d.pct, n:d.exp === null ? undefined : d.exp} : null;
   if (up){ expSet(null); applyCinfo({level:lv}); }
   if (e && (e.pct !== S.expPct || e.n !== S.exp)){ expSet(e); mctDirty = true; }
-  if (up){ mctSave(); renderAll(); toast(`🔄 ${esc(S.charName)} is now Lv ${lv} (from Maple Classic Tracker)`); } else renderCharHead();
+  if (up){ mctSave(); histAuto(); save(); renderAll(); renderHistory(); toast(`🔄 ${esc(S.charName)} is now Lv ${lv} (from Maple Classic Tracker)`); } else renderCharHead();
 }
 /* Not tracking: how far this character was when the tracker last read it, asked by its name when you open the page and every half hour. Its maker allows keeping
    that for a day at most, so it is only shown: it never goes into a save. Only this browser remembers the last answer, for 20 hours, so the EXP bar is there
@@ -195,6 +195,7 @@ function mctLast(c, t = Date.now()){
   if ((up || on) && !mctTries()){
     const old = {level:S.level, exp:S.exp, expPct:S.expPct, expOf:S.expOf, swLevel:S.statWin && S.statWin.level};
     S.level = c.level; if (S.statWin) S.statWin.level = c.level; expSet(pct === null ? null : {lv:c.level, pct, n:c.exp === null ? undefined : c.exp});
+    if (up) crLvT = 0;   // ask ClassicRank now: its answer goes into the history
     mctMem = {s:S, t, old, level:S.level, exp:S.exp, expPct:S.expPct, expOf:S.expOf};
     Object.defineProperty(S, "toJSON", {configurable:true, value(){ const {swLevel, ...r} = mctReal(); return {...S, ...r}; }});   // every save goes through JSON
   }
