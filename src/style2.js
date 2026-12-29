@@ -85,13 +85,16 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
   // the scene is one tall picture that slides by as you scroll: top of the page = night sky, end of the page = the skyline
   // progress follows the scroll movement itself, so when the monster list grows below you the picture never snaps back
   let kP = -1, kY = 0;
-  function kerningScroll(el){
+  function scrollPart(){   // how far down the page you are, 0 to 1
     const max = Math.max(1, document.documentElement.scrollHeight - innerHeight), y = scrollY;
     if (kP < 0) kP = Math.min(1, y / max); else kP = Math.max(0, Math.min(1, kP + (y - kY) / max));
     if (y <= 0) kP = 0; else if (y >= max - 2) kP = 1;
-    kY = y; el.style.transform = `translate3d(0,${-(kP * (kL - innerHeight)) | 0}px,0)`;
+    kY = y; return kP;
   }
-  let kTick = 0; const kOnScroll = () => { if (kTick) return; kTick = requestAnimationFrame(() => { kTick = 0; const el = document.getElementById("st8bg"); if (el) kerningScroll(el); }); };
+  function kerningScroll(el){ el.style.transform = `translate3d(0,${-(scrollPart() * (kL - innerHeight)) | 0}px,0)`; }
+  // New Year: the city is one screen high and comes up by less than half a screen over the whole page; all of it at once on a page that can't scroll
+  function nyScroll(el){ const p = scrollPart(); el.style.transform = `translate3d(0,${document.documentElement.scrollHeight - innerHeight < 2 ? 0 : ((1 - p) * 45).toFixed(2)}%,0)`; }
+  let kTick = 0; const kOnScroll = () => { if (kTick) return; kTick = requestAnimationFrame(() => { kTick = 0; const el = document.getElementById("st8bg"), ny = document.querySelector(".ny #st9bg"); if (el) kerningScroll(el); if (ny) nyScroll(ny); }); };
   function kerning(on){
     let el = document.getElementById("st8bg");
     if (on && !el){
@@ -110,7 +113,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
   const xhill = (sc, side, cut, y) => { const x = Math.round(cut * sc); return `<i class="isl" style="left:${side === "left" ? -x + "px" : `calc(100% + ${x}px)`};top:${y}px;transform:scale(${side === "left" ? sc : -sc},${sc});transform-origin:left top"></i>`; };
   const xcloud = (sc, side, x, y) => `<i class="xcloud" style="${side}:${x}px;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   function xmasLayout(el){
-    const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px"; if (el._v === "12") return;   // New Year: the css does the rest
+    const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
     const narrow = innerWidth < 900, sc = narrow ? .5 : .75, town = narrow ? 420 : 722; let html = "", r = 11;
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let k = 0, y = 460; y < H - town - 620; k++, y += 950 + ((rnd() * 320) | 0)){
@@ -197,7 +200,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
   // styles 9 and 12 (New Year) share their layers: v = the style, "" = none
   function xmas(v){
     let el = document.getElementById("st9bg"); const on = !!v, ny = v === "12";
-    if (el && el._v !== v){ if (xro) xro.disconnect(); xro = null; el.remove(); el = null; ["st9snow", "st9aurora"].forEach(i => { const n = document.getElementById(i); if (n) n.remove(); }); }
+    if (el && el._v !== v){ if (xro) xro.disconnect(); xro = null; if (el._v === "12"){ kP = -1; removeEventListener("scroll", kOnScroll); } el.remove(); el = null; ["st9snow", "st9aurora"].forEach(i => { const n = document.getElementById(i); if (n) n.remove(); }); }
     if (on && !el){
       el = document.createElement("div"); el.id = "st9bg"; el._v = v; el.innerHTML = ny ? '<div class="stars"></div><div class="nyben"></div><div class="nytown"></div>' : '<div class="stars"></div><div class="deco"></div><div class="far"></div><div class="gnd town2"></div><div class="gnd town"></div>';
       el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
@@ -205,7 +208,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
       const au = document.createElement("canvas"); au.id = "st9aurora";
       const sn = document.createElement("div"); sn.id = "st9snow"; if (!ny) sn.innerHTML = "<i></i><i></i><i></i>";
       document.body.prepend(sn); document.body.prepend(el); document.body.prepend(au); (ny ? fireworks : aurora)(au);
-      const re = () => { cancelAnimationFrame(xraf); xraf = requestAnimationFrame(() => xmasLayout(el)); };
+      const re = ny ? kOnScroll : () => { cancelAnimationFrame(xraf); xraf = requestAnimationFrame(() => xmasLayout(el)); }; if (ny) addEventListener("scroll", kOnScroll, {passive:true});
       xro = new ResizeObserver(re); xro.observe(document.body); re();
     }
   }
