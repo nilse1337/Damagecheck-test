@@ -166,6 +166,25 @@
     b.disabled = true; let r = {}; try { r = await api("/inbox", "POST", {to, msg}); } catch(e){}
     if (r.ok){ delete talkDraft[to]; toast("Message sent"); return inboxLoad(); }
     b.disabled = false; toast(r.error === "too many" ? "That's a lot of messages. Try again in an hour." : "Not sent. Try again in a moment."); });
+  /* ---- "Ask for help" under the inbox: goes to Telegram through the Worker, behind Cloudflare's spam filter (Turnstile), which is only loaded once this is opened ---- */
+  let tsJs = null, tsId = null;
+  const tsLoad = () => tsJs = tsJs || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.onload = ok; s.onerror = () => { tsJs = null; s.remove(); no(); }; document.head.appendChild(s); });
+  $("helpAsk").onclick = async () => {
+    const box = $("helpBox"), open = box.hidden; box.hidden = !open; $("helpAsk").setAttribute("aria-expanded", open); if (!open) return;
+    if (!box.firstChild){
+      box.innerHTML = `<form><p class="note">Your message goes straight to the maker of Damage Check. The answer comes here, in your inbox.</p><textarea class="txt" maxlength="2000" required placeholder="What do you need help with?" aria-label="What do you need help with?"></textarea><div id="helpTs"></div><button class="btn primary" disabled>Send</button></form>${foldEnd("#helpAsk", "ask for help")}`;
+      box.querySelector("form").onsubmit = helpSend; }
+    box.querySelector("textarea").focus(); if (tsId !== null) return;
+    const say = t => { $("helpTs").innerHTML = `<p class="note" role="status">${t}</p>`; }, ready = on => { box.querySelector("form .btn").disabled = !on; }; say("Loading the spam filter…");
+    try { const r = await api("/help", "POST", {}); if (!r.ok) throw 0; await tsLoad(); if (tsId !== null) return; $("helpTs").innerHTML = "";
+      tsId = turnstile.render("#helpTs", {sitekey: r.sitekey, size: "flexible", theme: document.body.classList.contains("lt") ? "light" : "dark", callback: () => ready(true), "expired-callback": () => ready(false), "error-callback": () => ready(false)});
+    } catch(e){ say("Asking for help doesn't work right now. Close this and try again in a moment."); }
+  };
+  async function helpSend(ev){ ev.preventDefault(); const T = ev.target.querySelector("textarea"), b = ev.target.querySelector(".btn"), msg = T.value.trim(); if (!msg) return;
+    b.disabled = true; let r = {}; try { r = await api("/help", "POST", {msg, token: turnstile.getResponse(tsId)}); } catch(e){}
+    turnstile.reset(tsId);   // a proof works once; the new one switches Send on again
+    if (r.ok){ T.value = ""; $("helpAsk").click(); }
+    toast(r.ok ? "Message sent. The answer comes here, in your inbox." : r.error === "too many" ? "That's a lot of messages. Try again in an hour." : r.error === "spam filter" ? "The spam filter stopped this. Try again." : "Not sent. Try again in a moment."); }
   let thankT = 0;
   const thankBox = window.__dcThank = (n, letter) => {
     const d = document.createElement("div"); d.className = "updtoast dcthank"; d.setAttribute("role", "status");

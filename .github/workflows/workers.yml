@@ -15,6 +15,7 @@
 #   and public key, gives Discord the commands (src/auth/commands.json), the Worker's address and what the bot may do in a server.
 # Optional: TG_TOKEN (token of Niels's Telegram bot, from @BotFather) + TG_CHAT (his Telegram chat id) go on both Workers; the Action also points
 #   the bot at damagecheck-auth/telegram (with a secret worked out from the token), gives it its commands, and sets the daily summary (21:00 UTC).
+# Optional: TURNSTILE_SITEKEY + TURNSTILE_SECRET (the keys of the Cloudflare Turnstile widget) go on damagecheck-auth, for "Ask for help" in the inbox.
 # Only the code is replaced: every binding, variable and secret set in the Cloudflare dashboard (DB, DISCORD_*, ADMIN_IDS, GH_TOKEN, ...)
 # is kept (keep_bindings), and the Worker keeps its own compatibility date.
 name: Deploy workers
@@ -65,6 +66,8 @@ jobs:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
+          TURNSTILE_SITEKEY: ${{ secrets.TURNSTILE_SITEKEY }}
+          TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
           WHICH: ${{ github.event.inputs.which }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
@@ -130,6 +133,12 @@ jobs:
               # may our key ask for a player? (a made-up Discord id: the answer is just "not playing")
               echo "Maple Classic Tracker player call: HTTP $(curl -sS -m 20 -o /dev/null -w '%{http_code}' -X POST -H "X-Partner-Key: $MCT_KEY" -H "Content-Type: application/json" -d '{"discord_id":"123456789012345678"}' https://mapleclassictracker.app/api/partner/current-map || true) (200 = works)"
             else echo "::warning::Secret MCT_KEY is not set: no level and EXP from Maple Classic Tracker"; fi
+            if [ -n "$TURNSTILE_SITEKEY" ] && [ -n "$TURNSTILE_SECRET" ]; then   # the spam filter of "Ask for help"
+              for k in TURNSTILE_SITEKEY TURNSTILE_SECRET; do
+                jq -n --arg k "$k" '{name: $k, text: (env[$k] | gsub("\\s"; "")), type: "secret_text"}' \
+                  | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null; done
+              echo "Secrets TURNSTILE_SITEKEY and TURNSTILE_SECRET set on damagecheck-auth"
+            else echo "::warning::Secrets TURNSTILE_SITEKEY / TURNSTILE_SECRET are not set: no Ask for help in the inbox"; fi
             if [ -n "$DISCORD_BOT_TOKEN" ]; then
               export DISCORD_BOT_TOKEN="$(printf %s "$DISCORD_BOT_TOKEN" | tr -d '[:space:]' | sed 's/^Bot//')"
               dc() { curl -fsS -m 30 -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H "User-Agent: DiscordBot (https://damagecheck.it, 1.0)" -H "Content-Type: application/json" "$@"; }
