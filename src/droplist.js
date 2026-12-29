@@ -266,7 +266,7 @@ function priceBlock(x){
 }
 const winHead = (pic, name, tags, note) => `<div class="ihead2"><div class="ipic">${pic}</div><div class="iwho"><h2>${esc(name)}</h2><div class="itags">${tags}</div>${note ? `<div class="note">${note}</div>` : ""}</div></div>`;
 function itemHtml(id){
-  const x = dropItems().get(+id); if (!x) return "";
+  const x = dropItems().get(+id) || window.__win && [...dropItems().values()].find(x => +x.ico === +id); if (!x) return "";
   const {it, sc} = x, B = [], K = [], star = STAR_LIST.find(s => s[0] === x.name), fx = USE_FX[x.name], rate = icVal(x, "rate");
   if (it){
     const req = REQ_LBL.map((l, i) => ["Needs " + l, it.req[i]]).filter(q => q[1]), jobs = itemJobs(it);
@@ -310,9 +310,9 @@ function mapHtml(id){
   mobs.forEach((q, i) => { q.c = d && d.mobs[q.mob] ? MAP_DOTS[i % MAP_DOTS.length] : ""; });
   const dots = mobs.filter(q => q.c), xr = mapExpRate(m), mr = mapMesoRate(m), tot = mobs.reduce((t, q) => t + q.n, 0);
   return winHead(mapMark(id), map, `<span class="note">${esc(street)}</span>${mapSoon(id) ? SOON_TAG : ""}`)
-    + `<div class="mapnet"${d ? ` style="--ar:${d.w / d.h}"` : ""}><div>${near.length ? `<h3 class="ptitle">🧭 Connected maps <small>${near.length}</small></h3>` : ""}${Object.entries({t:"↑", l:"←", r:"→", b:"↓"}).map(([k, dir]) => { const h = near.map((q, i) => q[0] === k ? nearCard(q, i, dir) : "").join(""); return h && `<div class="nears n${k}">${h}</div>`; }).join("")}<div class="smapwrap"><div class="smap${on ? "" : " off"}"${d ? ` style="--ar:${d.w / d.h}"` : ""}><img src="maps/${id}.webp" alt="Map of ${esc(map)}" referrerpolicy="no-referrer" onerror="if(this.parentNode.classList.contains('mini'))this.closest('.smapwrap').remove();else{this.parentNode.classList.add('mini');this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}">${dots.map(q => d.mobs[q.mob].map(([x, y]) => `<i style="left:${x}%;top:${y}%;--sc:${q.c}"></i>`).join("")).join("")}${npcs.map(([n, name, x, y, w]) => `<img class="npc${mq && name.toLowerCase().includes(mq) ? " hit" : ""}" src="maps/npc/${n}.webp" style="left:${x}%;top:${y}%;width:${w}%" alt="" title="${esc(name)}">`).join("")}${near.map(([, to, x, y], i) => x == null ? "" : `<a class="prt" href="${mapHref(to)}" title="To ${esc(mapName(to)[0])}" style="left:${Math.min(98, Math.max(2, x))}%;top:${Math.min(98, Math.max(4, y))}%">${i + 1}</a>`).join("")}</div>${dots.length ? `<button type="button" class="spawntog${on ? " on" : ""}" data-spawntog><span class="sw"></span>Show spawns</button>` : ""}</div></div></div>`
+    + `<div class="mapnet"${d ? ` style="--ar:${d.w / d.h}"` : ""}><div>${near.length ? `<h3 class="ptitle">🧭 Connected maps <small>${near.length}</small></h3>` : ""}${Object.entries({t:"↑", l:"←", r:"→", b:"↓"}).map(([k, dir]) => { const h = near.map((q, i) => q[0] === k ? nearCard(q, i, dir) : "").join(""); return h && `<div class="nears n${k}">${h}</div>`; }).join("")}<div class="smapwrap"><div class="smap${on ? "" : " off"}"${d ? ` style="--ar:${d.w / d.h}"` : ""}><img src="maps/${id}.webp" alt="Map of ${esc(map)}" referrerpolicy="no-referrer" onerror="if(this.parentNode.classList.contains('mini'))this.closest('.smapwrap').remove();else{this.parentNode.classList.add('mini');this.src='https://meowdb.com/msclassic/maps/minimaps/${id}.png'}">${dots.map(q => d.mobs[q.mob].map(([x, y]) => `<i style="left:${x}%;top:${y}%;--sc:${q.c}"></i>`).join("")).join("")}${npcs.map(([n, name, x, y, w]) => `<img class="npc${mq && name.toLowerCase().includes(mq) || String(n) === NPC_LIT ? " hit" : ""}" src="maps/npc/${n}.webp" style="left:${x}%;top:${y}%;width:${w}%" alt="" title="${esc(name)}">`).join("")}${near.map(([, to, x, y], i) => x == null ? "" : `<a class="prt" href="${mapHref(to)}" title="To ${esc(mapName(to)[0])}" style="left:${Math.min(98, Math.max(2, x))}%;top:${Math.min(98, Math.max(4, y))}%">${i + 1}</a>`).join("")}</div>${dots.length ? `<button type="button" class="spawntog${on ? " on" : ""}" data-spawntog><span class="sw"></span>Show spawns</button>` : ""}</div></div></div>`
     + (mobs.length ? `<h3 class="ptitle">👾 Monsters here <small>${tot} spawn${tot === 1 ? "" : "s"}</small></h3><div class="dlmobs">${mobs.map(q => mobRow(q.e, `👾 ${q.n}`, q.c)).join("")}</div>${dots.some(q => d.mobs[q.mob].length < q.n) ? `<div class="note" style="margin:-6px 0 14px">Some spawn spots on this map are not known yet.</div>` : ""}` : "")
-    + (npcs.length ? `<h3 class="ptitle">🧑 NPCs here</h3><div class="npcs">${npcs.map(([n, name]) => `<span><img src="maps/npc/${n}.webp" alt="">${esc(name)}</span>`).join("")}</div>` : "")
+    + (npcs.length ? `<h3 class="ptitle">🧑 NPCs here</h3><div class="npcs">${npcs.map(([n, name]) => `<span${String(n) === NPC_LIT ? ' class="lit"' : ""}><img src="maps/npc/${n}.webp" alt="">${esc(name)}</span>`).join("")}</div>` : "")
     + (xr || mr ? `<div class="maprates">${xr ? `<div>${expRateTip(m, xr)}</div>` : ""}${mr ? `<div>${mesoRateTip(m, mr)}</div>` : ""}</div>` : "");
 }
 
@@ -334,7 +334,7 @@ function winFit(L, free, phone){
 /* from = something inside the window it was opened from; nothing = opened from the page */
 function winOpen(k, id, from){
   const box = from && from.closest("#mobWins .rcol"), i = box ? WINS.map(w => WIN_EL[w.k]).lastIndexOf(box.id) : -1;
-  const nx = WINS[i + 1];
+  const nx = WINS[i + 1]; NPC_LIT = "";
   if (i >= 0 && nx && nx.k === k && nx.id === String(id) && $(WIN_EL[k]).classList.contains("linked")){ winShow(WINS.slice(0, i + 1)); return; }   // the one that is open already: closes it, like a tile and its top 5
   const keep = i >= 0 && k === "map" && WINS[i].k === k ? i : i + 1;   // from map to map: the next one takes its place, like walking through the portal
   winShow([...WINS.slice(0, keep), {k, id:String(id)}], true); $(WIN_EL[k]).scrollTop = 0;
@@ -343,7 +343,7 @@ function winOpen(k, id, from){
 function winShow(L, later){
   const m = L[L.length - 1]; if (m && m.k === "map" && !WINS.some(w => w.k === "map" && w.id === m.id)){ mapsAdd(m.id); MAPS_NEW = true; }
   else if (MAPS_NEW && !L.some(w => w.k === "map")){ MAPS_NEW = false; if (S.listTab === "maps") renderList(); }   // only once the map is closed: the rows must not move under your mouse
-  WINS = L; shareSync(); MDRAWER = L.length > 0; document.body.classList.toggle("mdrawer", MDRAWER);
+  if (window.__win && (L.length || WINS.length)) __win(L.length ? "open" : "shut"); WINS = L; shareSync(); MDRAWER = L.length > 0; document.body.classList.toggle("mdrawer", MDRAWER);
   if (!MDRAWER){ $("winBack").hidden = true; $("winLines").innerHTML = ""; document.body.classList.remove("mback", "mapfront"); Object.values(WIN_EL).forEach(x => $(x).classList.remove("on", "under", "linked")); return; }
   const mob = L.filter(w => w.k === "mob").pop();
   const k = m.k, fill = () => { if (WINS !== L) return; if (mob && (mob.id !== S.selectedId || k === "mob")){ S.selectedId = mob.id; mobPicked(); } else winDraw(); winPlace(); };
@@ -364,7 +364,7 @@ function winDraw(now){
     const w = WINS.filter(q => q.k === k).pop(), box = $(WIN_EL[k]); if (!w) continue;
     if (k === "item"){ loadDrops(); if (DROPS.st === "loading"){ box.classList.add("busy"); continue; } }   // loadDrops draws it
     if (k === "map" && !mapData.ok && now !== true){ box.classList.add("busy"); mapData().then(() => { winDraw(true); winPlace(); }); continue; }
-    box.classList.remove("busy"); const el = box.firstElementChild, h = html(w.id); if (el._h !== h){ el.innerHTML = h; el._h = h; }
+    box.classList.remove("busy"); const el = box.firstElementChild, h = html(w.id); if (!h && window.__win && WINS.length === 1){ __win("none"); return; } if (el._h !== h){ el.innerHTML = h; el._h = h; }
   }
 }
 function winPlace(){
@@ -427,6 +427,7 @@ document.addEventListener("click", ev => {   // capture: before the row or tile 
   if (b = q("#tbody tr[data-map]")){ winOpen("map", b.dataset.map); return; }
   if ((b = q("#glanceBox [data-map]")) && !q("[data-jump]")){ ev.stopPropagation(); winOpen("map", b.dataset.map); return; }   // the map tiles and their top 5
   // map links, and links to an item (data-item), open our own window (ctrl or middle click: in a new tab)
+  if (window.__win && (b = q("a[href]:not([target],[href^='#'],[data-item])"))) b.target = "_top";
   b = q(":is(#pageCalc,#pageGear) a[data-item],#pageCalc a[href^='#maps/map-']");
   if (!b || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
   const id = b.dataset.item || b.href.split("-").pop(), k = b.dataset.item ? "item" : "map";

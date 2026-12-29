@@ -25,7 +25,7 @@ function spotDraw(){
   }
 }
 setInterval(() => {
-  if (document.hidden || !SPOT_MQ.matches) return; spotLoad(); if (!SPOT.d) return;
+  if (document.hidden || window.__win || !SPOT_MQ.matches) return; spotLoad(); if (!SPOT.d) return;
   if (Date.now() - (SPOT.turned || 0) >= SPOT_TURN && !document.querySelector(".spot:is(:hover,:focus-within),.modal.open")){ SPOT.turned = Date.now(); SPOT.at.left++; SPOT.at.right++; }
   spotDraw();
 }, 1000);
