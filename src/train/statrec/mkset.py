@@ -21,7 +21,7 @@ for d in sys.argv[4:]:
         src = x.get("src") or x["id"]
         if src not in L: continue
         for s in x["strips"]:
-            t = x["name"] if s["k"] == "name" and x.get("name") else L[src].get(s["k"])
+            t = x["name"] if s["k"] == "name" and x.get("name") else x.get("texts", {}).get(s["k"]) or L[src].get(s["k"])
             if t: rows.append((os.path.join(d, s["f"]), s["k"], t))
 with open(sys.argv[3], "w") as f:
     for r in rows: f.write("\t".join(r) + "\n")

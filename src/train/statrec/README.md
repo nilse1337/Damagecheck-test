@@ -28,6 +28,15 @@ Needs: a clone of the private damagecheck-debug repo, Python with torch, onnx, o
 focus. `make` builds bad photos from the clean PC captures (step 1), `train` learns from them. `statLoc` (src/statrec.js) runs it twice: on the
 photo, then on the window cut out straight. Without the model the page falls back on the label colours (`photoWindow`, `statFit`).
 
+## Round of 29 Dec: real photos in both models
+`truth.json` holds the text of 199 real photos (debug series, camera scans, pictures players added from their gallery; paths under `stat_photos/` are in
+the project files, scanner-tests/). 163 were trained on, 21 kept apart (26 Dec debug16-18, two of 24 Dec 11-45, seven gallery photos), and the 42 of
+`phone_eval.json` were never trained on. `photos.json` = path, truth and the corners statLoc found (checked by eye).
+- window: `loc.py make` (now also cut off, small and overexposed screenshots) + `loc.py real photos.json out.npz 13 70`, then `train` with INIT.
+- numbers: `synth.py` (half of the photos badly held, a fifth screenshots, half of the numbers replaced by random ones in the game's own digits, `numfont.json`) + `realset.py photos.json strips real.tsv`, then `train.py` with INIT.
+  Keep at most ~60 strips with the same text: 624 times the same player's values made it misread other players' digits.
+- The shipped statrec.pt is the average of three checkpoints of this round (0.2 / 0.25 / 0.55, the last trained on the random numbers).
+
 ## Photos that can't be read
 `statFault` (src/statrec.js) calls a photo "bright" or "blur"; the camera then takes a new one and a gallery photo gets a notice.
 After changing it: `node src/test/photo_fault.js <debug clone>` (42 readable photos + the bad ones in `src/test/photo_fault.json`).
