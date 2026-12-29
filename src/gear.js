@@ -1861,10 +1861,33 @@ async function crNameChanged(name){
 async function crFind(name){
   name = (name || "").trim(); if (!name) return null;
   const sw = {i:["j","l","1","I"], j:["i"], l:["I","1","i"], I:["l","1"], "1":["l","I"], o:["0"], O:["0"], "0":["o","O"], e:["c"], c:["e"], rn:["m"], m:["rn"]};
-  const tries = [name];
+  const tries = [name]; if (IMPW.nmPick !== name)   // you chose between I and l yourself: only that spelling
   for (let p = 0; p < name.length && tries.length < 14; p++) for (const [a, bs] of Object.entries(sw)) if (name.startsWith(a, p) || !p && (name[0].toLowerCase() + name.slice(1)).startsWith(a)) for (const b of bs){ const v = name.slice(0, p) + b + name.slice(p + a.length); if (!tries.includes(v) && /^[A-Za-z0-9]{3,12}$/.test(v)) tries.push(v); }
   for (const t of tries.slice(0, 14)){ const pic = await crAvatar(t); if (pic){ medalAdd("rank", 1); return {pic, name:t[0] === name[0] ? t : nameCap(t)}; } }
   return null;
+}
+/* a capital I and a small l look the same in the game, and players use that when a name is taken: choose the right one under the name (Niels, 29 Dec) */
+function nameTwins(){
+  const el = $("impName"), box = $("impTwin"); if (!el || !box) return; const n = el.value.trim(), two = (c, i) => c === "I" || c === "l" || !i && c === "L" && box.dataset.l;
+  box.innerHTML = n.length > 12 || ![...n].some(two) ? "" : `Capital i or small L? They look the same in the game. Pick yours:<div class="twin">${[...n].map((c, i) => !two(c, i) ? esc(c) :
+    `<span role="group" aria-label="Letter ${i + 1}">${["I", "l"].map(x => `<button type="button" data-twin="${i}${x}" aria-pressed="${c === x || c === "L" && x === "l"}" title="${x === "I" ? "Capital i" : "Small L"}" aria-label="${x === "I" ? "Capital i" : "Small L"}">${x}</button>`).join("")}</span>`).join("")}</div>`;
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-twin]"), el = $("impName"); if (!b || !el) return;
+  const i = parseInt(b.dataset.twin, 10), n = el.value.trim(), k = b.dataset.twin; el.value = IMPW.nmPick = n.slice(0, i) + k.slice(-1) + n.slice(i + 1);
+  el.dispatchEvent(new Event("input", {bubbles:true})); const x = document.querySelector(`[data-twin="${k}"]`); if (x) x.focus(); });
+document.addEventListener("input", ev => { if (ev.target && ev.target.id === "impName") nameTwins(); });
+/* which of the readers' names is a character on ClassicRank with this level and class? Every I and l both ways. Just one: that's you. You typing or choosing meanwhile wins */
+const twinKey = n => n.replace(/I/g, "l").toLowerCase();
+let NAME_TK = 0;
+async function nameKnown(cands, lv){
+  const el = $("impName"), tk = ++NAME_TK, L = [...new Set(cands.filter(n => /^[A-Za-z0-9]{3,12}$/.test(n || "")))], all = new Set(), was = el && el.value; if (!el || !lv || !L.length || IMPW.man) return;
+  for (const n of L){ let V = [""]; for (const c of n) V = V.length < 16 && /[Il]/.test(c) ? V.flatMap(v => [v + "l", v + "i"]) : V.map(v => v + c.toLowerCase()); V.forEach(v => all.size < 40 && all.add(v)); }
+  const d = await fetch(`${CR_API.slice(0, -1)}?names=${[...all].slice(0, 20).join(",")}&world=${cozyWorld()}&fields=name,level,family`, {referrerPolicy:"origin", signal:AbortSignal.timeout(8000)}).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!d || tk !== NAME_TK || !el.isConnected || el.value !== was) return;
+  const cls = (JOBS[($("impCls") || {}).value] || {}).cls, fit = (d.data || []).filter(c => c.level >= lv - 6 && c.level <= lv + 2 && (!cls || cls === "beginner" || cls === (c.family || "").toLowerCase()));
+  const own = L.map(n => fit.filter(c => twinKey(c.name) === twinKey(n))).find(x => x.length) || []; if (own.length !== 1) return;   // 6 levels: ClassicRank can be behind
+  const c = own[0], n = /^l/.test(c.name) ? c.name : nameCap(c.name), ok = $("impNmOk"); if (ok) ok.textContent = `✓ on ClassicRank, Lv ${c.level}`; el.classList.remove("unsure");
+  if (n !== was){ el.value = n; el.dispatchEvent(new Event("input", {bubbles:true})); }
 }
 async function crApply(){   // after the stats: your picture (and right name) from ClassicRank, so the character info step can be skipped
   const f = await crFind(S.charName); if (!f) return false;

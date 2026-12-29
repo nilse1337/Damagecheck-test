@@ -206,9 +206,11 @@ async function statLoc(c){
 }
 /* why the window in this picture can't be read, from the 4 corners the model sees (also those outside the picture): [what is wrong, what to do] or null.
    Angles: a bit past the worst photos that still read well (163 real ones: sides 1.8, top/bottom 1.5, width 0.72, turned 29 degrees) */
+const statOut = (at, W, H) => { const xs = at.corners.map(p => p[0] / W), ys = at.corners.map(p => p[1] / H);   // the sides past the edge of the picture
+  return [["left side", -Math.min(...xs), "to the left"], ["right side", Math.max(...xs) - 1, "to the right"], ["top", -Math.min(...ys), "up"], ["bottom", Math.max(...ys) - 1, "down"]].filter(s => s[1] > 0.05); };
 function statWhy(at, W, H){
-  const c = at.corners, xs = c.map(p => p[0] / W), ys = c.map(p => p[1] / H), d = (i, j) => Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1]), [l, r, t, b] = [d(0, 3), d(1, 2), d(0, 1), d(3, 2)];
-  const out = [["left side", -Math.min(...xs), "to the left"], ["right side", Math.max(...xs) - 1, "to the right"], ["top", -Math.min(...ys), "up"], ["bottom", Math.max(...ys) - 1, "down"]].filter(s => s[1] > 0.05), has = s => out.some(o => o[0] === s);
+  const c = at.corners, d = (i, j) => Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1]), [l, r, t, b] = [d(0, 3), d(1, 2), d(0, 1), d(3, 2)];
+  const out = statOut(at, W, H), has = s => out.some(o => o[0] === s);
   if (has("left side") && has("right side") || has("top") && has("bottom")) return ["Too close: the window doesn't fit in the box", "Move your phone back a little."];
   if (out.length) return [`The ${out.map(o => o[0]).join(" and ")} of the window ${out.length > 1 ? "are" : "is"} outside the box`, `Move your phone ${out.map(o => o[2]).join(" and ")}, or back a little.`];
   // whole windows: every side seen for 0.79 or more (104 photos), a quarter covered: mostly under 0.7
