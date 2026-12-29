@@ -15,14 +15,26 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], src = f => fs.re
   await db.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, '11111', ?)").bind(crypto.createHash("sha256").update(T).digest("base64url"), Date.now() + 1e7).run();
   const call = async p => (await mf.dispatchFetch("https://a" + p, {headers: {Origin: "https://damagecheck.it", Authorization: "Bearer " + T}})).json();
   await call("/me");   // makes the later columns
-  for (const [id, char, v, at, by] of [["peak", "hlscnoPeak", vals(), t], ["far", "Stranger", vals(), t + 9e6], ["shared", "Shared", vals(), t + 5e6], ["older", "Older", vals({luk: "111"}), t], ["login", "Shared", vals({luk: "300"}), t + 6e6, "33333"], ["bad", "Main", "", t]])
+  for (const [id, char, v, at, by] of [["peak", "hlscnoPeak", vals(), t], ["far", "Stranger", vals(), t + 9e6], ["shared", "Shared", vals(), t + 5e6], ["older", "Older", vals({luk: "111"}), t], ["login", "Shared", vals({luk: "300"}), t + 6e6, "33333"], ["old", "Shared", vals({luk: "290"}), t + 4e6, "33333"], ["bad", "Main", "", t]])
     await db.prepare("INSERT INTO reports (id, user, kind, t, char, vals, auto) VALUES (?, ?, 'stats', ?, ?, ?, 1)").bind(id, by || null, at, char, v).run();
   const of = async id => { const j = await call("/admin/user?id=" + id); return [j.reports.map(r => r.id), j.guest.map(r => r.id)]; };
-  assert.deepEqual(await of("22222"), [[], ["peak"]]); assert.deepEqual(await of("33333"), [["login"], []]); assert.deepEqual(await of("44444"), [[], ["older"]]);
+  assert.deepEqual(await of("22222"), [[], ["peak"]]); assert.deepEqual(await of("33333"), [["login", "old"], []]); assert.deepEqual(await of("44444"), [[], ["older"]]);
   const acc = async n => (await call("/admin/ranking?char=" + n)).account;
   assert.deepEqual(await acc("hlscnoPeak"), {id: "22222", name: "Nacho", as: "NachoPeak", gear: {cape: {name: "Old Raggedy Cape"}}});
   assert.deepEqual(await acc("Older"), {id: "44444", name: "Alt", as: "Older", gear: {}});   // from its history: not the equipment of the character it plays now
-  assert.equal(await acc("Stranger"), null); assert.equal((await acc("Shared")).id, "33333"); console.log("worker ok");
+  assert.equal(await acc("Stranger"), null); assert.equal((await acc("Shared")).id, "33333");
+  // an admin corrects the name on the account page: its scans, page and levels follow; saving once more also does it for a name corrected before
+  const act = async x => (await mf.dispatchFetch("https://a/admin/action", {method: "POST", headers: {Origin: "https://damagecheck.it", Authorization: "Bearer " + T}, body: JSON.stringify(x)})).json(), all = async q => (await db.prepare(q).all()).results;
+  const rename = async (id, name, more) => { const u = (await call("/admin/user?id=" + id)).user; return act({action: "setchar", id, base: u.updated, S: {...u.data.S, charName: name, ...more}}); }, chr = async () => Object.fromEntries((await all("SELECT id, char FROM reports")).map(r => [r.id, r.char]));
+  for (const [n, u] of [["hlscnopeak", "22222"], ["shared", "33333"], ["main", null]]){ await db.prepare("INSERT INTO chars (world, name, shown, level, job, t, user, data) VALUES ('windia', ?, ?, 90, 'assassin', ?, ?, '{}')").bind(n, n, t + 6e6, u).run(); await db.prepare("INSERT INTO charlevels (world, name, level, t) VALUES ('windia', ?, 90, 1)").bind(n).run(); }
+  assert((await rename("22222", "NachoPeak", {level: 91})).ok); assert.equal((await chr()).peak, "hlscnoPeak");   // the player typed this name: not followed
+  await db.prepare("INSERT INTO audit (t, admin, action, target, detail) VALUES (1, '11111', 'setchar', '22222', 'changed: charName')").run();
+  assert((await rename("22222", "NachoPeak", {level: 90})).ok); assert.equal((await chr()).peak, "NachoPeak"); assert.deepEqual(await of("22222"), [[], ["peak"]]);
+  assert((await rename("33333", "Fixed")).ok); const C = await chr(); assert.deepEqual([C.login, C.old, C.shared, C.far, C.older, C.bad], ["Fixed", "Fixed", "Shared", "Stranger", "Older", "Main"]);   // the namesake's scan keeps its name
+  const pages = async () => (await all("SELECT name, shown FROM chars ORDER BY name")).map(r => r.name + " " + r.shown); assert.deepEqual(await pages(), ["fixed Fixed", "main main", "nachopeak NachoPeak"]);
+  assert.deepEqual((await all("SELECT name FROM charlevels ORDER BY name")).map(r => r.name), ["fixed", "main", "nachopeak"]);
+  assert.equal((await act({action: "delchar", char: "MAIN"})).ok, true); assert.equal((await act({action: "delchar", char: "Main"})).ok, false); assert.equal((await act({action: "delchar"})).ok, false);
+  assert.equal((await chr()).bad, undefined); assert.deepEqual(await pages(), ["fixed Fixed", "nachopeak NachoPeak"]); assert.equal((await all("SELECT 1 FROM users")).length, 4); console.log("worker ok");
 
   const b = await chromium.launch(), c = await b.newContext({viewport: {width: 1440, height: 900}, deviceScaleFactor: 2}); c.on("weberror", e => { console.log("ERR", e.error().message); process.exitCode = 1; });
   const cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"};
@@ -31,6 +43,8 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], src = f => fs.re
     return u.pathname === "/admin.html" ? r.fulfill({body: src("admin.html"), contentType: "text/html"}) : r.abort(); });
   await c.addInitScript(v => { try { localStorage.setItem("dc_admin_v1", v); } catch (e) {} }, T);
   const p = await c.newPage(); await p.goto("https://damagecheck.it/admin.html#user=22222"); const tab = p.locator("#secs button", {hasText: "Stat scans"}); await tab.waitFor(); assert.match(await tab.innerText(), /1/); await tab.click();
-  const sec = p.locator("#sec-scans"); assert.match(await sec.innerText(), /hlscnoPeak[\s\S]*without login[\s\S]*797/); if (OUT) await p.screenshot({path: path.join(OUT, "stat-scans.png")});
+  const sec = p.locator("#sec-scans"); assert.match(await sec.innerText(), /NachoPeak[\s\S]*without login[\s\S]*797/); if (OUT) await p.screenshot({path: path.join(OUT, "stat-scans.png")});
+  await p.goto("https://damagecheck.it/admin.html#ranking"); await p.getByText("Stranger", {exact: true}).first().click(); const del = p.locator("[data-a=delchar]"); await del.waitFor(); if (OUT) await p.screenshot({path: path.join(OUT, "ranking-verwijderen.png")});
+  await del.click(); assert.equal((await chr()).far, "Stranger"); await del.click(); await p.getByText("Stranger", {exact: true}).first().waitFor({state: "detached"}); assert.equal((await chr()).far, undefined);
   console.log("page ok"); await b.close(); await mf.dispose();
 })().catch(e => { console.error(e); process.exit(1); });
