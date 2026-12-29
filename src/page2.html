@@ -1468,9 +1468,6 @@ body.st10 .hsv>.gh :is(.hdate,.hbuild,.hdel,.hin){color:#fff}body.st10 .hsv>.gh 
 
 /* ---- debug style switcher ---- */
 .dbgstyle{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:9998;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 5px;border-radius:0 10px 10px 0;background:#0f1522;border:1px solid var(--line2);border-left:0;box-shadow:0 6px 20px rgba(0,0,0,.4)}
-#kofiTab{position:fixed;left:18px;bottom:0;z-index:45;display:flex;align-items:center;gap:6px;padding:6px 12px 5px 9px;border:0;border-radius:12px 12px 0 0;background:var(--acfill,var(--accent));color:#111;font-weight:700;font-size:12.5px;line-height:1;font-family:inherit;cursor:pointer;box-shadow:0 -4px 16px rgba(0,0,0,.35);transition:padding .15s,filter .15s}
-#kofiTab:hover{padding-bottom:9px;filter:brightness(1.08)}#kofiTab img,#kofiTab .kcup{width:20px;height:auto;display:block}
-@media print{#kofiTab{display:none}}
 .amplv{margin-left:4px;padding:3px 6px;font-size:12px;border-radius:8px;background:var(--panel2);color:var(--text);border:1px solid var(--line2)}
 .qrwrap{background:#fff;border-radius:12px;padding:10px;max-width:340px;margin:4px auto 12px}.qrsvg{display:block;width:100%;height:auto}.syncsteps{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.5}.syncact{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 .impwarn{margin-top:10px;padding:10px 12px;border:1px solid rgba(245,158,11,.55);border-radius:10px;background:rgba(245,158,11,.1);font-size:12.5px}.impwarn b{color:var(--tamber,#fbbf24)}.impwarn ul{margin:6px 0;padding-left:18px}.impwarn li{margin:3px 0}.impwarn small{color:var(--muted)}
@@ -1722,7 +1719,7 @@ html body.st7 #summary .tile.tile .tmore.tmore{border-top:2px solid color-mix(in
 .qhead .sctxt b{font-size:18px}.qhead .qback{margin:0!important;flex:none}
 @media (max-width:1000px) and (min-width:901px){#impLive.scopts{grid-template-columns:1fr}}
 html.modalopen{overflow:hidden!important;overscroll-behavior:none}   /* not on body too: the top bar would lose its place */
-html.modalopen .dbgstyle,html.modalopen .totop,html.modalopen #kofiTab,html.modalopen .savetoast{display:none!important}
+html.modalopen .dbgstyle,html.modalopen .totop,html.modalopen .savetoast{display:none!important}
 @media (max-width:900px){html[data-win~="welcome"] > body > .sitefoot{z-index:46!important}#welcome{padding-bottom:calc(var(--footH,60px) + 12px)!important}}
 .modal{overscroll-behavior:contain}
 html:not(.hubpower) .hubnote,#impHub:empty{display:none}   /* .hubnote: shown while gear scores go to 86Hub (HUB_POWER in auth/worker.js) */
@@ -2147,9 +2144,8 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
   body > .sitefoot .sf-legal{margin-top:2px}
   body.mdrawer > .sitefoot{z-index:0!important}
   .totop{bottom:calc(var(--footH, 64px) + 12px)!important}
-  #kofiTab{bottom:0!important}
 }
-@media (min-width:901px) and (max-width:1500px){body > .sitefoot{padding-left:135px!important}
+@media (min-width:901px) and (max-width:1500px){
   .savetoast{bottom:calc(var(--footH, 64px) + 10px)!important}
   #toast{bottom:calc(var(--footH, 64px) + 12px)}
   body .savetoast.on ~ #toast{bottom:calc(var(--footH, 64px) + 86px)}
@@ -2172,7 +2168,6 @@ h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
   .sitefoot .sf-links::-webkit-scrollbar{display:none}
   .sitefoot .sf-links > *{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:6px 3px;min-height:32px}
   .sitefoot .sf-legal{font-size:9.5px;line-height:1.3;margin-top:2px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #kofiTab{display:none!important}
   .totop{bottom:calc(var(--footH, 70px) + 12px)!important;right:14px!important}
   .savetoast{bottom:calc(var(--footH, 70px) + 8px)!important}
   body .savetoast.on ~ #toast{bottom:calc(var(--footH, 70px) + 76px)}
@@ -2493,9 +2488,8 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 @media (min-width:901px){body > .sitefoot{max-width:calc(var(--pageW,1357px) + 84px)!important;margin-left:auto;margin-right:auto;
   -webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
   mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
-  padding-left:calc(66px + var(--fpl,0px))!important;padding-right:66px!important;background:color-mix(in srgb,var(--bg) 98%,transparent)!important}}
-@media (min-width:901px) and (max-width:1500px){body > .sitefoot{--fpl:111px}}
-@media (min-width:901px) and (max-width:1199px){.sitefoot .sf-brand,.sitefoot .sf-kofi{display:none}}   /* the links on one line; the Ko-fi tab stands next to them */
+  padding-left:66px!important;padding-right:66px!important;background:color-mix(in srgb,var(--bg) 98%,transparent)!important}}
+@media (min-width:901px) and (max-width:1199px){.sitefoot .sf-brand,.sf-kofi .sfl{display:none}}   /* the links on one line */
 /* tablets: the style tab stays in the empty edge, and a border's top part gets the heading's line to itself */
 @media (min-width:701px) and (max-width:1000px){html body .dbgstyle.mini span{width:19px;font-size:9px!important;letter-spacing:.1em}}@media (max-width:1000px){.sechead:has(+ .framed) .sh-sub{display:none}}
 /* Most useful upgrades: only the title makes room for the tab; the choices use the full width, side by side */
@@ -3575,16 +3569,9 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
   </div>
   <div class="sf-legal">© <span id="sfYear">2026</span> MS Classic Damage Check · damagecheck.it · Fan-made tool, not affiliated with Nexon. MapleStory is a trademark of Nexon. All <a href="monster/" style="color:inherit">monsters</a>, <a href="item/" style="color:inherit">items</a> and <a href="map/" style="color:inherit">maps</a></div>
 </footer>
-<button type="button" id="kofiTab" title="Support Damage Check on Ko-fi"><svg class="kcup" viewBox="0 0 26 22" width="20" height="17" aria-hidden="true"><path d="M2 3h17v8a7 7 0 0 1-7 7H9a7 7 0 0 1-7-7z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/><path d="M19 6h1.8a3.4 3.4 0 0 1 0 6.8H19" fill="none" stroke="#111" stroke-width="1.8"/><path d="M10.5 14.2s-3.6-2.2-3.6-4.4a1.9 1.9 0 0 1 3.6-.9 1.9 1.9 0 0 1 3.6.9c0 2.2-3.6 4.4-3.6 4.4z" fill="#ff5e5b"/></svg><span>Support me</span></button>
 <div class="modal" id="syncModal"><div class="panel" style="max-width:420px">
   <div class="mhead"><h3 id="syncTitle">📱 Open on your phone</h3><button class="btn small" data-close="syncModal" style="margin-left:auto">✕</button></div>
   <div id="syncBody"></div>
-</div></div>
-<div class="modal" id="kofiModal"><div class="panel" style="max-width:440px;padding:14px">
-  <div class="mhead"><h3>☕ Support Damage Check</h3><button class="btn small" data-close="kofiModal" style="margin-left:auto">✕</button></div>
-  <p class="note" style="margin:0 0 10px">The tool is free. If it helped you, a coffee keeps it updated. Thank you!</p>
-  <div id="kofiFrame" style="border-radius:10px;overflow:hidden;background:#f9f9f9;min-height:200px"></div>
-  <p class="note" style="margin:8px 0 0;text-align:center"><a href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener" style="color:var(--accent)">Open Ko-fi in a new tab ↗</a></p>
 </div></div>
 <div class="modal" id="sfContact"><div class="panel" style="max-width:480px">
   <div class="mhead"><h3 id="cfTitle">✉ Contact</h3><button class="btn small" data-close="sfContact" style="margin-left:auto">✕</button></div>
@@ -5846,7 +5833,6 @@ document.addEventListener("click", ev => { const c = ev.target.closest("[data-mc
 $("fSpecial").onchange = e => { S.showSpecial = e.target.checked; renderAll(); };
 $("btnResetFilters").onclick = () => { const L = listState(); if (L){ L.q = ""; L.cat = -1; if (L.f) L.f = {}; renderList(); return; } Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all", exclude:[], showSpecial:false}); $("inSearch").value = ""; renderAll(); };
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-sfpop]"); if (b) $(b.dataset.sfpop).classList.add("open"); });
-$("kofiTab").onclick = () => { const f = $("kofiFrame"); if (!f.firstChild) f.innerHTML = '<iframe src="https://ko-fi.com/damagecheck/?hidefeed=true&widget=true&embed=true&preview=true" title="Ko-fi" style="border:none;width:100%;display:block;background:#f9f9f9" height="640"></iframe>'; $("kofiModal").classList.add("open"); };
 /* contact form: messages go by e-mail through a form service (the address itself is only stored there, never in this page).
    Spam guard: hidden trap field, a minimum time on the form, link limit, and at most 2 messages per day per browser */
 const CF_KEY = "2a05b34f-6a24-4fd8-8be1-ffe4ce137d09";
