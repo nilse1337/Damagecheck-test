@@ -5835,10 +5835,7 @@ const tourPending = () => !window.__party && !window.__win && (S.tour === undefi
 window.__tourAfterImport = () => tourAfterImport();
 function tourAfterImport(){ S.importDone = Date.now(); if (NEWSCAN_NOTOUR){ NEWSCAN_NOTOUR = false; if (S.tour === undefined) S.tour = "off"; save(); return false; } save(); if (!tourPending()) return false; setTimeout(() => { tourStart("short"); }, 450); return true; }
 setTimeout(() => { if (S.importDone && tourPending() && !document.querySelector(".modal.open")) tourStart("short"); }, 400);
-<<<<<<< ours
 var WELCOME_PEEK = !!(window.__party || window.__win);
-=======
-var WELCOME_PEEK = !!window.__party;
 { const b = $("siteBtn"), img = b.firstElementChild, dc = img.src, pf = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAACM0lEQVR42q1VP2gTURj/vSSCNtRVOAwXyHZHhEBAhyoki0KkoyVbBqGbAVOXDh0cXDQBpQ7dsnW2EDDLCVJKjwqBlrvtaA7K0dItQR2knMPlHff+3an1m9733vf9fu/7874HKMTQ9NDQ9BDXlIIKvNKbRkq/HLqBT/6VgKSCL8Trl6Ei4aPk7Qpp7J49RuX+Y6QBd2p5Zn+IaJ8SkczbL0iSURiaHvLASXHOZji6LMINfCJEsNdaZTdaAPARZv/P827evQ1gBkAPC8lwK70pVkcqt7IyLWmSo2nhU8NLpTcFVnZi/dVgkLmOa/C3/d6p5QUgwebZcxxdFqMucgOfGJoejr6dRMmYW4zxdLkZlaNeZXPd6ML58l6pA0BOyPTcgtnoMk5JQjfwyXBylRkl7aLcdcYAf1tel0bAG9L1ra9vGJuLyaGU9GJyCLPRVT80a9DGndoDoQatepUZA7QxrEGbsW2+3GVGhvDQfj7ahFmvghZcVlxD08PPZokBpEL3nwChG/iEyMbEh/accXqxu8wMvSSBSg5Oz/H6x6+oBklwzx7HgBTcs8fxY0uCH5yeS4Ezi5y8tUxK2xsobW+knq+N3rHjeu/pp6jv7ZtSkvi8j/idbC3dkA+7xblQAwDAyo7wB3j2GNhfZ7rD0PTQse7JCZrHYhfR4qUVjv+t3vac7GmK/yDDyRVU40P8MvfX8fB7Pnbo1PLwFM7O2WyxKkp1gYCmiYK7gU/oH6saaGzqRNvfWkUM1rPi6skAAAAASUVORK5CYII=", live = location.hostname === "damagecheck.it", m = document.createElement("nav");
   if (window.__party) img.src = pf;
   m.id = "siteMenu"; m.hidden = true; m.setAttribute("aria-label", "Our other sites");   // Quester has a trial copy on the test site, the party finder is only there so far
@@ -5849,7 +5846,6 @@ var WELCOME_PEEK = !!window.__party;
   b.onclick = () => { if (!m.hidden) return shut(); m.hidden = false; m.parentNode.classList.add("smenu"); b.setAttribute("aria-expanded", "true"); m.style.left = b.offsetLeft + "px"; m.style.top = b.offsetTop + b.offsetHeight + 6 + "px"; };
   document.addEventListener("pointerdown", e => { if (!m.contains(e.target) && !b.contains(e.target)) shut(); }, true);
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !m.hidden){ shut(); b.focus(); } }); }
->>>>>>> theirs
 $("welcomeLogo").src = document.querySelector("header .logo img").src;
 $("welcomeClose").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); };
 /* ---------- first-time help: welcome choices, the ❓ Help window ("where is what"), keyboard and a header that always fits ---------- */
