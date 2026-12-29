@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Under the city of the New Year style (Niels, 29 Dec: stones, sewer and so on when the page gets longer; every row a funny, cute scene): from pieces of the game on maplestory.io.
+"""Under the city of the New Year style (Niels, 29 Dec: stones, sewer and so on when the page gets longer; every row its own cute scene; later that day: calm and flat like the game itself, so everybody stands on the floor line and never in front of a wall): from pieces of the game on maplestory.io.
 On a PC only the strips beside the page are seen (about x 54-464 and 3134-3544 here on 1920 px), so every scene is at most 410 wide and stands on a place of SLOT.
 Run by hand (needs Pillow): python3 scripts/build_nyunder.py -> nyunder.webp. All sides fit together, so the page can repeat it to the right and further down."""
 import math, os, random, subprocess
 from PIL import Image, ImageDraw, ImageFilter
 from build_skies import CACHE, get
-from ny_pieces import banner, beast, big, item, mob, npc, pet, pic
+from ny_pieces import banner, big, item, mob, npc, pet, pic
 W, H, rnd = 3600, 3840, random.Random(7)
 SLOT = [259, 875, 1491, 2107, 2723, 3339]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "nyunder.webp")
@@ -54,22 +54,16 @@ def fall(mouth, x0, x1, y1, push=0, c=(70, 150, 225)):   # water out of a round 
     e = pts[-1][0] - (x1 - x0) / 2 - push * .1
     for _ in range(26): x, r = e + rnd.uniform(-.55, .55) * (x1 - x0), rnd.randrange(5, 12); d.ellipse((x - r, y1 - r * .7, x + r, y1 + r * .7), fill=(235, 250, 255, rnd.randrange(150, 235)))
     im.alpha_composite(l)
-def pipe(x, y, s=3.6):   # a round pipe in the wall that runs into a tub; gives its mouth
-    a = size(obj(SEWER + "1"), s); put(lit(a, .85), x, y); return x + a.width / 2, y + a.height * .49, a.width * .275, a.height * .275
-def peek(x, y, a, up=.9, s=3.6):   # somebody looks out of a round pipe: what is under the edge of the hole stays inside
-    cx, cy, rx, ry = pipe(x, y, s); a = a.crop((0, 0, a.width, round(a.height * up))); m = Image.new("L", a.size, 0); X, Y = round(cx - a.width / 2), round(cy + ry * .8 - a.height); q = ImageDraw.Draw(m)
-    q.rectangle((0, 0, a.width, cy - Y), fill=255); q.ellipse((cx - X - rx, cy - Y - ry, cx - X + rx, cy - Y + ry), fill=255); b = Image.new("RGBA", a.size); b.paste(a, (0, 0), m); b.putalpha(Image.composite(a.getchannel("A"), Image.new("L", a.size, 0), m)); put(b, X, Y)
-def bath(m, a): fall(m, m[0] - 39, m[0] + 39, 214); at(a, m[0], 238); at(lit(big(pic("Map/Obj/thai.img/town/acc/3/0"), 2.1), .9), m[0], 306)   # somebody in a tub under the pipe
+def pipe(x, y, s=2.6): put(lit(size(obj(SEWER + "1"), s), .8), x, y)   # an empty round pipe in the wall
+def rope(x, y, k, foot): d = ImageDraw.Draw(im); d.line((x, y, x, y + 220), fill="#2a1a0e", width=12); d.line((x, y, x, y + 218), fill="#c39a5c", width=7); at(pet(k, "hang"), x, foot)
 def fire(x, y): glow(x + 80, y + 60, (255, 150, 50), 80, 130); put(lit(size(obj(SEWER + "0"), 2.2), .85), x, y)
-CARD, TOY, EV = "citySG.img/BoatQuay/portStep/", "acc4.img/toyCastle/", "event.img/"
+CARD, TOY = "citySG.img/BoatQuay/portStep/", "acc4.img/toyCastle/"
 
-# bricks 1: slimes and snails look out of the pipes, a duck takes a bath under the third
-for n, x in enumerate(SLOT):
-    if n % 3 == 0: peek(x - 200, 50, mob("0210100", h=n, dx=-7, dy=9)); m = pipe(x + 30, 20, 2.8); bath(m, pet("58", h=2 + n))
-    if n % 3 == 1: fire(x - 150, 90); peek(x + 40, 60, mob("0100101", h=n))
-    if n % 3 == 2: m = pipe(x - 190, 20, 2.8); bath(m, pet("23", h=n)); peek(x + 10, 50, mob("1210102", h=n + 1))
+# bricks 1: a duck in a bucket on a shelf (once in the picture)
+at(size(obj("citySG.img/Jungle/artificiality/26"), 1), 230, 272); at(pet("58", h=2), 215, 146); at(lit(big(pic("Map/Obj/thai.img/town/acc/3/0"), 1.7), .9), 215, 218)
+for n in (1, 3, 5): fire(SLOT[n] - 80, 90)
 
-# the subway: rails on sleepers, a party on the roof of the train, bunnies on the trolley
+# the subway: rails on sleepers, the driver waits next to the train
 tunnel(300, 900)
 for x in range(90, W, 600): put(lit(size(obj(METRO + "0"), 1.25), .7), x, 300); put(lit(size(obj(METRO + "0"), 1.25), .7), x, 424)
 garland(318)
@@ -78,82 +72,64 @@ d.rectangle((0, RAIL + 18, W, 899), fill="#2b2a30")
 for _ in range(2600): x, y, r, c = rnd.randrange(W), rnd.randrange(RAIL + 22, 894), rnd.randrange(5, 12), rnd.randrange(52, 104); d.ellipse((x, y, x + r * 1.5, y + r), fill=(c, c - 3, c + 4), outline=(28, 27, 33))
 for x in range(0, W, 60): d.rectangle((x + 8, RAIL + 14, x + 44, RAIL + 34), fill="#6b4426", outline="#24150b", width=3); d.line((x + 12, RAIL + 20, x + 40, RAIL + 20), fill="#8d5f38", width=3)
 for y, h, c in ((RAIL, 5, "#d3d8e4"), (RAIL + 5, 6, "#7d8494"), (RAIL + 11, 6, "#3a3e4a")): d.rectangle((0, y, W, y + h - 1), fill=c)
-for x in (520, 2230):
-    roof = RAIL + 3 - 262
-    for k, (n, a, dx, f) in enumerate((("21", "stand0", 250, 0), ("08", "stand0", 400, 1), ("23", "stand0", 520, 0), ("07", "stand0", 640, 1), ("26", "stand0", 850, 0), ("13", "stand0", 975, 1), ("02", "jump", 1090, 0), ("58", "dance", 1180, 1))): at(pet(n, a, flip=f, h=k + (x > 2000)), x + dx, roof + (4 if dx > 700 else 0) + (-26 if a == "jump" else 0))
-    put(lit(obj(METRO + "19"), .95), x, RAIL + 3 - 298)
-for x, f in ((215, 0), (2045, 1)): at(pet("05", "stand0", flip=True, h=1), x - 62, RAIL - 60); at(pet("02", "rise", h=0), x + 66, RAIL - 60); at(big(obj(METRO + "2"), 1.15), x, RAIL + 3)
+for x in (520, 2230): put(lit(obj(METRO + "19"), .95), x, RAIL + 3 - 298)
+for x in (215, 2045): at(big(obj(METRO + "2"), 1.15), x, RAIL + 3)
 for x in (30, 1905): stand(METRO + "4", x, RAIL + 5, 1, 1)
-at(npc("9201057", flip=True), 420, RAIL + 66)
-at(npc("9000002", 1.8), 3530, RAIL + 68)
-confetti(0, 420, W, 880, 220)
+at(npc("9201057", flip=True), 420, RAIL + 3)
 
-# bricks 2: a parade of snails with presents and rockets on a shelf, under the banner
-for n, x in enumerate(SLOT):
-    if n % 3 == 1: fire(x - 80, 960); continue
-    at(big(pic("Map/Obj/NightMarketTW.img/NightMarket/StreetVender5/6/0"), 1.75), x, 1132)
-    for k, i in enumerate(("0100101", "0130101", "0100100", "0100101")):
-        X = x - 150 + 98 * k; a = mob(i, h=k + n if k % 2 == 0 else None, flip=n == 0); at(a, X, 1084)
-        if k % 2: at(big(pic("Map/Obj/acc4.img/toyCastle/pet/" + ("2" if k == 1 else "0") + "/0"), 1.1), X + (-14 if n == 0 else 14), 1084 - a.height + 12)
+# bricks 2: one monkey on a rope (once in the picture)
+rope(190, 900, "21", 1080); pipe(SLOT[5] - 80, 950); pipe(SLOT[2] - 80, 950); fire(SLOT[3] - 80, 960)
 
 # the cats' New Year café
 tunnel(1140, 1620, .5, (1.2, .86, .74)); garland(1158)
-d = ImageDraw.Draw(im); d.rectangle((0, 1556, W, 1619), fill="#6d4526"); d.rectangle((0, 1556, W, 1561), fill="#b07a45")
-for y in (1578, 1600): d.line((0, y, W, y), fill="#472a15", width=3)
-for y, o in ((1562, 0), (1580, 90), (1602, 40)):
-    for x in range(o, W, 180): d.line((x, y, x, y + 17), fill="#472a15", width=3)
+FLOOR = 1580; d = ImageDraw.Draw(im); d.rectangle((0, FLOOR, W, 1619), fill="#6d4526"); d.rectangle((0, FLOOR, W, FLOOR + 7), fill="#b07a45"); d.line((0, FLOOR + 9, W, FLOOR + 9), fill="#472a15", width=3)
+for x in range(0, W, 180): d.line((x, FLOOR + 9, x, 1619), fill="#472a15", width=3)
 def cats(x, a, food, k="17"):   # they sit behind the table, the food stands on it
-    for i, c in enumerate(a): at(c, x + (i - (len(a) - 1) / 2) * 118, 1540)
-    at(big(obj(CARD + k)), x, 1606)
-    for i, n in enumerate(food): at(big(item(n)), x + (i - (len(food) - 1) / 2) * 62, 1542)
+    for i, c in enumerate(a): at(c, x + (i - (len(a) - 1) / 2) * 118, 1516)
+    at(big(obj(CARD + k)), x, FLOOR + 2)
+    for i, n in enumerate(food): at(big(item(n)), x + (i - (len(food) - 1) / 2) * 62, 1518)
 def heart(x, y, r=11): d = ImageDraw.Draw(im); d.polygon([(x - 2 * r, y), (x + 2 * r, y), (x, y + 2.3 * r)], fill="#ff6f91"); d.ellipse((x - 2.1 * r, y - 1.2 * r, x + .1 * r, y + r), fill="#ff6f91"); d.ellipse((x - .1 * r, y - 1.2 * r, x + 2.1 * r, y + r), fill="#ff6f91")
 for n, x in enumerate(SLOT):
     glow(x, 1340, (255, 205, 120), 150, 70)
-    if n in (0, 3): cats(x, (pet("00", "rest0", flip=True, h=0), pet("04", "chat", h=1), pet("00", "chat", h=3)), ("2022000", "2020019", "2022002") if n == 0 else ("2020013", "2020017", "2020013")); heart(x - 60, 1412, 9); heart(x + 176, 1440, 8)
-    if n in (1, 4): at(big(pic("Item/Install/0301.img/03010116/effect/0"), 1.7), x, 1572); at(pet("00", "rise", flip=True, h=2), x - 150, 1590); at(pet("04", "jump", h=0), x + 150, 1560); at(pet("04", "rise", h=4), x + 20, 1612)
-    if n == 5: cats(x, (npc("9000049", flip=True), npc("9000038", h=0), npc("9000047")), ("2020013", "2020020", "2022002")); heart(x + 180, 1420, 9)
-    if n == 2: a = big(pic("Item/Install/0301.img/03010012/effect/0"), 2.2); at(a, x - 60, 1588); at(pet("04", "rest0", h=2), x - 66, 1540); at(pet("00", "stretch", h=1), x + 120, 1600); at(big(item("2020013")), x + 40, 1604)
-for n, x in enumerate((567, 1183, 1799, 2415, 3031, 3599)): at(big(pic("Item/Install/0301.img/03010019/effect/0"), 1.5) if n % 2 else big(pic("Map/Obj/eventGL.img/CakeObj/Cake_Walk/0/0"), .5), x, 1588)   # kadomatsu, the New Year's bamboo, and a big cake
-for n in (0, 3, 5): at(size(banner(), 1.15), SLOT[n], 1428)
-confetti(0, 1250, W, 1610, 160)
+    if n in (0, 3): cats(x, (pet("00", "rest0", flip=True, h=0), pet("04", "chat", h=1), pet("00", "chat", h=3)), ("2022000", "2020019", "2022002") if n == 0 else ("2020013", "2020017", "2020013")); heart(x - 60, 1388, 9); heart(x + 176, 1416, 8)
+    if n in (1, 4): at(big(pic("Item/Install/0301.img/03010116/effect/0"), 1.7), x, FLOOR + 2); at(pet("00", "rise", flip=True, h=2), x - 150, FLOOR + 2); at(pet("04", "jump", h=0), x + 150, FLOOR - 24)
+    if n == 5: cats(x, (npc("9000049", flip=True), npc("9000038", h=0), npc("9000047")), ("2020013", "2020020", "2022002")); heart(x + 180, 1396, 9)
+    if n == 2: a = big(pic("Item/Install/0301.img/03010012/effect/0"), 2.2); at(a, x - 60, FLOOR + 2); at(pet("04", "rest0", h=2), x - 66, 1534); at(pet("00", "stretch", h=1), x + 120, FLOOR + 2)
+for n, x in enumerate((567, 1183, 1799, 2415, 3031, 3599)): at(big(pic("Item/Install/0301.img/03010019/effect/0"), 1.5) if n % 2 else big(pic("Map/Obj/eventGL.img/CakeObj/Cake_Walk/0/0"), .5), x, FLOOR + 2)   # kadomatsu, the New Year's bamboo, and a big cake
+for n in (0, 3, 5): at(size(banner(), 1.15), SLOT[n], 1404)
+confetti(0, 1250, W, 1540, 50)
 
-# bricks 3: pets sleep in the pipes, one has a leak
-for n, x in enumerate(SLOT):
-    if n % 3 == 0: peek(x - 190, 1650, pet("54" if n else "22", h=n)); fire(x + 40, 1690)
-    if n % 3 == 1: peek(x - 80, 1650, mob("1210103", h=n))
-    if n % 3 == 2: fire(x - 170, 1690); peek(x + 20, 1650, pet("45", h=n))
+# bricks 3
+for n in (0, 3): fire(SLOT[n] - 80, 1690)
+for n in (1, 5): pipe(SLOT[n] - 80, 1660)
 
 # the dogs' snowball war: the blue castle against the red one
 tunnel(1860, 2370, .42, (.8, .95, 1.5)); garland(1878); SNOW = 2290
 def castle(x, hue):
     a, b = obj(TOY + "station/14"), obj(TOY + "station/16"); c = Image.new("RGBA", (a.width + b.width - 6, 183)); c.paste(a, (0, 0)); c.alpha_composite(b, (a.width - 6, 5))
     if hue: r, g, q, al = c.split(); c = Image.merge("RGBA", (g.point(lambda v: min(255, round(v * 1.18))), r.point(lambda v: round(v * .9 + 40)), r.point(lambda v: round(v * .9 + 46)), al))
-    at(big(c, 1.12), x, SNOW + 26)
+    at(big(c, 1.12), x, SNOW + 6)
 def ball(x, y, r=13): d = ImageDraw.Draw(im); d.ellipse((x - r, y - r, x + r, y + r), fill="#f7fbff", outline="#8fa8cf", width=3)
 def dogs(x, s, n): return [pet(n, a, flip=(s > 0), h=k + (n == "06")) for k, a in enumerate(("stand0", "rise", "angry", "jump"))]
 RED = [n % 3 == 2 for n in range(6)]; WAR = [n % 3 == 1 for n in range(6)]
 for n, x in enumerate(SLOT):
-    if not WAR[n]: s = -1 if RED[n] else 1; at(big(obj(TOY + ("artificiality/26" if RED[n] else "artificiality/23")), .85), x - s * 150, SNOW - 96); castle(x - s * 30, RED[n])
+    if not WAR[n]: s = -1 if RED[n] else 1; at(big(obj(TOY + ("artificiality/26" if RED[n] else "artificiality/23")), .85), x - s * 150, SNOW - 116); castle(x - s * 30, RED[n])
 snow = Image.new("RGBA", (W, 110)); w = ImageDraw.Draw(snow)
-for x in range(0, W, 4): h = 8 * math.sin(x * math.pi / 300) + 5 * math.sin(x * math.pi / 180); w.rectangle((x, 32 + h, x + 3, 110), fill="#dfeafb"); w.rectangle((x, 32 + h, x + 3, 40 + h), fill="#ffffff")
+w.rectangle((0, 32, W, 110), fill="#dfeafb"); w.rectangle((0, 32, W, 40), fill="#ffffff")
 im.alpha_composite(snow, (0, SNOW - 30))
 for n, x in enumerate(SLOT):
     s = -1 if RED[n] else 1   # s = the way they look
     if not WAR[n]:
         D = dogs(x, s, "06" if RED[n] else "01")
-        at(D[0], x - s * 30 - 34, SNOW - 178); at(D[1], x + s * 74, SNOW - 98); at(D[2], x + s * 156, SNOW + 50)
+        at(D[0], x - s * 30 - 34, SNOW - 198); at(D[1], x + s * 74, SNOW - 118); at(D[2], x + s * 156, SNOW + 5)
         for bx, by in ((112, -250), (176, -200), (196, -120)): ball(x + s * bx, SNOW + by)
-        for bx, by in ((-150, 52), (-120, 52), (-135, 30)): ball(x + s * bx, SNOW + by, 15)
+        for bx, by in ((-190, -12), (-160, -12), (-175, -36)): ball(x + s * bx, SNOW + by, 15)
     else:
-        A, B = dogs(x, 1, "01"), dogs(x, -1, "06"); at(A[3], x - 110, SNOW - 40); at(B[3], x + 110, SNOW - 40); at(A[2], x - 170, SNOW + 50); at(B[2], x + 170, SNOW + 50)
-        for bx, by in ((0, -70), (-34, -120), (40, -150), (0, 40), (70, -210), (-80, -230)): ball(x + bx, SNOW + by, 14)
+        A, B = dogs(x, 1, "01"), dogs(x, -1, "06"); at(A[3], x - 110, SNOW - 40); at(B[3], x + 110, SNOW - 40); at(A[2], x - 170, SNOW + 5); at(B[2], x + 170, SNOW + 5)
+        for bx, by in ((0, -70), (-34, -120), (40, -150), (70, -210), (-80, -230)): ball(x + bx, SNOW + by, 14)
 
-# bricks 4: monkeys climb a rope, slimes look out
-for n, x in enumerate(SLOT):
-    d = ImageDraw.Draw(im)
-    if n % 3 == 1: fire(x - 80, 2440); continue
-    for dx, p in ((-130, "21"), (120, "00")): X = x + dx; d.line((X, 2370, X, 2600), fill="#2a1a0e", width=12); d.line((X, 2370, X, 2598), fill="#c39a5c", width=7); at(pet(p, "hang"), X, 2560 if p == "21" else 2520)
-    peek(x - 88, 2410, mob("3230200") if n < 5 else pet("03", h=4))
+# bricks 4: one cat on a rope (once in the picture)
+rope(3390, 2370, "00", 2530); fire(SLOT[0] - 80, 2440); fire(SLOT[3] - 80, 2440); pipe(SLOT[2] - 80, 2410)
 
 # the sewer: the water comes out of the pipes, penguins sail on a boat, a crocodile brings the bunnies across
 tunnel(2610, 3120); garland(2628); SEA = 3012
@@ -174,10 +150,8 @@ for _ in range(230): x, y, n = rnd.randrange(W - 130), rnd.randrange(10, water.h
 im.alpha_composite(water, (0, SEA))
 
 # bricks 5
-for n, x in enumerate(SLOT):
-    if n % 3 == 0: fire(x - 190, 3190); peek(x + 20, 3150, pet("11", h=n))
-    if n % 3 == 1: peek(x - 80, 3150, mob("2230101", h=None))
-    if n % 3 == 2: peek(x - 190, 3150, pet("20" if n > 2 else "25", h=n)); fire(x + 40, 3190)
+for n in (1, 5): fire(SLOT[n] - 80, 3190)
+for n in (0, 3): pipe(SLOT[n] - 80, 3160)
 
 # the store: pandas and pigs fell asleep on the pipes after the party
 tunnel(3360, 3780); garland(3378)
