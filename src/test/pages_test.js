@@ -8,7 +8,7 @@ known.add(H.URL); all.push([H.URL, HOLLOW]);
 for (const re of [/<title>(.*?)<\/title>/, /name="description" content="(.*?)"/, /rel="canonical" href="(.*?)"/]){ const S = new Map(); for (const [u, s] of all){ const v = one(s, re); assert(!S.has(v), `${u} = ${S.get(v)}: ${v}`); S.set(v, u); } }
 for (const [u, s] of all){
   assert(!/undefined|NaN|Infinity|\(alt|NiaDB/.test(s), u);
-  for (const q of s.matchAll(/<a [^>]*href="([^"]+)"/g)) assert(known.has(new URL(q[1], "https://x/" + u).pathname.slice(1)), `${u} -> ${q[1]}`);
+  for (const q of s.matchAll(/<a [^>]*href="(?!https:)([^"]+)"/g)) assert(known.has(new URL(q[1], "https://x/" + u).pathname.slice(1)), `${u} -> ${q[1]}`);
 }
 for (const m of PAGES.monster[1]){ assert(m.pic, "no picture: " + m.name); assert(m.avoid ? m.acc(m.level, 1) >= m.acc(m.level, .5) : m.acc(m.level, 1) === 0, m.name); }
 // Forgotten Hollow map: every road is a portal in the game, no portal between its maps is left out, and every link inside the page leads to something

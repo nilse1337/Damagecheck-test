@@ -16,6 +16,12 @@ const assert = require("assert"), {chromium, devices} = require("playwright"), R
     await f.locator(".mdclose:visible").first().click(); await p.waitForSelector(".win", {state:"hidden"}); assert.equal(at(), "the-abandoned-house");
     await p.locator(".card.on .back").click(); await p.locator(".mobs .row[data-mob='57']").click(); await p.waitForSelector(".win.ready"); await f.locator("#mobWins", {hasText:"Aqumander"}).waitFor();
     await p.keyboard.press("Escape"); await p.waitForSelector(".win", {state:"hidden"}); assert.equal(at(), "find-57"); assert.equal(await p.locator(".n.hit").count(), 6);
+    // the site's top bar and footer: Light / Dark works here, the other buttons open their window on the site
+    const lit = () => p.evaluate(() => document.body.matches(".light,.day")); assert.equal(await lit(), false); await p.locator("[data-theme-tog]").click(); assert.equal(await lit(), true); await p.reload(); assert.equal(await lit(), true);
+    const bar = await p.evaluate(() => ["body > header", ".sitefoot"].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.top <= 0 && r.bottom > 40, Math.abs(r.bottom - innerHeight) < 1.5]; })); assert.ok(bar[0][0] && bar[1][1], JSON.stringify(bar));
+    for (const [q, id] of [["#btnHelp", "helpModal"], ["#btnSettings", "setModal"], ["#btnNewScan", "impModal"], ["#footHelp", "helpModal"], ["[data-sfpop=sfContact]:not([data-cfopen])", "sfContact"], ["[data-cfopen]", "sfContact"], ["[data-sfpop=sfAbout]", "sfAbout"], ["[data-sfpop=sfLegal]", "sfLegal"]]){
+      await p.goto(U); await p.locator(q).click(); await p.waitForURL(R); await p.locator("#" + id + ".open").waitFor(); }
+    await p.goto(U); await p.locator("#navGear").click(); await p.waitForURL(R + "#gear");
     assert.deepEqual(errs, []);
   }));
   await b.close(); console.log("ok");

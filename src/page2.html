@@ -6793,6 +6793,7 @@ function toast(html){ const t = $("toast"); t.innerHTML = html; t.classList.add(
 })();
 
 shareGo(); SHARE_WAIT = false; shareSync();
+try { const o = sessionStorage.getItem("dc-open"); sessionStorage.removeItem("dc-open"); if (o) document.querySelector(o).click(); } catch(e){}   // a button of the top bar or footer on the Forgotten Hollow map (hollow.js)
 })();
 </script>
 
