@@ -4368,8 +4368,9 @@ function tilesReset(ask){
 $("tileReset").onclick = () => tilesReset();
 $("btnTilePref").onclick = () => { $("setModal").classList.remove("open"); location.hash = "#calc"; tilesReset(true); setTimeout(() => $("glanceBox").scrollIntoView({block:"center"}), 200); };
 const tileId = x => typeof x === "string" ? x : x.id;
-/* no tile twice: this says what a tile shows (its Damage range doesn't make it another tile) */
-function tileSig(x){ const k = typeof x === "string" ? x : x.k; return k === "train" ? typeof x === "string" ? `train:${S.trainGoal || "exph"}:${S.hitsKill || 0}` : `train:${x.g || "exph"}:${x.hk || 0}` : k === "mob" ? "mob:" + x.mob : k === "maps" ? "maps:" + x.g : k === "ask" ? "ask:" + x.n : k; }
+/* no tile twice: this says what a tile shows, the same as its title: its Damage range and Hits to kill don't make it another tile, except 1 hit (Best one-hit kill) */
+const trainSig = (g, hk) => "train:" + (hk === 1 ? "one" : g || "exph");
+function tileSig(x){ const k = typeof x === "string" ? x : x.k; return k === "train" ? typeof x === "string" ? trainSig(S.trainGoal, S.hitsKill) : trainSig(x.g, x.hk) : k === "mob" ? "mob:" + x.mob : k === "maps" ? "maps:" + x.g : k === "ask" ? "ask:" + x.n : k; }
 /* what is on the page: magicians get no ACC tile (Niels's choice), everyone else no element tile; both can still be added with the +. An own tile that shows the same as a standard one stays away as long as it does */
 const tileOut = () => jobOf().cls === "magician" ? "acc" : "weak";
 const tilesOn = () => { const out = tileOut(), t = myTiles().filter(x => x !== out), std = new Set(t.filter(x => typeof x === "string").map(tileSig)); let n = std.size;
@@ -4488,6 +4489,7 @@ function tileSet(def){
   if (id && tileSig(tileById(id) || id) === sg) return;   // the same again
   if (back || TILE_STD.includes(id)){
     if (!id && tileCount() >= TILE_MAX) return;
+    if (back === "train"){ S.trainGoal = def.g; S.hitsKill = def.hk || 0; }   // without the filters it had when you removed it
     if (id) S.tiles = S.tiles.map(x => tileId(x) === id ? put : x); else if (o.side === "l"){ S.tiles.unshift(put); S.tileAt = (S.tileAt || 0) + 1; } else S.tiles.push(put);
     S.tileOff = tileOff().filter(k => k !== back); if (TILE_STD.includes(id)) S.tileOff.push(id); if (id) tileForget(id); id = tileId(put); }
   else if (id){ const t = tileById(id); if (!t) return; Object.keys(t).forEach(k => { if (k !== "id") delete t[k]; }); Object.assign(t, def); tileForget(id); }
@@ -4776,7 +4778,7 @@ function renderSummary(){
   const noMob = (el, n) => `No monster${el ? ` weak to ${el}` : ""}${n ? ` you kill in ${n}${n >= 3 ? "+" : ""} hit${n > 1 ? "s" : ""}` : " you can hit yet"}`;
   const STD = {   // the four standard tiles
     dmg: () => dmgTile({id:"dmg"}, ' data-tid="dmg"'),
-    train: () => tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}" data-tid="train"`, tg === 'mesos' ? "💰" : "⭐", {exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${tileLv(train)}${tileRate(train, train._ko, tg)}`:hk || elK(cr) ? noMob(elK(cr), hk) : 'Set your stats first', '', (train || !(hk || elK(cr)) ? '' : `<div class="tf"><button type="button" class="tmore" data-ttfold="train">${S.topList === 'train' ? 'Hide filters' : 'Change filters'}</button></div>`) + tctl({id:"train"}), train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train', trainHid)),
+    train: () => tile(`t-exp ${S.topList === 'train' ? 'open' : ''}`, `data-jump="${train?train.id:''}" data-tid="train"`, hk === 1 ? "🎯" : tg === 'mesos' ? "💰" : "⭐", hk === 1 ? "Best one-hit kill" : {exp:"Best EXP per mob", exph:"Best EXP per hit", exphr:"Best EXP per hour", mesos:"Best mesos per hour"}[tg], train ? vname(train) : '—', train?`${tileLv(train)}${tileRate(train, train._ko, hk === 1 ? "exph" : tg)}`:hk || elK(cr) ? noMob(elK(cr), hk) : 'Set your stats first', '', (train || !(hk || elK(cr)) ? '' : `<div class="tf"><button type="button" class="tmore" data-ttfold="train">${S.topList === 'train' ? 'Hide filters' : 'Change filters'}</button></div>`) + tctl({id:"train"}), train, split(train, 'train', Math.max(1, Math.min(5, pool.length))), skipBtn(train, pool[1], 'train', trainHid)),
     weak: () => (sk.el ? tile(`${sk.el==='ice'?'ice':'fire'} ${S.topList === 'weak' ? 'open' : ''}`, `data-jump="${weakBest?weakBest.id:''}" data-tid="weak"`, ({fire:"🔥",ice:"❄",lightning:"⚡",holy:"✨",poison:"☠"}[sk.el] || "🔥"), weakLbl.replace(/^\S+\s/, ""), weakBest ? vname(weakBest) : weakHid.length ? `<span class="near">No next goal</span>` : '—', !weakBest && weakHid.length ? `You skipped every weak monster you hit` : weakBest ? tileLv(weakBest) + tileExp(weakBest) : `${weakPool.length} weak monster${weakPool.length===1?'':'s'} you hit`, '', tctl({id:"weak"}), weakBest, split(weakBest, weakPool.length ? 'weak' : '', Math.min(5, weakPool.length)), skipBtn(weakBest, weakSorted[1], 'weak', weakHid))
       : highest("neutral", ' data-tid="weak"', tctl({id:"weak"}))),
     acc: () => tile(`t-acc ${S.topList === 'acc' ? 'open' : ''}`, `data-jump="${target?target.id:''}" data-tid="acc"`, "📈", "Next ACC goal", target ? vname(target, 'near') : accHid.length ? `<span class="near">No next goal</span>` : `<span class="near">Everything!</span>`, target?`${tileLv(target)}${cvRow("ACC needed", `+${target.missing}`)}`:accHid.length ? `You skipped all ${accHid.length === 1 ? 'the monster' : `${accHid.length} monsters`} you still miss` : 'You hit every monster', '', tctl({id:"acc"}), target, split(target, accN ? 'acc' : '', accN), skipBtn(target, accNext, 'acc', accHid))};
