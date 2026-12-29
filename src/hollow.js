@@ -190,7 +190,7 @@ ${x.pic ? `<a class="shot" href="../${x.slug}/"><img src="../../maps/${id}.webp"
 ${x.mobs.length ? `<h3>Monsters</h3><ul>${x.mobs.map(([m, n]) => `<li><a class="row" data-mob="${m.n}" href="../../monster/${m.slug}/">${pic(m)}<span>${esc(mname(m))}</span><small>Lv ${m.level}, ${m.boss ? "boss" : n + "×"}</small></a></li>`).join("")}</ul>` : ""}
 ${x.npcs.length ? `<h3>NPCs</h3><ul>${c.npcs(id).map(([k, n]) => `<li><span class="row"><img src="../../maps/npc/${k}.webp" alt="" loading="lazy"><span>${esc(n)}</span></span></li>`).join("")}</ul>` : ""}
 <h3>Connected maps</h3><div class="ways">${ways.map(([k, n, dash]) => `<a href="#${sl(k, n)}">${esc(n)}${dash ? "<small>Hidden portal</small>" : ""}</a>`).join("")}</div>
-${x.slug ? `<a class="go" href="../../#maps/map-${id}">Open in Damage Check</a>` : ""}</section>`; };
+${x.slug ? `<a class="go" href="../../#maps/map-${id}">Open current map</a>` : ""}</section>`; };
   const nm = id => info(id).map || info(id).title, mobs = c.MOBS.filter(m => [...NODES, ...QUEST].some(n => !EXITS[n[0]] && info(n[0]).mobs.some(q => q[0] === m)));
   const quest = (i, j) => QUEST[j] ? [[...QUEST[j], 0]] : [];
   return c.page("../../", URL, "Forgotten Hollow map: all maps, monsters and hidden portals | MapleStory Classic World", "Clickable map of Forgotten Hollow in MapleStory Classic World: every map from Primeval Forest to Rotting Shaft with its monsters, NPCs, hidden portals and the way to Ellinia and Sleepywood.", "hollow.webp", `<h1>Forgotten Hollow map</h1>
