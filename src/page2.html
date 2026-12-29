@@ -872,7 +872,6 @@ html body.day .cb-grp .elpill.elpill{filter:none;background:color-mix(in srgb,va
 .summary .tile .tf{margin-top:auto;padding-top:8px;display:flex;justify-content:flex-end;padding-right:0!important;white-space:normal!important}
 .summary .tile .tf:empty{display:none}
 .summary .tile .tmore{position:static!important}
-.summary .tile .tgo::before{content:""!important}
 .cipic img{image-rendering:pixelated}
 
 /* ---- Monsters: compact list + inspector with a key-number grid ---- */
@@ -2536,7 +2535,7 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 .uhead .utool .uopt{flex:0 1 auto}
 .uhead .usort{margin:0}.uhead .ulegend{margin-left:auto}
 @media (max-width:900px){.colhead.uhead:has(.gpswap) > div:first-child > h3,.colhead.uhead:has(.gpswap) > div:first-child > .note{padding-right:0}}
-/* at a glance: the "See top 5" / "Show them" button sits top right in the tile header; picture, text and chart fill the rest */
+/* at a glance: the "See top 5" button sits top right in the tile header; picture, text and chart fill the rest */
 html body #summary .tile.tile .th{display:flex;align-items:center;gap:9px;margin-bottom:8px}
 html body #summary .tile.tile .th .lbl{flex:1;min-width:0}
 html body #summary .tile.tile .th .tf{position:static!important;margin:0 0 0 auto!important;padding:0!important;display:flex;flex:none}
@@ -3870,6 +3869,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
   <div id="shotBody"></div>
 </div></div>
 
+<!-- const BUILD_VER = "__BUILDVER__": checkUpdate looks for this text, and the minifier renames it inside the script -->
 <script async src="scan.js?v=__BUILDVER__"></script><!-- the picture readers (StatOCR, TipOCR, GLYPH): only scanning needs them -->
 <script>
 (function(){
@@ -4781,7 +4781,7 @@ function renderSummary(){
           const d = nb && nb.dmg;
           const sub = nb ? `${tileLv(nb)}${cvRow("Damage", `${fmt(Math.round(d.lo))}–${fmt(Math.round(d.hi))}`)}` : nbHid.length ? "You skipped every monster you can hit" : "No monster you can hit yet";
           return tile(`neutral`, (nb ? `data-jump="${nb.id}"` : '') + at, "⚪", "Highest you can hit", nb ? vname(nb) : nbHid.length ? `<span class="near">No next goal</span>` : '—', sub, '', ex, nb || null, split(nb), skipBtn(nb, nbL[1], key, nbHid)); };
-  const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", "", "", `<button class="tmore tgo">Show them ▸</button>`, hitRing() + ex);
+  const hitTile = (at, ex) => tile("t-hit", `data-quick="100"${at}`, "🎯", "Hit rate", "", "", "", hitRing() + ex);
   const tctl = t => `<div class="tctl"><button type="button" data-tilechange="${t.id}" title="Show something else on this tile" aria-label="Change this tile">⇄<span> Change</span></button><button type="button" data-tiledel="${t.id}" title="Remove this tile" aria-label="Remove this tile">✕</button></div>`;
   const noMob = (el, n) => `No monster${el ? ` weak to ${el}` : ""}${n ? ` you kill in ${n}${n >= 3 ? "+" : ""} hit${n > 1 ? "s" : ""}` : " you can hit yet"}`;
   const STD = {   // the four standard tiles
