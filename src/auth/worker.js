@@ -50,6 +50,7 @@ export default {
       if (url.pathname === "/announce-look" && req.method === "POST") return await announceLook(req, env, out);   // from Claude, with the one-time key of that request
       if (url.pathname === "/request-done" && req.method === "POST") return await requestDone(req, env, out);   // from Claude, with the one-time key of that request
       if (url.pathname === "/visitors" && req.method === "POST") return await visitors(req, env, out);   // from the stats Action of the live site, with GitHub's own signature
+      if (url.pathname === "/kofi" && req.method === "POST") return await kofi(req, env, out);   // from Ko-fi, with the token of our page there
       if (url.pathname === "/spots") return await spots(origin, env, out);
       if (url.pathname.startsWith("/spot/")) return await spotPic(url, env);
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
@@ -204,10 +205,25 @@ async function online(origin, env, out){
   const now = Date.now(), old = await env.DB.prepare("SELECT data FROM hub86 WHERE k = 'online' AND t > ?").bind(now - 3e5).first();
   let c = old && JSON.parse(old.data);
   if (!c){
-    c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans").bind(now).first();
+    c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COALESCE(SUM(usd), 0) FROM kofi WHERE t >= ?) AS got").bind(now, monthStart(now)).first();
     await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('online', ?, ?)").bind(JSON.stringify(c), now).run(); }
   await styleTimers(env); const off = await offKeys(env), ann = (await env.DB.prepare("SELECT MAX(t) AS t FROM announcements").first()).t || 0;   // ann: changed = the page fetches /announcements again
-  return out({ok: true, ...c, off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
+  return out({ok: true, ...c, goal: COST, off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
+}
+
+/* ---------- the support bar in the footer: what came in through Ko-fi this calendar month (UTC) against what the website costs ----------
+   Ko-fi calls /kofi after every payment (ko-fi.com/manage/webhooks; form field "data" = JSON). Only the SHA-256 of the token there is kept (hub86 'kofi'), an owner
+   fills it in on the admin page, Ads. We keep the id, the amount in dollars and the moment, never who paid. Its test button counts as 0: it only shows that the link works. */
+const COST = 200, KOFI_USD = {USD: 1, EUR: 1.07, GBP: 1.28}, KOFI_TEST = "00000000-1111-2222-3333-444444444444";   // dollars a month; about what a coin is worth, good enough for a bar
+const monthStart = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
+async function kofi(req, env, out){
+  const t = await req.text(); let b; if (t.length < 60000) try { b = JSON.parse(new URLSearchParams(t).get("data")); } catch (e) {}
+  const key = await env.DB.prepare("SELECT data FROM hub86 WHERE k = 'kofi'").first();
+  if (!b || !key || await sha(String(b.verification_token || "")) !== key.data) return out({ok: false, error: "not allowed"}, 403);
+  const n = +b.amount, id = String(b.message_id || "").slice(0, 80), at = Date.parse(b.timestamp) || Date.now(); if (!id || !(n >= 0 && n < 1e6)) return out({ok: false, error: "bad request"}, 400);
+  await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO kofi (id, usd, t) VALUES (?, ?, ?)").bind(id, b.kofi_transaction_id === KOFI_TEST ? 0 : Math.round(n * (KOFI_USD[b.currency] || 1) * 100) / 100, at),   // sent twice = the same id, counts once
+    env.DB.prepare("UPDATE hub86 SET t = 0 WHERE k = 'online'")]);   // counted again at the next look, so the bar moves right away
+  return out({ok: true});
 }
 
 /* ---------- visitor numbers for the home page of the admin: the Action "Update visitor stats" in Mob-Filer sends a summary (scripts/fetch_stats.mjs there).
@@ -1086,6 +1102,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS spots (id TEXT PRIMARY KEY, user TEXT, name TEXT, link TEXT, side TEXT, weeks INTEGER, state TEXT, t INTEGER, at INTEGER, til INTEGER)"),   // ads and requests for one
     env.DB.prepare("CREATE TABLE IF NOT EXISTS parties (world TEXT PRIMARY KEY, data TEXT, t INTEGER)"),   // the party finder: one row per world
     env.DB.prepare("CREATE TABLE IF NOT EXISTS partybots (guild TEXT, world TEXT, channel TEXT, PRIMARY KEY (guild, world))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS kofi (id TEXT PRIMARY KEY, usd REAL, t INTEGER)"),   // payments through Ko-fi, for the support bar
     env.DB.prepare("CREATE TABLE IF NOT EXISTS spotpics (id TEXT PRIMARY KEY, pic TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
@@ -1255,7 +1272,7 @@ async function admin(req, url, env, me, out){
   if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), requests: await withLetters(db, "WHERE topic IS NOT 'ads' ORDER BY t DESC LIMIT 1000")});
   if (p === "spots" && req.method === "GET"){
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
-    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
+    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN usd END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   if (p === "styles" && req.method === "GET"){ await styleTimers(env); return out({ok: true, timers: (await db.prepare("SELECT k, at, state FROM styletimers ORDER BY at").all()).results, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
@@ -1360,6 +1377,10 @@ async function admin(req, url, env, me, out){
       await log(a, "statrec.yml", "started by hand"); return out({ok: true});
     }
     if (a === "spot"){ if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can change ads"}, 403); return await spotEdit(b, env, out, log); }
+    if (a === "kofi"){
+      if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can link Ko-fi"}, 403); const k = String(b.token || "").trim(); if (!/^[\w-]{16,80}$/.test(k)) return out({ok: false, error: "that is not a token"}, 400);
+      await db.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('kofi', ?, ?)").bind(await sha(k), now).run(); await log(a, "", "token filled in"); return out({ok: true});
+    }
     if (a === "styletimer"){   // at = the moment, on = what happens then; on null = this timer goes away
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can set a timer"}, 403);
       if (!STYLE_KEY.test(b.k) || !Number.isInteger(b.at) || ![true, false, null].includes(b.on)) return out({ok: false, error: "bad timer"}, 400);

@@ -33,6 +33,13 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "t
   // an account that is deleted takes its ads along
   assert((await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {Origin: "https://damagecheck.it", Authorization: "Bearer " + T[33333]}})).ok); assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM spots WHERE user = '33333'").first()).n, 0);
   for (const t of ["spots", "spotpics", "letters", "suggestions"]) await db.prepare("DELETE FROM " + t).run();
+  // the support bar: Ko-fi's messages, only with our token, each counted once, in dollars, this month only, a test as 0
+  const pay = async x => (await mf.dispatchFetch("https://a/kofi", {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body: new URLSearchParams({data: JSON.stringify({verification_token: "tok-1234567890abcdef", message_id: "m1", timestamp: new Date().toISOString(), type: "Donation", amount: "10.00", currency: "EUR", kofi_transaction_id: "t1", from_name: "Jo", email: "jo@example.com", ...x})}).toString()})).status, bar = async () => { const o = await call("/online"); return [o.got, o.goal]; };
+  assert.equal(await pay(), 403); assert.match((await call("/admin/action", {action: "kofi", token: "tok-1234567890abcdef"}, 33333)).error || "gone", /owner|gone|not/); assert(!(await call("/admin/action", {action: "kofi", token: "x"}, 11111)).ok); assert((await call("/admin/action", {action: "kofi", token: "tok-1234567890abcdef"}, 11111)).ok);
+  assert.deepEqual(await bar(), [0, 200]); assert.equal(await pay({verification_token: "wrong"}), 403); assert.equal(await pay(), 200); assert.equal(await pay(), 200); assert.deepEqual(await bar(), [10.7, 200]);
+  await pay({message_id: "m2", currency: "USD", amount: "25"}); await pay({message_id: "m3", kofi_transaction_id: "00000000-1111-2222-3333-444444444444"}); await pay({message_id: "m4", timestamp: "2026-01-05T00:00:00Z"}); assert.equal(await pay({message_id: "m5", amount: "-5"}), 400); assert.deepEqual(await bar(), [35.7, 200]);
+  assert.deepEqual(Object.keys((await db.prepare("SELECT * FROM kofi").first())).sort(), ["id", "t", "usd"]); assert(!/tok-|jo@/.test(JSON.stringify((await db.prepare("SELECT * FROM hub86").all()).results) + JSON.stringify((await db.prepare("SELECT * FROM audit").all()).results)));
+  { const k = (await call("/admin/spots", null, 11111)).kofi; assert.deepEqual([k.set, k.got, k.goal, k.last > 0], [true, 35.7, 200, true]); }
   console.log("worker ok");
 
   /* ---- in the browser ---- */
