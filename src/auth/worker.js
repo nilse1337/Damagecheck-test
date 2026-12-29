@@ -32,6 +32,7 @@ export default {
     const cors = {"Access-Control-Allow-Origin": okOrigin(origin) ? origin : "https://damagecheck.it", "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Max-Age": "86400", "Vary": "Origin"};
     const out = (obj, status = 200) => new Response(JSON.stringify(obj), {status, headers: {...cors, "Content-Type": "application/json", "Cache-Control": "no-store"}});
+    if (url.pathname.startsWith("/api/v1/")) return await publicApi(req, url, env);   // for everyone, from any site
     if (req.method === "OPTIONS") return new Response(null, {status: 204, headers: cors});
     if (!env.DB || !env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) return out({ok: false, error: "login not set up"}, 500);
     const redirect = url.origin + "/callback";
@@ -153,6 +154,7 @@ let ready = false;
 
 /* ---------- switches: everything that runs by itself, on/off on the admin page (Actions tab). Only what is off is stored (table offswitches), so a new
    entry starts on. The GitHub Actions and the site read the off list from /online, the relay Worker reads the table; if that fails, things stay on. ---------- */
+const API_OPEN = "";   // the public API (publicApi below, described in api/openapi.json): "claimed" = scores of claimed characters, "all" = every scanned character, "" = closed. Niels decides
 const HUB_POWER = false;   // gear scores to 86Hub (hubPower below). true only once 86Hub has the call, our key has its permission and Niels says go
 const SWITCHES = [
   {k: "live-drops", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops."},
@@ -167,6 +169,7 @@ const SWITCHES = [
   {k: "mctexp", group: "Outside GitHub · both sites", name: "Level and EXP from Maple Classic Tracker", when: "every minute while a player tracks", what: "Asks Maple Classic Tracker, by Discord id, for the level and EXP of a logged-in visitor who has the site open."},
   {k: "scans", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
   {k: "whatsapp", group: "Outside GitHub · both sites", name: "WhatsApp messages", when: "with every comment", what: "Sends feedback and contact form comments to WhatsApp."},
+  ...(API_OPEN ? [{k: "api", group: "Outside GitHub · both sites", name: "Public API", when: "always", what: "Gives other sites and tools the gear scores (damagecheck.it/api). Scores hidden on My Profile are never in it."}] : []),
   ...(HUB_POWER ? [{k: "hubpower", group: "Outside GitHub · both sites", name: "Gear scores to 86Hub", when: "after a scan by a logged-in player", what: "Sends the gear score of a claimed character to 86Hub, and tells players so."}] : []),
 ];
 const STYLE_KEY = /^style-(2|[5-9]|10|12)$/;   // the looks of the site (admin page, Styles): the number is the saved key in style2.js. Style 1 is what everyone falls back to, so it has no switch
@@ -529,6 +532,35 @@ async function charCols(env, user, cols, where, ...binds){
 const charRow = r => ({world: r.world, name: r.shown, level: r.level, job: r.job, score: charHides(r, "score") ? null : r.score, t: r.t, claimed: !!r.user, lvBy: r.lvby});
 async function charRows(env, user, world, names){   // names null = every character of that world
   return (await charFind(env, user, "world = ?3 AND (?4 IS NULL OR name IN (SELECT value FROM json_each(?4)))", world, names && JSON.stringify(names.map(n => String(n).toLowerCase())))).map(charRow); }
+/* ---------- the public API (Niels, 29 Dec): gear scores for other sites and tools. Its description is api/openapi.json: change the two together ----------
+   GET /api/v1/characters?world=&limit=&offset=   a world's characters, highest score first · GET /api/v1/characters/{world}/{name}   one
+   Only the fields in apiRow go out. A hidden score, no score, a faulty scan or a level that wasn't scanned = the character isn't in it, with the same 404 as a name we don't know */
+const API_MIN = 60, apiHits = new Map();   // calls per minute per visitor, counted in the memory of this Worker: a brake, not an exact limit
+const apiRow = r => ({world: r.world, name: r.name, level: r.level, job: r.job, gearScore: r.score, scannedAt: new Date(r.t).toISOString()});
+const apiShows = r => r.score > 0 && ["scan", "admin"].includes(r.lvBy) && (API_OPEN === "all" || r.claimed);
+async function publicApi(req, url, env){
+  const say = (obj, status = 200, more) => new Response(req.method === "HEAD" ? null : JSON.stringify(obj), {status, headers: {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": status === 200 ? "public, max-age=300" : "no-store", ...more}});
+  if (req.method === "OPTIONS") return new Response(null, {status: 204, headers: {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, HEAD", "Access-Control-Allow-Headers": "*", "Access-Control-Max-Age": "86400"}});
+  if (req.method !== "GET" && req.method !== "HEAD") return say({error: "only GET"}, 405, {Allow: "GET, HEAD"});
+  if (!API_OPEN) return say({error: "the API is not open"}, 503);
+  const now = Date.now(), m = Math.floor(now / 6e4), ip = req.headers.get("CF-Connecting-IP") || "?";
+  if (apiHits.get("m") !== m){ apiHits.clear(); apiHits.set("m", m); }
+  apiHits.set(ip, (apiHits.get(ip) || 0) + 1); if (apiHits.get(ip) > API_MIN) return say({error: "too many requests"}, 429, {"Retry-After": String(60 - Math.floor(now / 1000) % 60)});
+  try {
+    await ensure(env); if ((await offKeys(env)).includes("api")) return say({error: "the API is not open"}, 503);
+    const [, one, w, name] = url.pathname.match(/^\/api\/v1\/characters(\/([^/]+)\/([^/]+))?$/) || []; if (one === undefined && url.pathname !== "/api/v1/characters") return say({error: "not found"}, 404);
+    const world = one ? w : url.searchParams.get("world"); if (!WORLDS.includes(world)) return say({error: "world must be windia or zenith"}, 400);
+    if (one){ if (!charName(name)) return say({error: "not a character name"}, 400);
+      const r = (await charRows(env, null, world, [name])).find(apiShows); return r ? say(apiRow(r)) : say({error: "not found"}, 404); }
+    const num = (k, d, min, max) => { const v = url.searchParams.get(k); return v === null ? d : /^\d{1,6}$/.test(v) && +v >= min && +v <= max ? +v : null; }, limit = num("limit", 50, 1, 100), offset = num("offset", 0, 0, 999999);
+    if (limit === null || offset === null) return say({error: "limit is 1 to 100, offset 0 or more"}, 400);
+    // the whole list reads every character of that world: worked out once per 5 minutes (D1's daily read limit), kept in the answers table hub86
+    const k = `api:${API_OPEN}:${world}`, old = await env.DB.prepare("SELECT data FROM hub86 WHERE k = ? AND t > ?").bind(k, now - 3e5).first();
+    const L = old ? JSON.parse(old.data) : (await charRows(env, null, world, null)).filter(apiShows).sort((a, b) => b.score - a.score || (a.name < b.name ? -1 : 1)).map(apiRow);
+    if (!old) await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES (?, ?, ?)").bind(k, JSON.stringify(L), now).run();
+    return say({total: L.length, limit, offset, characters: L.slice(offset, offset + limit)});
+  } catch (e) { console.log("api", e.message); return say({error: "something went wrong"}, 500); }
+}
 // typing mistakes between what is typed so far and the start of a name: a letter wrong, missing, extra or swapped with the next. l, 1 and I look alike, and so do O and 0
 function typoDist(t, name){
   const f = s => s.replace(/[l1]/g, "i").replace(/0/g, "o"), a = f(t), b = f(name); let p2, p = Array.from({length: b.length + 1}, (_, j) => j);
