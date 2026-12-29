@@ -929,7 +929,9 @@ const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 &&
 // New Year season, every year: 29 December until 7 January 10:00. Only then the New Year style (button 9) can be picked; nobody gets it by itself
 const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d.getMonth() === 0 && (d.getDate() < 7 || (d.getDate() === 7 && d.getHours() < 10)));
 (() => {
-  const KEY = "msacc-style";
+  const KEY = "msacc-style", OFFKEY = "msacc-styleoff";
+  let offs = []; try { offs = JSON.parse(localStorage.getItem(OFFKEY)) || []; } catch(e){}   // styles an admin switched off, as last heard from /online, so the page never starts in one
+  const isOff = v => offs.includes("style-" + v);
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
   // in the season everyone starts once on the Christmas style (button 7), again every year; they can still switch away.
   // After it the button is gone, and anyone still on it goes back to style 1, the default (xmasEnd below also does this on a page that is open at that moment)
@@ -1187,8 +1189,8 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
     draw();
   }
   function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
-  function apply(v){
-    cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
+  function apply(v, keep = true){
+    cur = v; if (keep) try { localStorage.setItem(KEY, v); } catch(e){}
     requestAnimationFrame(() => { const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim(); document.documentElement.style.backgroundColor = bg || ""; }); document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9" || v === "12"); document.body.classList.toggle("ny", v === "12"); document.body.classList.toggle("st10", v === "10");
     box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
     fonts(v);
@@ -1215,9 +1217,12 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
     box.addEventListener("touchend", end); box.addEventListener("touchcancel", end);
     document.addEventListener("click", ev => { if (moved && box.contains(ev.target)){ moved = false; ev.stopImmediatePropagation(); ev.preventDefault(); } }, true); }
   box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
-  apply(cur);
+  // a style that is off has no button and shows as style 1. What the visitor chose stays saved: it counts on the admin page and comes back when the style is on again
+  const offDraw = () => { box.querySelectorAll("[data-st]").forEach(b => { b.hidden = isOff(b.dataset.st) || (b.dataset.st === "12" && !nyOn()); }); if (isOff(cur)) apply("1", false); };
+  window.__styleOff = off => { offs = off.filter(k => k.startsWith("style-")); try { localStorage.setItem(OFFKEY, JSON.stringify(offs)); } catch(e){} offDraw(); };
+  if (!isOff(cur)) apply(cur); offDraw();
   const xmasEnd = () => { if (xmasOn()) return; clearInterval(xmasT); box.querySelector('[data-st="9"]').remove(); const li = document.getElementById("xlights"); if (li) li.remove(); if (cur === "9") apply("1"); };
-  const nyEnd = () => { const b = box.querySelector('[data-st="12"]'); b.hidden = !nyOn(); if (b.hidden && cur === "12") apply("1"); }; setInterval(nyEnd, 60e3); nyEnd();
+  const nyEnd = () => { offDraw(); if (!nyOn() && cur === "12") apply("1"); }; setInterval(nyEnd, 60e3); nyEnd();
   const xmasT = setInterval(xmasEnd, 60e3); xmasEnd();   // every minute: one long timer would run late on a computer that slept
 })();
 

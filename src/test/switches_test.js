@@ -10,7 +10,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f, "worker.js"), "ut
     await db.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)").bind(crypto.createHash("sha256").update(t).digest("base64url"), id, Date.now() + 1e6).run(); };
   await add("11111", tok("a")); await add("22222", tok("b")); await add("33333", tok("c"));
   const call = async (p, t, body) => (await auth.fetch("https://a" + p, {method: body ? "POST" : "GET", headers: {...O, Authorization: "Bearer " + t}, body: body && JSON.stringify(body)})).json();
-  const off = async () => (await (await auth.fetch("https://a/online", {headers: O})).json()).off;
+  const off = async () => (await (await auth.fetch("https://a/online", {headers: O})).json()).off.filter(k => k !== "style-6");   // button 4 starts off: styles_test.js
   const sw = (k, on, t = tok("a")) => call("/admin/action", t, {action: "switch", k, on});
   const scan = async () => (await relay.fetch("https://r/", {method: "POST", headers: O, body: JSON.stringify({data: {source: "pc", form: {}}, photos: ["iVBORAAA"]})})).json();
 
