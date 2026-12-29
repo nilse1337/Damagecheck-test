@@ -151,7 +151,7 @@
     try {
       const r = await api("/inbox", "POST", {}); if (!r.ok) throw 0; const last = Math.max(0, ...r.talks.flatMap(k => k.letters.filter(l => l.fresh).map(l => l.id)));
       const line = (us, t, msg, fresh) => `<div class="inl${us ? " us" : ""}"><small><b>${us ? "Damage Check" : "You"}</b> · ${esc(ago(t))}${fresh ? ' · <b class="inew">New</b>' : ""}</small>${esc(msg)}</div>`;
-      box.innerHTML = r.talks.map(k => `<article class="inmsg">${k.status === "new" ? "" : `<span class="inst${k.status === "accepted" ? "" : " no"}">${k.status === "accepted" ? "✓ Suggestion accepted" : "Suggestion declined"}</span>`}${line(0, k.t, k.msg)}${k.letters.map(l => line(l.admin, l.t, l.msg, l.fresh)).join("")}
+      box.innerHTML = r.talks.map(k => `<article class="inmsg">${k.status === "new" ? "" : `<span class="inst${k.status === "accepted" ? "" : " no"}">${k.api ? (k.status === "accepted" ? "✓ API key approved" : "API key not approved") : k.status === "accepted" ? "✓ Suggestion accepted" : "Suggestion declined"}</span>`}${line(0, k.t, k.msg)}${k.letters.map(l => line(l.admin, l.t, l.msg, l.fresh)).join("")}
         <form class="inform" data-talk="${esc(k.id)}"><textarea class="txt" rows="1" maxlength="2000" required placeholder="Write back…" aria-label="Write back">${esc(talkDraft[k.id] || "")}</textarea><button class="btn primary small">Send</button></form></article>`).join("")
         || '<p class="note" style="margin:0">No messages yet. When we answer a suggestion you sent while logged in, you find the answer here.</p>';
       if (!last || (await api("/inbox", "POST", {seen: last})).ok) setUnread(0);

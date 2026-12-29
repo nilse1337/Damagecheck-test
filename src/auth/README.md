@@ -41,7 +41,7 @@ Not logged in = the site works exactly as before (everything stays in the browse
 - The API only answers the site's own pages (damagecheck.it, the test site, localhost).
 
 ## Public API
-`GET /api/v1/...`: gear scores for other sites and tools (`publicApi` in `worker.js`). Described in `api/openapi.json`, shown by the Swagger page `api/` (swagger-ui-dist 5.36.0). `API_OPEN` says which characters are in it, "" = closed; once open it has a switch on the admin page (Actions). Test: `test/api_test.js`.
+`GET /api/v1/...`: gear scores for other sites and tools (`publicApi` in `worker.js`). Described in `api/openapi.json`, shown by the Swagger page `api/` (swagger-ui-dist 5.36.0). Every call needs a key: asked for on `api/` with a Discord login (`apiKey`, table `apikeys`), accepted or declined on the admin page under Requests, topic API keys; declining an accepted one stops its key. `API_OPEN` says which characters are in it, "" = closed; once open it has a switch on the admin page (Actions). Test: `test/api_test.js`.
 
 ## How syncing works
 - After a real change (character or history), the site saves a copy after 30 seconds, or right away when you leave the page or press **Sync now**.

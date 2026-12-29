@@ -4,7 +4,7 @@
     "title": "Damage Check API",
     "version": "1.0.0",
     "summary": "Gear scores of MapleStory Classic World characters.",
-    "description": "Read-only gear scores from [damagecheck.it](https://damagecheck.it). Free, no key needed, and it works from any website.\n\n## What we share\n\n| Field | What it is |\n|---|---|\n| `world` | Windia or Zenith |\n| `name` | The character's name |\n| `level` | The level of its last stat window scan, never one a player typed |\n| `job` | The character's job |\n| `gearScore` | The gear score |\n| `scannedAt` | When it was last scanned |\n\nEvery character that was scanned on Damage Check and has a gear score is in here, also without a login.\n\n## What we don't share\n\n- **Hidden scores.** A player who claimed a character with Discord can hide its gear score on My Profile. The character is then not in the API at all: it answers 404, the same as a name we don't know.\n- **The person behind a character.** No Discord name or id, no account, and not that two characters belong to the same player.\n- **Stats, equipment, build, fame, EXP and level history.**\n- **Scan pictures** and anything else a player sent us.\n- **Data from others:** monsters, maps, drops, item prices, guilds, and levels that came from ClassicRank. Please ask those projects.\n\n## Good to know\n\n- The gear score says how much damage a character does without potions or buffs. It is worked out in the player's browser from a scan, so we can't guarantee that nobody tampered with it.\n- Lists are at most 5 minutes old, and answers may be cached for 5 minutes. A score that a player hides can stay visible that long. Please don't keep scores longer than a day, so hidden scores disappear from your side too.\n- At most 60 calls per minute. Need many characters? Use the list, not one call per name.\n- We can change or stop the API. A change that breaks your code gets a new version in the address."
+    "description": "Read-only gear scores from [damagecheck.it](https://damagecheck.it). Free, with a key that you ask for at the top of [this page](https://damagecheck.it/api/). Send it with every call in the header `X-API-Key`. To try a call here, press **Authorize** and fill in your key.\n\n## Rules\n\n- **Show a link** to damagecheck.it that people can see and click, next to the gear scores.\n- **Don't sell or pass on the data.** Show the scores on your own site or in your own tool, and send others here for the API.\n- **Keep your key to yourself**, on your server and never in a page. A key that is used without the link, or far more than a site needs, can be switched off.\n\n## What we share\n\n| Field | What it is |\n|---|---|\n| `world` | Windia or Zenith |\n| `name` | The character's name |\n| `level` | The level of its last stat window scan, never one a player typed |\n| `job` | The character's job |\n| `gearScore` | The gear score |\n| `scannedAt` | When it was last scanned |\n\nEvery character that was scanned on Damage Check and has a gear score is in here, also without a login.\n\n## What we don't share\n\n- **Hidden scores.** A player who claimed a character with Discord can hide its gear score on My Profile. The character is then not in the API at all: it answers 404, the same as a name we don't know.\n- **The person behind a character.** No Discord name or id, no account, and not that two characters belong to the same player.\n- **Stats, equipment, build, fame, EXP and level history.**\n- **Scan pictures** and anything else a player sent us.\n- **Data from others:** monsters, maps, drops, item prices, guilds, and levels that came from ClassicRank. Please ask those projects.\n\n## Good to know\n\n- The gear score says how much damage a character does without potions or buffs. It is worked out in the player's browser from a scan, so we can't guarantee that nobody tampered with it.\n- Lists are at most 5 minutes old, and answers may be cached for 5 minutes. A score that a player hides can stay visible that long. Please don't keep scores longer than a day, so hidden scores disappear from your side too.\n- At most 60 calls per minute. Need many characters? Use the list, not one call per name.\n- We can change or stop the API. A change that breaks your code gets a new version in the address."
   },
   "servers": [
     {
@@ -87,6 +87,9 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/NoKey"
+          },
           "429": {
             "$ref": "#/components/responses/TooMany"
           },
@@ -143,11 +146,14 @@
               }
             }
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoKey"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "429": {
             "$ref": "#/components/responses/TooMany"
@@ -289,6 +295,19 @@
           }
         }
       },
+      "NoKey": {
+        "description": "No key, or one that doesn't work (any more).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "a key is needed, ask for one on https://damagecheck.it/api/"
+            }
+          }
+        }
+      },
       "NotFound": {
         "description": "We don't know this character, or its score isn't shared.",
         "content": {
@@ -336,6 +355,19 @@
           }
         }
       }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Your key, starting with `dc_`. It stays on this page and is gone when you leave it."
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "ApiKey": []
+    }
+  ]
 }

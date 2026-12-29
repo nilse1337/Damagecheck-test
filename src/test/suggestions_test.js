@@ -42,7 +42,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.equal((await box(B, {to: l1, msg: "hello?"})).error, "no such conversation"); assert.deepEqual(await said(), []);
   assert((await judge(l1, {status: "accepted", reply: "<b>Nice</b>\nidea"})).ok); assert((await judge(l2, {status: "declined", reply: "Not now"})).ok);
   assert.deepEqual(await said(), [[l2, "declined", ["Not now"]], [l1, "accepted", ["<b>Nice</b>\nidea"]]]); assert.equal(await unread(B), 2);
-  let K = (await box(B)).talks; assert.deepEqual([Object.keys(K[0]).sort(), Object.keys(K[0].letters[0]).sort()], [["id", "letters", "msg", "status", "t"], ["admin", "fresh", "id", "msg", "t"]]);   // not who wrote it
+  let K = (await box(B)).talks; assert.deepEqual([Object.keys(K[0]).sort(), Object.keys(K[0].letters[0]).sort()], [["api", "id", "letters", "msg", "status", "t"], ["admin", "fresh", "id", "msg", "t"]]);   // not who wrote it
   assert.equal((await box(null)).error, "not logged in"); assert.deepEqual((await box(A)).talks, []);
   await box(A, {seen: 999}); assert.equal(await unread(B), 2);                         // somebody else can't mark them read, or write in it
   assert.equal((await box(A, {to: l1, msg: "x"})).error, "no such conversation"); assert.equal((await box(B, {to: l1, msg: " "})).error, "no message");
