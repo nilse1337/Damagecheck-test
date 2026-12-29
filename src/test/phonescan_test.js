@@ -30,7 +30,7 @@ const serve = c => c.route("**/*", r => { const u = new URL(r.request().url()); 
   const item = async n => { await p.evaluate(n => __show(`tip_photos/clean/${n}.png`), n); await p.waitForSelector(".gcflash", {timeout:20000}); await p.waitForSelector(".gcflash", {state:"detached"}); await p.evaluate(() => __show("")); await p.waitForTimeout(1000); };
   await item("aqua_golden_circlet_p1"); await p.evaluate(() => __stream.getTracks().forEach(t => t.stop())); await p.click(".gcpause button"); await item("blue_icarus_cape_p1");
   assert.equal(await p.locator(".gcth").count(), 2, "the item from before the pause is still there");
-  await p.click('[data-gc="close"]'); await p.click('[data-ask="keep"]'); await p.click('[data-gc="check"]'); await p.waitForSelector(".gcam.reviewing", {timeout:60000}); await shot("items-read");
+  await p.click('[data-gc="close"]'); await p.click('[data-ask="keep"]'); await p.click('[data-gc="check"]'); await p.waitForSelector(".gcam.reviewing", {timeout:60000}); assert.deepEqual(await p.evaluate(() => __gcLog.map(g => g.n)), [2, 2], "two photos per item"); await shot("items-read");
   while (await p.locator('[data-rok][aria-pressed="false"]').count()) await p.locator('[data-rok][aria-pressed="false"]').first().click();
   await p.click('[data-gc="apply"]'); assert.deepEqual(await p.evaluate(() => Object.values(__mfGear.S().gear).map(g => g.name).sort()), ["Aqua Golden Circlet", "Blue Icarus Cape"]); await p.waitForTimeout(1500); await shot("items-added");
   // a computer: no camera card there, and scanning with your phone by QR code stays off on the live site

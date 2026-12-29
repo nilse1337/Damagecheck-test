@@ -1489,7 +1489,7 @@ function statCam(kind){
   const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam" + (dbgM && !DBG_AUTO ? " dbgm" : "");
   ov.innerHTML = `<video playsinline autoplay muted></video>
-    <div class="gcframe"><canvas class="gcdbg"></canvas>${ci ? "" : `<div class="gcnum"><i>1</i><i>2</i><i>3</i></div>`}</div>
+    <div class="gcframe"><canvas class="gcdbg"></canvas>${ci ? "" : `<div class="gcnum"><i>1</i><i>2</i></div>`}</div>
     <div class="gctop"><button type="button" class="btn small" data-sc="close" aria-label="Close">✕</button>${dbgM ? `<b class="gcstate">🐞 Debug photos</b><b class="gccount">0 photos</b><button type="button" class="btn small go" data-sc="done">Done</button>` : ""}</div>
     ${dbgM && !DBG_AUTO ? `<div class="gcbot"><button type="button" class="gcshut on" data-sc="shut" aria-label="Take a photo"></button></div>` : ""}
     <div class="gcguide"><b>Point at your ${WN} window</b><small>${ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory"}</small></div>
@@ -1677,17 +1677,17 @@ function statCam(kind){
         if ((k === "hp" || k === "mp") && v[ps[0]] > v[ps[1]]) continue;
         const val = {}; ps.forEach(q => { if (v[q] !== undefined) val[q] = v[q]; }); vote(k, val, ps.map(q => v[q]));
       } };
-    // 1) three sharp photos while you hold the phone on the window (a blurry one is taken again); each is read as soon as
+    // 1) CAM_PHOTOS sharp photos while you hold the phone on the window (a blurry one is taken again); each is read as soon as
     //    it's taken, one after the other, while the next photo is being made
-    const N = 3, shots = []; let tries = 0, fault = null, queue = Promise.resolve();
+    const N = CAM_PHOTOS, share = 45 / N, shots = []; let tries = 0, fault = null, queue = Promise.resolve();
     const status = () => `${nSure()} of ${keys.length} values sure`;
     // every cut-out the reader read and what it made of it, for the 🐞 report (training pairs: picture → text)
     const logged = async (pic, opt) => { window.__tessLog = []; let pv = null; try { pv = await photoStat(pic, opt); } catch(e){} const log = window.__tessLog || []; window.__tessLog = null; return {pv, log}; };
     const readPic = pic => { queue = queue.then(async () => { if (closed) return; const {pv, log} = await logged(pic, {fast:true});
       if (pv){ pics.push({pv, pic, log, n:Object.keys(pv.values).length, id:pics.length + 1}); count(pv, pics.length); }
-      if (!stream && !closed) prog(15 * pics.length, 15 * Math.min(N, pics.length + 1), status()); }); };
+      if (!stream && !closed) prog(share * pics.length, share * Math.min(N, pics.length + 1), status()); }); };
     // after the photos: one percentage for all the reading (Niels: instead of "photo 1, 2, 3"). Each step has its share
-    // (3 photos 15% each, the careful check 25%, the name 2 × 15%); within a step it creeps on so it never stands still
+    // (the photos 45% together, the careful check 25%, the name 2 × 15%); within a step it creeps on so it never stands still
     let pDone = 0, pNext = 0, pShown = 0, pSub = "", pT = 0;
     const pShow = () => { if (closed){ clearInterval(pT); return; } const goal = pDone + (pNext - pDone) * 0.9; pShown = Math.max(pShown, pShown + (goal - pShown) * 0.12);
       say("good", `Reading… ${Math.min(100, Math.round(pShown))}%`, pSub); };
@@ -1716,7 +1716,7 @@ function statCam(kind){
       const pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
       if (!manual && shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", ""); continue; }   // much softer than the best one: again
       if (!dbgM && (fault = statFault(pic, w))){ say("bad", fault === "bright" ? "Too bright — dim your screen or tilt your phone" : "Too blurry — hold still", ""); await new Promise(ok => setTimeout(ok, 700)); continue; }
-      shots.push({pic, sh});   // Niels (12 Dec): the 3 photos straight after each other, the reading only starts when all are taken
+      shots.push({pic, sh});   // Niels (12 Dec): the photos straight after each other, the reading only starts when all are taken
       frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
       say("good", "📸 Hold still", "");
       if (dbgM){ const n = shots.length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " photo" : " photos");
@@ -1735,7 +1735,7 @@ function statCam(kind){
     // 2) camera off: only the reading is left, the card with the fields shows up now
     const vidInfo = {video:[v.videoWidth, v.videoHeight], crop:Math.round(area().sw)};
     camOff(); ov.classList.add("camoff"); frame.appendChild(card); frame.classList.add("reading");
-    prog(15 * pics.length, 15 * Math.min(N, pics.length + 1), "You can put your phone down.");
+    prog(share * pics.length, share * Math.min(N, pics.length + 1), "You can put your phone down.");
     await queue; if (closed) return;
     // 3) what didn't agree yet: the clearest photo read once more, the careful (slower) way; it votes like a photo
     const need = keys.filter(k => k !== "job");
@@ -1869,7 +1869,8 @@ document.addEventListener("click", async ev => {
   IMPW.cinfo = {pic, level:S.level, job:S.char.job, jobText:(JOBS[S.char.job] || {}).label || "", fame:S.fame, name:S.charName, cr:true}; IMPW.step = "cinfocheck"; LIVE.mode = "idle";
   try { renderAll(); renderLive(); } catch(e){}
 });
-/* the 1-2-3 photo lights of the cameras: a photo taken turns its number into an orange badge with a pop and a poof */
+const CAM_PHOTOS = 2;   // photos per scan of the phone camera, stat window and items (Niels, 29 Dec: tried with 2, it was 3); a value counts once two photos agree on it
+/* the 1-2 photo lights of the cameras: a photo taken turns its number into an orange badge with a pop and a poof */
 /* Niels (12 Dec): the photos are taken → the screen goes green with a white tick in the middle and "Scanned" under it, fading away */
 function camFlash(ov){ const f = document.createElement("div"); f.className = "gcflash"; f.innerHTML = `<i>✓</i><b>Scanned</b>`; ov.appendChild(f); setTimeout(() => f.remove(), 1300); }
 function camLit(ov, n){ ov.querySelectorAll(".gcnum i").forEach((el, i) => { const was = el.classList.contains("on"); el.classList.toggle("on", i < n);
@@ -1879,7 +1880,7 @@ function camLit(ov, n){ ov.querySelectorAll(".gcnum i").forEach((el, i) => { con
 function gearCam(resume){
   const ov = document.createElement("div"); ov.className = "gcam";
   ov.innerHTML = `<video playsinline autoplay muted></video>
-    <div class="gcframe"><canvas class="gcdbg"></canvas><div class="gcnum"><i>1</i><i>2</i><i>3</i></div><span>Put the item tooltip in this box</span><b class="gcnext">✓ Scanned — processing<br><small>Move to the next item</small></b></div>
+    <div class="gcframe"><canvas class="gcdbg"></canvas><div class="gcnum"><i>1</i><i>2</i></div><span>Put the item tooltip in this box</span><b class="gcnext">✓ Scanned — processing<br><small>Move to the next item</small></b></div>
     <div class="gctop"><button type="button" class="btn small" data-gc="close" aria-label="Close">✕</button>
       <b class="gcstate">⚡ Live scanning</b>
       <b class="gccount">0 items</b></div>
@@ -1917,12 +1918,12 @@ function gearCam(resume){
     capBusy = true; capGone = false; capSig = sg; capT = Date.now();
     try {
       const pics = []; let best = 0;
-      // three photos, each checked at full size: the whole tooltip, sharp, its corner points found (one taken while the
-      // phone moved is taken again, up to 7 tries); each good one lights its number. Not 3 → nothing taken, try again
-      for (let i = 0; i < 7 && pics.length < 3; i++){ if (i) await new Promise(r => setTimeout(r, 200)); if (!stream) break; const c = grab(); if (!c) continue;
+      // CAM_PHOTOS photos, each checked at full size: the whole tooltip, sharp, its corner points found (one taken while the
+      // phone moved is taken again, up to 7 tries); each good one lights its number. Not all → nothing taken, try again
+      for (let i = 0; i < 7 && pics.length < CAM_PHOTOS; i++){ if (i) await new Promise(r => setTimeout(r, 200)); if (!stream) break; const c = grab(); if (!c) continue;
         let q = null, C = null; try { const s = shrinkCanvas(c, 0, 0, c.width, c.height, 560); q = tipQuality(s, tipBox(s), {noEdge:true}); C = q.ok && q.ln ? tipCorners(s, q.ln) : null; } catch(e){}
         if (!q || !q.ok || !C || !C.tl) continue; const sh = q.sharp; if (pics.length && sh < best * 0.6) continue; best = Math.max(best, sh); pics.push(c); camLit(ov, pics.length); }
-      if (pics.length < 3){ capGone = true; capSig = null; capRun = 0; setTimeout(() => { if (!capBusy) camLit(ov, 0); }, 400); return; }
+      if (pics.length < CAM_PHOTOS){ capGone = true; capSig = null; capRun = 0; setTimeout(() => { if (!capBusy) camLit(ov, 0); }, 400); return; }
       setTimeout(() => camLit(ov, 0), 1300);
       const ph = thumb(pics[0], "wait pend proc"); ph.querySelector("small").innerHTML = SKEL;
       try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 400);
@@ -2051,7 +2052,7 @@ function gearCam(resume){
   const rankOf = r => (r.sure ? 4 : r.g.name ? 2 : 0) + (r.g.unsure ? 0 : 1) - (r.weak ? 1 : 0);
   const label = g => { const exl = EXSTATS.filter(([q]) => g.ex && g.ex[q]).map(([q, l]) => `${l} +${g.ex[q]}`).join(" · "), ic = icon(g);
     return `${ic ? `<img class="gcico" src="${ic}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">` : ''}<b>${esc(g.name || "Unknown " + slotName(SUB_TO_SLOT(g.sub)).toLowerCase())}</b>${[statLine(g.st || {}), exl].filter(Boolean).join(" · ") || 'no stats'}${g.unsure ? '<i class="gcwarn">⚠ stats not quite caught</i>' : ''}`; };
-  async function work(c, manual, grp, ph){   // grp: one of the 2-3 photos taken of one item (read in the background); ph: its card
+  async function work(c, manual, grp, ph){   // grp: one of the photos taken of one item (read in the background); ph: its card
     const th = manual ? thumb(c, "wait pend") : ph || null; if (manual && th) th.querySelector("small").innerHTML = SKEL;
     const r = await read(c);
     if (!r.ok){ if (th){ th.className = "gcth bad"; th.querySelector("small").textContent = "couldn't read — try closer / straighter"; } return; }
@@ -2088,7 +2089,7 @@ function gearCam(resume){
     count(); persist();
     if (clear && !wasClear){ try { navigator.vibrate && navigator.vibrate(30); } catch(e){} frame.classList.add("hit"); setTimeout(() => frame.classList.remove("hit"), 500); }
   }
-  // Niels (12 Dec): no holding the phone up until an item is read. Once the tooltip is found and still, 2-3 photos are taken
+  // Niels (12 Dec): no holding the phone up until an item is read. Once the tooltip is found and still, CAM_PHOTOS photos are taken
   // (a blurry one is skipped), "Scan next" shows, and the item gets a card that says Processing… while its photos are read
   // in the background, one item after the other. Its photos vote together; still not clear after all of them: it stays,
   // marked to check (the check step at the end shows it)
@@ -2104,7 +2105,7 @@ function gearCam(resume){
     pc.remove(); finishing = false; if (ov.isConnected) showReview(); }
   async function workGroup(gp){
     for (let i = 0; i < gp.pics.length; i++){ if (!ov.isConnected) return;
-      for (let w = 0; capBusy && w < 100; w++) await new Promise(r => setTimeout(r, 100));   // the next item's 3 photos come first, then reading goes on
+      for (let w = 0; capBusy && w < 100; w++) await new Promise(r => setTimeout(r, 100));   // the next item's photos come first, then reading goes on
       await work(gp.pics[i], false, true, i === 0 ? gp.ph : null); await new Promise(r => setTimeout(r, 30)); }   // a breath between reads: the camera picture keeps moving
     const slot = gp.ph.dataset.slot || gp.ph.dataset.dup, f = slot && found[slot];
     (window.__gcLog = window.__gcLog || []).push({n:gp.pics.length, slot:slot || null, dup:!!gp.ph.dataset.dup});
@@ -2116,7 +2117,7 @@ function gearCam(resume){
   }
   async function tick(){
     if (!paused && !touching()) dropPending();   // also while a read is still busy
-    if (busy || touching() || capBusy) return;   // Niels: first the 3 photos of an item, then the processing
+    if (busy || touching() || capBusy) return;   // Niels: first the photos of an item, then the processing
     // Niels (12 Dec): scan all items first; their photos are read only once you're done (Check items)
     busy = true; try { if (queue.length){ const c = queue.shift(); await work(c, !!c.__manual); } else if (groups.length && finishing) await workGroup(groups.shift()); } finally { busy = false; }
   }
@@ -2243,7 +2244,7 @@ function unsureNote(g, f){
   if (g.unsureKeys && g.unsureKeys.length){ const L = g.unsureKeys.map(nm), it = ITEMS.find(i => i.name === g.name);
     const vals = it ? g.unsureKeys.map(k => it.st[k]).filter(v => v !== undefined) : [];
     return `<div class="gcrwarn">🤔 I couldn't read ${L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0]} — so I filled in the item's standard value${L.length > 1 ? "s" : ""}${vals.length === L.length ? ` (${vals.join(", ")})` : ""}. Please check ${L.length > 1 ? "them" : "it"}.</div>`; }
-  if (f && (f.rank < 4 || !g.name)) return `<div class="gcrwarn">🤔 I'm not too sure about the stats — please fill in the gaps where I couldn't see. Tap <b>＋</b> to add a stat.</div>`;
+  if (f && (f.rank < 4 || !g.name || g.unsure)) return `<div class="gcrwarn">🤔 I'm not too sure about the stats — please fill in the gaps where I couldn't see. Tap <b>＋</b> to add a stat.</div>`;
   return "";
 }
 function defNote(g){
