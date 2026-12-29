@@ -22,7 +22,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   assert.equal((await call("11111", {})).invited, 2);                                                                 // new accounts, once each
   // a border off for everyone, and on again: admins only
   const turn = async (id, border, on) => (await mf.dispatchFetch("https://a/admin/action", {method: "POST", headers: {...O, Authorization: "Bearer " + tok(id)}, body: JSON.stringify({action: "borderoff", border, on})})).status,
-    off = async () => (await (await mf.dispatchFetch("https://a/online", {headers: O})).json()).off;
+    off = async () => (await (await mf.dispatchFetch("https://a/online", {headers: O})).json()).off.filter(k => k.startsWith("border-"));
   assert.deepEqual([await turn("11111", "bat", false), await turn("33333", "<b>", false), await turn("33333", "bat"), await turn("33333", "bat", false), await turn("33333", "bat", false)], [403, 400, 400, 200, 200]);
   assert.deepEqual(await off(), ["border-bat"]); await turn("33333", "bat", true); assert.deepEqual(await off(), []);
   assert.equal((await mf.dispatchFetch("https://a/medals", {method: "POST", headers: O, body: "{}"})).status, 401);
