@@ -4,14 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Damage Check API</title>
-<meta name="description" content="Free API with the gear scores of MapleStory Classic World characters, and what it does and doesn't share.">
+<meta name="description" content="Free API with the gear scores of MapleStory Classic World characters: ask for a key, and see what it does and doesn't share.">
 <link rel="stylesheet" href="swagger-ui.css">
-<style>body{margin:0;background:#fff}.back{display:block;max-width:1460px;margin:0 auto;padding:16px 20px 0;box-sizing:border-box;font:600 14px system-ui,sans-serif;color:#1f5fbf}</style>
+<style>
+body{margin:0;background:#fff;color:#3b4151;font:15px/1.55 system-ui,sans-serif}
+.top{max-width:1460px;margin:0 auto;padding:16px 20px 0;box-sizing:border-box}.top a{color:#1f5fbf}.back{font-weight:600;font-size:14px}
+.ask{max-width:560px;margin:18px 0 0;padding:18px 20px;border:1px solid #c9d0da;border-radius:8px;box-sizing:border-box}.ask h2{margin:0 0 6px;font-size:20px;line-height:1.3}.ask p{margin:0 0 14px}.ask p:last-child{margin:0}
+.ask form{display:grid;gap:14px}.ask label{display:grid;gap:5px;font-weight:600}.ask input,.ask textarea{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #8a94a3;border-radius:6px;font:16px system-ui,sans-serif;color:inherit;background:#fff}.ask textarea{min-height:90px;resize:vertical}
+.ask button{justify-self:start;padding:10px 18px;border:0;border-radius:6px;background:#1f5fbf;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer}.ask button:hover{background:#174a96}.ask button:disabled{opacity:.6;cursor:default}
+.ask :focus-visible{outline:2px solid #1f5fbf;outline-offset:2px}.ask code{display:block;margin:0 0 14px;padding:11px 12px;border-radius:6px;background:#eef2f7;font:14px ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}.ask .no{color:#b3261e;margin:0}.ask .no:empty{display:none}
+</style>
 </head>
 <body>
-<a class="back" href="../">Back to Damage Check</a>
+<div class="top"><a class="back" href="../">Back to Damage Check</a>
+<section class="ask" id="ask" aria-live="polite"></section></div>
 <div id="ui"></div>
 <script src="swagger-ui-bundle.js"></script>
-<script>SwaggerUIBundle({url: "openapi.json", dom_id: "#ui", supportedSubmitMethods: ["get"], validatorUrl: null});</script>
+<script>
+SwaggerUIBundle({url: "openapi.json", dom_id: "#ui", supportedSubmitMethods: ["get"], validatorUrl: null});
+/* asking for a key: /apikey in src/auth/worker.js. The login is the one of the site itself (src/auth.js), kept in the same place */
+const W = "https://damagecheck-auth.damagecheck.workers.dev", $ = id => document.getElementById(id), box = $("ask");
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, day = t => new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"});
+{ const m = location.hash.match(/^#dcauth=([\w-]+)/); if (m){ history.replaceState(null, "", location.pathname);   // back from Discord: "first" makes the site merge what this browser has with the account
+  if (m[1] !== "cancel") try { localStorage.setItem("dc_auth_v1", JSON.stringify({token: m[1], user: null})); localStorage.setItem("dc_sync_v1", JSON.stringify({first: 1, gone: (read("dc_sync_v1") || {}).gone || []})); } catch (e) {} } }
+const token = () => (read("dc_auth_v1") || {}).token;
+const call = async body => { const r = await fetch(W + "/apikey", {method: body ? "POST" : "GET", headers: {Authorization: "Bearer " + token(), ...(body ? {"Content-Type": "application/json"} : {})}, body: body && JSON.stringify(body)}); return {st: r.status, ...await r.json()}; };
+const put = (title, html) => { box.innerHTML = `<h2>${title}</h2>${html}`; }, no = t => { box.querySelector(".no").textContent = t; };
+const FORM = `<form><label>Your site or tool<input name="name" maxlength="60" required></label><label>Its address<input name="link" type="url" maxlength="300" required pattern="https://.+" title="A link that starts with https://" placeholder="https://"></label>
+  <label>What would you like to show?<textarea name="what" minlength="10" maxlength="1000" required></textarea></label><p class="no" role="alert"></p><button>Send request</button></form>`;
+async function draw(){
+  if (!token()) return login();
+  let r; try { r = await call(); } catch (e) { return put("Get a key", "<p>Couldn't load your request. Try again in a moment.</p>"); }
+  if (r.st === 401) return login(); if (!r.ok) return put("Get a key", "<p>Couldn't load your request. Try again in a moment.</p>");
+  if (r.status === "new") return put("We have your request", `<p>Sent on ${day(r.t)}. Once it's approved, you make your key right here. We also send a message to your inbox on Damage Check, behind your Discord picture.</p>`);
+  if (r.status === "accepted") return put(r.key ? "You have a key" : "Your request is approved", `<p>${r.key ? `Made on ${day(r.key)}. We can't show it again. Lost it? A new key replaces it, and the old one stops working at once.` : "Make your key now. You see it once, so save it right away."}</p><p class="no" role="alert"></p><button type="button" data-make>${r.key ? "Make a new key" : "Make my key"}</button>`);
+  put(r.status ? "Your request wasn't approved" : "Get a key", `<p>${r.status ? "A reason, if we gave one, is in your inbox on Damage Check. You can send a new request, at most one a day." : "Free. Tell us what you want to build. Once it's approved, you make your key right here."}</p>${FORM}`);
+}
+const login = () => put("Get a key", `<p>Free. Log in with Discord and tell us what you want to build. Once it's approved, you make your key right here.</p><button type="button" data-login>Log in with Discord</button>`);
+box.addEventListener("click", async ev => { const b = ev.target.closest("button"); if (!b) return;
+  if ("login" in b.dataset) location.href = W + "/login?return=" + encodeURIComponent(location.origin + location.pathname);
+  if (!("make" in b.dataset)) return; b.disabled = true; let r = {}; try { r = await call({make: true}); } catch (e) {}
+  if (!r.ok){ b.disabled = false; return no("That didn't work. Try again in a moment."); }
+  put("Your key", `<p>Save it now, you can't see it again. Keep it on your server, never in a page.</p><code>${r.key}</code><button type="button" data-copy>Copy</button>`); });
+box.addEventListener("click", async ev => { const b = ev.target.closest("[data-copy]"); if (b) try { await navigator.clipboard.writeText(box.querySelector("code").textContent); b.textContent = "Copied"; } catch (e) { b.textContent = "Select the key and copy it"; } });
+box.addEventListener("submit", async ev => { ev.preventDefault(); const f = ev.target, b = f.querySelector("button"), v = n => f.elements[n].value.trim(); no(""); b.disabled = true;
+  let r = {}; try { r = await call({name: v("name"), link: v("link"), what: v("what")}); } catch (e) {} b.disabled = false;
+  if (!r.ok) return no(r.error === "bad link" ? "Use a link that starts with https://" : r.error === "too many" ? "You can send one request a day." : r.error === "bad request" ? "Fill in everything, and say in a few words what you want to show." : "Not sent. Try again in a moment.");
+  fetch("https://damagecheck-debug.damagecheck.workers.dev/note", {method: "POST", keepalive: true, headers: {"Content-Type": "text/plain"}, body: JSON.stringify({kind: "contact", type: "idea", note: `API key request: ${v("name")} · ${v("link")} · ${v("what")}`})}).catch(() => {});   // tells the people who run the site
+  draw(); });
+draw();
+</script>
 </body>
 </html>

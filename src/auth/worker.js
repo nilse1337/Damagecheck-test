@@ -74,6 +74,7 @@ export default {
         return await admin(req, url, env, user, out);
       }
       if (url.pathname === "/spotask") return await spotAsk(req, env, user, origin, out);
+      if (url.pathname === "/apikey") return await apiKey(req, env, user, origin, out);
       if (url.pathname === "/inbox" && req.method === "POST") return await inbox(req, env, user, out);
       if (url.pathname === "/tracker" && req.method === "GET") return await tracker(env, user, url.searchParams.get("name") || "", out);
       if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0, admin: await isAdmin(env, user.id), owner: isOwner(env, user.id), unread: (await env.DB.prepare("SELECT COUNT(*) AS n FROM suggestions s JOIN letters l ON l.sugg = s.id WHERE s.user = ? AND l.admin = 1 AND l.readt IS NULL").bind(user.id).first()).n});
@@ -447,6 +448,7 @@ const TOPICS = [["scanner", "Scanner & import", /\b(scan\w*|ocr|screenshots?|imp
   ["quests", "Quests", /\bquest\w*/gi],
   ["design", "Design & layout", /\b(design|layout|colou?rs?|themes?|dark|light|buttons?|fonts?|mobile|phone|tablet|tiles?|languages?|translat\w*)\b/gi],
   ["account", "Account & characters", /\b(accounts?|log ?in|discord|sync\w*|sav(e|ed|ing)|history|characters?|profiles?)\b/gi],
+  ["api", "API keys", /(?!)/g],   // sent from the page api/ (apiKey below), never guessed from words. Accepted = the sender can make a key; declined afterwards = the key stops
   ["other", "Other", null]];
 const topicList = () => TOPICS.map(([k, name]) => ({k, name}));
 // feedback from Quester (the quest planner, feedback.js there): the same table with site = "quester"; its topic is the part of the site the sender picked. No thank-you on damagecheck.it
@@ -455,7 +457,7 @@ const questerList = () => QUESTER_PARTS.map(([k, name]) => ({k, name}));
 const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
 const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
 // an account is deleted: its medals, invites and claimed characters go, its suggestions stay without a name
-const forget = (env, id) => ["DELETE FROM spotpics WHERE id IN (SELECT id FROM spots WHERE user = ?)", "DELETE FROM spots WHERE user = ?", "DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?"].map(q => env.DB.prepare(q).bind(id));
+const forget = (env, id) => ["DELETE FROM spotpics WHERE id IN (SELECT id FROM spots WHERE user = ?)", "DELETE FROM spots WHERE user = ?", "DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM apikeys WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?"].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
   const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(), qu = !!b && b.app === "quester"; if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
@@ -474,7 +476,7 @@ async function thanks(req, env, user, out){
   const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
   const seen = list(b.seen), ids = list(b.ids);
   if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
-  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND topic IS NOT 'api' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
   return out({ok: true, thanks: results.map(r => r.id), letter: !!user && results.some(r => r.letter && r.user === user.id)});   // letter: there is an unread personal message with it, in the inbox
 }
 // the inbox: the conversations an admin started about a suggestion, only those of the logged-in account. {seen: id}: read up to this message; {to: suggestion, msg}: write back
@@ -488,7 +490,7 @@ async function inbox(req, env, user, out){
     await env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 0, ?, ?)").bind(to, msg, now).run(); return out({ok: true});
   }
   const L = (await withLetters(env.DB, "WHERE user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id) ORDER BY (SELECT MAX(id) FROM letters WHERE sugg = suggestions.id) DESC LIMIT 50", user.id));
-  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, ad: s.topic === "ads", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
+  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, ad: s.topic === "ads", api: s.topic === "api", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
 }
 // suggestions with their conversation, oldest message first
 async function withLetters(db, where, ...bind){
@@ -581,13 +583,14 @@ async function charRows(env, user, world, names){   // names null = every charac
   return (await charFind(env, user, "world = ?3 AND (?4 IS NULL OR name IN (SELECT value FROM json_each(?4)))", world, names && JSON.stringify(names.map(n => String(n).toLowerCase())))).map(charRow); }
 /* ---------- the public API (Niels, 29 Dec): gear scores for other sites and tools. Its description is api/openapi.json: change the two together ----------
    GET /api/v1/characters?world=&limit=&offset=   a world's characters, highest score first · GET /api/v1/characters/{world}/{name}   one
+   With a key in the header X-API-Key: asked for on the page api/, judged on the admin page (Requests, topic API keys), made by the sender itself (apiKey).
    Only the fields in apiRow go out. A hidden score, no score, a faulty scan or a level that wasn't scanned = the character isn't in it, with the same 404 as a name we don't know */
 const API_MIN = 60, apiHits = new Map();   // calls per minute per visitor, counted in the memory of this Worker: a brake, not an exact limit
 const apiRow = r => ({world: r.world, name: r.name, level: r.level, job: r.job, gearScore: r.score, scannedAt: new Date(r.t).toISOString()});
 const apiShows = r => r.score > 0 && ["scan", "admin"].includes(r.lvBy) && (API_OPEN === "all" || r.claimed);
 async function publicApi(req, url, env){
-  const say = (obj, status = 200, more) => new Response(req.method === "HEAD" ? null : JSON.stringify(obj), {status, headers: {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": status === 200 ? "public, max-age=300" : "no-store", ...more}});
-  if (req.method === "OPTIONS") return new Response(null, {status: 204, headers: {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, HEAD", "Access-Control-Allow-Headers": "*", "Access-Control-Max-Age": "86400"}});
+  const say = (obj, status = 200, more) => new Response(req.method === "HEAD" ? null : JSON.stringify(obj), {status, headers: {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": status === 200 ? "private, max-age=300" : "no-store", ...more}});
+  if (req.method === "OPTIONS") return new Response(null, {status: 204, headers: {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, HEAD", "Access-Control-Allow-Headers": "X-API-Key", "Access-Control-Max-Age": "86400"}});
   if (req.method !== "GET" && req.method !== "HEAD") return say({error: "only GET"}, 405, {Allow: "GET, HEAD"});
   if (!API_OPEN) return say({error: "the API is not open"}, 503);
   const now = Date.now(), m = Math.floor(now / 6e4), ip = req.headers.get("CF-Connecting-IP") || "?";
@@ -595,6 +598,8 @@ async function publicApi(req, url, env){
   apiHits.set(ip, (apiHits.get(ip) || 0) + 1); if (apiHits.get(ip) > API_MIN) return say({error: "too many requests"}, 429, {"Retry-After": String(60 - Math.floor(now / 1000) % 60)});
   try {
     await ensure(env); if ((await offKeys(env)).includes("api")) return say({error: "the API is not open"}, 503);
+    const key = req.headers.get("X-API-Key") || "";
+    if (!/^dc_[\w-]{32}$/.test(key) || !await env.DB.prepare("SELECT 1 FROM apikeys k JOIN suggestions s ON s.id = k.sugg AND s.status = 'accepted' WHERE k.hash = ? AND k.user NOT IN (SELECT id FROM bans)").bind(await sha(key)).first()) return say({error: "a key is needed, ask for one on https://damagecheck.it/api/"}, 401);
     const [, one, w, name] = url.pathname.match(/^\/api\/v1\/characters(\/([^/]+)\/([^/]+))?$/) || []; if (one === undefined && url.pathname !== "/api/v1/characters") return say({error: "not found"}, 404);
     const world = one ? w : url.searchParams.get("world"); if (!WORLDS.includes(world)) return say({error: "world must be windia or zenith"}, 400);
     if (one){ if (!charName(name)) return say({error: "not a character name"}, 400);
@@ -607,6 +612,21 @@ async function publicApi(req, url, env){
     if (!old) await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES (?, ?, ?)").bind(k, JSON.stringify(L), now).run();
     return say({total: L.length, limit, offset, characters: L.slice(offset, offset + limit)});
   } catch (e) { console.log("api", e.message); return say({error: "something went wrong"}, 500); }
+}
+// the page api/, logged in. GET: your last request and whether you have a key. POST {name, link, what}: ask for one. POST {make: true}: make the key, or a new one that replaces it; it is given once
+async function apiKey(req, env, user, origin, out){
+  const db = env.DB, now = Date.now(), last = await db.prepare("SELECT id, status, t FROM suggestions WHERE user = ? AND topic = 'api' ORDER BY t DESC LIMIT 1").bind(user.id).first();
+  if (req.method === "GET") return out({ok: true, status: last ? last.status : null, t: last ? last.t : null, key: ((await db.prepare("SELECT t FROM apikeys WHERE user = ? AND sugg = ?").bind(user.id, last ? last.id : "").first()) || {}).t || null});
+  if (req.method !== "POST") return out({ok: false, error: "not found"}, 404);
+  const b = await readSmall(req) || {};
+  if (b.make === true){ if (!last || last.status !== "accepted") return out({ok: false, error: "not approved"}, 403);
+    const key = "dc_" + rand(24); await db.prepare("INSERT OR REPLACE INTO apikeys (user, sugg, hash, t) VALUES (?, ?, ?, ?)").bind(user.id, last.id, await sha(key), now).run(); return out({ok: true, key, t: now}); }
+  const name = plain(b.name, 60).replace(/\n/g, " "), what = plain(b.what, 1000); let link; try { link = new URL(String(b.link)); } catch (e) {}
+  if (!link || link.protocol !== "https:" || link.username || link.password || link.href.length > 300) return out({ok: false, error: "bad link"}, 400);
+  if (!name || what.length < 10) return out({ok: false, error: "bad request"}, 400);
+  const id = rand(16), r = await db.prepare(`INSERT INTO suggestions (id, user, uname, msg, topic, site, status, t) SELECT ?1, ?2, ?3, ?4, 'api', ?5, 'new', ?6 WHERE NOT EXISTS (SELECT 1 FROM suggestions WHERE user = ?2 AND topic = 'api' AND (status != 'declined' OR t > ?7))`)
+    .bind(id, user.id, user.name, `API key request: ${name}\n${link.href}\n${what}`, /damagecheck\.it$/.test(origin) ? "live" : "test", now, now - 864e5).run();   // one at a time, and at most one a day
+  return r.meta.changes ? out({ok: true}) : out({ok: false, error: "too many"}, 429);
 }
 // typing mistakes between what is typed so far and the start of a name: a letter wrong, missing, extra or swapped with the next. l, 1 and I look alike, and so do O and 0
 function typoDist(t, name){
@@ -895,6 +915,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS invited_by ON invited(by)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS apikeys (user TEXT PRIMARY KEY, sugg TEXT, hash TEXT UNIQUE, t INTEGER)"),   // one key per account, only its SHA-256; it works while its request (suggestions) is accepted
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggrate (ip TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS chars (world TEXT, name TEXT, shown TEXT, level INTEGER, job TEXT, score INTEGER, t INTEGER, user TEXT, claimed INTEGER, data TEXT, PRIMARY KEY (world, name))"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS chars_user ON chars(user)"),
@@ -1106,7 +1127,7 @@ async function admin(req, url, env, me, out){
     if (a === "request"){   // judge a suggestion, move it to another topic, or write to its sender (reply), alone or together; drop: take one of our messages back; read: their answers up to this one were read. Already thanked stays thanked: never twice
       const rid = String(b.request || ""), topic = b.topic !== undefined, status = b.status !== undefined, text = plain(b.reply, 2000), set = [];
       if (!(topic || status || text || b.drop || b.read) || status && !["new", "accepted", "declined"].includes(b.status)) return out({ok: false, error: "bad request"}, 400);
-      const r = await db.prepare("SELECT user, site FROM suggestions WHERE id = ?").bind(rid).first(); if (!r) return out({ok: false, error: "no such suggestion"}, 404);
+      const r = await db.prepare("SELECT user, site, topic, status FROM suggestions WHERE id = ?").bind(rid).first(); if (!r) return out({ok: false, error: "no such suggestion"}, 404);
       if (topic && !(r.site === "quester" ? QUESTER_PARTS : TOPICS).some(x => x[0] === b.topic)) return out({ok: false, error: "bad request"}, 400);
       if (text && !r.user) return out({ok: false, error: "sent without logging in, so there is no inbox"}, 400);
       if (b.read){ await db.prepare("UPDATE letters SET readt = ? WHERE sugg = ? AND admin = 0 AND readt IS NULL AND id <= ?").bind(now, rid, +b.read || 0).run(); return out({ok: true}); }
@@ -1114,6 +1135,7 @@ async function admin(req, url, env, me, out){
       if (status) set.push(["status", b.status], ["decided", b.status === "new" ? null : now]);
       const Q = []; if (set.length) Q.push(db.prepare(`UPDATE suggestions SET ${set.map(x => x[0] + " = ?").join(", ")} WHERE id = ?`).bind(...set.map(x => x[1]), rid));
       if (text) Q.push(db.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 1, ?, ?)").bind(rid, text, now));
+      if (r.topic === "api" && r.user && b.status === "accepted" && r.status !== "accepted") Q.push(db.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 1, ?, ?)").bind(rid, "Your request for an API key is approved. Make your key on https://damagecheck.it/api/", now));
       if (b.drop) Q.push(db.prepare("DELETE FROM letters WHERE id = ? AND sugg = ? AND admin = 1").bind(+b.drop || 0, rid));
       await db.batch(Q);
       await log(a, rid, [topic && "topic: " + b.topic, status && b.status, text && "message sent", b.drop && "message taken back"].filter(Boolean).join(", "));
