@@ -5,7 +5,7 @@ Run by hand (needs Pillow): python3 scripts/build_nytown.py -> nytown.webp (the 
 import math, os, random, subprocess
 from PIL import Image, ImageDraw, ImageFilter
 from build_skies import CACHE, get
-from ny_pieces import banner, big, npc, pic
+from ny_pieces import FIRE, banner, big, npc, pic
 W, H, FLOOR, NIGHT = 3600, 620, 82, (22, 20, 52)   # NIGHT = the sky behind the town: the further away, the more of it
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 T, rnd = "Map/Back/ThemeBack2.img/back/", random.Random(2027)
@@ -46,8 +46,9 @@ for x in (60, 760, 1130, 1500, 2060, 2440, 2850, 3370):
 by(banner(), 1400, -150, .95)
 CARS = {"taxi": "Map/Obj/thai.img/town/car/0/0", "jeep": "Map/Obj/citySG.img/CBD/artificiality/0/0", "limo": "Map/Obj/citySG.img/CBD/artificiality/1/0"}
 def car(k, x, s, flip=False): a = big(pic(CARS[k]), s); by(a.transpose(Image.FLIP_LEFT_RIGHT) if flip else a, x, 3, .88)
-car("taxi", 640, .9, True); car("limo", 1400, .62); car("jeep", 2290, .8); car("taxi", 2590, .9)   # who sits on their roofs: nyPets in src/style2.js
-for n, x, f, h in (("9201032", 1085, 0, 1), ("9201011", 300, 0, None), ("9201078", 2010, 0, 1), ("9201035", 2700, 0, None), ("9000049", 3480, 0, None)): by(npc(n, 1, bool(f), h=h), x, f=.95)
+car("taxi", 640, .9, True); car("limo", 1400, .62); car("jeep", 2290, .8); car("taxi", 2645, .9)   # who sits on their roofs: nyPets in src/style2.js
+for k, x in (("blue", 385), ("lying2", 735), ("block", 977), ("bottle", 1160), ("red", 1637), ("block2", 2085), ("red", 2543), ("lying", 2885), ("bangers", 3330), ("blue", 3555)): by(FIRE[k], x)   # fireworks on the street
+for n, x, f, h in (("9201032", 1085, 0, 1), ("9201011", 300, 0, None), ("9201078", 2010, 0, 1), ("9201035", 2770, 0, None), ("9000049", 3480, 0, None)): by(npc(n, 1, bool(f), h=h), x, f=.95)
 im.save(os.path.join(OUT, "nytown.webp"), quality=70, method=6)
 
 ben = CITY.crop((1130, 262, 1545, 2100)); d = ImageDraw.Draw(ben)

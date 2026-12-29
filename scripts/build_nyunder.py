@@ -6,7 +6,7 @@ Run by hand (needs Pillow): python3 scripts/build_nyunder.py -> nyunder.webp. Al
 import math, os, random, subprocess
 from PIL import Image, ImageDraw, ImageFilter
 from build_skies import CACHE, get
-from ny_pieces import banner, big, item, npc, pet, pic
+from ny_pieces import FIRE, banner, big, item, npc, pet, pic
 W, H, rnd = 3600, 3840, random.Random(7)
 SLOT = [259, 875, 1491, 2107, 2723, 3339]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "nyunder.webp")
@@ -72,7 +72,7 @@ for _ in range(2600): x, y, r, c = rnd.randrange(W), rnd.randrange(RAIL + 22, 89
 for x in range(0, W, 60): d.rectangle((x + 8, RAIL + 14, x + 44, RAIL + 34), fill="#6b4426", outline="#24150b", width=3); d.line((x + 12, RAIL + 20, x + 40, RAIL + 20), fill="#8d5f38", width=3)
 for y, h, c in ((RAIL, 5, "#d3d8e4"), (RAIL + 5, 6, "#7d8494"), (RAIL + 11, 6, "#3a3e4a")): d.rectangle((0, y, W, y + h - 1), fill=c)
 for x in (520, 2230): put(lit(obj(METRO + "19"), .95), x, RAIL + 3 - 298)
-for x in (215, 2045): at(big(obj(METRO + "2"), 1.15), x, RAIL + 3)
+for x in (215, 2045): at(big(FIRE["blue"]), x + 70, RAIL - 58); at(big(FIRE["block"]), x - 66, RAIL - 58); at(big(obj(METRO + "2"), 1.15), x, RAIL + 3)
 for x in (30, 1905): stand(METRO + "4", x, RAIL + 5, 1, 1)
 at(npc("9201057", flip=True), 420, RAIL + 3)
 
@@ -97,6 +97,7 @@ for n, x in enumerate(SLOT):
     if n == 2: a = big(pic("Item/Install/0301.img/03010012/effect/0"), 2.2); at(a, x - 60, FLOOR + 2)
 for n, x in enumerate((590, 1183, 1799, 2415, 3031, 3599)): at(big(pic("Item/Install/0301.img/03010019/effect/0"), 1.5) if n % 2 else big(pic("Map/Obj/eventGL.img/CakeObj/Cake_Walk/0/0"), .5), x, FLOOR + 2)   # kadomatsu, the New Year's bamboo, and a big cake
 for x in (SLOT[0] + 55, SLOT[3], SLOT[5]): at(size(banner(), 1.15), x, 1404)
+for k, x in (("bangers", 1010), ("bottle", 1900), ("lying", 2250), ("block", 2880)): at(big(FIRE[k]), x, FLOOR + 2)
 confetti(0, 1250, W, 1540, 50)
 
 # bricks 3
@@ -120,7 +121,9 @@ for n, x in enumerate(SLOT):
     s = -1 if RED[n] else 1   # s = the way they look
     if not WAR[n]:
         for bx, by in ((112, -250), (176, -200), (196, -120)): ball(x + s * bx, SNOW + by)
-        for bx, by in ((-190, -12), (-160, -12), (-175, -36)): ball(x + s * bx, SNOW + by, 15)
+        if RED[n]: at(big(FIRE["red"]), x + 178, SNOW + 2)
+        else:
+            for bx, by in ((-190, -12), (-160, -12), (-175, -36)): ball(x + s * bx, SNOW + by, 15)
     else:
         for bx, by in ((0, -70), (-34, -120), (40, -150), (70, -210), (-80, -230)): ball(x + bx, SNOW + by, 14)
 
@@ -146,6 +149,6 @@ for n in (0, 3): pipe(SLOT[n] - 80, 3160)
 tunnel(3360, 3780); garland(3378)
 for n, x in enumerate(SLOT):
     if n % 3 == 0 or n == 5:
-        s = 1.25; at(lit(size(obj(CITY + "2"), s), .8), x - 10, 3786); at(big(pic("Map/Obj/acc4.img/toyCastle/pet/2/0"), 1.7), x + 186, 3786)
+        s = 1.25; at(lit(size(obj(CITY + "2"), s), .8), x - 10, 3786); at(big(FIRE["red"] if n == 5 else FIRE["block2"]), x + 190, 3786)
     else: stand(CITY + {1: "7", 2: "4", 4: "6"}[n], x - 150, 3786, 1.25, .8)
 size(im.convert("RGB"), .5).save(OUT, quality=60, method=6)
