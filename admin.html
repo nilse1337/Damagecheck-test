@@ -209,6 +209,9 @@ async function api(path, method = "GET", body){
   if (!j.ok) throw new Error(j.error || "error " + r.status);
   return j;
 }
+// what a page shows: an answer that comes in after another page was opened never arrives, so it can't draw over that page
+let PAGE = 0;
+async function load(path){ const at = PAGE, j = await api(path); return at === PAGE ? j : new Promise(() => {}); }
 async function logout(){ try { await api("/logout", "POST"); } catch (e) {} tok = null; try { localStorage.removeItem(KEY); } catch (e) {} start(); }
 $("#me").addEventListener("click", e => { if (e.target.closest("[data-out]")) logout();
   if (e.target.closest("[data-newuser]")){ localStorage.setItem("dc_newuser", Date.now()); open("./?newuser=1", "_blank", "noopener"); } });   // the site only takes ?newuser=1 right after this
@@ -240,9 +243,9 @@ function route(){
   const h = location.hash.slice(1).split("?")[0], m = h.match(/^user=(\d{5,25})$/);
   view = m ? "user" : TABS.some(t => t[0] === h) ? h : "home"; nav();
   $("#title").textContent = view === "home" ? "Home" : TABS.find(t => t[0] === (m ? "users" : view))[1];
-  main.innerHTML = `<p class="muted">Loading…</p>`;
+  main.innerHTML = `<p class="muted">Loading…</p>`; const at = ++PAGE;
   const f = {home: showHome, users: showUsers, user: () => showUser(m[1]), reports: showReports, ranking: showRanking, quester: showQuester, scans: showScans, flagged: showFlagged, requests: showRequests, announcements: showAnns, ads: showAds, styles: showStyles, actions: showActions, admins: showAdmins, bans: showBans, log: showLog}[view];
-  f().catch(e => { if (e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
+  f().catch(e => { if (at === PAGE && e.message !== "logged out") main.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
 $("#q").oninput = () => { q = $("#q").value; if (view !== "quester" && $("#tbl")) table(); };
 $("#find").onsubmit = e => { e.preventDefault(); if (view !== "users") location.hash = "users"; };   // the list there filters on what is typed
@@ -290,7 +293,7 @@ async function loadUsers(){
   USERS.forEach(u => { u.lead = u.cname || u.name; u.recent = Math.max(u.scan || 0, u.created || 0); u.style = STYLES[u.style]; });   // the character leads, Discord when there is none
 }
 async function showUsers(){
-  await loadUsers();
+  await loadUsers(); if (view !== "users") return;
   const tot = USERS.reduce((a, u) => (a.sess += u.sessions || 0, a.rep += u.reports || 0, a.chars += u.cname || u.lv ? 1 : 0, a), {sess: 0, rep: 0, chars: 0});
   const day = Date.now() - 864e5, week = Date.now() - 7 * 864e5;
   main.innerHTML = `${rows("", [[USERS.length, "accounts"], [tot.chars, "with a saved character"], [USERS.filter(u => u.updated > day).length, "saved today"], [USERS.filter(u => u.updated > week).length, "saved this week"], [tot.sess, "active logins"], [tot.rep, "reports from accounts"]], " two")}
@@ -315,7 +318,7 @@ function table(){
 const gearTable = gear => `<table>${gear.map(([k, g]) => `<tr><td class="muted">${esc(k)}</td><td>${esc(g.name)}${g.plus ? " (+" + esc(g.plus) + ")" : ""}</td><td class="muted small">${esc(Object.entries(g.st || {}).filter(([, v]) => v).map(([a, v]) => a + " " + v).join(", "))}</td></tr>`).join("")}</table>`;
 /* ---- one account: everything linked to it ---- */
 async function showUser(id){
-  const j = await api("/admin/user?id=" + id); cur = j;
+  const j = await load("/admin/user?id=" + id); cur = j;
   const u = j.user, d = u && u.data, S = d && d.S || {}, H = d && d.H || {snaps: [], pics: {}}, c = S.char || {};
   const snaps = (H.snaps || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
   const pic = imgOk(S.charPic) || (snaps[0] && imgOk((H.pics || {})[snaps[0].pic]));
@@ -584,7 +587,7 @@ function repTable(rows, withUser){
     <td class="row"><button class="btn" data-photos="${esc(r.id)}">📷 Photos</button><button class="btn red" data-a="delrep" data-rep="${esc(r.id)}">Remove</button></td></tr>`).join("")}</table>`;
 }
 async function showReports(){
-  const j = await api("/admin/reports"); REPO = j.repo || "nilse1337/damagecheck-debug";
+  const j = await load("/admin/reports"); REPO = j.repo || "nilse1337/damagecheck-debug";
   cur = null;
   main.innerHTML = `<p class="count"><b>Latest ${j.reports.length} reports</b> · Every stat scan debug report and item feedback the test site sent. "Remove" only takes it off this list; the photos stay in the debug repo.</p><div class="tb">${repTable(j.reports, true)}</div>`;
   main.querySelectorAll('[data-a="delrep"]').forEach(b => b.addEventListener("click", act));
@@ -597,7 +600,7 @@ const scanParse = id => { const m = /^(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-(\d\d)_([A
   return m ? {day: m[1], time: `${m[2]}:${m[3]}:${m[4]}`, name: m[5], slot: m[6] || ""} : {day: "", time: "", name: id, slot: ""}; };
 const fmtDT = t => t ? new Date(t).toLocaleString("nl-NL", {timeZone: "Europe/Amsterdam", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "–";
 async function showScans(){
-  const j = await api("/admin/debugscans"); cur = null;
+  const j = await load("/admin/debugscans"); cur = null;
   if (!j.setup){ main.innerHTML = `<div class="card"><h3>Debug scans</h3><p class="muted">Not set up. Give the Worker <b>damagecheck-auth</b> a read-only GitHub token as secret <code>GH_TOKEN</code> and <code>DEBUG_REPO</code> = <code>nilse1337/damagecheck-debug</code> (see src/auth/README.md).</p></div>`; return; }
   REPO = j.repo || REPO;
   SCANS = j.scans.map(x => typeof x === "string" ? {id: x} : x).map(x => Object.assign(x, scanParse(x.id)));
@@ -789,7 +792,7 @@ async function rankInfo(name){
 
 /* ---- flagged notes: reports/flagged.txt in the debug repo (written by the scanner task) ---- */
 async function showFlagged(){
-  const j = await api("/admin/flagged");
+  const j = await load("/admin/flagged");
   if (!j.setup){ main.innerHTML = `<div class="card"><h3>Flagged notes</h3><p class="muted">Not set up. Give the Worker <b>damagecheck-auth</b> a read-only GitHub token as secret <code>GH_TOKEN</code> and <code>DEBUG_REPO</code> = <code>nilse1337/damagecheck-debug</code> (see src/auth/README.md).</p></div>`; return; }
   const ids = t => esc(t).replace(/\b(\d{15,22})\b/g, m => `<a href="#user=${m}">${m}</a>`);
   const lines = (j.flagged || "").split("\n").filter(l => l.trim() && !l.startsWith("#"));
@@ -814,7 +817,7 @@ async function qdata(){
 }
 let QUSERS = [], qq = "", qsort = {k: "updated", d: -1};
 async function showQuester(){
-  const j = await qapi("/admin/users"); QUSERS = j.users;
+  const j = await qapi("/admin/users"); if (view !== "quester") return; QUSERS = j.users;
   const week = Date.now() - 7 * 864e5, done = QUSERS.reduce((a, u) => a + (u.done || 0), 0);
   main.innerHTML = `<div class="stats">
     <div class="stat"><b>${QUSERS.length}</b><span class="muted">Quester accounts</span></div>
@@ -854,7 +857,7 @@ async function questerCard(id){
 }
 
 async function showAdmins(){
-  const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; nav(); cur = null;
+  const j = await load("/admin/users"); USERS = j.users; BANS = j.bans; nav(); cur = null;
   const nm = id => (USERS.find(u => u.id === id) || {}).name;
   const rows = [...j.owners.map(id => ({id, name: nm(id) || "(hasn't logged in yet)", role: "owner"})), ...j.admins.map(a => ({id: a.id, name: nm(a.id) || a.name, role: "admin", by: nm(a.by) || a.by, t: a.t}))];
   main.innerHTML = `<p class="count"><b>${rows.length} admins</b></p><div class="tb"><table><tr><th>Name</th><th>Role</th><th>Since</th><th>Made admin by</th></tr>${rows.map(r => `<tr class="click" data-user="${esc(r.id)}"><td>${esc(r.name)}</td><td>${roleTag(r.role)}</td><td>${r.t ? esc(when(r.t)) : "–"}</td><td class="muted">${r.role === "owner" ? "Worker setting ADMIN_IDS" : esc(r.by)}</td></tr>`).join("")}</table></div>
@@ -901,7 +904,7 @@ function bindReqs(list, done){
     d.querySelector("select").onchange = e => save(e.target, {topic: e.target.value}, "Topic changed");
   });
 }
-async function showRequests(){ REQ = await api("/admin/requests"); drawRequests(); }
+async function showRequests(){ REQ = await load("/admin/requests"); drawRequests(); }
 function drawRequests(){
   const todo = r => r.status === "new" || unreadRe(r), ALL = REQ.requests, APP = ALL.filter(r => isQ(r) === (reqApp === "quester")), topics = reqApp === "quester" ? REQ.qtopics : REQ.topics;
   const apps = [["dc", "Damage Check"], ["quester", "Quester"]].map(([k, l]) => { const n = ALL.filter(r => isQ(r) === (k === "quester") && todo(r)).length; return `<button data-app="${k}" class="${reqApp === k ? "on" : ""}">${l}${n ? ` <span class="newre">${n}</span>` : ""}</button>`; }).join("");
@@ -962,7 +965,7 @@ function drawAds(){
 }
 /* ---- the looks of the site: on/off, and how many accounts use each one ---- */
 async function showStyles(){
-  const j = await api("/admin/styles"), n = k => (j.used.find(u => u.style === k) || {n: 0}).n, known = j.used.reduce((a, u) => a + (u.style ? u.n : 0), 0), none = j.used.reduce((a, u) => a + (u.style ? 0 : u.n), 0);
+  const j = await load("/admin/styles"), n = k => (j.used.find(u => u.style === k) || {n: 0}).n, known = j.used.reduce((a, u) => a + (u.style ? u.n : 0), 0), none = j.used.reduce((a, u) => a + (u.style ? 0 : u.n), 0);
   const note = {1: "Always on: whoever has a style that is off sees this one.", 9: "Only in December, until 1 January 10:00. Everyone starts December on it once.", 12: "Only from 30 December 7:00 until 7 January 10:00, everyone's own local time. Everyone starts on it once."};
   // the button number on the site right now: what is off or out of season has no button, the rest counts on without gaps (offDraw and nyOn in src/style2.js)
   const D = new Date(), ny = D.getMonth() === 11 ? D.getDate() + D.getHours() / 24 >= 30 + 7 / 24 : D.getMonth() === 0 && D.getDate() + D.getHours() / 24 < 7 + 10 / 24; let nr = 0;
@@ -984,7 +987,7 @@ async function showStyles(){
 }
 /* ---- everything that runs by itself, with an on/off switch (list: SWITCHES in the login Worker) ---- */
 async function showActions(){
-  const j = await api("/admin/switches");
+  const j = await load("/admin/switches");
   main.innerHTML = [...new Set(j.switches.map(s => s.group))].map(g => `<h3>${esc(g)}</h3><div class="tb" style="margin-bottom:22px"><table class="acttab"><tr><th>On</th><th>Action</th><th>What</th></tr>
     ${j.switches.filter(s => s.group === g).map(s => `<tr><td><input type="checkbox" role="switch" class="sw" data-k="${esc(s.k)}" aria-label="${esc(s.name)}"${s.on ? " checked" : ""}${j.owner ? "" : " disabled"}></td>
       <td>${esc(s.name)}<div class="muted small">${esc(s.when)}</div></td><td class="muted small">${esc(s.what)}</td></tr>`).join("")}</table></div>`).join("")
@@ -1102,14 +1105,14 @@ function annConfig(id){
 }
 /* ---- banned accounts ---- */
 async function showBans(){
-  const j = await api("/admin/users"); USERS = j.users; BANS = j.bans; nav(); cur = null;
+  const j = await load("/admin/users"); USERS = j.users; BANS = j.bans; nav(); cur = null;
   main.innerHTML = `<p class="count"><b>${BANS.length} banned accounts</b></p>${BANS.length ? `<div class="tb"><table><tr><th>Name</th><th>Discord id</th><th>Since</th><th>Reason</th><th></th></tr>${BANS.map(b => `<tr><td><a href="#user=${esc(b.id)}">${esc(b.name || "?")}</a></td><td>${esc(b.id)}</td><td>${esc(when(b.t))}</td><td>${esc(b.reason || "")}</td><td><button class="btn" data-unban="${esc(b.id)}">Unban</button></td></tr>`).join("")}</table></div>` : ""}`;
   main.querySelectorAll("[data-unban]").forEach(b => b.onclick = async () => { b.disabled = true; try { await api("/admin/action", "POST", {action: "unban", id: b.dataset.unban}); toast("Unbanned"); route(); } catch (e) { b.disabled = false; toast("Failed: " + e.message); } });
 }
 
 /* ---- what was done here ---- */
 async function showLog(){
-  const j = await api("/admin/audit");
+  const j = await load("/admin/audit");
   main.innerHTML = `<p class="count"><b>Last ${j.audit.length} actions</b></p>${j.audit.length ? `<div class="tb"><table><tr><th>When</th><th>Action</th><th>Account</th><th>Detail</th></tr>${j.audit.map(r => `<tr><td>${esc(when(r.t))}</td><td>${esc(r.action)}</td><td>${/^\d+$/.test(r.target) ? `<a href="#user=${esc(r.target)}">${esc((USERS.find(u => u.id === r.target) || {}).name || r.target)}</a>` : esc(r.target)}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</table></div>` : ""}`;
 }
 
