@@ -42,7 +42,7 @@ function renderAdvertise(){
   const inn = !!(window.__dcIn && __dcIn()), box = $("advBody"); if (box.dataset.k !== String(inn)){ box.dataset.k = inn; SPOT.pic = null;
     box.innerHTML = `<section class="panel advcard"><h3>What you get</h3>
         <p>One of two spots beside the page, on every page of Damage Check. Up to 3 ads share a spot and take turns, ${SPOT_TURN / 1000} seconds each. Ads show on computers with a wide screen, not on phones.</p>
-        <dl><div id="advPrice"></div><div><div><dt>Your picture</dt><dd>160 × 600 pixels or bigger, PNG or JPG</dd></div></div></dl></section>
+        <dl><div id="advPrice"></div><div><div><dt>Your picture</dt><dd>160 × 600 pixels or bigger, PNG or JPG</dd></div><div><dt>Visitors</dt><dd>about 1,900 per 30 days</dd></div></div></dl></section>
       <section class="panel advcard"><h3>Ask for a spot</h3>
         <p>${inn ? "Send" : "Log in with Discord, then send"} your picture and link. We look at every ad first, and you only pay after a yes.</p>
         ${inn ? `<form id="advForm"><label>Name<input class="txt" name="name" maxlength="60" required placeholder="Your guild, tool or channel"></label><label>Link<input class="txt" name="link" type="url" maxlength="300" required pattern="https://.+" title="A link that starts with https://" placeholder="https://"></label>
