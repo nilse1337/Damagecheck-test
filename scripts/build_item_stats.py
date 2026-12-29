@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""src/itemstats.js: the stats equips have in the game that items.json and extra_items.txt lack (mostly defence, HP and MP).
+"""src/itemstats.js: the stats equips have in the game that items.json and extra_items.txt lack (mostly defence, HP and MP), and what the scrolls outside scrolls.json give.
 From maplestory.io's Classic World data (region MCW 3.1, same ids as the game), one request per equip, 3 at a time.
 Only shown (Items list, item window); the scanner keeps comparing with items.json. Run again after adding equips: python3 scripts/build_item_stats.py"""
 import json, os, re, time, urllib.request
@@ -11,6 +11,8 @@ CODE = {"s":"incSTR", "d":"incDEX", "i":"incINT", "l":"incLUK", "w":"incWAT", "m
 ids = {norm(n): i for n, i in re.findall(r"([^|\"=]+)=(\d{7})", rd("icons.js"))}
 have = {}
 for n, code in [(x[0], x[6]) for x in json.loads(rd("items.json"))] + [(r.split("|")[0], r.split("|")[6]) for r in rd("extra_items.txt").strip().split(";")]: have.setdefault(norm(n), code)
+for r in [r for L in json.loads(rd("../drops.json"))["m"].values() for r in L]:
+    if re.search(r" (DEF|Weapon Def\.|Magic Def\.|HP|MP|Evasion|Speed|Jump) Scroll: ", r[2]): ids[norm(r[2])] = str(r[1]); have[norm(r[2])] = ""
 
 def get(n):
     if n not in ids: return n, None
@@ -30,6 +32,6 @@ if __name__ == "__main__":
         other += [(n, k, mine[k], m.get(CODE[k])) for k in mine if k in CODE and mine[k] != (m.get(CODE[k]) or 0)]
         if add: out.append(f"{ids[n]}={add}")
     with open(os.path.join(SRC, "itemstats.js"), "w", encoding="utf-8") as f:
-        f.write("/* stats that items.json lacks, by item id; made by scripts/build_item_stats.py from maplestory.io (MCW 3.1). Only shown, the scanner keeps comparing with items.json */\n")
+        f.write("/* stats that items.json and scrolls.json lack, by item id; made by scripts/build_item_stats.py from maplestory.io (MCW 3.1). Only shown, the scanner keeps comparing with items.json */\n")
         f.write('const MORE_ST = Object.fromEntries("' + "|".join(sorted(out)) + '".split("|").map(r => { const [id, c] = r.split("="); return [id, parseCode(c)]; }));\n')
     print(len(have), "equips,", len(out), "filled in; not found:", none); print("different numbers:", len(other), other[:40])
