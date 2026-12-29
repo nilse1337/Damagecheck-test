@@ -24,8 +24,7 @@ const ago = t => { const m = (Date.now() - t) / 6e4, d = new Date(t); return m <
 const when = t => `<time datetime="${new Date(t).toISOString()}" title="${new Date(t).toLocaleString("en-GB")}">${ago(t)}</time>`;
 const see = (v, id = "") => `<select name="see" ${id && `id="${id}"`} aria-label="Who can see this"><option value="all">Everyone</option><option value="bud" ${v === "bud" ? "selected" : ""}>Only buddies</option></select>`;
 const SRC = `<p class="src">Levels and character pictures from <a href="https://classicrank.com" target="_blank" rel="noopener">ClassicRank</a>, grind sessions from <a href="https://mapleclassictracker.app" target="_blank" rel="noopener">Maple Classic Tracker</a>, guilds from <a href="https://86hub.app" target="_blank" rel="noopener">86Hub</a>.</p>`;
-const PF = !/(^|\.)damagecheck\.it$/.test(location.hostname);   // the party finder isn't on the real site yet: take PF out when it is
-const MORE = `<div class="more"><a href="../">Damage Check</a><a href="../quester/">Quester</a>${PF ? `<a href="../party-finder/">Party finder</a>` : ""}</div>`;
+const MORE = `<div class="more"><a href="../">Damage Check</a><a href="../quester/">Quester</a><a href="../party-finder/">Party finder</a></div>`;
 
 /* ---------- the frame ---------- */
 const flip = () => { const m = document.documentElement.dataset.mode === "dark" ? "light" : "dark"; document.documentElement.dataset.mode = m; try { localStorage.setItem("ml.mode", m); } catch (x) {} };
@@ -60,7 +59,7 @@ const setOpen = (box, on) => { box.classList.toggle("open", on); box.querySelect
 // where a part of a post leads: the player here, everything about the game to the windows of Damage Check, which dcwin.js opens over this page
 dcWin.look = () => ({theme: document.documentElement.dataset.mode});
 const ITEMN = new Map(), WHERE = {map: id => `../#maps/map-${id}`, item: id => `../#drops/item-${ITEMN.get(id) || +id}`, mob: id => `../#monsters/mob-${id}`, char: c => `https://classicrank.com/user/${c}`};
-const dest = (p, [k, id]) => { const d = p.data, c = `../#char/${p.world}/${p.name}`; return k === "me" ? link(p) : k !== "say" ? WHERE[k](id) : {grind: d.mid && WHERE.map(d.mid), drop: d.id && WHERE.item(d.id), scroll: d.id && WHERE.item(d.id), level: c, gear: c, medal: c, guild: c, party: PF && "../party-finder/", quest: "../quester/"}[p.kind]; };
+const dest = (p, [k, id]) => { const d = p.data, c = `../#char/${p.world}/${p.name}`; return k === "me" ? link(p) : k !== "say" ? WHERE[k](id) : {grind: d.mid && WHERE.map(d.mid), drop: d.id && WHERE.item(d.id), scroll: d.id && WHERE.item(d.id), level: c, gear: c, medal: c, guild: c, party: "../party-finder/", quest: "../quester/"}[p.kind]; };
 const out = (href, h, x = "") => href ? `<a href="${esc(href)}" ${href[0] === "#" ? "" : 'target="_blank" rel="noopener"'} ${x}>${h}</a>` : h;
 const dropOf = (d, id) => id === d.id ? d.item : ((d.drops || []).find(x => x.id === id) || {}).item;
 // the links over a picture, where mlCard drew the words and the items
