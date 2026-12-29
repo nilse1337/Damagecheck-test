@@ -128,6 +128,19 @@ button,input,select{font:inherit;color:inherit}
 /* header */
 header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 20px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .logo{width:38px;height:38px;display:grid;place-items:center;background:none;border:0}
+/* the icon of the site opens a list of our other sites; the same list is on Quester (its index.html) */
+header .logo{width:auto;height:42px;display:flex;align-items:center;gap:5px;padding:0 6px 0 3px;border:1px solid transparent;border-radius:10px;background:none;color:var(--muted);cursor:pointer;flex:none;filter:none}
+header .logo::after{content:"";width:6px;height:6px;margin-top:-3px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+header .logo:is(:hover,[aria-expanded=true]){background:var(--panel2);border-color:var(--line2);color:var(--text)}
+header .logo[aria-expanded=true]::after{transform:translateY(3px) rotate(225deg)}
+#siteMenu{position:absolute;z-index:3;min-width:270px;padding:8px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(var(--popbg,var(--panel)),var(--popbg,var(--panel))) var(--bg);box-shadow:0 14px 34px #0009}
+html body > header.smenu{z-index:30!important}body.st10.light #siteMenu{--accent:#566900;--muted:#4a4d78}
+#siteMenu[hidden],#siteMenu [hidden]{display:none!important}
+#siteMenu a{display:flex;align-items:center;gap:14px;padding:11px 12px;border-radius:8px;color:var(--text);text-decoration:none}
+#siteMenu a:is(:hover,:focus-visible){background:color-mix(in srgb,var(--text) 10%,transparent)}
+#siteMenu .si{flex:none;width:36px;font-size:27px;line-height:36px;text-align:center}#siteMenu img{display:block;width:36px;height:36px;image-rendering:pixelated}
+#siteMenu b{display:block;font:400 12px/1.4 "Press Start 2P",monospace}#siteMenu b i{font-style:normal;color:var(--accent)}
+#siteMenu small{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
 .title b.pxbrand,body[class] .title b.pxbrand{font-family:"Press Start 2P",var(--mono)!important;font-size:13px!important;line-height:1.25;letter-spacing:0;font-weight:400;white-space:nowrap;margin-bottom:3px}
 .title b.pxbrand i{font-style:normal;color:var(--accent)}
 body.st6 .title b.pxbrand i{-webkit-text-fill-color:#2ef5c8}
@@ -2453,7 +2466,7 @@ html.camopen,html.camopen body{overflow:hidden!important;overscroll-behavior:non
 .gcritem.locked .gcrwarn{display:none}.gcritem.locked input,.gcritem.locked select{opacity:.75;border-color:rgba(34,197,94,.35)}
 .gcritem.justlocked{animation:gclock .6s ease-out}@keyframes gclock{0%{box-shadow:0 0 0 0 rgba(34,197,94,.8);transform:scale(1)}40%{transform:scale(1.02)}100%{box-shadow:0 0 0 16px rgba(34,197,94,0);transform:scale(1)}}
 .gcrbtns .btn[disabled]{opacity:.55}
-.gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}body > header .logo,body > header .title{cursor:pointer}
+.gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}body > header .title{cursor:pointer}
 .maker{display:flex;align-items:center;gap:14px;margin:4px 0 14px;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line2)}.maker small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.maker b{display:block;font-size:17px}.maker span{display:block;font-size:12.5px;color:var(--muted)}
 .makerpic{width:72px;height:72px;flex:0 0 auto;padding:0;border:0;background:transparent;cursor:pointer}.makerpic img{width:100%;height:100%;image-rendering:pixelated;object-fit:contain;transform-origin:50% 100%}
 .makerpic.bounce img{animation:mkbounce .45s cubic-bezier(.3,1.6,.5,1)}@keyframes mkbounce{0%{transform:translateY(0) scale(1,1)}30%{transform:translateY(-16px) scale(.94,1.08)}60%{transform:translateY(0) scale(1.08,.92)}100%{transform:translateY(0) scale(1,1)}}
@@ -3363,7 +3376,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
 </style>
 <button type="button" class="skiplink" id="skipLink">Skip to content</button>
 <header>
-  <div class="logo" title="MS Classic Damage Check"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></div>
+  <button type="button" class="logo" id="siteBtn" title="Switch site" aria-label="Switch site" aria-expanded="false"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></button>
   <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span><small class="onl" id="onlineNow" hidden><span class="onlp" hidden title="People on damagecheck.it right now"><i></i><em></em> online</span><span class="scn" hidden><em class="odo" aria-hidden="true"></em> scans</span></small></h1>
   <nav class="nav" aria-label="Pages"><a href="#calc" id="navCalc" data-tip="<b><i class=mhome></i> Home</b><br>Your character, quick answers and every monster with your hit rate, hits to kill and EXP."><i class=mhome></i> Home</a><a href="#gear" id="navGear" data-tip="<b>🛡 Gear &amp; Upgrades</b><br>Your equipment, your build, and which upgrades add the most damage (with prices).">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="#history" id="navHist" data-tip="<b>📜 Characters</b><br>Every scan you made, per character. Switch between your characters here.">📜 Characters</a><a href="#tools" id="navTools" data-tip="<b>🧰 Tools</b><br>Other free fan-made tools for MapleStory Classic World.">🧰 Tools</a></nav>
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
@@ -5818,6 +5831,16 @@ window.__tourAfterImport = () => tourAfterImport();
 function tourAfterImport(){ S.importDone = Date.now(); if (NEWSCAN_NOTOUR){ NEWSCAN_NOTOUR = false; if (S.tour === undefined) S.tour = "off"; save(); return false; } save(); if (!tourPending()) return false; setTimeout(() => { tourStart("short"); }, 450); return true; }
 setTimeout(() => { if (S.importDone && tourPending() && !document.querySelector(".modal.open")) tourStart("short"); }, 400);
 var WELCOME_PEEK = !!window.__win;
+{ const b = $("siteBtn"), img = b.firstElementChild, dc = img.src, pf = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAACM0lEQVR42q1VP2gTURj/vSSCNtRVOAwXyHZHhEBAhyoki0KkoyVbBqGbAVOXDh0cXDQBpQ7dsnW2EDDLCVJKjwqBlrvtaA7K0dItQR2knMPlHff+3an1m9733vf9fu/7874HKMTQ9NDQ9BDXlIIKvNKbRkq/HLqBT/6VgKSCL8Trl6Ei4aPk7Qpp7J49RuX+Y6QBd2p5Zn+IaJ8SkczbL0iSURiaHvLASXHOZji6LMINfCJEsNdaZTdaAPARZv/P827evQ1gBkAPC8lwK70pVkcqt7IyLWmSo2nhU8NLpTcFVnZi/dVgkLmOa/C3/d6p5QUgwebZcxxdFqMucgOfGJoejr6dRMmYW4zxdLkZlaNeZXPd6ML58l6pA0BOyPTcgtnoMk5JQjfwyXBylRkl7aLcdcYAf1tel0bAG9L1ra9vGJuLyaGU9GJyCLPRVT80a9DGndoDoQatepUZA7QxrEGbsW2+3GVGhvDQfj7ahFmvghZcVlxD08PPZokBpEL3nwChG/iEyMbEh/accXqxu8wMvSSBSg5Oz/H6x6+oBklwzx7HgBTcs8fxY0uCH5yeS4Ezi5y8tUxK2xsobW+knq+N3rHjeu/pp6jv7ZtSkvi8j/idbC3dkA+7xblQAwDAyo7wB3j2GNhfZ7rD0PTQse7JCZrHYhfR4qUVjv+t3vac7GmK/yDDyRVU40P8MvfX8fB7Pnbo1PLwFM7O2WyxKkp1gYCmiYK7gU/oH6saaGzqRNvfWkUM1rPi6skAAAAASUVORK5CYII=", test = /github\.io$|^localhost$/.test(location.hostname), m = document.createElement("nav");
+  if (window.__party) img.src = pf;
+  m.id = "siteMenu"; m.hidden = true; m.setAttribute("aria-label", "Our other sites");   // Quester has a trial copy on the test site, the party finder is only there so far
+  m.innerHTML = [window.__party && ["./", `<img src="${dc}" alt="">`, "damagecheck", "Damage, gear and monsters"], [test ? "quester-proef/" : "https://damagecheck.it/quester/", "📜", "quester", "Quest planner"], !window.__party && test && ["party-finder/", `<img src="${pf}" alt="">`, "party-finder", "Find people to play with"]]
+    .filter(Boolean).map(([u, i, n, t]) => `<a href="${u}"><span class="si" aria-hidden="true">${i}</span><span><b>${n}<i>.it</i></b><small>${t}</small></span></a>`).join("");
+  b.after(m);
+  const shut = () => { m.hidden = true; m.parentNode.classList.remove("smenu"); b.setAttribute("aria-expanded", "false"); };
+  b.onclick = () => { if (!m.hidden) return shut(); m.hidden = false; m.parentNode.classList.add("smenu"); b.setAttribute("aria-expanded", "true"); m.style.left = b.offsetLeft + "px"; m.style.top = b.offsetTop + b.offsetHeight + 6 + "px"; };
+  document.addEventListener("pointerdown", e => { if (!m.contains(e.target) && !b.contains(e.target)) shut(); }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !m.hidden){ shut(); b.focus(); } }); }
 $("welcomeLogo").src = document.querySelector("header .logo img").src;
 $("welcomeClose").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); };
 /* ---------- first-time help: welcome choices, the ❓ Help window ("where is what"), keyboard and a header that always fits ---------- */
@@ -6900,7 +6923,7 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
   get(); setInterval(() => { if (document.visibilityState === "visible") get(); }, 60e3);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - last > 20e3) get(); });
 })();
-document.querySelectorAll("body > header .logo, body > header .title").forEach(el => { el.setAttribute("role", "link"); el.setAttribute("tabindex", "0"); el.setAttribute("aria-label", "damagecheck.it — home");
+document.querySelectorAll("body > header .title").forEach(el => { el.setAttribute("role", "link"); el.setAttribute("tabindex", "0"); el.setAttribute("aria-label", "damagecheck.it — home");
   const go = () => { location.href = location.pathname + location.search; };
   el.addEventListener("click", go); el.addEventListener("keydown", e => { if (e.key === "Enter") go(); }); });
 $("impNext").onclick = () => { if (!impReady()) return; applyImpFields();
