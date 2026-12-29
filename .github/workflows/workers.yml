@@ -12,6 +12,8 @@
 # Optional: MCT_KEY (Maple Classic Tracker key) goes on damagecheck-auth too, for the level and EXP of players who track there.
 # Optional: DISCORD_BOT_TOKEN (the bot token of a Discord app) switches on the party finder's bot: the Action puts it on damagecheck-auth with the app's id
 #   and public key, gives Discord the commands (src/auth/commands.json), the Worker's address and what the bot may do in a server.
+# Optional: TG_TOKEN (token of Niels's Telegram bot, from @BotFather) + TG_CHAT (his Telegram chat id) go on both Workers; the Action also points
+#   the bot at damagecheck-auth/telegram (with a secret worked out from the token), gives it its commands, and sets the daily summary (21:00 UTC).
 # Only the code is replaced: every binding, variable and secret set in the Cloudflare dashboard (DB, DISCORD_*, ADMIN_IDS, GH_TOKEN, ...)
 # is kept (keep_bindings), and the Worker keeps its own compatibility date.
 name: Deploy workers
@@ -59,6 +61,8 @@ jobs:
           HUB86_KEY: ${{ secrets.HUB86_KEY }}
           MCT_KEY: ${{ secrets.MCT_KEY }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
           WHICH: ${{ github.event.inputs.which }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
@@ -133,3 +137,17 @@ jobs:
             else echo "::notice::Secret DISCORD_BOT_TOKEN is not set: no Discord bot for the party finder"; fi
           fi
           if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; } && changed src/relay/worker.js; then deploy damagecheck-debug src/relay/worker.js; fi
+          if [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT" ]; then   # Niels's Telegram bot: same token and chat on both Workers
+            export TG_TOKEN="$(printf %s "$TG_TOKEN" | tr -d '[:space:]')" TG_CHAT="$(printf %s "$TG_CHAT" | tr -d '[:space:]')"
+            for w in damagecheck-auth damagecheck-debug; do for k in TG_TOKEN TG_CHAT; do
+              jq -n --arg k "$k" '{name: $k, text: env[$k], type: "secret_text"}' \
+                | curl -fsS -X PUT "$API/$w/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null; done; done
+            echo "Secrets TG_TOKEN and TG_CHAT set on both Workers"
+            # the same secret the Worker works out (tgSecret): SHA-256 of "tg" + token, base64url, first 40 characters
+            sec=$(printf 'tg%s' "$TG_TOKEN" | openssl dgst -sha256 -binary | base64 | tr '+/' '-_' | tr -d '=\n' | cut -c1-40)
+            tgapi() { curl -fsS -m 30 -H "Content-Type: application/json" "https://api.telegram.org/bot$TG_TOKEN/$1" --data-binary @-; }
+            jq -n --arg s "$sec" '{url: "https://damagecheck-auth.damagecheck.workers.dev/telegram", secret_token: $s, allowed_updates: ["message"], drop_pending_updates: true}' | tgapi setWebhook | jq -e '.ok' > /dev/null && echo "Telegram bot connected"
+            jq -n '{commands: [{command: "stats", description: "Today and totals"}, {command: "requests", description: "The open requests"}, {command: "feedback", description: "Last item feedback comments"},
+              {command: "users", description: "Newest accounts"}, {command: "user", description: "Find an account: /user name"}, {command: "switches", description: "What is switched off"}]}' | tgapi setMyCommands | jq -e '.ok' > /dev/null
+            echo '[{"cron": "0 21 * * *"}]' | curl -fsS -X PUT "$API/damagecheck-auth/schedules" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null && echo "Daily summary at 21:00 UTC"
+          else echo "::notice::Secrets TG_TOKEN / TG_CHAT are not set: no Telegram bot"; fi
