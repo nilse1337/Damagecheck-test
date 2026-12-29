@@ -10,10 +10,11 @@ const {Miniflare, Response} = require("miniflare"), assert = require("assert"), 
   assert(!mlStep(g, null, 30 * M).stop); assert.equal(mlStep(g, null, 37 * M).stop, g); s = mlStep(g, ob(50, 31, 2000, 16), 50 * M); assert(s.stop && s.g.sum === 0); assert(mlStep(g, ob(17, 9, 1, 1, "Bob"), 17 * M).stop);
 
   // the other sites, made up
-  const CR = {}, HUB = {}, MCT = {};
+  const CR = {}, HUB = {}, MCT = {}, PAPER = {};
   const net = async req => { const u = new URL(req.url), J = (o, st = 200) => new Response(JSON.stringify(o), {status: st});
     if (u.hostname === "classicrank.com") return J({data: (u.searchParams.get("names") || "").split(",").map(n => CR[n]).filter(Boolean)});
     if (u.hostname === "api.86hub.app"){ const p = u.pathname.replace("/api/public/v1", ""); return J(p === "/guilds" ? {items: [{id: 1, name: "Leafers", world: "windia", url: "x"}]} : p === "/guilds/1/members" ? {items: HUB.m || []} : {emblem: {background: 1001, backgroundColor: 2, mark: 2003, markColor: 4}}); }
+    if (u.hostname === "nilse1337.github.io") return PAPER.d ? J(PAPER.d) : J({}, 404);
     if (u.hostname === "mapleclassictracker.app") return J(MCT[(await req.json()).discord_id] || {playing: false});
     return J({}, 404); };
   const mf = new Miniflare({modules: true, script: src, compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, outboundService: net, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", CLASSICRANK_KEY: "k", HUB86_KEY: "k", MCT_KEY: "k"}}), db = await mf.getD1Database("DB");
@@ -65,6 +66,13 @@ const {Miniflare, Response} = require("miniflare"), assert = require("assert"), 
   for (const n of [30, 40, 52, 53]) await so(A, "quests", {n}); P = await own(A); assert.deepEqual(P.filter(p => p.kind === "quest").map(p => p.data.n), [50]);
   // what is off stays off: one kind, one character, and everything (admin > Actions)
   await so(B, "save", {world: "windia", name: "Bobby", auto: {level: false}}); await scan(B, "Bobby", 47); await wait(); assert.equal((await own(B)).length, 2); assert((await db.prepare("SELECT data FROM mlstate WHERE name = 'bobby'").first()).data.includes("47"));
+  // the daily news: every new day becomes one post of the site itself, a day that was removed stays away, and it can be switched off
+  { const dn = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), x = {items: [["Razor", "1332000", 5000, 90, 0]]}, news = async () => (await so(A, "feed", {who: "news"})).posts || [], tick = async () => { await db.prepare("DELETE FROM hub86 WHERE k = 'mltick'").run(); await go("/online"); await wait(); }, late = () => db.prepare("UPDATE hub86 SET t = 0 WHERE k = 'mlnews'").run();
+    await late(); PAPER.d = {[dn(3)]: x, [dn(2)]: x}; await tick(); r = await news(); assert.deepEqual(r.map(p => p.data.day), [dn(2), dn(3)]); assert(!r[0].own && /^has the news of \d+ /.test(r[0].line)); assert((await so(A, "feed", {who: "all"})).posts.some(p => p.kind === "news")); assert((await so(B, "note", {id: r[0].id, text: "wow"})).ok); assert.equal((await so(A, "bud", {pid: "news", on: true})).ok, false);
+    { const x = await so(ADM, "del", {id: r[1].id}); assert(x.ok, x.error); } PAPER.d[dn(1)] = x; await tick(); assert.equal((await news()).length, 1);   // not asked again within 20 minutes
+    await db.prepare("INSERT INTO offswitches (k) VALUES ('mlnews')").run();
+    await late(); await tick(); assert.equal((await news()).length, 1); await db.prepare("DELETE FROM offswitches WHERE k = 'mlnews'").run(); await late(); await tick(); assert.deepEqual((await news()).map(p => p.data.day), [dn(1), dn(2)]);
+    await so(A, "block", {pid: "news", on: true}); assert(!(await so(A, "feed", {who: "all"})).posts.some(p => p.kind === "news")); await so(A, "block", {pid: "news", on: false}); }
   // leaving, and deleting the account: nothing stays behind
   await so(A, "bud", {pid: b.pid}); await so(A, "leave"); assert.equal((await so(A, "me")).me, null); assert.deepEqual((await so(B, "buds")).sent, []); assert.deepEqual((await so(B, "buds")).asked, []);
   await put(B, "Bobby", "text", {}, {text: "bye", pic: jpg}); assert.equal((await mf.dispatchFetch("https://a/account", {method: "DELETE", headers: {Origin: O, Authorization: "Bearer " + "3".repeat(30)}})).status, 200); for (const [t, c] of [["mlusers", "user"], ["mlposts", "user"], ["mlstate", "user"], ["mlnotes", "user"], ["mlleafs", "user"]]) assert.equal((await db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${c} IN ('22222', '33333')`).first()).n, 0, t); assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM mlpics").first()).n, 0);

@@ -200,6 +200,7 @@ const SWITCHES = [
   {k: "crdaily", group: "Outside GitHub · both sites", name: "Daily ClassicRank refresh", when: "daily per visitor", what: "Refreshes a visitor's characters from ClassicRank when they open the site."},
   {k: "mctexp", group: "Outside GitHub · both sites", name: "Level and EXP from Maple Classic Tracker", when: "every minute while a player tracks", what: "Asks Maple Classic Tracker, by Discord id, for the level and EXP of a logged-in visitor who has the site open."},
   {k: "social", group: "Outside GitHub · both sites", name: "Maple Leaf automatic posts", when: "every few minutes", what: "Looks for new levels, guilds and training sessions of people on Maple Leaf (ClassicRank, 86Hub, Maple Classic Tracker) and makes their automatic posts."},
+  {k: "mlnews", group: "Test site · GitHub Actions", name: "Maple Leaf daily news", when: "daily", what: "Makes the daily news post on Maple Leaf: Cozy Markets prices, the fastest climbers on ClassicRank and the maps most people train on. Shown on both sites."},
   {k: "banner", group: "Outside GitHub · both sites", name: "Custom banners by Claude", when: "when a supporter asks", what: "Lets Ko-fi supporters ask for their own banner, which Claude then makes. While off, nobody can ask; banners that are ready stay."},
   {k: "scans", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
   {k: "party", group: "Outside GitHub · both sites", name: "Party finder", when: "always", what: "Lets players queue for a party and make one, on the page and with the Discord bot. While off, parties that are there stay to be seen."},
@@ -1244,7 +1245,7 @@ const ML_SEES = `(p.user = ?1 OR (p.see = 'all' OR p.user IN (${ML_BUDS})) AND p
 function mlLine(p){
   const d = p.data, many = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   return p.kind === "level" ? `reached level ${d.lv}` : p.kind === "grind" ? `trained for ${d.min >= 60 ? many(Math.round(d.min / 30) / 2, "hour") : many(d.min, "minute")}` : p.kind === "guild" ? `joined ${d.guild}` : p.kind === "gear" ? `has a new best gear score, ${d.score.toLocaleString("en-US")}`
-    : p.kind === "medal" ? `earned ${many(d.got.length, "medal")}` : p.kind === "quest" ? `finished ${d.n} quests` : p.kind === "party" ? `found a party for ${d.what}` : p.kind === "drop" ? `got a drop: ${d.item}` : p.kind === "scroll" ? `scrolled ${d.item}` : p.text ? `posted: ${p.text.replace(/\s+/g, " ").slice(0, 80)}` : "posted a picture";
+    : p.kind === "medal" ? `earned ${many(d.got.length, "medal")}` : p.kind === "quest" ? `finished ${d.n} quests` : p.kind === "party" ? `found a party for ${d.what}` : p.kind === "drop" ? `got a drop: ${d.item}` : p.kind === "scroll" ? `scrolled ${d.item}` : p.kind === "news" ? `has the news of ${new Date(d.day).toLocaleDateString("en-GB", {day: "numeric", month: "long", timeZone: "UTC"})}` : p.text ? `posted: ${p.text.replace(/\s+/g, " ").slice(0, 80)}` : "posted a picture";
 }
 async function mlEvent(env, user, world, name, kind, data){
   const u = await env.DB.prepare("SELECT auto, see FROM mlusers WHERE user = ?").bind(user).first(); if (!u || (await offKeys(env)).includes("social")) return false;
@@ -1286,11 +1287,22 @@ async function mlGrind(env, u, now){
   if (o && of(o.name)) await mlSeen(env, u.user, of(o.name).world, o.name, {level: o.lv}, "mct");
   if (stop && stop.sum > 0 && of(stop.name)) await mlEvent(env, u.user, of(stop.name).world, stop.name, "grind", {min: Math.round((stop.t - stop.t0) / 6e4), exp: stop.sum, from: stop.lv0, lv: stop.lv});
 }
+/* the daily news: scripts/build_news.py puts every finished day in maple-leaf/news.json, here each new day becomes one post of the site itself (account "news"; blocking it hides the news).
+   A day that was posted once never comes back, also not after an admin removed it */
+const ML_PAPER = "https://nilse1337.github.io/Damagecheck-test/maple-leaf/news.json";
+async function mlNews(env, now){
+  const db = env.DB, o = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'mlnews'").first(), last = o && o.data || ""; if (last >= new Date(now - 864e5).toISOString().slice(0, 10) || o && now - o.t < 20 * 6e4) return;
+  await db.prepare("INSERT INTO hub86 (k, data, t) VALUES ('mlnews', '', ?1) ON CONFLICT(k) DO UPDATE SET t = ?1").bind(now).run();
+  const r = await fetch(ML_PAPER, {headers: {"User-Agent": "damagecheck.it/1.0"}}); if (!r.ok) return; const L = Object.entries(await r.json()).filter(([d]) => /^\d{4}-\d\d-\d\d$/.test(d) && d > last).sort().slice(-8); if (!L.length) return;
+  await db.batch([db.prepare("INSERT OR IGNORE INTO mlusers (user, pid, world, name, bio, auto, see, t, seen) VALUES ('news', 'news', '', 'Maple Leaf', 'The news of Classic World, every day.', '{}', 'all', ?1, ?1)").bind(now),
+    ...L.map(([d, x]) => db.prepare("INSERT OR IGNORE INTO mlposts (id, user, world, name, kind, text, data, see, auto, t) VALUES (?, 'news', '', 'Maple Leaf', 'news', '', ?, 'all', 1, ?)").bind("news" + d, JSON.stringify({day: d, ...x}), Math.min(now, Date.parse(d) + 29 * 36e5))),
+    db.prepare("UPDATE hub86 SET data = ? WHERE k = 'mlnews'").bind(L[L.length - 1][0])]);
+}
 let mlAt = 0;
 async function mlTick(env){
   const now = Date.now(), db = env.DB; if (now - mlAt < 6e4) return; mlAt = now;
   if (!(await db.prepare("INSERT INTO hub86 (k, data, t) VALUES ('mltick', NULL, ?1) ON CONFLICT(k) DO UPDATE SET t = ?1 WHERE t < ?1 - 55000").bind(now).run()).meta.changes) return;
-  const off = await offKeys(env); if (off.includes("social")) return;
+  const off = await offKeys(env); if (!off.includes("mlnews")) await mlNews(env, now).catch(e => console.log("news", e.message)); if (off.includes("social")) return;
   // training sessions: everybody about once per 5 minutes, only while logged in here
   if (env.MCT_KEY && now >= mctWait && !off.includes("mctexp")){
     const L = (await db.prepare("SELECT user, grind FROM mlusers u WHERE mct < ?1 AND (json_extract(auto, '$.grind') OR json_extract(auto, '$.level')) AND EXISTS (SELECT 1 FROM sessions s WHERE s.user = u.user AND s.expires > ?2) ORDER BY mct LIMIT 20").bind(now - 29e4, now).all()).results;
@@ -1377,7 +1389,7 @@ async function social(req, env, user, origin, out){
     const names = (Array.isArray(b.names) ? b.names : []).filter(charName).slice(0, 200).map(n => n.toLowerCase()), world = WORLDS.includes(b.world) ? b.world : "windia";
     const ids = (await rows(`SELECT b AS id FROM mlbuds WHERE a = ?1 UNION SELECT a FROM mlbuds WHERE b = ?1`, me)).map(r => r.id), know = names.length ? (await rows("SELECT s.user AS id, s.world || '/' || s.name AS k, u.auto FROM mlstate s JOIN mlusers u ON u.user = s.user WHERE s.world = ?1 AND s.name IN (SELECT value FROM json_each(?2)) AND s.user != ?3", world, J(names), me)).filter(x => !mlAuto(JSON.parse(x.auto)).off.includes(x.k)).map(r => r.id) : [];
     const L = await people([...new Set([...ids, ...know])]), out2 = L.filter(p => p.rel === "bud"); return out({ok: true, buds: bare(out2), asked: bare(L.filter(p => p.rel === "asked")), sent: bare(L.filter(p => p.rel === "sent")), know: bare(L.filter(p => !p.rel))}); }
-  if (op === "bud"){ const id = await one(b.pid); if (!id || id === me) return bad("not found", 404);
+  if (op === "bud"){ const id = await one(b.pid); if (!id || id === me || id === "news") return bad("not found", 404);
     if (b.on === false) await q("DELETE FROM mlbuds WHERE a = ?1 AND b = ?2 OR a = ?2 AND b = ?1", me, id).run();
     else { if (!(await people([id])).length) return bad("not found", 404);
       if (!(await q("UPDATE mlbuds SET ok = 1, t = ? WHERE a = ? AND b = ? AND ok = 0", now, id, me).run()).meta.changes){   // they had asked already: now you are buddies

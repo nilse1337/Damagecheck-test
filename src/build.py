@@ -10,7 +10,7 @@ _md['spawns']=_out('MOB_SPAWNS_RAW','')+'#'+_soon['spawns']; _soon['spawns']=''
 for _k,_n in (('npcs','MAP_NPCS'),('links','MAP_LINKS')): _md[_k]={**_out(_n,''),**_soon[_k]}; _soon[_k]={}
 _md['drops']=_soon['drops']; _soon['drops']={}
 # the names to choose from on maple-leaf/ (its lists of maps and monsters)
-_md['names']={'maps':_j.loads(re.search(r'const MAP_NAMES = (\{.*?\});?\n', open('mapspawns.js').read())[1]), 'mobs':[[i,n] for i,n in re.findall(r'^\["m(\d+)", "([^"]+)"', open('raw.js').read(), re.M) if not re.search(r'\(alt\d*\)|job test|^tutorial ', n, re.I)]}
+_md['names']={'maps':_j.loads(re.search(r'const MAP_NAMES = (\{.*?\});?\n', open('mapspawns.js').read())[1]), 'mobs':[[i,n] for i,n in re.findall(r'^\["m(\d+)", "([^"]+)"', open('raw.js').read(), re.M) if not re.search(r'\(alt\d*\)|job test|^tutorial ', n, re.I)], 'equips':re.search(r'const ICON_RAW = "(.*?)";', open('icons.js').read())[1]}
 _j.dump(_md, open('/home/claude/acc-sim/mapdata.json','w'), ensure_ascii=False, separators=(',',':'))
 s=s.replace("/*__SOON__*/{}", _j.dumps(_soon, ensure_ascii=False, separators=(',',':')))
 _items=_j.load(open('items.json')); _req=_j.load(open('reqs.json'))
