@@ -438,6 +438,20 @@ body.st9.light{--accent2:#ffe08a;--warn:#ffe08a;--dim:#d3dff5}
 body.light:not(.lt) :is(.imxr small,.xrows small,.vunit,.seg button.on small,.mptxt small,.btn.primary small){opacity:1;color:inherit}
 body.st9.light .btn.primary,body.st9.light .seg button.on{background:linear-gradient(180deg,#d1343b,#b3222a)!important}
 html body.st9 :is(header :is(.nav a,.btn,.worldsel button,.seg button,.lbl),#summary *,#topTrain *,.tundo,.blreset,.gnav,.prt,.nearpic b,#charbar .gscore *,#summary .tile.tile .th .lbl){font-family:"Chakra Petch",system-ui,sans-serif!important}
+body.st9.ny{--bg:#0c0f20;--panel:rgba(19,22,43,.92);--panel2:rgba(29,33,60,.94);--line:#343a63;--line2:#4c5488;--text:#fbf8ef;--muted:#c5c8e2;--dim:#9297bd;--accent:#f4c653;--accent2:#ffe08a;--warn:#ffb05c;--c-char:#7fc4ff;--c-glance:#f4c653;--c-mobs:#ff8fa8;--mwin:rgba(19,22,43,.94)}
+body.st9.ny{background:linear-gradient(180deg,#05060f 0%,#0c1026 35%,#1a1c45 68%,#3b2c5c 90%,#5c3d63 100%) fixed!important}
+body.st9.ny #st9bg{background:none}
+body.st9 #st9bg .nytown{position:absolute;left:0;right:0;bottom:0;height:620px;background:url("../../nytown.webp?v=1") calc(50% + 330px) 0/auto 100% repeat-x}
+body.st9 #st9bg .nyben{position:absolute;right:max(6px,calc(50% - 940px));bottom:90px;width:190px;aspect-ratio:237/1048;background:url("../../nyben.webp?v=1") 0 0/100% 100% no-repeat}
+@media (max-width:900px){body.st9 #st9bg .nytown{height:390px}
+body.st9 #st9bg .nyben{width:112px;bottom:56px}
+}
+body.st9.ny #st9aurora{width:100%;height:100%;opacity:1;-webkit-mask:none;mask:none}
+body.st9.ny header{background:linear-gradient(180deg,rgba(9,11,25,.97),rgba(17,20,42,.95));border-image:linear-gradient(90deg,#8a6420,#ffe08a 22%,#c08f2e 50%,#ffe08a 78%,#8a6420) 3}
+body.st9.ny .btn{background:linear-gradient(180deg,#30365f,#22274a);border-color:#4c5488}
+body.st9.ny.light{--bg:#353c6e;--panel:rgba(64,72,122,.94);--panel2:rgba(77,86,141,.95);--line:#6a74b0;--line2:#828cc8;--text:#fff;--muted:#e2e5fa;--dim:#d0d4f0;--accent:#ffd976;--acfill:#ffd976;--popbg:#353c6e;--okbg:#2c5a68;--mwin:rgba(62,70,119,.95)}
+body.st9.ny.light header{background:linear-gradient(180deg,rgba(47,54,100,.98),rgba(58,65,115,.96))}
+body.st9.ny.light .btn{background:linear-gradient(180deg,#626cab,#4f5994);border-color:#8d97d2}
 :root{--plate:#131824;--ink:#f4f6fb;--case:#1a1008;--road:#ffe6ad;--lit:#f59e0b;--dot:#ffc42e;--dotink:#3a2405;--veil:#04070c80;--town:#3b9bff;--exit:#35d3e8;--fresh:#a9e34b;--quest:#c9a0ff;--shade:#05070bb3}
 body{--link:var(--accent);--on:#1a1204;min-height:100vh;position:relative}body.lt{--on:#fff}body.light:not([class*="st"]){--link:#92500a;--on:#1a1204}.dbgstyle{display:none}body{display:flex;flex-direction:column}main{flex:1 0 auto;width:100%;max-width:1397px;position:relative;z-index:1}h1,.lead{text-shadow:0 0 12px var(--bg),0 0 4px var(--bg)}
 body > header,.sitefoot{width:100%;font:14px/1.45 var(--body)}.btn{font:600 13px var(--body);color:inherit}@media (max-width:700px){body > header .hbtns{justify-content:flex-end}}
@@ -899,9 +913,11 @@ main{padding-top:32px}h1{font-size:30px;margin:0}.lead{max-width:none;margin-bot
   const ro = new ResizeObserver(bars); ro.observe(document.querySelector("body > header")); ro.observe(document.querySelector(".sitefoot")); bars();
   document.addEventListener("click", e => { const x = e.target.closest(".logo,.title,.hbtns button,.sf-links button:not([data-theme-tog])"); if (!x) return;
     if (x.matches("button")) try { sessionStorage.setItem("dc-open", x.id ? "#" + x.id : x.dataset.cfopen ? "footer [data-cfopen]" : 'footer [data-sfpop="' + x.dataset.sfpop + '"]'); } catch(e){} location.href = "../../"; }); }); }
-/* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest, 8 = Kerning dusk, 9 = Christmas, 10 = game window) ---------- */
+/* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest, 8 = Kerning dusk, 9 = Christmas, 10 = game window, 12 = New Year (button 9)) ---------- */
 // Christmas season, every year: 1 December until 1 January 10:00 on the visitor's own clock (also the lights in page2.html; admin.html has the same rule)
 const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() < 10);
+// New Year season, every year: 29 December until 7 January 10:00. Only then the New Year style (button 9) can be picked; nobody gets it by itself
+const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d.getMonth() === 0 && (d.getDate() < 7 || (d.getDate() === 7 && d.getHours() < 10)));
 (() => {
   const KEY = "msacc-style";
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
@@ -911,9 +927,9 @@ const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 &&
     const d = new Date(), k = "msacc-xmas" + (d.getFullYear() - (d.getMonth() ? 2000 : 2001));   // msacc-xmas26 = Christmas 2026, 1 January 2027 included
     if (xmasOn() && !localStorage.getItem(k)){ cur = "9"; localStorage.setItem(k, "1"); localStorage.setItem(KEY, cur); }
   } catch(e){}
-  if (cur === "9" && !xmasOn()) cur = "1";
+  if ((cur === "9" && !xmasOn()) || (cur === "12" && !nyOn())) cur = "1";
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
-  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button><button data-st="10">8</button><i class="stmin" title="Hide the style picker" role="button" aria-label="Hide">‹</i>`;
+  box.innerHTML = `<span>STYLE</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="5">3</button><button data-st="6">4</button><button data-st="7">5</button><button data-st="8">6</button><button data-st="9">7</button><button data-st="10">8</button><button data-st="12">9</button><i class="stmin" title="Hide the style picker" role="button" aria-label="Hide">‹</i>`;
   document.body.appendChild(box);
   let cv = null, raf = 0;
   const FONTS = {"10":"family=Lexend:wght@500;600;700;800", "2":"family=VT323&family=Space+Mono:wght@400;700", "4":"family=Inter:wght@400;600;700;800", "5":"family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600;700", "8":"family=Bungee&family=Nunito:wght@500;700;800", "7":"family=Cinzel:wght@600;800&family=Nunito:wght@500;700;800", "6":"family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700"};
@@ -1009,7 +1025,7 @@ const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 &&
   const xhill = (sc, side, cut, y) => { const x = Math.round(cut * sc); return `<i class="isl" style="left:${side === "left" ? -x + "px" : `calc(100% + ${x}px)`};top:${y}px;transform:scale(${side === "left" ? sc : -sc},${sc});transform-origin:left top"></i>`; };
   const xcloud = (sc, side, x, y) => `<i class="xcloud" style="${side}:${x}px;top:${y}px;transform:scale(${sc});transform-origin:${side} top"></i>`;
   function xmasLayout(el){
-    const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px";
+    const H = pageH(); if (el._H === H && el._W === innerWidth) return; el._H = H; el._W = innerWidth; el.style.height = H + "px"; if (el._v === "12") return;   // New Year: the css does the rest
     const narrow = innerWidth < 900, sc = narrow ? .5 : .75, town = narrow ? 420 : 722; let html = "", r = 11;
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     for (let k = 0, y = 460; y < H - town - 620; k++, y += 950 + ((rnd() * 320) | 0)){
@@ -1067,18 +1083,46 @@ const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 &&
     };
     requestAnimationFrame(frame);
   }
-  function xmas(on){
-    let el = document.getElementById("st9bg");
+  // New Year: fireworks. A canvas at half size, 30 times a second, and only while something is in the air
+  function fireworks(cv){
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const g = cv.getContext("2d"), COL = ["#ffd36b", "#fff1c4", "#ff7d9c", "#7fd4ff", "#b7f08a", "#c9a2ff"], rnd = (a, b) => a + Math.random() * (b - a);
+    let P = [], next = 0, scr = -1e3; addEventListener("scroll", () => { scr = performance.now(); }, {passive:true});
+    const launch = (W, H) => {   // mostly beside the page, where there is room to see it
+      const m = document.querySelector("main"), side = m ? m.getBoundingClientRect().left * W / innerWidth : 0;
+      const x = side > 50 && Math.random() < .75 ? (Math.random() < .5 ? rnd(side * .25, side * .75) : W - rnd(side * .25, side * .75)) : rnd(W * .06, W * .94), y = rnd(H * .12, H * .6);
+      P.push({x, y:H, vx:0, vy:-(H - y) / 28, n:28, c:COL[(Math.random() * COL.length) | 0], up:1}); };
+    const burst = p => { const n = 46, v = rnd(2.4, 3.8), c2 = Math.random() < .5 ? COL[1] : p.c;
+      for (let i = 0; i < n; i++){ const a = i / n * Math.PI * 2, k = v * (i % 3 ? 1 : .55) * rnd(.92, 1.08), life = rnd(26, 38) | 0; P.push({x:p.x, y:p.y, vx:Math.cos(a) * k, vy:Math.sin(a) * k, n:life, l:life, c:i % 3 ? p.c : c2}); } };
+    const frame = () => {
+      if (!cv.isConnected) return;
+      const now = performance.now();
+      if (document.hidden || now - scr < 200 || document.body.classList.contains("mdrawer")) return setTimeout(frame, 250);   // stands still while you scroll or look at a window
+      const W = innerWidth >> 1, H = innerHeight >> 1; if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+      if (now > next){ launch(W, H); next = now + rnd(1400, 3600); }
+      g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter"; g.lineWidth = 1.8;
+      const Q = P; P = [];
+      for (const p of Q){ p.x += p.vx; p.y += p.vy; if (!p.up){ p.vx *= .955; p.vy = p.vy * .955 + .035; }
+        g.globalAlpha = p.up ? .8 : Math.min(1, p.n / p.l * 1.5); g.strokeStyle = p.c; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 2.4, p.y - p.vy * (p.up ? 1 : 2.4)); g.stroke();
+        if (--p.n > 0) P.push(p); else if (p.up) burst(p); }
+      setTimeout(() => requestAnimationFrame(frame), P.length ? 25 : next - now);
+    };
+    frame();
+  }
+  // styles 9 and 12 (New Year) share their layers: v = the style, "" = none
+  function xmas(v){
+    let el = document.getElementById("st9bg"); const on = !!v, ny = v === "12";
+    if (el && el._v !== v){ if (xro) xro.disconnect(); xro = null; el.remove(); el = null; ["st9snow", "st9aurora"].forEach(i => { const n = document.getElementById(i); if (n) n.remove(); }); }
     if (on && !el){
-      el = document.createElement("div"); el.id = "st9bg"; el.innerHTML = '<div class="stars"></div><div class="deco"></div><div class="far"></div><div class="gnd town2"></div><div class="gnd town"></div>';
+      el = document.createElement("div"); el.id = "st9bg"; el._v = v; el.innerHTML = ny ? '<div class="stars"></div><div class="nyben"></div><div class="nytown"></div>' : '<div class="stars"></div><div class="deco"></div><div class="far"></div><div class="gnd town2"></div><div class="gnd town"></div>';
       el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
       // back to front: northern lights (fixed), the islands and town (scroll with the page), falling snow (fixed)
-      const au = document.createElement("canvas"); au.id = "st9aurora"; aurora(au);
-      const sn = document.createElement("div"); sn.id = "st9snow"; sn.innerHTML = "<i></i><i></i><i></i>";
-      document.body.prepend(sn); document.body.prepend(el); document.body.prepend(au);
+      const au = document.createElement("canvas"); au.id = "st9aurora";
+      const sn = document.createElement("div"); sn.id = "st9snow"; if (!ny) sn.innerHTML = "<i></i><i></i><i></i>";
+      document.body.prepend(sn); document.body.prepend(el); document.body.prepend(au); (ny ? fireworks : aurora)(au);
       const re = () => { cancelAnimationFrame(xraf); xraf = requestAnimationFrame(() => xmasLayout(el)); };
       xro = new ResizeObserver(re); xro.observe(document.body); re();
-    } else if (!on && el){ if (xro) xro.disconnect(); xro = null; el.remove(); ["st9snow", "st9aurora"].forEach(i => { const n = document.getElementById(i); if (n) n.remove(); }); }
+    }
   }
   function startCloud(){
     if (cv) return; cv = document.createElement("canvas"); cv.className = "st2cloud"; document.body.prepend(cv);
@@ -1111,12 +1155,12 @@ const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 &&
   function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
   function apply(v){
     cur = v; try { localStorage.setItem(KEY, v); } catch(e){}
-    requestAnimationFrame(() => { const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim(); document.documentElement.style.backgroundColor = bg || ""; }); document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9"); document.body.classList.toggle("st10", v === "10");
+    requestAnimationFrame(() => { const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim(); document.documentElement.style.backgroundColor = bg || ""; }); document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9" || v === "12"); document.body.classList.toggle("ny", v === "12"); document.body.classList.toggle("st10", v === "10");
     box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
     fonts(v);
     // light version (no hardware acceleration): skip every animated / layered background
     const L = document.documentElement.classList.contains("lite");
-    if (v === "2" && !L) startCloud(); else stopCloud(); synth(v === "6" && !L); forest(v === "7" && !L); kerning(v === "8" && !L); xmas(v === "9" && !L);
+    if (v === "2" && !L) startCloud(); else stopCloud(); synth(v === "6" && !L); forest(v === "7" && !L); kerning(v === "8" && !L); xmas((v === "9" || v === "12") && !L ? v : "");
   }
   // while scrolling, freeze the synthwave grid so the page itself gets every frame
   let scrT = 0; addEventListener("scroll", () => { if (!document.body.classList.contains("st6")) return; document.body.classList.add("scrolling"); clearTimeout(scrT); scrT = setTimeout(() => document.body.classList.remove("scrolling"), 160); }, {passive:true});
@@ -1139,6 +1183,7 @@ const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 &&
   box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
   apply(cur);
   const xmasEnd = () => { if (xmasOn()) return; clearInterval(xmasT); box.querySelector('[data-st="9"]').remove(); const li = document.getElementById("xlights"); if (li) li.remove(); if (cur === "9") apply("1"); };
+  const nyEnd = () => { const b = box.querySelector('[data-st="12"]'); b.hidden = !nyOn(); if (b.hidden && cur === "12") apply("1"); }; setInterval(nyEnd, 60e3); nyEnd();
   const xmasT = setInterval(xmasEnd, 60e3); xmasEnd();   // every minute: one long timer would run late on a computer that slept
 })();
 
