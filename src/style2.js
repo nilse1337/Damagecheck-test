@@ -94,6 +94,26 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
   // New Year: at the top of the page you see the whole city; scrolling goes down under the street, at a third of the page's speed. A longer page gets more ground under it (the picture repeats)
   function nyScroll(el){ const u = el.querySelector(".nyunder"), h = Math.ceil(Math.max(0, document.documentElement.scrollHeight - innerHeight) * .36) + 60 + "px"; if (u.style.height !== h) u.style.height = h;
     el.style.transform = `translate3d(0,${-(Math.max(0, scrollY) * .36).toFixed(1)}px,0)`; }
+  // New Year: every visit the animals stand somewhere else, always on a floor, a roof, a rope or the water. x = from the middle of the picture, y = where the feet are
+  function nyPets(el){
+    const R = Math.random, mix = a => { a = [...a]; for (let i = a.length; --i > 0;){ const j = R() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const put = (k, x, y, flip = R() < .5, big) => `<i class="nyp${big ? " b" : ""}" style="--k:${k};--x:${x | 0};--y:${y | 0}${flip ? ";transform:scaleX(-1)" : ""}"></i>`;
+    const roofs = mix([[-1160,444],[-380,478],[510,458],[790,444]]), up = mix([1,2,4,8,9,13,16]);
+    el.querySelector(".nytown").innerHTML = roofs.slice(1).map(([x, y], i) => put(up[i], x, y)).join("");
+    let h = "";
+    for (const t of [0, 1920]){   // the picture twice under each other: enough for the longest list
+      const seen = mix([[-848,791],[-800,1816],[-745,1816],[739,1816],[794,1816]]), pets = mix([1,2,3,4,5,6,7,8,9,10,11,12]);
+      const spots = seen.slice(1).concat(mix([[-534,791],[-388,791],[-210,767],[-97,791],[386,791],[536,791],[-408,1893],[-100,1893],[124,1816],[179,1816],[516,1893]]).slice(0, 7));
+      h += put(0, seen[0][0], seen[0][1] + t) + spots.map(([x, y], i) => put(pets[i], x, y + t)).join("");
+      [[-785,0],[139,0],[-170,1],[784,1]].forEach(([c, red]) => { const s = red ? -1 : 1;   // the castles: brown dogs left, huskies right
+        mix([[-17,1046],[19,1048],[52 * s,1086],[93 * s,1147]]).slice(1).forEach(([x, y], i) => { h += put((red ? 16 : 13) + i, c + x, y + t, !red); }); });
+      [-462, 461].forEach(c => [-1, 1].forEach(s => { h += put(s < 0 ? 15 : 18, c + s * (45 + R() * 60), 1147 + t, s < 0); }));
+      const sea = mix([2,3,4]); [-795,-487,-179,129,437,745].forEach((x, i) => { h += put(sea[i % 3], x - R() * 14, 1506 + t, R() < .5, 1); });
+      // one monkey and one cat on a rope, on both sides, in another wall and never as far from the middle, beside the holes in the wall
+      const a = 688 + R() * 18, b = 833 + R() * 5, [m, n] = mix([a, b]), s = R() < .5 ? -1 : 1, [p, q] = mix([450,810,1185,1560]); h += put(0, m * s, p + 112 + t, false, 1) + put(1, -n * s, q + 112 + t, false, 1);
+    }
+    el.querySelector(".nyunder").innerHTML = h;
+  }
   let kTick = 0; const kOnScroll = () => { if (kTick) return; kTick = requestAnimationFrame(() => { kTick = 0; const el = document.getElementById("st8bg"), ny = document.querySelector(".ny #st9bg"); if (el) kerningScroll(el); if (ny) nyScroll(ny); }); };
   function kerning(on){
     let el = document.getElementById("st8bg");
@@ -203,6 +223,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
     if (el && el._v !== v){ if (xro) xro.disconnect(); xro = null; if (el._v === "12") removeEventListener("scroll", kOnScroll); el.remove(); el = null; ["st9snow", "st9aurora"].forEach(i => { const n = document.getElementById(i); if (n) n.remove(); }); }
     if (on && !el){
       el = document.createElement("div"); el.id = "st9bg"; el._v = v; el.innerHTML = ny ? '<div class="stars"></div><div class="nyben"></div><div class="nytown"></div><div class="nyunder"></div>' : '<div class="stars"></div><div class="deco"></div><div class="far"></div><div class="gnd town2"></div><div class="gnd town"></div>';
+      if (ny) nyPets(el);
       el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
       // back to front: northern lights (fixed), the islands and town (scroll with the page), falling snow (fixed)
       const au = document.createElement("canvas"); au.id = "st9aurora";

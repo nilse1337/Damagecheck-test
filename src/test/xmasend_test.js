@@ -30,6 +30,10 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   if(t.includes('08:55')){await p.clock.runFor(7*60e3);assert.deepEqual(await ny(),want(0,0),'New Year over');}
   if(t.startsWith('2026-12-29')){const at=()=>p.evaluate(()=>{const r=q=>document.querySelector(q).getBoundingClientRect();return {town:r('.nytown').bottom-innerHeight,ben:r('.nyben').top,under:r('.nyunder').bottom-innerHeight};}); await p.evaluate(()=>dispatchEvent(new Event('scroll'))); await p.clock.runFor(200); let a=await at(); assert(Math.abs(a.town)<2&&a.ben>=0,'the whole city at the top of the page');
    await p.evaluate(()=>{const d=document.createElement('div');d.style.height='9000px';document.querySelector('main').append(d);scrollTo(0,1e6);dispatchEvent(new Event('scroll'));}); await p.clock.runFor(400); await p.waitForTimeout(200); await p.clock.runFor(200); a=await at(); assert(a.town<-900&&a.under>=0,'a longer page has ground all the way down');
+   // the animals stand somewhere else every time; the monkey and the cat on a rope never as far from the middle as each other
+   const pets=()=>p.evaluate(()=>[...document.querySelectorAll('.nyunder .nyp')].map(e=>[e.className,...['--k','--x','--y'].map(v=>+e.style.getPropertyValue(v))])),l1=await pets();
+   await p.evaluate(()=>{document.querySelector('.dbgstyle [data-st="9"]').click();document.querySelector('.dbgstyle [data-st="12"]').click();});const l2=await pets();assert(l1.length>60&&l1.length===l2.length&&l1.join()!==l2.join(),'animals moved');
+   for(const l of [l1,l2])for(const f of [n=>n<1920,n=>n>=1920]){const [m,c]=[0,1].map(k=>l.find(e=>e[0].includes(' b')&&e[1]===k&&f(e[3])));assert(m[2]*c[2]<0&&Math.abs(Math.abs(m[2])-Math.abs(c[2]))>100&&m[3]!==c[3],'ropes not mirrored');}
    await p.evaluate(()=>document.querySelector('.dbgstyle [data-st="9"]').click());assert(await p.evaluate(()=>!document.querySelector('.nytown')&&!!document.querySelector('#st9bg .town')&&document.querySelectorAll('#st9bg,#st9aurora,#st9snow').length===3),'Christmas again');}
   assert(!errs.length,errs.join()); await c.close();}
  // the admin page: only the lights
