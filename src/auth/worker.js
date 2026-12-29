@@ -49,7 +49,7 @@ export default {
       if (url.pathname === "/telegram" && req.method === "POST") return await telegram(req, env);   // Niels's Telegram bot, with the secret Telegram got from setWebhook
       if (url.pathname === "/online" || url.pathname === "/chars") ctx.waitUntil(fillChars(env).catch(e => console.log("fill", e.message)));
       if (url.pathname === "/online") ctx.waitUntil(mlTick(env).catch(e => console.log("maple leaf", e.message)));
-      if (url.pathname === "/online") return await online(origin, env, out);
+      if (url.pathname === "/online") return await online(req, origin, env, out);
       if (url.pathname === "/announcements") return await announcements(origin, env, out);
       if (url.pathname === "/announce-look" && req.method === "POST") return await announceLook(req, env, out);   // from Claude, with the one-time key of that request
       if (url.pathname === "/request-done" && req.method === "POST") return await requestDone(req, env, out);   // from Claude, with the one-time key of that request
@@ -209,29 +209,39 @@ async function styleTimers(env){
 }
 // "N online" under the site's logo = the number of active logins (unexpired sessions), the same number as "active logins" on the admin page,
 // plus "N scans" = how many stat window scans have been saved, and off = the switches that are off (the site and the GitHub Actions read it here).
-async function online(origin, env, out){
+async function online(req, origin, env, out){
   if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
   // both counts read every row, and every open page asks each minute: counted once per 5 minutes for all visitors (D1's free plan allows 5 million rows a day), kept in the answers table hub86
   const now = Date.now(), old = await env.DB.prepare("SELECT data FROM hub86 WHERE k = 'online' AND t > ?").bind(now - 3e5).first();
   let c = old && JSON.parse(old.data);
   if (!c){
-    c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COALESCE(SUM(usd), 0) FROM kofi WHERE t >= ?) AS got").bind(now, monthStart(now)).first();
+    c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COALESCE(SUM(eur), 0) FROM kofi WHERE t >= ?) AS got").bind(now, monthStart(now)).first();
     await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('online', ?, ?)").bind(JSON.stringify(c), now).run(); }
   await styleTimers(env); const off = await offKeys(env), ann = (await env.DB.prepare("SELECT MAX(t) AS t FROM announcements").first()).t || 0;   // ann: changed = the page fetches /announcements again
-  return out({ok: true, ...c, goal: COST, off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
+  const fx = await rates(env), cur = MONEY[(req.cf || {}).country], per = fx[cur] || 1;   // the support bar in the money of the visitor's country; not known = euros
+  return out({ok: true, ...c, got: c.got * per, goal: COST * per, cur: fx[cur] ? cur : "EUR", off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
 }
 
 /* ---------- the support bar in the footer: what came in through Ko-fi this calendar month (UTC) against what the website costs ----------
    Ko-fi calls /kofi after every payment (ko-fi.com/manage/webhooks; form field "data" = JSON). Only the SHA-256 of the token there is kept (hub86 'kofi'), an owner
-   fills it in on the admin page, Ads. We keep the id, the amount in dollars and the moment, never who paid. Its test button counts as 0: it only shows that the link works. */
-const COST = 200, KOFI_USD = {USD: 1, EUR: 1.07, GBP: 1.28}, KOFI_TEST = "00000000-1111-2222-3333-444444444444";   // dollars a month; about what a coin is worth, good enough for a bar
+   fills it in on the admin page, Ads. We keep the id, the amount in euros and the moment, never who paid. Its test button counts as 0: it only shows that the link works. */
+const COST = 110, KOFI_TEST = "00000000-1111-2222-3333-444444444444";   // euros a month
+// country -> money, only what the European Central Bank has a rate for
+const MONEY = Object.fromEntries("USD US PR GU EC SV PA,JPY JP,CZK CZ,DKK DK GL FO,GBP GB IM JE GG,HUF HU,PLN PL,RON RO,SEK SE,CHF CH LI,ISK IS,NOK NO,TRY TR,AUD AU,BRL BR,CAD CA,CNY CN,HKD HK,IDR ID,ILS IL,INR IN,KRW KR,MXN MX,MYR MY,NZD NZ,PHP PH,SGD SG,THB TH,ZAR ZA".split(",").flatMap(x => { const [m, ...L] = x.split(" "); return L.map(c => [c, m]); }));
+// what one euro is worth, from the European Central Bank, looked up twice a day (hub86 'fx'). No answer: the last ones stay, tried again after an hour
+async function rates(env){
+  const now = Date.now(), old = await env.DB.prepare("SELECT data, t FROM hub86 WHERE k = 'fx'").first(), was = old ? JSON.parse(old.data) : {}; if (old && old.t > now - 12 * 3600e3) return was;
+  let fx = {}; try { const x = await (await fetch("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml", {signal: AbortSignal.timeout(4000)})).text(); for (const [, m, r] of x.matchAll(/currency=['"]([A-Z]{3})['"] rate=['"]([\d.]+)['"]/g)) if (+r > 0) fx[m] = +r; } catch (e) {}
+  const ok = Object.keys(fx).length > 0; if (!ok) fx = was;
+  await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('fx', ?, ?)").bind(JSON.stringify(fx), ok ? now : now - 11 * 3600e3).run(); return fx;
+}
 const monthStart = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
 async function kofi(req, env, out){
   const t = await req.text(); let b; if (t.length < 60000) try { b = JSON.parse(new URLSearchParams(t).get("data")); } catch (e) {}
   const key = await env.DB.prepare("SELECT data FROM hub86 WHERE k = 'kofi'").first();
   if (!b || !key || await sha(String(b.verification_token || "")) !== key.data) return out({ok: false, error: "not allowed"}, 403);
   const n = +b.amount, id = String(b.message_id || "").slice(0, 80), at = Date.parse(b.timestamp) || Date.now(); if (!id || !(n >= 0 && n < 1e6)) return out({ok: false, error: "bad request"}, 400);
-  await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO kofi (id, usd, t) VALUES (?, ?, ?)").bind(id, b.kofi_transaction_id === KOFI_TEST ? 0 : Math.round(n * (KOFI_USD[b.currency] || 1) * 100) / 100, at),   // sent twice = the same id, counts once
+  await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO kofi (id, eur, t) VALUES (?, ?, ?)").bind(id, b.kofi_transaction_id === KOFI_TEST ? 0 : Math.round(n / ((await rates(env))[b.currency] || 1) * 100) / 100, at),   // sent twice = the same id, counts once
     env.DB.prepare("UPDATE hub86 SET t = 0 WHERE k = 'online'")]);   // counted again at the next look, so the bar moves right away
   if (b.kofi_transaction_id !== KOFI_TEST) await tg(env, `☕ Ko-fi: ${n} ${String(b.currency || "").replace(/[^A-Z]/g, "").slice(0, 3)} came in (${String(b.type || "payment").replace(/[^\w ]/g, "").slice(0, 30)})`);
   return out({ok: true});
@@ -1315,7 +1325,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS spots (id TEXT PRIMARY KEY, user TEXT, name TEXT, link TEXT, side TEXT, weeks INTEGER, state TEXT, t INTEGER, at INTEGER, til INTEGER)"),   // ads and requests for one
     env.DB.prepare("CREATE TABLE IF NOT EXISTS parties (world TEXT PRIMARY KEY, data TEXT, t INTEGER)"),   // the party finder: one row per world
     env.DB.prepare("CREATE TABLE IF NOT EXISTS partybots (guild TEXT, world TEXT, channel TEXT, PRIMARY KEY (guild, world))"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS kofi (id TEXT PRIMARY KEY, usd REAL, t INTEGER)"),   // payments through Ko-fi, for the support bar
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS kofi (id TEXT PRIMARY KEY, eur REAL, t INTEGER)"),   // payments through Ko-fi, for the support bar
     env.DB.prepare("CREATE TABLE IF NOT EXISTS spotpics (id TEXT PRIMARY KEY, pic TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS medals (user TEXT PRIMARY KEY, code TEXT UNIQUE, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS invited (who TEXT PRIMARY KEY, by TEXT, t INTEGER)"),
@@ -1339,7 +1349,7 @@ async function ensure(env){
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_char ON reports(LOWER(char), t)").run();   // without it every saved character reads all reports (fillChars)
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
-  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT", "kofi RENAME COLUMN usd TO eur"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
   try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
   try { await oldLevels(env.DB); } catch (e) { console.log("old levels", e.message); }
   ready = true;
@@ -1486,7 +1496,7 @@ async function admin(req, url, env, me, out){
   if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), requests: await withLetters(db, "WHERE topic IS NOT 'ads' ORDER BY t DESC LIMIT 1000")});
   if (p === "spots" && req.method === "GET"){
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
-    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN usd END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
+    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   if (p === "styles" && req.method === "GET"){ await styleTimers(env); return out({ok: true, timers: (await db.prepare("SELECT k, at, state FROM styletimers ORDER BY at").all()).results, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
@@ -1701,13 +1711,13 @@ async function tgStats(env){
   const [r] = (await db.batch([db.prepare(`SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM users WHERE created >= ?1) AS newToday, (SELECT COUNT(*) FROM users WHERE created >= ?2) AS newWeek,
     (SELECT COUNT(*) FROM sessions WHERE expires > ?3) AS logins, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COUNT(*) FROM reports WHERE kind = 'stats' AND t >= ?1) AS scansToday,
     (SELECT COUNT(*) FROM reports WHERE kind = 'stats' AND t >= ?2) AS scansWeek, (SELECT COUNT(*) FROM chars) AS chars, (SELECT COUNT(*) FROM suggestions WHERE status = 'new') AS open,
-    (SELECT COUNT(*) FROM suggestions WHERE t >= ?1) AS suggToday, (SELECT COUNT(*) FROM reports WHERE kind = 'item' AND t >= ?1) AS fbToday, (SELECT COALESCE(SUM(usd), 0) FROM kofi WHERE t >= ?4) AS kofi`)
+    (SELECT COUNT(*) FROM suggestions WHERE t >= ?1) AS suggToday, (SELECT COUNT(*) FROM reports WHERE kind = 'item' AND t >= ?1) AS fbToday, (SELECT COALESCE(SUM(eur), 0) FROM kofi WHERE t >= ?4) AS kofi`)
     .bind(d.start, week, now, monthStart(now))]))[0].results;
   const v = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'visitors'").first().catch(() => null), vis = v && JSON.parse(v.data);
   const today = vis && vis.days ? vis.days[d.date] : null;
   return [`📅 Today (${d.date})`, `👥 Visitors: ${today != null ? today : "?"}${vis && vis.tot && vis.tot["7"] != null ? ` · 7 days: ${vis.tot["7"]}` : ""}${v ? ` (counted ${nlTime(v.t)})` : ""}`,
     `🆕 New accounts: ${r.newToday} · 7 days: ${r.newWeek}`, `📸 Stat scans: ${r.scansToday} · 7 days: ${r.scansWeek}`, `💬 Item feedback: ${r.fbToday} · requests: ${r.suggToday}`, "",
-    `In all: ${r.users} accounts (${r.logins} logged in), ${r.chars} characters, ${r.scans} scans`, `📥 Open requests: ${r.open}`, `☕ Ko-fi this month: $${Math.round(r.kofi)} of $${COST}`].join("\n");
+    `In all: ${r.users} accounts (${r.logins} logged in), ${r.chars} characters, ${r.scans} scans`, `📥 Open requests: ${r.open}`, `☕ Ko-fi this month: €${Math.round(r.kofi)} of €${COST}`].join("\n");
 }
 const TG_HELP = "Commands:\n/stats – today and totals\n/requests – the open requests\n/feedback – the last item feedback comments\n/users – the newest accounts\n/user <name> – find an account\n/switches – what is switched off\n/help – this list";
 async function tgAnswer(env, text){
