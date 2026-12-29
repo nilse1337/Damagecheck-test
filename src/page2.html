@@ -3573,6 +3573,12 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
   <div class="mhead"><h3 id="syncTitle">📱 Open on your phone</h3><button class="btn small" data-close="syncModal" style="margin-left:auto">✕</button></div>
   <div id="syncBody"></div>
 </div></div>
+<div class="modal" id="kofiModal"><div class="panel" style="max-width:440px;padding:14px">
+  <div class="mhead"><h3>☕ Support Damage Check</h3><button class="btn small" data-close="kofiModal" style="margin-left:auto">✕</button></div>
+  <p class="note" style="margin:0 0 10px">The tool is free. If it helped you, a coffee keeps it updated. Thank you!</p>
+  <div id="kofiFrame" style="border-radius:10px;overflow:hidden;background:#f9f9f9;min-height:200px"></div>
+  <p class="note" style="margin:8px 0 0;text-align:center"><a href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener" style="color:var(--accent)">Open Ko-fi in a new tab ↗</a></p>
+</div></div>
 <div class="modal" id="sfContact"><div class="panel" style="max-width:480px">
   <div class="mhead"><h3 id="cfTitle">✉ Contact</h3><button class="btn small" data-close="sfContact" style="margin-left:auto">✕</button></div>
   <div class="seg cfseg" style="margin:0 0 10px"><button type="button" data-cftype="bug" class="on">🐞 Report a problem</button><button type="button" data-cftype="idea">💡 Give a suggestion</button></div>
@@ -5833,6 +5839,7 @@ document.addEventListener("click", ev => { const c = ev.target.closest("[data-mc
 $("fSpecial").onchange = e => { S.showSpecial = e.target.checked; renderAll(); };
 $("btnResetFilters").onclick = () => { const L = listState(); if (L){ L.q = ""; L.cat = -1; if (L.f) L.f = {}; renderList(); return; } Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all", exclude:[], showSpecial:false}); $("inSearch").value = ""; renderAll(); };
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-sfpop]"); if (b) $(b.dataset.sfpop).classList.add("open"); });
+document.querySelector(".sf-kofi").onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); const f = $("kofiFrame"); if (!f.firstChild) f.innerHTML = '<iframe src="https://ko-fi.com/damagecheck/?hidefeed=true&widget=true&embed=true&preview=true" title="Ko-fi" style="border:none;width:100%;display:block;background:#f9f9f9" height="640"></iframe>'; $("kofiModal").classList.add("open"); };
 /* contact form: messages go by e-mail through a form service (the address itself is only stored there, never in this page).
    Spam guard: hidden trap field, a minimum time on the form, link limit, and at most 2 messages per day per browser */
 const CF_KEY = "2a05b34f-6a24-4fd8-8be1-ffe4ce137d09";
