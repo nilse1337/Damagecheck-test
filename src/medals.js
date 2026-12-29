@@ -90,10 +90,10 @@ function medalCheck(){
     if (MED.row && !MED.row.includes(m.k) && MED.row.includes(null)) medalPlace(m.k, MED.row.indexOf(null)); });
   if (any){ medalSave(); medalDraw(); medalCheck(); }   // again: a new medal counts for Show-off
 }
-async function medalSync(){
+async function medalSync(){   // in a frame (?win) it only reads: what counts as seen or won there was never shown
   if (!window.__dcPost || !window.__dcIn()) return;
   const sent = JSON.stringify(MED); let by = null; try { by = localStorage.getItem("dc_invite_v1"); } catch(e){}
-  try { const r = await __dcPost("/medals", {ev:MED.ev, got:MED.got, row:MED.row, frame:MED.frame, rowT:MED.rowT, by}); if (!r.ok) return;
+  try { const r = await __dcPost("/medals", window.__win ? {} : {ev:MED.ev, got:MED.got, row:MED.row, frame:MED.frame, rowT:MED.rowT, by}); if (!r.ok) return;
     if (by) localStorage.removeItem("dc_invite_v1");
     if (r.xmas) setTimeout(xmasGift, 0);
     // changed something meanwhile (a border put on)? Then yours stays, and that save syncs again
@@ -297,7 +297,7 @@ function medalCard({won, pick, L = [], r = medalRank(L[L.length - 1])}){
   document.body.appendChild(d); return d;
 }
 let medalUp = null, medalLoop = 0;
-function medalPop(){
+function medalPop(){ if (window.__win) return;
   const phone = matchMedia("(max-width:900px)").matches;
   const news = annOwn("medal") && medalQ.length, won = frameWon(), pick = !won && !news && annOwn("border") && framePicks() && Math.floor(medalTotal() / FRAME_PER) > (MED.picked || 0) ? framePicks() : 0, own = !!won && won.startsWith("my"); if (!news && !won && !pick || medalUp || document.hidden || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov,.annpop".replace(".open", own ? ".open:not(#bannerModal)" : ".open") + (phone ? ",.updtoast" : ""))) return;
   const L = won ? ["b-" + won] : pick ? ["pick"] : medalQ.length > 2 ? medalQ.splice(0) : [medalQ.shift()], k = L[L.length - 1];
