@@ -1261,7 +1261,7 @@ const ML_TABLES = ["CREATE TABLE IF NOT EXISTS mlusers (user TEXT PRIMARY KEY, p
 // everything of one account, also used when the account is deleted (forget)
 const ML_FORGET = ["DELETE FROM mlpics WHERE id IN (SELECT id FROM mlposts WHERE user = ?1)", "DELETE FROM mlleafs WHERE user = ?1 OR post IN (SELECT id FROM mlposts WHERE user = ?1)", "DELETE FROM mlnotes WHERE user = ?1 OR post IN (SELECT id FROM mlposts WHERE user = ?1)",
   "DELETE FROM mlposts WHERE user = ?1", "DELETE FROM mlbuds WHERE a = ?1 OR b = ?1", "DELETE FROM mlblocks WHERE a = ?1 OR b = ?1", "DELETE FROM mlstate WHERE user = ?1", "DELETE FROM mlusers WHERE user = ?1"];
-const mlAuto = a => { a = a && typeof a === "object" ? a : {}; return {...Object.fromEntries(ML_AUTO.map(k => [k, a[k] !== false])), hours: [1, 2, 3, 4, 6].includes(a.hours) ? a.hours : 2, off: (Array.isArray(a.off) ? a.off : []).filter(x => /^(windia|zenith)\/[a-z0-9]{3,12}$/.test(x)).slice(0, CHAR_OWN)}; };
+const mlAuto = a => { a = a && typeof a === "object" ? a : {}; return {...Object.fromEntries(ML_AUTO.map(k => [k, a[k] !== false])), news: a.news !== false, hours: [1, 2, 3, 4, 6].includes(a.hours) ? a.hours : 2, off: (Array.isArray(a.off) ? a.off : []).filter(x => /^(windia|zenith)\/[a-z0-9]{3,12}$/.test(x)).slice(0, CHAR_OWN)}; };
 // the characters somebody may use: claimed by a stat window scan, so nobody can take somebody else's name by typing it in
 const mlChars = async (env, id) => (await env.DB.prepare("SELECT world, shown AS name, level, job FROM chars WHERE user = ? AND level > 0 AND fault IS NULL AND lvby IN ('scan', 'admin') ORDER BY t DESC").bind(id).all()).results;
 // what ?1 may see of posts p: own ones, those for everyone, those of buddies. Never of someone who blocked them or whom they blocked, and nothing of banned accounts
@@ -1318,7 +1318,7 @@ async function mlGrind(env, u, now){
    A day that was posted once never comes back, also not after an admin removed it */
 const ML_PAPER = "https://nilse1337.github.io/Damagecheck-test/maple-leaf/news.json";
 async function mlNews(env, now){
-  const db = env.DB, o = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'mlnews'").first(), last = o && o.data || ""; if (last >= new Date(now - 864e5).toISOString().slice(0, 10) || o && now - o.t < 20 * 6e4) return;
+  const db = env.DB, o = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'mlnews'").first(), last = o && o.data || ""; if (last >= new Date(now - 864e5).toISOString().slice(0, 10) || o && now - o.t < 5 * 6e4) return;
   await db.prepare("INSERT INTO hub86 (k, data, t) VALUES ('mlnews', '', ?1) ON CONFLICT(k) DO UPDATE SET t = ?1").bind(now).run();
   const r = await fetch(ML_PAPER, {headers: {"User-Agent": "damagecheck.it/1.0"}}); if (!r.ok) return; const L = Object.entries(await r.json()).filter(([d]) => /^\d{4}-\d\d-\d\d$/.test(d) && d > last).sort().slice(-8); if (!L.length) return;
   await db.batch([db.prepare("INSERT OR IGNORE INTO mlusers (user, pid, world, name, bio, auto, see, t, seen) VALUES ('news', 'news', '', 'Maple Leaf', 'The news of Classic World, every day.', '{}', 'all', ?1, ?1)").bind(now),
@@ -1384,7 +1384,7 @@ async function social(req, env, user, origin, out){
   if (op === "feed"){
     const who = b.who === "bud" || b.who === "all" ? b.who : null, id = !who && b.who ? await one(b.who) : null, n = Math.min(20, cNum(b.n, 20) || 15); if (!who && !id && !b.id) return bad("not found", 404);
     const P = await rows(`SELECT p.*, u.pid, (SELECT COUNT(*) FROM mlleafs WHERE post = p.id) AS leafs, (SELECT COUNT(*) FROM mlnotes WHERE post = p.id) AS notes, EXISTS (SELECT 1 FROM mlleafs WHERE post = p.id AND user = ?1) AS mine FROM mlposts p JOIN mlusers u ON u.user = p.user
-      WHERE p.t < ?2 AND ${ML_SEES} AND ${b.id ? "p.id = ?3" : id ? "p.user = ?3" : who === "bud" ? `p.user IN (${ML_BUDS}) AND ?3 IS NULL` : "?3 IS NULL"} ORDER BY p.t DESC LIMIT ${n + 1}`, me, cNum(b.before, 1e14) || now + 1e6, b.id ? String(b.id) : id);
+      WHERE p.t < ?2 AND ${ML_SEES} ${who === "all" && !mlAuto(JSON.parse(u.auto)).news ? "AND p.user != 'news'" : ""} AND ${b.id ? "p.id = ?3" : id ? "p.user = ?3" : who === "bud" ? `p.user IN (${ML_BUDS}) AND ?3 IS NULL` : "?3 IS NULL"} ORDER BY p.t DESC LIMIT ${n + 1}`, me, cNum(b.before, 1e14) || now + 1e6, b.id ? String(b.id) : id);
     // the last two comments stand under every post (a short list, with n, doesn't show them)
     const N = b.n || !P.length ? [] : await rows(`SELECT * FROM (SELECT n.id, n.post, n.text, n.t, n.user, u.pid, u.world, u.name, ROW_NUMBER() OVER (PARTITION BY n.post ORDER BY n.t DESC) AS k FROM mlnotes n JOIN mlusers u ON u.user = n.user WHERE n.post IN (SELECT value FROM json_each(?2)) AND n.user NOT IN (${ML_OUT})) WHERE k <= 2 ORDER BY t`, me, J(P.slice(0, n).filter(p => p.notes).map(p => p.id))), adm = N.length > 0 && await isAdmin(env, me);
     return out({ok: true, more: P.length > n, posts: P.slice(0, n).map(({user: by, ...p}) => { const x = {...p, data: JSON.parse(p.data), own: by === me}; return {...x, line: mlLine(x), last: N.filter(c => c.post === p.id).map(({user: w, post, k, ...c}) => ({...c, can: w === me || by === me || adm}))}; })});
@@ -1415,8 +1415,22 @@ async function social(req, env, user, origin, out){
   if (op === "buds"){   // your buddies, who asked, and who you may know: names is the in-game buddy list this browser has from the Your friends tile
     const names = (Array.isArray(b.names) ? b.names : []).filter(charName).slice(0, 200).map(n => n.toLowerCase()), world = WORLDS.includes(b.world) ? b.world : "windia";
     const ids = (await rows(`SELECT b AS id FROM mlbuds WHERE a = ?1 UNION SELECT a FROM mlbuds WHERE b = ?1`, me)).map(r => r.id), know = names.length ? (await rows("SELECT s.user AS id, s.world || '/' || s.name AS k, u.auto FROM mlstate s JOIN mlusers u ON u.user = s.user WHERE s.world = ?1 AND s.name IN (SELECT value FROM json_each(?2)) AND s.user != ?3", world, J(names), me)).filter(x => !mlAuto(JSON.parse(x.auto)).off.includes(x.k)).map(r => r.id) : [];
-    const L = await people([...new Set([...ids, ...know])]), out2 = L.filter(p => p.rel === "bud"); return out({ok: true, buds: bare(out2), asked: bare(L.filter(p => p.rel === "asked")), sent: bare(L.filter(p => p.rel === "sent")), know: bare(L.filter(p => !p.rel))}); }
-  if (op === "bud"){ const id = await one(b.pid); if (!id || id === me || id === "news") return bad("not found", 404);
+    const L = await people([...new Set([...ids, ...know])]), out2 = L.filter(p => p.rel === "bud"); return out({ok: true, buds: bare(out2), asked: bare(L.filter(p => p.rel === "asked")), sent: [...bare(L.filter(p => p.rel === "sent")), ...(await rows("SELECT ask FROM mlbuds WHERE a = ?1 AND ok = 0 AND ask IS NOT NULL AND b NOT IN (SELECT user FROM mlusers)", me)).map(r => { const [world, name] = r.ask.split("/"); return {world, name, rel: "sent"}; })], know: bare(L.filter(p => !p.rel))}); }
+  if (op === "follow"){ await q("UPDATE mlusers SET auto = json_set(auto, '$.news', json(?)) WHERE user = ?", b.on ? "true" : "false", me).run(); return out({ok: true}); }   // the daily news in Everyone
+  if (op === "near"){   // people like you, for who has no buddies yet: characters claimed on Damage Check, also of people who aren't here yet (their character page is public). Of somebody who is here only the character they picked
+    const c = await q("SELECT level, job, score, (SELECT MAX(expires) FROM sessions WHERE user = ?1) AS at, (SELECT json_extract(data, '$.guild') FROM mlstate WHERE world = ?2 AND name = LOWER(?3)) AS guild FROM chars WHERE world = ?2 AND name = LOWER(?3)", me, u.world, u.name).first(); if (!c) return out({ok: true, near: []});
+    const L = await rows(`SELECT c.user, c.shown AS name, c.level, c.job, c.score, c.hide, m.pid, (SELECT MAX(expires) FROM sessions WHERE user = c.user) AS at, json_extract(s.data, '$.guild') AS guild FROM chars c LEFT JOIN mlusers m ON m.user = c.user LEFT JOIN mlstate s ON m.user IS NOT NULL AND s.world = c.world AND s.name = c.name
+      WHERE c.world = ?2 AND c.user IS NOT NULL AND c.user != ?1 AND c.level BETWEEN ?3 - 20 AND ?3 + 20 AND c.fault IS NULL AND c.lvby IN ('scan', 'admin') AND (m.user IS NULL OR m.world = c.world AND LOWER(m.name) = c.name) AND c.user NOT IN (${ML_OUT}) AND c.user NOT IN (SELECT b FROM mlbuds WHERE a = ?1 UNION SELECT a FROM mlbuds WHERE b = ?1)`, me, u.world, c.level);
+    const fam = j => Object.keys(FAM).find(k => FAM[k].test(j)), hour = t => t / 36e5 % 24, seen = new Set();   // at: the moment of the last login. It only helps the order: when somebody plays is never told
+    const near = L.map(p => { const dl = Math.abs(p.level - c.level), gs = c.score && p.score && !charHides(p, "score") && !charHides(p, "levels") ? Math.abs(p.score / c.score - 1) : null, kin = fam(p.job) && fam(p.job) === fam(c.job), mates = c.guild && p.guild === c.guild, dh = p.at && c.at ? Math.abs(hour(p.at) - hour(c.at)) : 12;
+      return {user: p.user, d: dl + (gs === null ? 5 : Math.min(10, gs * 20)) - (kin ? 4 : 0) - (mates ? 8 : 0) - (Math.min(dh, 24 - dh) <= 2 ? 2 : 0) - (p.pid ? 5 : 0), pid: p.pid || undefined, world: u.world, name: p.name, level: p.level, job: p.job, rel: "",
+        why: [mates && "same guild", dl <= 2 && "your level", gs !== null && gs <= .1 && "gear score like yours", kin && `also a ${fam(p.job).toLowerCase()}`].filter(Boolean).slice(0, 2)}; }).sort((a, b) => a.d - b.d).filter(p => !seen.has(p.user) && seen.add(p.user)).slice(0, 10);
+    return out({ok: true, near: near.map(({user, d, ...p}) => p)}); }
+  if (op === "bud"){ const ask = !b.pid && WORLDS.includes(b.world) && charName(String(b.name)) ? b.world + "/" + b.name : null;   // somebody who isn't here yet: the request waits until they make a profile
+    if (ask){ const w = await q(`SELECT user FROM chars WHERE world = ?2 AND name = LOWER(?3) AND user IS NOT NULL AND user != ?1 AND level > 0 AND fault IS NULL AND lvby IN ('scan', 'admin') AND user NOT IN (SELECT user FROM mlusers) AND user NOT IN (${ML_OUT})`, me, b.world, b.name).first(); if (!w) return bad("not found", 404);
+      if (b.on === false) await q("DELETE FROM mlbuds WHERE a = ? AND b = ? AND ask = ?", me, w.user, ask).run();
+      else if (!(await q("INSERT OR IGNORE INTO mlbuds (a, b, ok, t, ask) SELECT ?1, ?2, 0, ?3, ?4 WHERE (SELECT COUNT(*) FROM mlbuds WHERE a = ?1 AND ok = 0) < 50", me, w.user, now, ask).run()).meta.changes) return bad("too many", 429); return out({ok: true, who: null}); }
+    const id = await one(b.pid); if (!id || id === me || id === "news") return bad("not found", 404);
     if (b.on === false) await q("DELETE FROM mlbuds WHERE a = ?1 AND b = ?2 OR a = ?2 AND b = ?1", me, id).run();
     else { if (!(await people([id])).length) return bad("not found", 404);
       if (!(await q("UPDATE mlbuds SET ok = 1, t = ? WHERE a = ? AND b = ? AND ok = 0", now, id, me).run()).meta.changes){   // they had asked already: now you are buddies
@@ -1440,7 +1454,8 @@ const ML_NEWS = `SELECT l.t, 'leaf' AS what, l.user AS who, l.post FROM mlposts 
 // the starting point of every character: from here on something new is news
 const mlStart = (env, id, C) => C.length ? env.DB.batch(C.map(c => env.DB.prepare("INSERT INTO mlstate (world, name, user, data) SELECT world, name, user, json_object('level', level, 'score', score, 'src', json_object('scan', 1)) FROM chars WHERE world = ?1 AND name = ?2 AND user = ?3 ON CONFLICT(world, name) DO UPDATE SET user = excluded.user, data = excluded.data, cr = 0 WHERE mlstate.user != excluded.user").bind(c.world, c.name.toLowerCase(), id))) : null;
 async function socialPic(url, env){
-  const r = await env.DB.prepare("SELECT pic FROM mlpics WHERE id = ?").bind(url.pathname.slice(12)).first();
+  const id = url.pathname.slice(12); if (id.startsWith("news")) return new Response(null, {status: await env.DB.prepare("SELECT 1 FROM mlposts WHERE id = ? AND user = 'news'").bind(id).first() ? 204 : 404});   // is the news of that day posted?
+  const r = await env.DB.prepare("SELECT pic FROM mlpics WHERE id = ?").bind(id).first();
   return r ? new Response(Uint8Array.from(atob(r.pic), c => c.charCodeAt(0)), {headers: {"Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*"}}) : new Response("", {status: 404});
 }
 
@@ -1498,6 +1513,7 @@ async function ensure(env){
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_char ON reports(LOWER(char), t)").run();   // without it every saved character reads all reports (fillChars)
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
+  try { await env.DB.prepare("ALTER TABLE mlbuds ADD COLUMN ask TEXT").run(); } catch (e) {}   // already there. The character that was asked, of somebody who isn't on Maple Leaf yet
   for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
   await env.DB.batch([env.DB.prepare("CREATE INDEX IF NOT EXISTS kofi_user ON kofi(user)")]);
   try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
