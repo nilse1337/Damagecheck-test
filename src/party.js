@@ -83,8 +83,8 @@ function drawForm(){
   $("charBox").innerHTML = !inn ? "" : !chars ? `<p class="pf-muted">Loading your characters</p>` : L.length ? `<label for="pf-char">Character</label><select id="pf-char">${L.map(x => `<option value="${esc(x.name)}" ${x.name === old ? "selected" : ""}>${esc(x.name)}, level ${+x.level} ${esc(jobN(x.job))}</option>`).join("")}</select>`
     : `<p>No scanned character in ${WN[world]} yet. Scan your stat window and it appears here.</p><p><button type="button" class="btn" data-scan>Scan a character</button></p>`;
   $("charBox").hidden = !$("charBox").innerHTML; $("dmBox").hidden = !inn || !(P && P.bot); $("make").hidden = !inn;
-  $("send").textContent = !inn ? "Log in with Discord" : queued(P && P.mine) ? "Change my queue" : "Queue"; $("send").disabled = busy || inn && !c; $("make").disabled = busy || !c;
-  $("how").textContent = !inn ? "Your Discord login on Damage Check works here too." : kind === "any" ? "Queue: you stand in the player queue and get an invite here. Make a party: pick where to go first, then you set who can join." : `Queue: you join a party that suits you${kind === "map" ? ", with players at most 10 levels away" : ""}, or wait in the player queue. Make a party: you set who can join.`;
+  $("send").textContent = !inn ? "Log in with Discord" : queued(P && P.mine) ? "Change my queue" : "Queue"; $("send").disabled = busy || inn && !c; $("make").disabled = busy || !c || kind === "any";
+  $("how").textContent = !inn ? "Your Discord login on Damage Check works here too." : kind === "any" ? "Use Queue if you want to join a party anywhere: you get an invite here. To make a party, pick a party quest or a map." : `Queue: you join a party that suits you${kind === "map" ? ", with players at most 10 levels away" : ""}, or wait in the player queue. Make a party: you set who can join.`;
 }
 function drawMine(){
   const p = P && P.mine, el = $("mine"); el.hidden = !p; $("find").hidden = !!p && !queued(p); if (!p || !D){ el._h = ""; return; }
@@ -136,16 +136,16 @@ async function act(b, err){
 }
 const login = () => location.href = W + "/login?return=" + encodeURIComponent(location.origin + location.pathname);
 $("form").addEventListener("submit", ev => { ev.preventDefault(); if (!token()) return login(); if (!what && kind !== "any"){ $("err").textContent = "Pick a map first."; return; } act({op: "queue", kind, what, run: kind === "pq" ? runs($("runs")) : []}, "err"); });
-$("form").addEventListener("change", ev => { if (ev.target.name === "what") what = ev.target.value; if (ev.target.id === "pf-char") drawPick(); drawForm(); drawList(); });
+$("form").addEventListener("change", ev => { $("err").textContent = ""; if (ev.target.name === "what") what = ev.target.value; if (ev.target.id === "pf-char") drawPick(); drawForm(); drawList(); });
 $("q").addEventListener("input", drawPick); $("fit").addEventListener("change", drawList);
 box.addEventListener("click", async ev => { const b = ev.target.closest("button"); if (!b) return; const d = b.dataset;
-  if (d.k){ kind = d.k; what = ""; drawPick(); drawForm(); } else if (d.s !== undefined){ show = d.s; drawList(); } else if (d.t){ tab = d.t; drawList(); }
+  if (d.k){ kind = d.k; what = $("err").textContent = ""; drawPick(); drawForm(); } else if (d.s !== undefined){ show = d.s; drawList(); } else if (d.t){ tab = d.t; drawList(); }
   else if ("pmap" in d) mapOpen(); else if ("pick" in d) pickAsk(); else if (d.inv) act({op: "invite", n: d.inv}, "lerr"); else if ("seek" in d) act({op: "seek", on: !!d.seek}, "merr");
   else if ("scan" in d){ $$("btnNewScan").click(); }
   else if (d.join){ if (!token()) return login(); if (!me()){ $("lerr").textContent = `You need a scanned character in ${WN[world]} first. Press New scan at the top.`; return; } act({op: "join", id: d.join}, "lerr"); }
   else if (d.close) act({op: "close", id: d.close}, "lerr"); else if (d.op) act({op: d.op, n: d.n, id: d.id}, "merr");
   else if (d.copy){ const t = b.textContent; try { await navigator.clipboard.writeText(d.copy); b.textContent = "Copied"; } catch (e) { b.textContent = "Couldn't copy"; } setTimeout(() => b.textContent = t, 1500); }
-  else if ("edit" in d) settings(P.mine); else if (b.id === "pf-make"){ if (!what){ $("err").textContent = "Pick a party quest or a map for your party first."; return; } $("err").textContent = ""; settings(); }
+  else if ("edit" in d) settings(P.mine); else if (b.id === "pf-make"){ if (!what){ $("err").textContent = "Pick a map first."; return; } $("err").textContent = ""; settings(); }
   else if ("start" in d) startAsk(); else if ("stop" in d) stopAsk(d.stop); });
 
 /* ---------- the windows: settings of a party, its start, and whether it still goes on ---------- */
