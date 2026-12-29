@@ -136,6 +136,8 @@ h3{margin:0 0 10px;font-size:16px}
 .adrow{width:min(760px,calc(100vw - 84px));display:flex;flex-wrap:wrap;gap:16px;padding:14px 0;border-top:1px solid var(--line)}.adrow > div{flex:1 1 320px;min-width:0;max-width:640px}.adrow img{border-radius:8px}.adrow h4{margin:0 0 6px;font-size:16px}.adrow .kv span{overflow-wrap:anywhere}.adrow label{display:block;margin-top:12px;font-weight:600}.adrow textarea{width:100%;height:92px;font:inherit;font-size:14px;resize:vertical;margin:4px 0 10px}
 .reqmsg{margin-top:12px}.reqmsg label{font-weight:600;font-size:14px}
 .acttab td:nth-child(3){max-width:520px}
+.act{border:1px solid var(--line);border-radius:12px;margin:0 0 12px;background:var(--panel)}.act summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;padding:13px 16px;font-size:16px;border-radius:12px}.act summary span{margin-left:auto}.act summary::before{content:"▸";color:var(--muted)}.act[open] summary::before{content:"▾"}
+.act summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.act .tb{border-width:1px 0;border-radius:0}.act .foldup{margin:10px 0}
 textarea{width:min(900px,90vw);height:55vh;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
 a{color:#8ab4ff}
 h3{margin:0 0 8px;font-size:15px}
@@ -382,7 +384,7 @@ async function showUser(id){
 
 /* ---- the parts of an account: one open at a time, under the row of buttons; it stays open when the page is drawn again after a change ---- */
 let USEC = {id: "", k: ""};
-const foldup = () => `<p class="foldup"><button class="btn" data-secup>${svg("M6 15l6-6 6 6M6 20l6-6 6 6")}Close</button></p>`;
+const foldup = (a = "data-secup") => `<p class="foldup"><button class="btn" ${a}>${svg("M6 15l6-6 6 6M6 20l6-6 6 6")}Close</button></p>`;
 function openSec(k){
   USEC.k = k; main.querySelectorAll("[data-sec]").forEach(b => { const on = b.dataset.sec === k; b.classList.toggle("on", on); b.setAttribute("aria-expanded", on); $("#sec-" + b.dataset.sec).hidden = !on; });
   if (k === "scans") loadPics();
@@ -988,15 +990,23 @@ async function showStyles(){
 /* ---- everything that runs by itself, with an on/off switch (list: SWITCHES in the login Worker) ---- */
 async function showActions(){
   const j = await load("/admin/switches");
-  main.innerHTML = [...new Set(j.switches.map(s => s.group))].map(g => `<h3>${esc(g)}</h3><div class="tb" style="margin-bottom:22px"><table class="acttab"><tr><th>On</th><th>Action</th><th>What</th></tr>
-    ${j.switches.filter(s => s.group === g).map(s => `<tr><td><input type="checkbox" role="switch" class="sw" data-k="${esc(s.k)}" aria-label="${esc(s.name)}"${s.on ? " checked" : ""}${j.owner ? "" : " disabled"}></td>
-      <td>${esc(s.name)}<div class="muted small">${esc(s.when)}</div></td><td class="muted small">${esc(s.what)}</td></tr>`).join("")}</table></div>`).join("")
+  let shut = []; try { shut = JSON.parse(localStorage.getItem("dc_act_shut")) || []; } catch (e) {}   // the topics that are folded up, kept in this browser
+  const topic = s => s.topic || s.group;
+  main.innerHTML = [...new Set(j.switches.map(topic))].map(g => `<details class="act" data-topic="${esc(g)}"${shut.includes(g) ? "" : " open"}><summary><b>${esc(g)}</b><span class="muted small"></span></summary><div><div class="tb"><table class="acttab"><tr><th>On</th><th>Action</th><th>What</th></tr>
+    ${j.switches.filter(s => topic(s) === g).map(s => `<tr><td><input type="checkbox" role="switch" class="sw" data-k="${esc(s.k)}" aria-label="${esc(s.name)}"${s.on ? " checked" : ""}${j.owner ? "" : " disabled"}></td>
+      <td>${esc(s.name)}<div class="muted small">${esc(s.when)}${s.k.startsWith("tg-") ? "" : "<br>" + esc(s.group)}</div></td><td class="muted small">${esc(s.what)}</td></tr>`).join("")}</table></div>${foldup("data-actup")}</div></details>`).join("")
     + `<p class="muted small">An Action that is off still shows up on GitHub at its usual time, but skips its work.${j.owner ? "" : " Only an owner can use the switches."}</p>`;
+  const count = d => { const L = [...d.querySelectorAll(".sw")]; d.querySelector("summary span").textContent = `${L.filter(c => c.checked).length} of ${L.length} on`; };
+  main.querySelectorAll(".act").forEach(d => { count(d);
+    d.ontoggle = () => { try { localStorage.setItem("dc_act_shut", JSON.stringify([...main.querySelectorAll(".act:not([open])")].map(x => x.dataset.topic))); } catch (e) {} };
+    const bar = d.querySelector("summary"), box = bar.nextElementSibling, up = () => { box.style.overflow = "clip"; box.animate([{height: box.offsetHeight + "px"}, {height: 0}], {duration: matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 300, easing: "ease-in-out"}).onfinish = () => { box.style.overflow = ""; d.open = false; }; };
+    bar.onclick = e => { if (d.open){ e.preventDefault(); up(); } };
+    d.querySelector("[data-actup]").onclick = () => { up(); bar.scrollIntoView({block: "nearest"}); bar.focus({preventScroll: true}); }; });
   main.querySelectorAll(".sw").forEach(c => c.onchange = async () => {
     c.disabled = true;
     try { await api("/admin/action", "POST", {action: "switch", k: c.dataset.k, on: c.checked}); toast(c.ariaLabel + (c.checked ? " is on" : " is off")); }
     catch (e) { c.checked = !c.checked; toast("Failed: " + e.message); }
-    c.disabled = false;
+    c.disabled = false; count(c.closest(".act"));
   });
   statrecRow();
 }

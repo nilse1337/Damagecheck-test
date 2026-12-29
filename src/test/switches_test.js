@@ -16,6 +16,7 @@ const src = f => fs.readFileSync(path.join(__dirname, "..", f, "worker.js"), "ut
 
   assert.deepEqual(await off(), []);
   assert((await call("/admin/switches", tok("a"))).switches.every(s => s.on));
+  assert((await call("/admin/switches", tok("a"))).switches.every(s => s.topic));   // each one stands under a topic on the page
   assert.equal((await scan()).error, "relay not set up");          // on: goes on to save it
   for (const k of ["scans", "whatsapp", "test-drops"]) assert((await sw(k, false)).ok);
   assert((await sw("scans", false)).ok);                            // twice is fine
