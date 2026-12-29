@@ -1250,13 +1250,13 @@ function photoCrop(img, done, kind, opt){
     draw();
   });
   st.addEventListener("pointerup", () => drag = null); st.addEventListener("pointercancel", () => drag = null);
-  ov.addEventListener("click", e => {
+  ov.addEventListener("click", async e => {
     const b = e.target.closest("[data-mpc]"); if (!b) return; const a = b.dataset.mpc;
     if (a === "rot" || a === "rotl"){   // turn the picture a quarter (right or left) and start the box over
       const src = img.naturalWidth ? (() => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(img, 0, 0); return c; })() : img;
       ov.remove(); let box = null;
       const t = turnCanvas(src, a === "rotl" ? 270 : 90);
-      try { const det = kind === "cinfo" ? photoCharInfoFind(t) : kind === "gear" ? null : photoWindow(t); if (det && det.good && det.box && det.canvas === t) box = det.box; } catch(err){}
+      try { const det = kind === "cinfo" ? photoCharInfoFind(t) : kind === "gear" ? null : await statWindow(t); if (det && det.good && det.box && det.canvas === t) box = det.box; } catch(err){}
       if (!box && kind === "gear"){ try { box = tipRegion(t); } catch(err){} }
       return photoCrop(t, done, kind, Object.assign({}, opt, {box})); }
     ov.remove();
@@ -1489,7 +1489,7 @@ function statCam(kind){
   let dbgDone = false, dbgCap = false, shutOk = null;
   const manualDbg = dbgM && !DBG_AUTO;
   const blobPic = async (x, max) => { const bm = await createImageBitmap(x.blob); const c = shrinkCanvas(bm, 0, 0, bm.width, bm.height, max || 2200); try { bm.close(); } catch(e){} return c; };
-  const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : photoWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
+  const ci = kind === "cinfo", detect = ci ? photoCharInfoFind : statWindow, WN = ci ? "CHARACTER INFO" : "CHARACTER STAT";
   const ov = document.createElement("div"); ov.className = "gcam scam" + (dbgM && !DBG_AUTO ? " dbgm" : "");
   ov.innerHTML = `<video playsinline autoplay muted></video>
     <div class="gcframe"><canvas class="gcdbg"></canvas>${ci ? "" : camNums()}</div>
@@ -1544,7 +1544,7 @@ function statCam(kind){
         const va = v.videoWidth / v.videoHeight, pa = bm.width / bm.height;
         const cw = pa > va ? bm.height * va : bm.width, ch = pa > va ? bm.height : bm.width / va, cx = (bm.width - cw) / 2, cy = (bm.height - ch) / 2, k = cw / v.videoWidth;
         const a = area(), ph = shrinkCanvas(bm, cx + a.sx * k, cy + a.sy * k, a.sw * k, a.sh * k, 3600);   // more room: the window may be well smaller than the outline
-        if (detect(shrinkCanvas(turnCanvas(ph, rot), 0, 0, (rot % 180 ? ph.height : ph.width), (rot % 180 ? ph.width : ph.height), 720)).good) return ph;
+        if ((await detect(shrinkCanvas(turnCanvas(ph, rot), 0, 0, (rot % 180 ? ph.height : ph.width), (rot % 180 ? ph.width : ph.height), 720))).good) return ph;
       }
     } catch(e){}
     return vid;
@@ -1552,10 +1552,10 @@ function statCam(kind){
   // the window gets too few pixels from this video (the phone gave no 4K): a real camera photo has more
   let winFrac = 1;   // how much of the outline's width the window took, last time it was found
   const lowRes = () => { try { return !!window.ImageCapture && area().sw * winFrac < 1300; } catch(e){ return false; } };
-  const check = full => {
+  const check = async full => {
     paused = true; say("good", "📸 Got it!", "");
     const turned = turnCanvas(full, rot);
-    let w = null; try { w = detect(turned); } catch(e){}
+    let w = null; try { w = await detect(turned); } catch(e){}
     let pic = turned, box = null;
     if (w && w.box){ const b = w.box, m = Math.max(b.w, b.h) * 0.22, x0 = Math.max(0, b.x - m), y0 = Math.max(0, b.y - m), x1 = Math.min(w.canvas.width, b.x + b.w + m), y1 = Math.min(w.canvas.height, b.y + b.h + m);
       pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}); box = {x:b.x - x0, y:b.y - y0, w:b.w, h:b.h}; }
@@ -1628,7 +1628,7 @@ function statCam(kind){
     busy = true;
     try {
       const small = grab(720); if (!small) return;
-      const turned = turnCanvas(small, rot), real = fence(detect(turned), small, turned.width, turned.height), w = held(real, turned);
+      const turned = turnCanvas(small, rot), real = fence(await detect(turned), small, turned.width, turned.height), w = held(real, turned);
       aim(w, small, turned.width, turned.height);
       if (w.good && w.box) winFrac = w.box.w / turned.width;
       const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.35);   // big enough to read; it doesn't have to fill the outline, smaller is fine
@@ -1707,7 +1707,7 @@ function statCam(kind){
         if (!blob) continue; shots.push({blob, w:ph.width, h:ph.height, sh:0}); frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
         const n = shots.length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " photo" : " photos"); continue; }
       const full = lowRes() ? await sharp() : grab(2400, true); if (!full || !stream) break;
-      const turned = turnCanvas(full, rot); let w = null; try { w = held(fence(detect(turned), full, turned.width, turned.height), turned, true); } catch(e){}
+      const turned = turnCanvas(full, rot); let w = null; try { w = held(fence(await detect(turned), full, turned.width, turned.height), turned, true); } catch(e){}
       try { aim(w, full, turned.width, turned.height); } catch(e){}
       // window out of view (you moved away): wait for it, the live picture shows where it is
       if (w && w.good && w.box) winFrac = w.box.w / turned.width;

@@ -24,7 +24,7 @@ let tot=0,okAll=0,nm=0,jb=0,det=0;
 for(const f of files){
  const r=await p.evaluate(async([src,NOD])=>{const bm=await createImageBitmap(await (await fetch(src)).blob());
   const shrink=(img,max)=>{const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);return c;};
-  const small=shrink(bm,720); let w=null; try{w=window.__tess.win(small);}catch(e){}
+  const small=shrink(bm,720); let w=null; try{w=await window.__tess.win(small);}catch(e){}
   window.__noDescreen=!!NOD; const t1=performance.now(); const c=window.__shrink(bm,0,0,bm.width,bm.height,2200); const dms=Math.round(performance.now()-t1); const t0=performance.now(); const r=await window.__tess.photo(c);
   return {win:w&&{good:w.good,near:w.near,edge:w.edge},values:r&&r.values,name:r&&r.name,job:r&&r.job,jobTxt:r&&r.txt&&r.txt.job,ms:Math.round(performance.now()-t0),dms,grid:c.__grid};},['/ph/'+f,!!process.env.NOD]);
  const v=r.values||{},T=truth(f);let ok=0;const bad=[];for(const[k,g] of Object.entries(T.gt)){if(v[k]===g)ok++;else bad.push(k+'='+v[k]);}

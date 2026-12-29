@@ -23,6 +23,11 @@ Needs: a clone of the private damagecheck-debug repo, Python with torch, onnx, o
 7. `/tmp/sr/eval2.js` dumps cell reader + model reads of the phone photos; `score.py dump.json 0.8 0.3` scores old,
    model and the merge. Ship only when the merge beats the old reader.
 
+## Where the window lies (statloc)
+`loc.py` trains `ocr/paddle/statloc.onnx` (0.7 M weights): it finds the window in a photo that is turned, taken from the side or partly out of
+focus. `make` builds bad photos from the clean PC captures (step 1), `train` learns from them. `statLoc` (src/statrec.js) runs it twice: on the
+photo, then on the window cut out straight. Without the model the page falls back on the label colours (`photoWindow`, `statFit`).
+
 ## Photos that can't be read
 `statFault` (src/statrec.js) calls a photo "bright" or "blur"; the camera then takes a new one and a gallery photo gets a notice.
 After changing it: `node src/test/photo_fault.js <debug clone>` (42 readable photos + the bad ones in `src/test/photo_fault.json`).
