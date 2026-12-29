@@ -51,6 +51,7 @@ export default {
       if (url.pathname === "/discord" && req.method === "POST") return await discord(req, env, ctx);   // the party finder's bot, signed by Discord
       if (url.pathname === "/telegram" && req.method === "POST") return await telegram(req, env);   // Niels's Telegram bot, with the secret Telegram got from setWebhook
       if (url.pathname === "/online" || url.pathname === "/chars") ctx.waitUntil(fillChars(env).catch(e => console.log("fill", e.message)));
+      if (url.pathname === "/online") ctx.waitUntil(fixNames(env).catch(e => console.log("names", e.message)));
       if (url.pathname === "/online") ctx.waitUntil(mlTick(env).catch(e => console.log("maple leaf", e.message)));
       if (url.pathname === "/online") return await online(req, origin, env, out);
       if (url.pathname === "/announcements") return await announcements(origin, env, out);
@@ -1609,6 +1610,21 @@ async function ensure(env){
   ready = true;
 }
 
+const debugFile = async (env, f) => { const r = await fetch(`https://api.github.com/repos/${env.DEBUG_REPO}/contents/${f}`, {headers: {"Authorization": `Bearer ${env.GH_TOKEN}`,
+  "Accept": "application/vnd.github.raw+json", "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28"}});
+  return r.status === 404 ? "" : r.ok ? (await r.text()).slice(-200000) : `(GitHub: ${r.status})`; };
+/* the misread names that are certain (sure: true in names.json) are corrected along with visits, one scan each time; the list is looked at once an hour.
+   namok = somebody decided about this scan already, so a name put back on the Ranking tab stays */
+let nameAt = 0, nameQ = [];
+async function fixNames(env){
+  if (!env.GH_TOKEN || !env.DEBUG_REPO) return; const now = Date.now(), db = env.DB;
+  if (now - nameAt > 36e5){ nameAt = now; const L = JSON.parse(await debugFile(env, "names.json") || "[]").filter(n => n.sure && charName(n.to)), open = new Set((await db.prepare("SELECT id FROM reports WHERE id IN (SELECT value FROM json_each(?)) AND namok IS NULL").bind(JSON.stringify(L.flatMap(n => n.ids))).all()).results.map(r => r.id));
+    nameQ = L.flatMap(n => n.ids.filter(i => open.has(i)).map(i => [i, n.read, n.to])); }
+  const x = nameQ.shift(); if (!x) return;
+  if (!(await db.prepare("UPDATE reports SET namok = 1 WHERE id = ? AND namok IS NULL AND LOWER(char) = LOWER(?)").bind(x[0], x[1]).run()).meta.changes) return;
+  const row = await db.prepare("SELECT id, char, readas, user, t, vals, fix FROM reports WHERE id = ?").bind(x[0]).first(); await renameScan(db, row, x[2]);
+  await db.prepare("INSERT INTO audit (t, admin, action, target, detail) VALUES (?, '', 'namescan', ?, ?)").bind(now, x[2], "was " + row.char + " (names.json)").run();
+}
 /* a scan whose name was misread goes to the right character (back: to what was read, kept in readas), with the picture of its equipment, sent up to an hour later.
    The page the misread name got from it moves along, or goes when the right name has one already. Then both pages show their own last scan again. fillChars makes the pages that are missing */
 async function renameScan(db, row, to, back){
@@ -1813,12 +1829,10 @@ async function admin(req, url, env, me, out){
   if ((p === "flagged" || p === "names") && req.method === "GET"){
     // from the private debug repo, read only: the hostile notes the scanner task wrote down, and the list of processed reports
     if (!env.GH_TOKEN || !env.DEBUG_REPO) return out({ok: true, setup: false, list: []});
-    const get = async f => { const r = await fetch(`https://api.github.com/repos/${env.DEBUG_REPO}/contents/${f}`, {headers: {"Authorization": `Bearer ${env.GH_TOKEN}`,
-      "Accept": "application/vnd.github.raw+json", "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28"}});
-      return r.status === 404 ? "" : r.ok ? (await r.text()).slice(-200000) : `(GitHub: ${r.status})`; };
-    if (p === "names"){   // names that are probably misread (names.json, made by Claude: [{ids, read, to, why}]), without those already corrected or left as they are; other = the scan of the right name closest in time
+    const get = f => debugFile(env, f);
+    if (p === "names"){   // names that are probably misread (names.json, made by Claude: [{ids, read, to, why}]), without those already corrected or left as they are, and without the sure ones (fixNames does those); other = the scan of the right name closest in time
       let N = []; try { N = JSON.parse(await get("names.json") || "[]"); } catch (e) { return out({ok: false, error: "names.json can't be read"}, 502); }
-      const rows = new Map((await db.prepare(REP + " WHERE id IN (SELECT value FROM json_each(?)) AND namok IS NULL").bind(JSON.stringify(N.flatMap(n => n.ids))).all()).results.map(r => [r.id, withFault(r)])), list = [];
+      N = N.filter(n => !n.sure); const rows = new Map((await db.prepare(REP + " WHERE id IN (SELECT value FROM json_each(?)) AND namok IS NULL").bind(JSON.stringify(N.flatMap(n => n.ids))).all()).results.map(r => [r.id, withFault(r)])), list = [];
       for (const n of N){ const S = n.ids.map(i => rows.get(i)).filter(r => r && r.char.toLowerCase() === n.read.toLowerCase()).sort((a, b) => b.t - a.t); if (!S.length || n.read === n.to) continue;
         list.push({...n, ids: S.map(r => r.id), scan: S[0], other: n.to && withFault(await db.prepare(REP + " WHERE kind = 'stats' AND LOWER(char) = LOWER(?) ORDER BY ABS(t - ?) LIMIT 1").bind(n.to, S[0].t).first() || {}) || null}); }
       return out({ok: true, list});

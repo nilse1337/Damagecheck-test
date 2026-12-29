@@ -2,7 +2,7 @@
 // Then "Names to check" on the Ranking tab, with a list in the debug repo: one by one, a button per solution. Needs miniflare@3 and playwright; run: node src/test/namescan_test.js [screenshot folder]
 const {Miniflare, Response} = require("miniflare"), {chromium} = require("playwright"), assert = require("assert"), fs = require("fs"), path = require("path"), crypto = require("crypto"), R = path.join(__dirname, "../..");
 (async () => {
-  const LIST = [{ids: ["n1", "n0"], read: "FnnRyder", to: "FlynnRyder", why: "w"}, {ids: ["n3"], read: "Alice", to: "AIice", why: "w"}, {ids: ["n4"], read: "THIEF", to: null, why: "w"}, {ids: ["gone"], read: "Gone", to: "Gone2"}];
+  const LIST = [{ids: ["n1", "n0"], read: "FnnRyder", to: "FlynnRyder", why: "w"}, {ids: ["n3"], read: "Alice", to: "AIice", why: "w"}, {ids: ["n4"], read: "THIEF", to: null, why: "w"}, {ids: ["gone"], read: "Gone", to: "Gone2"}, {ids: ["z1", "z2"], read: "JokesT", to: "Jokes", sure: true}];
   const mf = new Miniflare({modules: true, script: fs.readFileSync(path.join(R, "src/auth/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", GH_TOKEN: "x", DEBUG_REPO: "o/r"}, outboundService: r => new Response(r.url.endsWith("/names.json") ? JSON.stringify(LIST) : "")}), db = await mf.getD1Database("DB"), T = "a".repeat(30), H = 36e5, t0 = Date.now() - 9e8;
   for (const q of fs.readFileSync(path.join(R, "src/auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await db.prepare(q).run();
   await db.prepare("INSERT INTO users (id, name, updated, created) VALUES ('11111', 'Owner', 1, 1)").run(); await db.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, '11111', ?)").bind(crypto.createHash("sha256").update(T).digest("base64url"), Date.now() + 1e6).run();
@@ -52,5 +52,8 @@ const {Miniflare, Response} = require("miniflare"), {chromium} = require("playwr
   await p.click('tr[data-char="Bandito"] .fold'); await p.waitForSelector(".fix summary"); await p.click(".fix summary"); if (process.argv[2]) await p.screenshot({path: process.argv[2] + "/naamveld.png"});
   await p.fill('.fixf [name="name"]', "Bandita"); await p.click("[data-fixsave]"); await p.waitForSelector('tr[data-char="Bandita"]'); assert.equal((await call("/admin/ranking?char=bandita")).scans[0].fixed, false);
   await p.click('tr[data-char="Bandita"] .fold'); await p.waitForSelector(".fix summary"); await p.click(".fix summary"); await p.click("[data-fixundo]"); await p.waitForSelector('tr[data-char="THIEF"]');
+  // the certain ones go by themselves along with visits, once: put back = stays
+  await scan("z1", "JokesT", 59, 6); await scan("z2", "JokesT", 60, 7); await scan("z3", "Jokes", 61, 8); const mf2 = async n => { for (let i = 0; i < n; i++){ await mf.dispatchFetch("https://a/online", {headers: {Origin: "https://damagecheck.it"}}); await new Promise(r => setTimeout(r, 300)); } };
+  await mf2(4); assert.equal((await rank()).Jokes, 3); assert.equal((await rank()).JokesT, undefined); await fix("z2"); await mf2(2); assert.equal((await rank()).JokesT, 1);
   await b.close(); await mf.dispose(); console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
