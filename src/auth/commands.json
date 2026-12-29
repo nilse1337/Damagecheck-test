@@ -1,7 +1,7 @@
 [
  {
   "name": "party",
-  "description": "Find people for a party quest or a training map",
+  "description": "Find people for a party quest, a training map or a boss",
   "type": 1,
   "integration_types": [
    0
@@ -19,7 +19,7 @@
      {
       "type": 3,
       "name": "what",
-      "description": "Party quest or map, type to search",
+      "description": "Party quest, map or boss, type to search",
       "required": true,
       "autocomplete": true
      },
@@ -39,7 +39,7 @@
      {
       "type": 3,
       "name": "what",
-      "description": "Party quest or map, type to search",
+      "description": "Party quest, map or boss, type to search",
       "required": true,
       "autocomplete": true
      },
