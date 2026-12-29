@@ -95,7 +95,7 @@ async function medalSync(){
     if (by) localStorage.removeItem("dc_invite_v1");
     if (r.xmas) setTimeout(xmasGift, 0);
     // changed something meanwhile (a border put on)? Then yours stays, and that save syncs again
-    MED = {...MED, ...(JSON.stringify(MED) === sent ? r.medals : {}), fix:r.fix, code:r.code, inv:r.invited, admin:!!r.admin, mitrandir:!!r.mitrandir, inakula:!!r.inakula}; if (JSON.stringify(MED) === sent) return;
+    MED = {...MED, ...(JSON.stringify(MED) === sent ? r.medals : {}), fix:r.fix, code:r.code, inv:r.invited, admin:!!r.admin, mitrandir:!!r.mitrandir, inakula:!!r.inakula, banner:r.banner}; bannerReg(); bannerDraw(); if (JSON.stringify(MED) === sent) return;
     try { localStorage.setItem(MEDAL_KEY, JSON.stringify(MED)); } catch(e){} medalCheck(); medalDraw(); } catch(e){}
 }
 
@@ -133,13 +133,13 @@ const frameOff = k => (window.__siteOff || []).includes("border-" + k);
 const FRAME_SECRET = ["cherry", "xmas", "tiger", "sakura", "horntail"], FRAME_PER = 7, medalTotal = () => MEDALS.reduce((n, m) => n + medalRank(m.k), 0), frameOwn = () => (MED.ev.border || []).filter(k => !FRAME_SECRET.includes(k) && !frameOff(k)),
   framePlays = n => [S, ...HIST.snaps].some(x => (x.charName || x.name || "").toLowerCase() === n),
   frameSecret = () => framePlays("angelsresist") || typeof GUILD !== "undefined" && GUILD.mine.includes("EightySix"),
-  frameHas = k => !frameOff(k) && (!!MED.admin || frameGiven().includes(k) || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : k === "sakura" ? !!MED.mitrandir : k === "horntail" ? !!MED.inakula : (MED.ev.border || []).includes(k)));
+  frameHas = k => k.startsWith("my") ? !!frameOf(k) : !frameOff(k) && (!!MED.admin || frameGiven().includes(k) || (k === "cherry" ? frameSecret() : k === "tiger" ? framePlays("tijgertje123") : k === "sakura" ? !!MED.mitrandir : k === "horntail" ? !!MED.inakula : (MED.ev.border || []).includes(k)));
 // a secret border you just got, or one an admin unlocked for you, and weren't told about yet
-const frameWon = () => [...FRAME_SECRET, ...frameGiven()].find(k => annOwn(k === "xmas" ? "xmas" : "border") && !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" && !frameGiven().includes(k) ? MED.ev.xmas : !MED.admin && frameHas(k)));
+const frameWon = () => [...FRAME_SECRET, ...frameGiven()].find(k => annOwn(k === "xmas" ? "xmas" : k.startsWith("my") ? "banner" : "border") && !(MED.ev.told || []).includes(k) && !frameOff(k) && (k === "xmas" && !frameGiven().includes(k) ? MED.ev.xmas : (!MED.admin || k.startsWith("my")) && frameHas(k)));
 const framePicks = () => MED.admin ? 0 : Math.min(FRAMES.filter(f => !FRAME_SECRET.includes(f.k) && !frameOff(f.k) && !frameHas(f.k)).length, Math.max(0, Math.floor(medalTotal() / FRAME_PER) - frameOwn().length));
 function frameSet(k){ MED.frame = MED.frame === k ? null : k; MED.rowT = Date.now(); medalSave(); medalDraw(); }
 // what you see behind it (scripts/build_skies.py); Sakura Castle and Horntail have their own in page2.html. Only a border you wear or look at loads it
-const frameSky = k => k && !["sakura", "horntail"].includes(k) ? `url(borders/${k}-sky.webp)` : "none";
+const frameSky = k => k && !["sakura", "horntail"].includes(k) ? `url(${frameFile(k, "sky")})` : "none";
 function frameDraw(){
   const v = frameOf(MED.frame) && frameHas(MED.frame) ? MED.frame : "", bar = $("charbar"); if ((bar.dataset.frame || "") === v) return;
   bar.dataset.frame = v; bar.querySelectorAll(":scope > .cbframe,:scope > .cbsea").forEach(e => e.remove());
@@ -175,13 +175,13 @@ function frameNext(){
 function frameCards(){
   const picks = framePicks();
   return `<h4 class="mext" id="frameTitle">Borders around your character</h4>${MED.admin ? `<p class="note">You're an admin: every border is unlocked. A border you turn off is gone for everyone until you turn it on again.</p>` : `<p class="note">Every ${FRAME_PER} achievements you choose one border to unlock, from any theme. Each rank of a medal is one achievement.</p>
-    ${picks ? `<p><b>You can unlock ${picks} ${picks > 1 ? "borders" : "border"}. Choose below.</b></p>` : ""}`}
+    ${picks ? `<p><b>You can unlock ${picks} ${picks > 1 ? "borders" : "border"}. Choose below.</b></p>` : ""}`}${bannerBtn()}
     <div class="fgrid">${FRAME_SETS.map(([name, all], t) => {
       const L = MED.admin ? all : all.filter(k => !frameOff(k) && (!FRAME_SECRET.includes(k) || frameHas(k))), fresh = L.findIndex(k => medalGlow.has("b-" + k)); if (!L.length) return "";
       if (!(t in frameAt)) frameAt[t] = fresh >= 0 ? fresh : L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
       const at = Math.min(frameAt[t], L.length - 1), k = L[at], off = frameOff(k), left = off ? 0 : picks, f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
       return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"${glow("b-" + k)}><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox" style="${has || left ? `--pic:${frameSky(k)};` : ""}${f.mid ? "margin-top:126px" : ""}">${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : "Locked"}</small></button>
-        ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin ? `<button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}</div>`;
+        ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin && !k.startsWith("my") ? `<button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}</div>`;
 }
 function frameClick(k){
   if (frameHas(k)) return frameSet(k);
@@ -200,6 +200,7 @@ function medalDraw(){
   const box = $("cbMedals"); if (!box) return;
   const h = medalRow().map((k, i) => { const m = medalOf(k), r = medalRank(k), t = m ? `${medalName(m, r)} medal: ${m.n}. Drag to move, right-click to take it off` : "Open ribbon: click to pick a medal";
       return `<button type="button" class="mslot" data-mslot="${i}" draggable="${!!m}" title="${t}" aria-label="${t}">${m ? medalPic(k) : medalSvg(4)}</button>`; }).join("");
+  box.classList.toggle("call", /^b-my/.test(MED.call) && !MED.called);
   if (box.dataset.v !== h){ const f = document.activeElement && document.activeElement.dataset.mslot; box.dataset.v = h; box.innerHTML = h; if (f) box.children[f].focus(); }
   if ($("medalModal").classList.contains("open")) medalWindow();
 }
@@ -214,7 +215,7 @@ function medalDraw(){
   box.addEventListener("keydown", ev => { const i = at(ev); if (i === null) return;   // the same with the keyboard
     if (ev.key === "Delete" || ev.key === "Backspace"){ ev.preventDefault(); medalOff(i); }
     const to = ev.key === "ArrowLeft" ? i - 1 : ev.key === "ArrowRight" ? i + 1 : -1; if (to >= 0 && to < 5){ ev.preventDefault(); if (medalRow()[i]) medalMove(i, to); box.children[to].focus(); } });
-  box.addEventListener("click", ev => { const i = at(ev); if (i !== null) medalOpen(i); }); }
+  box.addEventListener("click", ev => { const i = at(ev); if (box.classList.contains("call")) medalOpen(null, MED.call); else if (i !== null) medalOpen(i); }); }
 
 /* ---- the window: every medal with its rank and the next goal, and the link to invite players ---- */
 let medalAt = null;   // the place you clicked: a medal you pick goes there
@@ -276,9 +277,9 @@ document.addEventListener("click", ev => { const m = ev.target.closest("[data-me
   const a = ev.target.closest('a[href^="https://86hub.app"],a[href^="https://mapleclassictracker.app"]'); if (a) medalAdd(a.href.includes("86hub") ? "hub" : "mct"); });
 
 /* ---- a new rank or border: a card at the top left under the bar (computer), a small pill (phone). One at a time, never over a window; three or more at once become one.
-   A border notice flies to the All borders button on My Profile afterwards (from another page: to your account button, whose menu has Medals), so you see where to find it ---- */
-function medalFly(d, done){
-  const box = e => e.getBoundingClientRect(), m = document.querySelector("#pageChar.on #profMedals .mall") || document.querySelector(".dcwrap .dcbtn"), b = m ? box(m) : {}, a = box(d), t = getComputedStyle(d).transform;
+   A border notice flies to the All borders button on My Profile afterwards (from another page: to your account button, whose menu has Medals), so you see where to find it. Your own custom banner (own) flies to the medals next to your character when you see those, and plings ---- */
+function medalFly(d, done, own){
+  const box = e => e.getBoundingClientRect(), m = document.querySelector("#pageChar.on #profMedals .mall") || own && $("cbMedals").offsetHeight && $("cbMedals") || document.querySelector(".dcwrap .dcbtn"), b = m ? box(m) : {}, a = box(d), t = getComputedStyle(d).transform;
   if (!b.height || document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion:reduce)").matches) return done();
   const x = b.left + b.width / 2 - a.left - a.width / 2, y = Math.max(0, Math.min(innerHeight, b.top + b.height / 2)) - a.top - a.height / 2,   // scrolled away: to that edge of the screen
     at = (x, y, s) => `translate(${x}px,${y}px) ${t === "none" ? "" : t} scale(${s})`;
@@ -286,25 +287,25 @@ function medalFly(d, done){
 }
 // the card itself, on the page but not visible yet: a secret border (won), borders to choose (pick) or medals (L)
 function medalCard({won, pick, L = [], r = medalRank(L[L.length - 1])}){
-  const phone = matchMedia("(max-width:900px)").matches, k = L[L.length - 1], m = medalOf(k), many = L.length > 1, d = document.createElement("button"); d.type = "button"; d.className = "medpop" + (won || pick ? " gift" : ""); d.setAttribute("role", "status");
-  d.innerHTML = won ? `${frameOf(won).img ? `<img src="borders/${won}-top.webp" alt="">` : ""}<span><b>${won === "xmas" ? "A heartfelt Merry Christmas from Damagecheck.IT" : "New border!"}</b><small>${won === "xmas" ? "Our gift: the" : "You unlocked the"} ${frameOf(won).n} border. Click to see it.</small></span>` : pick ? `${medalSvg(2, FRAME_NEXT, 1)}<span><b>New border!</b><small>You can choose ${pick > 1 ? pick + " borders" : "a border"} for your character. Click to choose.</small></span>` : `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}. Click to see ${many ? "them" : "it"}.</small>`}</span>`;
+  const phone = matchMedia("(max-width:900px)").matches, k = L[L.length - 1], m = medalOf(k), many = L.length > 1, own = won && won.startsWith("my"), d = document.createElement("button"); d.type = "button"; d.className = "medpop" + (won || pick ? " gift" : ""); d.setAttribute("role", "status");
+  d.innerHTML = won ? `${frameOf(won).img ? `<img src="${frameFile(won, "top")}" alt="">` : ""}<span><b>${won === "xmas" ? "A heartfelt Merry Christmas from Damagecheck.IT" : own ? "Your custom banner is ready!" : "New border!"}</b><small>${own ? "It's with your secret borders." : `${won === "xmas" ? "Our gift: the" : "You unlocked the"} ${frameOf(won).n} border.`} Click to see it.</small></span>` : pick ? `${medalSvg(2, FRAME_NEXT, 1)}<span><b>New border!</b><small>You can choose ${pick > 1 ? pick + " borders" : "a border"} for your character. Click to choose.</small></span>` : `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}. Click to see ${many ? "them" : "it"}.</small>`}</span>`;
   const hd = document.querySelector("body > header"); d.style.top = Math.max(0, hd ? hd.getBoundingClientRect().bottom : 0) + (phone ? 6 : 14) + "px";
   document.body.appendChild(d); return d;
 }
 let medalUp = null, medalLoop = 0;
 function medalPop(){
   const phone = matchMedia("(max-width:900px)").matches;
-  const news = annOwn("medal") && medalQ.length, won = frameWon(), pick = !won && !news && annOwn("border") && framePicks() && Math.floor(medalTotal() / FRAME_PER) > (MED.picked || 0) ? framePicks() : 0; if (!news && !won && !pick || medalUp || document.hidden || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov,.annpop" + (phone ? ",.updtoast" : ""))) return;
+  const news = annOwn("medal") && medalQ.length, won = frameWon(), pick = !won && !news && annOwn("border") && framePicks() && Math.floor(medalTotal() / FRAME_PER) > (MED.picked || 0) ? framePicks() : 0, own = !!won && won.startsWith("my"); if (!news && !won && !pick || medalUp || document.hidden || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov,.annpop".replace(".open", own ? ".open:not(#bannerModal)" : ".open") + (phone ? ",.updtoast" : ""))) return;
   const L = won ? ["b-" + won] : pick ? ["pick"] : medalQ.length > 2 ? medalQ.splice(0) : [medalQ.shift()], k = L[L.length - 1];
-  if (won){ medalNew.add(k); medalAdd("told", won); }
+  if (won){ medalNew.add(k); medalAdd("told", won); if (own) banSound(true); }
   const d = medalUp = medalCard({won, pick, L}); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
   const off = () => { d.classList.remove("on"); setTimeout(() => { d.remove(); medalUp = null; }, 350); },
     land = () => { if (d.isConnected && d.classList.contains("on")){ d.remove(); medalUp = null; medalCall(k); } },
-    t = setTimeout(won || pick ? () => medalFly(d, land) : off, phone && !won && !pick ? 3500 : 7000);
+    t = setTimeout(won || pick ? () => medalFly(d, land, own) : off, phone && !won && !pick ? 3500 : 7000);
   d.onclick = () => { clearTimeout(t); off(); medalGo(k); };
 }
 // a click on a notice: to the medals on My Profile. A medal opens the window on it (Niels, 26 Dec); for a border the All borders button there flashes until you click it (Niels, 28 Dec)
-function medalGo(k){ const call = k === "pick" || k.startsWith("b-"); if (call) medalCall(k); location.hash = "#profile"; setTimeout(() => { const s = $("profMedals"); if (s) s.scrollIntoView({block:"center"}); if (!call) medalOpen(null, k); }, 60); }
+function medalGo(k){ $("bannerModal").classList.remove("open"); const call = k === "pick" || k.startsWith("b-"); if (call) medalCall(k); location.hash = "#profile"; setTimeout(() => { const s = $("profMedals"); if (s) s.scrollIntoView({block:"center"}); if (!call) medalOpen(null, k); }, 60); }
 function medalCall(k){ MED.call = k; MED.called = false; if (k === "pick") MED.picked = Math.floor(medalTotal() / FRAME_PER); medalSave(); medalDraw(); }
 // after auth.js has started (it comes last in the build)
 setTimeout(() => { medalAdd("day"); medalCheck(); medalDraw(); medalSync(); medalLoop = setInterval(() => { medalPop(); frameDraw(); }, 1000); }, 0);

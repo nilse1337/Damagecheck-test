@@ -38,6 +38,7 @@ function shareSync(){
 function shareGo(){
   if (location.hash === "#feedback"){   // a link from outside (Ko-fi): straight to the suggestion form, no welcome window; the address is free again after
     history.replaceState(null, "", location.pathname + location.search); WELCOME_PEEK = true; document.querySelector('[data-cfopen="idea"]').click(); }
+  if (location.hash === "#banner"){ history.replaceState(null, "", location.pathname + location.search); setTimeout(bannerShow, 0); WELCOME_PEEK = true; }   // from Ko-fi, the login or a notification
   const x = shareRead(location.hash); let was = ""; try { was = sessionStorage.getItem("msacc-hash") || ""; } catch(e){}
   LINKED = false; listsOwn(); LINKED = !!x && !!String(x.p) && was !== "0" + location.hash;
   if (!x){ renderAll(); return; }
