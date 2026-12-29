@@ -86,7 +86,7 @@
     if (/^#remote=/.test(location.hash)) return false; try { const r = JSON.parse(localStorage.getItem("mf_remote_v1") || "null"); if (r && Date.now() - r.t < 1800e3) return false; } catch(e){} if (document.querySelector(".modal.open, .gcam, .dcmenu.open")) return false;
     const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false; try { if (typeof LIVE !== "undefined" && LIVE.stream) return false; } catch(e){} return true; }
   // the other open sessions follow: every 45 s a tiny check (only the save time) and a load when the account has something newer
-  setInterval(async () => { if (!auth || busy || pushT || document.hidden || !quiet()) return;
+  setInterval(async () => { if (window.__win || !auth || busy || pushT || document.hidden || !quiet()) return;
     try { const me = await api("/me" + myStyle()); setMe(me); if (me.ok && me.updated && me.updated !== meta.base && !busy) pull("tick"); } catch(e){} }, 45e3);
   // the other device's newer data: a small bar with Load (the account menu has the same button)
   function offer(r){
@@ -127,6 +127,7 @@
   const suggIds = L => { try { localStorage.setItem(SUGG_KEY, JSON.stringify(L.slice(-20))); } catch(e){} };
   window.__dcPost = sugg; window.__dcIn = () => !!auth;   // for medals.js and charpage.js
   window.__dcGet = async path => (await fetch(AUTH_API + path, {headers: auth ? {"Authorization": "Bearer " + auth.token} : {}})).json();
+  if (window.__win) return;   // a frame on another page: may ask things, never saves or loads your character
   window.__dcSuggest = async o => { try { const r = await sugg("/suggest", o); if (r.ok){ suggIds([...rd(SUGG_KEY, []), r.id]); medalAdd("idea", r.id); } } catch(e){} };
   // about 3 seconds of falling paper, over everything but not in the way of a click; not for people who asked for less motion
   function confetti(){
