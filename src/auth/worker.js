@@ -178,7 +178,7 @@ const SWITCHES = [
   {k: "spot-right", group: "Ads · both sites", name: "Ad spot on the right", when: "computers only", what: "The spot right of the page: the ads, or \"Your ad here\"."},
   {k: "crdaily", group: "Outside GitHub · both sites", name: "Daily ClassicRank refresh", when: "daily per visitor", what: "Refreshes a visitor's characters from ClassicRank when they open the site."},
   {k: "mctexp", group: "Outside GitHub · both sites", name: "Level and EXP from Maple Classic Tracker", when: "every minute while a player tracks", what: "Asks Maple Classic Tracker, by Discord id, for the level and EXP of a logged-in visitor who has the site open."},
-  {k: "banner", group: "Outside GitHub · both sites", name: "Custom banners by Claude", when: "when a supporter asks", what: "Lets Ko-fi supporters ask for their own banner, which Claude then makes. While off, nobody can ask; banners that are ready stay."},
+  {k: "banner", group: "Outside GitHub · both sites", name: "Custom banners by Claude", when: "after your approval", what: "Lets Ko-fi supporters ask for their own banner. Claude makes it once you approve it on Ads. While off, nobody can ask; banners that are ready stay."},
   {k: "scans", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
   {k: "whatsapp", group: "Outside GitHub · both sites", name: "WhatsApp messages", when: "with every comment", what: "Sends feedback and contact form comments to WhatsApp."},
   ...(API_OPEN ? [{k: "api", group: "Outside GitHub · both sites", name: "Public API", when: "always", what: "Gives other sites and tools the gear scores (damagecheck.it/api). Scores hidden on My Profile are never in it."}] : []),
@@ -238,17 +238,17 @@ async function kofi(req, env, out){
 /* ---------- the custom banner of a Ko-fi supporter (src/banner.js): a border around the character block, made by Claude ----------
    Who supported: Ko-fi's message has the payer's Discord id when they linked Discord there; otherwise they type the e-mail address they used there. Of that address only a keyed
    hash is kept (kofi.mail), and only until it is claimed. One banner and two redesigns per account; a refused or lost wish doesn't count.
-   A wish (banners) goes to a Claude task that answers through /banner-done with a key that works once. Its text and picture come from a stranger: the task takes them as a wish for the look only.
-   state: busy -> done | no (refused, with why) | late (no answer) ; done -> gone (taken off by an owner). The uploaded picture is deleted with the answer. */
+   A wish (banners) waits until an owner approves it on the admin page, Ads (Niels: nothing runs without him knowing). Only then it goes to a Claude task, that answers through /banner-done with a key that works once. Its text and picture come from a stranger: the task takes them as a wish for the look only.
+   state: ask -> busy (approved) or no (declined) ; busy -> done | no (refused, with why) | late (no answer) ; done -> gone (taken off by an owner). The uploaded picture is deleted with the answer. */
 const BANNER_ROUTINE = "trig_013NPo8wcuh8fPNgDQMaFeC8", BANNER_MAX = 3, BANNER_BUSY = 3 * 3600e3, BANNER_DAY = 25;
-const BANNER_WHY = {rules: "it doesn't fit our rules", person: "it shows a real person", unclear: "we couldn't tell what it should look like", other: "it can't be made as a banner"};
+const BANNER_WHY = {rules: "it doesn't fit our rules", person: "it shows a real person", unclear: "we couldn't tell what it should look like", other: "it can't be made as a banner", owner: "it wasn't approved"};
 const bannerOpen = async env => !!env.CLAUDE_BANNER_TOKEN && !(await offKeys(env)).includes("banner");
 async function bannerState(env, user){
   const db = env.DB, now = Date.now();
   await db.prepare("UPDATE banners SET state = 'late', key = NULL WHERE user = ? AND state = 'busy' AND t < ?").bind(user.id, now - BANNER_BUSY).run();
   const L = (await db.prepare("SELECT id, k, state, why, img, t FROM banners WHERE user = ? ORDER BY t").bind(user.id).all()).results, last = L[L.length - 1];
   const can = L.length > 0 || isOwner(env, user.id) || !!await db.prepare("SELECT 1 FROM kofi WHERE user = ?").bind(user.id).first();
-  return {can, open: await bannerOpen(env), left: Math.max(0, BANNER_MAX - L.filter(b => ["busy", "done", "gone"].includes(b.state)).length), last: last ? {state: last.state, why: BANNER_WHY[last.why], k: last.k, t: last.t} : null,
+  return {can, open: await bannerOpen(env), left: Math.max(0, BANNER_MAX - L.filter(b => ["ask", "busy", "done", "gone"].includes(b.state)).length), last: last ? {state: last.state, why: BANNER_WHY[last.why], k: last.k, t: last.t} : null,
     list: L.filter(b => b.state === "done").map(b => ({k: b.k, id: b.id, ...JSON.parse(b.img)}))};
 }
 async function banner(req, env, user, out){
@@ -265,15 +265,25 @@ async function banner(req, env, user, out){
   if (b.op !== "ask") return out({ok: false, error: "bad request"}, 400);
   const wish = plain(String(b.wish || "").replace(/[^\p{L}\p{N}\s.,!?'’"&():;+-]/gu, " ").replace(/\s+/g, " "), 300), pic = (/^data:image\/jpeg;base64,(\/9j\/[A-Za-z0-9+\/]+=*)$/.exec(b.pic) || [])[1]; if (wish.length < 5 && !pic) return out({ok: false, error: "no wish"}, 400);
   const s = await bannerState(env, user); if (!s.can) return out({ok: false, error: "not a supporter"}, 403); if (!s.open) return out({ok: false, error: "closed"}, 503);
-  const id = rand(16), key = rand(32), hash = await sha(key), day = now - 864e5;
-  const r = await db.prepare(`INSERT INTO banners (id, user, wish, state, key, t) SELECT ?1, ?2, ?3, 'busy', ?4, ?5 WHERE (SELECT COUNT(*) FROM banners WHERE user = ?2 AND state IN ('busy', 'done', 'gone')) < ?6
-    AND NOT EXISTS (SELECT 1 FROM banners WHERE user = ?2 AND state = 'busy') AND (SELECT COUNT(*) FROM banners WHERE user = ?2 AND t > ?7) < 5 AND (SELECT COUNT(*) FROM banners WHERE t > ?7) < ?8`).bind(id, user.id, wish, hash, now, BANNER_MAX, day, BANNER_DAY).run();
-  if (!r.meta.changes) return out({ok: false, error: s.last && s.last.state === "busy" ? "busy" : s.left ? "too many" : "none left"}, 429);
+  const id = rand(16), day = now - 864e5;
+  const r = await db.prepare(`INSERT INTO banners (id, user, wish, state, t) SELECT ?1, ?2, ?3, 'ask', ?4 WHERE (SELECT COUNT(*) FROM banners WHERE user = ?2 AND state IN ('ask', 'busy', 'done', 'gone')) < ?5
+    AND NOT EXISTS (SELECT 1 FROM banners WHERE user = ?2 AND state IN ('ask', 'busy')) AND (SELECT COUNT(*) FROM banners WHERE user = ?2 AND t > ?6) < 5 AND (SELECT COUNT(*) FROM banners WHERE t > ?6) < ?7`).bind(id, user.id, wish, now, BANNER_MAX, day, BANNER_DAY).run();
+  if (!r.meta.changes) return out({ok: false, error: s.last && ["ask", "busy"].includes(s.last.state) ? "busy" : s.left ? "too many" : "none left"}, 429);
   if (pic) await db.prepare("INSERT INTO bannerpics (id, part, pic) VALUES (?, 'wish', ?)").bind(id, pic).run();
+  const site = /github\.io$/.test(req.headers.get("Origin") || "") ? "https://nilse1337.github.io/Damagecheck-test" : "https://damagecheck.it";
+  await tg(env, `🎨 ${user.name} asks for ${s.list.length ? "a redesign of " : ""}a custom banner${pic ? ", with a picture" : ""}\n\n“${tgText(wish, 400) || "only a picture"}”\n\nNothing happens until you approve it: ${site}/admin.html#ads`, "banner"); return all();
+}
+// an owner judges a wish on the admin page: only a yes starts Claude, with a new key
+async function bannerJudge(env, id, yes, out){
+  const db = env.DB, B = await db.prepare("SELECT user, wish, EXISTS (SELECT 1 FROM bannerpics WHERE id = banners.id AND part = 'wish') AS pic, EXISTS (SELECT 1 FROM banners d WHERE d.user = banners.user AND d.state = 'done') AS had FROM banners WHERE id = ? AND state = 'ask'").bind(id).first();
+  if (!B) return out({ok: false, error: "no such request"}, 404);
+  if (!yes){ await db.batch([db.prepare("UPDATE banners SET state = 'no', why = 'owner', done = ? WHERE id = ? AND state = 'ask'").bind(Date.now(), id), db.prepare("DELETE FROM bannerpics WHERE id = ?").bind(id)]); await pushTo(env, B.user).catch(e => console.log("banner", e.message)); return out({ok: true}); }
+  if (!await bannerOpen(env)) return out({ok: false, error: env.CLAUDE_BANNER_TOKEN ? "custom banners are switched off" : "the secret CLAUDE_BANNER_TOKEN is missing"}, 503);
+  const key = rand(32), hash = await sha(key); if (!(await db.prepare("UPDATE banners SET state = 'busy', key = ?, t = ? WHERE id = ? AND state = 'ask'").bind(hash, Date.now(), id).run()).meta.changes) return out({ok: false, error: "no such request"}, 404);
   const a = await fetch(`https://api.anthropic.com/v1/claude_code/routines/${BANNER_ROUTINE}/fire`, {method: "POST", headers: {"Authorization": `Bearer ${env.CLAUDE_BANNER_TOKEN}`, "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
-    body: JSON.stringify({text: JSON.stringify({id, key, wish, picture: !!pic, redesign: s.list.length > 0})})}).catch(e => ({ok: false, status: e.message}));
-  if (!a.ok){ console.log("banner", a.status); await db.batch([db.prepare("DELETE FROM bannerpics WHERE id = ?").bind(id), db.prepare("DELETE FROM banners WHERE id = ?").bind(id)]); return out({ok: false, error: "Claude didn't answer"}, 502); }
-  await tg(env, `🎨 ${user.name} asks for ${s.list.length ? "a redesign of " : ""}a custom banner\n\n“${tgText(wish, 400) || "only a picture"}”`, "banner"); return all();
+    body: JSON.stringify({text: JSON.stringify({id, key, wish: B.wish, picture: !!B.pic, redesign: !!B.had})})}).catch(e => ({ok: false, status: e.message}));
+  if (a.ok) return out({ok: true});
+  console.log("banner", a.status); await db.prepare("UPDATE banners SET state = 'ask', key = NULL WHERE id = ? AND key = ?").bind(id, hash).run(); return out({ok: false, error: `Claude didn't start (${a.status}). The request still waits`}, 502);
 }
 // for the task: the picture that came with the wish (as long as the key works). For the site: the parts of a finished banner, by an id nobody can guess
 async function bannerPic(url, env){
@@ -286,7 +296,7 @@ async function bannerDone(req, env, out, ctx){
   const db = env.DB, id = String(b.id || ""), hash = await sha(String(b.key)), B = await db.prepare("SELECT user, (SELECT name FROM users WHERE id = banners.user) AS name FROM banners WHERE id = ? AND key = ? AND state = 'busy'").bind(id, hash).first();
   if (!B) return out({ok: false, error: "this key doesn't work (any more)"}, 403);
   const no = b.state === "no", parts = ["side", "top", ...(b.base ? ["base"] : []), "sky"], img = b.img, n = b.base ? 6 : 3;
-  if (no ? !BANNER_WHY[b.why] : b.state !== "done") return out({ok: false, error: `state must be done, or no with why: ${Object.keys(BANNER_WHY).join(", ")}`}, 400);
+  if (no ? !BANNER_WHY[b.why] || b.why === "owner" : b.state !== "done") return out({ok: false, error: `state must be done, or no with why: ${Object.keys(BANNER_WHY).join(", ")}`}, 400);
   if (!no){
     if (!Array.isArray(img) || img.length !== n || !img.every(Number.isInteger) || !(img[0] >= 40 && img[0] <= 400 && img[1] >= 20 && img[1] <= 200 && Math.abs(img[2]) <= 60) || b.base && !(img[3] >= 40 && img[3] <= 400 && img[4] >= 10 && img[4] <= 134 && Math.abs(img[5]) <= 60)) return out({ok: false, error: `img must be ${n} whole numbers: [width 40-400, height 20-200, lift${n > 3 ? ", width, height 10-134, drop" : ""}]`}, 400);
     const bad = parts.find(p => typeof b[p] !== "string" || b[p].length > 600000 || !/^UklGR[A-Za-z0-9+\/]+=*$/.test(b[p]) || atob(b[p].slice(0, 16)).slice(8, 12) !== "WEBP"); if (bad) return out({ok: false, error: bad + " must be a webp picture in base64, at most 440 KB"}, 400);
@@ -1055,7 +1065,7 @@ async function admin(req, url, env, me, out){
     const bans = (await db.prepare("SELECT id, name, reason, t FROM bans ORDER BY t DESC").all()).results;
     const admins = (await db.prepare("SELECT id, name, by, t FROM admins ORDER BY t").all()).results;
     const requests = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions s WHERE topic IS NOT 'ads' AND (status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL))").first()).n;
-    const ads = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions s WHERE topic = 'ads' AND (status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL))").first()).n;
+    const ads = (await db.prepare("SELECT COUNT(*) + (SELECT COUNT(*) FROM banners WHERE state = 'ask') AS n FROM suggestions s WHERE topic = 'ads' AND (status = 'new' OR EXISTS (SELECT 1 FROM letters WHERE sugg = s.id AND admin = 0 AND readt IS NULL))").first()).n;
     return out({ok: true, requests, ads, me: me.id, owner: isOwner(env, me.id), owners: String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(okId), admins, users: results.map(r => Object.assign(r, {role: isOwner(env, r.id) ? "owner" : r.admin ? "admin" : "",avatar: pub(r).avatar, lastLogin: r.lastexp ? r.lastexp - SESSION_DAYS * 864e5 : null, lastexp: undefined, st: undefined, page: undefined}, accountChar(r))), bans});
   }
   // the numbers on the home page of the admin: counts only. tz = the browser's getTimezoneOffset(), so a day starts at its own midnight
@@ -1168,7 +1178,7 @@ async function admin(req, url, env, me, out){
   if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), requests: await withLetters(db, "WHERE topic IS NOT 'ads' ORDER BY t DESC LIMIT 1000")});
   if (p === "spots" && req.method === "GET"){
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
-    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, banners: (await db.prepare("SELECT b.id, b.user, b.wish, b.state, b.why, b.t, u.name AS uname FROM banners b LEFT JOIN users u ON u.id = b.user ORDER BY b.t DESC LIMIT 100").all()).results, claude: !!env.CLAUDE_BANNER_TOKEN, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
+    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, banners: (await db.prepare("SELECT b.id, b.user, b.wish, b.state, b.why, b.t, u.name AS uname, CASE WHEN b.state = 'ask' THEN (SELECT pic FROM bannerpics WHERE id = b.id AND part = 'wish') END AS pic FROM banners b LEFT JOIN users u ON u.id = b.user ORDER BY b.t DESC LIMIT 100").all()).results, claude: !!env.CLAUDE_BANNER_TOKEN, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   if (p === "styles" && req.method === "GET"){ await styleTimers(env); return out({ok: true, timers: (await db.prepare("SELECT k, at, state FROM styletimers ORDER BY at").all()).results, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
@@ -1273,7 +1283,8 @@ async function admin(req, url, env, me, out){
     }
     if (a === "spot"){ if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can change ads"}, 403); return await spotEdit(b, env, out, log); }
     if (a === "banner"){   // take a custom banner off: gone for the player too, and it doesn't come back
-      if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can remove a banner"}, 403);
+      if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can judge or remove a banner"}, 403);
+      if (typeof b.yes === "boolean"){ const r = await bannerJudge(env, id, b.yes, out); if (r.ok) await log(a, id, b.yes ? "approved" : "declined"); return r; }
       const r = await db.prepare("UPDATE banners SET state = 'gone' WHERE id = ? AND state = 'done'").bind(id).run(); if (!r.meta.changes) return out({ok: false, error: "no such banner"}, 404);
       await db.prepare("DELETE FROM bannerpics WHERE id = ?").bind(id).run(); await log(a, id, "removed"); return out({ok: true}); }
     if (a === "kofi"){
