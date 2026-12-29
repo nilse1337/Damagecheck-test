@@ -42,21 +42,22 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "t
   const look = p => p.evaluate(() => ({buttons: [...document.querySelectorAll(".dbgstyle [data-st]")].filter(x => !x.hidden).map(x => x.textContent).join(""), on: document.querySelector(".dbgstyle .on").textContent, st6: document.body.classList.contains("st6"), saved: localStorage.getItem("msacc-style")}));
   const heard = p => p.waitForFunction(() => localStorage.getItem("msacc-styleoff")), W = {viewport: {width: 1440, height: 900}};
   // someone who had button 4: style 1, but the choice stays; the next visit starts in style 1 at once, without waiting for the Worker
-  let p = await open(W, "msacc-style", "6", "2026-11-10T12:00:00Z"); await p.goto("https://damagecheck.it/"); await heard(p); assert.deepEqual(await look(p), {buttons: "123568", on: "1", st6: false, saved: "6"});
+  let p = await open(W, "msacc-style", "6", "2026-11-10T12:00:00Z"); await p.goto("https://damagecheck.it/"); await heard(p); assert.deepEqual(await look(p), {buttons: "123456", on: "1", st6: false, saved: "6"});
   if (OUT) await p.screenshot({path: `${OUT}/site.png`});
-  await p.route("**/online", r => r.abort()); await p.reload(); assert.deepEqual(await look(p), {buttons: "123568", on: "1", st6: false, saved: "6"}); await p.unroute("**/online");
+  await p.route("**/online", r => r.abort()); await p.reload(); assert.deepEqual(await look(p), {buttons: "123456", on: "1", st6: false, saved: "6"}); await p.unroute("**/online");
   // on again: it comes back; off while the page is open: gone within a minute
-  await sw("style-6", true); await p.reload(); await p.waitForFunction(() => localStorage.getItem("msacc-styleoff") === "[]"); await p.reload(); assert.deepEqual(await look(p), {buttons: "1234568", on: "4", st6: true, saved: "6"});
-  await sw("style-6", false); await p.clock.runFor(61e3); await p.waitForFunction(() => !document.body.classList.contains("st6")); assert.equal((await look(p)).buttons, "123568"); await p.context().close();
+  await sw("style-6", true); await p.reload(); await p.waitForFunction(() => localStorage.getItem("msacc-styleoff") === "[]"); await p.reload(); assert.deepEqual(await look(p), {buttons: "1234567", on: "4", st6: true, saved: "6"});
+  await sw("style-6", false); await p.clock.runFor(61e3); await p.waitForFunction(() => !document.body.classList.contains("st6")); assert.equal((await look(p)).buttons, "123456"); await p.context().close();
   // New Year: its season still decides, and the switch goes on top of that
-  p = await open(W, "msacc-style", "12", "2026-12-30T12:00:00Z"); await p.goto("https://damagecheck.it/"); await heard(p); assert.deepEqual([(await look(p)).buttons, (await look(p)).on], ["12356789", "9"]);
-  await sw("style-12", false); await sw("style-9", false); await p.clock.runFor(61e3); await p.waitForFunction(() => !document.body.classList.contains("ny")); assert.deepEqual([(await look(p)).buttons, (await look(p)).on], ["123568", "1"]); await p.clock.runFor(61e3); assert.equal((await look(p)).buttons, "123568"); await p.context().close();
+  p = await open(W, "msacc-style", "12", "2026-12-30T12:00:00Z"); await p.goto("https://damagecheck.it/"); await heard(p); assert.deepEqual([(await look(p)).buttons, (await look(p)).on], ["12345678", "8"]);
+  await sw("style-12", false); await sw("style-9", false); await p.clock.runFor(61e3); await p.waitForFunction(() => !document.body.classList.contains("ny")); assert.deepEqual([(await look(p)).buttons, (await look(p)).on], ["123456", "1"]); await p.clock.runFor(61e3); assert.equal((await look(p)).buttons, "123456"); await p.context().close();
   await sw("style-12", true); await sw("style-9", true);
   // the admin page, on a computer and a phone
   for (const [n, o] of [["admin-pc", {viewport: {width: 1440, height: 800}, deviceScaleFactor: 2}], ["admin-telefoon", {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2}]]){
-    p = await open(o, "dc_admin_v1", T[11111]); await p.goto("https://damagecheck.it/admin.html#styles"); const s = p.locator('[data-k="style-6"]'); await s.waitFor(); assert(!await s.isChecked()); assert(await p.locator('[data-k="style-1"]').isDisabled()); assert.equal(await p.locator(".sw").count(), 9);
+    p = await open(o, "dc_admin_v1", T[11111], "2026-12-30T12:00:00Z"); await p.goto("https://damagecheck.it/admin.html#styles"); const s = p.locator('[data-k="style-6"]'); await s.waitFor(); assert(!await s.isChecked()); assert(await p.locator('[data-k="style-1"]').isDisabled()); assert.equal(await p.locator(".sw").count(), 9);
+    const nrs = () => p.locator(".acttab td:nth-child(2)").evaluateAll(L => L.map(x => x.textContent.split(" ·")[0]).join("")); assert.equal(await nrs(), "123–45678"); await sw("style-2", false); await p.reload(); await s.waitFor(); assert.equal(await nrs(), "1–2–34567"); await sw("style-2", true); await p.reload(); await s.waitFor();
     if (OUT){ await p.waitForTimeout(400); await p.screenshot({path: `${OUT}/${n}.png`}); }
-    await s.click(); await p.getByText("4 · Synthwave is on").waitFor(); assert.deepEqual(await off(), []); await s.click(); await p.getByText("4 · Synthwave is off").waitFor(); assert.deepEqual(await off(), ["style-6"]);
+    await s.click(); await p.getByText("Synthwave is on").waitFor(); assert.deepEqual(await off(), []); await s.click(); await p.getByText("Synthwave is off").waitFor(); assert.deepEqual(await off(), ["style-6"]);
     // a timer: the opposite of now is filled in, the moment is in your own time, and the cross takes it away
     await p.click('[data-timer="6"]'); assert.equal(await p.locator("dialog [name=on]").inputValue(), "1"); await p.fill("dialog [name=at]", "2027-06-05T07:30"); if (OUT){ await p.waitForTimeout(200); await p.screenshot({path: `${OUT}/${n}-venster.png`}); }
     await p.click("dialog .btn.acc"); await p.getByText("Turns on 05 Jun 2027, 07:30").waitFor(); assert.deepEqual(await timers(), [["style-6", new Date("2027-06-05T07:30").getTime(), 1]]);
