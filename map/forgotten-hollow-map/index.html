@@ -1209,16 +1209,18 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() + d.getHour
   { let open = false; try { open = localStorage.getItem("msacc-stylemin") === "0"; } catch(e){} if (!open) mini(true);
     const thin = matchMedia("(min-width:701px) and (max-width:1199px)"), fold = () => { if (thin.matches) mini(true, false); }; thin.addEventListener("change", fold); fold(); }   // folded by default; stays open only for people who opened it themselves
   box.addEventListener("click", ev => { if (ev.target.closest(".stmin")){ ev.stopPropagation(); mini(!box.classList.contains("mini")); box.classList.remove("open"); } else if (box.classList.contains("mini")){ mini(false); } }, true);
-  // phones: press and hold the tab, then drag it up or down along the edge (the spot is remembered)
-  { const KY = "msacc-styley", put = y => { const m = innerHeight - box.offsetHeight - 8; y = Math.max(8, Math.min(m, y)); box.style.setProperty("top", y + "px", "important"); box.style.setProperty("bottom", "auto", "important"); return y; };
-    try { const y = +localStorage.getItem(KY); if (y && matchMedia("(max-width:700px)").matches) requestAnimationFrame(() => put(y)); } catch(e){}
-    let hold = null, drag = false, dy = 0, moved = false;
-    box.addEventListener("touchstart", ev => { const t = ev.touches[0]; moved = false; clearTimeout(hold);
-      hold = setTimeout(() => { drag = true; dy = t.clientY - box.getBoundingClientRect().top; box.classList.add("dragging"); try { navigator.vibrate && navigator.vibrate(15); } catch(e){} }, 420); }, {passive:true});
-    box.addEventListener("touchmove", ev => { if (!drag){ clearTimeout(hold); return; } ev.preventDefault(); moved = true; put(ev.touches[0].clientY - dy); }, {passive:false});
-    const end = () => { clearTimeout(hold); if (drag){ drag = false; box.classList.remove("dragging"); try { localStorage.setItem(KY, String(Math.round(box.getBoundingClientRect().top))); } catch(e){} } };
-    box.addEventListener("touchend", end); box.addEventListener("touchcancel", end);
-    document.addEventListener("click", ev => { if (moved && box.contains(ev.target)){ moved = false; ev.stopImmediatePropagation(); ev.preventDefault(); } }, true); }
+  // drag the tab up or down along the edge by its name; a click without moving still opens or closes it (the spot is remembered on this device)
+  { const KY = "msacc-styley", name = box.querySelector("span"); let y = 0, from = null, moved = false; name.title = "Drag to move";
+    try { y = +localStorage.getItem(KY) || 0; } catch(e){}
+    // y = pixels on the screen, so the page zoom comes off; always whole on the screen, also when it unfolds near the bottom
+    const place = () => { if (!y) return; const h = box.getBoundingClientRect().height; if (!h) return; const t = Math.max(8, Math.min(innerHeight - h - 8, y));
+      for (const [k, v] of [["top", t / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1) + "px"], ["bottom", "auto"], ["transform", "none"]]) box.style.setProperty(k, v, "important"); };
+    box.addEventListener("pointerdown", ev => { moved = false; if (ev.target !== name || ev.button) return; from = [ev.clientY, box.getBoundingClientRect().top]; name.setPointerCapture(ev.pointerId); });
+    name.addEventListener("pointermove", ev => { if (!from || (!moved && Math.abs(ev.clientY - from[0]) < 6)) return; moved = true; box.classList.add("dragging"); y = Math.max(8, from[1] + ev.clientY - from[0]); place(); });
+    const end = () => { from = null; if (!box.classList.contains("dragging")) return; box.classList.remove("dragging"); y = Math.round(box.getBoundingClientRect().top); try { localStorage.setItem(KY, y); } catch(e){} };
+    name.addEventListener("pointerup", end); name.addEventListener("pointercancel", end);
+    document.addEventListener("click", ev => { if (moved && box.contains(ev.target)){ moved = false; ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
+    new ResizeObserver(place).observe(box); addEventListener("resize", place); }
   box.addEventListener("click", ev => { const b = ev.target.closest("[data-st]"); if (b) apply(b.dataset.st); });
   // a style that is off has no button and shows as style 1. What the visitor chose stays saved: it counts on the admin page and comes back when the style is on again
   // The buttons that are there are always numbered 1, 2, 3, ... without gaps (admin.html counts the same way)
