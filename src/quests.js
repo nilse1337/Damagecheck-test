@@ -1,29 +1,36 @@
-/* ================= AT A GLANCE: THE NEXT QUESTS =================
-   The first level above yours at which a quest opens for your job; a dot for every quest of that level (the dots of About your job, geartiles.js).
-   quests.json (scripts/fetch_quests.py, only quests that open by reaching a level): {t: time, q: [{id, n: name, lv, npc: [name, picture in maps/npc/, map], self: 1 = starts by itself,
-   job: [class] (none = everyone), from, to: dates of an event, exp, mesos, fame, tx: [rewards as text], it: [item], rnd: [[class, [item]]] = one of these at random, pick: the same, but you choose}]}
-   item = [icon id, name, how many, class it is for]. Every quest links to its own page on NiaDB, which their reuse rules ask for */
+/* ================= AT A GLANCE: QUESTER =================
+   The quests you still have to do on Quester (damagecheck.it/quester, same browser storage: "quester.v1"), what is in your quest log first. Never synced or picked a quest there = the tile sends you there first.
+   Names, NPCs, what a quest asks and gives: Quester's own data/quester.json. The dots are those of About your job (geartiles.js). Only the live site and quester-proef/ on test share storage with this page */
+const QUESTER = location.hostname === "damagecheck.it" ? "quester/" : "quester-proef/", QT_MAX = 10;
 const QUESTS = {d:null, st:"idle"};
 function loadQuests(){
   if (QUESTS.st !== "idle") return; QUESTS.st = "loading";
-  fetch("quests.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null).then(d => { QUESTS.d = d && Array.isArray(d.q) ? d.q : null; }).catch(() => {}).then(() => { QUESTS.st = QUESTS.d ? "ok" : "none"; renderSoon(); });
+  fetch(QUESTER + "data/quester.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null).then(d => { if (d && Array.isArray(d.quests)) QUESTS.d = {...d, by:new Map(d.quests.map(q => [q.id, q]))}; }).catch(() => {}).then(() => { QUESTS.st = QUESTS.d ? "ok" : "none"; renderSoon(); });
 }
-function nextQuests(Q, lv, cls, now){
-  const L = Q.filter(q => q.lv > lv && (!q.job || q.job.includes(cls)) && !(q.from && now < Date.parse(q.from)) && !(q.to && now > Date.parse(q.to))), at = Math.min(...L.map(q => q.lv));
-  return L.filter(q => q.lv === at);
+/* what Quester keeps: null = not set up yet, else the ids still to do, the quest log first */
+function questerIds(raw){
+  let s; try { s = JSON.parse(raw); } catch(e){}
+  if (!s || typeof s !== "object") return null;
+  const arr = x => Array.isArray(x) ? x : [], done = new Set(arr(s.done)), log = arr(s.profile?.log), sel = arr(s.selected);
+  return s.profile?.syncedAt || sel.length || done.size ? [...new Set([...log.filter(id => sel.includes(id)), ...sel])].filter(id => !done.has(id)) : null;
 }
-const myQuests = () => { loadQuests(); return QUESTS.d ? nextQuests(QUESTS.d, S.level, jobOf().cls, Date.now()) : []; };
+const questerRaw = () => { try { return localStorage.getItem("quester.v1"); } catch(e){ return null; } };
+const myQuests = () => { const L = questerIds(questerRaw()); if (L && L.length) loadQuests(); return L; };
+{ let was = questerRaw(); const look = () => { const r = questerRaw(); if (r !== was){ was = r; renderSoon(); } };   // back from Quester, or changed there in another tab
+  for (const ev of ["pageshow", "storage", "focus"]) addEventListener(ev, look); }
 function questTile(t, at, plain){
-  const L = myQuests(), n = L.length, i = (GTIP[t.id] || 0) % (n || 1), out = (v, s, x) => plain(t, at, "❗", "#b7791f", "Next quests", v, s, x);
-  if (!n) return out("—", QUESTS.st === "none" ? "The quest list didn't load." : QUESTS.d ? "No new quests above your level." : "Loading quests…");
-  const img = (src, c) => `<img class="${c}" src="${esc(src)}" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.remove()">`, chip = (h, x, tip) => `<span class="qrw"${tip ? ` data-tip="${esc(tip)}"` : ""}>${h}${x}</span>`, ico = g => img(`icons/${g[0]}.png`, "qit"), cnt = g => g[2] > 1 ? `${fmt(g[2])}× ` : "";
-  const cls = jobOf().cls, mine = w => !w || !CLASSES[w.toLowerCase()] || w.toLowerCase() === cls;
-  const some = (G, l) => (G || []).filter(g => mine(g[0])).map(g => chip(g[1].slice(0, 5).map(ico).join(""), `${g[1].length > 5 ? `+${g[1].length - 5} · ` : ""}${l}`, `<b>${l}</b><br>${g[1].map(x => cnt(x) + esc(x[1])).join("<br>")}`));
-  const one = (q, k) => { const [npc, pic, place] = q.npc, R = [q.exp && chip("<b>EXP</b>", fmt(q.exp)), q.mesos && chip('<i class="kxi meso" aria-hidden="true"></i>', `${fmt(q.mesos)} mesos`), q.fame && chip("<b>Fame</b>", `+${q.fame}`),
-      ...(q.it || []).filter(g => mine(g[3])).map(g => chip(ico(g), cnt(g) + esc(g[1]))), ...some(q.rnd, "one at random"), ...some(q.pick, "pick one"), ...(q.tx || []).map(x => chip("", esc(x)))].filter(Boolean);
-    return `<div class="gtip quest${k === i ? " on" : ""}" aria-hidden="${k !== i}"><b><a class="gctl" href="https://meowdb.com/msclassic/quest-tracker/${+q.id}" target="_blank" rel="noopener" title="Open this quest on NiaDB">${esc(q.n)}</a></b>
-      <div class="qnpc">${pic ? img(`maps/npc/${+pic}.webp`, "qface") : ""}<span><b>${esc(npc)}</b><small>${q.self ? "Starts by itself" + (place ? " · " : "") : ""}${esc(place)}</small></span></div><div class="qrws">${R.join("") || "<small>No reward listed</small>"}</div></div>`; };
-  const d = L[0].lv - S.level;
-  return out(`Lv ${L[0].lv} <span class="vunit">in ${d} level${d === 1 ? "" : "s"}</span>`, `Quest <span class="gtn">${i + 1}</span> of ${n} · Source: <a class="gctl" href="https://meowdb.com/msclassic/quest-tracker" target="_blank" rel="noopener">NiaDB</a>`,
-    `<div class="gtips">${L.map(one).join("")}</div>` + gtipNav(t.id, L, i, "quest"));
+  const all = myQuests(), out = (v, s, x) => plain(t, at, "📜", "#b7791f", "Quester", v, s, x), go = (hash, txt) => `<div class="qgo"><a class="btn gctl" href="${QUESTER}${hash}">${txt}</a></div>`;
+  if (!all) return out("Not set up yet", "Tell Quester once which quests you are doing. After that they show up here.", go("", "Set up on Quester →"));
+  if (!all.length) return out("No quests picked", "Pick the quests you want to do on Quester.", go("#quests", "Pick quests →"));
+  if (!QUESTS.d) return out(`${fmt(all.length)} <span class="vunit">to do</span>`, QUESTS.st === "none" ? "The quest list didn't load." : "Loading quests…", go("#route", "Open my route →"));
+  const D = QUESTS.d, known = all.map(id => D.by.get(id)).filter(Boolean), L = known.slice(0, QT_MAX), n = L.length, i = (GTIP[t.id] || 0) % (n || 1);
+  if (!n) return out("No quests picked", "Pick the quests you want to do on Quester.", go("#quests", "Pick quests →"));
+  const img = (src, c) => `<img class="${c}" src="${esc(src)}" loading="lazy" alt="" onerror="this.remove()">`, chip = (h, x) => `<span class="qrw">${h}${x}</span>`, cnt = c => c > 1 ? `${fmt(c)}× ` : "";
+  const one = (q, k) => { const npc = D.npcs[q.npc], place = D.maps[npc?.maps?.[0]]?.n || "";
+    const todo = q.need.map(x => `${cnt(x.c)}${esc(x.nm)}`).join(", ") || (q.end ? `Talk to ${esc(q.end)}` : "");
+    const R = [q.exp && chip("<b>EXP</b>", fmt(q.exp)), q.meso && chip('<i class="kxi meso" aria-hidden="true"></i>', `${fmt(q.meso)} mesos`), q.fame && chip("<b>Fame</b>", `+${q.fame}`), ...q.get.map(([id, c]) => chip(img(`icons/${+id}.png`, "qit"), cnt(c) + esc(D.items[id] || "Item")))].filter(Boolean);
+    return `<div class="gtip quest${k === i ? " on" : ""}" aria-hidden="${k !== i}"><b><a class="gctl" href="${QUESTER}#route">${esc(q.name)}</a></b>
+      <div class="qnpc">${npc ? img(`maps/npc/${+npc.id}.webp`, "qface") : ""}<span><b>${esc(q.npc || "No NPC")}</b><small>${q.lv > 1 ? `Lv ${q.lv}${place ? " · " : ""}` : ""}${esc(place)}</small></span></div>${todo ? `<p class="qtodo">${todo}</p>` : ""}<div class="qrws">${R.join("")}</div></div>`; };
+  return out(`${fmt(known.length)} <span class="vunit">to do</span>`, `Quest <span class="gtn">${i + 1}</span> of ${n}${known.length > n ? ` · <a class="gctl" href="${QUESTER}#route">See all ${fmt(known.length)}</a>` : ""}`,
+    `<div class="gtips">${L.map(one).join("")}</div>` + gtipNav(t.id, L, i, "quest") + go("#route", "Open my route →"));
 }
