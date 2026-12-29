@@ -46,7 +46,7 @@ const R = path.join(__dirname, "../..");
   await kofi({message_id: "m3", type: "Donation", amount: "1", currency: "USD", kofi_transaction_id: "00000000-1111-2222-3333-444444444444"}); assert.match(sent.at(-1).text, /^🧪 TEST from Ko-fi · ☕ Ko-fi donation/);
   await db.prepare("INSERT INTO offswitches (k) VALUES ('tg-kofi')").run(); const k0 = sent.length; await kofi({message_id: "m4", type: "Donation", amount: "2", currency: "EUR"}); assert.equal(sent.length, k0); await db.prepare("DELETE FROM offswitches").run();
   // /test: one sample of every kind that is on; master off = a clear answer
-  const t0 = sent.length; a = await (await bot("/test")).json(); assert.match(a.text, /^Sent a test message/); assert.equal(sent.length - t0, 10);   // every kind but comments
+  const t0 = sent.length; a = await (await bot("/test")).json(); assert.match(a.text, /^Sent a test message/); assert.equal(sent.length - t0, 11);   // every kind but comments
   await db.prepare("INSERT INTO offswitches (k) VALUES ('whatsapp')").run(); a = await (await bot("/test")).json(); assert.match(a.text, /switched OFF/); await db.prepare("DELETE FROM offswitches").run();
   // the daily summary
   const before = sent.length; const w = await mf.getWorker(); await w.scheduled({cron: "0 21 * * *"}); await new Promise(r => setTimeout(r, 300));

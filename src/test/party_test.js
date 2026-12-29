@@ -3,10 +3,10 @@
 const {Miniflare} = require("miniflare"), {chromium} = require("playwright"), assert = require("assert"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const R = path.join(__dirname, "../.."), OUT = process.argv[2] === "-" ? "" : process.argv[2], mime = {html: "text/html", js: "text/javascript", json: "application/json", webp: "image/webp", png: "image/png", woff2: "font/woff2", css: "text/css"};
 (async () => {
-  const keys = crypto.generateKeyPairSync("ed25519"), pubHex = keys.publicKey.export({format: "der", type: "spki"}).subarray(-32).toString("hex"), sent = [];
+  const keys = crypto.generateKeyPairSync("ed25519"), pubHex = keys.publicKey.export({format: "der", type: "spki"}).subarray(-32).toString("hex"), sent = [], tgs = [];
   const mf = new Miniflare({modules: true, script: fs.readFileSync(path.join(R, "src/auth/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"},
-    bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", DISCORD_BOT_TOKEN: "t", DISCORD_PUBLIC_KEY: pubHex, DISCORD_APP_ID: "99999"},
-    outboundService: async q => { const u = new URL(q.url); if (u.hostname !== "discord.com") return new Response("{}", {status: 404}); const b = q.method === "GET" ? null : await q.json(); sent.push([q.method, u.pathname.replace("/api/v10", ""), b]);
+    bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", DISCORD_BOT_TOKEN: "t", DISCORD_PUBLIC_KEY: pubHex, DISCORD_APP_ID: "99999", TURNSTILE_SITEKEY: "site", TURNSTILE_SECRET: "sec", TG_TOKEN: "tg", TG_CHAT: "555"},
+    outboundService: async q => { const u = new URL(q.url); if (u.hostname === "challenges.cloudflare.com") return Response.json({success: /^good/.test((await q.json()).response)}); if (u.hostname === "api.telegram.org"){ tgs.push((await q.json()).text); return Response.json({ok: true}); } if (u.hostname !== "discord.com") return new Response("{}", {status: 404}); const b = q.method === "GET" ? null : await q.json(); sent.push([q.method, u.pathname.replace("/api/v10", ""), b]);
       return u.pathname.includes("/channels/404/") ? new Response("{}", {status: 403}) : Response.json({id: u.pathname.endsWith("/@me/channels") ? "dm" + b.recipient_id : "m" + sent.length, channel_id: "777"}); }});
   const db = await mf.getD1Database("DB"), T = {}, P = [["11111", "Owner", 35, "fighter"], ["22222", "Bella", 25, "cleric"], ["33333", "Carl", 22, "thief"], ["44444", "Dora", 28, "hunter"], ["55555", "Emil", 60, "priest"], ["66666", "Fay", 15, "magician"], ["77777", "Gus", 27, "page"]];
   for (const q of fs.readFileSync(path.join(R, "src/auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await db.prepare(q).run();
@@ -83,5 +83,5 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2] === "-" ? "" : pr
   for (const n of on.slice(2, 4)) await call(n, KPQ); await settle(); assert.deepEqual(sent.filter(s => s[1] === "/users/@me/channels").map(s => s[2].recipient_id).sort(), [ids[A], ids[B]].sort());   // ready: a message for who came through Discord
   assert.match((await cmd(ids[B], "leave")).data.content, /left/); assert((await cmd(ids[B], "list")).data.embeds, "a complete party that someone leaves looks for a new player"); await db.prepare("INSERT INTO bans (id) VALUES (?)").bind(ids[B]).run(); assert.match((await cmd(ids[B], "queue", {what: "pq/kpq"})).data.content, /can't use/); await db.prepare("DELETE FROM bans").run();
   const C = JSON.parse(fs.readFileSync(path.join(R, "src/auth/commands.json"), "utf8")); for (const x of C[0].options.flatMap(s => [s, ...(s.options || [])])) assert(x.description.length <= 100 && /^[a-z_]{1,32}$/.test(x.name)); console.log("discord ok");
-  await require("./party_page.js")({mf, db, T, P, R, OUT, mime, chromium, call, ids, left}); await mf.dispose(); console.log("ok");
+  await require("./party_page.js")({mf, db, T, P, R, OUT, mime, chromium, call, ids, left, tgs}); await mf.dispose(); console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
