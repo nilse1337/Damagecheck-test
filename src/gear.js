@@ -1031,7 +1031,7 @@ async function liveStart(mode){
 let PIP = null;
 const PIP_HINT = "Hover an item in MapleStory";
 async function pipOpen(){
-  const dpip = (window.__inPart ? parent : window).documentPictureInPicture; if (PIP || !dpip || matchMedia("(max-width:900px)").matches) return;
+  const dpip = window.documentPictureInPicture; if (PIP || !dpip || matchMedia("(max-width:900px)").matches) return;
   try {
     const w = PIP = await dpip.requestWindow({width:420, height:100, preferInitialWindowPlacement:true});
     w.document.title = "Damagecheck scan";

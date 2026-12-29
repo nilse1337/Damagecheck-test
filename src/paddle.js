@@ -4,7 +4,7 @@
    It answers the same calls as Tesseract (TESS.main), so every reader in tess.js / charinfo.js works unchanged:
    one line (psm 7/8/13) is read directly; a block (psm 6) is cut into lines first by the empty rows between them. */
 const PADDLE = {state:"off", ready:null, sess:null, dict:null, pct:0};
-const PADDLE_BASE = (() => { try { return new URL("ocr/paddle/", location.href).href; } catch(e){ return "ocr/paddle/"; } })();
+const PADDLE_BASE = (() => { try { return new URL("ocr/paddle/", document.baseURI).href; } catch(e){ return "ocr/paddle/"; } })();
 const PADDLE_FILES = [["ort.wasm.min.js", 54e3], ["ort-wasm-simd-threaded.wasm", 14.85e6], ["ort-wasm-simd-threaded.mjs", 25e3], ["rec_en.onnx", 7.79e6], ["rec_en_dict.txt", 1.5e3]];
 /* phones and tablets (touch, no mouse) use the mobile scanner */
 function ocrMobile(){ try { return !!window.OCR_FORCE_PADDLE || matchMedia("(pointer:coarse) and (hover:none)").matches; } catch(e){ return false; } }
