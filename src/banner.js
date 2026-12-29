@@ -29,7 +29,7 @@ function kofiIn(){
 }
 
 /* ---- the window ---- */
-function bannerShow(){ BAN.at = Date.now(); BAN.from = false; WELCOME_PEEK = true; $("welcome").classList.remove("on"); $("bannerModal").classList.add("open"); bannerDraw(); bannerLoad(); }
+function bannerShow(){ BAN.at = Date.now(); WELCOME_PEEK = true; $("welcome").classList.remove("on"); $("bannerModal").classList.add("open"); bannerDraw(); bannerLoad(); }
 const banCard = b => { const on = MED.frame === b.k; return `<div class="fcard${on ? " on" : ""}"><button type="button" class="fwear" data-frame="${b.k}" data-banwear="${b.k}" aria-pressed="${on}"><span class="fbox" style="--pic:${frameSky(b.k)}">${frameHtml(b.k)}</span><b>${frameOf(b.k).n}</b><small>${on ? "Selected" : "Click to wear"}</small></button></div>`; };
 const canPush = () => !window.__inPart && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && Notification.permission !== "denied";
 function bannerDraw(){
@@ -81,26 +81,24 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-bankofi]")){ $("bannerModal").classList.remove("open"); document.querySelector(".sf-kofi").click(); return; }
   if (ev.target.closest("[data-banner]")){ document.querySelectorAll("#medalModal,#kofiModal").forEach(m => m.classList.remove("open")); bannerShow(); }
   if (ev.target.closest("[data-bancode]")){ navigator.clipboard.writeText(BAN.code).then(() => toast("✓ Code copied. Paste it in the message on Ko-fi."), () => toast("Couldn't copy. Type the code over.")); return; }
-  if (ev.target.closest(".sf-kofi,#kofiModal a")) banKeep({kofi:Date.now(), got:window.__kofiGot || 0}); });
+  if (ev.target.closest(".sf-kofi,#kofiModal a")) banKeep({kofi:Date.now()}); });
 
 /* ---- pling: two soft bells. Browsers only allow sound after a click, so sending your wish gets it ready ---- */
 function banSound(play){
   try { const A = BAN.snd = BAN.snd || new AudioContext(); A.resume(); if (!play) return;
     [[1318.5, 0], [1975.5, .13]].forEach(([hz, at]) => { const o = A.createOscillator(), g = A.createGain(), t = A.currentTime + .02 + at; o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .9); o.connect(g).connect(A.destination); o.start(t); o.stop(t + 1); }); } catch(e){}
 }
-/* ---- opens by itself, once: you support us (or just did, on Ko-fi), or your banner is being made and this device can get a notification. Never over another window ---- */
+/* ---- opens by itself, once per device, and only for a real donation: yours, or one of the last half hour that belongs to nobody yet while you were just on Ko-fi. Never for an owner who didn't donate, never over another window ---- */
 function bannerTick(){
-  const b = MED.banner, now = Date.now(), inn = banIn(), busy = inn && b && b.last && ["ask", "busy"].includes(b.last.state), came = banMem.kofi && now - banMem.kofi < 864e5;
+  const b = MED.banner, now = Date.now(), inn = banIn(), can = inn && b && b.can, busy = inn && b && b.last && ["ask", "busy"].includes(b.last.state), came = BAN.from || now - (banMem.kofi || 0) < 36e5;
   kofiIn(); if (document.hidden || window.__inPart) return;
   if (inn && b && !b.can && $("bannerModal").classList.contains("open") && now - BAN.at < 36e5 && now - BAN.t > (now - BAN.at < 6e5 ? 1e4 : 6e4)) bannerLoad();   // straight from Ko-fi: its message to us can come later than you
   if ($("cbMedals").classList.contains("call") !== medalGlows()) medalDraw();
-  if (inn && b && b.wait && !BAN.at) BAN.from = true;   // you closed the window while we were still looking for your payment: it is there again on your next visit
-  if (BAN.from && banOn() && annOwn("banner") && !document.querySelector(".modal.open,#tour.on,.gcam")){ BAN.from = false; if (!(b && b.last)) return bannerShow(); }   // you come straight from Ko-fi: log in and find your payment. The Worker checks it, so this gives nothing away
   if (window.__newUser) return;
-  if (inn && (busy || came && !(b && b.can)) && now - BAN.t > (busy && b.last.state === "ask" ? 12e4 : 3e4)) bannerLoad();
-  if (!banOn() || !annOwn("banner") || document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.eggov,.annpop,.medpop,.updtoast")) return;
-  const why = inn && b && b.can ? !b.last && b.open ? "can" : busy && canPush() && !banMem.push ? "busy" + b.last.t : "" : came && window.__kofiGot > banMem.got ? "kofi" + banMem.kofi : "";
-  if (why && !(banMem.told || []).includes(why)){ banKeep({told:[...(banMem.told || []), why].slice(-20)}); bannerShow(); }
+  if (inn && (busy || !can && (came || b && b.wait)) && now - BAN.t > (busy && b.last.state === "ask" ? 12e4 : 3e4)) bannerLoad();
+  const why = can ? b.paid && !b.last && b.open ? "can" : "" : came && window.__kofiLost ? "kofi" + window.__kofiLost : "";
+  if (!why || (banMem.told || []).includes(why) || !banOn() || !annOwn("banner") || document.querySelector(".modal.open,#tour.on,.gcam" + (can ? ",#welcome.on,.eggov,.annpop,.medpop,.updtoast" : ""))) return;
+  banKeep({told:[...(banMem.told || []), why].slice(-20)}); bannerShow();
 }
 bannerReg(); setInterval(bannerTick, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && MED.banner && MED.banner.last && ["ask", "busy"].includes(MED.banner.last.state)) bannerLoad(); });

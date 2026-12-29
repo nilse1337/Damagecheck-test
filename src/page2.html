@@ -6921,7 +6921,7 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
   let last = 0;
   const get = () => { last = Date.now();
     fetch(API, {cache: "no-store"}).then(r => r.json()).then(d => {
-      if (!d || !d.ok) return; window.__siteOff = d.off || []; if (window.__styleOff) __styleOff(window.__siteOff); window.__annT = d.ann || 0; window.__kofiGot = d.got || 0; document.documentElement.classList.toggle("hubpower", !!d.hub);   // switched off on the admin page
+      if (!d || !d.ok) return; window.__siteOff = d.off || []; if (window.__styleOff) __styleOff(window.__siteOff); window.__annT = d.ann || 0; window.__kofiLost = d.lost || 0; document.documentElement.classList.toggle("hubpower", !!d.hub);   // switched off on the admin page
       if (d.n > 0){ onl.querySelector("em").textContent = fmt(d.n); onl.title = fmt(d.n) + (d.n === 1 ? " person" : " people") + " logged in on damagecheck.it"; onl.hidden = false; el.hidden = false; }
       if (typeof d.scans === "number") setScans(d.scans);
       if (d.goal){ const k = document.querySelector(".sf-kofi"), box = $("costNow"), M = n => (n > 999 ? +n.toPrecision(3) : n || 0).toLocaleString("en", {style:"currency", currency:d.cur || "EUR", maximumFractionDigits:0}), t = `${M(d.got)} of ${M(d.goal)}`; document.documentElement.style.setProperty("--cost", Math.min(100, (d.got || 0) / d.goal * 100) + "%");
