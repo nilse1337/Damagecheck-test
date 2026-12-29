@@ -311,7 +311,7 @@ body > header > .dcwrap{margin-left:8px}
   function show(){ menu.classList.toggle("open", menuOpen); place(); }
   const login = () => { if (window.__newUser) return toast("Logging in is off in Debug view.");   // it would mix the test character into your real account
     try { if (location.hash === "#advertise") sessionStorage.setItem("dc_adv_v1", "1"); } catch(e){}
-    location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + location.pathname + location.search); };
+    const w = window.__inPart ? parent : window; w.location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + w.location.pathname + w.location.search); };   // in a frame (part.js): the page around it
   const onClick = async ev => {
     const b = ev.target.closest("[data-dc]"); if (!b) return; ev.stopPropagation();
     const a = b.dataset.dc;

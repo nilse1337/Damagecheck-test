@@ -10,6 +10,7 @@ module.exports = async ({mf, db, T, R, OUT, mime, chromium, call}) => {
     await c.addInitScript(([t, th, s]) => { if (s) localStorage.setItem("msacc-fire-ice-v4", JSON.stringify(s)); if (t) localStorage.setItem("dc_auth_v1", JSON.stringify({token: t, user: null})); localStorage.setItem("partyfinder.theme", th); }, [T[who], theme, save]); await p.goto("https://damagecheck.it/" + url); return p; };
   const shot = async (p, n) => { if (OUT){ await p.waitForTimeout(500); await p.screenshot({path: `${OUT}/${n}.png`, fullPage: true}); } }, wide = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
+  if (process.argv[3] === "char"){ await require("./party_char.js")({db, T, OUT, open, PC, PHONE}); await b.close(); return console.log("char ok"); }
   // nobody logged in: the page works and says what to do
   let p = await open(PC); await p.getByText("No open parties right now").waitFor(); assert.equal(await p.locator("#send").textContent(), "Log in with Discord"); await shot(p, "leeg"); await p.context().close();
   // queue on the page, a second player finds it in the list and joins, the third and fourth queue

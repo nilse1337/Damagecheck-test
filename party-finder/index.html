@@ -7,7 +7,7 @@
 <title>Party finder for MapleStory Classic World</title>
 <meta name="description" content="Queue for a party quest or find people to train with on a map in MapleStory Classic World. Set the level and jobs you are looking for.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2314201d'/><circle cx='11' cy='12' r='4' fill='%235fd4a2'/><circle cx='21' cy='12' r='4' fill='%23f2b84b'/><path d='M4 26c0-5 3-8 7-8s5 2 5 4c0-2 1-4 5-4s7 3 7 8z' fill='%23eef5f1'/></svg>">
-<script>document.documentElement.dataset.theme = (() => { try { return localStorage.getItem("partyfinder.theme"); } catch (e) {} })() || (matchMedia("(prefers-color-scheme:light)").matches ? "light" : "dark");</script>
+<script>document.documentElement.dataset.theme = (() => { try { const s = JSON.parse(localStorage.getItem("msacc-fire-ice-v4")); return s ? s.theme === "light" ? "light" : "dark" : localStorage.getItem("partyfinder.theme"); } catch (e) {} })() || (matchMedia("(prefers-color-scheme:light)").matches ? "light" : "dark");</script>
 <style>
 /* Hallmark · v2.0.0 · genre: playful · shape: app screen · theme: custom, the faces of damagecheck.it on its own evergreen and mint · signature: the row of places, taken and free */
 @font-face{font-family:Nunito;font-weight:400 800;font-display:swap;src:url(../fonts/nunito.woff2) format("woff2")}
@@ -32,7 +32,8 @@ header .wrap{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;paddin
 .btn.go{background:var(--accent);border-color:var(--accent);color:var(--on)}.btn.go:hover:not(:disabled){filter:brightness(1.08);color:var(--on)}
 .seg{display:inline-flex;border:1px solid var(--edge);border-radius:var(--r2);padding:3px;gap:3px}.seg button{border:0;background:none;border-radius:6px;min-height:36px;padding:4px 14px;font-weight:700;color:var(--muted)}.seg button:hover{color:var(--ink)}.seg [aria-pressed=true]{background:var(--accent);color:var(--on)}.seg [aria-pressed=true]:hover{color:var(--on)}
 .user{display:flex;align-items:center;gap:10px}.user img{width:36px;height:36px;border-radius:50%}
-.cols{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:28px;align-items:start;padding-top:28px;padding-bottom:48px}
+.blk{height:190px;position:relative}.blk iframe{display:block;width:100%;height:100%;position:absolute;inset:0;border:0;background:none}.blk.full{z-index:20}.blk.full iframe{position:fixed;height:100%}html.full{overflow:hidden;scrollbar-gutter:stable}html.full :is(body > header,.cols,footer){filter:blur(3px)}
+.cols{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:28px;align-items:start;padding-top:8px;padding-bottom:48px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px}
 .side{display:grid;gap:18px}.side form{display:grid;gap:16px}
 label,legend{font-weight:700}.f{display:grid;gap:6px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -70,7 +71,9 @@ footer{border-top:1px solid var(--line);padding:20px 0 32px;color:var(--muted);f
   <button type="button" class="btn" id="theme"></button>
   <div class="user" id="user"></div>
 </div></header>
-<main class="wrap cols">
+<main>
+<section class="blk" id="blk" aria-label="Your character"><iframe src="../?part=char" title="Your character" allow="display-capture; camera; clipboard-read; clipboard-write; picture-in-picture"></iframe></section>
+<div class="wrap cols">
   <div class="side">
     <section class="panel mine" id="mine" aria-live="polite" hidden></section>
     <section class="panel" id="find">
@@ -109,6 +112,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 32px;color:var(--muted);f
       <ol><li>Add the bot to a server you manage.</li><li>Type <code>/party setup</code> and pick a channel. New parties are posted there, with a Join button.</li><li>Everyone can use <code>/party queue</code> to find a party without leaving Discord.</li></ol>
       <a class="btn" id="botAdd" target="_blank" rel="noopener">Add to Discord</a></section>
   </div>
+</div>
 </main>
 <footer><div class="wrap"><p><a href="../">Damage Check</a> &nbsp; <a href="https://damagecheck.it/quester/">Quester</a> &nbsp; <a href="../maple-leaf/">Maple Leaf</a> &nbsp; <a href="../#profile">My Profile</a></p>
   <p>In a party, others see your character's name, level, job and its gear score (unless you hide that on My Profile). They never see your Discord name. A party is deleted when it ends. Fan-made, not affiliated with Nexon. MapleStory is a trademark of Nexon.</p></div></footer>
@@ -149,7 +153,7 @@ function drawPick(){
 function drawForm(){
   const c = me(), inn = !!token(), own = $("req").checked || editing, L = mineHere(), old = $("char") && $("char").value;
   $("charBox").innerHTML = editing || !inn ? "" : !chars ? `<p class="muted">Loading your characters</p>` : L.length ? `<label for="char">Character</label><select id="char">${L.map(x => `<option value="${esc(x.name)}" ${x.name === old ? "selected" : ""}>${esc(x.name)}, level ${+x.level} ${esc(jobN(x.job))}</option>`).join("")}</select>`
-    : `<p>No scanned character in ${WN[world]} yet. Scan your stat window on Damage Check while you're logged in, then come back.</p><p><a class="btn" href="../">Open Damage Check</a></p>`;
+    : `<p>No scanned character in ${WN[world]} yet. Scan your stat window and it appears here.</p><p><button type="button" class="btn" data-scan>Scan a character</button></p>`;
   $("charBox").hidden = !$("charBox").innerHTML; $("what").hidden = $("reqBox").hidden = editing; $("more").hidden = !own; $("sizeBox").hidden = kind === "pq"; $("cancel").hidden = !editing; $("formT").textContent = editing ? "Change your party" : "Find a party"; $("dmBox").hidden = editing || !inn || !(P && P.bot);
   $("send").textContent = !inn ? "Log in with Discord" : editing ? "Save" : own ? "Make party" : "Queue"; $("send").disabled = busy || inn && !editing && !c;
   $("how").textContent = editing ? "Whoever is in your party stays in it." : !inn ? "Your Discord login on Damage Check works here too." : own ? "Your party is listed for everyone, and players who queue for it are added when they fit." : kind === "map" ? "You join a party that suits you, with players at most 10 levels away. None yet? Then the next ones are added to yours." : "You join a party that suits you. None yet? Then the next players are added to yours.";
@@ -201,21 +205,37 @@ $("form").addEventListener("submit", ev => { ev.preventDefault(); if (!token()) 
 $("form").addEventListener("change", ev => { if (ev.target.name === "what") what = ev.target.value; if (ev.target.id === "char") drawPick(); drawForm(); drawList(); });
 $("q").addEventListener("input", drawPick); $("fit").addEventListener("change", drawList);
 document.addEventListener("click", async ev => { const b = ev.target.closest("button"); if (!b) return; const d = b.dataset;
-  if (d.w){ if (d.w === world) return; world = d.w; put("partyfinder.world", world); P = null; seen = null; editing = false; link = null; $("list")._h = ""; $("list").innerHTML = `<div class="panel skel"></div>`; drawPick(); draw(); load(); }
+  if (d.w){ if (d.w === world) return; toWorld(d.w); if (part()) part().world(d.w); }
   else if (d.k){ kind = d.k; what = ""; drawPick(); drawForm(); } else if (d.s !== undefined){ show = d.s; drawList(); }
-  else if (b.id === "theme"){ const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; put("partyfinder.theme", t); themeBtn(); }
-  else if ("login" in d) login(); else if ("out" in d){ try { await api("/logout", {}); } catch (e) {} put("dc_auth_v1", "null"); chars = user = null; admin = false; seen = null; drawUser(); load(); }
-  else if (d.join){ if (!token()) return login(); if (!me()){ $("lerr").textContent = `You need a scanned character in ${WN[world]} first. Scan it on Damage Check.`; return; } act({op: "join", id: d.join}, "lerr"); }
+  else if (b.id === "theme"){ theme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); if (part()) part().theme(document.documentElement.dataset.theme); }
+  else if ("login" in d) login(); else if ("out" in d){ try { await api("/logout", {}); } catch (e) {} put("dc_auth_v1", "null"); chars = user = null; admin = false; seen = null; drawUser(); load(); $("blk").firstChild.contentWindow.location.reload(); }
+  else if ("scan" in d){ if (part()) part().scan(); }
+  else if (d.join){ if (!token()) return login(); if (!me()){ $("lerr").textContent = `You need a scanned character in ${WN[world]} first. Press New scan at the top.`; return; } act({op: "join", id: d.join}, "lerr"); }
   else if (d.close) act({op: "close", id: d.close}, "lerr"); else if (d.op) act({op: d.op, n: d.n}, "merr");
   else if (d.copy){ const t = b.textContent; try { await navigator.clipboard.writeText(d.copy); b.textContent = "Copied"; } catch (e) { b.textContent = "Couldn't copy"; } setTimeout(() => b.textContent = t, 1500); }
   else if ("edit" in d){ const p = P.mine, two = n => String(n).padStart(2, "0"), t = p.at && new Date(p.at); editing = true; kind = p.kind; what = p.what; $("lvMin").value = p.lv[0]; $("lvMax").value = p.lv[1]; $("size").value = p.size; $("score").value = p.sc || ""; $("ch").value = p.ch || ""; $("note").value = p.note; $("voice").checked = p.voice; $("ask").checked = !p.auto;
     $("at").value = t ? `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}T${two(t.getHours())}:${two(t.getMinutes())}` : ""; document.querySelectorAll("#jobs input").forEach(x => x.checked = p.jobs.includes(x.value)); draw(); $("find").scrollIntoView({block: "nearest"}); }
   else if (b.id === "cancel"){ editing = false; draw(); } });
+/* ---------- your character on top: the block of Damage Check itself in a frame, with its scan and everything you can change (src/part.js) ---------- */
+let B = null, sent = ""; const part = () => { try { return $("blk").firstChild.contentWindow.__part; } catch (e) {} };
+window.dcPart = x => {
+  if (x === "chars") return loadChars(); const old = B, blk = $("blk"), fr = blk.firstChild, root = document.documentElement; B = x; fr.style.colorScheme = x.scheme === "normal" ? "light" : x.scheme; if (!x.open) blk.style.height = x.h + "px";
+  if (x.open !== !!(old && old.open)){ fr.contentDocument.documentElement.style.setProperty("--partTop", x.open ? blk.getBoundingClientRect().top + "px" : "0px"); blk.classList.toggle("full", x.open); root.classList.toggle("full", x.open); if (x.open) fr.focus(); }
+  if (x.theme !== root.dataset.theme){ if (old) theme(x.theme); else part().theme(root.dataset.theme); }
+  if (!old && !link || old && x.world !== old.world){ if (x.world !== world) toWorld(x.world); }
+  if (!old || x.name !== old.name) pickChar(); claim();
+};
+const pickChar = () => { const o = $("char") && B && [...$("char").options].find(o => o.value === B.name); if (o && !o.selected){ o.selected = true; drawPick(); draw(); } };
+// scanned before you logged in: sent once more, so the scan becomes yours
+function claim(){ const k = B && B.world + "/" + B.name; if (B && B.scanned && token() && chars && k !== sent && !chars.some(c => c.world === B.world && c.name === B.name)){ sent = k; part().claim(); } }
+const theme = t => { document.documentElement.dataset.theme = t; put("partyfinder.theme", t); themeBtn(); };
+function toWorld(w){ world = w; put("partyfinder.world", w); P = null; seen = null; editing = false; link = null; $("list")._h = ""; $("list").innerHTML = `<div class="panel skel"></div>`; drawPick(); draw(); load(); }
+async function loadChars(){ try { const c = await api("/chars?mine=1"); if (c.ok) chars = c.chars; } catch (e) {} if (!chars){ chars = []; $("err").textContent = "Your characters didn't load. Reload the page."; } drawPick(); draw(); pickChar(); claim(); }
 const themeBtn = () => $("theme").textContent = document.documentElement.dataset.theme === "dark" ? "Light" : "Dark";
 setInterval(() => { if (!document.hidden || P && P.mine) load(); }, 20e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 themeBtn(); drawUser(); drawPick(); draw(); load();
 fetch("data.json").then(r => r.json()).then(j => { D = j; drawPick(); draw(); }).catch(() => { $("err").textContent = "The maps didn't load. Reload the page."; });
-if (token()) (async () => { try { const [m, c] = await Promise.all([api("/me"), api("/chars?mine=1")]); if (m.ok){ user = m.user; admin = m.admin; drawUser(); } if (c.ok){ chars = c.chars; if (!link && !localStorage.getItem("partyfinder.world") && chars[0] && chars[0].world !== world){ world = chars[0].world; P = null; load(); } drawPick(); draw(); } } catch (e) {} if (!chars && token()){ chars = []; draw(); $("err").textContent = "Your characters didn't load. Reload the page."; } })();
+if (token()){ loadChars(); api("/me").then(m => { if (m.ok){ user = m.user; admin = m.admin; drawUser(); draw(); } }).catch(() => {}); }
 </script>
 </body>
 </html>
