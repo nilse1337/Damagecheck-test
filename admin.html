@@ -80,6 +80,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:rgba(88,101,242,.10)}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
 .av{width:28px;height:28px;border-radius:50%;vertical-align:middle;margin-right:10px;box-shadow:0 0 0 2px var(--line)}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:9px;background:var(--line);margin-left:6px;white-space:nowrap;vertical-align:middle}
+.names img.sp{max-width:min(360px,80vw);border-radius:6px;cursor:zoom-in;display:block}.nsol{display:flex;flex-wrap:wrap;gap:8px}.nsol form{display:flex;gap:8px}.nsol input{height:36px;padding:6px 10px;font:inherit;width:160px;min-width:0}.names{margin:0 0 14px}.names td,.names th{padding:3px 12px 3px 0;text-align:left}
 .tri{color:#f87171;font-size:14px;margin-left:6px;cursor:help}.wrong{border-left:3px solid #f87171;padding:6px 10px;margin:0 0 10px;background:#2a1220}.fixf{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:8px 0}.fixf label{display:grid;gap:3px;font-size:12px}.fixf input[type=text],.fixf select{width:100%;min-width:0;height:36px;padding:6px 10px;font:inherit;box-sizing:border-box;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px}.fix{margin-bottom:14px}.wrong,.fix{white-space:normal;box-sizing:border-box;max-width:calc(100vw - 56px)}.fix summary{cursor:pointer}
 .tag.red{background:#4c1219;color:#fecaca}.tag.ok{background:#14532d;color:#bbf7d0}.tag.warn{background:#5a2a07;color:#fde68a}.tag.gold{background:#4a3a0a;color:var(--gold)}
 .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
@@ -675,15 +676,39 @@ async function showRanking(){
   RANK = j.chars.map(r => { let v = {}; try { v = JSON.parse(r.vals) || {}; } catch (e) {}
     const o = {...r, v, job: v.job || null, score: SCORES[r.id] ?? null}; if (r.fault) o.score = null; RCOLS.slice(3, 14).forEach(([k]) => o[k] = v[k] == null || v[k] === "" || !isFinite(v[k]) ? null : +v[k]); return o; });
   main.innerHTML = `<div class="row prio">${PRIO.map((x, i) => `<label><span class="muted small">Priority ${i + 1}</span><select data-p="${i}">${i ? '<option value="">–</option>' : ""}${RCOLS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select><button class="btn" data-pd="${i}"></button></label>`).join("")}</div>
-    <p class="count"><b>${RANK.length} characters</b> · values of the last scan · ${(n => n ? `<span class="tri" style="margin:0">▲</span> ${n} with something wrong, at the bottom and without a place` : "nothing wrong with any of them")(RANK.filter(r => r.fault).length)} · equal on priority 1: priority 2 decides, then 3 · click a row for everything about it <span id="rstate"></span></p><div id="rfill"></div><div class="tb rank" id="rank"></div>`;
+    <p class="count"><b>${RANK.length} characters</b> · values of the last scan · ${(n => n ? `<span class="tri" style="margin:0">▲</span> ${n} with something wrong, at the bottom and without a place` : "nothing wrong with any of them")(RANK.filter(r => r.fault).length)} · equal on priority 1: priority 2 decides, then 3 · click a row for everything about it <span id="rstate"></span></p><div id="rnames"></div><div id="rfill"></div><div class="tb rank" id="rank"></div>`;
   main.querySelectorAll("[data-p]").forEach(s => s.onchange = () => setPrio(+s.dataset.p, s.value ? rNew(s.value) : {k: "", d: -1}));
   main.querySelectorAll("[data-pd]").forEach(b => b.onclick = () => setPrio(+b.dataset.pd, {...PRIO[b.dataset.pd], d: -PRIO[b.dataset.pd].d}));
-  drawRank();
+  drawRank(); drawNames();
   drawFill(); PAGES.then(drawFill);
   const todo = RANK.filter(r => !r.fault && !(r.id in SCORES)); if (!todo.length) return;
   $("#rstate").textContent = "· working out gear scores…";
   try { (await siteScores(todo.map(r => r.v))).forEach((n, i) => SCORES[todo[i].id] = todo[i].score = n); if (view === "ranking" && $("#rank")){ $("#rstate").textContent = ""; drawRank(); } }
   catch (e) { if ($("#rstate")) $("#rstate").textContent = "· gear scores couldn't be worked out"; }
+}
+/* names the scanner probably misread, one by one: the picture, what was read, and a button per solution. NAMES is asked once per visit */
+let NAMES = null;
+async function drawNames(){
+  try { NAMES = NAMES || (await api("/admin/names")).list; } catch (e) { const x = $("#rnames"); if (x) x.innerHTML = `<p class="err">Names to check: ${esc(e.message)}</p>`; return; }
+  const e = $("#rnames"), n = NAMES[0]; if (!e) return; if (!n){ e.innerHTML = ""; return; }
+  const a = n.scan, o = n.other && n.other.id ? n.other : null, val = r => { try { return JSON.parse(r.vals) || {}; } catch (x) { return {}; } }, A = val(a), B = o ? val(o) : {}, more = n.ids.length > 1 ? ` (${n.ids.length} scans)` : "";
+  const line = (l, x, y) => `<tr><td class="muted">${esc(l)}</td><td>${esc(x || "–")}</td>${o ? `<td>${esc(y || "–")}</td>` : ""}</tr>`;
+  e.innerHTML = `<div class="card names"><h3>Names to check: ${NAMES.length} left</h3><div class="grid"><div><img class="sp" data-pic="${esc(a.id)}" alt="Stat window of this scan"><button class="btn" data-photos="${esc(a.id)}" style="margin-top:8px">📷 Photos</button></div>
+    <div><p style="margin:0 0 6px">The scanner read <b>${esc(n.read)}</b>${more}. ${n.to ? `It should probably be <b>${esc(n.to)}</b>.` : "There is no name in the picture."}</p><p class="muted small" style="margin:0 0 8px">${esc(n.why || "")}</p>
+<div class="nsol">${n.to ? `<button class="btn acc" data-nto="${esc(n.to)}">✓ ${o ? "Same player, make it" : "Misread, make it"} ${esc(n.to)}</button>` : ""}
+      <button class="btn" data-nok>${n.to ? `✗ ${o ? "Different players, leave both" : `No, ${esc(n.read)} is right`}` : "Leave it as it is"}</button>
+      <form><input type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Another name" placeholder="Another name"><button class="btn">Save</button></form>
+      <button class="btn" data-nskip>Later →</button></div><p class="muted small" role="status">A changed name can be put back in the ranking: open the row, Correct the name or values, Back to the scan.</p>
+      <table><tr><th></th><th>This scan</th>${o ? `<th>Scan of ${esc(o.char)}</th>` : ""}</tr>${line("When", when(a.t), o && when(o.t))}${line("Job", A.job, B.job)}${VLAB.map(([k, l]) => line(l, A[k], B[k])).join("")}</table></div></div></div>`;
+  loadPics();
+  const go = async (todo, done) => { e.querySelectorAll("button").forEach(b => b.disabled = true);
+    try { for (const b of todo) await api("/admin/action", "POST", b); NAMES.shift(); toast(done); await showRanking(); PAGES = pageScores(); PAGES.catch(() => {}); }
+    catch (x) { e.querySelectorAll("button").forEach(b => b.disabled = false); e.querySelector("[role=status]").textContent = "Not saved: " + x.message; } };
+  const name = t => go(n.ids.map(id => ({action: "fixscan", report: id, name: t})), `✓ ${n.read} is now ${t}`), y = e.querySelector("[data-nto]"), f = e.querySelector("form");
+  if (y) y.onclick = () => name(n.to);
+  e.querySelector("[data-nok]").onclick = () => go([{action: "nameok", reports: n.ids}], `✓ ${n.read} stays`);
+  e.querySelector("[data-nskip]").onclick = () => { NAMES.push(NAMES.shift()); drawNames(); };
+  f.onsubmit = x => { x.preventDefault(); const t = f.querySelector("input").value.trim(); if (t) name(t); };
 }
 /* pages made from older scans have no gear score yet: worked out here, by itself, once per visit */
 let PAGES = Promise.resolve(), PAGEN = null;   // PAGEN = the last counts
@@ -764,17 +789,18 @@ function drawPic(tr, box, msg = ""){
 }
 /* correct the last scan by hand: the scan itself stays, your values count from then on, until the next scan */
 function fixForm(r){ let v = {}, read = {}; try { v = JSON.parse(r.vals) || {}; read = JSON.parse(r.read || "{}") || {}; } catch (e) {}
-  return `${r.fault ? `<div class="wrong"><b>${warnTri(r.fault)} Doesn't count</b><div class="small">${esc(r.fault)}.</div></div>` : ""}<details class="fix"${r.fault ? " open" : ""}><summary>✎ Correct these values${r.fixed ? ' <span class="tag ok">corrected</span>' : ""}</summary>
-    <form class="fixf" data-fix="${esc(r.id)}"><label>Job<select name="job">${["", ...FJOBS].map(k => `<option${k === (v.job || "") ? " selected" : ""}>${esc(k)}</option>`).join("")}</select></label>${VLAB.map(([k, l]) => `<label>${esc(l)}<input name="${k}" type="text" inputmode="decimal" value="${esc(v[k] ?? "")}"${r.fixed && String(read[k] ?? "") !== String(v[k] ?? "") ? ` title="Was ${esc(read[k] ?? "empty")}"` : ""}></label>`).join("")}</form>
-    <div class="row"><button class="btn acc" data-fixsave>Save</button>${r.fixed ? `<button class="btn" data-fixundo>Back to the scan</button>` : ""}<span class="muted small" role="status">Your values count as right, also on the character page.</span></div></details>`; }
+  return `${r.fault ? `<div class="wrong"><b>${warnTri(r.fault)} Doesn't count</b><div class="small">${esc(r.fault)}.</div></div>` : ""}<details class="fix"${r.fault ? " open" : ""}><summary>✎ Correct the name or values${r.fixed || r.readas ? ' <span class="tag ok">corrected</span>' : ""}</summary>
+    <form class="fixf" data-fix="${esc(r.id)}"><label>Name<input name="name" type="text" maxlength="12" autocomplete="off" spellcheck="false" value="${esc(r.char)}"${r.readas ? ` title="Read as ${esc(r.readas)}"` : ""}></label><label>Job<select name="job">${["", ...FJOBS].map(k => `<option${k === (v.job || "") ? " selected" : ""}>${esc(k)}</option>`).join("")}</select></label>${VLAB.map(([k, l]) => `<label>${esc(l)}<input name="${k}" type="text" inputmode="decimal" value="${esc(v[k] ?? "")}"${r.fixed && String(read[k] ?? "") !== String(v[k] ?? "") ? ` title="Was ${esc(read[k] ?? "empty")}"` : ""}></label>`).join("")}</form>
+    <div class="row"><button class="btn acc" data-fixsave>Save</button>${r.fixed || r.readas ? `<button class="btn" data-fixundo>Back to the scan</button>` : ""}<span class="muted small" role="status">What you save counts as right, also on the character page. With the name of another character here, this scan moves to it${r.readas ? `. Read as ${esc(r.readas)}` : ""}.</span></div></details>`; }
 const FJOBS = ["beginner", "warrior", "fighter", "page", "spearman", "crusader", "whiteknight", "dragonknight", "magician", "fpwizard", "ilwizard", "cleric", "fpmage", "ilmage", "priest", "bowman", "hunter", "crossbowman", "ranger", "sniper", "thief", "assassin", "bandit", "hermit", "chiefbandit"];
 function bindFix(name, box){
   const f = box.querySelector("[data-fix]"), st = box.querySelector(".fix [role=status]"); if (!f) return;
-  const send = async vals => { box.querySelectorAll(".fix button").forEach(b => b.disabled = true); st.textContent = "Saving…";
-    try { await api("/admin/action", "POST", {action: "fixscan", report: f.dataset.fix, vals}); delete SCORES[f.dataset.fix]; await showRanking(); PAGES = pageScores(); PAGES.catch(() => {}); toast(vals ? "✓ Corrected" : "✓ Back to the scan"); }   // the page gets its new gear score too
+  const send = async (vals, nm) => { box.querySelectorAll(".fix button").forEach(b => b.disabled = true); st.textContent = "Saving…";
+    try { await api("/admin/action", "POST", {action: "fixscan", report: f.dataset.fix, vals, name: nm}); delete SCORES[f.dataset.fix]; await showRanking(); PAGES = pageScores(); PAGES.catch(() => {}); toast(vals || nm ? "✓ Corrected" : "✓ Back to the scan"); }   // the page gets its new gear score too
     catch (e) { box.querySelectorAll(".fix button").forEach(b => b.disabled = false); st.textContent = "Not saved: " + e.message; } };
   f.onsubmit = e => { e.preventDefault(); box.querySelector("[data-fixsave]").click(); };
-  box.querySelector("[data-fixsave]").onclick = () => send(Object.fromEntries(new FormData(f)));
+  const was = JSON.stringify([...new FormData(f)].slice(1));   // only the name changed: the values stay the scan's own
+  box.querySelector("[data-fixsave]").onclick = () => { const {name: nm, ...vals} = Object.fromEntries(new FormData(f)), n = nm.trim(), same = JSON.stringify([...new FormData(f)].slice(1)) === was; send(same && n && n !== name ? null : vals, n && n !== name ? n : undefined); };
   const u = box.querySelector("[data-fixundo]"); if (u) u.onclick = () => send(null);
 }
 async function rankInfo(name){
