@@ -190,15 +190,37 @@ async function statLocOnce(c){   // → {H: layout → pixels of c, ok}
   const err = (H, [x, y, u, v]) => { const [a, b] = srMap(H, x, y); return Math.hypot(a - u, b - v) * G; };
   let P = all, H = null; for (let n = 0; n < 6; n++){ H = srHomogFit(P); if (!H) return null; const e = all.map(p => err(H, p)), lim = Math.max(0.5, e.slice().sort((a, b) => a - b)[e.length >> 1] * 2.5); P = all.filter((p, i) => e[i] < lim); if (P.length < 30) return null; }
   const HH = srHomog(SR_CORN, SR_CORN.map(([X, Y]) => srMap(H, X / 736, Y / 556).map(v => v * S / k)));
-  return HH && {H:HH, ok:all.filter(p => err(H, p) < 1).length / all.length};
+  // how much of each side of the window is really there: a part behind something, or past the edge of the screen, is no window to the model
+  const Q = SR_CORN.map(([X, Y]) => [X / 736, Y / 556]), I = srHomog(Q.map(([a, b]) => srMap(H, a, b)), Q), n = {l:[0, 0], r:[0, 0], t:[0, 0], b:[0, 0]};
+  for (let i = 0; I && i < N; i++){ const [a, b] = srMap(I, (i % G + 0.5) / G, (((i / G) | 0) + 0.5) / G), at = o[2 * N + i] > 0; if (a < 0.03 || a > 0.97 || b < 0.05 || b > 0.95 || a > 0.47 && b < 0.26) continue;
+    for (const [k, on] of [["l", a < 0.3], ["r", a > 0.7], ["t", b < 0.3], ["b", b > 0.7]]) if (on){ n[k][0] += at; n[k][1]++; } }
+  return HH && {H:HH, ok:all.filter(p => err(H, p) < 1).length / all.length, seen:Object.fromEntries(Object.entries(n).map(([k, [a, b]]) => [k, b ? a / b : 1]))};
 }
 async function statLoc(c){
   if (!STATLOC.sess && !(await statLocStart())) return null;
   let r = await statLocOnce(c), corners = r && SR_CORN.map(([X, Y]) => srMap(r.H, X, Y));
   // a second look at the window cut out straight by the first: there it sees the rows exactly
   if (r){ const s = straightOn(c, (x, y) => srMap(r.H, x, y), 0.8), q = await statLocOnce(s); if (!q) return null;
-    corners = SR_CORN.map(([X, Y]) => { const [u, v] = srMap(q.H, X, Y); return srMap(r.H, u / s.__S - s.__M, v / s.__S - s.__M); }); r = {H:srHomog(SR_CORN, corners), ok:q.ok}; }
+    corners = SR_CORN.map(([X, Y]) => { const [u, v] = srMap(q.H, X, Y); return srMap(r.H, u / s.__S - s.__M, v / s.__S - s.__M); }); r = {H:srHomog(SR_CORN, corners), ok:q.ok, seen:q.seen}; }
   return r && r.H ? Object.assign(r, {corners}) : null;
+}
+/* why the window in this picture can't be read, from the 4 corners the model sees (also those outside the picture): [what is wrong, what to do] or null.
+   Angles: a bit past the worst photos that still read well (163 real ones: sides 1.8, top/bottom 1.5, width 0.72, turned 29 degrees) */
+function statWhy(at, W, H){
+  const c = at.corners, xs = c.map(p => p[0] / W), ys = c.map(p => p[1] / H), d = (i, j) => Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1]), [l, r, t, b] = [d(0, 3), d(1, 2), d(0, 1), d(3, 2)];
+  const out = [["left side", -Math.min(...xs), "to the left"], ["right side", Math.max(...xs) - 1, "to the right"], ["top", -Math.min(...ys), "up"], ["bottom", Math.max(...ys) - 1, "down"]].filter(s => s[1] > 0.05), has = s => out.some(o => o[0] === s);
+  if (has("left side") && has("right side") || has("top") && has("bottom")) return ["Too close: the window doesn't fit in the box", "Move your phone back a little."];
+  if (out.length) return [`The ${out.map(o => o[0]).join(" and ")} of the window ${out.length > 1 ? "are" : "is"} outside the box`, `Move your phone ${out.map(o => o[2]).join(" and ")}, or back a little.`];
+  // whole windows: every side seen for 0.79 or more (104 photos), a quarter covered: mostly under 0.7
+  const gone = [["l", "left side"], ["r", "right side"], ["t", "top"], ["b", "bottom"]].filter(([k]) => at.seen[k] < 0.78);
+  if (gone.length) return [`Can't see the ${gone.map(g => g[1]).join(" and ")} of the window`, gone.length === 1 && gone[0][0] === "r" ? "Click DETAIL in the game to open it, and make sure nothing is in front of it." : "Move the window so all of it is on your screen, with nothing in front of it."];
+  const bad = at.ok < 0.65, k = bad ? 1.4 : 2.1;   // hardly found: then a smaller angle is already the reason
+  const side = l > r * k ? ["left", "right"] : r > l * k ? ["right", "left"] : null, high = t > b * k * 0.86 ? ["high", "down"] : b > t * k * 0.86 ? ["low", "up"] : null, wide = (t + b) / (l + r) / (736 / 556);
+  if (side) return [`Too far to the ${side[0]} of the window`, `Move your phone to the ${side[1]}, straight in front of it.`];
+  if (high) return [`Your phone is too ${high[0]}`, `Move it ${high[1]}, straight in front of the window.`];
+  if (wide < 0.6 || wide > 1.7) return ["The angle is too steep", "Hold your phone flat, straight in front of the window."];
+  if (Math.abs(Math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0])) > (bad ? 0.5 : 0.7)) return ["The window is turned too far", "Turn your phone until the window is level."];
+  return bad ? ["Can't see the whole window", "Hold your phone straight in front of it, with nothing covering it."] : null;
 }
 /* the stat-cell model: ocr/paddle/statrec.onnx, loaded once the mobile scanner's ONNX runtime is there */
 const STATREC = {sess:null, ready:null, alpha:"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ()+-/%.,' "};
@@ -245,6 +267,13 @@ const SR_HI = 0.8, SR_LO = 0.3, SR_FIT = 0.14;
 // the name the model read exactly alike in two photos or more: on the 12 scans of three photos always right, or no two alike (29 Dec: it does read
 // the "j" of Tijgertje123, which the cell reader makes an "i")
 function nameRecPick(names){ return names.find((n, i) => n && names.indexOf(n) !== i) || ""; }
+// the fields where the merge below takes the model's read whatever the cell reader says
+function statRecSure(r){
+  if (!r || !r.fit.ok) return new Set();
+  const v = r.values, ok = Object.keys(SR_FIELDS).filter(k => (CELL_KEYS[k] || [k]).every(q => v[q] === undefined ? /B(ase|onus)$/.test(q) : r.p[q] >= SR_LO) && !(v[k + "Base"] + v[k + "Bonus"] !== v[k] && v[k + "Base"] !== undefined));
+  if (r.pName >= 0.6 && r.name.length >= 3) ok.push("name"); if (r.pJob >= 0.5 && r.job) ok.push("job");
+  return new Set(ok);
+}
 function statRecMerge(old, r){
   if (!r || !r.values || !(r.fitScore >= SR_FIT)) return old;   // a poor layout fit: the strips may be cut in the wrong place
   const base = old || {values:{}, name:"", job:null, txt:{}, cells:{}, canvas:null, ang:0}, v = Object.assign({}, base.values), from = {};
