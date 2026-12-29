@@ -148,7 +148,7 @@ async function mctTick(){
   if (mctMem && Date.now() - mctMem.t > 20 * 3600e3){ mctDrop(); mctAsked = ""; renderAll(); }
   if (mctBusy || Date.now() < mctNext || !mctFree()) return;
   mctBusy = true; let wait = MCT_OFF; const name = charKey(S.charName), ask = name !== mctAsked || Date.now() - mctAskT > MCT_NAME;
-  try { const d = await window.__dcGet("/tracker" + (ask ? "?name=" + encodeURIComponent(name) : "")); if (d.last !== undefined && name === charKey(S.charName) && mctFree()){ mctAsked = name; mctAskT = Date.now(); mctLast(d.last); }
+  try { const d = await window.__dcGet("/tracker" + (ask ? "?name=" + encodeURIComponent(name) : "")); if (d.last !== undefined && name === charKey(S.charName) && mctFree()){ mctAsked = name; mctAskT = Date.now(); mctMemo(name, d.last); mctLast(d.last); }
     if (d.ok && d.playing) wait = MCT_ON; if (d.ok && d.playing && mctFree()) mctApply(d); } catch(e){}
   mctNext = Date.now() + wait; mctBusy = false;
 }
@@ -164,7 +164,8 @@ function mctApply(d){
   if (up){ mctSave(); renderAll(); toast(`🔄 ${esc(S.charName)} is now Lv ${lv} (from Maple Classic Tracker)`); } else renderCharHead();
 }
 /* Not tracking: how far this character was when the tracker last read it, asked by its name when you open the page and every half hour. Its maker allows keeping
-   that for a day at most, so it is only shown: the page never saves it. mctMem = what it is laid over; saves and snapshots (mctReal) get the values under it */
+   that for a day at most, so it is only shown: it never goes into a save. Only this browser remembers the last answer, for 20 hours, so the EXP bar is there
+   at once and stays when asking fails (Niels, 29 Dec: mctMemo, mctKept). mctMem = what it is laid over; saves and snapshots (mctReal) get the values under it */
 const MCT_NAME = 30 * 60e3, mctTries = () => !!S.statWin && S.level !== S.statWin.level;   // you are trying out another level
 var mctMem = null, mctAsked = "", mctAskT = 0;   // var: a snapshot can be made before this line has run
 function mctReal(){   // a value you changed since then is your own
@@ -177,14 +178,24 @@ function mctDrop(){
   S.level = level; if (statWin) S.statWin.level = statWin.level; for (const [k, v] of Object.entries({exp, expPct, expOf})) if (v === undefined) delete S[k]; else S[k] = v;
 }
 function mctAgain(){ mctDrop(); mctAsked = ""; mctNext = 0; }   // a scan or another character: ask anew
-function mctLast(c){
+function mctMemo(name, c){   // c: remember this answer, null = forget it; gives what is remembered
+  let m = {}; try { m = JSON.parse(localStorage.getItem("dc_mct_v1")) || {}; } catch(e){}
+  for (const k in m) if (Date.now() - m[k].t > 20 * 3600e3) delete m[k];
+  if (c) m[name] = {t:Date.now(), c}; else if (c === null) delete m[name];
+  try { localStorage.setItem("dc_mct_v1", JSON.stringify(m)); } catch(e){}
+  return m[name];
+}
+function mctKept(){
+  const k = mctMemo(charKey(S.charName)); if (k && k.t > S.charImported && !window.__newUser && window.__dcIn && window.__dcIn()) mctLast(k.c, k.t);
+}
+function mctLast(c, t = Date.now()){
   const had = mctMem; mctDrop(); const pct = c && Number.isFinite(c.pct) && c.pct >= 0 && c.pct < 100 ? c.pct : null, sn = HIST.snaps.find(x => x.id === S.curSnap), since = Math.min(S.charImported, sn ? sn.t : Infinity);
   // it doesn't say when it was read, so only what is further than you are here; and not further than anyone can get in that time, then it is someone else
   const up = c && c.level > S.level && c.level <= Math.min(200, maxLevelAfter(S.level, Date.now() - since)), on = c && c.level === S.level && pct !== null && !(expFits() && S.expPct >= pct);
   if ((up || on) && !mctTries()){
     const old = {level:S.level, exp:S.exp, expPct:S.expPct, expOf:S.expOf, swLevel:S.statWin && S.statWin.level};
     S.level = c.level; if (S.statWin) S.statWin.level = c.level; expSet(pct === null ? null : {lv:c.level, pct, n:c.exp === null ? undefined : c.exp});
-    mctMem = {s:S, t:Date.now(), old, level:S.level, exp:S.exp, expPct:S.expPct, expOf:S.expOf};
+    mctMem = {s:S, t, old, level:S.level, exp:S.exp, expPct:S.expPct, expOf:S.expOf};
     Object.defineProperty(S, "toJSON", {configurable:true, value(){ const {swLevel, ...r} = mctReal(); return {...S, ...r}; }});   // every save goes through JSON
   }
   if (had || mctMem) renderAll();
@@ -192,4 +203,4 @@ function mctLast(c){
 /* EXP alone is saved when you leave the page: every save goes to your account, and your other open devices load it again */
 function mctSave(){ if (mctDirty){ mctDirty = false; save(); } }
 document.addEventListener("visibilitychange", () => { if (document.hidden) mctSave(); else mctTick(); }); addEventListener("pagehide", mctSave);
-setInterval(mctTick, 10e3);
+setTimeout(mctKept); setInterval(mctTick, 10e3);
