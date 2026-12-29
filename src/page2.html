@@ -6149,7 +6149,8 @@ window.__statFromImage = (...a) => statFromImage(...a);
 window.__statLive = {read:(...a) => statRead(...a), show:(...a) => statShow(...a), dbl:(...a) => statDoubleCheck(...a), tess:(...a) => tessStat(...a)};   // test hook: the PC live scan steps
 /* a photo too blurry or too bright to trust: say so and ask for a new one ("" clears it) */
 function impFault(f){
-  $("impFault").innerHTML = f ? `<div class="impwarn"><b>⚠ This photo is ${f === "bright" ? "too bright" : "too blurry"}</b><p>Numbers may be wrong or missing. Please take a new photo${f === "bright" ? " with your screen less bright, or tilt your phone a little" : " and hold your phone still"}.</p><label class="btn go">📷 New photo<input type="file" accept="image/*" hidden data-mphoto="stat"></label></div>` : "";
+  // or, from statWhy, what is wrong and what to do
+  $("impFault").innerHTML = f ? `<div class="impwarn"><b>⚠ ${Array.isArray(f) ? f[0].replace("the box", "the photo") : `This photo is ${f === "bright" ? "too bright" : "too blurry"}`}</b><p>Numbers may be wrong or missing. Please take a new photo${Array.isArray(f) ? `. ${f[1]}` : (f === "bright" ? " with your screen less bright, or tilt your phone a little" : " and hold your phone still") + "."}</p><label class="btn go">📷 New photo<input type="file" accept="image/*" hidden data-mphoto="stat"></label></div>` : "";
 }
 function statFromImage(src, W, H, load){
   impFault("");
@@ -6164,9 +6165,9 @@ function statFromImage(src, W, H, load){
   const st = $("impStatus"); if (st) st.insertAdjacentHTML("beforeend", ' <span class="note" id="impPh">· reading it as a photo…</span>');
   let c = src; if (!(src instanceof HTMLCanvasElement)){ c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(src, 0, 0, W, H); }
   window.__statPics = [c];
-  end(photoStat(c).then(pv => {
+  end(photoStat(c).then(async pv => {
     const d = $("impPh"); if (d) d.remove();
-    impFault(statFault(c));
+    const w = await statWindow(c); impFault(w.why || statFault(c, w.at && w));
     window.__scanDebug = {source:"photo", session:scanSession(true), photos:[{pic:c, values:pv && pv.values, name:pv && pv.name, job:pv && pv.job, txt:pv && pv.txt}], pixelReader:r.res && r.res.values};
     return statFromPhoto(pv, c, r);
   }).catch(() => { const d = $("impPh"); if (d) d.remove(); return statDoubleCheck(r, null); }));

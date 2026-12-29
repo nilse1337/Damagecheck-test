@@ -864,10 +864,10 @@ function evenWhite(c){
 async function statWindow(c){
   const at = await statLoc(c); if (!at || at.ok < 0.5) return photoWindow(c);
   const xs = at.corners.map(p => p[0]), ys = at.corners.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
-  const edge = at.ok < 0.65 || x0 < -0.05 * c.width || y0 < -0.05 * c.height || x1 > 1.05 * c.width || y1 > 1.05 * c.height, box = {x:Math.max(0, x0), y:Math.max(0, y0)}; box.w = Math.min(c.width, x1) - box.x; box.h = Math.min(c.height, y1) - box.y;
+  const why = statWhy(at, c.width, c.height), box = {x:Math.max(0, x0), y:Math.max(0, y0)}; box.w = Math.min(c.width, x1) - box.x; box.h = Math.min(c.height, y1) - box.y;
   const cell = (k, r) => { const a = srMap(at.H, r[0], r[1]), b = srMap(at.H, r[2], r[3]); return [k, ...a, ...b].map(Math.round); };
   const lab = [["pink", 1], ["kh", 2], ["blue", 3]].flatMap(([g, k]) => STAT_TPL[g].map(t => [k, t]));
-  return {at, good:!edge, near:true, edge, canvas:c, box, ol:box, shape:STAT_SHAPE.map(([x, y]) => srMap(at.H, x, y)), ang:0,
+  return {at, why, good:!why, near:true, canvas:c, box, ol:box, shape:STAT_SHAPE.map(([x, y]) => srMap(at.H, x, y)), ang:0,
     straight:() => { const o = straightOn(evenWhite(c), (x, y) => srMap(at.H, x, y), Math.hypot(at.corners[1][0] - at.corners[0][0], at.corners[1][1] - at.corners[0][1]) / 736 * 1.5); o.__fit = true; return o; },
     cells:[...lab.map(([k, t]) => cell(k, t)), ...lab.map(([k, t]) => cell(4, [t[2] + 2, t[1], t[2] + 2 + (t[2] - t[0]) * (k === 3 ? 1.65 : 2.5), t[3]]))]};
 }
@@ -1071,8 +1071,9 @@ async function photoStat(c, opt){
   const useRec = !opt.strips && !opt.only && typeof statRecRead === "function" && !window.__statRecOff && (window.__statRecOn || ocrMobile());
   if (!useRec) return photoStatCells(c, opt);
   if (!c.__fit){ const w = await statWindow(c); if (w.straight) c = w.straight(); }   // the photo itself: head-on first
-  const rec = statRecRead(c).catch(() => null), old = await photoStatCells(c, opt);
-  return statRecMerge(old, await rec);
+  // the cell reader takes seconds a photo on a phone (Niels, 29 Dec): it only reads what the model leaves open, statRecMerge takes the model's read of the rest anyway
+  const rec = await statRecRead(c).catch(() => null);
+  return statRecMerge(await photoStatCells(c, Object.assign({skip:statRecSure(rec)}, opt)), rec);
 }
 async function photoStatCells(c, opt){
   opt = opt || {};
@@ -1168,7 +1169,7 @@ async function photoStatCells(c, opt){
   const out = {}, txt = {}, NUMWL = "0123456789()+-/%";
   const sc = Math.max(0.6, Math.min(3, 52 / Math.max(10, L.pitch * 0.83)));
   for (const [k, b] of Object.entries(cells)){
-    if (opt.only && k !== opt.only) continue;   // e.g. only the name again (the ↻ button)
+    if (opt.only && k !== opt.only || opt.skip && opt.skip.has(k)) continue;   // e.g. only the name again (the ↻ button)
     TESS.cellK = k;   // test hook: which cell the next reads belong to
     try {
       if (k === "job") txt.job = ((await tessText(cut(b, k), {scale:sc, invert:false, psm:6, wl:"ABCDEFGHIJKLMNOPQRSTUVWXYZ/- "})) || "").trim();
