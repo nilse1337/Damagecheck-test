@@ -2,8 +2,9 @@
 kind of photo, no rules). For every spot in the picture it says: is this the window, and which place of the window's fixed layout is it. statLoc in
 statrec.js lays the perspective through all those spots.
 usage: python3 loc.py make <pc meta.json> <out.npz> <N> <seed>   made-up bad photos of the clean PC captures
+       python3 loc.py real <photos.json> <out.npz> <copies> <seed>   real photos with a known window (photos.json: path, corners on a w wide picture), held differently
        python3 loc.py train <out.onnx> <a.npz,b.npz,...> <minutes>  (env INIT=ckpt.pt LR=..)
-29 Dec 2026: 4 x `make` 3000 (seeds 21-24) and `train` 22 minutes on 4 cores. No real photo is in it: the 42 of phone_eval.json and Niels' two crooked ones only test it."""
+29 Dec 2026: first round 4 x `make` 3000 and 22 minutes on 4 cores; second round with real photos, see README."""
 import sys, os, json, random, glob, time, math
 import numpy as np, cv2
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..')
@@ -72,7 +73,9 @@ def make(meta, N, seed):
         src = np.float32([[ox, oy], [ox + w, oy], [ox + w, oy + h], [ox, oy + h]]) if near else np.float32([[0, 0], [SW, 0], [SW, SH], [0, SH]]); M = cv2.getPerspectiveTransform(src, q)
         wall = np.full((HH, W, 3), [U(0, 120), U(0, 120), U(0, 120)], np.float32); s2 = cv2.GaussianBlur(scr, (0, 0), 0.6 * max(1, SW / W / 1.5)) if SW > W * 1.3 and not near else scr
         o = cv2.warpPerspective(s2, M, (W, HH), flags=cv2.INTER_LINEAR).astype(np.float32); mk = cv2.warpPerspective(np.ones((SH, SW), np.float32), M, (W, HH))[..., None]; o = o * mk + wall * (1 - mk)
-        put(I, A, spoil(o), M @ np.array([[1, 0, ox], [0, 1, oy], [0, 0, 1.0]]) @ Hl, none)
+        o = spoil(o); Hw = M @ np.array([[1, 0, ox], [0, 1, oy], [0, 0, 1.0]]) @ Hl
+        if random.random() < 0.25: o, Hw = shot(scr, np.array([[1, 0, ox], [0, 1, oy], [0, 0, 1.0]]) @ Hl, (ox, oy, w, h))
+        put(I, A, o, Hw, none)
     return I, A
 
 def put(I, A, o, H, none=False):
@@ -82,6 +85,37 @@ def put(I, A, o, H, none=False):
     if none: a[..., 2] = 0
     if a[..., 2].sum() < 25 and not none: return
     I.append(t); A.append(np.float16(np.clip(a, -20, 20)))
+    if none: return
+    # the second look: cut out straight by a first find that is a bit off, up to a row or so (statLoc does the same)
+    c = persp(H, LAY); u = np.linalg.norm(c[1] - c[0]) / 736 * random.choice([4, 12, 25, 45]); H1 = cv2.getPerspectiveTransform(LAY, np.float32(c + np.random.normal(0, u * 0.5, (4, 2)) + np.random.normal(0, u * 0.7, (1, 2))))
+    K = np.array([[0.8, 0, 24], [0, 0.8, 24], [0, 0, 1.0]]) @ np.linalg.inv(H1); r = cv2.warpPerspective(o, K, (637, 498), borderValue=(128, 128, 128))
+    t = np.zeros((S, S, 3), np.uint8); t[:200] = cv2.resize(r, (S, 200), interpolation=cv2.INTER_AREA); a = answer(np.diag([S / 637, 200 / 498, 1]) @ K @ H, S); a[50:, :, 2] = 0
+    # what was not in the photo is grey here: no window there
+    q = (np.arange(G) + 0.5) * S / G; X, Y = np.meshgrid(q * 637 / S, q * 498 / 200); z = cv2.perspectiveTransform(np.stack([X, Y], -1).reshape(1, -1, 2), np.linalg.inv(K))[0].reshape(G, G, 2); a[..., 2] *= (z[..., 0] > 0) & (z[..., 1] > 0) & (z[..., 0] < w) & (z[..., 1] < h)
+    I.append(t); A.append(np.float16(np.clip(a, -20, 20)))
+
+def shot(scr, H, win):
+    """a screenshot from the gallery: straight, often cut off on a side, small, overexposed (HDR) or squeezed by a chat app"""
+    ox, oy, w, h = win; SH, SW = scr.shape[:2]; cut = lambda n: n * (U(0.02, 0.25) if random.random() < 0.3 else -U(0, 0.3))
+    x0, y0, x1, y1 = max(0, ox + cut(w)), max(0, oy + cut(h)), min(SW, ox + w - cut(w)), min(SH, oy + h - cut(h))
+    if random.random() < 0.15: x1 = min(x1, ox + w * U(0.48, 0.52))   # only the left half
+    k = U(180, 1000) / (x1 - x0); W, HH = int((x1 - x0) * k), int((y1 - y0) * k); M = np.array([[k, 0, -x0 * k], [0, k, -y0 * k], [0, 0, 1.0]])
+    o = cv2.warpPerspective(scr, M, (W, HH), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC).astype(np.float32)
+    if random.random() < 0.3: o = o * U(1.1, 1.7) + U(-10, 20)
+    return cv2.imdecode(cv2.imencode(".jpg", np.clip(o, 0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, random.randint(30, 95)])[1], 1), M @ H
+
+def real(meta, N, seed):
+    random.seed(seed); np.random.seed(seed); I, A = [], []
+    for x in json.load(open(meta)):
+        im = cv2.imread(x["path"]); k = min(1, 1000 / max(im.shape[:2])); im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); h, w = im.shape[:2]
+        H = np.diag([w / x["w"], h / x["h"], 1]) @ cv2.getPerspectiveTransform(LAY, np.float32(x["corners"])); put(I, A, im, H); c = persp(H, LAY)
+        for n in range(N):
+            W, HH = random.choice([(512, 512), (340, 512), (512, 360), (290, 512)])
+            # the whole photo held differently, or a part of it around the window (sometimes cutting a bit off)
+            m = np.ptp(c, 0) * U(-0.06, 0.5); b = [max(0, c[:, 0].min() - m[0]), max(0, c[:, 1].min() - m[1]), min(w, c[:, 0].max() + m[0]), min(h, c[:, 1].max() + m[1])] if random.random() < 0.6 else [0, 0, w, h]
+            M = cv2.getPerspectiveTransform(np.float32([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]), camera(b[2] - b[0], b[3] - b[1], W, HH, 0.7, 1.3))
+            put(I, A, spoil(cv2.warpPerspective(im, M, (W, HH), flags=cv2.INTER_AREA, borderValue=(U(0, 90),) * 3)), M @ H)
+    return I, A
 
 def model():
     import torch, torch.nn as nn, torch.nn.functional as F
@@ -117,6 +151,7 @@ def train(out, files, minutes):
         for g in opt.param_groups: g["lr"] = LR * (min(1, st / 200) * 0.5 * (1 + math.cos(math.pi * f)) + 0.005)
         x, a = X(ix), torch.tensor(A[ix].astype(np.float32)).permute(0, 3, 1, 2); y = net(x * (0.85 + 0.3 * torch.rand(BS, 1, 1, 1)) + 0.2 * (torch.rand(BS, 3, 1, 1) - 0.5)); m = a[:, 2:]
         loss = F.binary_cross_entropy_with_logits(y[:, 2:], m) + 8 * (F.smooth_l1_loss(y[:, :2], a[:, :2], reduction="none", beta=0.02) * m).sum() / m.sum().clamp(min=1)
+        e = (y[:, :2] - a[:, :2]) * m; loss = loss + 4 * (e.sum((2, 3)) / m.sum((2, 3)).clamp(min=1)).abs().mean()   # the whole window a bit off puts a value in the wrong row
         opt.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(net.parameters(), 5); opt.step(); st += 1; tl.append(loss.item())
         if st % 250 == 0: test(net, X, A, hold[:300]); print("step %d loss %.4f %ds" % (st, np.mean(tl[-250:]), time.time() - t0), flush=True); torch.save(net.state_dict(), out + ".pt")
     net.eval(); torch.save(net.state_dict(), out + ".pt"); test(net, X, A, hold)
@@ -138,4 +173,4 @@ def test(net, X, A, ix):
 
 if __name__ == "__main__":
     if sys.argv[1] == "train": train(sys.argv[2], sys.argv[3], float(sys.argv[4]))
-    else: cv2.setNumThreads(1); I, A = make(sys.argv[2], int(sys.argv[4]), int(sys.argv[5])); np.savez(sys.argv[3], i=np.stack(I), a=np.stack(A)); print(len(I))
+    else: cv2.setNumThreads(1); I, A = globals()[sys.argv[1]](sys.argv[2], int(sys.argv[4]), int(sys.argv[5])); np.savez(sys.argv[3], i=np.stack(I), a=np.stack(A)); print(len(I))
