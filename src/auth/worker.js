@@ -61,7 +61,7 @@ export default {
       if (url.pathname === "/scan" && req.method === "POST") return await saveScan(req, env, user, out, ctx);
       if (!user) return out({ok: false, error: "not logged in"}, 401);
       { const st = url.searchParams.get("style");   // the site style this account uses (last device wins), for the admin page; written only when it changed
-        if (/^([1-9]|10)$/.test(st)) try { await env.DB.prepare("UPDATE users SET style = ?1 WHERE id = ?2 AND style IS NOT ?1").bind(st, user.id).run(); } catch (e) {} }
+        if (/^([1-9]|10|12)$/.test(st)) try { await env.DB.prepare("UPDATE users SET style = ?1 WHERE id = ?2 AND style IS NOT ?1").bind(st, user.id).run(); } catch (e) {} }
       if (url.pathname === "/medals" && req.method === "POST") return await medals(req, env, user, out);
       if (url.pathname === "/unclaim" && req.method === "POST") return await unclaim(req, env, user, out);
       if (url.pathname === "/score" && req.method === "POST") return await putScores(req, env, user, out);
@@ -177,6 +177,7 @@ const SWITCHES = [
   {k: "backup", group: "Outside GitHub · both sites", name: "Backup of the GitHub repos", when: "daily", what: "Saves a full copy of the three repos, with their history, in the private project files; the last 3 are kept."},
   ...(HUB_POWER ? [{k: "hubpower", group: "Outside GitHub · both sites", name: "Gear scores to 86Hub", when: "after a scan by a logged-in player", what: "Sends the gear score of a claimed character to 86Hub, and tells players so."}] : []),
 ];
+const STYLE_KEY = /^style-(2|[5-9]|10|12)$/;   // the looks of the site (admin page, Styles): the number is the saved key in style2.js. Style 1 is what everyone falls back to, so it has no switch
 const offKeys = async env => (await env.DB.prepare("SELECT k FROM offswitches").all()).results.map(r => r.k);
 // "N online" under the site's logo = the number of active logins (unexpired sessions), the same number as "active logins" on the admin page,
 // plus "N scans" = how many stat window scans have been saved, and off = the switches that are off (the site and the GitHub Actions read it here).
@@ -842,7 +843,10 @@ async function ensure(env){
     env.DB.prepare("INSERT OR IGNORE INTO charmiss (name, t) VALUES ('', 0)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS hubpower (world TEXT, name TEXT, t INTEGER, PRIMARY KEY (world, name))"),   // gear scores that still have to go to 86Hub
     env.DB.prepare("CREATE TABLE IF NOT EXISTS charlevels (world TEXT, name TEXT, level INTEGER, t INTEGER, PRIMARY KEY (world, name, level))"),   // the first scan at each level
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)")]);
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS audit (t INTEGER, admin TEXT, action TEXT, target TEXT, detail TEXT)"),
+    // button 4 (Synthwave) starts off, asked by Niels on 29 Dec 2026: only once, the line in the admin log says it happened
+    env.DB.prepare("INSERT OR IGNORE INTO offswitches (k, t) SELECT 'style-6', ?1 WHERE NOT EXISTS (SELECT 1 FROM audit WHERE target = 'style-6')").bind(Date.now()),
+    env.DB.prepare("INSERT INTO audit (t, admin, action, target, detail) SELECT ?1, '', 'switch', 'style-6', 'off' WHERE NOT EXISTS (SELECT 1 FROM audit WHERE target = 'style-6')").bind(Date.now())]);
   // report columns added later (the relay adds them too): character name, applied stat values, sent by itself, small picture
   for (const c of ["char TEXT", "vals TEXT", "auto INTEGER", "pic TEXT"]) try { await env.DB.prepare("ALTER TABLE reports ADD COLUMN " + c).run(); } catch (e) {}   // already there
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS reports_char ON reports(LOWER(char), t)").run();   // without it every saved character reads all reports (fillChars)
@@ -979,6 +983,7 @@ async function admin(req, url, env, me, out){
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
     return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
+  if (p === "styles" && req.method === "GET") return out({ok: true, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results});
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
   if (p === "statrec" && req.method === "GET"){
     const H = t => ({"Authorization": `Bearer ${t}`, "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28", "Accept": "application/vnd.github+json"});
@@ -1082,7 +1087,7 @@ async function admin(req, url, env, me, out){
     if (a === "spot"){ if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can change ads"}, 403); return await spotEdit(b, env, out, log); }
     if (a === "switch"){
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can switch actions"}, 403);
-      const s = SWITCHES.find(x => x.k === b.k); if (!s || typeof b.on !== "boolean") return out({ok: false, error: "no such action"}, 400);
+      const s = STYLE_KEY.test(b.k) ? {k: b.k} : SWITCHES.find(x => x.k === b.k); if (!s || typeof b.on !== "boolean") return out({ok: false, error: "no such action"}, 400);
       await (b.on ? db.prepare("DELETE FROM offswitches WHERE k = ?").bind(s.k) : db.prepare("INSERT OR IGNORE INTO offswitches (k, t) VALUES (?, ?)").bind(s.k, now)).run();
       await log(a, s.k, b.on ? "on" : "off"); return out({ok: true});
     }
