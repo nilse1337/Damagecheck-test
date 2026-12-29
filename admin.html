@@ -327,7 +327,8 @@ async function showUser(id){
   const gear = Object.entries(S.gear || {}).filter(([, g]) => g && g.name);
   const self = id === ME.id, locked = !self && (j.role === "owner" || (j.role === "admin" && !j.canManage));
   const API = j.requests.filter(r => r.topic === "api"), SUGG = j.requests.filter(r => r.topic !== "api");
-  const M = j.medals, secs = [...(u ? [["char", "Character"], ["medals", "Achievements & borders"], ["history", "History", snaps.length]] : []), ["scans", "Stat scans", j.reports.filter(r => r.kind === "stats").length], ["reports", "Scanner reports", j.reports.length], ["api", "API key", API.length], ["requests", "Suggestions", SUGG.length], ["log", "Admin log", j.audit.length]];
+  const SCANS = [...j.reports.filter(r => r.kind === "stats"), ...(j.guest || []).map(r => ({...r, guest: true}))].sort((a, b) => b.t - a.t);
+  const M = j.medals, secs = [...(u ? [["char", "Character"], ["medals", "Achievements & borders"], ["history", "History", snaps.length]] : []), ["scans", "Stat scans", SCANS.length], ["reports", "Scanner reports", j.reports.length], ["api", "API key", API.length], ["requests", "Suggestions", SUGG.length], ["log", "Admin log", j.audit.length]];
   const sec = (k, ...h) => `<section id="sec-${k}" hidden>${h.join("")}${foldup()}</section>`;
   if (M) M.names = [S, ...snaps].map(x => String(x.charName || x.name || "").toLowerCase());
   main.innerHTML = `<p><a href="#users">← All accounts</a></p>
@@ -370,7 +371,7 @@ async function showUser(id){
   ` : `<div class="card"><p class="muted">Nothing saved for this account.</p></div>`, `<div id="edit"></div>`) + sec("medals", `<div id="medals"></div>`) + sec("history", `<div class="card wide"><h3>Character history (${snaps.length})</h3>${snaps.length ? `<table><tr><th></th><th>When</th><th>Name</th><th>Lv</th><th>Job</th><th>Build</th><th>Why</th><th></th></tr>
     ${snaps.map(s => `<tr class="snap"><td>${imgOk((H.pics || {})[s.pic]) ? `<img src="${esc(H.pics[s.pic])}" alt="">` : ""}</td><td>${esc(when(s.t))}</td><td>${esc(s.name)}</td><td class="num">${esc(s.lv)}</td><td>${esc(s.job)}</td><td>${esc(s.build || "")}</td><td class="muted">${esc(s.why || "")}</td>
       <td><button class="btn red" data-a="delsnap" data-snap="${esc(s.id)}">Delete</button></td></tr>`).join("")}</table>` : `<p class="muted">No snapshots.</p>`}</div>`) : ""}
-  ${sec("scans", scanCard(j.reports, S.charName, snaps) || `<div class="card"><p class="muted">No stat window scans.</p></div>`)}
+  ${sec("scans", scanCard(SCANS, S.charName, snaps) || `<div class="card"><p class="muted">No stat window scans.</p></div>`)}
   ${sec("reports", `<div class="card wide"><h3>Scanner reports sent while logged in as this account (${j.reports.length})</h3>${repTable(j.reports, false)}</div>`)}
   ${sec("api", `<div class="card"><h3>API key</h3><p>${esc(apiState(API[0], j))}</p>${API.map(r => reqItem(r, topicsOf(r, j), false)).join("")}${API.length ? `<p class="muted small">Decline an accepted request and its key stops at once.</p>` : ""}</div>`)}
   ${sec("requests", `<div class="card"><h3>Suggestions (${SUGG.length})</h3>${SUGG.map(r => reqItem(r, topicsOf(r, j), j.askAI)).join("") || `<p class="muted">None.</p>`}</div>`)}
@@ -535,15 +536,15 @@ const VLAB = [["level", "Lv"], ["expPct", "EXP %"], ["str", "STR"], ["dex", "DEX
 function scanVals(r){ let v = {}; try { v = JSON.parse(r.vals || "{}") || {}; } catch (e) {}
   const lab = Object.fromEntries(VLAB), keys = [...VLAB.map(x => x[0]).filter(k => k in v), ...Object.keys(v).filter(k => !(k in lab) && k !== "job")];
   return (r.fault ? warnTri(r.fault) + " " : "") + (r.fixed ? '<span class="tag ok">corrected</span> ' : "") + (v.job ? `<b>${esc(v.job)}</b> · ` : "") + keys.filter(k => String(v[k]).trim() !== "").map(k => `<span class="muted">${esc(lab[k] || k)}</span> ${esc(v[k])}`).join(" · "); }
-function scanCard(reports, curName, snaps){
-  const rows = reports.filter(r => r.kind === "stats"); if (!rows.length) return "";
+function scanCard(rows, curName, snaps){
+  if (!rows.length) return "";
   const by = {}; rows.forEach(r => (by[r.char || ""] = by[r.char || ""] || []).push(r));
   const low = x => String(x || "").toLowerCase(), hist = new Set((snaps || []).map(x => low(x.name)));
   const names = Object.keys(by).sort((a, b) => (low(b) === low(curName)) - (low(a) === low(curName)) || by[b][0].t - by[a][0].t);
-  return `<div class="card wide scans"><h3>Stat window scans (${rows.length})</h3><p class="muted small" style="margin-top:0">Every stat window scan this account sent from the test site, per character. Values are what the user applied (after fixing any misreads). Click a picture to see it big, 📷 Photos opens every photo of the scan.</p>
+  return `<div class="card wide scans"><h3>Stat window scans (${rows.length})</h3><p class="muted small" style="margin-top:0">Every stat window scan of this account, per character. "Without login" = sent before logging in; it belongs here because this account saved exactly the same values. Values are what the user applied (after fixing any misreads). Click a picture to see it big, 📷 Photos opens every photo of the scan.</p>
     ${names.map(n => `<div class="chead"><b>${esc(n || "No name read")}</b>${n && low(n) === low(curName) ? '<span class="tag ok">current character</span>' : n && hist.has(low(n)) ? '<span class="tag">in history</span>' : ""}<span class="muted small">${by[n].length} scan${by[n].length === 1 ? "" : "s"}</span></div>
       <table>${by[n].map(r => `<tr><td>${r.haspic ? `<img class="sp" data-pic="${esc(r.id)}" alt="">` : `<div class="noimg">no picture</div>`}</td>
-        <td><div>${esc(when(r.t))}</div><div class="small">${r.auto ? '<span class="tag">auto</span>' : '<span class="tag warn">🐞 sent by user</span>'}</div></td>
+        <td><div>${esc(when(r.t))}</div><div class="small">${r.auto ? '<span class="tag">auto</span>' : '<span class="tag warn">🐞 sent by user</span>'}${r.guest ? ' <span class="tag">without login</span>' : ""}</div></td>
         <td class="sv">${scanVals(r) || '<span class="muted">–</span>'}</td>
         <td><button class="btn" data-photos="${esc(r.id)}">📷 Photos</button></td></tr>`).join("")}</table>`).join("")}</div>`;
 }
@@ -785,7 +786,7 @@ async function rankInfo(name){
   return `<div class="grid">
     <div><div class="rpic"></div>${r.haspic ? `<img class="sp" data-pic="${esc(r.id)}" alt="Stat window">` : `<p class="muted">No picture</p>`}<button class="btn" data-photos="${esc(r.id)}" style="margin-top:8px">📷 Photos</button></div>
     <div><h3>Last scan</h3>${fixForm(r)}<div class="kv"><span>When</span><span>${esc(when(r.t))}</span>${kv.map(([l, v]) => `<span>${esc(l)}</span><span>${esc(v)}</span>`).join("")}</div></div>
-    <div><h3>Account</h3>${a ? `<a href="#user=${esc(a.id)}">${esc(a.name)}</a> <span class="muted small">has this character saved</span>` : who ? `<a href="#user=${esc(who.user)}">${esc(who.name || who.user)}</a> <span class="tag warn" title="The Discord id the browser sent with the scan, not checked by the server">unverified</span>` : `<span class="muted">Scanned without logging in</span>`}
+    <div><h3>Account</h3>${a ? `<a href="#user=${esc(a.id)}">${esc(a.name)}</a> <span class="muted small">has this character saved${a.as && a.as.toLowerCase() !== name.toLowerCase() ? " as " + esc(a.as) : ""}</span>` : who ? `<a href="#user=${esc(who.user)}">${esc(who.name || who.user)}</a> <span class="tag warn" title="The Discord id the browser sent with the scan, not checked by the server">unverified</span>` : `<span class="muted">Scanned without logging in</span>`}
       <h3 style="margin-top:14px">Equipment</h3>${gear.length ? `<p class="muted small" style="margin:0 0 6px">${seen.length ? "Scanned " + esc(when(j.gear.t)) : "From the account"}</p>` + gearTable(gear) : `<p class="muted" style="margin:0">No equipment scanned yet.</p>`}
       ${eq ? `${eq.haspic ? `<img class="sp" data-pic="${esc(eq.id)}" alt="Scanned items" style="margin-top:10px">` : ""}<button class="btn" data-photos="${esc(eq.id)}" style="margin-top:8px">📷 Items (${esc(when(eq.t))})</button>` : ""}</div>
     ${j.scans.length < 2 ? "" : `<div><h3>Scans (${j.scans.length})</h3><table>${j.scans.map(x => `<tr><td>${esc(when(x.t))}</td><td class="sv" style="white-space:normal;max-width:460px">${scanVals(x)}</td><td><button class="btn" data-photos="${esc(x.id)}">📷</button></td></tr>`).join("")}</table></div>`}</div>`;
