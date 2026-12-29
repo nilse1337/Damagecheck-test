@@ -244,7 +244,7 @@ function route(){
 }
 $("#q").oninput = () => { q = $("#q").value; if (view !== "quester" && $("#tbl")) table(); };
 $("#find").onsubmit = e => { e.preventDefault(); if (view !== "users") location.hash = "users"; };   // the list there filters on what is typed
-const STYLES = {1: "1 · Standard", 2: "2 · Digital", 5: "3 · Adventurer", 6: "4 · Synthwave", 7: "5 · Forest", 8: "6 · Kerning", 9: "7 · Christmas", 10: "8 · Game window", 12: "9 · New Year"};   // saved key → button number on the site
+const STYLES = {1: "Standard", 2: "Digital", 5: "Adventurer", 6: "Synthwave", 7: "Forest", 8: "Kerning", 9: "Christmas", 10: "Game window", 12: "New Year"};   // saved key → name, in the order of the buttons on the site
 const goUser = id => { location.hash = "user=" + id; };
 main.addEventListener("click", e => { const r = e.target.closest("[data-user]"); if (r && !e.target.closest("button,a")) goUser(r.dataset.user); });
 
@@ -951,12 +951,16 @@ function drawAds(){
 async function showStyles(){
   const j = await api("/admin/styles"), n = k => (j.used.find(u => u.style === k) || {n: 0}).n, known = j.used.reduce((a, u) => a + (u.style ? u.n : 0), 0), none = j.used.reduce((a, u) => a + (u.style ? 0 : u.n), 0);
   const note = {1: "Always on: whoever has a style that is off sees this one.", 9: "Only in December, until 1 January 10:00. Everyone starts December on it once.", 12: "Only from 30 December 7:00 until 7 January 10:00, everyone's own local time. Everyone starts on it once."};
-  main.innerHTML = `<div class="tb"><table class="acttab"><tr><th>On</th><th>Style</th><th class="num">Accounts</th><th>Share</th></tr>${Object.entries(STYLES).sort((a, b) => a[1].localeCompare(b[1])).map(([k, l]) => `<tr>
-      <td><input type="checkbox" role="switch" class="sw" data-k="style-${k}" aria-label="Style ${esc(l)}"${j.off.includes("style-" + k) ? "" : " checked"}${j.owner && k !== "1" ? "" : " disabled"}></td>
-      <td>${esc(l)}${note[k] ? `<div class="muted small">${note[k]}</div>` : ""}</td><td class="num"><b>${n(k)}</b></td><td>${known ? Math.round(n(k) / known * 100) : 0}%</td></tr>`).join("")}</table></div>
-    <p class="muted small">Accounts = the style each logged-in account chose last, ${known} in total${none ? `; ${none} more never sent one` : ""}. Visitors without a login are not counted. A style that is off disappears from the Style tab within a minute, and people who had it get style 1 until it is on again.${j.owner ? "" : " Only an owner can use the switches."}</p>`;
+  // the button number on the site right now: what is off or out of season has no button, the rest counts on without gaps (offDraw and nyOn in src/style2.js)
+  const D = new Date(), ny = D.getMonth() === 11 ? D.getDate() + D.getHours() / 24 >= 30 + 7 / 24 : D.getMonth() === 0 && D.getDate() + D.getHours() / 24 < 7 + 10 / 24; let nr = 0;
+  const no = k => j.off.includes("style-" + k) || (k === "9" && !season()) || (k === "12" && !ny) ? "–" : ++nr;
+  main.innerHTML = `<div class="tb"><table class="acttab"><tr><th>On</th><th>Style</th><th class="num">Accounts</th><th>Share</th></tr>${Object.entries(STYLES).map(([k, l]) => `<tr>
+      <td><input type="checkbox" role="switch" class="sw" data-k="style-${k}" aria-label="${esc(l)}"${j.off.includes("style-" + k) ? "" : " checked"}${j.owner && k !== "1" ? "" : " disabled"}></td>
+      <td>${no(k)} · ${esc(l)}${note[k] ? `<div class="muted small">${note[k]}</div>` : ""}</td><td class="num"><b>${n(k)}</b></td><td>${known ? Math.round(n(k) / known * 100) : 0}%</td></tr>`).join("")}</table></div>
+    <p class="muted small">The number is the button on the site right now; – means there is no button. Accounts = the style each logged-in account chose last, ${known} in total${none ? `; ${none} more never sent one` : ""}. Visitors without a login are not counted. A style that is off disappears from the Style tab within a minute, and people who had it get style 1 until it is on again.${j.owner ? "" : " Only an owner can use the switches."}</p>`;
   main.querySelectorAll(".sw").forEach(c => c.onchange = async () => { c.disabled = true;
-    try { await api("/admin/action", "POST", {action: "switch", k: c.dataset.k, on: c.checked}); toast(c.ariaLabel + (c.checked ? " is on" : " is off")); } catch (e) { c.checked = !c.checked; toast("Failed: " + e.message); } c.disabled = false; });
+    try { await api("/admin/action", "POST", {action: "switch", k: c.dataset.k, on: c.checked}); await again(c.ariaLabel + (c.checked ? " is on" : " is off")); } catch (e) { c.checked = !c.checked; toast("Failed: " + e.message); } c.disabled = false; });   // drawn again: the numbers shift
+  const again = m => { toast(m); if (view === "styles") return showStyles(); };
 }
 /* ---- everything that runs by itself, with an on/off switch (list: SWITCHES in the login Worker) ---- */
 async function showActions(){
