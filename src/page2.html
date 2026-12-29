@@ -5812,7 +5812,7 @@ $("tourOn").onchange = () => { S.tour = $("tourOn").checked ? "on" : "off"; save
 { const closeSet = () => { if (S.tour === "on" && tourAt < 0 && S.importDone) setTimeout(() => { tourStart("short"); }, 150); };
   new MutationObserver(() => { if (!$("setModal").classList.contains("open")) closeSet(); }).observe($("setModal"), {attributes:true, attributeFilter:["class"]}); }
 // first visit (or switched on again): start the tour
-const tourPending = () => !window.__win && S.tour === undefined || S.tour === "on";
+const tourPending = () => !window.__win && (S.tour === undefined || S.tour === "on");
 // the tour only comes after a complete import (stat window → equipment → build → Apply)
 window.__tourAfterImport = () => tourAfterImport();
 function tourAfterImport(){ S.importDone = Date.now(); if (NEWSCAN_NOTOUR){ NEWSCAN_NOTOUR = false; if (S.tour === undefined) S.tour = "off"; save(); return false; } save(); if (!tourPending()) return false; setTimeout(() => { tourStart("short"); }, 450); return true; }
