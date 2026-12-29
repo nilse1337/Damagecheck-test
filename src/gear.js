@@ -1502,7 +1502,7 @@ function statCam(kind){
   const unshape = camShape(frame, ci ? "" : "stat");
   // the readers load while you aim (on a phone the cell reader starts on its first cell otherwise)
   try { (TESS.state === "ready" ? Promise.resolve() : tessStart()).then(() => { if (TESS.mode === "paddle" && typeof pdTessWorker === "function") { pdTessWorker().catch(() => {}); pdTessWorker("mscw").catch(() => {}); } }); } catch(e){}
-  let stream = null, timer = 0, busy = false, paused = false, steady = 0, lastBox = null, rot = 0, miss = 0, raf = 0;
+  let stream = null, timer = 0, busy = false, paused = false, steady = 0, lastBox = null, rot = 0, miss = 0, lookN = 0, raf = 0;
   const say = (state, big, small) => { frame.classList.toggle("good", state === "good"); frame.classList.toggle("bad", state === "bad");
     guide.className = "gcguide " + state; guide.innerHTML = `<b>${big}</b>${small ? `<small>${small}</small>` : ""}`; };
   let closed = false;
@@ -1575,16 +1575,16 @@ function statCam(kind){
     try { const ol = toView(Object.assign({}, w, {cells:[]}), src, tw, th)[0]; if (!ol || ol[0] !== 9) return true;
       const fr = frame.getBoundingClientRect(), mx = fr.width * 0.12, my = fr.height * 0.12;   // a little over the line is fine (the window filling the outline), half out is not
       return ol.slice(1).every(([x, y]) => x >= -mx && y >= -my && x <= fr.width + mx && y <= fr.height + my); } catch(e){ return true; } };
-  const fence = (w, src, tw, th) => w && !inside(w, src, tw, th) ? Object.assign({}, w, {good:false, shape:null, box:null, ol:null, cells:[], outside:true}) : w;
+  const fence = (w, src, tw, th) => w && !w.at && !inside(w, src, tw, th) ? Object.assign({}, w, {good:false, shape:null, box:null, ol:null, cells:[], outside:true}) : w;
   const aim = (w, src, tw, th) => {
     if (w && w.good && aimGood && target.length && (w.held || !w.cells || !w.cells.length)){ lost = 0; return; }   // the same view as the last find: keep it
     if (w && (w.good || w.shape) && w.cells && w.cells.length){
       const nt = toView(w, src, tw, th), fr = frame.getBoundingClientRect();
       const moved = !aimGood || !w.good || !target.length || target[0][0] !== 9 || nt[0][0] !== 9 || nt[0].length !== target[0].length
-        || nt[0].slice(1).some((p, i) => Math.hypot(p[0] - target[0][i + 1][0], p[1] - target[0][i + 1][1]) > fr.width * 0.035);
+        || nt[0].slice(1).some((p, i) => Math.hypot(p[0] - target[0][i + 1][0], p[1] - target[0][i + 1][1]) > fr.width * 0.012);   // coming a little closer already moves them (Niels, 29 Dec)
       if (moved) target = nt; aimGood = !!w.good; lost = 0;
     } else if (++lost > 6){ target = []; aimGood = false; } else if (lost > 2) aimGood = false; };   // a miss or two keeps it green (Niels: it let go too fast)
-  const lit = n => camLit(ov, n);
+  const lit = n => camLit(ov, n), FAR = ["Too far away: the numbers are too small", `Come closer until the window ${ci ? "fills most of the box" : "nearly fills the outline"}.`];
   const draw = () => {
     raf = requestAnimationFrame(draw);
     const fr = frame.getBoundingClientRect(); if (dbg.width !== Math.round(fr.width)) { dbg.width = Math.round(fr.width); dbg.height = Math.round(fr.height); }
@@ -1612,34 +1612,40 @@ function statCam(kind){
   let lock = null;
   const sig = c => { const t = document.createElement("canvas"); t.width = 24; t.height = 18; const x = t.getContext("2d", {willReadFrequently:true}); x.drawImage(c, 0, 0, 24, 18);
     const d = x.getImageData(0, 0, 24, 18).data, o = new Float32Array(24 * 18); for (let i = 0; i < o.length; i++) o[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]; return o; };
-  const held = (w, c, cap) => {
+  const held = (w, c) => {
     if (ci) return w;
+    if (w && w.at && !w.good) return w;   // the model sees what is wrong: say that
     if (w && w.good){ lock = {w, sig:sig(c), t:Date.now(), W:c.width, H:c.height}; return w; }
-    // held up to 8 s after the last real find while the picture stays alike (Niels hardly moves, yet it let go after 3 s)
-    if (!lock || Date.now() - lock.t > 8000 || c.width !== lock.W || c.height !== lock.H) return w;
+    // only a moment (the trained model finds the window in nearly every frame): old lines would show a place that's no longer right
+    if (!lock || Date.now() - lock.t > 1500 || c.width !== lock.W || c.height !== lock.H) return w;
     const s2 = sig(c); let dsum = 0; for (let i = 0; i < s2.length; i++) dsum += Math.abs(s2[i] - lock.sig[i]);
     if (dsum / s2.length > 16) { lock = null; return w; }   // the picture changed a lot: really moved
     // the same view: the last find, on this frame (when it wasn't turned straight, its own straightened frame)
-    if (cap && Math.abs(lock.w.ang || 0) >= 0.6) return w;   // a photo must be this frame's own picture
     return Object.assign({}, lock.w, {canvas:Math.abs(lock.w.ang || 0) < 0.6 ? c : lock.w.canvas, held:true}); };
+  // where is the window in the live picture now? The green lines follow
+  const look = async () => { const small = grab(720); if (!small) return null;
+    const turned = turnCanvas(small, rot), real = fence(await detect(turned), small, turned.width, turned.height), w = held(real, turned);
+    aim(w, small, turned.width, turned.height); return {turned, real, w}; };
   async function tick(){
     if (busy || paused || !stream) return;
     if (dbgM && !DBG_AUTO){ paused = true; return multiRead(); }   // the shutter button takes the photos: no waiting for the window
     busy = true;
     try {
-      const small = grab(720); if (!small) return;
-      const turned = turnCanvas(small, rot), real = fence(await detect(turned), small, turned.width, turned.height), w = held(real, turned);
-      aim(w, small, turned.width, turned.height);
+      const lk = await look(); if (!lk) return;
+      const {turned, real, w} = lk;
       if (w.good && w.box) winFrac = w.box.w / turned.width;
       const far = w.good && w.box && w.box.w < turned.width * (ci ? 0.5 : 0.35);   // big enough to read; it doesn't have to fill the outline, smaller is fine
       const still = real.good && w.good && !far && lastBox && Math.abs(w.box.x - lastBox.x) < turned.width * 0.08 && Math.abs(w.box.y - lastBox.y) < turned.height * 0.08 && Math.abs(w.box.w - lastBox.w) < turned.width * 0.08;
       lastBox = real.good && !far ? w.box : (w.good && !far ? lastBox : null); steady = still ? steady + 1 : w.held ? steady : 0;   // the photos start only after two frames that found it themselves
       if (w.good || w.near || !ci) miss = 0; else if (++miss >= 2){ miss = 0; rot = [0, 90, 270, 180][([0, 90, 270, 180].indexOf(rot) + 1) % 4]; }   // nothing: maybe the phone is sideways / upside down (CHARACTER INFO only: the stat window is always read upright)
-      if (w.good && !far) say("good", steady ? "Hold still…" : "Found it — hold still", rot ? `Your phone is ${rot === 180 ? "upside down" : "sideways"} — that's fine, I turn the picture.` : "");
-      else if (far) say("bad", "Come closer", ci ? "Let the window fill most of the box." : "The window may be smaller than the outline — just not this small.");
+      if (w.why) say("bad", ...w.why);
+      else if (w.good && !far) say("good", steady ? "Hold still…" : "Found it — hold still", rot ? `Your phone is ${rot === 180 ? "upside down" : "sideways"} — that's fine, I turn the picture.` : "");
+      else if (far) say("bad", ...FAR);
       else if (!ci && !w.good && w.cells.length && statFault(turned, w) === "bright") say("bad", "Too bright", "Dim your screen or tilt your phone a little.");   // washed-out labels: the window isn't found at all
       else if (w.near) say("bad", "Keep the whole window inside the box", "Part of it is outside the box.");
+      else if (!ci && ++lookN > 7) say("bad", "I don't see your CHARACTER STAT window", "Open it with DETAIL, hold your phone straight in front of it and get all of it inside the outline.");   // 3 seconds nothing
       else say("", `Point at your ${WN} window`, ci ? "Double-click your character in MapleStory" : "Open it with DETAIL in MapleStory");
+      if (w.good || w.why) lookN = 0;
       if (steady >= 1){ try { navigator.vibrate && navigator.vibrate(40); } catch(e){} paused = true;
         if (!ci){ busy = false; return multiRead(); }
         const full = await sharp(); if (full) check(full); else paused = false; }
@@ -1707,18 +1713,18 @@ function statCam(kind){
         if (!blob) continue; shots.push({blob, w:ph.width, h:ph.height, sh:0}); frame.classList.add("snap"); setTimeout(() => frame.classList.remove("snap"), 160);
         const n = shots.length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " photo" : " photos"); continue; }
       const full = lowRes() ? await sharp() : grab(2400, true); if (!full || !stream) break;
-      const turned = turnCanvas(full, rot); let w = null; try { w = held(fence(await detect(turned), full, turned.width, turned.height), turned, true); } catch(e){}
+      const turned = turnCanvas(full, rot); let w = null; try { w = fence(await detect(turned), full, turned.width, turned.height); } catch(e){}   // every photo its own perspective, never the last one's
       try { aim(w, full, turned.width, turned.height); } catch(e){}
       // window out of view (you moved away): wait for it, the live picture shows where it is
       if (w && w.good && w.box) winFrac = w.box.w / turned.width;
-      if (!w || !w.good){ say("bad", "Point at the window again", ""); await new Promise(ok => setTimeout(ok, 250)); continue; }
+      if (!w || !w.good){ say("bad", ...(w && w.why || ["I don't see your CHARACTER STAT window", "Point your phone at it again."])); await new Promise(ok => setTimeout(ok, 250)); continue; }
       say("good", "📸 Hold still", ""); tries++;
       const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
-      const pic = w.straight && !w.held ? w.straight() : photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
-      if (!manual && shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", ""); continue; }   // much softer than the best one: again
-      if (!dbgM && (fault = statFault(pic, w))){ say("bad", fault === "bright" ? "Too bright — dim your screen or tilt your phone" : "Too blurry — hold still", ""); await new Promise(ok => setTimeout(ok, 700)); continue; }
+      const pic = w.straight ? w.straight() : photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
+      if (!manual && shots.length && sh < best * 0.6){ say("bad", "Too blurry: your phone moved", "Hold still."); continue; }   // much softer than the best one: again
+      if (!dbgM && (fault = statFault(pic, w))){ say("bad", ...(fault === "bright" ? ["Too bright: the numbers are washed out", "Dim your screen or tilt your phone a little."] : winFrac < 0.55 ? FAR : ["Too blurry to read the numbers", "Hold still, or move back a little so the camera can focus."])); await new Promise(ok => setTimeout(ok, 700)); continue; }
       shots.push({pic, sh});   // Niels (12 Dec): the photos straight after each other, the reading only starts when all are taken
-      say("good", "📸 Hold still", ""); if (!dbgM){ lit(shots.length); await new Promise(ok => setTimeout(ok, CAM_GAP)); }
+      say("good", "📸 Hold still", ""); if (!dbgM){ lit(shots.length); const gap = new Promise(ok => setTimeout(ok, CAM_GAP)); if (shots.length < N) try { await look(); } catch(e){} await gap; }
       if (dbgM){ const n = shots.length; ov.querySelector(".gccount").textContent = n + (n === 1 ? " photo" : " photos");
         say("good", `📸 ${n} photo${n === 1 ? "" : "s"}`, n >= DBG_MAX ? "That's the most — reading now" : "Move or tilt a little for the next one · Done when finished");
         if (!manual) await new Promise(ok => setTimeout(ok, 900)); }
@@ -1747,7 +1753,7 @@ function statCam(kind){
     if (closed) return;
     // 4) the name matters most: read it again the careful way (more ways of cutting and sharpening) on the two sharpest
     //    photos, and vote over every read of every photo. It takes a moment longer, that's fine
-    if (pics.length && !manualDbg){
+    if (pics.length && !manualDbg && !nameRecPick(pics.map(q => q.pv.nameRec))){   // two photos agree on the name: done
       prog(70, 85, "Reading your name…"); let nr = 0;
       for (const q of pics.slice().sort((a, b) => (shots[b.id - 1] || {sh:0}).sh - (shots[a.id - 1] || {sh:0}).sh).slice(0, 2)){
         if (closed) return; const {pv, log} = await logged(q.pic, {only:"name"});
