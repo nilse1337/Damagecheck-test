@@ -3280,6 +3280,40 @@ body.st9 #pageHist :is(.hsv:not(.now),.hchr){--gc:#6cb2f5}body.st9 #pageHist .hc
 body.st9 #pageHist .hchr{border-color:color-mix(in srgb,var(--gc) 38%,var(--line))!important;box-shadow:none;background:linear-gradient(color-mix(in srgb,var(--gc) 12%,transparent) 0 0),var(--panel)}
 body.st9 #pageHist .hchr.on::after{box-shadow:inset 0 0 0 2px var(--gc)}
 body.st9 #mobDrawer .imap:hover{border-color:var(--accent2)}
+/* New Year (button 9, body.st9.ny): style 9 with its own colours, New Leaf City at night at the bottom and fireworks (scripts/build_nytown.py). Everything not named here comes from style 9 */
+body.st9.ny{--bg:#0c0f20;--panel:rgba(19,22,43,.92);--panel2:rgba(29,33,60,.94);--line:#343a63;--line2:#4c5488;--text:#fbf8ef;--muted:#c5c8e2;--dim:#9297bd;--accent:#f4c653;--accent2:#ffe08a;--warn:#ffb05c;--c-char:#7fc4ff;--c-glance:#f4c653;--c-mobs:#ff8fa8;--mwin:rgba(19,22,43,.94)}
+body.st9.ny{background:linear-gradient(180deg,#05060f 0%,#0c1026 35%,#1a1c45 68%,#3b2c5c 90%,#5c3d63 100%) fixed!important}
+body.st9.ny #st9bg{background:none}
+body.st9 #st9bg .nytown{position:absolute;left:0;right:0;bottom:0;height:620px;background:url("nytown.webp?v=1") calc(50% + 330px) 0/auto 100% repeat-x}
+body.st9 #st9bg .nyben{position:absolute;right:max(6px,calc(50% - 940px));bottom:90px;width:190px;aspect-ratio:237/1048;background:url("nyben.webp?v=1") 0 0/100% 100% no-repeat}
+@media (max-width:900px){body.st9 #st9bg .nytown{height:390px}body.st9 #st9bg .nyben{width:112px;bottom:56px}}
+body.st9.ny #st9aurora{width:100%;height:100%;opacity:1;-webkit-mask:none;mask:none}
+body.st9.ny header{background:linear-gradient(180deg,rgba(9,11,25,.97),rgba(17,20,42,.95));border-image:linear-gradient(90deg,#8a6420,#ffe08a 22%,#c08f2e 50%,#ffe08a 78%,#8a6420) 3}
+body.st9.ny .sechead b::after{content:" ✦";color:#ffe08a}
+body.st9.ny :is(.panel,.tile,.gcard,.tablewrap,.fpanel,.modal .panel){background:linear-gradient(180deg,rgba(255,224,138,.05),transparent 22px),rgba(19,22,43,.92);border-color:#4c5488!important;box-shadow:0 8px 22px rgba(2,3,14,.5)!important}
+body.st9.ny .btn{background:linear-gradient(180deg,#30365f,#22274a);border-color:#4c5488}
+body.st9.ny :is(.btn.primary,.seg button.on){background:linear-gradient(180deg,#ffdf86,#e0a92e)!important;color:#231703!important;border-color:#fff0bd!important}
+body.st9.ny .seg{background:rgba(10,12,27,.88);border-color:#4c5488}
+body.st9.ny :is(input.txt,select,.skddbtn,.skddlist){background:rgba(10,12,27,.92);border-color:#4c5488;color:#fbf8ef}
+body.st9.ny #tbody tr{background:rgba(21,24,47,.9)!important;border-color:#363d69!important}
+body.st9.ny #tbody tr:hover{border-color:#f4c653!important}
+body.st9.ny #summary .tile.t-exp{--tc:#ff8fa8!important}
+body.st9.ny :is(.ftip,#toast,.savetoast,.updtoast){background:rgba(16,19,38,.97)!important;border-color:#f4c653!important}
+body.st9.ny .toolnote{padding:10px 14px;border-radius:10px;background:var(--panel)}   /* it stands right in front of the lit windows of the town */
+body.st9.ny footer{background:rgba(10,12,27,.7)}
+body.st9.ny .totop{background:linear-gradient(180deg,#ffdf86,#e0a92e);color:#231703;border-color:#fff0bd}
+html body.st9.ny #summary .tile.tile .tmore.tmore{background:linear-gradient(180deg,#fffdf5,#fdeec4)!important;color:#5a3d05!important}
+/* its light version: same background, the windows a lighter evening blue, white text */
+body.st9.ny.light{--bg:#353c6e;--panel:rgba(64,72,122,.94);--panel2:rgba(77,86,141,.95);--line:#6a74b0;--line2:#828cc8;--text:#fff;--muted:#e2e5fa;--dim:#d0d4f0;--accent:#ffd976;--acfill:#ffd976;--popbg:#353c6e;--okbg:#2c5a68;--mwin:rgba(62,70,119,.95)}
+body.st9.ny.light header{background:linear-gradient(180deg,rgba(47,54,100,.98),rgba(58,65,115,.96))}
+body.st9.ny.light :is(.panel,.tile,.gcard,.tablewrap,.fpanel,.modal .panel){background:rgba(62,70,119,.94);border-color:#828cc8!important}
+body.st9.ny.light .btn{background:linear-gradient(180deg,#626cab,#4f5994);border-color:#8d97d2}
+body.st9.ny.light .seg{background:rgba(45,51,95,.92);border-color:#828cc8}
+body.st9.ny.light :is(input.txt,select,.skddbtn,.skddlist){background:#343b6d;border-color:#828cc8}
+body.st9.ny.light #tbody tr{background:rgba(66,74,125,.95)!important;border-color:#7a84c0!important}
+body.st9.ny.light :is(.ftip,#toast,.savetoast,.updtoast){background:rgba(52,59,107,.98)!important}
+body.st9.ny.light footer{background:rgba(47,54,100,.8)}
+body.st9.ny.light .dbgstyle.mini{background:#343b6d!important;border-color:#828cc8!important}
 .ei{font-style:normal}
 body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow:hidden;text-indent:-99em;background:currentColor;vertical-align:-.25em;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}   /* line icons: Phosphor (MIT, github.com/phosphor-icons/core) */
 .ei.sword{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216%2C28H152a12%2C12%2C0%2C0%2C0-9.33%2C4.45L79.5%2C110.51l-4.66-4.65a20%2C20%2C0%2C0%2C0-28.29%2C0L29.86%2C122.55a20%2C20%2C0%2C0%2C0%2C0%2C28.29h0L45%2C166%2C23.86%2C187.17a20%2C20%2C0%2C0%2C0%2C0%2C28.28l16.69%2C16.69a20%2C20%2C0%2C0%2C0%2C28.28%2C0L90%2C211l15.17%2C15.16a20%2C20%2C0%2C0%2C0%2C28.29%2C0l16.69-16.69a20%2C20%2C0%2C0%2C0%2C0-28.3l-4.65-4.65%2C78.06-63.17A12%2C12%2C0%2C0%2C0%2C228%2C104V40A12%2C12%2C0%2C0%2C0%2C216%2C28ZM54.69%2C212.34l-11-11L62%2C183l11%2C11Zm64.61-6L49.65%2C136.7l11.05-11%2C69.65%2C69.65ZM204%2C98.27l-75.58%2C61.17L121%2C152l47.51-47.5a12%2C12%2C0%2C0%2C0-17-17L104%2C135l-7.45-7.44L157.73%2C52H204Z'/%3E%3C/svg%3E")}
