@@ -806,7 +806,7 @@ async function hideParts(req, env, user, out){
 /* ---------- the ad spots beside the page (src/spots.js) ----------
    A request is a row in spots, its picture in spotpics (JPEG, base64), and a suggestion with topic "ads" and the same id, so the conversation with the sender
    is the inbox that suggestions have. state: new -> yes (approved, not paid yet) or no; yes -> on (from at until til) -> stop. Paying happens outside the site. */
-const SPOT_PRICE = {1: 10, 4: 30}, SPOT_MAX = 3, SPOT_OPEN = 3, spotSide = s => s === "left" || s === "right";   // dollars per number of weeks; ads that share a spot; open requests per account
+const SPOT_PRICE = {1: 25, 4: 80}, SPOT_MAX = 3, SPOT_OPEN = 3, spotSide = s => s === "left" || s === "right";   // dollars per number of weeks; ads that share a spot; open requests per account
 async function spots(origin, env, out){
   if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
   const L = (await env.DB.prepare("SELECT id, name, link, side, til FROM spots WHERE state = 'on' AND til > ? ORDER BY at").bind(Date.now()).all()).results;
