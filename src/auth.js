@@ -18,8 +18,8 @@
   /* ---- coming back from Discord: #dcauth=<token> ---- */
   const hm = location.hash.match(/^#dcauth=([\w-]+)/);
   if (hm){
-    let adv = null; try { adv = sessionStorage.getItem("dc_adv_v1"); sessionStorage.removeItem("dc_adv_v1"); } catch(e){}   // logged in from the page Advertise: back to it
-    history.replaceState(null, "", location.pathname + location.search + (adv ? "#advertise" : ""));
+    let adv = null; try { adv = sessionStorage.getItem("dc_adv_v1"); sessionStorage.removeItem("dc_adv_v1"); } catch(e){}   // logged in from the page Advertise or the window of the custom banner: back to it
+    history.replaceState(null, "", location.pathname + location.search + (adv || ""));
     if (hm[1] !== "cancel"){ auth = {token: hm[1], user: null}; meta = {first: 1, gone: meta.gone || []}; save1(); keep(); }
   }
   // came in through a player's invite link: kept until you log in; it only counts for a new account (medals.js sends it, the Worker checks)
@@ -310,7 +310,7 @@ body > header > .dcwrap{margin-left:8px}
   }
   function show(){ menu.classList.toggle("open", menuOpen); place(); }
   const login = () => { if (window.__newUser) return toast("Logging in is off in Debug view.");   // it would mix the test character into your real account
-    try { if (location.hash === "#advertise") sessionStorage.setItem("dc_adv_v1", "1"); } catch(e){}
+    try { const to = $("bannerModal").classList.contains("open") ? "#banner" : location.hash; if (to === "#banner" || to === "#advertise") sessionStorage.setItem("dc_adv_v1", to); } catch(e){}
     location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + location.pathname + location.search); };
   const onClick = async ev => {
     const b = ev.target.closest("[data-dc]"); if (!b) return; ev.stopPropagation();

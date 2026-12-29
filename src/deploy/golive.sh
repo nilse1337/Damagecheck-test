@@ -42,12 +42,12 @@ done
 cd "$M"; [ -z "$(git status --porcelain)" ] || { say "$M has changes that are not committed"; exit 1; }
 git fetch -q origin main:refs/remotes/origin/main; git checkout -q --detach origin/main
 [ -d /opt/npm-tools/node_modules/esbuild ] || npm i --silent --prefix /opt/npm-tools esbuild
-mkdir -p "$O"; rm -rf "$O"/{monster,item,map}; cp drops.json mctdrops.json "$L/"; ln -sfn ../ocr "$L/src/ocr"
+mkdir -p "$O"; rm -rf "$O"/{monster,item,map,sitefoot.js}; cp drops.json mctdrops.json "$L/"; ln -sfn ../ocr "$L/src/ocr"
 (cd "$L/src" && python3 build.py); rm "$L/mctdrops.json"   # not on the branch
 rm -rf monster item map
 cp -r "$O"/{index.html,scan.js,mapdata.json,price_names.json,mscw_icons.json,pages.css,sitemap.xml,monster,item,map} .
-for d in maps borders mobs fonts icons ocr tools api; do [ ! -d "$L/$d" ] || { rm -rf "$d"; cp -r "$L/$d" .; }; done
-cp "$L/admin.html" "$L"/*.webp .
+for d in maps borders mobs fonts icons ocr tools api party-finder maple-leaf; do [ ! -d "$L/$d" ] || { rm -rf "$d"; cp -r "$L/$d" .; }; done
+cp "$L/admin.html" "$L"/*.webp .; for f in "$L/sw.js" "$L/dcwin.js" "$O/sitefoot.js"; do [ ! -f "$f" ] || cp "$f" .; done   # not on `live` yet
 git add -A
 stamp(){ sed -E 's/\b1[0-9]{9}\b/0/g'; }
 if [ "$(git diff --cached --name-only)" = index.html ] && cmp -s <(git show HEAD:index.html | stamp) <(stamp < index.html); then
@@ -64,5 +64,5 @@ commit -m "Go live: test PR $*"
 
 A=$T/../artifact; rm -rf "$A"; mkdir -p "$A"
 cp --parents index.html scan.js mapdata.json drops.json mctdrops.json exprates.json $(git diff --name-only --diff-filter=d HEAD^ -- mobs borders maps/mark tools '*.webp' ':!maps' ':!icons') "$A/"
-sed -i -E 's#href="(monster|item|map|api)/"#href="https://damagecheck.it/\1/"#g' "$A/index.html"
+sed -i -E 's#href="(monster|item|map|api)/"#href="https://damagecheck.it/\1/"#g; s#"quester-proef/"#"https://damagecheck.it/quester/"#' "$A/index.html"
 say "Next: 1. check the site in $M  2. there: git push -f origin HEAD:<your branch>, PR, merge  3. git -C $L push origin live  4. publish $A to the artifact"

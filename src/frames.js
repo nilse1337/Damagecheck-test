@@ -102,10 +102,12 @@ function framePic(f, part, fx, fy, side){
 const FR_MOVE = {clock:[[0, 130, .4, 2, .8], [1, 150, .8, 2, .75, 1], [2, 100, .42, 86, .62]], sea:[[0, 225, .57, 56, .6, 1], [1, 345, .72, 22, .7]]};
 const frameMove = k => !FR_MOVE[k] ? "" : `<span class="cbsea ${k}" aria-hidden="true">${FR_MOVE[k].map(([k, t, at, y, z, right]) => `<i${right ? ' class="r"' : ""} style="--k:${k};--t:${t}s;--at:${-t * at}s;--y:${y};--z:${z}"><b></b><u></u><u></u></i>`).join("")}</span>`;
 const FRAME_HTML = {}, frameOf = k => FRAMES.find(f => f.k === k);
+// its pictures: top, base, sky and side (all four sides in one). A custom banner has its own address (banner.js)
+const frameFile = (k, p) => { const f = frameOf(k); return f && f.url ? f.url + p : `borders/${k}${p === "side" ? "" : "-" + p}.webp`; };
 function frameHtml(k){
   const f = frameOf(k); if (!f) return "";
-  if (f.img){ const [w, h, up, bw, bh, drop] = f.img, u = x => `calc(${x / 2}*var(--fp))`, pic = (p, w, h, at) => `<img class="fr-${p === "top" ? "crest" : "base"}" src="borders/${k}-${p}.webp" alt="" style="width:${u(w)};height:${u(h)};margin-left:${u(-w / 2)};${at}">`,   // pictures of the game: the sides and corners as one border-image,
-      T = pic("top", w, h, `bottom:calc(100% + ${u(up)})`) + (bw ? pic("base", bw, bh, `margin-top:${u(drop)}`) : ""), I = `<i style="border-image-source:url(borders/${k}.webp)"></i>`;   // the things on top and below as others, with their feet behind the ground (front: before it)
+  if (f.img){ const [w, h, up, bw, bh, drop] = f.img, u = x => `calc(${x / 2}*var(--fp))`, pic = (p, w, h, at) => `<img class="fr-${p === "top" ? "crest" : "base"}" src="${frameFile(k, p)}" alt="" style="width:${u(w)};height:${u(h)};margin-left:${u(-w / 2)};${at}">`,   // pictures of the game: the sides and corners as one border-image,
+      T = pic("top", w, h, `bottom:calc(100% + ${u(up)})`) + (bw ? pic("base", bw, bh, `margin-top:${u(drop)}`) : ""), I = `<i style="border-image-source:url(${frameFile(k, "side")})"></i>`;   // the things on top and below as others, with their feet behind the ground (front: before it)
     return `${frameMove(k)}<span class="cbframe" aria-hidden="true">${f.front ? I + T : T + I}</span>`; }
   return FRAME_HTML[k] = FRAME_HTML[k] || `<span class="cbframe" aria-hidden="true">${frameRail(f)}${framePic(f, "side")}${framePic(f, "side", 1)}${framePic(f, "corner")}${framePic(f, "corner", 1)}${framePic(f, "corner", 0, 1)}${framePic(f, "corner", 1, 1)}${framePic(f, "base")}${framePic(f, "crest")}</span>`;
 }

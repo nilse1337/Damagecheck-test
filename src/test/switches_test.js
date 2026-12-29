@@ -3,7 +3,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
 const src = f => fs.readFileSync(path.join(__dirname, "..", f, "worker.js"), "utf8");
 (async () => {
   const w = (name, f, bindings) => ({name, modules: true, script: src(f), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, bindings});
-  const mf = new Miniflare({workers: [w("auth", "auth", {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111"}), w("relay", "relay", {WA_PHONE: "x", WA_KEY: "x"})]});
+  const mf = new Miniflare({workers: [w("auth", "auth", {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", CLAUDE_BANNER_TOKEN: "x"}), w("relay", "relay", {WA_PHONE: "x", WA_KEY: "x"})]});
   const db = await mf.getD1Database("DB", "auth"), auth = await mf.getWorker("auth"), relay = await mf.getWorker("relay"), O = {Origin: "https://damagecheck.it"};
   for (const q of fs.readFileSync(path.join(__dirname, "../auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await db.prepare(q).run();
   const tok = n => n.repeat(30), add = async (id, t) => { await db.prepare("INSERT INTO users (id, name, updated, created) VALUES (?, 'T', 0, 1)").bind(id).run();
