@@ -6,7 +6,7 @@ const PT_BASE = {crusader:"fighter", whiteknight:"page", dragonknight:"spearman"
 const ptW = () => PT.w === "zenith" ? "Zenith" : "Windia";
 const ptFits = p => S.level >= p.lv[0] && S.level <= p.lv[1] && (!p.jobs.length || p.jobs.includes(PT_BASE[S.job] || S.job));
 const ptOpen = d => d && d.list ? d.list.filter(p => !(d.queue || []).some(q => q.id === p.id)) : [];   // who waits alone in the player queue is no open party
-const ptName = p => { const N = PT.names; return !p.what ? "Any party quest or map" : !N ? "Party" : ((p.kind === "pq" ? (N.pq[p.what] || {}).name : (N.maps[p.what] || [])[0]) || "Party"); };
+const ptName = p => { const N = PT.names; return !p.what ? "Any party quest, map or boss" : !N ? "Party" : ((p.kind === "pq" ? (N.pq[p.what] || {}).name : p.kind === "boss" ? ((N.boss || {})[p.what] || [])[1] : (N.maps[p.what] || [])[0]) || "Party"); };
 async function ptLoad(){
   const w = cozyWorld(); if (!window.__dcGet || document.hidden || PT.w === w && Date.now() - PT.t < 118e3) return; if (PT.w !== w) PT.d = null; Object.assign(PT, {w, t:Date.now()});
   const [d, N] = await Promise.all([__dcGet("/party?world=" + w).catch(() => null), PT.names || fetch("party-finder/data.json").then(r => r.ok ? r.json() : null).catch(() => null)]);
