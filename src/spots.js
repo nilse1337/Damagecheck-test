@@ -72,5 +72,5 @@ document.addEventListener("submit", async ev => {
   let r = {}; try { r = await __dcPost("/spotask", {name:v("name"), link:v("link"), weeks:+v("weeks"), pic:SPOT.pic}); } catch(e){} b.disabled = false;
   if (!r.ok) return toast(r.error === "too many" ? "You already have 3 open requests. Wait for our answer first." : r.error === "not logged in" ? "Log in with Discord first." : r.error === "bad link" ? "Use a link that starts with https://" : "Not sent. Try again in a moment.");
   waNote({kind:"contact", type:"idea", note:`Ad request: ${v("name")} · ${v("weeks")} week(s) · ${v("link")}`, discord:typeof dbgUser === "function" ? dbgUser() : undefined});
-  f.reset(); SPOT.pic = null; $("advPic").innerHTML = ""; toast("✓ Request sent. The answer comes in your inbox, behind your Discord picture."); advMine();
+  f.reset(); SPOT.pic = null; $("advPic").innerHTML = ""; toast("✓ Request sent. Follow it in your inbox, behind your Discord picture."); advMine();
 });
