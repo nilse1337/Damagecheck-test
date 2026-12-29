@@ -50,5 +50,5 @@ if (window.__newUser) window.__annPreview = a => {
   $("medalModal").classList.remove("open");
   const on = d => { d.classList.add("on"); return d; }, card = (c, k, has) => { const d = on(medalCard(c)); d.onclick = () => { d.remove(); MED = {...MED, ...has}; medalGo(k); }; };   // has: what the visitor with this notice has
   if (a.id === "xmas") card({won:"xmas"}, "b-xmas", {ev:{...MED.ev, border:["xmas"]}}); else if (a.id === "border") card({pick:1}, "pick", {got:{...MED.got, level:[1, 1, 1, 1], use:[1, 1, 1, 1]}}); else if (a.id === "medal") card({L:["day"], r:1}, "day");
-  else if (a.id === "thanks") on(window.__dcThank(1, true)); else if (a.id === "update") showUpdate(); else annBox({...a, secs:0}, () => {});
+  else if (a.id === "thanks") on(window.__dcThank(1, true)); else if (a.id === "update") showUpdate(); else if (a.id === "banner"){ BAN.demo = true; MED.banner = {can:true, open:true, left:3, last:null, list:[]}; bannerShow(); } else annBox({...a, secs:0}, () => {});
 };

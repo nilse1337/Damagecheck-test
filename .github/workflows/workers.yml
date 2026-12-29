@@ -8,6 +8,7 @@
 # Optional: CLASSICRANK_KEY (ClassicRank API key) is put on damagecheck-auth as a secret, for the level history on Your progress.
 # Optional: CLAUDE_ANNOUNCE_TOKEN (API token of the Claude task "Design an announcement") goes on damagecheck-auth too, for admin > Announcements.
 # Optional: CLAUDE_REQUEST_TOKEN (API token of the Claude task "Handle a request") goes on damagecheck-auth too, for admin > Requests > Send to Claude.
+# Optional: CLAUDE_BANNER_TOKEN (API token of the Claude task "Make a custom banner") goes on damagecheck-auth too, for the custom banners of Ko-fi supporters.
 # Optional: HUB86_KEY (86Hub API key) goes on damagecheck-auth too, for the guild tiles.
 # Optional: MCT_KEY (Maple Classic Tracker key) goes on damagecheck-auth too, for the level and EXP of players who track there.
 # Optional: DISCORD_BOT_TOKEN (the bot token of a Discord app) switches on the party finder's bot: the Action puts it on damagecheck-auth with the app's id
@@ -58,6 +59,7 @@ jobs:
           CLAUDE_ROUTINE_TOKEN: ${{ secrets.CLAUDE_ROUTINE_TOKEN }}
           CLAUDE_ANNOUNCE_TOKEN: ${{ secrets.CLAUDE_ANNOUNCE_TOKEN }}
           CLAUDE_REQUEST_TOKEN: ${{ secrets.CLAUDE_REQUEST_TOKEN }}
+          CLAUDE_BANNER_TOKEN: ${{ secrets.CLAUDE_BANNER_TOKEN }}
           HUB86_KEY: ${{ secrets.HUB86_KEY }}
           MCT_KEY: ${{ secrets.MCT_KEY }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
@@ -111,6 +113,11 @@ jobs:
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
               echo "Secret CLAUDE_REQUEST_TOKEN set on damagecheck-auth"
             else echo "::warning::Secret CLAUDE_REQUEST_TOKEN is not set: no Send to Claude on requests"; fi
+            if [ -n "$CLAUDE_BANNER_TOKEN" ]; then   # Claude makes the custom banners of Ko-fi supporters
+              jq -n '{name: "CLAUDE_BANNER_TOKEN", text: (env.CLAUDE_BANNER_TOKEN | gsub("^\\s*(Bearer\\s+)?|\\s+$"; "")), type: "secret_text"}' \
+                | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
+              echo "Secret CLAUDE_BANNER_TOKEN set on damagecheck-auth"
+            else echo "::notice::Secret CLAUDE_BANNER_TOKEN is not set: no custom banners"; fi
             if [ -n "$HUB86_KEY" ]; then
               jq -n '{name: "HUB86_KEY", text: (env.HUB86_KEY | gsub("^\\s+|\\s+$"; "")), type: "secret_text"}' \
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null

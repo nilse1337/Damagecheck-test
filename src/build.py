@@ -25,14 +25,28 @@ for r in open('extra_items.txt').read().strip().split(';'):
     f=r.split('|')
     if f[0] in _have: continue
     _have.add(f[0]); _items.append([f[0],int(f[1]),int(f[2]),int(f[3]),int(f[4]),int(f[5]),f[6],f[7]])
-g = open("icons.js").read() + "\n" + open("gender.js").read() + "\n" + open("paddle.js").read() + "\n" + open("tess.js").read() + "\n" + open("statrec.js").read() + "\n" + open("charinfo.js").read() + "\n" + g + "\n" + open("history.js").read() + "\n" + open("builds.js").read() + "\n" + open("ladder.js").read() + "\n" + open("stars.js").read() + "\n" + open("sets.js").read() + "\n" + open("geartiles.js").read() + "\n" + open("quests.js").read() + "\n" + open("guild.js").read() + "\n" + open("itemstats.js").read() + "\n" + open("npcprices.js").read() + "\n" + open("gametip.js").read() + "\n" + open("droplist.js").read() + "\n" + open("share.js").read() + "\n" + open("crprog.js").read() + "\n" + open("friends.js").read() + "\n" + open("partytile.js").read() + "\n" + open("social.js").read() + "\n" + open("shothelp.js").read() + "\n" + open("dmginfo.js").read() + "\n" + open("gearscore.js").read() + "\n" + open("style2.js").read() + "\n" + open("qr.js").read() + "\n" + open("sync.js").read() + "\n" + open("mobile.js").read() + "\n" + open("frames.js").read() + "\n" + open("medals.js").read() + "\n" + open("charpage.js").read() + "\n" + open("announce.js").read() + "\n" + open("auth.js").read() + "\n" + open("spots.js").read() + "\n" + open("party.js").read()
+g = open("icons.js").read() + "\n" + open("gender.js").read() + "\n" + open("paddle.js").read() + "\n" + open("tess.js").read() + "\n" + open("statrec.js").read() + "\n" + open("charinfo.js").read() + "\n" + g + "\n" + open("history.js").read() + "\n" + open("builds.js").read() + "\n" + open("ladder.js").read() + "\n" + open("stars.js").read() + "\n" + open("sets.js").read() + "\n" + open("geartiles.js").read() + "\n" + open("quests.js").read() + "\n" + open("guild.js").read() + "\n" + open("itemstats.js").read() + "\n" + open("npcprices.js").read() + "\n" + open("gametip.js").read() + "\n" + open("droplist.js").read() + "\n" + open("share.js").read() + "\n" + open("crprog.js").read() + "\n" + open("friends.js").read() + "\n" + open("partytile.js").read() + "\n" + open("social.js").read() + "\n" + open("shothelp.js").read() + "\n" + open("dmginfo.js").read() + "\n" + open("gearscore.js").read() + "\n" + open("style2.js").read() + "\n" + open("qr.js").read() + "\n" + open("sync.js").read() + "\n" + open("mobile.js").read() + "\n" + open("frames.js").read() + "\n" + open("medals.js").read() + "\n" + open("charpage.js").read() + "\n" + open("announce.js").read() + "\n" + open("banner.js").read() + "\n" + open("auth.js").read() + "\n" + open("spots.js").read() + "\n" + open("party.js").read()
 s=s.replace("/*__GEAR__*/", g.replace("/*__ITEMS__*/[]", _j.dumps(_items,ensure_ascii=False,separators=(',',':'))).replace("/*__SCROLLS__*/[]", open('scrolls.json').read().strip()))
 import time as _t
 s=s.replace('__BUILDVER__', str(int(_t.time())))
 open('/home/claude/acc-sim/index.html','w').write(s)
 # scan.js: the picture readers, loaded after the page (they stand on their own, the rest of the scanner is in the page)
 open('/home/claude/acc-sim/scan.js','w').write("\n".join([open('ocr.js').read(), open('tipocr.js').read(), open('glyph.js').read().replace("/*__GLYPHS__*/", open("glyphs.txt").read().strip())]))
-import re
+# sitefoot.js: the footer above with its styles, for maple-leaf/ (see src/sitefoot.js)
+def _footcss(t):
+    out=''; i=0
+    while (a:=t.find('{',i))>=0:
+        d=1; j=a+1
+        while d: d+={'{':1,'}':-1}.get(t[j],0); j+=1
+        sel=t[i:a].split(';')[-1].strip(); body=t[a+1:j-1]; i=j
+        if sel.startswith('@media'):
+            q=_footcss(body); out+=f'{sel}{{{q}}}' if q else ''
+        elif re.search(r'\.sitefoot|\.sf-(row|brand|links|legal|kofi)\b|\.costbar|^\.lbl-s,', sel) and not re.search(r'body\.|html|#costNow', sel): out+=f'{sel}{{{re.sub(chr(10)+" *","",body)}}}'
+    return out
+_fcss=_footcss(re.sub(r'/\*.*?\*/','',''.join(re.findall(r'<style>(.*?)</style>',p,re.S)),flags=re.S))+'.sitefoot{width:100%;box-sizing:border-box}@media (min-width:1366px) and (pointer:fine){.sitefoot{zoom:1.1;--pageW:1234px}}'   # the main site is 10% bigger there
+_fhtml=re.sub(r'\n\s*','',re.sub(r'href="(#|monster/|item/|map/|api/)',r'href="../\1',re.search(r'<footer class="sitefoot">.*?</footer>',p,re.S)[0]))
+assert '.sf-legal' in _fcss and 'sf-kofi' in _fhtml
+open('/home/claude/acc-sim/sitefoot.js','w').write(open('sitefoot.js').read().replace('"/*__CSS__*/"',_j.dumps(_fcss)).replace('"/*__HTML__*/"',_j.dumps(_fhtml,ensure_ascii=False)))
 for i,m in enumerate(re.findall(r'<script>(.*?)</script>',s,re.S)): open(f'/tmp/g{i}.js','w').write(m)
 import shutil; shutil.copy('mscw_icons.json','/home/claude/acc-sim/mscw_icons.json')
 shutil.copytree('ocr','/home/claude/acc-sim/ocr',dirs_exist_ok=True)

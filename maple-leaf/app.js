@@ -27,6 +27,8 @@ const SRC = `<p class="src">Levels and character pictures from <a href="https://
 const MORE = `<div class="more"><a href="../">Damage Check</a><a href="../quester/">Quester</a><a href="../party-finder/">Party finder</a></div>`;
 
 /* ---------- the frame ---------- */
+const flip = () => { const m = document.documentElement.dataset.mode === "dark" ? "light" : "dark"; document.documentElement.dataset.mode = m; try { localStorage.setItem("ml.mode", m); } catch (x) {} };
+const footLabel = siteFoot({dark: () => document.documentElement.dataset.mode === "dark", flip: () => { flip(); bar(); }});   // the footer of Damage Check
 let ME = null, BUDS = null, LAST = new Map(), POSTS = new Map(), filter = "all", oldest = 0, turn = 0;
 const WORD = `<span class="word">maple-leaf<i>.it</i></span>`, MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ML_LEAF}"/></svg>`;
 function bar(){
@@ -55,7 +57,7 @@ const dest = (p, [k, id]) => { const d = p.data, c = `../#char/${p.world}/${p.na
 const out = (href, h, x = "") => href ? `<a href="${esc(href)}" ${href[0] === "#" ? "" : 'target="_blank" rel="noopener"'} ${x}>${h}</a>` : h;
 const dropOf = (d, id) => id === d.id ? d.item : ((d.drops || []).find(x => x.id === id) || {}).item;
 // the links over a picture, where mlCard drew the words and the items
-const hot = (p, box, L) => { box.querySelectorAll("a").forEach(a => a.remove()); box.insertAdjacentHTML("beforeend", L.map(([to, x, y, w, h]) => out(dest(p, to), "", `class="hot" aria-label="${esc({me: p.name, map: p.data.map, item: dropOf(p.data, to[1])}[to[0]] || mlSay(p))}" title="${esc({me: `Profile of ${p.name}`, map: `${p.data.map} on Damage Check`, item: dropOf(p.data, to[1])}[to[0]] || "")}" style="left:${x / 12.8}%;top:${y / 3.52}%;width:${w / 12.8}%;height:${h / 3.52}%"`)).join("")); };
+const hot = (p, box, L) => { box.querySelectorAll("a").forEach(a => a.remove()); box.insertAdjacentHTML("beforeend", L.map(([to, x, y, w, h]) => out(dest(p, to), "", `class="hot" aria-label="${esc({me: p.name, map: p.data.map, item: dropOf(p.data, to[1])}[to[0]] || mlSay(p))}" title="${esc({me: `Profile of ${p.name}`, map: `${p.data.map} on Damage Check`, item: dropOf(p.data, to[1])}[to[0]] || "")}" style="left:${x / 10.8}%;top:${y / 10.8}%;width:${w / 10.8}%;height:${h / 10.8}%"`)).join("")); };
 const NOTEBOX = id => `<form data-note="${esc(id)}"><input name="text" maxlength="500" placeholder="Write a comment" aria-label="Write a comment" autocomplete="off" required><button class="ico go" aria-label="Send">${I.send}</button></form>`;
 // everything about a post that isn't in its picture
 function more(p){
@@ -65,8 +67,10 @@ function more(p){
 function postHtml(p){
   POSTS.set(p.id, p); const card = !p.pic && mlDrawn(p), say = mlSay(p), id = esc(p.id);
   return `<article class="post sheet" data-post="${id}" aria-label="${esc(p.name + " " + say)}">${card ? `<div class="pic" data-card="${id}" data-open="${id}"><canvas role="img" aria-label="${esc(p.name + " " + say)}"></canvas></div>` : `<div class="by">${face(p, "s")}<p><b><a href="${link(p)}">${esc(p.name)}</a></b> ${esc(say)}</p></div>${p.pic ? `<div class="photo" data-open="${id}"><img src="${W}/social/pic/${id}" alt="Photo of ${esc(p.name)}" loading="lazy"></div>` : ""}`}${p.text ? `<p class="say" data-open="${id}">${esc(p.text)}</p>` : ""}
-    <div class="act"><button data-leaf="${id}" aria-pressed="${!!p.mine}" aria-label="Give a leaf" title="Leaf">${I.leaf}<span>${p.leafs || ""}</span></button><button data-notes="${id}" aria-label="Comments" title="Comments">${I.talk}<span>${p.notes || ""}</span></button>${p.own && p.kind === "grind" && !(p.data.map && p.data.drops) ? `<button data-edit="${id}">${I.plus}${p.data.map ? "Add drops" : "Add map"}</button>` : ""}<a class="t" href="#post/${id}">${when(p.t)}</a><button data-menu="${id}" aria-label="More" aria-haspopup="true">${I.dots}</button><button class="chev" data-chev="${id}" aria-expanded="false" aria-label="Details">${I.down}</button></div>${fold(`${more(p)}<div class="notes"></div>`)}</article>`;
+    <div class="act"><button data-leaf="${id}" aria-pressed="${!!p.mine}" aria-label="Give a leaf" title="Leaf">${I.leaf}<span>${p.leafs || ""}</span></button><button data-notes="${id}" aria-label="Comments" title="Comments">${I.talk}<span>${p.notes || ""}</span></button>${p.own && p.kind === "grind" && !(p.data.map && p.data.drops) ? `<button data-edit="${id}">${I.plus}${p.data.map ? "Add drops" : "Add map"}</button>` : ""}<a class="t" href="#post/${id}">${when(p.t)}</a><button data-menu="${id}" aria-label="More" aria-haspopup="true">${I.dots}</button><button class="chev" data-chev="${id}" aria-expanded="false" aria-label="Details">${I.down}</button></div>${fold(more(p))}<div class="notes">${notesOf(p, p.last || [])}</div></article>`;
 }
+// comments, always in sight: the last two, or all of them after a click
+const notesOf = (p, L) => `${p.notes > L.length ? `<button class="all" data-notes="${esc(p.id)}">Show all ${p.notes} comments</button>` : ""}${L.map(n => `<div class="nt"><a href="${link(n)}" tabindex="-1" aria-hidden="true">${face(n, "s")}</a><p><b><a href="${link(n)}">${esc(n.name)}</a></b><small>${when(n.t)}</small><br>${esc(n.text)}</p>${n.can ? `<button class="ico" data-delnote="${esc(n.id)}" aria-label="Delete this comment" title="Delete">${I.x}</button>` : ""}</div>`).join("")}${NOTEBOX(p.id)}`;
 // a picture is only made when it comes near the screen
 const NEAR = new IntersectionObserver(L => L.forEach(e => { if (!e.isIntersecting) return; NEAR.unobserve(e.target); const p = POSTS.get(e.target.dataset.card); if (p) mlCard(e.target.firstElementChild, p).then(L => hot(p, e.target, L)); }), {rootMargin: "600px"});
 const seePics = () => main.querySelectorAll("[data-card]").forEach(x => NEAR.observe(x));
@@ -76,12 +80,10 @@ async function feed(q, none){   // fills #feed
   if (!r.ok) return void box.insertAdjacentHTML("beforeend", note(wrong(r), again));
   oldest = r.posts.length ? r.posts[r.posts.length - 1].t : 0; box.insertAdjacentHTML("beforeend", r.posts.map(postHtml).join("") || (q.before ? "" : none)); if (r.more) box.insertAdjacentHTML("beforeend", `<button class="btn" data-more>Show older posts</button>`); box._q = q; seePics();
 }
-async function openPost(id, focus){
-  const el = main.querySelector(`[data-post="${CSS.escape(id)}"]`); if (!el) return; const box = el.querySelector(".notes"); setOpen(el, true); if (!box.innerHTML) box.innerHTML = `<p class="soft">Loading comments…</p>`;
-  const r = await api("notes", {id}); if (r.ok) drawNotes(id, r.notes, focus); else box.innerHTML = `<p>${wrong(r)}</p>`; }
-function drawNotes(id, L, focus){
-  const el = main.querySelector(`[data-post="${CSS.escape(id)}"]`), box = el.querySelector(".notes"), p = POSTS.get(id); p.notes = L.length; el.querySelector("[data-notes] span").textContent = L.length || "";
-  box.innerHTML = L.map(n => `<div class="nt"><a href="${link(n)}" tabindex="-1" aria-hidden="true">${face(n, "s")}</a><p><b><a href="${link(n)}">${esc(n.name)}</a></b><small>${when(n.t)}</small><br>${esc(n.text)}</p>${n.can ? `<button class="ico" data-delnote="${esc(n.id)}" aria-label="Delete this comment" title="Delete">${I.x}</button>` : ""}</div>`).join("") + NOTEBOX(id); if (focus) box.querySelector("input").focus(); }
+const postEl = id => main.querySelector(`[data-post="${CSS.escape(id)}"]`);
+async function loadNotes(id, focus){ const r = await api("notes", {id}); if (!r.ok) toast(wrong(r)); else if (postEl(id)) drawNotes(id, r.notes, focus); }
+function drawNotes(id, L, focus){ const el = postEl(id), box = el.querySelector(".notes"), p = POSTS.get(id), text = box.querySelector("input").value; p.notes = L.length; p.last = L; el.querySelector(".act [data-notes] span").textContent = L.length || "";
+  box.innerHTML = notesOf(p, L); const i = box.querySelector("input"); if (focus) i.focus(); else i.value = text; }
 
 /* ---------- writing: the composer on Home and the window to change a post ---------- */
 const KINDS = {photo: ["photo", "Photo"], drop: ["drop", "Drop"], scroll: ["scroll", "Scroll"], grind: ["clock", "Grind"]};
@@ -131,7 +133,7 @@ const PAGES = {
     feed({who: filter}, filter === "bud" ? note("<b>Your buddies haven't posted yet.</b><br>Find more people you play with.", `<a class="btn go" href="#buddies">Find buddies</a>`) : note("<b>Nobody has posted yet.</b><br>Share your last drop, or keep training: a new level is posted by itself.")); },
   async buddies(){ page(`<h1 class="title">Buddies</h1>${FIND}<div class="sheet block"><div data-res></div><div id="crew">${crew(1)}</div></div>`); const my = turn, r = await loadBuds(); if (my !== turn) return; drawSide(); $("crew").innerHTML = r.ok ? crew(1) : note(wrong(r), again); },
   async u(pid){ page(ghost); const my = turn, r = await api("who", {pid}); if (my !== turn) return; if (!r.ok) return page(note(r.error === "not found" ? "This person isn't on Maple Leaf, or doesn't want to be seen." : wrong(r), `<a class="btn" href="#home">Back to Home</a>`)); WHO = r.who; drawWho(); feed({who: pid}, note(r.who.rel === "me" ? "Your posts will be here." : `${esc(r.who.name)} hasn't posted anything you can see.`)); },
-  async post(id){ page(`<h1 class="title"><a class="link" href="#home">All posts</a></h1><div id="feed">${ghost}</div>`); await feed({id}, note("This post isn't here any more, or only buddies can see it.", `<a class="btn" href="#home">Back to Home</a>`)); if (main.querySelector(".post")) openPost(id); },
+  async post(id){ page(`<h1 class="title"><a class="link" href="#home">All posts</a></h1><div id="feed">${ghost}</div>`); await feed({id}, note("This post isn't here any more, or only buddies can see it.", `<a class="btn" href="#home">Back to Home</a>`)); if (postEl(id)){ setOpen(postEl(id), true); loadNotes(id); } },
   async news(){ page(`<h1 class="title">News</h1><div id="nw">${ghost}</div>`); const my = turn, r = await api("news"); if (my !== turn) return; if (!r.ok) return void ($("nw").innerHTML = note(wrong(r), again)); ME.me.news = 0; bar();
     $("nw").innerHTML = r.news.length ? `<ul class="sheet block news">${r.news.map(n => `<li class="${n.fresh ? "fresh" : ""}"><a href="${n.what === "leaf" || n.what === "note" ? "#post/" + esc(n.post) : n.what === "ask" ? "#buddies" : link(n)}">${face(n)}<span><b>${esc(n.name)}</b> ${n.what === "leaf" ? "gave a leaf to your post" : n.what === "note" ? "commented on your post" : n.what === "ask" ? "wants to be your buddy" : "is your buddy now"}${n.line ? `<span class="soft"> (${esc(n.line)})</span>` : ""}</span>${when(n.t)}</a></li>`).join("")}</ul>` : note("Leaves, comments and new buddies will be here."); },
   settings(){ settings(); }
@@ -177,16 +179,16 @@ const block = w => sure(`Block ${esc(w.name)}?`, "You won't see each other here 
 
 /* ---------- what you do ---------- */
 document.addEventListener("click", async e => {
-  const b = e.target.closest("button,[data-x]"), d = b ? b.dataset : {}; if (!e.target.closest(".menu") && !("menu" in d) && !("whomenu" in d)) closeMenu(); if (!b){ const o = e.target.closest("[data-open]"), el = o && !e.target.closest("a") && !String(getSelection()) && o.closest(".post"); if (el) el.classList.contains("open") ? setOpen(el, false) : openPost(o.dataset.open); return; } if (!e.target.closest(".pick")) shutPicks();
-  if ("mode" in d){ const m = document.documentElement.dataset.mode === "dark" ? "light" : "dark"; document.documentElement.dataset.mode = m; try { localStorage.setItem("ml.mode", m); } catch (x) {} const back = b.closest("#rail,#top").id; bar(); $(back).querySelector("[data-mode]").focus(); }
+  const b = e.target.closest("button,[data-x]"), d = b ? b.dataset : {}; if (!e.target.closest(".menu") && !("menu" in d) && !("whomenu" in d)) closeMenu(); if (!b){ const o = e.target.closest("[data-open]"), el = o && !e.target.closest("a") && !String(getSelection()) && o.closest(".post"); if (el) setOpen(el, !el.classList.contains("open")); return; } if (!e.target.closest(".pick")) shutPicks();
+  if ("mode" in d){ flip(); footLabel(); const back = b.closest("#rail,#top").id; bar(); $(back).querySelector("[data-mode]").focus(); }
   else if ("login" in d){ sessionStorage.setItem("ml.back", location.hash); location.href = W + "/login?return=" + encodeURIComponent(location.origin + location.pathname); }
   else if ("again" in d) route(); else if ("x" in d) dlg.close();
   else if (d.filter){ filter = d.filter; main.querySelectorAll("[data-filter]").forEach(x => x.setAttribute("aria-pressed", x.dataset.filter === filter)); turn++; $("feed").innerHTML = ghost; feed({who: filter}, filter === "bud" ? note("<b>Your buddies haven't posted yet.</b><br>Find more people you play with.", `<a class="btn go" href="#buddies">Find buddies</a>`) : note("<b>Nobody has posted yet.</b>")); }
   else if ("more" in d){ b.disabled = true; feed({...$("feed")._q, before: oldest}, ""); }
   else if (d.leaf){ const p = POSTS.get(d.leaf), on = !p.mine, show = () => { b.setAttribute("aria-pressed", p.mine); b.querySelector("span").textContent = p.leafs || ""; }; p.mine = on; p.leafs += on ? 1 : -1; show(); b.classList.toggle("pop", on); const r = await api("leaf", {id: p.id, on}); if (r.ok) p.leafs = r.n; else { p.mine = !on; p.leafs -= on ? 1 : -1; toast(wrong(r)); } show(); }
-  else if (d.notes || d.chev){ const el = b.closest(".post"); if (d.chev && el.classList.contains("open")) setOpen(el, false); else openPost(d.notes || d.chev, !!d.notes); }
+  else if (d.notes) loadNotes(d.notes, true); else if (d.chev) setOpen(b.closest(".post"), !b.closest(".post").classList.contains("open"));
   else if ("shut" in d) setOpen(b.closest(".open"), false); else if ("sec" in d) setOpen(b.parentNode, !b.parentNode.classList.contains("open"));
-  else if (d.delnote){ const id = b.closest(".post").dataset.post; act("delnote", {id: d.delnote}, () => openPost(id)); }
+  else if (d.delnote){ const id = b.closest(".post").dataset.post; act("delnote", {id: d.delnote}, () => loadNotes(id)); }
   else if (d.menu) postMenu(b, POSTS.get(d.menu)); else if (d.edit) editPost(POSTS.get(d.edit));
   else if (d.kind){ if (d.kind === "photo") return $("file").click(); NEW.kind = NEW.kind === d.kind ? "text" : d.kind; $("nf").innerHTML = fields(NEW.kind); main.querySelectorAll("[data-kind][aria-pressed]").forEach(x => x.setAttribute("aria-pressed", x.dataset.kind === NEW.kind)); $("ne").textContent = ""; preview(); const i = $("nf").querySelector("input"); if (i) i.focus(); }
   else if ("nopic" in d){ NEW.pic = null; $("file").value = ""; preview(); } else if ("unchip" in d){ b.closest("li").remove(); preview(); }
