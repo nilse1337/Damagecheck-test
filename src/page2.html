@@ -3283,10 +3283,11 @@ body.st9 #mobDrawer .imap:hover{border-color:var(--accent2)}
 /* New Year (button 9, body.st9.ny): style 9 with its own colours, New Leaf City at night at the bottom and fireworks (scripts/build_nytown.py). Everything not named here comes from style 9 */
 body.st9.ny{--bg:#0c0f20;--panel:rgba(19,22,43,.92);--panel2:rgba(29,33,60,.94);--line:#343a63;--line2:#4c5488;--text:#fbf8ef;--muted:#c5c8e2;--dim:#9297bd;--accent:#f4c653;--accent2:#ffe08a;--warn:#ffb05c;--c-char:#7fc4ff;--c-glance:#f4c653;--c-mobs:#ff8fa8;--mwin:rgba(19,22,43,.94)}
 body.st9.ny{background:linear-gradient(180deg,#05060f 0%,#0c1026 35%,#1a1c45 68%,#3b2c5c 90%,#5c3d63 100%) fixed!important}
-body.st9.ny #st9bg{position:fixed;bottom:0;background:none;overflow:visible;will-change:transform}body.st9.ny #st9bg .stars{top:-45%}   /* nyScroll in style2.js moves it */
-body.st9 #st9bg .nytown{position:absolute;left:0;right:0;bottom:0;height:620px;background:url("nytown.webp?v=1") calc(50% + 330px) 0/auto 100% repeat-x}
-body.st9 #st9bg .nyben{position:absolute;right:max(6px,calc(50% - 940px));bottom:90px;width:190px;aspect-ratio:237/1048;background:url("nyben.webp?v=1") 0 0/100% 100% no-repeat}
-@media (max-width:900px){body.st9 #st9bg .nytown{height:390px}body.st9 #st9bg .nyben{width:112px;bottom:56px}}
+body.st9.ny #st9bg{--c:min(620px,62vh);position:fixed;bottom:0;background:none;overflow:visible;will-change:transform}   /* nyScroll in style2.js moves it; --c = height of the city, which stands whole on the first screen */
+body.st9 #st9bg .nytown{position:absolute;left:0;right:0;bottom:0;height:var(--c);background:url("nytown.webp?v=1") calc(50% + 330px) 0/auto 100% repeat-x}
+body.st9 #st9bg .nyben{position:absolute;right:max(6px,calc(50% - 940px));bottom:calc(var(--c)*.145);width:min(190px,20.5vh - 38px);aspect-ratio:237/1048;background:url("nyben.webp?v=1") 0 0/100% 100% no-repeat}
+body.st9 #st9bg .nyunder{position:absolute;left:0;right:0;top:100%;background:linear-gradient(rgba(5,6,15,.75),transparent 26px),url("nyunder.webp?v=1") 50% 0 repeat}   /* scripts/build_nyunder.py */
+@media (max-width:900px){body.st9.ny #st9bg{--c:min(390px,55vh)}body.st9 #st9bg .nyben{width:min(112px,20.5vh - 38px)}body.st9 #st9bg .nyunder{background-size:auto,1260px auto}}
 body.st9.ny #st9aurora{width:100%;height:100%;opacity:1;-webkit-mask:none;mask:none}
 body.st9.ny header{background:linear-gradient(180deg,rgba(9,11,25,.97),rgba(17,20,42,.95));border-image:linear-gradient(90deg,#8a6420,#ffe08a 22%,#c08f2e 50%,#ffe08a 78%,#8a6420) 3}
 body.st9.ny .sechead b::after{content:" ✦";color:#ffe08a}
@@ -3299,6 +3300,7 @@ body.st9.ny #tbody tr{background:rgba(21,24,47,.9)!important;border-color:#363d6
 body.st9.ny #tbody tr:hover{border-color:#f4c653!important}
 body.st9.ny #summary .tile.t-exp{--tc:#ff8fa8!important}
 body.st9.ny :is(.ftip,#toast,.savetoast,.updtoast){background:rgba(16,19,38,.97)!important;border-color:#f4c653!important}
+html body.st9.ny main .sechead:not(:first-child){background:rgba(12,15,32,.74)!important;border-radius:10px;box-shadow:0 0 10px 4px rgba(12,15,32,.74)}html body.st9.ny #summary .tile.tadd{background:rgba(12,15,32,.8)!important}   /* titles and the empty tile stand right in front of the city */
 body.st9.ny .toolnote{padding:10px 14px;border-radius:10px;background:var(--panel)}   /* it stands right in front of the lit windows of the town */
 body.st9.ny footer{background:rgba(10,12,27,.7)}
 body.st9.ny .totop{background:linear-gradient(180deg,#ffdf86,#e0a92e);color:#231703;border-color:#fff0bd}

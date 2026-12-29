@@ -440,12 +440,13 @@ body.st9.light .btn.primary,body.st9.light .seg button.on{background:linear-grad
 html body.st9 :is(header :is(.nav a,.btn,.worldsel button,.seg button,.lbl),#summary *,#topTrain *,.tundo,.blreset,.gnav,.prt,.nearpic b,#charbar .gscore *,#summary .tile.tile .th .lbl){font-family:"Chakra Petch",system-ui,sans-serif!important}
 body.st9.ny{--bg:#0c0f20;--panel:rgba(19,22,43,.92);--panel2:rgba(29,33,60,.94);--line:#343a63;--line2:#4c5488;--text:#fbf8ef;--muted:#c5c8e2;--dim:#9297bd;--accent:#f4c653;--accent2:#ffe08a;--warn:#ffb05c;--c-char:#7fc4ff;--c-glance:#f4c653;--c-mobs:#ff8fa8;--mwin:rgba(19,22,43,.94)}
 body.st9.ny{background:linear-gradient(180deg,#05060f 0%,#0c1026 35%,#1a1c45 68%,#3b2c5c 90%,#5c3d63 100%) fixed!important}
-body.st9.ny #st9bg{position:fixed;bottom:0;background:none;overflow:visible;will-change:transform}
-body.st9.ny #st9bg .stars{top:-45%}
-body.st9 #st9bg .nytown{position:absolute;left:0;right:0;bottom:0;height:620px;background:url("../../nytown.webp?v=1") calc(50% + 330px) 0/auto 100% repeat-x}
-body.st9 #st9bg .nyben{position:absolute;right:max(6px,calc(50% - 940px));bottom:90px;width:190px;aspect-ratio:237/1048;background:url("../../nyben.webp?v=1") 0 0/100% 100% no-repeat}
-@media (max-width:900px){body.st9 #st9bg .nytown{height:390px}
-body.st9 #st9bg .nyben{width:112px;bottom:56px}
+body.st9.ny #st9bg{--c:min(620px,62vh);position:fixed;bottom:0;background:none;overflow:visible;will-change:transform}
+body.st9 #st9bg .nytown{position:absolute;left:0;right:0;bottom:0;height:var(--c);background:url("../../nytown.webp?v=1") calc(50% + 330px) 0/auto 100% repeat-x}
+body.st9 #st9bg .nyben{position:absolute;right:max(6px,calc(50% - 940px));bottom:calc(var(--c)*.145);width:min(190px,20.5vh - 38px);aspect-ratio:237/1048;background:url("../../nyben.webp?v=1") 0 0/100% 100% no-repeat}
+body.st9 #st9bg .nyunder{position:absolute;left:0;right:0;top:100%;background:linear-gradient(rgba(5,6,15,.75),transparent 26px),url("../../nyunder.webp?v=1") 50% 0 repeat}
+@media (max-width:900px){body.st9.ny #st9bg{--c:min(390px,55vh)}
+body.st9 #st9bg .nyben{width:min(112px,20.5vh - 38px)}
+body.st9 #st9bg .nyunder{background-size:auto,1260px auto}
 }
 body.st9.ny #st9aurora{width:100%;height:100%;opacity:1;-webkit-mask:none;mask:none}
 body.st9.ny header{background:linear-gradient(180deg,rgba(9,11,25,.97),rgba(17,20,42,.95));border-image:linear-gradient(90deg,#8a6420,#ffe08a 22%,#c08f2e 50%,#ffe08a 78%,#8a6420) 3}
@@ -1001,15 +1002,15 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
   // the scene is one tall picture that slides by as you scroll: top of the page = night sky, end of the page = the skyline
   // progress follows the scroll movement itself, so when the monster list grows below you the picture never snaps back
   let kP = -1, kY = 0;
-  function scrollPart(){   // how far down the page you are, 0 to 1
+  function kerningScroll(el){
     const max = Math.max(1, document.documentElement.scrollHeight - innerHeight), y = scrollY;
     if (kP < 0) kP = Math.min(1, y / max); else kP = Math.max(0, Math.min(1, kP + (y - kY) / max));
     if (y <= 0) kP = 0; else if (y >= max - 2) kP = 1;
-    kY = y; return kP;
+    kY = y; el.style.transform = `translate3d(0,${-(kP * (kL - innerHeight)) | 0}px,0)`;
   }
-  function kerningScroll(el){ el.style.transform = `translate3d(0,${-(scrollPart() * (kL - innerHeight)) | 0}px,0)`; }
-  // New Year: the city is one screen high and comes up by less than half a screen over the whole page; all of it at once on a page that can't scroll
-  function nyScroll(el){ const p = scrollPart(); el.style.transform = `translate3d(0,${document.documentElement.scrollHeight - innerHeight < 2 ? 0 : ((1 - p) * 45).toFixed(2)}%,0)`; }
+  // New Year: at the top of the page you see the whole city; scrolling goes down under the street, at a third of the page's speed. A longer page gets more ground under it (the picture repeats)
+  function nyScroll(el){ const u = el.querySelector(".nyunder"), h = Math.ceil(Math.max(0, document.documentElement.scrollHeight - innerHeight) * .3) + 60 + "px"; if (u.style.height !== h) u.style.height = h;
+    el.style.transform = `translate3d(0,${-(Math.max(0, scrollY) * .3).toFixed(1)}px,0)`; }
   let kTick = 0; const kOnScroll = () => { if (kTick) return; kTick = requestAnimationFrame(() => { kTick = 0; const el = document.getElementById("st8bg"), ny = document.querySelector(".ny #st9bg"); if (el) kerningScroll(el); if (ny) nyScroll(ny); }); };
   function kerning(on){
     let el = document.getElementById("st8bg");
@@ -1101,7 +1102,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
     const frame = () => {
       if (!cv.isConnected) return;
       const now = performance.now();
-      if (document.hidden || now - scr < 200 || document.body.classList.contains("mdrawer")) return setTimeout(frame, 250);   // stands still while you scroll or look at a window
+      if (document.hidden || now - scr < 200 || document.body.classList.contains("mdrawer") || scrollY * .3 > innerHeight) return setTimeout(frame, 250);   // stands still while you scroll, look at a window or are under the ground
       const W = innerWidth >> 1, H = innerHeight >> 1; if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
       if (now > next){ launch(W, H); next = now + rnd(1400, 3600); }
       g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter"; g.lineWidth = 1.8;
@@ -1116,9 +1117,9 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
   // styles 9 and 12 (New Year) share their layers: v = the style, "" = none
   function xmas(v){
     let el = document.getElementById("st9bg"); const on = !!v, ny = v === "12";
-    if (el && el._v !== v){ if (xro) xro.disconnect(); xro = null; if (el._v === "12"){ kP = -1; removeEventListener("scroll", kOnScroll); } el.remove(); el = null; ["st9snow", "st9aurora"].forEach(i => { const n = document.getElementById(i); if (n) n.remove(); }); }
+    if (el && el._v !== v){ if (xro) xro.disconnect(); xro = null; if (el._v === "12") removeEventListener("scroll", kOnScroll); el.remove(); el = null; ["st9snow", "st9aurora"].forEach(i => { const n = document.getElementById(i); if (n) n.remove(); }); }
     if (on && !el){
-      el = document.createElement("div"); el.id = "st9bg"; el._v = v; el.innerHTML = ny ? '<div class="stars"></div><div class="nyben"></div><div class="nytown"></div>' : '<div class="stars"></div><div class="deco"></div><div class="far"></div><div class="gnd town2"></div><div class="gnd town"></div>';
+      el = document.createElement("div"); el.id = "st9bg"; el._v = v; el.innerHTML = ny ? '<div class="stars"></div><div class="nyben"></div><div class="nytown"></div><div class="nyunder"></div>' : '<div class="stars"></div><div class="deco"></div><div class="far"></div><div class="gnd town2"></div><div class="gnd town"></div>';
       el.style.setProperty("--snowzone", `url("${XSNOW}")`); el.style.setProperty("--hill", `url("${XHILL}")`);
       // back to front: northern lights (fixed), the islands and town (scroll with the page), falling snow (fixed)
       const au = document.createElement("canvas"); au.id = "st9aurora";
