@@ -39,7 +39,7 @@ function shareGo(){
   if (location.hash === "#feedback"){   // a link from outside (Ko-fi): straight to the suggestion form, no welcome window; the address is free again after
     history.replaceState(null, "", location.pathname + location.search); WELCOME_PEEK = true; document.querySelector('[data-cfopen="idea"]').click(); }
   if (/^#banner\b/.test(location.hash) && location.hostname !== "damagecheck.it"){ history.replaceState(null, "", location.pathname + location.search); setTimeout(bannerShow, 0); WELCOME_PEEK = true; }   // only on the test site (Niels): on the real one the window has no address
-  const x = shareRead(location.hash); let was = ""; try { was = sessionStorage.getItem("msacc-hash") || ""; } catch(e){}
+  const x = shareRead(location.hash); NPC_LIT = x && x.p.get("npc") || ""; if (x) x.p.delete("npc"); let was = ""; try { was = sessionStorage.getItem("msacc-hash") || ""; } catch(e){}
   LINKED = false; listsOwn(); LINKED = !!x && !!String(x.p) && was !== "0" + location.hash;
   if (!x){ renderAll(); return; }
   WELCOME_PEEK = true; S.listTab = x.tab;
@@ -53,6 +53,7 @@ function shareGo(){
     S.exclude = (p.get("ex") || "").split(" ").filter(k => EXCLUDES.some(e => e[0] === k)); S.exMode = p.get("only") ? "show" : "hide"; S.showSpecial = !!p.get("special");
   }
   WINS = []; SHARE_WAIT = true; renderAll(); SHARE_WAIT = false;
-  winShow(x.wins.filter(w => w.k === "mob" ? BYID.has(w.id) : w.k === "item" || mapName(w.id)));
+  const W = x.wins.filter(w => w.k === "mob" ? BYID.has(w.id) : w.k === "item" || mapName(w.id)); if (window.__win && x.wins.length && !W.length) __win("none"); winShow(W);
 }
+let NPC_LIT = "";   // #maps/map-…?npc=<id>: this NPC lights up on its map
 let SHARE_WAIT = true;   // not before the address was read

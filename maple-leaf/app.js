@@ -56,7 +56,8 @@ const fold = h => `<div class="fold"><div>${h}<button type="button" class="shut"
 const setOpen = (box, on) => { box.classList.toggle("open", on); box.querySelectorAll(":scope > button[aria-expanded],:scope > .act [aria-expanded]").forEach(b => b.setAttribute("aria-expanded", on)); };
 
 /* ---------- posts ---------- */
-// where a part of a post leads: the player here, everything about the game to Damage Check (a new tab, so the posts stay where they are)
+// where a part of a post leads: the player here, everything about the game to the windows of Damage Check, which dcwin.js opens over this page
+dcWin.look = () => ({theme: document.documentElement.dataset.mode});
 const ITEMN = new Map(), WHERE = {map: id => `../#maps/map-${id}`, item: id => `../#drops/item-${ITEMN.get(id) || +id}`, mob: id => `../#monsters/mob-${id}`, char: c => `https://classicrank.com/user/${c}`};
 const dest = (p, [k, id]) => { const d = p.data, c = `../#char/${p.world}/${p.name}`; return k === "me" ? link(p) : k !== "say" ? WHERE[k](id) : {grind: d.mid && WHERE.map(d.mid), drop: d.id && WHERE.item(d.id), scroll: d.id && WHERE.item(d.id), level: c, gear: c, medal: c, guild: c, party: "../party-finder/", quest: "../quester/"}[p.kind]; };
 const out = (href, h, x = "") => href ? `<a href="${esc(href)}" ${href[0] === "#" ? "" : 'target="_blank" rel="noopener"'} ${x}>${h}</a>` : h;
