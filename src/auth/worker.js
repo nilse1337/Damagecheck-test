@@ -1087,7 +1087,7 @@ function partyConf(b, now){
   const pq = b.kind === "pq" && PARTY_PQ[b.what], from = Math.max(pq ? pq.lv : 1, Math.round(cNum(b.lvMin, 200) || 1)), to = Math.min(PARTY_CAP, Math.round(cNum(b.lvMax, 200) || 200)), size = pq ? pq.size : Math.round(+b.size), [note, msg] = [[b.note, 120], [b.msg, 200]].map(([s, n]) => plain(s, n).replace(/\s+/g, " ")), vc = String(b.vc || "").trim().replace(/^(?!https?:)(?=discord\.)/i, "https://"), at = b.at ? Math.round(+b.at) : null;
   if (from > to || !(size >= 2 && size <= 6) || at !== null && !(at > now - PARTY_H && at < now + 7 * 864e5) || /https?:|www\.|discord\.(gg|com)|\]\(/i.test(note + " " + msg)) return null;
   if (vc && !/^https:\/\/(discord\.gg\/|(www\.)?discord\.com\/(invite|channels)\/)[\w\/-]{2,80}$/i.test(vc)) return {bad: "The voice chat link must be a Discord invite, such as https://discord.gg/abc123."};
-  return {size, min: pq ? pq.min : 2, lv: [from, to], jobs: PARTY_JOBS.filter(j => Array.isArray(b.jobs) && b.jobs.includes(j)), sc: Math.round(cNum(b.score, 1e6) || 0) || null, note, ch: Math.round(cNum(b.ch, 60) || 0) || null, voice: b.voice === true || !!vc, vc: vc || null, msg, auto: b.auto !== false, at};
+  return {size, lv: [from, to], jobs: PARTY_JOBS.filter(j => Array.isArray(b.jobs) && b.jobs.includes(j)), sc: Math.round(cNum(b.score, 1e6) || 0) || null, note, ch: Math.round(cNum(b.ch, 60) || 0) || null, voice: b.voice === true || !!vc, vc: vc || null, msg, auto: b.auto !== false, at};
 }
 const pTil = (p, now) => p.on ? Math.max(p.til, now + 2 * PARTY_H + PARTY_ASK) : Math.max(now, p.at || 0) + 2 * PARTY_H;
 function pDone(p, now){ if (p.mem.length < p.size) return; p.full = now; if (!p.on) p.til = pTil(p, now); p.ask = []; }
@@ -1131,7 +1131,7 @@ function partyDo(L, now, me, b, adm){
   if (!lead) return {no: "Only the leader can do that."}; const p = lead;
   if (op === "yes"){ const m = p.ask.find(x => x.n === b.n); if (!m || !pRoom(p)) return {no: "That didn't work: they are gone, or the party is full."}; pJoin(p, m, now); return {p, ev: p.full ? "full" : "yes", who: m.u}; }
   if (op === "kick"){ const m = [...p.ask, ...p.mem.slice(1)].find(x => x.n === b.n); if (!m) return {no: "They are not in your party any more."}; p.no.push(m.u); p.mem = p.mem.filter(x => x !== m); p.ask = p.ask.filter(x => x !== m); return {p, ev: "left", gone: pLess(L, p, now)}; }
-  if (op === "go"){ if (p.on && p.full) return {no: "Your party has started already."}; if (p.mem.length < p.min) return {no: `You need at least ${p.min} players.`};
+  if (op === "go"){ if (p.on && p.full) return {no: "Your party has started already."};
     if (b.msg !== undefined || b.ch !== undefined){ const c = partyConf({...b, kind: p.kind, what: p.what, size: p.size}, now); if (!c || c.bad) return {no: "Links are not possible in the message. The channel is a number up to 60."}; p.msg = c.msg; p.ch = c.ch; }
     const was = p.full; p.on = p.on || now; p.full = p.full || now; p.ask = []; p.til = pTil(p, now); return {p, ev: "start", was}; }
   if (op === "open"){ if (!p.full || p.mem.length >= p.size) return {no: "Your party has no free place."}; p.full = null; p.at = null; p.til = pTil(p, now); const gone = pPull(L, p, now); return {p, ev: p.full ? "full" : "", gone}; }
@@ -1140,7 +1140,7 @@ function partyDo(L, now, me, b, adm){
     if (!pKnown(b.kind, b.what)) return {no: "Pick a party quest or a map first."}; if (b.kind === p.kind && b.what === p.what) return {p, ev: ""};
     const pq = b.kind === "pq" && PARTY_PQ[b.what], low = pq && p.mem.find(m => m.lv < pq.lv);
     if (low) return {no: `${pq.name} needs level ${pq.lv}. ${low.n} was level ${low.lv} at the last scan.`}; if (pq && p.mem.length > pq.size) return {no: `${pq.name} is for ${pq.size} players.`}; if (pq && p.full && p.mem.length < pq.min) return {no: `${pq.name} needs ${pq.min} players.`};
-    if (pq) p.lv = [Math.max(pq.lv, p.lv[0]), Math.max(pq.lv, p.lv[1])]; if (pq || p.kind === "pq") Object.assign(p, pq ? {size: pq.size, min: pq.min} : {size: 6, min: 2});
+    if (pq) p.lv = [Math.max(pq.lv, p.lv[0]), Math.max(pq.lv, p.lv[1])]; if (pq || p.kind === "pq") p.size = pq ? pq.size : 6;
     p.kind = b.kind; p.what = b.what; if (p.full) return {p, ev: ""}; p.til = Math.max(p.til, pTil(p, now)); pDone(p, now); const gone = pPull(L, p, now); return {p, ev: p.full ? "full" : "", gone}; }
   if (op === "edit"){ const c = partyConf({...b, kind: p.kind, what: p.what}, now); if (!c || c.bad || c.size < p.mem.length) return {no: c && c.bad || (c ? `There are ${p.mem.length} players in your party already.` : "Something in your requirements isn't right.")};
     const play = p.on && p.full; delete p.quick; Object.assign(p, c); if (play) return {p, ev: ""};
@@ -1187,7 +1187,7 @@ function dcCard(p, world, closed){   // a party as a Discord message
 async function dcDm(env, u, body){ const c = await dcApi(env, "/users/@me/channels", "POST", {recipient_id: u}); if (c) await dcApi(env, `/channels/${c.id}/messages`, "POST", body); }
 // after a change: the messages on Discord follow, a new party goes to the servers that want it, and members who asked for it get a message. by = who did it, they see it already; from = the channel it was done in
 async function partyTell(env, world, a, by, from){
-  if (a.ev === "start" ? !a.was : a.ev === "full" && !a.p.on) for (const m of a.p.mem) await mlEvent(env, m.u, world, m.n, "party", {what: pName(a.p), n: a.p.mem.length});   // a post on Maple Leaf, for who wants that
+  if (a.p && a.p.mem.length > 1 && (a.ev === "start" ? !a.was : a.ev === "full" && !a.p.on)) for (const m of a.p.mem) await mlEvent(env, m.u, world, m.n, "party", {what: pName(a.p), n: a.p.mem.length});   // a post on Maple Leaf, for who wants that
   if (!env.DISCORD_BOT_TOKEN) return; const {p, ev} = a, patch = (q, closed) => (q.posts || []).map(([c, m]) => dcApi(env, `/channels/${c}/messages/${m}`, "PATCH", dcCard(q, world, closed)));
   await Promise.all([...(a.gone || []).flatMap(q => patch(q, true)), ...(p ? patch(p) : [])]);
   if (!p) return;
