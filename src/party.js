@@ -85,7 +85,7 @@ function drawPick(){
   else { L = Object.entries(D.maps).filter(([, [n, ms]]) => !q || (n + " " + ms.map(m => m[1]).join(" ")).toLowerCase().includes(q)); if (c && !q) L.sort((a, b) => Math.abs(lvOf(a[1][1]) - c.level) - Math.abs(lvOf(b[1][1]) - c.level));
     const on = L.find(x => x[0] === what); L = [...(on ? [on] : []), ...L.filter(x => x !== on)].slice(0, 5).map(([k, [n]]) => [k, n, who(k), k]); }
   if (!L.some(x => x[0] === what)) what = kind === "pq" ? L[0][0] : "";
-  $("pick").innerHTML = L.map(([k, n, t, img]) => `<label class="pf-opt"><input type="radio" name="what" value="${k}" ${k === what ? "checked" : ""}>${kind === "boss" ? bossPic(k) : `<img class="pf-pic" src="maps/small/${img}.webp" alt="">`}<span><b>${esc(n)}</b><small>${esc(t)}</small></span></label>`).join("") || `<p class="pf-muted">No map or monster with that name.</p>`;
+  $("pick").innerHTML = L.map(([k, n, t, img]) => `<label class="pf-opt"><input type="radio" name="what" value="${k}" ${k === what ? "checked" : ""}>${kind === "boss" ? bossPic(k) : `<img class="pf-pic" src="maps/small/${img}.webp" alt="">`}<span><b>${esc(n)}</b><small>${esc(t)}</small></span>${kind === "pq" ? "" : `<span class="pf-msp"><button type="button" data-mi="${k}"><b>${esc(n)}</b>Map info</button><button type="button" data-sel="${k}" tabindex="-1">Select</button></span>`}</label>`).join("") || `<p class="pf-muted">No map or monster with that name.</p>`;
 }
 function drawForm(){
   const c = me(), inn = !!token(), L = mineHere(), old = $("char") && $("char").value;
@@ -199,6 +199,7 @@ $("form").addEventListener("change", ev => { $("err").textContent = ""; if (ev.t
 $("q").addEventListener("input", drawPick); $("fit").addEventListener("change", drawList);
 box.addEventListener("click", async ev => { const b = ev.target.closest("button"); if (!b){ const li = ev.target.closest(".pf-you li"); if (li) li.classList.toggle("pf-tap"); return; }   // a phone has no mouse over: a tap on the player shows Flag and Kick
   const d = b.dataset;
+  if (d.mi) return winOpen("map", d.mi, b); if (d.sel){ what = d.sel; $("err").textContent = ""; drawPick(); drawForm(); return drawList(); }   // the mouse on a map (Niels): left what there is to know, right the choice
   if (d.k){ kind = d.k; what = $("err").textContent = ""; drawPick(); drawForm(); } else if (d.s !== undefined){ show = d.s; drawList(); } else if (d.t){ tab = d.t; drawList(); }
   else if ("pmap" in d) mapOpen(); else if ("pick" in d) pickAsk(); else if (d.inv) act({op: "invite", n: d.inv}, "lerr"); else if ("seek" in d) act({op: "seek", on: !!d.seek}, "lerr");
   else if ("scan" in d){ $$("btnNewScan").click(); }
@@ -277,9 +278,9 @@ mbox.innerHTML = `<div class="panel pf-maps"><div class="mhead"><h3 id="pf-mapT"
   <div class="pf-mtop"><input class="txt" id="pf-mq" type="search" autocomplete="off" placeholder="Search a map, town or monster" aria-label="Search a map, town or monster"><div class="seg" id="pf-look" role="group" aria-label="Show"><button type="button" data-l="map">Maps</button><button type="button" data-l="pq">Party quests</button><button type="button" data-l="boss">Bosses</button></div></div>
   <div class="pf-mcols"><div class="pf-mlist" id="pf-mlist"></div><div class="pf-minfo dwin" id="pf-minfo" aria-live="polite"></div></div></div>`; document.body.appendChild(mbox); document.addEventListener("keydown", ev => { if (ev.key === "Escape") setTimeout(() => { if (!dbox.classList.contains("open")) dkind = ""; }); });
 const shut = () => mbox.classList.remove("open");
-function mapOpen(){ const p = P && P.mine; if (!p || !D) return; look = p.kind; at = p.what; $("mq").value = ""; $("mapT").textContent = p.lead ? "Where does your party go?" : "Where your party goes"; mbox.classList.add("open"); mbox.classList.remove("pf-one"); drawMaps(); if (p.lead && matchMedia("(pointer:fine)").matches) $("mq").focus(); mapData().then(mapInfo); }
+function mapOpen(){ const p = P && P.mine; if (!p || !D) return; look = p.kind; at = p.what; $("mq").value = ""; $("mq").placeholder = p.kind === "boss" ? "Search a boss" : "Search a map, town or monster"; $("mapT").textContent = p.lead ? "Where does your party go?" : "Where your party goes"; mbox.classList.add("open"); mbox.classList.remove("pf-one"); drawMaps(); if (p.lead && matchMedia("(pointer:fine)").matches) $("mq").focus(); mapData().then(mapInfo); }
 function drawMaps(){
-  const q = $("mq").value.trim().toLowerCase(), lv = (P.mine.mem.find(m => m.me) || P.mine.mem[0]).lv; seg("look", b => b.dataset.l === look); let L;
+  const q = $("mq").value.trim().toLowerCase(), lv = (P.mine.mem.find(m => m.me) || P.mine.mem[0]).lv; $("look").hidden = P.mine.kind === "boss"; if ($("look").hidden) look = "boss"; seg("look", b => b.dataset.l === look); let L;   // a boss party only goes to maps with a boss (Niels)
   if (look === "pq") L = Object.entries(D.pq).filter(([, p]) => p.name.toLowerCase().includes(q)).map(([k, p]) => ({k, n:p.name, img:p.pic, t:`Level ${p.lv} and up, ${p.size} players`}));
   else if (look === "boss") L = Object.entries(D.boss).filter(([, b]) => b[1].toLowerCase().includes(q)).sort((a, b) => a[1][2] - b[1][2]).map(([k, [, n, lv]]) => ({k, n, img:k, t:`Level ${lv}. ${D.maps[k][0]}`}));
   else L = Object.keys(D.maps).map(k => { const [n, street] = MAP_NAMES[k] || [D.maps[k][0], ""], m = mapMobs(k), tot = m.reduce((t, x) => t + x.n, 0), xr = mapExpRate({map:n, street, id:k}); return {k, n, street, m, tot, xr, lv:tot ? m.reduce((t, x) => t + x.n * x.e.level, 0) / tot : 999, img:k}; })
@@ -299,7 +300,7 @@ addEventListener("click", async ev => { if (!mbox.contains(ev.target)) return; c
   if (b = q("[data-l]")){ look = b.dataset.l; return drawMaps(); }
   if (b = q("[data-at]")){ at = b.dataset.at; mbox.classList.add("pf-one"); $("mlist").querySelectorAll("[data-at]").forEach(x => { x.classList.toggle("pf-on", x === b); x.setAttribute("aria-pressed", x === b); }); $("minfo").scrollTop = 0; return mapInfo(); }
   if (q("[data-use]")){ if (await act({op:"what", kind:D.pq[at] ? "pq" : look === "boss" && D.boss[at] ? "boss" : "map", what:at}, "uerr")) shut(); return; }
-  if (b = q("[data-jump],a[href]")){ ev.preventDefault(); ev.stopImmediatePropagation(); const id = b.dataset.jump, e = id && BYID.get(id), k = (b.getAttribute("href") || "").split("map-")[1]; if (e){ look = "map"; $("mq").value = e.name; mbox.classList.remove("pf-one"); drawMaps(); } else if (D.maps[k]){ at = k; drawMaps(); $("minfo").scrollTop = 0; } } }, true);
+  if (b = q("[data-jump],a[href]")){ ev.preventDefault(); ev.stopImmediatePropagation(); const id = b.dataset.jump, e = id && BYID.get(id), k = (b.getAttribute("href") || "").split("map-")[1]; if (e){ if (P.mine.kind === "boss") return; look = "map"; $("mq").value = e.name; mbox.classList.remove("pf-one"); drawMaps(); } else if (P.mine.kind === "boss" ? D.boss[k] : D.maps[k]){ at = k; drawMaps(); $("minfo").scrollTop = 0; } } }, true);
 
 /* ---------- together with the rest of the site: its login, world, scans and character ---------- */
 let tok = token(), sent = "", name = S.charName;
