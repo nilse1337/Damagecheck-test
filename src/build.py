@@ -23,7 +23,7 @@ for r in open('extra_items.txt').read().strip().split(';'):
     f=r.split('|')
     if f[0] in _have: continue
     _have.add(f[0]); _items.append([f[0],int(f[1]),int(f[2]),int(f[3]),int(f[4]),int(f[5]),f[6],f[7]])
-g = open("icons.js").read() + "\n" + open("gender.js").read() + "\n" + open("paddle.js").read() + "\n" + open("tess.js").read() + "\n" + open("statrec.js").read() + "\n" + open("charinfo.js").read() + "\n" + g + "\n" + open("history.js").read() + "\n" + open("builds.js").read() + "\n" + open("ladder.js").read() + "\n" + open("stars.js").read() + "\n" + open("sets.js").read() + "\n" + open("geartiles.js").read() + "\n" + open("quests.js").read() + "\n" + open("guild.js").read() + "\n" + open("itemstats.js").read() + "\n" + open("gametip.js").read() + "\n" + open("droplist.js").read() + "\n" + open("share.js").read() + "\n" + open("crprog.js").read() + "\n" + open("friends.js").read() + "\n" + open("shothelp.js").read() + "\n" + open("dmginfo.js").read() + "\n" + open("gearscore.js").read() + "\n" + open("style2.js").read() + "\n" + open("qr.js").read() + "\n" + open("sync.js").read() + "\n" + open("mobile.js").read() + "\n" + open("frames.js").read() + "\n" + open("medals.js").read() + "\n" + open("charpage.js").read() + "\n" + open("announce.js").read() + "\n" + open("auth.js").read()
+g = open("icons.js").read() + "\n" + open("gender.js").read() + "\n" + open("paddle.js").read() + "\n" + open("tess.js").read() + "\n" + open("statrec.js").read() + "\n" + open("charinfo.js").read() + "\n" + g + "\n" + open("history.js").read() + "\n" + open("builds.js").read() + "\n" + open("ladder.js").read() + "\n" + open("stars.js").read() + "\n" + open("sets.js").read() + "\n" + open("geartiles.js").read() + "\n" + open("quests.js").read() + "\n" + open("guild.js").read() + "\n" + open("itemstats.js").read() + "\n" + open("npcprices.js").read() + "\n" + open("gametip.js").read() + "\n" + open("droplist.js").read() + "\n" + open("share.js").read() + "\n" + open("crprog.js").read() + "\n" + open("friends.js").read() + "\n" + open("shothelp.js").read() + "\n" + open("dmginfo.js").read() + "\n" + open("gearscore.js").read() + "\n" + open("style2.js").read() + "\n" + open("qr.js").read() + "\n" + open("sync.js").read() + "\n" + open("mobile.js").read() + "\n" + open("frames.js").read() + "\n" + open("medals.js").read() + "\n" + open("charpage.js").read() + "\n" + open("announce.js").read() + "\n" + open("auth.js").read()
 s=s.replace("/*__GEAR__*/", g.replace("/*__ITEMS__*/[]", _j.dumps(_items,ensure_ascii=False,separators=(',',':'))).replace("/*__SCROLLS__*/[]", open('scrolls.json').read().strip()))
 import time as _t
 s=s.replace('__BUILDVER__', str(int(_t.time())))
@@ -41,6 +41,9 @@ _STAT = {"Crit":"Crit. Rate","Avoidability":"Evasion"}
 _pn = set(_norm(it[0]) for it in _items)
 for r in _j.load(open('scrolls.json')): _pn.add(_norm(f"{_TGT.get(r[0], r[0])} {_STAT.get(r[1], r[1])} Scroll: {r[2]}"))
 for m in re.findall(r'\["([^"]+)",\d+,"20[67]\d+"\]', open('stars.js').read()): _pn.add(_norm(m))
+# everything else in the Items list: what monsters drop and MORE_ITEMS
+for L in _j.load(open('../drops.json'))['m'].values(): _pn.update(_norm(r[2]) for r in L)
+_pn.update(_norm(r.split('=')[1]) for r in re.search(r'const MORE_ITEMS = "(.*?)"', open('droplist.js').read()).group(1).split('|'))
 _pn.add(_norm('AP Reset Scroll'))   # for the DEX laddering plan
 _j.dump(sorted(_pn), open('/home/claude/acc-sim/price_names.json','w'), separators=(',',':'))
 # smaller download: keep a readable copy for debugging, then minify the inline CSS and JS of the real page
