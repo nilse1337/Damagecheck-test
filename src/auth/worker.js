@@ -154,7 +154,7 @@ let ready = false;
 
 /* ---------- switches: everything that runs by itself, on/off on the admin page (Actions tab). Only what is off is stored (table offswitches), so a new
    entry starts on. The GitHub Actions and the site read the off list from /online, the relay Worker reads the table; if that fails, things stay on. ---------- */
-const API_OPEN = "";   // the public API (publicApi below, described in api/openapi.json): "claimed" = scores of claimed characters, "all" = every scanned character, "" = closed. Niels decides
+const API_OPEN = "all";   // the public API (publicApi below, described in api/openapi.json): "claimed" = scores of claimed characters, "all" = every scanned character, "" = closed. Niels, 29 Dec: all
 const HUB_POWER = false;   // gear scores to 86Hub (hubPower below). true only once 86Hub has the call, our key has its permission and Niels says go
 const SWITCHES = [
   {k: "live-drops", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops."},
