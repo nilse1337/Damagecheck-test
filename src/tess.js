@@ -851,12 +851,41 @@ function statWinCut(L, c){
 }
 function photoBoxCut(c, r){ const o = document.createElement("canvas"); o.width = Math.max(1, Math.round(r.w)); o.height = Math.max(1, Math.round(r.h)); o.getContext("2d").drawImage(c, r.x, r.y, r.w, r.h, 0, 0, o.width, o.height); return o; }
 /* is a whole stat window in this camera frame? all three label columns found clearly (pink, khaki, blue) and not cut off at an edge */
+// a phone that doesn't correct its colours (dark room, warm game map) tints the light window orange, and then nothing has its
+// own label colour any more: make the lightest tenth of red, green and blue equally light, so the window is white again
+function evenWhite(c){
+  const o = photoBoxCut(c, {x:0, y:0, w:c.width, h:c.height}), x = o.getContext("2d"), id = x.getImageData(0, 0, o.width, o.height), d = id.data;
+  const top = [0, 1, 2].map(k => { const h = new Uint32Array(256); for (let i = k; i < d.length; i += 4) h[d[i]]++; let s = 0, v = 255; while (v > 1 && (s += h[v]) < d.length / 40) v--; return v; }), m = Math.max(...top);
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = d[i + k] * m / top[k];
+  x.putImageData(id, 0, 0); return o;
+}
+// the window on a tinted or tilted picture: the whole layout fitted on the evened colours (statrec.js), all of it in the picture
+function photoWindowFit(c){
+  const cv = evenWhite(c), f = statFit(cv, {whole:true}); if (!f || f.score < 0.12) return null;
+  const xs = f.corners.map(p => p[0]), ys = f.corners.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+  if (x0 < -0.04 * cv.width || y0 < -0.04 * cv.height || x1 > 1.04 * cv.width || y1 > 1.04 * cv.height) return null;
+  const box = {x:Math.max(0, x0), y:Math.max(0, y0)}; box.w = Math.min(cv.width, x1) - box.x; box.h = Math.min(cv.height, y1) - box.y;
+  const at = (k, r) => { const a = srMap(f.H, r[0], r[1]), b = srMap(f.H, r[2], r[3]); return [k, ...a, ...b].map(Math.round); };
+  const lab = [["pink", 1], ["kh", 2], ["blue", 3]].flatMap(([g, k]) => STAT_TPL[g].map(t => [k, t]));
+  return {good:true, near:true, edge:false, canvas:cv, box, ol:box, shape:STAT_SHAPE.map(([x, y]) => srMap(f.H, x, y)), ang:0,
+    straight:() => { const o = straightOn(cv, (x, y) => srMap(f.H, x, y), box.w / 736 * 1.5); o.__fit = true; return o; },
+    cells:[...lab.map(([k, t]) => at(k, t)), ...lab.map(([k, t]) => at(4, [t[2] + 2, t[1], t[2] + 2 + (t[2] - t[0]) * (k === 3 ? 1.65 : 2.5), t[3]]))]};
+}
+// the label colours all clear, or the layout fits and at least two of the window's fixed marks are where it says (a
+// camera at an angle or a washed-out screen pales the labels, the marks are still there)
+function cellsGood(L){
+  const q = L.q || {}, full = L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
+  return full && ((q.b > 0.3 && q.k > 0.2 && q.p > 0.45 && q.b + q.k + q.p > 1.55) || (L.tplShape && L.anchorN >= 2 && q.b + q.k + q.p > 0.9 && Math.max(q.b, q.k, q.p) > 0.4));
+}
+// a picture photoWindowFit cut out straight, where the labels' colours stay unclear: every label is where the layout says
+function layoutCells(c){
+  const S = c.__S, at = (g, k) => STAT_TPL[g].map(t => { const [x0, y0, x1, y1] = t.map(v => Math.round((v + c.__M) * S)); return {k, x0, y0, x1, y1}; });
+  return {pink:at("pink", 1), kh:at("kh", 2), blue:at("blue", 3), pitch:36 * S, canvas:c, ang:0, q:{b:1, k:1, p:1}};
+}
 function photoWindow(c){
-  const L = photoCells(c), q = L.q || {};
-  // the label colours all clear, or the layout fits and at least two of the window's fixed marks are where it says (a
-  // camera at an angle or a washed-out screen pales the labels, the marks are still there)
-  const full = L.pink.length === 7 && L.kh.length === 4 && L.blue.length === 10;
-  const good = full && ((q.b > 0.3 && q.k > 0.2 && q.p > 0.45 && q.b + q.k + q.p > 1.55) || (L.tplShape && L.anchorN >= 2 && q.b + q.k + q.p > 0.9 && Math.max(q.b, q.k, q.p) > 0.4));
+  const L = photoCells(c);
+  const good = cellsGood(L);
+  if (!good){ const w = photoWindowFit(c); if (w) return w; }
   const box = good ? photoBox(L) : null, cv = L.canvas || c;
   const edge = good && (Math.min(...L.blue.map(b => b.y0)) < 2 || Math.max(...L.kh.map(b => b.y1), ...L.blue.map(b => b.y1)) > cv.height - 3 || Math.min(...L.pink.map(b => b.x0)) < 2);
   // for the camera's debug view: the value field right of every label (kind 4) and the window's outline, also while
@@ -1019,17 +1048,22 @@ function statWarp(L){
   // straightened on the window's corners (Niels's 4 points); "lab" = the label fit itself (older try, worse)
   const mode = window.__warpMode || "4", cm = mode === "lab" ? null : statCornerMap(L, H, mode); if (mode !== "lab" && !cm) return null;
   if (cm) H.map = cm;
-  const src = L.canvas, sw = src.width, sh = src.height, S = Math.max(0.8, Math.min(3.6, L.tpl.ky * (window.__warpK || 1.5))), M = 30;
+  const out = straightOn(L.canvas, H.map, L.tpl.ky * (window.__warpK || 1.5));
+  out.__quad = [[0,0],[736,0],[736,556],[0,556]].map(q => H.map(q[0], q[1])); out.__corners = L.corners && L.corners.C; out.__warpErr = H.err; out.__key = H.key; return out;
+}
+// the stat window cut out straight: map takes a place in the layout (736 × 556) to the picture, k = how big
+function straightOn(src, map, k){
+  const sw = src.width, sh = src.height, S = Math.max(0.8, Math.min(3.6, k)), M = 30;
   const W = Math.round((736 + 2 * M) * S), Ht = Math.round((562 + 2 * M) * S);
   const sd = src.getContext("2d", {willReadFrequently:true}).getImageData(0, 0, sw, sh).data;
   const out = document.createElement("canvas"); out.width = W; out.height = Ht; const ox = out.getContext("2d"), od = ox.createImageData(W, Ht), o = od.data;
   for (let y = 0; y < Ht; y++){ const Y = y / S - M;
-    for (let x = 0; x < W; x++){ const [fx, fy] = H.map(x / S - M, Y), p = (y * W + x) * 4;
+    for (let x = 0; x < W; x++){ const [fx, fy] = map(x / S - M, Y), p = (y * W + x) * 4;
       if (fx < 0 || fy < 0 || fx >= sw - 1 || fy >= sh - 1){ o[p] = o[p + 1] = o[p + 2] = 128; o[p + 3] = 255; continue; }
       const ix = fx | 0, iy = fy | 0, ax = fx - ix, ay = fy - iy, i00 = (iy * sw + ix) * 4, i10 = i00 + 4, i01 = i00 + sw * 4, i11 = i01 + 4;
       for (let k = 0; k < 3; k++) o[p + k] = (sd[i00 + k] * (1 - ax) + sd[i10 + k] * ax) * (1 - ay) + (sd[i01 + k] * (1 - ax) + sd[i11 + k] * ax) * ay;
       o[p + 3] = 255; } }
-  ox.putImageData(od, 0, 0); out.__quad = [[0,0],[736,0],[736,556],[0,556]].map(q => H.map(q[0], q[1])); out.__corners = L.corners && L.corners.C; out.__warpErr = H.err; out.__key = H.key; out.__S = S; out.__M = M; return out;
+  ox.putImageData(od, 0, 0); out.__S = S; out.__M = M; return out;
 }
 /* the phone's stat reader: the cell reader below, and next to it the stat model (statrec.js) on the same photo; the model's
    sure reads win (42 debug phone photos: see src/train/statrec/score.py) */
@@ -1043,10 +1077,10 @@ async function photoStat(c, opt){
 async function photoStatCells(c, opt){
   opt = opt || {};
   if (TESS.state !== "ready"){ try { await tessStart(); } catch(e){ return null; } }
-  let L = photoCells(c); if (L.pink.length + L.kh.length + L.blue.length < 6) return null;
+  let L = photoCells(c); if (c.__fit && !cellsGood(L)) L = layoutCells(c); if (L.pink.length + L.kh.length + L.blue.length < 6) return null;
   // taken at an angle: straighten the perspective on the window's 4 corners first, then find the labels again on the
   // head-on picture (53 test photos: 1051 values read against 1045 without, 38 perfect against 34). Off: window.__warp = 0
-  if (opt.warp !== false && window.__warp !== 0){ try { const wc = statWarp(L); if (wc){ const L2 = photoCells(wc), n = q => q.pink.length + q.kh.length + q.blue.length;
+  if (opt.warp !== false && window.__warp !== 0 && L.tpl){ try { const wc = statWarp(L); if (wc){ const L2 = photoCells(wc), n = q => q.pink.length + q.kh.length + q.blue.length;
     if (n(L2) >= n(L) && L2.blue.length === 10){ L = L2; L.warped = true; } } } catch(e){} }
   c = L.canvas || c;   // the straightened photo
   const right = L.blue.length ? Math.min(...L.blue.map(b => b.x0)) : c.width;
