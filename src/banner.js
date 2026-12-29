@@ -81,10 +81,11 @@ function banSound(play){
 }
 /* ---- opens by itself, once: you support us (or just did, on Ko-fi), or your banner is being made and this device can get a notification. Never over another window ---- */
 function bannerTick(){
-  const b = MED.banner, now = Date.now(), inn = banIn(), busy = inn && b && b.last && ["ask", "busy"].includes(b.last.state), came = banMem.kofi && now - banMem.kofi < 864e5; $("kofiBan").hidden = !banOn();
+  const b = MED.banner, now = Date.now(), inn = banIn(), busy = inn && b && b.last && ["ask", "busy"].includes(b.last.state), came = banMem.kofi && now - banMem.kofi < 864e5;
   if (document.hidden || window.__inPart) return;
   if (inn && b && !b.can && $("bannerModal").classList.contains("open") && now - BAN.at < 36e5 && now - BAN.t > (now - BAN.at < 6e5 ? 1e4 : 6e4)) bannerLoad();   // straight from Ko-fi: its message to us can come later than you
   if ($("cbMedals").classList.contains("call") !== medalGlows()) medalDraw();
+  if (inn && b && b.wait && !BAN.at) BAN.from = true;   // you closed the window while we were still looking for your payment: it is there again on your next visit
   if (BAN.from && banOn() && annOwn("banner") && !document.querySelector(".modal.open,#tour.on,.gcam")){ BAN.from = false; if (!(b && b.last)) return bannerShow(); }   // you come straight from Ko-fi: log in and find your payment. The Worker checks it, so this gives nothing away
   if (window.__newUser) return;
   if (inn && (busy || came && !(b && b.can)) && now - BAN.t > (busy && b.last.state === "ask" ? 12e4 : 3e4)) bannerLoad();
