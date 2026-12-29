@@ -188,7 +188,7 @@ async function tooMany(env, ip){
 }
 async function notify(env, n, req){
   if (!env.TG_TOKEN || !env.TG_CHAT) return "not set up (TG_TOKEN / TG_CHAT missing in the Worker)";
-  if (await isOff(env, "whatsapp")) return "off";   // the admin switch keeps its old key, so a saved "off" still counts
+  if (await isOff(env, "whatsapp") || await isOff(env, "tg-comments")) return "off";   // the admin switch keeps its old key, so a saved "off" still counts
   const note = clean(n.note, 700); if (!note) return false;
   if (await tooMany(env, req.headers.get("CF-Connecting-IP") || "?")) return "too many";
   // who: the Discord account the browser says it is; checked against the login database when it's there

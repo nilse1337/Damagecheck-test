@@ -112,7 +112,7 @@ export default {
     } catch (e) { return out({ok: false, error: String(e.message || e).slice(0, 120)}, 500); }
   },
   // the daily summary on Telegram (cron trigger set by the "Deploy workers" Action: 21:00 UTC = 22:00 in the Netherlands in winter)
-  async scheduled(ev, env, ctx){ if (env.DB && tgOn(env)) ctx.waitUntil(ensure(env).then(async () => tg(env, "🌙 Daily summary\n\n" + await tgStats(env))).catch(e => console.log("tg", e.message))); }
+  async scheduled(ev, env, ctx){ if (env.DB && tgOn(env)) ctx.waitUntil(ensure(env).then(async () => tg(env, "🌙 Daily summary\n\n" + await tgStats(env), "daily")).catch(e => console.log("tg", e.message))); }
 };
 
 const pub = u => ({id: u.id, name: u.name, avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=96`
@@ -153,7 +153,7 @@ async function callback(req, url, env, redirect){
   if (await env.DB.prepare("SELECT 1 FROM bans WHERE id = ?").bind(id).first()) return page("This Discord account can't log in here.", 403);
   const name = String(du.global_name || du.username || "Discord user").slice(0, 40), avatar = /^(a_)?[0-9a-f]{32}$/.test(du.avatar || "") ? du.avatar : null;
   const token = rand(32), now = Date.now(), fresh = !(await env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first());
-  if (fresh) await tg(env, `🆕 New account: ${name} (Discord ${id})`);
+  if (fresh) await tg(env, `🆕 New account: ${name} (Discord ${id})`, "account");
   await env.DB.batch([
     env.DB.prepare("INSERT INTO users (id, name, avatar, updated, created) VALUES (?, ?, ?, 0, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar").bind(id, name, avatar, now),
     env.DB.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)").bind(await sha(token), id, now + SESSION_DAYS * 864e5),
@@ -176,6 +176,11 @@ let ready = false;
    entry starts on. The GitHub Actions and the site read the off list from /online, the relay Worker reads the table; if that fails, things stay on. ---------- */
 const API_OPEN = "all";   // the public API (publicApi below, described in api/openapi.json): "claimed" = scores of claimed characters, "all" = every scanned character, "" = closed. Niels, 29 Dec: all
 const HUB_POWER = false;   // gear scores to 86Hub (hubPower below). true only once 86Hub has the call, our key has its permission and Niels says go
+// the kinds of Telegram message, each with its own switch on the admin page (Actions)
+const TG_KINDS = [["comments", "Feedback comments", "Item feedback notes and the contact form (sent by the relay Worker)."], ["account", "New accounts", "Someone logs in with Discord for the first time."],
+  ["quester", "Quester suggestions", "A suggestion sent on Quester."], ["apikey", "API key requests", "Someone asks for a key for the public API."], ["ad", "Ad requests", "Someone wants to advertise."],
+  ["inbox", "Inbox answers", "A player answers a message you sent."], ["kofi", "Ko-fi", "A payment through Ko-fi (only the amount)."], ["claude", "Claude finished a request", "After Send to Claude."],
+  ["daily", "Daily summary", "Visitors, new accounts, scans and open requests of the day."]];
 const SWITCHES = [
   {k: "live-drops", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops."},
   {k: "live-exprates", group: "Live site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
@@ -194,6 +199,8 @@ const SWITCHES = [
   {k: "scans", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
   {k: "party", group: "Outside GitHub · both sites", name: "Party finder", when: "always", what: "Lets players queue for a party and make one, on the page and with the Discord bot. While off, parties that are there stay to be seen."},
   {k: "whatsapp", group: "Outside GitHub · both sites", name: "Telegram messages", when: "with every comment and big event", what: "Sends comments, new accounts, requests, Ko-fi and a daily summary to Niels's Telegram. His commands keep working."},
+  // which messages go to Telegram (the switch above stops them all); names here = TG_KINDS
+  ...TG_KINDS.map(([k, name, what]) => ({k: "tg-" + k, group: "Telegram · which messages", name, when: k === "daily" ? "22:00" : "when it happens", what})),
   {k: "backup", group: "Outside GitHub · both sites", name: "Backup of the GitHub repos", when: "daily", what: "Saves a full copy of the three repos, with their history, in the private project files; the last 3 are kept."},
   ...(API_OPEN ? [{k: "api", group: "Outside GitHub · both sites", name: "Public API", when: "always", what: "Gives other sites and tools the gear scores (damagecheck.it/api). Scores hidden on My Profile are never in it."}] : []),
   ...(HUB_POWER ? [{k: "hubpower", group: "Outside GitHub · both sites", name: "Gear scores to 86Hub", when: "after a scan by a logged-in player", what: "Sends the gear score of a claimed character to 86Hub, and tells players so."}] : []),
@@ -243,7 +250,7 @@ async function kofi(req, env, out){
   const n = +b.amount, id = String(b.message_id || "").slice(0, 80), at = Date.parse(b.timestamp) || Date.now(); if (!id || !(n >= 0 && n < 1e6)) return out({ok: false, error: "bad request"}, 400);
   await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO kofi (id, eur, t) VALUES (?, ?, ?)").bind(id, b.kofi_transaction_id === KOFI_TEST ? 0 : Math.round(n / ((await rates(env))[b.currency] || 1) * 100) / 100, at),   // sent twice = the same id, counts once
     env.DB.prepare("UPDATE hub86 SET t = 0 WHERE k = 'online'")]);   // counted again at the next look, so the bar moves right away
-  if (b.kofi_transaction_id !== KOFI_TEST) await tg(env, `☕ Ko-fi: ${n} ${String(b.currency || "").replace(/[^A-Z]/g, "").slice(0, 3)} came in (${String(b.type || "payment").replace(/[^\w ]/g, "").slice(0, 30)})`);
+  if (b.kofi_transaction_id !== KOFI_TEST) await tg(env, `☕ Ko-fi: ${n} ${String(b.currency || "").replace(/[^A-Z]/g, "").slice(0, 3)} came in (${String(b.type || "payment").replace(/[^\w ]/g, "").slice(0, 30)})`, "kofi");
   return out({ok: true});
 }
 
@@ -512,7 +519,7 @@ async function suggest(req, env, user, origin, out){
     env.DB.prepare("INSERT INTO suggestions (id, user, uname, char, sender, msg, topic, site, status, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)").bind(id, user ? user.id : null, user ? user.name : null,
       plain(b.char, 60) || null, plain(b.from, 80) || null, msg, qu ? (QUESTER_PARTS.some(x => x[0] === b.part) ? b.part : "other") : topicOf(msg), qu ? "quester" : /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
   // the site's own form already reaches Telegram through the relay (/note); Quester's doesn't
-  if (qu) await tg(env, `💡 Quester suggestion from ${user ? user.name : plain(b.from, 80) || "someone not logged in"}\n\n“${tgText(msg, 600)}”`);
+  if (qu) await tg(env, `💡 Quester suggestion from ${user ? user.name : plain(b.from, 80) || "someone not logged in"}\n\n“${tgText(msg, 600)}”`, "quester");
   return out({ok: true, id});
 }
 // {ids: the ids this browser has}: its accepted suggestions, plus those of the logged-in account, not thanked yet. {seen: ids}: the thank-you was shown
@@ -532,7 +539,7 @@ async function inbox(req, env, user, out){
     if (!await env.DB.prepare("SELECT 1 FROM suggestions WHERE id = ? AND user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1)").bind(to, user.id).first()) return out({ok: false, error: "no such conversation"}, 404);
     if ((await env.DB.prepare(`SELECT COUNT(*) AS n FROM letters WHERE admin = 0 AND t > ? AND ${mine}`).bind(now - 36e5, user.id).first()).n >= 10) return out({ok: false, error: "too many"}, 429);
     await env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 0, ?, ?)").bind(to, msg, now).run();
-    await tg(env, `✉️ ${user.name} answered in the inbox\n\n“${tgText(msg, 600)}”`); return out({ok: true});
+    await tg(env, `✉️ ${user.name} answered in the inbox\n\n“${tgText(msg, 600)}”`, "inbox"); return out({ok: true});
   }
   const L = (await withLetters(env.DB, "WHERE user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id) ORDER BY (SELECT MAX(id) FROM letters WHERE sugg = suggestions.id) DESC LIMIT 50", user.id));
   return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, ad: s.topic === "ads", api: s.topic === "api", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
@@ -571,7 +578,7 @@ async function requestDone(req, env, out){
   const text = plain(b.text, 600); if (!["live", "test", "pr", "none", "stuck"].includes(b.state) || !text) return out({ok: false, error: "state must be live, test, pr, none or stuck, and text can't be empty"}, 400);
   const url = /^https:\/\/github\.com\/nilse1337\/[\w.\/-]{1,120}$/i.test(b.url) ? b.url : "";
   const done = await env.DB.prepare("UPDATE suggestions SET ai = ? WHERE id = ? AND json_extract(ai, '$.key') = ?").bind(JSON.stringify({...ai, key: undefined, state: b.state, text, url, done: Date.now()}), id, hash).run();
-  if (done.meta.changes) await tg(env, `🤖 Claude finished a request: ${b.state}\n${tgText(text, 400)}${url ? "\n" + url : ""}`);
+  if (done.meta.changes) await tg(env, `🤖 Claude finished a request: ${b.state}\n${tgText(text, 400)}${url ? "\n" + url : ""}`, "claude");
   return done.meta.changes ? out({ok: true}) : out(bad, 403);
 }
 
@@ -675,7 +682,7 @@ async function apiKey(req, env, user, origin, out){
   if (!name || what.length < 10) return out({ok: false, error: "bad request"}, 400);
   const id = rand(16), r = await db.prepare(`INSERT INTO suggestions (id, user, uname, msg, topic, site, status, t) SELECT ?1, ?2, ?3, ?4, 'api', ?5, 'new', ?6 WHERE NOT EXISTS (SELECT 1 FROM suggestions WHERE user = ?2 AND topic = 'api' AND (status != 'declined' OR t > ?7))`)
     .bind(id, user.id, user.name, `API key request: ${name}\n${link.href}\n${what}`, /damagecheck\.it$/.test(origin) ? "live" : "test", now, now - 864e5).run();   // one at a time, and at most one a day
-  if (r.meta.changes) await tg(env, `🔑 API key request from ${user.name}: ${tgText(name, 60)}\n${tgText(link.href, 300)}\n\n“${tgText(what, 400)}”`);
+  if (r.meta.changes) await tg(env, `🔑 API key request from ${user.name}: ${tgText(name, 60)}\n${tgText(link.href, 300)}\n\n“${tgText(what, 400)}”`, "apikey");
   return r.meta.changes ? out({ok: true}) : out({ok: false, error: "too many"}, 429);
 }
 // typing mistakes between what is typed so far and the start of a name: a letter wrong, missing, extra or swapped with the next. l, 1 and I look alike, and so do O and 0
@@ -1092,7 +1099,7 @@ async function spotAsk(req, env, user, origin, out){
   const [r] = await env.DB.batch([env.DB.prepare("INSERT INTO spots (id, user, name, link, weeks, state, t) SELECT ?1, ?2, ?3, ?4, ?5, 'new', ?6 WHERE (SELECT COUNT(*) FROM spots WHERE user = ?2 AND state IN ('new', 'yes')) < ?7").bind(id, user.id, name, link.href, +b.weeks, now, SPOT_OPEN),
     env.DB.prepare("INSERT INTO spotpics (id, pic) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM spots WHERE id = ?1)").bind(id, pic),
     env.DB.prepare("INSERT INTO suggestions (id, user, uname, msg, topic, site, status, t) SELECT ?1, ?2, ?3, ?4, 'ads', ?5, 'new', ?6 WHERE EXISTS (SELECT 1 FROM spots WHERE id = ?1)").bind(id, user.id, user.name, `Ad request: ${name}, ${b.weeks} week${b.weeks > 1 ? "s" : ""}, ${link.href}`, /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
-  if (r.meta.changes) await tg(env, `📢 Ad request from ${user.name}: ${tgText(name, 60)}, ${b.weeks} week${b.weeks > 1 ? "s" : ""}\n${tgText(link.href, 300)}`);
+  if (r.meta.changes) await tg(env, `📢 Ad request from ${user.name}: ${tgText(name, 60)}, ${b.weeks} week${b.weeks > 1 ? "s" : ""}\n${tgText(link.href, 300)}`, "ad");
   return r.meta.changes ? out({ok: true}) : out({ok: false, error: "too many"}, 429);
 }
 // the admin page: approve or decline (with a message), put an approved one online on a side, take one off
@@ -1692,13 +1699,13 @@ async function admin(req, url, env, me, out){
    Only his chat (TG_CHAT) gets messages and answers; anybody else who writes to the bot gets nothing. Telegram proves a call to /telegram is its own with
    the secret we gave it in setWebhook (a hash of the token, worked out the same way by the "Deploy workers" Action). The commands only read, never change.
    Whatever a player wrote is shown as plain text (no formatting, links made unclickable): it is information, never a command.
-   The admin switch "whatsapp" (its old key, label Telegram messages) stops the messages; commands keep working. */
+   The admin switch "whatsapp" (its old key, label Telegram messages) stops all messages, the tg-<kind> switches one kind each (TG_KINDS); commands keep working. */
 const tgOn = env => !!(env.TG_TOKEN && /^-?\d{3,20}$/.test(String(env.TG_CHAT || "").trim()));
 const tgText = (v, n) => plain(v, n).replace(/\n{3,}/g, "\n\n").replace(/(https?):\/\//gi, "$1[:]//").replace(/(\[:\]\/\/)(\S+)/g, (m, a, b) => a + b.replace(/\./g, "[.]")).replace(/www\./gi, "www[.]");
 const tgSecret = async env => (await sha("tg" + env.TG_TOKEN)).slice(0, 40);
-async function tg(env, text){
+async function tg(env, text, kind){
   if (!tgOn(env)) return;
-  try { if ((await offKeys(env)).includes("whatsapp")) return; } catch (e) {}
+  try { const off = await offKeys(env); if (off.includes("whatsapp") || off.includes("tg-" + kind)) return; } catch (e) {}
   await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, {method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({chat_id: String(env.TG_CHAT).trim(), text: String(text).slice(0, 4000), link_preview_options: {is_disabled: true}})}).catch(e => console.log("tg", e.message));
 }
