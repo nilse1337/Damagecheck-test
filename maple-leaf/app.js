@@ -27,6 +27,8 @@ const SRC = `<p class="src">Levels and character pictures from <a href="https://
 const MORE = `<div class="more"><a href="../">Damage Check</a><a href="../quester/">Quester</a><a href="../party-finder/">Party finder</a></div>`;
 
 /* ---------- the frame ---------- */
+const flip = () => { const m = document.documentElement.dataset.mode === "dark" ? "light" : "dark"; document.documentElement.dataset.mode = m; try { localStorage.setItem("ml.mode", m); } catch (x) {} };
+const footLabel = siteFoot({dark: () => document.documentElement.dataset.mode === "dark", flip: () => { flip(); bar(); }});   // the footer of Damage Check
 let ME = null, BUDS = null, LAST = new Map(), POSTS = new Map(), filter = "all", oldest = 0, turn = 0;
 const WORD = `<span class="word">maple-leaf<i>.it</i></span>`, MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ML_LEAF}"/></svg>`;
 function bar(){
@@ -178,7 +180,7 @@ const block = w => sure(`Block ${esc(w.name)}?`, "You won't see each other here 
 /* ---------- what you do ---------- */
 document.addEventListener("click", async e => {
   const b = e.target.closest("button,[data-x]"), d = b ? b.dataset : {}; if (!e.target.closest(".menu") && !("menu" in d) && !("whomenu" in d)) closeMenu(); if (!b){ const o = e.target.closest("[data-open]"), el = o && !e.target.closest("a") && !String(getSelection()) && o.closest(".post"); if (el) setOpen(el, !el.classList.contains("open")); return; } if (!e.target.closest(".pick")) shutPicks();
-  if ("mode" in d){ const m = document.documentElement.dataset.mode === "dark" ? "light" : "dark"; document.documentElement.dataset.mode = m; try { localStorage.setItem("ml.mode", m); } catch (x) {} const back = b.closest("#rail,#top").id; bar(); $(back).querySelector("[data-mode]").focus(); }
+  if ("mode" in d){ flip(); footLabel(); const back = b.closest("#rail,#top").id; bar(); $(back).querySelector("[data-mode]").focus(); }
   else if ("login" in d){ sessionStorage.setItem("ml.back", location.hash); location.href = W + "/login?return=" + encodeURIComponent(location.origin + location.pathname); }
   else if ("again" in d) route(); else if ("x" in d) dlg.close();
   else if (d.filter){ filter = d.filter; main.querySelectorAll("[data-filter]").forEach(x => x.setAttribute("aria-pressed", x.dataset.filter === filter)); turn++; $("feed").innerHTML = ghost; feed({who: filter}, filter === "bud" ? note("<b>Your buddies haven't posted yet.</b><br>Find more people you play with.", `<a class="btn go" href="#buddies">Find buddies</a>`) : note("<b>Nobody has posted yet.</b>")); }

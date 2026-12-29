@@ -32,7 +32,21 @@ s=s.replace('__BUILDVER__', str(int(_t.time())))
 open('/home/claude/acc-sim/index.html','w').write(s)
 # scan.js: the picture readers, loaded after the page (they stand on their own, the rest of the scanner is in the page)
 open('/home/claude/acc-sim/scan.js','w').write("\n".join([open('ocr.js').read(), open('tipocr.js').read(), open('glyph.js').read().replace("/*__GLYPHS__*/", open("glyphs.txt").read().strip())]))
-import re
+# sitefoot.js: the footer above with its styles, for maple-leaf/ (see src/sitefoot.js)
+def _footcss(t):
+    out=''; i=0
+    while (a:=t.find('{',i))>=0:
+        d=1; j=a+1
+        while d: d+={'{':1,'}':-1}.get(t[j],0); j+=1
+        sel=t[i:a].split(';')[-1].strip(); body=t[a+1:j-1]; i=j
+        if sel.startswith('@media'):
+            q=_footcss(body); out+=f'{sel}{{{q}}}' if q else ''
+        elif re.search(r'\.sitefoot|\.sf-(row|brand|links|legal|kofi)\b|\.costbar|^\.lbl-s,', sel) and not re.search(r'body\.|html|#costNow', sel): out+=f'{sel}{{{re.sub(chr(10)+" *","",body)}}}'
+    return out
+_fcss=_footcss(re.sub(r'/\*.*?\*/','',''.join(re.findall(r'<style>(.*?)</style>',p,re.S)),flags=re.S))+'.sitefoot{width:100%;box-sizing:border-box}@media (min-width:1366px) and (pointer:fine){.sitefoot{zoom:1.1;--pageW:1234px}}'   # the main site is 10% bigger there
+_fhtml=re.sub(r'\n\s*','',re.sub(r'href="(#|monster/|item/|map/|api/)',r'href="../\1',re.search(r'<footer class="sitefoot">.*?</footer>',p,re.S)[0]))
+assert '.sf-legal' in _fcss and 'sf-kofi' in _fhtml
+open('/home/claude/acc-sim/sitefoot.js','w').write(open('sitefoot.js').read().replace('"/*__CSS__*/"',_j.dumps(_fcss)).replace('"/*__HTML__*/"',_j.dumps(_fhtml,ensure_ascii=False)))
 for i,m in enumerate(re.findall(r'<script>(.*?)</script>',s,re.S)): open(f'/tmp/g{i}.js','w').write(m)
 import shutil; shutil.copy('mscw_icons.json','/home/claude/acc-sim/mscw_icons.json')
 shutil.copytree('ocr','/home/claude/acc-sim/ocr',dirs_exist_ok=True)
