@@ -36,6 +36,8 @@ function shareSync(){
 }
 /* draws the page for the address it has now */
 function shareGo(){
+  if (location.hash === "#feedback"){   // a link from outside (Ko-fi): straight to the suggestion form, no welcome window; the address is free again after
+    history.replaceState(null, "", location.pathname + location.search); WELCOME_PEEK = true; document.querySelector('[data-cfopen="idea"]').click(); }
   const x = shareRead(location.hash); let was = ""; try { was = sessionStorage.getItem("msacc-hash") || ""; } catch(e){}
   LINKED = false; listsOwn(); LINKED = !!x && !!String(x.p) && was !== "0" + location.hash;
   if (!x){ renderAll(); return; }
