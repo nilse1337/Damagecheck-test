@@ -2732,6 +2732,7 @@ html.lite #xlights .b{filter:drop-shadow(0 0 4px var(--c))}
 .glance:has(#topTrain .ttlist) #summary::after{content:"";position:absolute;left:2%;right:2%;bottom:-16px;height:16px;pointer-events:none;background:radial-gradient(60% 100% at 50% 0,rgba(0,0,0,.45),transparent);z-index:3}
 /* phone monster window: nothing on top of it, the page behind it doesn't scroll, a close button that stays in the corner */
 .mdclose{display:none!important}
+html body .dbgstyle span{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}html body .dbgstyle.dragging span{cursor:grabbing}
 .dbgstyle.dragging{box-shadow:0 0 0 2px var(--accent),0 8px 24px rgba(0,0,0,.6)!important;transition:none!important}
 body.mdrawer .dbgstyle{display:none!important}
 #pageCalc .rcol{overscroll-behavior:contain}
