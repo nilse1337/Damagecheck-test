@@ -1,5 +1,5 @@
 /* ---------- medals: achievements for using the site well, with up to four ranks ----------
-   MEDALS: k = key, n = name, d = what to do for the next rank, at = Bronze, Silver, Gold, Diamond (only one goal = one Gold medal), x = extra line in the window, ext = about another tool, below the line, steps = every rank is its own task (val = how many are done in a row), ev = counted from events (medalAdd), val = worked out from what is saved.
+   MEDALS: k = key, n = name, d = what to do for the next rank, at = Bronze, Silver, Gold, Diamond (only one goal = one Gold medal, or Diamond with top), x = extra line in the window, ext = about another tool, below the line, steps = every rank is its own task (val = how many are done in a row), ev = counted from events (medalAdd), val = worked out from what is saved.
    Every goal must be possible in the game (and on the site: 86 monsters): 3 characters per account, level cap 100, 7 pieces with an overall + two-handed weapon (so an overall counts as 2).
    Kept apart from the character (S), so a new character, a reset or a sync conflict never touches them. Logged in: the login Worker (/medals) merges the
    medals of all your devices and counts the players who came in through your invite link. Test: test/medals_test.js */
@@ -34,7 +34,9 @@ const MEDALS = [
     x:`Your EXP and mesos per hour: <a href="https://mapleclassictracker.app/" target="_blank" rel="noopener">mapleclassictracker.app</a>`},
   // last in the list so the others keep their ribbon shape; shown at the end of the site's own medals. Goals from 151 scanned characters: about Lv 30, 45, 63 and the best few
   {k:"score", n:"Powerhouse", d:n => `Reach a gear score of ${fmt(n)}, read by a scan of your stat window`, at:[2500, 10000, 20000, 30000], val:() => Math.max(0, ...(MED.ev.score || []).map(Number)), c:"#4f46e5", i:"...xx.|..xx..|.xxxx.|..xx..|.xx...|.x....",
-    x:"Stats you type or change yourself don't count."}];
+    x:"Stats you type or change yourself don't count."},
+  // only the login Worker knows who really paid (MED.banner.paid), and it takes a medal back that a device made up itself
+  {k:"kofi", top:1, n:"Supporter", d:() => "Support Damage Check on Ko-fi", at:[1], val:() => MED.banner && MED.banner.paid ? 1 : 0, c:"#0ea5e9", i:"x.x.x.|......|xxxxx.|xxxxxx|xxxxxx|.xxx.."}];
 const CR_TOP = [10000, 5000, 1000, 100];
 const MEDAL_RANKS = ["Bronze", "Silver", "Gold", "Diamond"], MEDAL_KEY = "dc_medals_v1", medalOf = k => MEDALS.find(m => m.k === k);
 // ev: what happened, per medal a list of days or ids (so two devices can be added up without counting double) · got: when each rank was reached
@@ -46,7 +48,7 @@ try { MED = Object.assign(MED, JSON.parse(localStorage.getItem(MEDAL_KEY) || "{}
 // what an admin changed for this account (admin.html): min / max = ranks given or held back per medal, give = borders unlocked for them. Kept apart: got stays what you earned yourself
 const medalFix = w => (MED.fix || {})[w] || {}, frameGiven = () => (MED.fix || {}).give || [];
 const medalDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const medalRank = k => medalOf(k) ? Math.min(medalFix("max")[k] ?? 9, Math.max((MED.got[k] || []).length, medalFix("min")[k] || 0)) : 0, medalTier = (m, r) => m.at.length > 1 ? r : 3, medalName = (m, r) => MEDAL_RANKS[medalTier(m, r) - 1], medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
+const medalRank = k => medalOf(k) ? Math.min(medalFix("max")[k] ?? 9, Math.max((MED.got[k] || []).length, medalFix("min")[k] || 0)) : 0, medalTier = (m, r) => m.at.length > 1 ? r : m.top ? 4 : 3, medalName = (m, r) => MEDAL_RANKS[medalTier(m, r) - 1], medalVal = m => m.ev ? (MED.ev[m.k] || []).length : m.val();
 // your saves, without the random example characters · their levels, per character
 function ownSnaps(){ const fake = new Set(HIST.snaps.filter(s => s.why === "Random character").map(skey)); return HIST.snaps.filter(s => s.name && +s.lv && !fake.has(skey(s))); }
 function medalChars(){ const by = {}; ownSnaps().forEach(s => { const L = by[charKey(s.name)] = by[charKey(s.name)] || []; if (lvOf(s)) L.push(+lvOf(s)); }); return Object.values(by); }
@@ -95,7 +97,7 @@ async function medalSync(){
     if (by) localStorage.removeItem("dc_invite_v1");
     if (r.xmas) setTimeout(xmasGift, 0);
     // changed something meanwhile (a border put on)? Then yours stays, and that save syncs again
-    MED = {...MED, ...(JSON.stringify(MED) === sent ? r.medals : {}), fix:r.fix, code:r.code, inv:r.invited, admin:!!r.admin, mitrandir:!!r.mitrandir, inakula:!!r.inakula, banner:r.banner}; bannerReg(); bannerDraw(); if (JSON.stringify(MED) === sent) return;
+    MED = {...MED, ...(JSON.stringify(MED) === sent ? r.medals : {}), fix:r.fix, code:r.code, inv:r.invited, admin:!!r.admin, mitrandir:!!r.mitrandir, inakula:!!r.inakula, banner:r.banner}; bannerReg(); bannerDraw(); medalCheck(); if (JSON.stringify(MED) === sent) return;
     try { localStorage.setItem(MEDAL_KEY, JSON.stringify(MED)); } catch(e){} medalCheck(); medalDraw(); } catch(e){}
 }
 
@@ -175,13 +177,13 @@ function frameNext(){
 function frameCards(){
   const picks = framePicks();
   return `<h4 class="mext" id="frameTitle">Borders around your character</h4>${MED.admin ? `<p class="note">You're an admin: every border is unlocked. A border you turn off is gone for everyone until you turn it on again.</p>` : `<p class="note">Every ${FRAME_PER} achievements you choose one border to unlock, from any theme. Each rank of a medal is one achievement.</p>
-    ${picks ? `<p><b>You can unlock ${picks} ${picks > 1 ? "borders" : "border"}. Choose below.</b></p>` : ""}`}${bannerBtn()}
+    ${picks ? `<p><b>You can unlock ${picks} ${picks > 1 ? "borders" : "border"}. Choose below.</b></p>` : ""}`}
     <div class="fgrid">${FRAME_SETS.map(([name, all], t) => {
       const L = MED.admin ? all : all.filter(k => !frameOff(k) && (!FRAME_SECRET.includes(k) || frameHas(k))), fresh = L.findIndex(k => medalGlow.has("b-" + k)); if (!L.length) return "";
       if (!(t in frameAt)) frameAt[t] = fresh >= 0 ? fresh : L.includes(MED.frame) ? L.indexOf(MED.frame) : MED.admin ? 0 : Math.max(0, L.findLastIndex(frameHas));
       const at = Math.min(frameAt[t], L.length - 1), k = L[at], off = frameOff(k), left = off ? 0 : picks, f = frameOf(k), has = frameHas(k), on = has && MED.frame === k, ask = !has && left && frameAsk === k, go = (d, c, w) => `<button type="button" class="btn small" data-fgo="${t}:${(at + d + L.length) % L.length}" aria-label="${name}: ${w} border">${c}</button>`;
       return `<div class="fcard${has || left ? "" : " no"}${on || ask ? " on" : ""}"${glow("b-" + k)}><b class="fname">${name}</b><button type="button" class="fwear" ${has || left ? `data-frame="${k}"` : "disabled"}${has ? ` aria-pressed="${on}"` : ""}><span class="fbox" style="${has || left ? `--pic:${frameSky(k)};` : ""}${f.mid ? "margin-top:126px" : ""}">${frameHtml(k)}</span><b>${f.n}</b><small>${off ? "Turned off for everyone" : on ? "Selected" : has ? "Click to wear" : ask ? "Click again to unlock" : left ? "Click to unlock" : "Locked"}</small></button>
-        ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin && !k.startsWith("my") ? `<button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}</div>`;
+        ${L.length < 2 ? "" : `<div class="fnav">${go(-1, "‹", "previous")}<span class="fdots" aria-hidden="true">${L.map((x, i) => `<i class="${frameHas(x) ? "own" : ""}${i === at ? " at" : ""}"></i>`).join("")}</span><small>${at + 1} / ${L.length}</small>${go(1, "›", "next")}</div>`}${MED.admin && !k.startsWith("my") ? `<button type="button" class="btn small fredo" data-foff="${k}">${off ? "Turn on" : "Turn off"}</button>` : ""}</div>`; }).join("")}${bannerAsk()}</div>`;
 }
 function frameClick(k){
   if (frameHas(k)) return frameSet(k);
@@ -193,6 +195,8 @@ function medalSetRow(L){ MED.row = L; MED.rowT = Date.now(); medalSave(); medalD
 function medalPlace(k, at){ const L = medalRow().map(x => x === k ? null : x); L[at] = k; medalSetRow(L); }
 function medalMove(from, to){ const L = medalRow(); if (to < 0 || to > 4 || from === to) return; const [x] = L.splice(from, 1); L.splice(to, 0, x); medalSetRow(L); }
 function medalOff(at){ const L = medalRow(); if (!L[at]) return; L[at] = null; medalSetRow(L); toast("Medal taken off. Click the open ribbon to pick another one."); }
+// the medals next to your character glow: your own banner is ready, or you can ask for your first one
+const medalGlows = () => /^b-my/.test(MED.call) && !MED.called || banReq();
 function medalDraw(){
   frameDraw(); if (MED.call === "pick" && !framePicks()) MED.call = null;
   if (window.__dcMark) __dcMark();
@@ -200,7 +204,7 @@ function medalDraw(){
   const box = $("cbMedals"); if (!box) return;
   const h = medalRow().map((k, i) => { const m = medalOf(k), r = medalRank(k), t = m ? `${medalName(m, r)} medal: ${m.n}. Drag to move, right-click to take it off` : "Open ribbon: click to pick a medal";
       return `<button type="button" class="mslot" data-mslot="${i}" draggable="${!!m}" title="${t}" aria-label="${t}">${m ? medalPic(k) : medalSvg(4)}</button>`; }).join("");
-  box.classList.toggle("call", /^b-my/.test(MED.call) && !MED.called);
+  box.classList.toggle("call", medalGlows());
   if (box.dataset.v !== h){ const f = document.activeElement && document.activeElement.dataset.mslot; box.dataset.v = h; box.innerHTML = h; if (f) box.children[f].focus(); }
   if ($("medalModal").classList.contains("open")) medalWindow();
 }
@@ -215,7 +219,7 @@ function medalDraw(){
   box.addEventListener("keydown", ev => { const i = at(ev); if (i === null) return;   // the same with the keyboard
     if (ev.key === "Delete" || ev.key === "Backspace"){ ev.preventDefault(); medalOff(i); }
     const to = ev.key === "ArrowLeft" ? i - 1 : ev.key === "ArrowRight" ? i + 1 : -1; if (to >= 0 && to < 5){ ev.preventDefault(); if (medalRow()[i]) medalMove(i, to); box.children[to].focus(); } });
-  box.addEventListener("click", ev => { const i = at(ev); if (box.classList.contains("call")) medalOpen(null, MED.call); else if (i !== null) medalOpen(i); }); }
+  box.addEventListener("click", ev => { const i = at(ev); if (box.classList.contains("call")) medalOpen(null, MED.call || "banner"); else if (i !== null) medalOpen(i); }); }
 
 /* ---- the window: every medal with its rank and the next goal, and the link to invite players ---- */
 let medalAt = null;   // the place you clicked: a medal you pick goes there
@@ -226,7 +230,7 @@ function medalOpen(at, k){
   medalGlow = medalNew; medalNew = new Set(); for (const t in frameAt) delete frameAt[t];
   $("medalModal").classList.add("open"); medalWindow();
   const g = medalAt === null && $("medalBody").querySelector(k ? `[data-glow="${k}"]` : "[data-glow]"); medalTo = g ? g.dataset.glow : "";
-  if (k === "pick" || medalTo.startsWith("b-")) $("frameTitle").scrollIntoView({block:"start"}); else $("medalModal").scrollTop = 0;
+  if (k === "pick" || k === "banner" || medalTo.startsWith("b-")) $("frameTitle").scrollIntoView({block:"start"}); else $("medalModal").scrollTop = 0;
   medalGuide();
 }
 // two arrows show the way down to what glows, until it is on the screen (Niels, 28 Dec)
