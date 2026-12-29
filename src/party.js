@@ -83,7 +83,7 @@ function drawPick(){
   if (kind === "pq") L = Object.entries(D.pq).map(([k, p]) => [k, p.name, `Level ${p.lv} and up, ${p.min < p.size ? `${p.min} or ${p.size}` : p.size} players. ${p.at}, channel ${p.ch[world]}.`, p.pic]);
   else if (kind === "boss") L = Object.entries(D.boss).sort((a, b) => a[1][2] - b[1][2]).map(([k, [, n, lv]]) => [k, n, `Level ${lv}. ${D.maps[k][0]}`, k]);
   else { L = Object.entries(D.maps).filter(([, [n, ms]]) => !q || (n + " " + ms.map(m => m[1]).join(" ")).toLowerCase().includes(q)); if (c && !q) L.sort((a, b) => Math.abs(lvOf(a[1][1]) - c.level) - Math.abs(lvOf(b[1][1]) - c.level));
-    const on = L.find(x => x[0] === what); L = [...(on ? [on] : []), ...L.filter(x => x !== on)].slice(0, 5).map(([k, [n]]) => [k, n, who(k), k]); }
+    const on = L.find(x => x[0] === what); L = (on && L.indexOf(on) > 4 ? [on, ...L] : L).slice(0, 5).map(([k, [n]]) => [k, n, who(k), k]); }
   if (!L.some(x => x[0] === what)) what = kind === "pq" ? L[0][0] : "";
   $("pick").innerHTML = L.map(([k, n, t, img]) => `<label class="pf-opt"><input type="radio" name="what" value="${k}" ${k === what ? "checked" : ""}><img class="pf-pic" src="maps/small/${img}.webp" alt=""><span><b>${esc(n)}</b><small>${esc(t)}</small></span>${kind === "pq" ? "" : `<span class="pf-msp"><button type="button" data-mi="${k}" aria-label="Map info of ${esc(n)}"><i>Map info</i></button><button type="button" data-sel="${k}" tabindex="-1"><i>Select</i></button></span>`}</label>`).join("") || `<p class="pf-muted">No map or monster with that name.</p>`;
 }
