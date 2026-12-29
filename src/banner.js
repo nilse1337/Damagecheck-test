@@ -20,6 +20,12 @@ const banReq = () => { const b = MED.banner; return !!b && b.can && b.open && !b
 // and with the Secret borders in the medals window
 const bannerAsk = () => { const h = bannerBtn(); return h && `<div class="fcard"${glow("banner")}><b class="fname">Secret</b><div class="banreq"><span>🎁</span><b>Your own custom banner</b><small>A thank-you for your support on Ko-fi</small>${h}</div></div>`; };
 
+/* ---- the Ko-fi window: before you pay, whether you are logged in (Niels). Who is and got nothing can look for the payment ---- */
+function kofiIn(){
+  const inn = banIn(), h = inn ? "✓ You're logged in with Discord, so you can receive your rewards." : `Make sure you're logged in with Discord to receive your rewards.<button type="button" class="btn small primary" data-dcgo="1">Log in with Discord</button>`, box = $("kofiIn");
+  $("kofiLost").hidden = !inn || !!(MED.banner && MED.banner.paid); if (box.dataset.h !== h){ box.dataset.h = h; box.innerHTML = h; box.classList.toggle("in", inn); }
+}
+
 /* ---- the window ---- */
 function bannerShow(){ BAN.at = Date.now(); BAN.from = false; WELCOME_PEEK = true; $("welcome").classList.remove("on"); $("bannerModal").classList.add("open"); bannerDraw(); bannerLoad(); }
 const banCard = b => { const on = MED.frame === b.k; return `<div class="fcard${on ? " on" : ""}"><button type="button" class="fwear" data-frame="${b.k}" data-banwear="${b.k}" aria-pressed="${on}"><span class="fbox" style="--pic:${frameSky(b.k)}">${frameHtml(b.k)}</span><b>${frameOf(b.k).n}</b><small>${on ? "Selected" : "Click to wear"}</small></button></div>`; };
@@ -38,7 +44,7 @@ function bannerDraw(){
   else {
     if (busy) title = wait ? "We got your request!" : "Your banner is being made"; else if (has) title = l.state === "done" ? "Your custom banner is ready!" : "Your custom banner";
     const form = b.left && !busy ? !b.open ? `<p>New banners are paused for a moment. Please come back later.</p>` : `${has ? `<h4>Want something else?</h4><p>You can ask for ${b.left} more ${b.left > 1 ? "redesigns" : "redesign"}. You keep the banners you already have.</p>` : `<p>You've earned your own custom banner: a border around your character that nobody else has. Tell us how it should look, upload a picture for inspiration, or do both. After this one you can still ask for two redesigns.</p>`}
-      <form id="banForm"><label>Character name<input class="txt" name="name" maxlength="20" required autocomplete="off"></label>${has ? `<label>What would you like?<select class="txt" name="redo"><option value="1">Change my last banner</option><option value="">A completely new banner</option></select></label>` : ""}<label>${has ? "Your comments or suggestions" : "Describe your banner"}<textarea class="txt" name="wish" maxlength="300" rows="3" placeholder="For example: ${has ? "more cherry blossom, and a bigger shrine in the middle" : "a snowy night with Jr. Yetis and blue crystals"}"></textarea></label><label>Picture (optional)<input name="pic" type="file" accept="image/png,image/jpeg,image/webp"></label><div id="banPic" role="status"></div><button class="btn primary">${has ? "Request redesign" : "Send my request"}</button></form>
+      <form id="banForm"><label>Character name<input class="txt" name="name" maxlength="20" required autocomplete="off"></label>${has ? `<label>What would you like?<select class="txt" name="redo"><option value="1">Change my last banner</option><option value="">A completely new banner</option></select></label>` : ""}<label>${has ? "Your comments or suggestions" : "Describe your banner"}<textarea class="txt" name="wish" maxlength="300" rows="3" placeholder="For example: ${has ? "more cherry blossom, and a bigger shrine in the middle" : "a snowy night with Jr. Yetis and blue crystals"}"></textarea></label><label>Picture (optional)<input name="pic" type="file" accept="image/png,image/jpeg,image/webp"></label><div id="banPic" role="status"></div><div class="banbtns"><button class="btn primary">${has ? "Request redesign" : "Send my request"}</button>${has ? "" : `<button type="button" class="btn" data-close="bannerModal">Maybe later</button>`}</div></form>${has ? "" : `<p class="note">You choose if and when. Later you find it with your medals, under the Secret borders.</p>`}
       <p class="note">We look at every request first. Then Claude, an AI, makes your banner from MapleStory artwork, in the spirit of your wish. Nudity, racism, hate symbols (also mirrored or hidden) and pictures of real people are refused.</p>` : "";
     h = (busy ? `<p>${wait ? "We look at every request first. After a yes, making your banner usually takes less than an hour." : "Approved! This usually takes less than an hour."} You can keep this window open or close it: we let you know with a sound and a notice on the site.</p>${canPush() ? banMem.push ? `<p>✓ This device also gets a notification when it's ready.</p>` : `<button type="button" class="btn primary" data-banpush>Notify me on this device</button>` : ""}` : "")
       + (l.state === "no" ? `<p class="banno">We couldn't make your last wish${l.why ? ": " + esc(l.why) : ""}. It doesn't count, so please try another one.</p>` : l.state === "late" ? `<p class="banno">Something went wrong while making your banner. That try doesn't count. Please send your wish again.</p>` : "")
@@ -72,6 +78,7 @@ document.addEventListener("click", ev => {
   if (ev.target.closest("[data-banpush]")) return void bannerPush();
   if (ev.target.closest("[data-bankofi]")){ $("bannerModal").classList.remove("open"); document.querySelector(".sf-kofi").click(); return; }
   if (ev.target.closest("[data-banner]")){ document.querySelectorAll("#medalModal,#kofiModal").forEach(m => m.classList.remove("open")); bannerShow(); }
+  if (ev.target.closest(".sf-kofi")) kofiIn();
   if (ev.target.closest(".sf-kofi,#kofiModal a")) banKeep({kofi:Date.now(), got:window.__kofiGot || 0}); });
 
 /* ---- pling: two soft bells. Browsers only allow sound after a click, so sending your wish gets it ready ---- */
@@ -81,10 +88,11 @@ function banSound(play){
 }
 /* ---- opens by itself, once: you support us (or just did, on Ko-fi), or your banner is being made and this device can get a notification. Never over another window ---- */
 function bannerTick(){
-  const b = MED.banner, now = Date.now(), inn = banIn(), busy = inn && b && b.last && ["ask", "busy"].includes(b.last.state), came = banMem.kofi && now - banMem.kofi < 864e5; $("kofiBan").hidden = !banOn();
-  if (document.hidden || window.__inPart) return;
+  const b = MED.banner, now = Date.now(), inn = banIn(), busy = inn && b && b.last && ["ask", "busy"].includes(b.last.state), came = banMem.kofi && now - banMem.kofi < 864e5;
+  kofiIn(); if (document.hidden || window.__inPart) return;
   if (inn && b && !b.can && $("bannerModal").classList.contains("open") && now - BAN.at < 36e5 && now - BAN.t > (now - BAN.at < 6e5 ? 1e4 : 6e4)) bannerLoad();   // straight from Ko-fi: its message to us can come later than you
   if ($("cbMedals").classList.contains("call") !== medalGlows()) medalDraw();
+  if (inn && b && b.wait && !BAN.at) BAN.from = true;   // you closed the window while we were still looking for your payment: it is there again on your next visit
   if (BAN.from && banOn() && annOwn("banner") && !document.querySelector(".modal.open,#tour.on,.gcam")){ BAN.from = false; if (!(b && b.last)) return bannerShow(); }   // you come straight from Ko-fi: log in and find your payment. The Worker checks it, so this gives nothing away
   if (window.__newUser) return;
   if (inn && (busy || came && !(b && b.can)) && now - BAN.t > (busy && b.last.state === "ask" ? 12e4 : 3e4)) bannerLoad();
