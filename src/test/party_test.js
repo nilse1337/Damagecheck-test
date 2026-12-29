@@ -35,6 +35,9 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2] === "-" ? "" : pr
   const id = j.mine.id; assert.match((await call("Carl", {op: "join", id})).error, /other jobs/); assert.match((await call("Emil", {op: "join", id})).error, /already/); await call("Emil", {op: "leave"}); assert.match((await call("Emil", {op: "join", id})).error, /up to level 30/);
   // the leader says yes first; sent away = not back
   assert((await call("Owner", {...own, op: "edit", auto: false})).ok); j = await call("Bella", {op: "join", id}); assert(j.mine.asked && !names(j.mine).includes("Bella")); assert.equal(j.mine.ask.length, 0); assert.equal((await call("Owner")).mine.ask[0].n, "Bella");
+  // another map or party quest: only the leader, only what everyone may do, and back
+  assert.match((await call("Dora", {op: "what", kind: "map", what: "000000040"})).error, /leader/); assert.match((await call("Owner", {op: "what", kind: "map", what: "x"})).error, /Pick/); assert.match((await call("Owner", {op: "what", kind: "pq", what: "road"})).error, /needs level 41/);
+  j = await call("Owner", {op: "what", kind: "pq", what: "kpq"}); assert.deepEqual([j.mine.what, j.mine.size, j.mine.lv, names(j.mine)], ["kpq", 4, [21, 30], "Owner,Dora"]); assert((await call("Owner", {op: "what", kind: "map", what: MAP})).ok); assert.equal((await call("Dora")).mine.what, MAP);
   assert.match((await call("Dora", {op: "yes", n: "Bella"})).error, /leader/); assert.equal((await call("Owner", {op: "kick", n: "Dora"})).mine.mem.length, 1); assert.match((await call("Dora", {op: "join", id})).error, /no place/);
   j = await call("Owner", {op: "yes", n: "Bella"}); assert.equal(names(j.mine), "Owner,Bella"); assert((await call("Owner", {op: "go"})).mine.full);
   await call("Owner", {op: "leave"}); await call("Bella", {op: "leave"}); assert.equal((await db.prepare("SELECT data FROM parties").first()).data, "[]");

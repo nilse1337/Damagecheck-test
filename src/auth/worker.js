@@ -946,7 +946,7 @@ function pPull(L, p, now){
   return gone;
 }
 /* everything you can do, on the list of one world. me = your character (pMember), or {u} for what needs none. Gives {p: the party, ev: what happened, who: to whom} or {no: why not}
-   queue {kind, what} · make {kind, what, …partyConf} · edit {…partyConf} · join {id} · leave · yes / kick {n: name} (kick also turns down who asks) · go: ready with who is here · open: look for more · keep: 2 hours longer · close {id: admins only} */
+   queue {kind, what} · make {kind, what, …partyConf} · edit {…partyConf} · join {id} · leave · yes / kick {n: name} (kick also turns down who asks) · go: ready with who is here · open: look for more · keep: 2 hours longer · what {kind, what}: another map · close {id: admins only} */
 function partyDo(L, now, me, b, adm){
   const mine = pOf(L, me.u), lead = mine && mine.mem[0].u === me.u ? mine : null, op = b.op;
   if (op === "queue" || op === "make"){
@@ -978,6 +978,12 @@ function partyDo(L, now, me, b, adm){
   if (op === "go"){ if (p.full || p.mem.length < p.min) return {no: `You need at least ${p.min} players.`}; p.go = 1; pDone(p, now); return {p, ev: "full"}; }
   if (op === "open"){ if (!p.full || p.mem.length >= p.size) return {no: "Your party has no free place."}; p.full = null; p.at = null; p.til = now + 2 * PARTY_H; const gone = pPull(L, p, now); return {p, ev: p.full ? "full" : "", gone}; }
   if (op === "keep"){ p.til = Math.max(p.til, now + 2 * PARTY_H); return {p, ev: ""}; }
+  if (op === "what"){   // another map or party quest: everyone stays, and so do the requirements
+    if (!pKnown(b.kind, b.what)) return {no: "Pick a party quest or a map first."}; if (b.kind === p.kind && b.what === p.what) return {p, ev: ""};
+    const pq = b.kind === "pq" && PARTY_PQ[b.what], low = pq && p.mem.find(m => m.lv < pq.lv);
+    if (low) return {no: `${pq.name} needs level ${pq.lv}. ${low.n} was level ${low.lv} at the last scan.`}; if (pq && p.mem.length > pq.size) return {no: `${pq.name} is for ${pq.size} players.`}; if (pq && p.full && p.mem.length < pq.min) return {no: `${pq.name} needs ${pq.min} players.`};
+    if (pq) p.lv = [Math.max(pq.lv, p.lv[0]), Math.max(pq.lv, p.lv[1])]; if (pq || p.kind === "pq") Object.assign(p, pq ? {size: pq.size, min: pq.min} : {size: 6, min: 2});
+    p.kind = b.kind; p.what = b.what; if (p.full) return {p, ev: ""}; p.til = Math.max(p.til, now + 2 * PARTY_H); pDone(p, now); const gone = pPull(L, p, now); return {p, ev: p.full ? "full" : "", gone}; }
   if (op === "edit"){ const c = partyConf({...b, kind: p.kind, what: p.what}, now); if (!c || c.size < p.mem.length || p.full) return {no: "Something in your requirements isn't right."};
     delete p.quick; Object.assign(p, c, {til: Math.max(now, c.at || 0) + 2 * PARTY_H}); pDone(p, now); const gone = pPull(L, p, now); return {p, ev: p.full ? "full" : "", gone}; }
   return {no: "Unknown."};
