@@ -5,7 +5,7 @@ Run by hand (needs Pillow): python3 scripts/build_nytown.py -> nytown.webp (the 
 import math, os, random, subprocess
 from PIL import Image, ImageDraw, ImageFilter
 from build_skies import CACHE, get
-from ny_pieces import banner, big, mob, npc, pet, pic
+from ny_pieces import banner, big, npc, pic
 W, H, FLOOR, NIGHT = 3600, 620, 82, (22, 20, 52)   # NIGHT = the sky behind the town: the further away, the more of it
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 T, rnd = "Map/Back/ThemeBack2.img/back/", random.Random(2027)
@@ -45,10 +45,8 @@ for x in (60, 760, 1130, 1500, 2060, 2440, 2850, 3370):
         glow = Image.new("RGBA", (90, 90)); ImageDraw.Draw(glow).ellipse((30, 30, 60, 60), fill=(255, 206, 110, 200)); im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(11)), (x + dx - 45, ground - dy - 45))
 by(banner(), 1400, -150, .95)
 CARS = {"taxi": "Map/Obj/thai.img/town/car/0/0", "jeep": "Map/Obj/citySG.img/CBD/artificiality/0/0", "limo": "Map/Obj/citySG.img/CBD/artificiality/1/0"}
-def car(k, x, s, riders=(), flip=False):   # riders = who has a party on the roof: (picture, dx, dy)
-    for a, dx, dy in riders: by(a, x + dx, 3 - dy)
-    a = big(pic(CARS[k]), s); by(a.transpose(Image.FLIP_LEFT_RIGHT) if flip else a, x, 3, .88)
-car("taxi", 640, .9, ((pet("00", "stand0", 1, h=0), 0, 97),), True); car("limo", 1400, .62, ((pet("01", "stand0", 1, h=2), 20, 63),)); car("jeep", 2290, .8); car("taxi", 2590, .9)
+def car(k, x, s, flip=False): a = big(pic(CARS[k]), s); by(a.transpose(Image.FLIP_LEFT_RIGHT) if flip else a, x, 3, .88)
+car("taxi", 640, .9, True); car("limo", 1400, .62); car("jeep", 2290, .8); car("taxi", 2590, .9)   # who sits on their roofs: nyPets in src/style2.js
 for n, x, f, h in (("9201032", 1085, 0, 1), ("9201011", 300, 0, None), ("9201078", 2010, 0, 1), ("9201035", 2700, 0, None), ("9000049", 3480, 0, None)): by(npc(n, 1, bool(f), h=h), x, f=.95)
 im.save(os.path.join(OUT, "nytown.webp"), quality=70, method=6)
 
