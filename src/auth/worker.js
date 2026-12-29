@@ -1130,7 +1130,7 @@ async function spotEdit(b, env, out, log){
    Posts by themselves: mlEvent(env, user id, world, name, kind, data) makes one when that person switched this kind on (mlusers.auto) and does nothing otherwise. Who calls it:
    mlSeen (a new level, gear score or guild: from a scan, ClassicRank, 86Hub or Maple Classic Tracker), mlGrind (a long session on Maple Classic Tracker), medals, op "quests" (Quester) and the party finder.
    mlTick looks for news, along with /online (every open page asks that each minute): at most once a minute for everybody together.
-   Maple Classic Tracker: only asked for people who are logged in here, and never the map. mlstate holds the running session only while it runs. ClassicRank asks for a visible link on the page. */
+   Maple Classic Tracker: only asked for people who are logged in here, and never the map: its maker lets us keep no history of where somebody was. The map on a post is what the player filled in. mlstate holds the running session only while it runs. ClassicRank asks for a visible link on the page. */
 const ML_AUTO = ["level", "grind", "guild", "gear", "medal", "quest", "party"], ML_OWN = ["text", "drop", "scroll", "grind"], ML_PIC = 420000, ML_GAP = 20 * 60e3, ML_QUESTS = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500];
 const ML_TABLES = ["CREATE TABLE IF NOT EXISTS mlusers (user TEXT PRIMARY KEY, pid TEXT UNIQUE, world TEXT, name TEXT, bio TEXT, auto TEXT, see TEXT, t INTEGER, seen INTEGER, mct INTEGER DEFAULT 0, quests INTEGER, grind TEXT)",
   "CREATE TABLE IF NOT EXISTS mlposts (id TEXT PRIMARY KEY, user TEXT, world TEXT, name TEXT, kind TEXT, text TEXT, data TEXT, see TEXT, auto INTEGER, pic INTEGER, t INTEGER)",
@@ -1224,10 +1224,10 @@ async function mlTick(env){
 
 // what somebody types into a post, by kind: only known fields, within limits. null = something needed is missing
 function mlData(kind, b){
-  b = b && typeof b === "object" ? b : {}; const s = (v, n) => plain(v, n).replace(/\s+/g, " "), n = (v, max) => { const x = Math.round(cNum(v, max)); return x > 0 ? x : undefined; }, id = v => /^\d{7}$/.test(v) ? String(v) : undefined;
+  b = b && typeof b === "object" ? b : {}; const s = (v, n) => plain(v, n).replace(/\s+/g, " "), n = (v, max) => { const x = Math.round(cNum(v, max)); return x > 0 ? x : undefined; }, id = (v, re = /^\d{7}$/) => re.test(v) ? String(v) : undefined;
   const drops = (Array.isArray(b.drops) ? b.drops : []).filter(x => x && s(x.item, 60)).slice(0, 12).map(x => ({item: s(x.item, 60), id: id(x.id), n: n(x.n, 99999)}));
-  const d = kind === "drop" ? {item: s(b.item, 60), id: id(b.id), from: s(b.from, 60) || undefined} : kind === "scroll" ? {item: s(b.item, 60), id: id(b.id), scroll: s(b.scroll, 60) || undefined, ok: n(b.ok, 15), of: n(b.of, 15), stats: s(b.stats, 80) || undefined}
-    : kind === "grind" ? {min: n(b.min, 1440), exp: n(b.exp, 1e10), mesos: n(b.mesos, 1e10), map: s(b.map, 60) || undefined, drops: drops.length ? drops : undefined} : {};
+  const d = kind === "drop" ? {item: s(b.item, 60), id: id(b.id), from: s(b.from, 60) || undefined, mob: id(b.mob, /^\d{1,7}$/)} : kind === "scroll" ? {item: s(b.item, 60), id: id(b.id), scroll: s(b.scroll, 60) || undefined, ok: n(b.ok, 15), of: n(b.of, 15), stats: s(b.stats, 80) || undefined}
+    : kind === "grind" ? {min: n(b.min, 1440), exp: n(b.exp, 1e10), mesos: n(b.mesos, 1e10), map: s(b.map, 60) || undefined, mid: id(b.mid, /^\d{9}$/), drops: drops.length ? drops : undefined} : {};
   return kind === "drop" && !d.item || kind === "scroll" && (!d.item || d.ok > d.of) || kind === "grind" && !d.min ? null : d;
 }
 async function social(req, env, user, origin, out){
@@ -1266,7 +1266,7 @@ async function social(req, env, user, origin, out){
     if (!r.meta.changes) return bad("too many", 429); if (pic) await q("INSERT INTO mlpics (id, pic) VALUES (?, ?)", id, pic).run(); return out({ok: true, id}); }
   if (op === "edit"){   // the text and who sees it; on a training session also what the tracker can't know
     const p = await post(b.id); if (!p || p.user !== me) return bad("not found", 404); const text = plain(b.text, 1000), d = JSON.parse(p.data); if (p.kind === "text" && !text && !p.pic) return bad("bad post");
-    if (p.kind === "grind" && b.data){ const x = mlData("grind", {...b.data, min: d.min}); Object.assign(d, {mesos: x.mesos, map: x.map, drops: x.drops}, p.auto ? {} : {exp: x.exp}); }
+    if (p.kind === "grind" && b.data){ const x = mlData("grind", {...b.data, min: d.min}); Object.assign(d, {mesos: x.mesos, map: x.map, mid: x.mid, drops: x.drops}, p.auto ? {} : {exp: x.exp}); }
     await q("UPDATE mlposts SET text = ?, data = ?, see = ? WHERE id = ?", text, J(d), b.see === "bud" ? "bud" : "all", p.id).run(); return out({ok: true}); }
   if (op === "del"){ const adm = await isAdmin(env, me), p = await q("SELECT id, user FROM mlposts WHERE id = ?", String(b.id)).first(); if (!p || p.user !== me && !adm) return bad("not found", 404);
     await db.batch(["DELETE FROM mlpics WHERE id = ?", "DELETE FROM mlleafs WHERE post = ?", "DELETE FROM mlnotes WHERE post = ?", "DELETE FROM mlposts WHERE id = ?"].map(s => q(s, p.id))); if (p.user !== me) await q("INSERT INTO audit (t, admin, action, target, detail) VALUES (?, ?, 'social', ?, 'post removed')", now, me, p.user).run(); return out({ok: true}); }
