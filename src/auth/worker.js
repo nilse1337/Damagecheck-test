@@ -163,7 +163,7 @@ async function callback(req, url, env, redirect){
   const token = rand(32), now = Date.now(), fresh = !(await env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first());
   if (fresh) await tg(env, `🆕 New account: ${name} (Discord ${id})`, "account");
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO users (id, name, avatar, updated, created) VALUES (?, ?, ?, 0, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar").bind(id, name, avatar, now),
+    env.DB.prepare("INSERT INTO users (id, name, avatar, updated, created, handle) VALUES (?, ?, ?, 0, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar, handle = excluded.handle").bind(id, name, avatar, now, String(du.username || "").slice(0, 40) || null),
     env.DB.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)").bind(await sha(token), id, now + SESSION_DAYS * 864e5),
     env.DB.prepare("DELETE FROM sessions WHERE expires < ?").bind(now)]);
   return new Response(null, {status: 302, headers: {"Location": back.href + "#dcauth=" + token, "Set-Cookie": "dcn=; Path=/callback; Max-Age=0; HttpOnly; Secure; SameSite=Lax"}});
@@ -259,6 +259,14 @@ async function rates(env){
   await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('fx', ?, ?)").bind(JSON.stringify(fx), ok ? now : now - 11 * 3600e3).run(); return fx;
 }
 const monthStart = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
+// the Discord name a player put in the message (Niels, 29 Dec: a name instead of a code). Anyone can type a name, so it proves nothing: the address isn't linked to it, and an admin sees how it was found.
+// Only names of who opened the Ko-fi window here; the longest one in the message counts, and the same name on two accounts gives nobody
+const kofiNorm = v => String(v || "").toLowerCase().replace(/\s+/g, " ").trim();
+async function kofiName(env, msg){
+  const m = kofiNorm(plain(msg, 2000)), w = /[\p{L}\p{N}_]/u, whole = n => { for (let i = -1; (i = m.indexOf(n, i + 1)) >= 0;) if (!w.test(m[i - 1] || " ") && !w.test(m[i + n.length] || " ")) return true; return false; };
+  const L = (await env.DB.prepare("SELECT user, name FROM kofilink WHERE INSTR(?, name)").bind(m).all()).results.filter(x => whole(x.name)), top = L.filter(x => x.name.length === Math.max(...L.map(y => y.name.length)));
+  return top.length === 1 ? top[0].user : null;
+}
 async function kofi(req, env, out){
   const t = await req.text(); let b; if (t.length < 60000) try { b = JSON.parse(new URLSearchParams(t).get("data")); } catch (e) {}
   const key = await env.DB.prepare("SELECT data FROM hub86 WHERE k = 'kofi'").first();
@@ -270,6 +278,7 @@ async function kofi(req, env, out){
   if (!who && code) who = ((await env.DB.prepare("SELECT user FROM kofilink WHERE code = ?").bind(code.toUpperCase()).first()) || {}).user || null;
   if (who && addr) await env.DB.batch([env.DB.prepare("UPDATE kofilink SET mail = NULL WHERE mail = ? AND user != ?").bind(addr, who), env.DB.prepare("UPDATE kofilink SET mail = ? WHERE user = ?").bind(addr, who)]);
   if (!who && addr) who = ((await env.DB.prepare("SELECT user FROM kofilink WHERE mail = ?").bind(addr).first()) || {}).user || null;
+  if (!who && !test && n > 0 && b.message){ who = await kofiName(env, b.message); if (who) via = "name"; }
   let mail = who ? null : addr;
   if (mail){ const w = await env.DB.prepare("DELETE FROM kofiwait WHERE mail = ? AND t > ? RETURNING user").bind(mail, Date.now() - KOFI_WAIT).first(); if (w){ who = w.user; mail = null; via = "mail"; } }   // the buyer was on the site before this message
   const info = test ? null : JSON.stringify({name: kofiFrom(b), msg: plain(b.message, 500), paid: `${n.toFixed(2)} ${kofiCur(b)}`, what: [kofiHead(b), ...kofiItems(b)].join(" · "), chars: who ? await linkedChars(env, who) : []});
@@ -331,9 +340,12 @@ async function banner(req, env, user, out){
     let u; try { u = new URL(String(b.to)); } catch (e) {} if (!u || u.protocol !== "https:" || u.port || u.href.length > 800 || !PUSH_HOST.test(u.hostname)) return out({ok: false, error: "bad request"}, 400);
     await db.batch([db.prepare("INSERT OR REPLACE INTO push (url, user, t) VALUES (?, ?, ?)").bind(u.href, user.id, now), db.prepare("DELETE FROM push WHERE user = ?1 AND url NOT IN (SELECT url FROM push WHERE user = ?1 ORDER BY t DESC LIMIT 5)").bind(user.id)]); return out({ok: true}); }
   if (b.op === "key") return out({ok: true, key: (await pushKey(env)).pub});
-  if (b.op === "code"){   // to put in the message on Ko-fi. No letters or numbers that look alike
+  if (b.op === "name"){   // to put in the message on Ko-fi: the unique Discord username, or the shown name for who logged in before we kept that
+    const u = await db.prepare("SELECT name, handle FROM users WHERE id = ?").bind(user.id).first(), name = String(u.handle || u.name).trim(), n = kofiNorm(name); if (n.length < 2 || !/[\p{L}\p{N}]/u.test(n)) return out({ok: false, error: "no name"}, 404);
+    await db.prepare("INSERT INTO kofilink (user, name) VALUES (?, ?) ON CONFLICT(user) DO UPDATE SET name = excluded.name").bind(user.id, n).run(); return out({ok: true, name}); }
+  if (b.op === "code"){   // the code from before the name; codes that are already in a message keep working. No letters or numbers that look alike
     const code = [...crypto.getRandomValues(new Uint8Array(6))].map(x => "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"[x & 31]).join("");
-    await db.prepare("INSERT INTO kofilink (user, code) VALUES (?, ?) ON CONFLICT DO NOTHING").bind(user.id, code).run(); const r = await db.prepare("SELECT code FROM kofilink WHERE user = ?").bind(user.id).first(); return r ? out({ok: true, code: "DC-" + r.code}) : out({ok: false, error: "try again"}, 503); }
+    await db.prepare("INSERT INTO kofilink (user, code) VALUES (?, ?) ON CONFLICT(user) DO UPDATE SET code = COALESCE(code, excluded.code)").bind(user.id, code).run(); const r = await db.prepare("SELECT code FROM kofilink WHERE user = ?").bind(user.id).first(); return r ? out({ok: true, code: "DC-" + r.code}) : out({ok: false, error: "try again"}, 503); }
   if (b.op === "mail"){
     const who = await sha("kofi" + user.id), mail = plain(b.mail, 200).toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(mail)) return out({ok: false, error: "bad address"}, 400);
     const [, tried] = await db.batch([db.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(who, now), db.prepare("SELECT COUNT(*) AS n FROM suggrate WHERE ip = ? AND t > ?").bind(who, now - 36e5)]); if (tried.results[0].n > 5) return out({ok: false, error: "too many"}, 429);
@@ -1692,7 +1704,7 @@ async function ensure(env){
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE mlbuds ADD COLUMN ask TEXT").run(); } catch (e) {}   // already there. The character that was asked, of somebody who isn't on Maple Leaf yet
-  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "reports ADD COLUMN readas TEXT", "reports ADD COLUMN namok INTEGER", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT", "suggestions ADD COLUMN about TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "kofi ADD COLUMN via TEXT", "kofi ADD COLUMN info TEXT", "kofi ADD COLUMN ok INTEGER", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "reports ADD COLUMN readas TEXT", "reports ADD COLUMN namok INTEGER", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT", "suggestions ADD COLUMN about TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "kofi ADD COLUMN via TEXT", "kofi ADD COLUMN info TEXT", "kofi ADD COLUMN ok INTEGER", "kofilink ADD COLUMN name TEXT", "users ADD COLUMN handle TEXT", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
   await env.DB.batch([env.DB.prepare("CREATE INDEX IF NOT EXISTS kofi_user ON kofi(user)"), env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_about ON suggestions(about)")]);
   try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
   try { await oldLevels(env.DB); } catch (e) { console.log("old levels", e.message); }
