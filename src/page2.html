@@ -29,19 +29,26 @@
 </script>
 <script>
 /* ?win = this page in a frame over another page of the site (dcwin.js in the main folder): only the item, monster and map windows, nothing around them (html.win).
-   It works on a copy of this browser's storage without the login: a second page may never write an older character over yours, and nothing of it is counted, synced or announced. theme and st: how the page around it looks */
+   It works on a copy of this browser's storage without the login: a second page may never write an older character over yours, and nothing of it is counted, synced or announced. theme and st: how the page around it looks.
+   ?win=char = only the character block, on Quester (src/part.js). parent.__dcHead = {token, data, name}: the login and the saved data of the account when this browser has none itself, and which character */
 (function(){ var q = new URLSearchParams(location.search); if (!q.has("win") || self === top) return;
-  var M = new Map(), real = localStorage, S = "msacc-fire-ice-v4", i, k;
-  for (i = 0; i < real.length; i++) if ((k = real.key(i)) !== "dc_auth_v1") M.set(k, real.getItem(k));
+  var M = new Map(), real = localStorage, S = "msacc-fire-ice-v4", i, k, part = window.__inPart = q.get("win") === "char", H = part && parent.__dcHead || {};
+  for (i = 0; i < real.length; i++) if (part || (k = real.key(i)) !== "dc_auth_v1") M.set(real.key(i), real.getItem(real.key(i)));
+  if (H.token && !M.has("dc_auth_v1")) M.set("dc_auth_v1", JSON.stringify({token: H.token}));
+  if (H.data){ M.set(S, JSON.stringify(H.data.S || {})); M.set("msacc-history-v1", JSON.stringify(H.data.H || {})); }
   if (q.get("st")) M.set("msacc-style", q.get("st"));
   if (q.get("theme")) try { var c = JSON.parse(M.get(S) || "{}"); c.theme = q.get("theme") === "light" ? "light" : "dark"; M.set(S, JSON.stringify(c)); } catch(e){}
   Object.defineProperty(window, "localStorage", {value: {getItem: function(k){ return M.has(k) ? M.get(k) : null; }, setItem: function(k, v){ M.set(k, String(v)); }, removeItem: function(k){ M.delete(k); }}});
   window.__win = function(m){ parent.postMessage({dcwin: m}, location.origin); }; window.__newUser = true;   // __newUser: storage of its own, as in the Debug view
-  document.documentElement.classList.add("win"); })();
+  document.documentElement.classList.add(part ? "part" : "win"); })();
 </script>
 <style>html.win.win.win,html.win.win.win body{background:transparent!important;color-scheme:light!important}html.win.win{overflow:hidden!important;scrollbar-gutter:auto!important}
 html.win body::before,html.win body::after,html.win body > :not(main,.ftip,.piczoom,.zoomov,script,style),html.win #pageCalc > :not(#layoutMain),html.win #layoutMain > .list,html.win [data-pin]{display:none!important}
-html.win.win .mshade{background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}</style>
+html.win.win .mshade{background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.part.part.part{zoom:1!important}html.part.part.part,html.part.part.part body{background:transparent!important;color-scheme:light!important;min-height:0!important;padding:0!important;overflow:hidden!important;scrollbar-gutter:auto!important}
+html.part body::before,html.part body::after,html.part body > :not(main,.ftip,script,style),html.part main:not(#pageCalc),html.part #pageCalc > :not([data-c=char],.charbar),html.part #charbar :is(.avarefresh,.savechar,.remind-slot,.edwin){display:none!important}
+html.part #pageCalc#pageCalc#pageCalc{display:flow-root!important;box-sizing:border-box;width:100%;max-width:1280px!important;min-height:0!important;margin:0 auto!important;padding:0 22px 6px!important}@media (max-width:860px){html.part #pageCalc#pageCalc#pageCalc{padding-inline:12px!important}}
+html.part #charbar .cb-top{cursor:default}html.part #charbar :is(.cb-name,.expbar){pointer-events:none}</style>
 <style>#newUserBar{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:10px;border:2px dashed #0b1020;background:#f59e0b;color:#0b1020;font:600 13px/1.3 system-ui,sans-serif;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.45)}
 #newUserBar button{border:0;border-radius:6px;padding:5px 9px;background:#0b1020;color:#fff;font:inherit;cursor:pointer}#newUserBar button:focus-visible{outline:2px solid #fff}</style>
 <script>
@@ -7000,7 +7007,7 @@ function toast(html){ const t = $("toast"); t.innerHTML = html; t.classList.add(
   let t = 0; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(draw, lw ? 150 : 0); }).observe(box); draw();
 })();
 
-shareGo(); SHARE_WAIT = false; shareSync(); if (window.__win) mapData().catch(() => {}).then(() => __win("ready"));
+shareGo(); SHARE_WAIT = false; shareSync(); if (window.__win && !window.__inPart) mapData().catch(() => {}).then(() => __win("ready"));
 try { const o = sessionStorage.getItem("dc-open"); sessionStorage.removeItem("dc-open"); if (o) document.querySelector(o).click(); } catch(e){}   // a button of the top bar or footer on the Forgotten Hollow map (hollow.js)
 })();
 </script>

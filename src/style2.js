@@ -12,7 +12,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() + d.getHour
   // After it the button is gone, and anyone still on it goes back to style 1, the default (xmasEnd below also does this on a page that is open at that moment)
   try {
     const d = new Date(), y = d.getFullYear() - (d.getMonth() ? 2000 : 2001);   // msacc-xmas26 and msacc-ny26 = the winter of 2026, January 2027 included
-    for (const [on, k, v] of [[xmasOn(), "msacc-xmas", "9"], [nyOn(), "msacc-ny", "12"]]) if (on && !window.__party && !localStorage.getItem(k + y)){ cur = v; localStorage.setItem(k + y, "1"); localStorage.setItem(KEY, v); }
+    for (const [on, k, v] of [[xmasOn(), "msacc-xmas", "9"], [nyOn(), "msacc-ny", "12"]]) if (on && !window.__party && !(window.__win && /[?&]st=/.test(location.search)) && !localStorage.getItem(k + y)){ cur = v; localStorage.setItem(k + y, "1"); localStorage.setItem(KEY, v); }
   } catch(e){}
   if ((cur === "9" && !xmasOn()) || (cur === "12" && !nyOn())) cur = "1";
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
