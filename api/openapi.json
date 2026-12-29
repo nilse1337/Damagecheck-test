@@ -1,0 +1,341 @@
+{
+  "openapi": "3.2.1",
+  "info": {
+    "title": "Damage Check API",
+    "version": "1.0.0",
+    "summary": "Gear scores of MapleStory Classic World characters.",
+    "description": "Read-only gear scores from [damagecheck.it](https://damagecheck.it). Free, no key needed, and it works from any website.\n\n## What we share\n\n| Field | What it is |\n|---|---|\n| `world` | Windia or Zenith |\n| `name` | The character's name |\n| `level` | The level of its last stat window scan, never one a player typed |\n| `job` | The character's job |\n| `gearScore` | The gear score |\n| `scannedAt` | When it was last scanned |\n\nOnly characters that a player claimed on Damage Check are in here.\n\n## What we don't share\n\n- **Hidden scores.** A player can hide the gear score on My Profile. The character is then not in the API at all: it answers 404, the same as a name we don't know.\n- **The person behind a character.** No Discord name or id, no account, and not that two characters belong to the same player.\n- **Stats, equipment, build, fame, EXP and level history.**\n- **Scan pictures** and anything else a player sent us.\n- **Data from others:** monsters, maps, drops, item prices, guilds, and levels that came from ClassicRank. Please ask those projects.\n\n## Good to know\n\n- The gear score says how much damage a character does without potions or buffs. It is worked out in the player's browser from a scan, so we can't guarantee that nobody tampered with it.\n- Lists are at most 5 minutes old, and answers may be cached for 5 minutes. A score that a player hides can stay visible that long. Please don't keep scores longer than a day, so hidden scores disappear from your side too.\n- At most 60 calls per minute. Need many characters? Use the list, not one call per name.\n- We can change or stop the API. A change that breaks your code gets a new version in the address."
+  },
+  "servers": [
+    {
+      "url": "https://damagecheck-auth.damagecheck.workers.dev/api/v1"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Characters",
+      "description": "Gear scores per character"
+    }
+  ],
+  "paths": {
+    "/characters": {
+      "get": {
+        "operationId": "listCharacters",
+        "tags": [
+          "Characters"
+        ],
+        "summary": "All gear scores of a world, highest first",
+        "parameters": [
+          {
+            "name": "world",
+            "required": true,
+            "description": "The game world.",
+            "schema": {
+              "$ref": "#/components/schemas/World"
+            },
+            "in": "query"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many characters to give.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "How many to skip, for the next page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterList"
+                },
+                "example": {
+                  "total": 1,
+                  "limit": 50,
+                  "offset": 0,
+                  "characters": [
+                    {
+                      "world": "windia",
+                      "name": "Example",
+                      "level": 45,
+                      "job": "bandit",
+                      "gearScore": 7421,
+                      "scannedAt": "2026-12-29T15:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Closed"
+          }
+        }
+      }
+    },
+    "/characters/{world}/{name}": {
+      "get": {
+        "operationId": "getCharacter",
+        "tags": [
+          "Characters"
+        ],
+        "summary": "The gear score of one character",
+        "parameters": [
+          {
+            "name": "world",
+            "required": true,
+            "description": "The game world.",
+            "schema": {
+              "$ref": "#/components/schemas/World"
+            },
+            "in": "path"
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The character's name. Capitals don't matter.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{3,12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The character.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Character"
+                },
+                "example": {
+                  "world": "windia",
+                  "name": "Example",
+                  "level": 45,
+                  "job": "bandit",
+                  "gearScore": 7421,
+                  "scannedAt": "2026-12-29T15:00:00.000Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Closed"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "World": {
+        "type": "string",
+        "enum": [
+          "windia",
+          "zenith"
+        ]
+      },
+      "Job": {
+        "type": "string",
+        "description": "The job: `beginner` Beginner, `warrior` Warrior, `fighter` Fighter, `page` Page, `spearman` Spearman, `crusader` Crusader, `whiteknight` White Knight, `dragonknight` Dragon Knight, `magician` Magician, `fpwizard` Wizard (Fire/Poison), `ilwizard` Wizard (Ice/Lightning), `cleric` Cleric, `fpmage` Mage (Fire/Poison), `ilmage` Mage (Ice/Lightning), `priest` Priest, `bowman` Bowman, `hunter` Hunter, `crossbowman` Crossbowman, `ranger` Ranger, `sniper` Sniper, `thief` Thief, `assassin` Assassin, `bandit` Bandit, `hermit` Hermit, `chiefbandit` Chief Bandit.",
+        "enum": [
+          "beginner",
+          "warrior",
+          "fighter",
+          "page",
+          "spearman",
+          "crusader",
+          "whiteknight",
+          "dragonknight",
+          "magician",
+          "fpwizard",
+          "ilwizard",
+          "cleric",
+          "fpmage",
+          "ilmage",
+          "priest",
+          "bowman",
+          "hunter",
+          "crossbowman",
+          "ranger",
+          "sniper",
+          "thief",
+          "assassin",
+          "bandit",
+          "hermit",
+          "chiefbandit"
+        ]
+      },
+      "Character": {
+        "type": "object",
+        "required": [
+          "world",
+          "name",
+          "level",
+          "job",
+          "gearScore",
+          "scannedAt"
+        ],
+        "properties": {
+          "world": {
+            "$ref": "#/components/schemas/World"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "job": {
+            "$ref": "#/components/schemas/Job"
+          },
+          "gearScore": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Higher is stronger."
+          },
+          "scannedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC."
+          }
+        }
+      },
+      "CharacterList": {
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "characters"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "All characters with a visible score in this world."
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "characters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Character"
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Something in the question isn't right.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "world must be windia or zenith"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "We don't know this character, or its score isn't shared.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "not found"
+            }
+          }
+        }
+      },
+      "TooMany": {
+        "description": "More than 60 calls in a minute.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "too many requests"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      "Closed": {
+        "description": "The API is switched off.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "the API is not open"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -40,6 +40,9 @@ Not logged in = the site works exactly as before (everything stays in the browse
 - **Delete my saved data** in the menu deletes the user's row and all sessions straight away.
 - The API only answers the site's own pages (damagecheck.it, the test site, localhost).
 
+## Public API
+`GET /api/v1/...`: gear scores for other sites and tools (`publicApi` in `worker.js`). Described in `api/openapi.json`, shown by the Swagger page `api/` (swagger-ui-dist 5.36.0). `API_OPEN` says which characters are in it, "" = closed; once open it has a switch on the admin page (Actions). Test: `test/api_test.js`.
+
 ## How syncing works
 - After a real change (character or history), the site saves a copy after 30 seconds, or right away when you leave the page or press **Sync now**.
 - Opening the site loads the newest copy if another device saved since.
