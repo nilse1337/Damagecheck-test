@@ -36,7 +36,8 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2] === "-" ? "" : pr
   const own = {op: "make", kind: "map", what: MAP, size: 3, lvMin: 20, lvMax: 30, jobs: ["cleric", "hunter"], note: "Bring  potions"};
   assert.equal(names((await call("Emil", {op: "queue", kind: "map", what: MAP})).mine), "Emil"); assert.equal(names((await call("Dora", {op: "queue", kind: "map", what: MAP})).mine), "Dora"); assert.equal((await call(null)).list.length, 2);
   for (const x of [{lvMin: 31}, {size: 7}, {size: 1}, {note: "join discord.gg/x"}, {note: "https://x.y"}, {at: Date.now() + 9 * 864e5}]) assert.match((await call("Owner", {...own, ...x})).error, /requirements/, JSON.stringify(x));
-  j = await call("Owner", {...own, ch: 5}); assert.equal(names(j.mine), "Owner,Dora"); assert.equal(j.mine.note, "Bring potions"); assert.equal((await call(null)).list.length, 2);
+  assert.match((await call("Owner", {...own, lf: ["thief"]})).error, /look for a Thief/);
+  j = await call("Owner", {...own, ch: 5, lf: ["hunter", "cleric", "x"]}); assert.equal(names(j.mine), "Owner,Dora"); assert.deepEqual((await call(null)).list.find(p => p.id === j.mine.id).lf, ["cleric", "hunter"]); assert.equal(j.mine.note, "Bring potions"); assert.equal((await call(null)).list.length, 2);
   const id = j.mine.id; assert.match((await call("Carl", {op: "join", id})).error, /other jobs/); assert.match((await call("Emil", {op: "join", id})).error, /up to level 30/); assert.equal((await call("Emil")).mine.quick, true); await call("Emil", {op: "leave"});
   // the leader says yes first; sent away = not back
   assert((await call("Owner", {...own, op: "edit", auto: false})).ok); j = await call("Bella", {op: "join", id}); assert(j.mine.asked && !names(j.mine).includes("Bella")); assert.equal(j.mine.ask.length, 0); assert.equal((await call("Owner")).mine.ask[0].n, "Bella");
