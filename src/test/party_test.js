@@ -23,8 +23,8 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2] === "-" ? "" : pr
   let j = await call(null); assert.equal(j.list.length, 1); assert(!/\d{5}|discord-|"u":|"dm"|posts/.test(JSON.stringify(j.list).replace(/"(t|til)":\d+/g, "").replace('"what":"kpq"', "")), JSON.stringify(j.list)); assert.equal(j.list[0].mem[1].sc, null);   // no ids, no Discord names, a hidden score stays hidden
   j = await call("Gus", KPQ); assert(j.mine.full); assert.equal(names(j.mine), "Bella,Carl,Dora,Gus"); assert.equal((await call(null)).list.length, 0); await settle();
   assert.deepEqual(sent.filter(s => s[1] === "/users/@me/channels").map(s => s[2].recipient_id), ["22222"]);   // only who asked for a message
-  // the leader leaves: the next one leads, and it only looks for more when the leader says so
-  await call("Bella", {op: "leave"}); j = await call("Carl"); assert(j.mine.lead && j.mine.full); assert.match((await call("Dora", {op: "open"})).error, /leader/); assert(!(await call("Carl", {op: "open"})).mine.full); assert.equal((await call(null)).list.length, 1);
+  // the leader leaves: the next one leads, and it looks for a new player by itself
+  await call("Bella", {op: "leave"}); j = await call("Carl"); assert(j.mine.lead && !j.mine.full); assert.match((await call("Dora", {op: "open"})).error, /leader/); assert.equal((await call(null)).list.length, 1);
   assert(!(await call("Dora", {op: "close", id: j.mine.id})).ok); assert((await call("Owner", {op: "close", id: j.mine.id})).ok); assert.equal((await call("Carl")).mine, null);   // an admin can take a party away
 
   // a party with requirements; who queued alone is pulled in when it suits, and a queue on a map stays near your level
@@ -39,7 +39,12 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2] === "-" ? "" : pr
   assert.match((await call("Dora", {op: "what", kind: "map", what: "000000040"})).error, /leader/); assert.match((await call("Owner", {op: "what", kind: "map", what: "x"})).error, /Pick/); assert.match((await call("Owner", {op: "what", kind: "pq", what: "road"})).error, /needs level 41/);
   j = await call("Owner", {op: "what", kind: "pq", what: "kpq"}); assert.deepEqual([j.mine.what, j.mine.size, j.mine.lv, names(j.mine)], ["kpq", 4, [21, 30], "Owner,Dora"]); assert((await call("Owner", {op: "what", kind: "map", what: MAP})).ok); assert.equal((await call("Dora")).mine.what, MAP);
   assert.match((await call("Dora", {op: "yes", n: "Bella"})).error, /leader/); assert.equal((await call("Owner", {op: "kick", n: "Dora"})).mine.mem.length, 1); assert.match((await call("Dora", {op: "join", id})).error, /no place/);
-  j = await call("Owner", {op: "yes", n: "Bella"}); assert.equal(names(j.mine), "Owner,Bella"); assert((await call("Owner", {op: "go"})).mine.full);
+  j = await call("Owner", {op: "yes", n: "Bella"}); assert.equal(names(j.mine), "Owner,Bella"); assert.equal(j.mine.on, undefined);
+  // the voice chat and the message are only for who is in it; Start, the active ones, two more hours by anyone in it, and a new player
+  assert.match((await call("Owner", {...own, op: "edit", vc: "https://evil.example"})).error, /Discord invite/); assert((await call("Owner", {...own, op: "edit", auto: false, size: 3, vc: "discord.gg/abc", msg: "Meet there"})).ok); assert.equal((await call("Bella")).mine.vc, "https://discord.gg/abc"); assert(!/abc|Meet/.test(JSON.stringify(await call(null))) && !/abc|Meet/.test(JSON.stringify(await call("Carl"))));
+  assert.match((await call("Owner", {op: "go", msg: "https://x.y"})).error, /Links/); assert.match((await call("Bella", {op: "go"})).error, /leader/); j = await call("Owner", {op: "go", ch: 9, msg: "Jump"}); assert(j.mine.full && j.mine.on); assert.deepEqual([j.mine.ch, j.mine.msg], [9, "Jump"]);
+  j = await call(null); assert.deepEqual([j.list.length, j.active.length], [0, 1]); assert(!/abc|Jump/.test(JSON.stringify(j))); await db.prepare("UPDATE parties SET data = json_set(data, '$[0].til', ?)").bind(Date.now() + 6e4).run(); assert((await call("Bella", {op: "keep"})).mine.til > Date.now() + 2 * 36e5);
+  j = await call("Owner", {op: "open"}); assert(j.mine.on && !j.mine.full); assert.equal((await call(null)).list.length, 1); assert((await call("Owner", {op: "go"})).mine.full);
   await call("Owner", {op: "leave"}); await call("Bella", {op: "leave"}); assert.equal((await db.prepare("SELECT data FROM parties").first()).data, "[]");
   // a least gear score, and one that is hidden; a plan for later isn't filled by a queue; everyone at once ends up in the right number of parties
   j = await call("Owner", {...own, jobs: [], score: 2300, at: Date.now() + 864e5}); assert.match((await call("Carl", {op: "join", id: j.mine.id})).error, /gear score/); assert.equal(names((await call("Bella", {op: "queue", kind: "map", what: MAP})).mine), "Bella");
@@ -64,7 +69,7 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2] === "-" ? "" : pr
   assert.deepEqual(sent.filter(s => s[0] === "PATCH").map(s => s[1].split("/")[2]).sort(), ["555", "777"]);   // both messages follow
   assert.match((await dc({type: 3, member: {user: {id: ids[B]}}, data: {custom_id: join}})).data.content, /already/); assert((await cmd(ids[B], "status")).data.embeds); sent.length = 0;
   for (const n of on.slice(2, 4)) await call(n, KPQ); await settle(); assert.deepEqual(sent.filter(s => s[1] === "/users/@me/channels").map(s => s[2].recipient_id).sort(), [ids[A], ids[B]].sort());   // ready: a message for who came through Discord
-  assert.match((await cmd(ids[B], "leave")).data.content, /left/); assert.match((await cmd(ids[B], "list")).data.content, /No open party/); await db.prepare("INSERT INTO bans (id) VALUES (?)").bind(ids[B]).run(); assert.match((await cmd(ids[B], "queue", {what: "pq/kpq"})).data.content, /can't use/); await db.prepare("DELETE FROM bans").run();
+  assert.match((await cmd(ids[B], "leave")).data.content, /left/); assert((await cmd(ids[B], "list")).data.embeds, "a complete party that someone leaves looks for a new player"); await db.prepare("INSERT INTO bans (id) VALUES (?)").bind(ids[B]).run(); assert.match((await cmd(ids[B], "queue", {what: "pq/kpq"})).data.content, /can't use/); await db.prepare("DELETE FROM bans").run();
   const C = JSON.parse(fs.readFileSync(path.join(R, "src/auth/commands.json"), "utf8")); for (const x of C[0].options.flatMap(s => [s, ...(s.options || [])])) assert(x.description.length <= 100 && /^[a-z_]{1,32}$/.test(x.name)); console.log("discord ok");
   await require("./party_page.js")({mf, db, T, P, R, OUT, mime, chromium, call, ids, left}); await mf.dispose(); console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

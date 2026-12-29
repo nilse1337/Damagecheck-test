@@ -28,7 +28,7 @@ html body.pfg.light{--bg:#e9f1ec;--panel:#fff;--panel2:#f3f8f5;--line:#cddbd3;--
 .pf .txt,.pf select{min-height:42px}.pf input:is([type=checkbox],[type=radio]){accent-color:var(--accent);width:18px;height:18px;margin:0;flex:none}
 .pf :is(button,a,input,select):focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .pf-side{display:grid;gap:18px}.pf-side form{display:grid;gap:16px}
-.pf :is(label,legend){font-weight:700}.pf-f{display:grid;gap:6px}.pf-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pf :is(label,legend){font-weight:700}.pf-f{display:grid;gap:6px;min-width:0}
 .pf fieldset{border:0;padding:0;margin:0;min-width:0}.pf .pf-ck{display:flex;align-items:center;gap:10px;min-height:34px;font-weight:600;cursor:pointer}
 .pf-muted{color:var(--muted);font-size:14px}.pf-err{color:var(--bad);font-weight:700}.pf-err:empty{display:none}
 .pf-pick{display:grid;gap:8px}
@@ -36,9 +36,17 @@ html body.pfg.light{--bg:#e9f1ec;--panel:#fff;--panel2:#f3f8f5;--line:#cddbd3;--
 .pf-opt:hover{border-color:var(--accent)}.pf-opt:has(input:checked),.pf-opt.pf-on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.pf-opt:has(:focus-visible){outline:3px solid var(--gold);outline-offset:2px}.pf-opt input{position:absolute;opacity:0;inset:0;width:100%!important;height:100%!important;cursor:pointer}
 .pf-opt b,.pf-opt small{display:block}.pf-opt small{color:var(--muted);font-size:13px;line-height:1.4}.pf-opt em{display:block;font-style:normal;font-size:13px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .pf-pic{width:72px;height:52px;object-fit:cover;border-radius:6px;background:var(--line);display:block}
-.pf-jobs{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;margin-top:4px}
-.pf-more{display:grid;gap:16px;padding-top:16px;border-top:1px solid var(--line2)}
-.pf-top{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin-bottom:14px}.pf-top h2{margin-right:auto;text-shadow:var(--tglow,none)}
+/* the settings: four blocks beside each other */
+#pf-dlg .panel{width:min(480px,100%);display:grid;gap:14px;padding:18px}#pf-dlg .pf-wide{width:min(1040px,100%)}#pf-dlg .mhead{display:flex;align-items:center;gap:12px;margin:0}
+.pf-sets{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px}.pf-sets section{display:grid;gap:12px;align-content:start;padding:14px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2)}.pf-sets section .txt,.pf-sets section select,.pf-ways .pf-opt{background-color:var(--panel)}.pf h4{margin:0;font-size:15px;color:var(--accent)}
+.pf-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:12px;align-items:end}.pf textarea.txt{height:auto;padding:9px 10px;resize:vertical;font:inherit;color:var(--text)}
+.pf-jobs{display:grid;grid-template-columns:repeat(5,auto);gap:0 12px;margin-top:4px}.pf-jobs .pf-ck{min-height:30px;font-size:14px;gap:7px;white-space:nowrap}.pf-own{color:var(--accent);font-weight:700}body:not(.light):not(.lt) .pf input[type=datetime-local]{color-scheme:dark}
+.pf-ways{display:grid;gap:8px}.pf-ways .pf-opt{grid-template-columns:28px minmax(0,1fr)}.pf-ways i{font-style:normal;font-size:20px;text-align:center}
+.pf-q{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--muted);color:var(--muted);font-size:11px;cursor:help}
+.pf-end{justify-content:flex-end}.pf-end .btn{min-width:120px}
+.pf-go{display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;align-items:center}.pf-go .pf-pic{width:112px;height:80px}.pf-go b{font-size:18px}.pf-say{padding:12px 14px;border-left:4px solid var(--accent);background:var(--panel2);border-radius:6px;font-size:17px;overflow-wrap:anywhere}
+.pf .pf-vc{width:100%}.pf-asks{padding:12px;border:2px solid var(--gold);border-radius:10px}.pf-mine .pf-top{margin:0}
+.pf-top{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin-bottom:14px}.pf-top :is(h2,#pf-tab){margin-right:auto;}
 .pf-list{display:grid;gap:12px}
 .pf-party{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:6px 18px;align-items:start}.pf-party .pf-pic{width:112px;height:80px}.pf-act{display:grid;gap:8px;justify-items:end;text-align:right;max-width:170px;grid-column:3;grid-row:1}.pf-body{display:contents}.pf-body > *{grid-column:2}.pf-body > .pf-slots{grid-column:2/-1}.pf-party > .pf-pic{grid-row:1/span 3}.pf .pf-party.pf-hit{outline:2px solid var(--gold)}
 .pf .pf-note{overflow-wrap:anywhere;margin-top:4px}
@@ -60,6 +68,6 @@ html body.pfg.light{--bg:#e9f1ec;--panel:#fff;--panel2:#f3f8f5;--line:#cddbd3;--
 .pf-minfo > * + *{margin-top:12px!important}.pf-use{position:sticky;top:0;z-index:3;display:grid;gap:6px;background:var(--panel);padding-bottom:10px}.pf-big{width:100%;max-width:420px;border-radius:8px;display:block}.pf-back{display:none!important}
 .pf-minfo .smap{width:min(100%,46vh*var(--ar))!important}
 
-@media (max-width:900px){.pf-cols{grid-template-columns:minmax(0,1fr)}
+@media (max-width:900px){.pf-sets{grid-template-columns:minmax(0,1fr)}.pf-cols{grid-template-columns:minmax(0,1fr)}
   #pf-mapM{padding:8px}#pf-mapM .pf-maps{height:calc(100dvh - 16px);padding:12px}.pf-mcols{grid-template-columns:minmax(0,1fr)}.pf-minfo{display:none}.pf-one .pf-minfo{display:block}.pf-one .pf-mlist,.pf-one .pf-mtop{display:none}.pf-one .pf-back{display:inline-flex!important}}
-@media (max-width:560px){.pf-cols .panel{padding:14px}.pf-party{grid-template-columns:72px minmax(0,1fr);column-gap:12px}.pf-party .pf-pic{width:72px;height:52px}.pf-party > .pf-pic{grid-row:1}.pf-body > :is(.pf-slots,.pf-note),.pf-act{grid-column:1/-1}.pf-act{grid-row:auto;justify-items:stretch;text-align:left;max-width:none;margin-top:8px}.pf-slots li{flex:1 1 40%}}
+@media (max-width:560px){#pf-dlg{padding:8px}#pf-dlg .panel{padding:12px}.pf-jobs{grid-template-columns:1fr 1fr;gap:6px 12px}#pf-dlg .pf-end .btn{flex:1}.pf-cols .panel{padding:14px}.pf-party{grid-template-columns:72px minmax(0,1fr);column-gap:12px}.pf-party .pf-pic{width:72px;height:52px}.pf-party > .pf-pic{grid-row:1}.pf-body > :is(.pf-slots,.pf-note),.pf-act{grid-column:1/-1}.pf-act{grid-row:auto;justify-items:stretch;text-align:left;max-width:none;margin-top:8px}.pf-slots li{flex:1 1 40%}}
