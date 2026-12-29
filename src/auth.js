@@ -75,7 +75,7 @@
     const st = Object.assign({}, d.S); UI_ONLY.forEach(k => { if (k in S) st[k] = S[k]; });
     try { localStorage.setItem(KEY, JSON.stringify(st)); localStorage.setItem(HIST_KEY, JSON.stringify(d.H || {snaps: [], pics: {}})); } catch(e){}
     meta.gone = d.gone || meta.gone || []; meta.t = d.t || 0; meta.sig = sigOf(d); meta.adopt = 1; keep();
-    winKeep(); window.__resetting = true; location.reload();
+    window.__resetting = true; location.reload();
   }
 
   /* ---- talk to the Worker ---- */
@@ -195,7 +195,7 @@
       const first = meta.first; if (first){ delete meta.first; keep(); }
       if (!r.data){ busy = false; await push(true); return; }                              // nothing saved yet: save this device
       if (first){                                                                           // first login on this device
-        busy = false;
+        busy = false; winKeep();
         if (!hasChar) return apply(r.data, r.updated);
         const m = merge(mine, r.data); meta.base = r.updated; keep(); await push(true, m); return apply(m);
       }

@@ -230,11 +230,11 @@ async function online(req, origin, env, out){
   const now = Date.now(), old = await env.DB.prepare("SELECT data FROM hub86 WHERE k = 'online' AND t > ?").bind(now - 3e5).first();
   let c = old && JSON.parse(old.data);
   if (!c){
-    c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COALESCE(SUM(eur), 0) FROM kofi WHERE t >= ?) AS got, (SELECT MAX(t) FROM kofi WHERE mail IS NOT NULL) AS lost").bind(now, monthStart(now)).first();
+    c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COALESCE(SUM(eur), 0) FROM kofi WHERE t >= ?) AS got").bind(now, monthStart(now)).first();
     await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('online', ?, ?)").bind(JSON.stringify(c), now).run(); }
   await styleTimers(env); const off = [...await offKeys(env), ...(env.CLAUDE_BANNER_TOKEN ? [] : ["banner"])], ann = (await env.DB.prepare("SELECT MAX(t) AS t FROM announcements").first()).t || 0;   // ann: changed = the page fetches /announcements again
   const fx = await rates(env), cur = MONEY[(req.cf || {}).country], per = fx[cur] || 1;   // the support bar in the money of the visitor's country; not known = euros
-  return out({ok: true, ...c, got: c.got * per, lost: c.lost > now - 18e5 ? c.lost : 0, goal: COST * per, cur: fx[cur] ? cur : "EUR", off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // lost: a payment of the last half hour that belongs to no account yet (banner.js); hub: the page tells players their gear score goes to 86Hub
+  return out({ok: true, ...c, got: c.got * per, goal: COST * per, cur: fx[cur] ? cur : "EUR", off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
 }
 
 /* ---------- the support bar in the footer: what came in through Ko-fi this calendar month (UTC) against what the website costs ----------
