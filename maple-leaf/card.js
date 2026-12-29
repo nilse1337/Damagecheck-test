@@ -1,6 +1,6 @@
 /* The pictures that make themselves: mlCard(canvas, post) draws a post as a low, wide picture of 1280x352: a place from the game (../borders/*-sky.webp), the character of ClassicRank
    standing in it, the name and what happened, at most three numbers and at most two items. Everything else is in the part of the post that folds out (more in app.js).
-   CARD[kind] = {say, facts, pics}; a new kind of post needs a line there and one in ML_SCENES (and mlLine in src/auth/worker.js). The smallest letters are 50 high: on a phone the picture is about a quarter of its size.
+   CARD[kind] = {say, map, facts, pics}. mlCard gives back where everything stands ([what, x, y, w, h]), so app.js can lay links over it; a new kind of post needs a line there and one in ML_SCENES (and mlLine in src/auth/worker.js). The smallest letters are 50 high: on a phone the picture is about a quarter of its size.
    Test: src/test/mapleleaf_test.js */
 "use strict";
 const MLW = 1280, MLH = 352, ML_FACE = "Onest, system-ui, sans-serif";
@@ -22,10 +22,10 @@ async function mlEmblem(mark){
   if (symbols && at >= 0 && M[2] !== 9022) g.drawImage(symbols, (M[3] - 1) * 17, at * 17, 17, 17, 0, 0, 17, 17);
   return frames || symbols ? c : null;
 }
-const many = (n, w) => `${mlNum(n)} ${w}${n === 1 ? "" : "s"}`, itemPic = x => x && x.id ? `../icons/${x.id}.png` : null;
+const many = (n, w) => `${mlNum(n)} ${w}${n === 1 ? "" : "s"}`, itemPic = x => x && x.id ? {src: `../icons/${x.id}.png`, to: ["item", x.id]} : null;
 const CARD = {
   level: d => ({say: `reached level ${d.lv}`, facts: d.lv - d.from > 1 ? [`From level ${d.from}`] : []}),
-  grind: d => ({say: `trained for ${mlTime(d.min)}`, facts: [d.exp && `+${mlShort(d.exp)} EXP`, d.mesos && `+${mlShort(d.mesos)} mesos`, d.lv > d.from && `Level ${d.lv}`].filter(Boolean), pics: (d.drops || []).map(itemPic).filter(Boolean)}),
+  grind: d => ({say: `trained for ${mlTime(d.min)}`, map: d.map, facts: [d.exp && `+${mlShort(d.exp)} EXP`, d.mesos && `+${mlShort(d.mesos)} mesos`, d.lv > d.from && `Level ${d.lv}`].filter(Boolean), pics: [d.mid && {src: `../maps/small/${d.mid}.webp`, to: ["map", d.mid], wide: 1}, ...(d.drops || []).map(itemPic)].filter(Boolean)}),
   guild: d => ({say: `joined ${d.guild}`, facts: ["New guild"]}),
   gear: d => ({say: `reached gear score ${mlNum(d.score)}`, facts: ["New best", ...(d.from ? [`+${mlNum(d.score - d.from)}`] : [])]}),
   medal: d => ({say: d.got.length === 1 ? `earned ${ML_MEDALS[d.got[0][0]] || "a medal"}` : `earned ${d.got.length} medals`, facts: d.got.length === 1 ? [`${ML_RANKS[d.got[0][1]] || ""} medal`.trim()] : d.got.slice(0, 2).map(([k]) => ML_MEDALS[k] || "Medal")}),
@@ -39,21 +39,24 @@ function mlMedal(g, x, y, s, r){ const [a, b] = ML_METAL[r] || ML_METAL[1], cx =
   g.save(); g.translate(cx - s * .19, cy - s * .19); g.scale(s * .38 / 24, s * .38 / 24); g.fillStyle = "rgba(20,24,40,.5)"; g.fill(new Path2D(ML_LEAF)); g.restore(); }
 async function mlCard(c, p, mark){   // mark: with the logo, for a picture that is saved
   const d = p.data, C = CARD[p.kind](d), S = ML_SCENES[p.kind]; let h = 0; for (const x of p.name + p.kind + C.say) h = Math.imul(h ^ x.charCodeAt(0), 16777619) >>> 0;
-  const urls = (C.pics || []).slice(0, 2), [sky, me, art, ...icons] = await Promise.all([mlImg(`../borders/${S[h % S.length]}-sky.webp`), mlImg(mlAva(p)), d.mark ? mlEmblem(d.mark) : null, ...urls.map(mlImg), document.fonts.load("700 60px Onest")]); icons.pop();
+  const urls = (C.pics || []).slice(0, 2), [sky, me, art, ...icons] = await Promise.all([mlImg(`../borders/${S[h % S.length]}-sky.webp`), mlImg(mlAva(p)), d.mark ? mlEmblem(d.mark) : null, ...urls.map(u => mlImg(u.src)), document.fonts.load("700 60px Onest")]); icons.pop();
   const g = c.getContext("2d"); c.width = MLW; c.height = MLH; g.imageSmoothingEnabled = false;
   g.fillStyle = "#33507a"; g.fillRect(0, 0, MLW, MLH); if (sky) g.drawImage(sky, (h >>> 5) % (sky.naturalWidth - MLW / 2), sky.naturalHeight - MLH / 2, MLW / 2, MLH / 2, 0, 0, MLW, MLH);
   const dim = g.createLinearGradient(90, 0, 420, 0); dim.addColorStop(0, "rgba(14,20,32,.12)"); dim.addColorStop(1, "rgba(14,20,32,.8)"); g.fillStyle = dim; g.fillRect(0, 0, MLW, MLH);
   if (p.kind === "level"){ const l = g.createLinearGradient(40, 0, 260, 0); l.addColorStop(0, "rgba(255,240,170,0)"); l.addColorStop(.5, "rgba(255,246,200,.7)"); l.addColorStop(1, "rgba(255,240,170,0)"); g.fillStyle = l; g.fillRect(40, 0, 220, 326); }
   g.fillStyle = "rgba(8,12,24,.45)"; g.beginPath(); g.ellipse(150, 326, 66, 11, 0, 0, 7); g.fill(); if (me) g.drawImage(me, 150 - 50 * 3.5, 326 - 88 * 3.5, 336, 336);   // feet at 88 of 96
   // the items, right: whole steps of their own size stay sharp
-  const slots = [...icons.filter(Boolean).map(i => (x, y, s) => { const w = i.naturalWidth, t = i.naturalHeight, k = Math.min((s - 24) / w, (s - 24) / t), z = k >= 1 ? Math.floor(k * 2) / 2 : k; g.imageSmoothingEnabled = k < 1; g.drawImage(i, Math.round(x + (s - w * z) / 2), Math.round(y + (s - t * z) / 2), w * z, t * z); g.imageSmoothingEnabled = false; }),
+  const spots = [], slots = [...icons.map((i, n) => i && Object.assign((x, y, s) => { if (urls[n].wide){ const k = Math.min(i.naturalWidth, i.naturalHeight); g.save(); g.beginPath(); g.roundRect(x, y, s, s, 22); g.clip(); g.fillStyle = "#dfe8f2"; g.fillRect(x, y, s, s); g.imageSmoothingEnabled = true; g.drawImage(i, (i.naturalWidth - k) / 2, (i.naturalHeight - k) / 2, k, k, x, y, s, s); g.restore(); return; } const w = i.naturalWidth, t = i.naturalHeight, k = Math.min((s - 24) / w, (s - 24) / t), z = k >= 1 ? Math.floor(k * 2) / 2 : k; g.imageSmoothingEnabled = k < 1; g.drawImage(i, Math.round(x + (s - w * z) / 2), Math.round(y + (s - t * z) / 2), w * z, t * z); g.imageSmoothingEnabled = false; }, {to: urls[n].to})).filter(Boolean),
     ...(art ? [(x, y, s) => g.drawImage(art, x + (s - 102) / 2, y + (s - 102) / 2, 102, 102)] : []), ...(p.kind === "medal" ? d.got.slice(0, 2).map(([, r]) => (x, y, s) => mlMedal(g, x, y, s, r)) : [])], s = 132, left = MLW - 40 - slots.length * (s + 14) + 14;
-  slots.forEach((f, i) => { const x = left + i * (s + 14), y = (MLH - s) / 2; g.beginPath(); g.roundRect(x, y, s, s, 22); g.fillStyle = "rgba(255,255,255,.13)"; g.fill(); f(x, y, s); });
+  slots.forEach((f, i) => { const x = left + i * (s + 14), y = (MLH - s) / 2; g.beginPath(); g.roundRect(x, y, s, s, 22); g.fillStyle = "rgba(255,255,255,.13)"; g.fill(); f(x, y, s); spots.push([f.to || ["say"], x, y, s, s]); });
   // the text: name, what happened (smaller until it fits, else on two lines), the numbers
   const X = 334, max = (slots.length ? left - 34 : MLW - 44) - X, font = (px, w) => g.font = `${w} ${px}px ${ML_FACE}`, fit = (t, w, from, to) => { let px = from; font(px, w); while (g.measureText(t).width > max && px > to) font(px -= 2, w); return px; }, cut = t => { if (g.measureText(t).width <= max) return t; while (t && g.measureText(t + "…").width > max) t = t.slice(0, -1); return t.trimEnd() + "…"; };
   g.textAlign = "left"; let L = [C.say]; const px = fit(C.say, 700, 84, 54); if (g.measureText(C.say).width > max){ L = [""]; for (const w of C.say.split(" ")){ const t = (L[L.length - 1] + " " + w).trim(); if (g.measureText(t).width > max && L[L.length - 1] && L.length < 2) L.push(w); else L[L.length - 1] = t; } }
-  const facts = C.facts.length, full = 58 + L.length * (px + 10) + (facts ? 66 : 0); let y = (MLH - full) / 2 + 46;
-  fit(p.name, 600, 52, 50); g.fillStyle = "rgba(255,255,255,.82)"; g.fillText(p.name, X, y); y += 12; font(px, 700); g.fillStyle = "#fff"; L.forEach(t => { y += px + 6; g.fillText(cut(t), X, y); }); y += 70;
+  const facts = C.facts.length, full = 58 + L.length * (px + 10) + (C.map ? 62 : 0) + (facts ? 66 : 0); let y = (MLH - full) / 2 + 46;
+  fit(p.name, 600, 52, 50); g.fillStyle = "rgba(255,255,255,.82)"; g.fillText(p.name, X, y); spots.push([["me"], 60, 16, 200, MLH - 32], [["me"], X - 10, y - 46, g.measureText(p.name).width + 20, 60]); y += 12; font(px, 700); g.fillStyle = "#fff"; L.forEach(t => { y += px + 6; g.fillText(cut(t), X, y); spots.push([["say"], X - 10, y - px * .8, Math.min(max, g.measureText(t).width) + 20, px + 4]); });
+  if (C.map){ y += 62; font(50, 600); const t = cut(C.map), w = g.measureText(t).width; g.fillText(t, X, y); if (d.mid){ g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(X, y + 9, w, 3); spots.push([["map", d.mid], X - 10, y - 46, w + 20, 62]); } }
+  y += 70;
   let x = X; C.facts.forEach((t, i) => { font(50, 500); const w = g.measureText(t).width; if (i && x + w > X + max) return; g.fillStyle = i ? "rgba(255,255,255,.82)" : "#ffd97a"; g.fillText(cut(t), x, y); x += w + 40; });
   if (mark){ font(30, 600); g.textAlign = "right"; g.fillStyle = "rgba(255,255,255,.85)"; g.fillText("maple-leaf.it", MLW - 28, 44); const w = g.measureText("maple-leaf.it").width; g.save(); g.translate(MLW - 28 - w - 40, 18); g.scale(1.300, 1.300); g.fillStyle = "#ff6a55"; g.fill(new Path2D(ML_LEAF)); g.restore(); }
+  return spots;
 }
