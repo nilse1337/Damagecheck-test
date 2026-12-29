@@ -41,6 +41,11 @@ Evening of 29 Dec: + the camera scan of iNakula (3 photos, in 42 strips a field 
 per text and counted 4 times, `INIT=statrec.pt LR=4e-4 train.py n1.onnx syn.tsv,real.tsv 6 25600`: 30 min. The 42 test photos 878 -> 883 of 888 strips, 20 photos kept apart
 381 = 381 of 423, whole reader on 39 photos 819 -> 823 of 872 values. The last checkpoint, no average.
 
+Night of 29 Dec: names of the PC scans (Niels: many wrong names in the ranking). 445 PC pictures with the name checked on ClassicRank, each also shrunk or
+stretched 4 times, name strip only (at most 40 per name, counted 4 times), names of 55 characters kept apart; with the same syn.tsv + real.tsv, 6 epochs of
+25600, `INIT=statrec.pt LR=4e-4`, 30 min. Shipped: 0.2 old + 0.8 new. Kept-apart names 328 -> 365 of 430 strips (I = l), 42 test photos 883 -> 885 of 888,
+20 photos kept apart 381 -> 380 of 423.
+
 ## Photos that can't be read
 `statFault` (src/statrec.js) calls a photo "bright" or "blur"; the camera then takes a new one and a gallery photo gets a notice.
 After changing it: `node src/test/photo_fault.js <debug clone>` (42 readable photos + the bad ones in `src/test/photo_fault.json`).

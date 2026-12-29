@@ -223,6 +223,7 @@ document.addEventListener("click", async e => {
   else if (d.bud || d.ask){ const [w, n] = (d.ask || "").split("/"), on = d.ask ? !d.on : d.on === "1", home = b.closest("#near"); b.disabled = true;
     const r = await act("bud", d.ask ? {world: w, name: n, on} : {pid: d.bud, on}, ({who: p}) => toast(!on || !p ? "Done" : p.rel === "bud" ? `You and ${p.name} are buddies now` : p.rel === "follow" ? `You follow ${p.name} now` : `Asked ${p.name}`)); b.disabled = false; if (!r.ok) return;
     if (home && on){ b.disabled = true; b.textContent = r.who && r.who.rel === "follow" ? "Following" : "Asked"; LIKE = LIKE.filter(p => d.ask ? p.pid || p.name !== n : p.pid !== d.bud); }
+    if (!home) LIKE = null;
     await loadBuds(); ME.me.asks = BUDS.asked.length; bar(); drawSide(); if ($("crew")) $("crew").innerHTML = crew(1); document.querySelectorAll("[data-q]").forEach(i => i.value && search(i)); STALE = STALE || filter === "bud" && !!main.querySelector("[data-filter]"); if (STALE && !dlg.open) fresh(); if (WHO && WHO.pid === d.bud && location.hash === "#u/" + d.bud){ if (on || !WHO.any) route(); else location.hash = "#buddies"; } }
   else if ("whomenu" in d) menu(b, [["Block", () => block(WHO), "no"]]);
   else if (d.unblock) act("block", {pid: d.unblock, on: false}, () => settings());
