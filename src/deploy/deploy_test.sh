@@ -22,7 +22,7 @@ for f in [f for k in ('monster','item','map') for f in glob.glob(f'{t}/{k}/**/*.
     s=open(f,encoding='utf-8').read().replace('<head>','<head>\n<meta name="robots" content="noindex,nofollow">',1)
     open(f,'w',encoding='utf-8').write(s)
 PY
-cp /home/claude/acc-sim/{scan.js,mapdata.json} $T/ && mkdir -p $T/ocr && cp -ru /home/claude/mob-filer/ocr/. $T/ocr/ && cp /home/claude/mob-filer/og.png /home/claude/mob-filer/maker.png /home/claude/mob-filer/forest.webp /home/claude/mob-filer/kerning.webp /home/claude/mob-filer/kclouds.webp $T/
+cp /home/claude/acc-sim/{scan.js,mapdata.json,sitefoot.js} $T/ && mkdir -p $T/ocr && cp -ru /home/claude/mob-filer/ocr/. $T/ocr/ && cp /home/claude/mob-filer/og.png /home/claude/mob-filer/maker.png /home/claude/mob-filer/forest.webp /home/claude/mob-filer/kerning.webp /home/claude/mob-filer/kclouds.webp $T/
 cd $T && git add -A && git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -q -m "$MSG
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
