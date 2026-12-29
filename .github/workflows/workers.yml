@@ -10,13 +10,15 @@
 # Optional: CLAUDE_REQUEST_TOKEN (API token of the Claude task "Handle a request") goes on damagecheck-auth too, for admin > Requests > Send to Claude.
 # Optional: HUB86_KEY (86Hub API key) goes on damagecheck-auth too, for the guild tiles.
 # Optional: MCT_KEY (Maple Classic Tracker key) goes on damagecheck-auth too, for the level and EXP of players who track there.
+# Optional: DISCORD_BOT_TOKEN (the bot token of a Discord app) switches on the party finder's bot: the Action puts it on damagecheck-auth with the app's id
+#   and public key, gives Discord the commands (src/auth/commands.json), the Worker's address and what the bot may do in a server.
 # Only the code is replaced: every binding, variable and secret set in the Cloudflare dashboard (DB, DISCORD_*, ADMIN_IDS, GH_TOKEN, ...)
 # is kept (keep_bindings), and the Worker keeps its own compatibility date.
 name: Deploy workers
 on:
   push:
     branches: [main]
-    paths: ["src/auth/worker.js", "src/relay/worker.js"]
+    paths: ["src/auth/worker.js", "src/auth/commands.json", "src/relay/worker.js"]
   workflow_dispatch:
     inputs:
       which:
@@ -56,6 +58,7 @@ jobs:
           CLAUDE_REQUEST_TOKEN: ${{ secrets.CLAUDE_REQUEST_TOKEN }}
           HUB86_KEY: ${{ secrets.HUB86_KEY }}
           MCT_KEY: ${{ secrets.MCT_KEY }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           WHICH: ${{ github.event.inputs.which }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
@@ -77,7 +80,7 @@ jobs:
               -F "worker.js=@$2;filename=worker.js;type=application/javascript+module" | jq -e '.success' > /dev/null
             echo "Deployed $1 from $2 (compatibility date $date)"
           }
-          if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-debug" ]; } && changed src/auth/worker.js; then
+          if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-debug" ]; } && { changed src/auth/worker.js || changed src/auth/commands.json; }; then
             deploy damagecheck-auth src/auth/worker.js
             if [ -n "$CLASSICRANK_KEY" ]; then
               jq -n '{name: "CLASSICRANK_KEY", text: (env.CLASSICRANK_KEY | gsub("^\\s*(Bearer\\s+)?|\\s+$"; "")), type: "secret_text"}' \
@@ -116,5 +119,17 @@ jobs:
               # may our key ask for a player? (a made-up Discord id: the answer is just "not playing")
               echo "Maple Classic Tracker player call: HTTP $(curl -sS -m 20 -o /dev/null -w '%{http_code}' -X POST -H "X-Partner-Key: $MCT_KEY" -H "Content-Type: application/json" -d '{"discord_id":"123456789012345678"}' https://mapleclassictracker.app/api/partner/current-map || true) (200 = works)"
             else echo "::warning::Secret MCT_KEY is not set: no level and EXP from Maple Classic Tracker"; fi
+            if [ -n "$DISCORD_BOT_TOKEN" ]; then
+              export DISCORD_BOT_TOKEN="$(printf %s "$DISCORD_BOT_TOKEN" | tr -d '[:space:]' | sed 's/^Bot//')"
+              dc() { curl -fsS -m 30 -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H "User-Agent: DiscordBot (https://damagecheck.it, 1.0)" -H "Content-Type: application/json" "$@"; }
+              app=$(dc https://discord.com/api/v10/applications/@me); export DISCORD_APP_ID=$(jq -r .id <<< "$app") DISCORD_PUBLIC_KEY=$(jq -r .verify_key <<< "$app")
+              for k in DISCORD_BOT_TOKEN DISCORD_PUBLIC_KEY DISCORD_APP_ID; do
+                jq -n --arg k "$k" '{name: $k, text: env[$k], type: "secret_text"}' \
+                  | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null; done
+              dc -X PUT --data-binary @src/auth/commands.json "https://discord.com/api/v10/applications/$DISCORD_APP_ID/commands" | jq -r '"Discord commands: " + (map(.name) | join(", "))'
+              # Discord calls the address at once and only takes it when the Worker answers with the new key. 19456 = see channels, send messages, embed links
+              jq -n '{interactions_endpoint_url: "https://damagecheck-auth.damagecheck.workers.dev/discord", integration_types_config: {"0": {oauth2_install_params: {scopes: ["applications.commands", "bot"], permissions: "19456"}}}}' > app.json
+              for n in 1 2 3 4 5 6; do sleep 10; dc -X PATCH --data-binary @app.json https://discord.com/api/v10/applications/@me > /dev/null && { echo "Discord bot connected"; break; } || [ $n -lt 6 ] || { echo "::error::Discord did not take the Worker's address"; exit 1; }; done
+            else echo "::notice::Secret DISCORD_BOT_TOKEN is not set: no Discord bot for the party finder"; fi
           fi
           if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; } && changed src/relay/worker.js; then deploy damagecheck-debug src/relay/worker.js; fi

@@ -1,0 +1,170 @@
+[
+ {
+  "name": "party",
+  "description": "Find people for a party quest or a training map",
+  "type": 1,
+  "integration_types": [
+   0
+  ],
+  "contexts": [
+   0,
+   1
+  ],
+  "options": [
+   {
+    "type": 1,
+    "name": "queue",
+    "description": "Join a party that suits you, or be put with the next players",
+    "options": [
+     {
+      "type": 3,
+      "name": "what",
+      "description": "Party quest or map, type to search",
+      "required": true,
+      "autocomplete": true
+     },
+     {
+      "type": 3,
+      "name": "character",
+      "description": "Which of your characters, the last one you scanned if empty",
+      "autocomplete": true
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "name": "make",
+    "description": "Make a party with your own requirements",
+    "options": [
+     {
+      "type": 3,
+      "name": "what",
+      "description": "Party quest or map, type to search",
+      "required": true,
+      "autocomplete": true
+     },
+     {
+      "type": 4,
+      "name": "size",
+      "description": "Places on a map, a party quest has its own number",
+      "min_value": 2,
+      "max_value": 6
+     },
+     {
+      "type": 4,
+      "name": "level_from",
+      "description": "Lowest level",
+      "min_value": 1,
+      "max_value": 200
+     },
+     {
+      "type": 4,
+      "name": "level_to",
+      "description": "Highest level",
+      "min_value": 1,
+      "max_value": 200
+     },
+     {
+      "type": 3,
+      "name": "job",
+      "description": "Only this job, everyone if empty",
+      "choices": [
+       {
+        "name": "Warrior",
+        "value": "warrior"
+       },
+       {
+        "name": "Magician",
+        "value": "magician"
+       },
+       {
+        "name": "Cleric",
+        "value": "cleric"
+       },
+       {
+        "name": "Bowman",
+        "value": "bowman"
+       },
+       {
+        "name": "Thief",
+        "value": "thief"
+       }
+      ]
+     },
+     {
+      "type": 3,
+      "name": "note",
+      "description": "Something others should know",
+      "max_length": 120
+     },
+     {
+      "type": 5,
+      "name": "voice",
+      "description": "With voice chat"
+     },
+     {
+      "type": 3,
+      "name": "character",
+      "description": "Which of your characters, the last one you scanned if empty",
+      "autocomplete": true
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "name": "list",
+    "description": "Open parties that suit your character",
+    "options": [
+     {
+      "type": 3,
+      "name": "character",
+      "description": "Which of your characters, the last one you scanned if empty",
+      "autocomplete": true
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "name": "status",
+    "description": "The party you are in"
+   },
+   {
+    "type": 1,
+    "name": "leave",
+    "description": "Leave your party"
+   },
+   {
+    "type": 1,
+    "name": "setup",
+    "description": "Post new parties in a channel of this server (for its managers)",
+    "options": [
+     {
+      "type": 3,
+      "name": "world",
+      "description": "Which world",
+      "required": true,
+      "choices": [
+       {
+        "name": "Windia",
+        "value": "windia"
+       },
+       {
+        "name": "Zenith",
+        "value": "zenith"
+       }
+      ]
+     },
+     {
+      "type": 7,
+      "name": "channel",
+      "description": "Where to post, empty to stop",
+      "channel_types": [
+       0,
+       5
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]
