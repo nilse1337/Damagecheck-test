@@ -64,5 +64,5 @@ commit -m "Go live: test PR $*"
 
 A=$T/../artifact; rm -rf "$A"; mkdir -p "$A"
 cp --parents index.html scan.js mapdata.json drops.json mctdrops.json exprates.json $(git diff --name-only --diff-filter=d HEAD^ -- mobs borders maps/mark tools '*.webp' ':!maps' ':!icons') "$A/"
-sed -i -E 's#href="(monster|item|map)/"#href="https://damagecheck.it/\1/"#g' "$A/index.html"
+sed -i -E 's#href="(monster|item|map|api)/"#href="https://damagecheck.it/\1/"#g' "$A/index.html"
 say "Next: 1. check the site in $M  2. there: git push -f origin HEAD:<your branch>, PR, merge  3. git -C $L push origin live  4. publish $A to the artifact"
