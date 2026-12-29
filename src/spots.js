@@ -4,7 +4,7 @@
 const SPOT_MQ = matchMedia("(min-width:1700px)"), SPOT_KEY = "dc_spots_v1", SPOT_TURN = 8000, SPOT_API = "https://damagecheck-auth.damagecheck.workers.dev/spot/";
 const SPOT = {d:null, t:0, at:{left:0, right:0}, key:"", pic:null, mine:null};
 try { SPOT.d = JSON.parse(localStorage.getItem(SPOT_KEY)); } catch(e){}   // what was there last time, so the page doesn't move while loading
-const SPOT_SHUT = "dc_spots_shut_v1"; let spotShut = {}; try { spotShut = JSON.parse(localStorage.getItem(SPOT_SHUT)) || {}; } catch(e){}   // closed with the cross: {left: the day}, gone on this device for the rest of that day
+const SPOT_SHUT = "dc_spots_shut_v1"; let spotShut = {}; try { spotShut = JSON.parse(localStorage.getItem(SPOT_SHUT)) || {}; } catch(e){}   // closed with the cross, or both with "Turn off ads": {left: the day}, gone on this device for the rest of that day
 const spotOff = () => window.__siteOff || SPOT.d && SPOT.d.off || [], spotOn = side => !!SPOT.d && !spotOff().includes("spot-" + side) && spotShut[side] !== new Date().toDateString();
 const spotHost = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return ""; } };
 async function spotLoad(){
@@ -20,9 +20,8 @@ function spotDraw(){
     let el = document.querySelector(".spot." + s); if (!sides.includes(s)){ if (el) el.remove(); continue; }
     if (!el){ el = document.createElement("aside"); el.className = "spot " + s; el.setAttribute("aria-label", "Advertisement"); document.body.appendChild(el); }
     const ads = L(s), a = ads[SPOT.at[s] % ads.length];
-    el.innerHTML = a ? `<a class="spbox" href="${esc(a.link)}" target="_blank" rel="sponsored noopener" title="${esc(a.name)} · ${esc(spotHost(a.link))}"><img src="${SPOT_API + a.id}" alt="${esc(a.name)}"></a><p><span>Ad</span><a href="#advertise">Advertise here</a></p>`
-      : `<a class="spbox free" href="#advertise"><b>Your ad here</b><span>Show your guild, tool or channel to MapleStory Classic players</span><i>See how</i></a>`;
-    el.insertAdjacentHTML("beforeend", `<button type="button" class="spx" data-spx="${s}" title="Close ad" aria-label="Close ad">✕</button>`);
+    el.innerHTML = `<div class="sptop"><span>Ad</span><button type="button" class="linkbtn" data-spx="left right">Turn off ads</button><button type="button" class="spx" data-spx="${s}" title="Close ad" aria-label="Close ad"></button></div>` + (a ? `<a class="spbox" href="${esc(a.link)}" target="_blank" rel="sponsored noopener" title="${esc(a.name)} · ${esc(spotHost(a.link))}"><img src="${SPOT_API + a.id}" alt="${esc(a.name)}"></a><p><a href="#advertise">Advertise here</a></p>`
+      : `<a class="spbox free" href="#advertise"><b>Your ad here</b><span>Show your guild, tool or channel to MapleStory Classic players</span><i>See how</i></a>`);
   }
 }
 setInterval(() => {
@@ -30,7 +29,7 @@ setInterval(() => {
   if (Date.now() - (SPOT.turned || 0) >= SPOT_TURN && !document.querySelector(".spot:is(:hover,:focus-within),.modal.open")){ SPOT.turned = Date.now(); SPOT.at.left++; SPOT.at.right++; }
   spotDraw();
 }, 1000);
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-spx]"); if (!b) return; spotShut[b.dataset.spx] = new Date().toDateString(); try { localStorage.setItem(SPOT_SHUT, JSON.stringify(spotShut)); } catch(e){} spotDraw(); });
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-spx]"); if (!b) return; for (const s of b.dataset.spx.split(" ")) spotShut[s] = new Date().toDateString(); try { localStorage.setItem(SPOT_SHUT, JSON.stringify(spotShut)); } catch(e){} spotDraw(); });
 SPOT_MQ.addEventListener("change", () => SPOT.d && spotDraw()); if (SPOT.d) spotDraw();
 
 /* ---------- #advertise ---------- */
