@@ -874,6 +874,7 @@ th{padding:8px 8px!important}
 .msmain .ok b{color:var(--good)}.msmain .near b{color:var(--warn)}.msmain .bad b{color:var(--bad)}
 .msmain>:only-child,.msrows .wide{grid-column:1/-1}.msmain:last-child{padding:0;margin:0;border:0}
 .mstat :is(span,dt){display:flex;align-items:center;gap:7px}.mstat svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+.iprice{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:12px 16px}.iprice a{color:inherit;text-decoration:none}.iprice a:hover b{text-decoration:underline}.iprice b{display:block;font-size:18px;line-height:1.35;font-weight:800;font-variant-numeric:tabular-nums}.iprice a b{color:var(--tamber,#fcd34d)}.iprice i{font-style:normal;font-size:12px;font-weight:600;color:var(--muted)}.iprice small{display:block;font-size:12px;color:var(--muted)}.iprice span{font-size:12.5px;color:var(--muted)}
 .msrows>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}.msrows dd{margin:0;font-size:14px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kst.ok b{color:var(--good)}.kst.near b{color:var(--warn)}.kst.bad b{color:var(--bad)}
 .elchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
@@ -2732,7 +2733,7 @@ body.mdrawer .dbgstyle{display:none!important}
 @media (max-width:860px){.sechead.listsw{flex-wrap:wrap}.sechead.listsw .sh-sub{order:1;flex:0 0 100%;max-width:none;max-height:0;white-space:normal;transition:max-height .35s ease,opacity .25s}.sechead.listsw .on+.sh-sub{max-width:none;max-height:40px;margin:4px 0 0}}
 @media (max-width:600px){.listsw button{margin-right:14px}.listsw button:last-of-type{margin-right:0}body .sechead.listsw b{font-size:18px}body.st9 .sechead.listsw b::after{content:none}body.st5 .sechead.listsw b::after{width:80px}body.st10 .sechead.listsw b{font-size:16px}}
 .list.maps .fpanel>:not(.fmap),.list.drops .fpanel>:not(.fdrop),.list:not(.maps):not(.drops) :is(.fmap,.fdrop){display:none}.fwide{grid-column:1/-1}
-.mlvr{display:flex;gap:12px;font-size:13px;font-weight:600}.mlvr label{display:flex;align-items:center;gap:8px}.mlvr input{width:84px}
+.mlvr{display:flex;gap:12px;font-size:13px;font-weight:600}.mlvr label{display:flex;align-items:center;gap:8px}.mlvr input{width:84px}.mlvr input[data-mz]{width:110px}
 .fpanel.fpanel{background-color:var(--bg)!important}@media (max-width:760px){.qbar .fpanel{top:120px;right:8px;max-height:calc(100vh - 190px);max-height:calc(100dvh - 128px - var(--footH,62px));overscroll-behavior:contain;padding-bottom:88px}}   /* phones: the panel opened below the screen; dvh: the browser's own bar pushes the footer up */
 /* the towns in the search bar: a few of them, the rest slides open while the mouse is on them (touch: a tap on "+6"); see qFold() */
 .qchip{overflow:hidden;box-sizing:border-box;max-width:180px}.list.maps .qchip{transition:max-width .3s ease,margin .3s ease,padding .3s ease,opacity .2s,background .15s,border-color .15s,color .15s,box-shadow .15s}
@@ -3413,6 +3414,8 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
             <div class="fsec fcols"><h4>Columns in the list</h4><div class="colchips" id="colChips"></div></div>
             <div class="fsec fmap fdrop fwide"><h4 id="fLvT">Monster level</h4><div class="colchips"><button type="button" class="colchip" data-mlv="me">Near my level</button><button type="button" class="colchip" data-mlv="1-9">1–9</button><button type="button" class="colchip" data-mlv="10-19">10–19</button><button type="button" class="colchip" data-mlv="20-29">20–29</button><button type="button" class="colchip" data-mlv="30-39">30–39</button><button type="button" class="colchip" data-mlv="40-49">40–49</button><button type="button" class="colchip" data-mlv="50-">50+</button></div>
               <div class="mlvr"><label>From <input type="number" class="txt" data-mf="lo" min="1" max="200" inputmode="numeric" placeholder="1"></label><label>to <input type="number" class="txt" data-mf="hi" min="1" max="200" inputmode="numeric" placeholder="any"></label></div></div>
+            <div class="fsec fdrop fwide"><h4>Price in mesos (Cozy Markets)</h4>
+              <div class="mlvr"><label>From <input type="text" class="txt" id="fPrice" data-mf="price" data-mz="1" inputmode="text" autocomplete="off" placeholder="10k"></label><label>to <input type="text" class="txt" data-mf="priceHi" data-mz="1" inputmode="text" autocomplete="off" placeholder="1.5m"></label></div></div>
             <div class="fsec fmap"><h4>For your character</h4>
               <label class="ftoggle"><input type="checkbox" data-mf="hit"> Monsters I always hit (100%)</label>
               <label class="flab">Hits to kill</label><select data-mf="ko"><option value="">Any</option><option value="1">1 hit</option><option value="2">2 hits or fewer</option><option value="3">3 hits or fewer</option></select>
@@ -3428,8 +3431,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
             <div class="fsec fdrop"><h4>The item</h4>
               <label class="flab">Type of equip</label><select data-mf="sub" id="fSub"><option value="">Any</option></select>
               <label class="flab">Gives</label><select data-mf="st" id="fSt"><option value="">Any stat</option></select>
-              <label class="flab">Scroll success</label><select data-mf="rate"><option value="">Any</option><option value="Lesser">100% (Lesser)</option><option value="Intermediate">60% (Intermediate)</option><option value="Greater">10% (Greater)</option></select>
-              <label class="flab">Usual price</label><select data-mf="price"><option value="">Any</option><option value="10000">10k or more</option><option value="100000">100k or more</option><option value="1000000">1m or more</option></select></div>
+              <label class="flab">Scroll success</label><select data-mf="rate"><option value="">Any</option><option value="Lesser">100% (Lesser)</option><option value="Intermediate">60% (Intermediate)</option><option value="Greater">10% (Greater)</option></select></div>
             <div class="note fdrop fwide">Only equips have a level and a job, so those two filters leave the other items out.</div>
             <div class="note fmap fwide">A map stays in the list when at least half of its spawns fit the level and character filters.</div>
           </div>
