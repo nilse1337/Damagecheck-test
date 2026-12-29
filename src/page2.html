@@ -129,20 +129,20 @@ button,input,select{font:inherit;color:inherit}
 
 /* header */
 header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 20px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-/* the bar on top to switch between our sites; the same one is on Quester (its assets/style.css) */
-#siteSw{position:fixed;left:0;right:0;top:0;z-index:45;display:flex;justify-content:center;gap:4px;height:46px;padding:0 12px;background:linear-gradient(var(--panel),var(--panel)) var(--bg);border-bottom:1px solid var(--line2);font-size:14px;font-weight:700;transform:translateY(-101%);transition:transform .22s ease .15s}
-#siteSw.open{transform:none;box-shadow:0 8px 24px #0007;transition-delay:.08s}
-#siteSw::after{content:"";position:absolute;left:0;right:0;top:100%;height:6px}
-#siteSw a{display:flex;align-items:center;gap:7px;padding:0 16px;white-space:nowrap;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}
-#siteSw:not(.open) a{visibility:hidden;transition:visibility 0s .4s}
-#siteSw a[hidden]{display:none}
-#siteSw a:hover{color:var(--text)}
-#siteSw a[aria-current]{color:var(--text);border-color:var(--accent)}
-#siteSw :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-#siteSw button{position:absolute;z-index:1;top:100%;left:50%;transform:translateX(-50%);height:16px;padding:0 12px;border:1px solid var(--line2);border-top:0;border-radius:0 0 9px 9px;background:var(--panel2);color:var(--muted);font-family:inherit;font-weight:700;font-size:10px;line-height:1;white-space:nowrap;cursor:pointer}
-@media (max-width:700px){#siteSw{padding:0 4px;font-size:12.5px}#siteSw a{flex:1;justify-content:center;padding:0 4px}#siteSw button{left:auto;right:62px;transform:none;width:44px;height:20px;padding:0;font-size:12px}#siteSw button span{display:none}}
-@media (prefers-reduced-motion:reduce){#siteSw{transition:none}}
 .logo{width:38px;height:38px;display:grid;place-items:center;background:none;border:0}
+/* the icon of the site opens a list of our other sites; the same list is on Quester (its index.html) */
+header .logo{width:auto;height:42px;display:flex;align-items:center;gap:5px;padding:0 6px 0 3px;border:1px solid transparent;border-radius:10px;background:none;color:var(--muted);cursor:pointer;flex:none;filter:none}
+header .logo::after{content:"";width:6px;height:6px;margin-top:-3px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+header .logo:is(:hover,[aria-expanded=true]){background:var(--panel2);border-color:var(--line2);color:var(--text)}
+header .logo[aria-expanded=true]::after{transform:translateY(3px) rotate(225deg)}
+#siteMenu{position:absolute;z-index:3;min-width:270px;padding:8px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(var(--popbg,var(--panel)),var(--popbg,var(--panel))) var(--bg);box-shadow:0 14px 34px #0009}
+html body > header.smenu{z-index:30!important}body.st10.light #siteMenu{--accent:#566900;--muted:#4a4d78}
+#siteMenu[hidden],#siteMenu [hidden]{display:none!important}
+#siteMenu a{display:flex;align-items:center;gap:14px;padding:11px 12px;border-radius:8px;color:var(--text);text-decoration:none}
+#siteMenu a:is(:hover,:focus-visible){background:color-mix(in srgb,var(--text) 10%,transparent)}
+#siteMenu .si{flex:none;width:36px;font-size:27px;line-height:36px;text-align:center}#siteMenu img{display:block;width:36px;height:36px;image-rendering:pixelated}
+#siteMenu b{display:block;font:400 12px/1.4 "Press Start 2P",monospace}#siteMenu b i{font-style:normal;color:var(--accent)}
+#siteMenu small{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
 .title b.pxbrand,body[class] .title b.pxbrand{font-family:"Press Start 2P",var(--mono)!important;font-size:13px!important;line-height:1.25;letter-spacing:0;font-weight:400;white-space:nowrap;margin-bottom:3px}
 .title b.pxbrand i{font-style:normal;color:var(--accent)}
 body.st6 .title b.pxbrand i{-webkit-text-fill-color:#2ef5c8}
@@ -2467,7 +2467,7 @@ html.camopen,html.camopen body{overflow:hidden!important;overscroll-behavior:non
 .gcritem.locked .gcrwarn{display:none}.gcritem.locked input,.gcritem.locked select{opacity:.75;border-color:rgba(34,197,94,.35)}
 .gcritem.justlocked{animation:gclock .6s ease-out}@keyframes gclock{0%{box-shadow:0 0 0 0 rgba(34,197,94,.8);transform:scale(1)}40%{transform:scale(1.02)}100%{box-shadow:0 0 0 16px rgba(34,197,94,0);transform:scale(1)}}
 .gcrbtns .btn[disabled]{opacity:.55}
-.gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}body > header .logo,body > header .title{cursor:pointer}
+.gcfly{position:fixed;z-index:2147483600;pointer-events:none;border-radius:10px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}.impgearwrap.noeq{grid-template-columns:minmax(0,1fr)}body > header .title{cursor:pointer}
 .maker{display:flex;align-items:center;gap:14px;margin:4px 0 14px;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line2)}.maker small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.maker b{display:block;font-size:17px}.maker span{display:block;font-size:12.5px;color:var(--muted)}
 .makerpic{width:72px;height:72px;flex:0 0 auto;padding:0;border:0;background:transparent;cursor:pointer}.makerpic img{width:100%;height:100%;image-rendering:pixelated;object-fit:contain;transform-origin:50% 100%}
 .makerpic.bounce img{animation:mkbounce .45s cubic-bezier(.3,1.6,.5,1)}@keyframes mkbounce{0%{transform:translateY(0) scale(1,1)}30%{transform:translateY(-16px) scale(.94,1.08)}60%{transform:translateY(0) scale(1.08,.92)}100%{transform:translateY(0) scale(1,1)}}
@@ -3376,21 +3376,8 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
 .ei.crosshair{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M232%2C116h-4.72A100.21%2C100.21%2C0%2C0%2C0%2C140%2C28.72V24a12%2C12%2C0%2C0%2C0-24%2C0v4.72A100.21%2C100.21%2C0%2C0%2C0%2C28.72%2C116H24a12%2C12%2C0%2C0%2C0%2C0%2C24h4.72A100.21%2C100.21%2C0%2C0%2C0%2C116%2C227.28V232a12%2C12%2C0%2C0%2C0%2C24%2C0v-4.72A100.21%2C100.21%2C0%2C0%2C0%2C227.28%2C140H232a12%2C12%2C0%2C0%2C0%2C0-24Zm-92%2C87v-3a12%2C12%2C0%2C0%2C0-24%2C0v3a76.15%2C76.15%2C0%2C0%2C1-63-63h3a12%2C12%2C0%2C0%2C0%2C0-24H53a76.15%2C76.15%2C0%2C0%2C1%2C63-63v3a12%2C12%2C0%2C0%2C0%2C24%2C0V53a76.15%2C76.15%2C0%2C0%2C1%2C63%2C63h-3a12%2C12%2C0%2C0%2C0%2C0%2C24h3A76.15%2C76.15%2C0%2C0%2C1%2C140%2C203ZM128%2C84a44%2C44%2C0%2C1%2C0%2C44%2C44A44.05%2C44.05%2C0%2C0%2C0%2C128%2C84Zm0%2C64a20%2C20%2C0%2C1%2C1%2C20-20A20%2C20%2C0%2C0%2C1%2C128%2C148Z'/%3E%3C/svg%3E")}
 </style>
 <button type="button" class="skiplink" id="skipLink">Skip to content</button>
-<nav id="siteSw" aria-label="Our sites"><button type="button" aria-expanded="false" aria-label="Switch site"><span>Switch site </span>▾</button><a href="./">🍁 Damage Check</a><a href="quester/">📜 Quester</a><a href="party-finder/" hidden>⚔️ Party Finder</a></nav>
-<script>
-{ const [dc, q, pf] = document.querySelectorAll("#siteSw a");
-  (window.__party ? pf : dc).setAttribute("aria-current", "page");
-  if (location.hostname !== "damagecheck.it"){ pf.hidden = false; q.href = "quester-proef/"; } }   // the party finder is only on the test site so far, Quester has a trial copy there
-{ const n = document.getElementById("siteSw"), b = n.querySelector("button"), set = o => { n.classList.toggle("open", o); b.setAttribute("aria-expanded", o); };
-  // a mouse at the top edge opens it, a tap or the keyboard does so on the button
-  addEventListener("pointermove", e => { const o = n.contains(e.target); if (e.pointerType === "mouse" && o !== n.classList.contains("open")) set(o); }, {passive: true});
-  document.documentElement.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") set(false); });   // out of the window
-  b.onclick = e => { if (e.pointerType !== "mouse") set(!n.classList.contains("open")); };
-  n.onfocusout = e => { if (!n.contains(e.relatedTarget)) set(false); };
-  addEventListener("pointerdown", e => { if (!n.contains(e.target)) set(false); }); }
-</script>
 <header>
-  <div class="logo" title="MS Classic Damage Check"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></div>
+  <button type="button" class="logo" id="siteBtn" title="Switch site" aria-label="Switch site" aria-expanded="false"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></button>
   <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span><small class="onl" id="onlineNow" hidden><span class="onlp" hidden title="People on damagecheck.it right now"><i></i><em></em> online</span><span class="scn" hidden><em class="odo" aria-hidden="true"></em> scans</span></small></h1>
   <nav class="nav" aria-label="Pages"><a href="#calc" id="navCalc" data-tip="<b><i class=mhome></i> Home</b><br>Your character, quick answers and every monster with your hit rate, hits to kill and EXP."><i class=mhome></i> Home</a><a href="#gear" id="navGear" data-tip="<b>🛡 Gear &amp; Upgrades</b><br>Your equipment, your build, and which upgrades add the most damage (with prices).">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="#history" id="navHist" data-tip="<b>📜 Characters</b><br>Every scan you made, per character. Switch between your characters here.">📜 Characters</a><a href="#tools" id="navTools" data-tip="<b>🧰 Tools</b><br>Other free fan-made tools for MapleStory Classic World.">🧰 Tools</a></nav>
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
@@ -5848,7 +5835,21 @@ const tourPending = () => !window.__party && !window.__win && (S.tour === undefi
 window.__tourAfterImport = () => tourAfterImport();
 function tourAfterImport(){ S.importDone = Date.now(); if (NEWSCAN_NOTOUR){ NEWSCAN_NOTOUR = false; if (S.tour === undefined) S.tour = "off"; save(); return false; } save(); if (!tourPending()) return false; setTimeout(() => { tourStart("short"); }, 450); return true; }
 setTimeout(() => { if (S.importDone && tourPending() && !document.querySelector(".modal.open")) tourStart("short"); }, 400);
+<<<<<<< ours
 var WELCOME_PEEK = !!(window.__party || window.__win);
+=======
+var WELCOME_PEEK = !!window.__party;
+{ const b = $("siteBtn"), img = b.firstElementChild, dc = img.src, pf = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAACM0lEQVR42q1VP2gTURj/vSSCNtRVOAwXyHZHhEBAhyoki0KkoyVbBqGbAVOXDh0cXDQBpQ7dsnW2EDDLCVJKjwqBlrvtaA7K0dItQR2knMPlHff+3an1m9733vf9fu/7874HKMTQ9NDQ9BDXlIIKvNKbRkq/HLqBT/6VgKSCL8Trl6Ei4aPk7Qpp7J49RuX+Y6QBd2p5Zn+IaJ8SkczbL0iSURiaHvLASXHOZji6LMINfCJEsNdaZTdaAPARZv/P827evQ1gBkAPC8lwK70pVkcqt7IyLWmSo2nhU8NLpTcFVnZi/dVgkLmOa/C3/d6p5QUgwebZcxxdFqMucgOfGJoejr6dRMmYW4zxdLkZlaNeZXPd6ML58l6pA0BOyPTcgtnoMk5JQjfwyXBylRkl7aLcdcYAf1tel0bAG9L1ra9vGJuLyaGU9GJyCLPRVT80a9DGndoDoQatepUZA7QxrEGbsW2+3GVGhvDQfj7ahFmvghZcVlxD08PPZokBpEL3nwChG/iEyMbEh/accXqxu8wMvSSBSg5Oz/H6x6+oBklwzx7HgBTcs8fxY0uCH5yeS4Ezi5y8tUxK2xsobW+knq+N3rHjeu/pp6jv7ZtSkvi8j/idbC3dkA+7xblQAwDAyo7wB3j2GNhfZ7rD0PTQse7JCZrHYhfR4qUVjv+t3vac7GmK/yDDyRVU40P8MvfX8fB7Pnbo1PLwFM7O2WyxKkp1gYCmiYK7gU/oH6saaGzqRNvfWkUM1rPi6skAAAAASUVORK5CYII=", live = location.hostname === "damagecheck.it", m = document.createElement("nav");
+  if (window.__party) img.src = pf;
+  m.id = "siteMenu"; m.hidden = true; m.setAttribute("aria-label", "Our other sites");   // Quester has a trial copy on the test site, the party finder is only there so far
+  m.innerHTML = [window.__party && ["./", `<img src="${dc}" alt="">`, "damagecheck", "Damage, gear and monsters"], [live ? "quester/" : "quester-proef/", "📜", "quester", "Quest planner"], !window.__party && !live && ["party-finder/", `<img src="${pf}" alt="">`, "party-finder", "Find people to play with"]]
+    .filter(Boolean).map(([u, i, n, t]) => `<a href="${u}"><span class="si" aria-hidden="true">${i}</span><span><b>${n}<i>.it</i></b><small>${t}</small></span></a>`).join("");
+  b.after(m);
+  const shut = () => { m.hidden = true; m.parentNode.classList.remove("smenu"); b.setAttribute("aria-expanded", "false"); };
+  b.onclick = () => { if (!m.hidden) return shut(); m.hidden = false; m.parentNode.classList.add("smenu"); b.setAttribute("aria-expanded", "true"); m.style.left = b.offsetLeft + "px"; m.style.top = b.offsetTop + b.offsetHeight + 6 + "px"; };
+  document.addEventListener("pointerdown", e => { if (!m.contains(e.target) && !b.contains(e.target)) shut(); }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !m.hidden){ shut(); b.focus(); } }); }
+>>>>>>> theirs
 $("welcomeLogo").src = document.querySelector("header .logo img").src;
 $("welcomeClose").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); };
 /* ---------- first-time help: welcome choices, the ❓ Help window ("where is what"), keyboard and a header that always fits ---------- */
@@ -5946,7 +5947,7 @@ const XONLY = "#impModal,#syncModal";   // the scan windows: only the ✕ (or Ca
 document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m && !m.matches(XONLY)) m.classList.remove("open"); }));
 /* one window at a time: while something lies on top (a window, the welcome screen, the tour, the monster window, an enlarged picture) the page behind it
    can't scroll, be clicked or be reached with the keyboard; of two windows only the newest works. Phones: the footer stays usable on the welcome screen (Niels) */
-{ const WIN = ".modal.open,#welcome.on,#tour.on,body.mdrawer #mobWins", TOP = ".zoomov,.piczoom,.eggov,.mphelp", PAGE = [...document.querySelectorAll("#skipLink,#siteSw,body > header,#liteBar,main,.sitefoot")];
+{ const WIN = ".modal.open,#welcome.on,#tour.on,body.mdrawer #mobWins", TOP = ".zoomov,.piczoom,.eggov,.mphelp", PAGE = [...document.querySelectorAll("#skipLink,body > header,#liteBar,main,.sitefoot")];
   let stack = [], off = [];
   const lock = () => {
     const now = [...document.querySelectorAll(WIN)], top = document.querySelector(TOP); stack = stack.filter(w => now.includes(w)); stack.push(...now.filter(w => !stack.includes(w)));
@@ -6933,7 +6934,7 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
   get(); setInterval(() => { if (document.visibilityState === "visible") get(); }, 60e3);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - last > 20e3) get(); });
 })();
-document.querySelectorAll("body > header .logo, body > header .title").forEach(el => { el.setAttribute("role", "link"); el.setAttribute("tabindex", "0"); el.setAttribute("aria-label", "damagecheck.it — home");
+document.querySelectorAll("body > header .title").forEach(el => { el.setAttribute("role", "link"); el.setAttribute("tabindex", "0"); el.setAttribute("aria-label", "damagecheck.it — home");
   const go = () => { location.href = location.pathname + location.search; };
   el.addEventListener("click", go); el.addEventListener("keydown", e => { if (e.key === "Enter") go(); }); });
 $("impNext").onclick = () => { if (!impReady()) return; applyImpFields();
