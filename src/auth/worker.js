@@ -1587,6 +1587,12 @@ async function ensure(env){
 /* ---------- admin (admin.html): see every account and what is linked to it, and clean up ---------- */
 // owners: the ids in the Worker setting ADMIN_IDS (can't be changed from the page). Admins: owners + whoever an owner made admin (table admins)
 const isOwner = (env, id) => String(env.ADMIN_IDS || "").split(/[\s,]+/).filter(x => /^\d{5,25}$/.test(x)).includes(String(id));
+/* a scan sent without a login belongs to an account that saved exactly its values: under the scan's name, or within 2 minutes of the scan (the name may be corrected since).
+   The same name alone is no proof. Add "AND a.user = ?" or "AND LOWER(r.char) = ?"; cur = the account's character of now, not one from its history */
+const SAVED_SCANS = `reports r JOIN (SELECT id AS user, 1 AS cur, json_extract(data, '$.S.charName') AS name, json_extract(data, '$.S.charImported') AS t, json_extract(data, '$.S.char') AS st FROM users
+    UNION ALL SELECT u.id, 0, json_extract(s.value, '$.name'), json_extract(s.value, '$.t'), json_extract(s.value, '$.st') FROM users u, json_each(u.data, '$.H.snaps') s) a
+  ON (LOWER(a.name) = LOWER(r.char) OR ABS(a.t - r.t) < 120000) AND ${[["str", "str"], ["dex", "dex"], ["int", "int"], ["luk", "luk"], ["atkMin", "attackMin"], ["atkMax", "attackMax"]].map(([k, q]) => `CAST(json_extract(a.st, '$.${k}') AS INTEGER) = CAST(json_extract(r.vals, '$.${q}') AS INTEGER)`).join(" AND ")}
+  WHERE r.user IS NULL AND json_valid(r.vals) AND ${REAL}`;
 const isAdmin = async (env, id) => isOwner(env, id) || !!(await env.DB.prepare("SELECT 1 FROM admins WHERE id = ?").bind(String(id)).first());
 const okId = id => /^\d{5,25}$/.test(String(id || ""));
 // report rows without their picture (fetched one by one with /admin/reportpic, so a list stays small)
@@ -1639,6 +1645,7 @@ async function admin(req, url, env, me, out){
     const u = await db.prepare("SELECT id, name, avatar, style, created, updated, data FROM users WHERE id = ?").bind(id).first();
     const sessions = (await db.prepare("SELECT expires FROM sessions WHERE user = ? ORDER BY expires DESC").bind(id).all()).results.map(s => ({start: s.expires - SESSION_DAYS * 864e5, expires: s.expires}));
     const reports = (await db.prepare(REP + " WHERE user = ? ORDER BY t DESC LIMIT 300").bind(id).all()).results.map(withFault);
+    const guest = (await db.prepare(REP + ` WHERE id IN (SELECT r.id FROM ${SAVED_SCANS} AND a.user = ?) ORDER BY t DESC LIMIT 300`).bind(id).all()).results.map(withFault);   // its scans from before it logged in
     const ban = await db.prepare("SELECT reason, t FROM bans WHERE id = ?").bind(id).first(), adm = await db.prepare("SELECT by, t FROM admins WHERE id = ?").bind(id).first();
     const role = isOwner(env, id) ? "owner" : adm ? "admin" : "";
     const requests = await withLetters(db, "WHERE user = ? AND topic IS NOT 'ads' AND topic IS NOT 'kofi' ORDER BY t DESC LIMIT 100", id);
@@ -1647,7 +1654,7 @@ async function admin(req, url, env, me, out){
     const mr = u && await db.prepare("SELECT data, fix FROM medals WHERE user = ?").bind(id).first(), md = mr && JSON.parse(mr.data), own = u ? await ownsSecret(env, id) : [];
     const medals = u && {got: md && md.got || {}, border: [...(md && md.ev && md.ev.border || []), ...(own.includes("mitrandir") ? ["sakura"] : []), ...(own.includes("inakula") ? ["horntail"] : [])], frame: md && md.frame, fix: mr && mr.fix ? JSON.parse(mr.fix) : {}, off: (await offKeys(env)).filter(k => k.startsWith("border-")).map(k => k.slice(7))};
     const key = await db.prepare("SELECT t FROM apikeys WHERE user = ?").bind(id).first();   // the public API: when the key was made; it works while the last request in `requests` is accepted
-    return out({ok: true, apiKey: key ? key.t : null, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, medals, sessions, reports, requests, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
+    return out({ok: true, apiKey: key ? key.t : null, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, medals, sessions, reports, guest, requests, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
   }
   if (p === "reports" && req.method === "GET"){
     const {results} = await db.prepare(REP + " ORDER BY t DESC LIMIT 300").all();
@@ -1659,11 +1666,12 @@ async function admin(req, url, env, me, out){
     // SQLite: next to a single MAX() the other columns come from that same row
     if (!char) return out({ok: true, chars: (await db.prepare("SELECT id, char, vals, fix, MAX(t) AS t, COUNT(*) AS scans, (SELECT c.world FROM chars c WHERE c.world IN ('windia', 'zenith') AND c.name = LOWER(reports.char) ORDER BY c.t DESC LIMIT 1) AS world" + real + " GROUP BY LOWER(char)").all()).results.map(withFault)});
     const scans = (await db.prepare(REP.replace(/ FROM reports$/, "") + real + " AND LOWER(char) = LOWER(?) ORDER BY t DESC LIMIT 100").bind(char).all()).results.map(withFault), by = scans.find(r => r.user);
-    const a = await db.prepare("SELECT id, name, json_extract(data, '$.S.gear') AS gear FROM users WHERE LOWER(json_extract(data, '$.S.charName')) = LOWER(?1) ORDER BY id = ?2 DESC, updated DESC LIMIT 1").bind(char, by ? by.user : "").first();
+    const own = await db.prepare(`SELECT a.user, a.cur, a.name FROM ${SAVED_SCANS} AND LOWER(r.char) = LOWER(?) ORDER BY a.cur DESC, r.t DESC LIMIT 1`).bind(char).first();
+    const a = await db.prepare("SELECT id, name, LOWER(json_extract(data, '$.S.charName')) = LOWER(?1) AS same, json_extract(data, '$.S.gear') AS gear FROM users WHERE LOWER(json_extract(data, '$.S.charName')) = LOWER(?1) OR id = ?3 ORDER BY id = ?2 DESC, id = ?3 DESC, updated DESC LIMIT 1").bind(char, by ? by.user : "", own ? own.user : "").first();
     // the equipment of the last scan with equipment, and the picture of its tooltips (sent through the relay, kind "equip")
     const g = await db.prepare("SELECT json_extract(data, '$.gear') AS gear, COALESCE(json_extract(data, '$.gearAt'), t) AS t FROM chars WHERE name = LOWER(?) AND json_extract(data, '$.gear') NOT IN ('{}') ORDER BY 2 DESC LIMIT 1").bind(char).first();
     const equip = await db.prepare(REP + " WHERE kind = 'equip' AND LOWER(char) = LOWER(?) ORDER BY t DESC LIMIT 1").bind(char).first();
-    return out({ok: true, scans, gear: g && {t: g.t, items: JSON.parse(g.gear)}, equip, account: a && {id: a.id, name: a.name, gear: JSON.parse(a.gear || "{}")}});
+    return out({ok: true, scans, gear: g && {t: g.t, items: JSON.parse(g.gear)}, equip, account: a && {id: a.id, name: a.name, as: a.same ? char : own.name, gear: a.same || own.cur ? JSON.parse(a.gear || "{}") : {}}});
   }
   // pages without a gear score yet (admin.html works it out), and how the filling went
   if (p === "noscore" && req.method === "GET"){

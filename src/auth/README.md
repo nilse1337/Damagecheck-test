@@ -55,7 +55,7 @@ get anything back; the Worker checks this on every call, so the page itself (whi
 
 - **Accounts**: every account with its saved character (name, level, job), number of snapshots, size, last save, last login, active logins,
   number of scanner reports. Search and sort. Click an account for everything linked to it: character, equipment, the whole character
-  history (with pictures), its logins and the scanner reports sent while logged in as it.
+  history (with pictures), its logins and the scanner reports sent while logged in as it. Stat scans also has the scans from before it logged in: those whose values the account saved (`SAVED_SCANS`, test/guestscans_test.js).
 - Actions per account (each written to the **Admin log**): **edit character** (every saved value: name, level, job, stats, each item with its stats, or the whole character as raw JSON; devices take it over when they sync, refused if a device saved after you opened the account), download its data, log out everywhere, delete its saved character + history
   (also logs it out, or a device would save its copy again), delete one history snapshot, block from logging in / unblock, delete the account.
 - **Ranking**: every scanned character once (its last stat window scan, table `reports`; without the photo series for training), ordered by up to three priorities. A row folds open to the picture, all values, the account, the equipment and its earlier scans.
