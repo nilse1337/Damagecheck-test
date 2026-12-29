@@ -1106,7 +1106,8 @@ const IMPBACK = `<button type="button" class="btn impback" data-close="impModal"
 const liveScanOn = () => navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
 /* the framed "in testing" card; btn: its button. Phones: data-statcam / data-gearcam open the explanation first (camTut) */
 const betaCard = btn => `<div class="scopt beta"><span class="remtag">🧪 Bèta · in testing</span><span class="scbig">📱</span><b>Phone scan</b><small>Use your phone's camera. <b class="remwarn">Still in testing:</b> not everything is read well yet, so check every value — and please be patient if you decide to use this.</small>${btn}</div>`;
-const camCard = kind => liveScanOn() && !(window.__siteOff || []).includes("phonescan") ? betaCard(`<button type="button" class="btn" ${kind === "gear" ? 'data-gearcam="1"' : `data-statcam="${kind}"`}>Try it</button>`) : "";
+const scanBetaOn = () => !(window.__siteOff || []).includes("phonescan");   // the admin's switch
+const camCard = kind => liveScanOn() && scanBetaOn() ? betaCard(`<button type="button" class="btn" ${kind === "gear" ? 'data-gearcam="1"' : `data-statcam="${kind}"`}>Try it</button>`) : "";
 function phoneShot(kind, next){
   const what = kind === "gear" ? "Screenshots of your item tooltips" : kind === "cinfo" ? "Screenshot of your CHARACTER INFO window" : "Stat window screenshot, DETAIL open";
   const opt = (ico, t, sub) => `<span class="mpico" aria-hidden="true">${ico}</span><span class="mptxt"><b>${t}</b><small>${sub}</small></span>`;
@@ -2404,6 +2405,8 @@ document.addEventListener("click", ev => { const l = ev.target.closest("[data-gs
 function gearFlash(rs){ const q = qState(); q.gflash = Date.now(); q.gsel = false;
   const r = (rs || []).filter(x => x && x.ok && x.slot).pop(); q.glast = r ? {slot:(SLOTS.find(z => z[0] === r.slot) || [, r.slot])[1], name:(S.gear[r.slot] || {}).name || ""} : null; renderLive(); setTimeout(() => { try { renderLive(); } catch(e){} }, 1700); }
 /* scanning from the PC with your phone (QR code) and the debug camera are still in testing: only on the test site for now. The phone's own camera scan: liveScanOn */
+/* the QR code on a computer: also on damagecheck.it (Niels, 29 Dec); phoneScanOn() keeps the debug parts on the test site */
+const remoteOn = () => scanBetaOn() && (phoneScanOn() || /^(www\.)?damagecheck\.it$/i.test(location.hostname));
 function phoneScanOn(){ return typeof openRemote === "function" && (/github\.io$/i.test(location.hostname) && /damagecheck-test/i.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)); }
 function qState(){ return IMPW.q || (IMPW.q = {sel:null, stat:{}, cinfo:{}, gear:{n:0}}); }
 function qslotsHtml(){
@@ -2502,7 +2505,7 @@ function renderImp(){
     if (opts && IMPW.qview){ im.className = "implive qview"; im.innerHTML = qslotsHtml(); }
     else if (opts){ im.className = "implive scopts";
       im.innerHTML = `<div class="scopt main"><span class="scbig">🖥</span><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small><button class="btn go" data-livestat="1">Share screen</button></div>`
-        + (phoneScanOn() ? betaCard('<button class="btn" data-remotescan="1">Try it</button>') : "")
+        + (remoteOn() ? betaCard('<button class="btn" data-remotescan="1">Try it</button>') : "")
         + `<div class="scopt paste" data-qopen="1">${shotBtn("imp")}<span class="scbig">🖼</span><b>Paste Screenshots</b><small>Paste your stat window, character info and item tooltips with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</small><button class="btn" data-qopen="1">Open</button></div>` + IMPBACK;
     }
     else if (phone && IMPW.man) set("impLive", manCard());
@@ -2537,7 +2540,7 @@ function renderImp(){
         </div>
         <div class="otheropts"><h5>Other scan options</h5>
           <div class="oorow"><span class="ooico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Want to try this anyway? Just hover your items.</small></span><button class="btn small go" data-liveupdgear="1">Share screen</button></div>
-          ${phoneScanOn() ? `<div class="oorow beta"><span class="ooico">📱</span><span class="sctxt"><b>Phone scan <span class="betatag">bèta</span></b><small><b class="remwarn">Still in testing</b> — check every value and please be patient.</small></span><button class="btn small" data-remotescan="1">Try it</button></div>` : ""}
+          ${remoteOn() ? `<div class="oorow beta"><span class="ooico">📱</span><span class="sctxt"><b>Phone scan <span class="betatag">bèta</span></b><small><b class="remwarn">Still in testing</b> — check every value and please be patient.</small></span><button class="btn small" data-remotescan="1">Try it</button></div>` : ""}
         </div>`); }
   }
   if (st === "cinfo") set("impLive", `<div class="impbig"><div style="flex:1"><h4>👉 Now open your CHARACTER INFO window</h4>
