@@ -1301,6 +1301,24 @@ main{grid-template-columns:minmax(0,1fr)}main > *{min-width:0}
 #scrollList .ualts{grid-column:1/-1}
 .tile .tnote{display:block;margin-top:4px;font-size:11.5px;opacity:.75;line-height:1.35}
 .sitefoot{max-width:var(--pageW,1357px);margin:10px auto 0;padding:22px 24px 30px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+/* the ad spots beside the page and the page Advertise (spots.js). The page gives up as much width as the spots need, so nothing lies over it */
+html.spots{--pageW:min(1357px,calc(100% - 396px))}
+/* the Style tab stands under the left spot, so it never covers an ad (unless you dragged it somewhere yourself) */
+html.spots .dbgstyle:not([style*="top"]){top:auto;bottom:52px;transform:none;animation:none}
+.spot{position:fixed;z-index:1;top:104px;bottom:140px;width:160px;display:flex;flex-direction:column;align-items:center;gap:4px}.spot.left{left:calc((100% - var(--pageW))/2 - 190px)}.spot.right{right:calc((100% - var(--pageW))/2 - 190px)}
+.spbox{flex:0 1 600px;min-height:0;aspect-ratio:160/600;max-width:160px;overflow:hidden;border-radius:10px;border:1px solid var(--line2);background:var(--panel)}.spbox img{display:block;width:100%;height:100%;object-fit:cover}.spbox:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.spbox.free{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:14px;border:2px dashed var(--line2);color:var(--muted);text-align:center;text-decoration:none;font-size:13px;line-height:1.45}.spbox.free b{font-size:17px;color:var(--text)}.spbox.free i{font-style:normal;font-weight:700;color:var(--text);text-decoration:underline;text-underline-offset:3px}.spbox.free:hover{border-color:var(--accent)}
+.spot p{display:flex;justify-content:space-between;width:100%;margin:0;padding:0 2px;font-size:11.5px;color:var(--muted)}.spot p a{color:inherit}
+/* the monster, item and map windows use the whole width */
+body.mdrawer .spot{display:none}
+@media print{.spot{display:none}}
+#pageAdv{align-content:start}#advBody{display:grid;gap:14px;justify-items:start}.advcard{width:min(720px,100%);box-sizing:border-box;padding:18px 20px}.advcard h3{margin:0 0 8px;font-size:18px}.advcard h4{margin:20px 0 4px;font-size:15px}.advcard p{margin:0 0 14px;max-width:65ch;line-height:1.55}.advcard .note{margin:14px 0 0;font-size:13px}
+.advcard dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:0 32px;margin:0}.advcard dl > div > div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line2)}.advcard dt{color:var(--muted);white-space:nowrap}.advcard dd{margin:0;font-weight:700;text-align:right}
+#advForm{display:grid;gap:14px;max-width:460px}#advForm > label{display:grid;gap:5px;font-weight:700}#advForm .txt{width:100%;box-sizing:border-box;font-size:16px}#advForm fieldset{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0;padding:0;border:0}#advForm legend{padding:0 0 5px;font-weight:700}#advForm fieldset label{display:flex;align-items:center;gap:7px;cursor:pointer}#advForm .btn{justify-self:start}
+#advPic:empty{display:none}#advPic{display:flex;gap:14px;align-items:flex-start}#advPic img{width:120px;height:450px;border-radius:8px}#advPic .note,.advno{margin:0!important}.advno{color:var(--bad)}
+#advMine ul{list-style:none;margin:0;padding:0}#advMine li{display:flex;flex-wrap:wrap;gap:4px 16px;padding:9px 0;border-top:1px solid var(--line2)}#advMine li span:last-child{margin-left:auto}#advMine li span{color:var(--muted)}
+.sf-links .sfadv{align-self:center;color:var(--muted);text-decoration:none}.sf-links .sfadv:hover{color:var(--accent)}
+@media (max-width:900px){.sf-links .sfadv{display:none}}
 .sf-row{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
 .sf-brand{font-weight:800;color:var(--text)}
 .sf-links{display:flex;gap:6px 18px;flex-wrap:wrap}.sf-links button{background:none;border:0;padding:0;font:inherit;color:var(--muted);cursor:pointer}.sf-links button:hover{color:var(--accent)}.sf-list{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.6}.sf-list b{color:var(--text)}
@@ -3528,6 +3546,11 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
   <p class="note toolnote">Not made by Damage Check and not affiliated with Nexon. Know a tool that belongs here? <button type="button" class="linkbtn" data-sfpop="sfContact" data-cfopen="idea">Give a suggestion</button></p>
 </main>
 
+<main class="page" id="pageAdv">
+  <div class="sechead" data-c="glance"><b>Advertise</b><span class="sh-sub">put your guild, tool or channel beside Damage Check</span></div>
+  <div id="advBody"></div>
+</main>
+
 <i class="sfgap" aria-hidden="true"></i>
 <footer class="sitefoot">
   <div class="sf-row">
@@ -3539,6 +3562,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
       <button type="button" data-sfpop="sfContact" data-cfopen="idea"><span class="sfe">💡 </span><span class="sfl">Give a s</span><span class="sfs">S</span>uggestion</button>
       <button type="button" data-sfpop="sfAbout">About<span class="sfl"> &amp; credits</span></button>
       <button type="button" data-sfpop="sfLegal">Disclaimer</button>
+      <a class="sfadv" href="#advertise">Advertise</a>
       <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener">☕ <span class="sfl">Support me on </span>Ko-fi</a>
     </nav>
   </div>
@@ -3551,7 +3575,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
 </div></div>
 <div class="modal" id="kofiModal"><div class="panel" style="max-width:440px;padding:14px">
   <div class="mhead"><h3>☕ Support Damage Check</h3><button class="btn small" data-close="kofiModal" style="margin-left:auto">✕</button></div>
-  <p class="note" style="margin:0 0 10px">The tool is free and ad-free. If it helped you, a coffee keeps it updated. Thank you!</p>
+  <p class="note" style="margin:0 0 10px">The tool is free. If it helped you, a coffee keeps it updated. Thank you!</p>
   <div id="kofiFrame" style="border-radius:10px;overflow:hidden;background:#f9f9f9;min-height:200px"></div>
   <p class="note" style="margin:8px 0 0;text-align:center"><a href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener" style="color:var(--accent)">Open Ko-fi in a new tab ↗</a></p>
 </div></div>
@@ -4386,7 +4410,7 @@ function deckFit(){
   const g = $("glanceBox"), v = $("tview"); if (!g || !g.parentElement || !g.offsetWidth) return;
   const r = g.getBoundingClientRect(), free = Math.max(0, Math.min(r.left, document.documentElement.clientWidth - r.right)) / (r.width / g.offsetWidth || 1) - 4, need = 38;
   const inn = DECK_MQ.matches ? Math.max(0, need - free) : 0;
-  g.style.paddingInline = inn ? inn + "px" : ""; v.style.setProperty("--pk", (DECK_MQ.matches ? Math.min(110, Math.max(need, free)) : 0) + "px");
+  g.style.paddingInline = inn ? inn + "px" : ""; v.style.setProperty("--pk", (DECK_MQ.matches ? Math.min(document.documentElement.classList.contains("spots") ? 46 : 110, Math.max(need, free)) : 0) + "px");
 }
 let deckT = 0;
 function deckGo(d){
@@ -5391,16 +5415,17 @@ function renderTools(){
   </article>`).join("");
 }
 function renderPage(){
-  const page = cpKey() ? "char" : location.hash === "#gear" ? "gear" : location.hash === "#history" ? "hist" : location.hash === "#tools" ? "tools" : "calc";
-  if (WINS.length && !$({calc:"pageCalc", gear:"pageGear", hist:"pageHist", tools:"pageTools", char:"pageChar"}[page]).classList.contains("on")) setDrawer(false);   // to another page: its windows close
+  const page = cpKey() ? "char" : location.hash === "#gear" ? "gear" : location.hash === "#history" ? "hist" : location.hash === "#tools" ? "tools" : location.hash === "#advertise" ? "adv" : "calc";
+  if (WINS.length && !$({calc:"pageCalc", gear:"pageGear", hist:"pageHist", tools:"pageTools", char:"pageChar", adv:"pageAdv"}[page]).classList.contains("on")) setDrawer(false);   // to another page: its windows close
   if (page === "hist" && !$("pageHist").classList.contains("on")) S.histChar = null;   // opens at the character you use
   $("pageCalc").classList.toggle("winsonly", page === "gear");   // the item, monster and map windows lie in Home and open on Gear too
-  $("pageCalc").classList.toggle("on", page === "calc"); $("pageGear").classList.toggle("on", page === "gear"); $("pageHist").classList.toggle("on", page === "hist"); $("pageTools").classList.toggle("on", page === "tools"); $("pageChar").classList.toggle("on", page === "char");
+  $("pageCalc").classList.toggle("on", page === "calc"); $("pageGear").classList.toggle("on", page === "gear"); $("pageHist").classList.toggle("on", page === "hist"); $("pageTools").classList.toggle("on", page === "tools"); $("pageChar").classList.toggle("on", page === "char"); $("pageAdv").classList.toggle("on", page === "adv");
   $("navCalc").classList.toggle("on", page === "calc"); $("navGear").classList.toggle("on", page === "gear"); $("navHist").classList.toggle("on", page === "hist"); $("navTools").classList.toggle("on", page === "tools");
-  if (page !== "char") setTimeout(() => medalAdd("tabs", page), 0);   // the 4 tabs of the menu
+  if (page !== "char" && page !== "adv") setTimeout(() => medalAdd("tabs", page), 0);   // the 4 tabs of the menu
   if (page === "hist") try { renderHistory(); } catch(e){ console.error(e); }
   if (page === "char") try { renderCharPage(); } catch(e){ console.error(e); }
   if (page === "tools") try { renderTools(); } catch(e){ console.error(e); }
+  if (page === "adv") try { renderAdvertise(); } catch(e){ console.error(e); }
   return page;
 }
 function renderAll(){
@@ -5414,7 +5439,7 @@ function renderAll(){
   const page = renderPage();
   renderHeaderGear();
   $("btnImport").dataset.tip = '<b style="color:#ff6b6b">Reset data</b><br>Clears your character, gear and choices so you can start over. Your saved character history stays.';   // the two header buttons always stay the same
-  $("welcome").classList.toggle("on", page !== "char" && !S.charImported && !S.charTemplate && !WELCOME_PEEK && !(typeof tourAt !== "undefined" && tourAt >= 0));
+  $("welcome").classList.toggle("on", page !== "char" && page !== "adv" && !S.charImported && !S.charTemplate && !WELCOME_PEEK && !(typeof tourAt !== "undefined" && tourAt >= 0));
   { const nod = !S.charImported && !S.charTemplate; document.body.classList.toggle("nodata", nod);   // nothing scanned yet: one glowing "Get started!" instead of scan + reset
     const l = document.querySelector("#btnNewScan .lbltxt"); if (l){ const t = nod ? "Get started!" : '<span class="nsc">New </span>scan'; if (l.innerHTML !== t) l.innerHTML = t; } }
   if ($("tourOn")) $("tourOn").checked = S.tour === "on";
