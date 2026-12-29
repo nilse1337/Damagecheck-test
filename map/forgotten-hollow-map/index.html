@@ -33,10 +33,11 @@ body.light{
 }
 header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 20px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .logo{width:38px;height:38px;display:grid;place-items:center;background:none;border:0}
-header .logo{width:auto;height:42px;display:flex;align-items:center;gap:5px;padding:0 6px 0 3px;border:1px solid transparent;border-radius:10px;background:none;color:var(--muted);cursor:pointer;flex:none;filter:none}
-header .logo::after{content:"";width:6px;height:6px;margin-top:-3px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
-header .logo:is(:hover,[aria-expanded=true]){background:var(--panel2);border-color:var(--line2);color:var(--text)}
-header .logo[aria-expanded=true]::after{transform:translateY(3px) rotate(225deg)}
+header .logo{position:relative;border-radius:8px;background:none;color:var(--text);cursor:pointer;flex:none;filter:none}
+header .logo::after{content:"";position:absolute;right:1px;bottom:3px;width:4px;height:4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .15s}
+header .logo:is(:hover,[aria-expanded=true]){background:var(--panel2)}
+header .logo[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+body.st10.light header .logo{color:#fff}
 html body > header.smenu{z-index:30!important}
 .title b.pxbrand,body[class] .title b.pxbrand{font-family:"Press Start 2P",var(--mono)!important;font-size:13px!important;line-height:1.25;letter-spacing:0;font-weight:400;white-space:nowrap;margin-bottom:3px}
 .title b.pxbrand i{font-style:normal;color:var(--accent)}
