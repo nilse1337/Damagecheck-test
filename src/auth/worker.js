@@ -240,6 +240,7 @@ async function online(req, origin, env, out){
    fills it in on the admin page, Ads. We keep the id, the amount in euros and the moment, never a name or e-mail address. For the custom banner also the payer's Discord id, or else a hash of
    the address that can't be turned back (until it is claimed, a year at most). Its test button counts as 0: it only shows that the link works. */
 const COST = 110, KOFI_TEST = "00000000-1111-2222-3333-444444444444";   // euros a month
+const KOFI_CODE = /\bDC[-\s]?([2-9A-HJ-NP-Z]{6})\b/i;   // in the message of a payment: whose it is (kofilink)
 const KOFI_WAIT = 36e5;   // someone who fills in an address we don't know yet: a payment with it in the next hour is theirs (kofiwait)
 // country -> money, only what the European Central Bank has a rate for
 const MONEY = Object.fromEntries("USD US PR GU EC SV PA,JPY JP,CZK CZ,DKK DK GL FO,GBP GB IM JE GG,HUF HU,PLN PL,RON RO,SEK SE,CHF CH LI,ISK IS,NOK NO,TRY TR,AUD AU,BRL BR,CAD CA,CNY CN,HKD HK,IDR ID,ILS IL,INR IN,KRW KR,MXN MX,MYR MY,NZD NZ,PHP PH,SGD SG,THB TH,ZAR ZA".split(",").flatMap(x => { const [m, ...L] = x.split(" "); return L.map(c => [c, m]); }));
@@ -256,7 +257,12 @@ async function kofi(req, env, out){
   const key = await env.DB.prepare("SELECT data FROM hub86 WHERE k = 'kofi'").first();
   if (!b || !key || await sha(String(b.verification_token || "")) !== key.data) return out({ok: false, error: "not allowed"}, 403);
   const n = +b.amount, id = String(b.message_id || "").slice(0, 80), at = Date.parse(b.timestamp) || Date.now(); if (!id || !(n >= 0 && n < 1e6)) return out({ok: false, error: "bad request"}, 400);
-  const test = b.kofi_transaction_id === KOFI_TEST; let who = !test && n > 0 && okId(String(b.discord_userid)) ? String(b.discord_userid) : null, mail = !test && n > 0 && !who && b.email ? await hmac(env, "kofi" + String(b.email).trim().toLowerCase()) : null;
+  const test = b.kofi_transaction_id === KOFI_TEST; let who = !test && n > 0 && okId(String(b.discord_userid)) ? String(b.discord_userid) : null; const addr = !test && n > 0 && b.email ? await hmac(env, "kofi" + String(b.email).trim().toLowerCase()) : null, code = !test && n > 0 && (KOFI_CODE.exec(String(b.message || "")) || [])[1];
+  // the player's own code points at the account (the message itself isn't kept). Proven like that, or by the Discord id, the address belongs to the account and the next payment with it counts by itself
+  if (!who && code) who = ((await env.DB.prepare("SELECT user FROM kofilink WHERE code = ?").bind(code.toUpperCase()).first()) || {}).user || null;
+  if (who && addr) await env.DB.batch([env.DB.prepare("UPDATE kofilink SET mail = NULL WHERE mail = ? AND user != ?").bind(addr, who), env.DB.prepare("UPDATE kofilink SET mail = ? WHERE user = ?").bind(addr, who)]);
+  if (!who && addr) who = ((await env.DB.prepare("SELECT user FROM kofilink WHERE mail = ?").bind(addr).first()) || {}).user || null;
+  let mail = who ? null : addr;
   if (mail){ const w = await env.DB.prepare("DELETE FROM kofiwait WHERE mail = ? AND t > ? RETURNING user").bind(mail, Date.now() - KOFI_WAIT).first(); if (w){ who = w.user; mail = null; } }   // the buyer was on the site before this message
   await env.DB.batch([env.DB.prepare("UPDATE kofi SET mail = NULL WHERE mail IS NOT NULL AND t < ?").bind(Date.now() - 365 * 864e5),
     env.DB.prepare("INSERT OR IGNORE INTO kofi (id, eur, t, user, mail) VALUES (?, ?, ?, ?, ?)").bind(id, test ? 0 : Math.round(n / ((await rates(env))[b.currency] || 1) * 100) / 100, at, who, mail),   // sent twice = the same id, counts once
@@ -266,7 +272,7 @@ async function kofi(req, env, out){
 }
 
 /* ---------- the custom banner of a Ko-fi supporter (src/banner.js): a border around the character block, made by Claude ----------
-   Who supported: Ko-fi's message has the payer's Discord id when they linked Discord there; otherwise they type the e-mail address they used there. Of that address only a keyed
+   Who supported: Ko-fi's message has the payer's Discord id when they linked Discord there, or the player's own code (kofilink); otherwise they type the e-mail address they used there. Of that address only a keyed
    hash is kept (kofi.mail), and only until it is claimed. One banner and two redesigns per account; a refused or lost wish doesn't count.
    A wish (banners) waits until an owner approves it on the admin page, Ads (Niels: nothing runs without him knowing). Only then it goes to a Claude task, that answers through /banner-done with a key that works once. Its text and picture come from a stranger: the task takes them as a wish for the look only.
    state: ask -> busy (approved) or no (declined) ; busy -> done | no (refused, with why) | late (no answer) ; done -> gone (taken off by an owner). The uploaded picture is deleted with the answer. */
@@ -289,6 +295,9 @@ async function banner(req, env, user, out){
     let u; try { u = new URL(String(b.to)); } catch (e) {} if (!u || u.protocol !== "https:" || u.port || u.href.length > 800 || !PUSH_HOST.test(u.hostname)) return out({ok: false, error: "bad request"}, 400);
     await db.batch([db.prepare("INSERT OR REPLACE INTO push (url, user, t) VALUES (?, ?, ?)").bind(u.href, user.id, now), db.prepare("DELETE FROM push WHERE user = ?1 AND url NOT IN (SELECT url FROM push WHERE user = ?1 ORDER BY t DESC LIMIT 5)").bind(user.id)]); return out({ok: true}); }
   if (b.op === "key") return out({ok: true, key: (await pushKey(env)).pub});
+  if (b.op === "code"){   // to put in the message on Ko-fi. No letters or numbers that look alike
+    const code = [...crypto.getRandomValues(new Uint8Array(6))].map(x => "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"[x & 31]).join("");
+    await db.prepare("INSERT INTO kofilink (user, code) VALUES (?, ?) ON CONFLICT DO NOTHING").bind(user.id, code).run(); const r = await db.prepare("SELECT code FROM kofilink WHERE user = ?").bind(user.id).first(); return r ? out({ok: true, code: "DC-" + r.code}) : out({ok: false, error: "try again"}, 503); }
   if (b.op === "mail"){
     const who = await sha("kofi" + user.id), mail = plain(b.mail, 200).toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(mail)) return out({ok: false, error: "bad address"}, 400);
     const [, tried] = await db.batch([db.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(who, now), db.prepare("SELECT COUNT(*) AS n FROM suggrate WHERE ip = ? AND t > ?").bind(who, now - 36e5)]); if (tried.results[0].n > 5) return out({ok: false, error: "too many"}, 429);
@@ -611,7 +620,7 @@ const questerList = () => QUESTER_PARTS.map(([k, name]) => ({k, name}));
 const topicOf = s => TOPICS.map(([k, , re]) => [k, re ? (s.match(re) || []).length : 0.5]).sort((a, b) => b[1] - a[1])[0][0];   // most matching words; none = other
 const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, "").trim().slice(0, n);
 // an account is deleted: its medals, invites and claimed characters go, its suggestions stay without a name
-const forget = (env, id) => ["UPDATE kofi SET user = NULL WHERE user = ?", "DELETE FROM kofiwait WHERE user = ?", "DELETE FROM bannerpics WHERE id IN (SELECT id FROM banners WHERE user = ?)", "DELETE FROM banners WHERE user = ?", "DELETE FROM push WHERE user = ?", "DELETE FROM spotpics WHERE id IN (SELECT id FROM spots WHERE user = ?)", "DELETE FROM spots WHERE user = ?", "DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM apikeys WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?", ...ML_FORGET].map(q => env.DB.prepare(q).bind(id));
+const forget = (env, id) => ["UPDATE kofi SET user = NULL WHERE user = ?", "DELETE FROM kofiwait WHERE user = ?", "DELETE FROM kofilink WHERE user = ?", "DELETE FROM bannerpics WHERE id IN (SELECT id FROM banners WHERE user = ?)", "DELETE FROM banners WHERE user = ?", "DELETE FROM push WHERE user = ?", "DELETE FROM spotpics WHERE id IN (SELECT id FROM spots WHERE user = ?)", "DELETE FROM spots WHERE user = ?", "DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "DELETE FROM apikeys WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?", ...ML_FORGET].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
   const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(), qu = !!b && b.app === "quester"; if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
@@ -1485,6 +1494,7 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS partybots (guild TEXT, world TEXT, channel TEXT, PRIMARY KEY (guild, world))"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS kofi (id TEXT PRIMARY KEY, eur REAL, t INTEGER)"),   // payments through Ko-fi, for the support bar
     env.DB.prepare("CREATE TABLE IF NOT EXISTS banners (id TEXT PRIMARY KEY, user TEXT, k TEXT, wish TEXT, state TEXT, why TEXT, key TEXT, img TEXT, t INTEGER, done INTEGER, name TEXT, redo INTEGER)"),   // custom banners of supporters
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS kofilink (user TEXT PRIMARY KEY, code TEXT UNIQUE, mail TEXT UNIQUE)"),   // the code a player puts in the message on Ko-fi, and the keyed hash of the address of a payment that had it
     env.DB.prepare("CREATE TABLE IF NOT EXISTS kofiwait (mail TEXT PRIMARY KEY, user TEXT, t INTEGER)"),   // a keyed hash of an address whose payment is still on its way
     env.DB.prepare("CREATE INDEX IF NOT EXISTS banners_user ON banners(user)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS bannerpics (id TEXT, part TEXT, pic TEXT, PRIMARY KEY (id, part))"),
