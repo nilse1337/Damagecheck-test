@@ -28,7 +28,7 @@ async function cpScores(mine){
   try { await window.__dcPost("/score", {chars:L.map(c => ({world:c.world, name:c.name, t:c.t, score:c.score, scoreV:GS_V}))}); } catch(e){}
 }
 /* ---- what others may see: the claimer picks per part, the Worker leaves the rest out ---- */
-const CP_PARTS = [["score", "Gear score"], ["stats", "Stats"], ["gear", "Equipment"], ["exp", "EXP"], ["build", "Build and attack"], ["fame", "Fame"], ["levels", "Level and stats over time"]];
+const CP_PARTS = [["score", "Gear score"], ["stats", "Stats"], ["gear", "Equipment"], ["exp", "EXP"], ["build", "Build and attack"], ["fame", "Fame"], ["levels", "Level and stats over time"], ["posts", "Posts on Maple Leaf"]];
 /* the tooltips of the items scanned in this import, as one picture through the relay to the admin page (Ranking), like the stat window */
 let EQ_SENT = 0;
 async function equipSend(){
