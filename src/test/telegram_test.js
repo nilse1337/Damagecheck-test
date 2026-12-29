@@ -23,12 +23,15 @@ const R = path.join(__dirname, "../..");
   // the switch stops the messages
   await db.prepare("INSERT INTO offswitches (k) VALUES ('whatsapp')").run(); await call("/suggest", {app: "quester", part: "route", msg: "Second one, switched off"}); assert.equal(sent.length, n);
   await db.prepare("DELETE FROM offswitches").run();
+  // one kind switched off: only that kind stops
+  await db.prepare("INSERT INTO offswitches (k) VALUES ('tg-quester')").run(); await call("/suggest", {app: "quester", part: "route", msg: "Third one, kind off"}); assert.equal(sent.length, n);
+  await db.prepare("DELETE FROM offswitches").run();
 
   // the webhook: wrong secret refused; somebody else gets nothing; Niels gets answers, also while switched off
   assert.equal((await bot("/stats", 999, "wrong")).status, 403);
   assert.equal(await (await bot("/stats", 12345)).text(), "ok");
-  let a = await (await bot("/stats")).json(); assert.equal(a.method, "sendMessage"); assert.equal(a.chat_id, 999); assert.match(a.text, /New accounts: 1/); assert.match(a.text, /Open requests: 4/);
-  a = await (await bot("/requests")).json(); assert.match(a.text, /4 open requests/); assert(a.text.includes("The route skips my quest"));
+  let a = await (await bot("/stats")).json(); assert.equal(a.method, "sendMessage"); assert.equal(a.chat_id, 999); assert.match(a.text, /New accounts: 1/); assert.match(a.text, /Open requests: 5/);
+  a = await (await bot("/requests")).json(); assert.match(a.text, /5 open requests/); assert(a.text.includes("The route skips my quest"));
   a = await (await bot("/user bo")).json(); assert.match(a.text, /👤 Bob \(22222\)/);
   a = await (await bot("/users")).json(); assert.match(a.text, /Bob/);
   a = await (await bot("/feedback")).json(); assert.match(a.text, /No item feedback/);
