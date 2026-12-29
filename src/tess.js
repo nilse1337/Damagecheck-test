@@ -1,6 +1,6 @@
 /* ---------- the better scanner: Tesseract text recognition with our own MSCW model (≈4 MB with the engine, downloaded once, then cached) ---------- */
 const TESS = {w:null, state:"off", n:0, wait:new Map(), ready:null, err:"", main:null, mode:""};
-const OCR_BASE = (() => { try { return new URL("ocr/", location.href).href; } catch(e){ return "ocr/"; } })();
+const OCR_BASE = (() => { try { return new URL("ocr/", document.baseURI).href; } catch(e){ return "ocr/"; } })();
 function tessStart(){
   if (TESS.ready) return TESS.ready;
   TESS.state = "loading";

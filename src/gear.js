@@ -1031,9 +1031,9 @@ async function liveStart(mode){
 let PIP = null;
 const PIP_HINT = "Hover an item in MapleStory";
 async function pipOpen(){
-  if (PIP || !window.documentPictureInPicture || matchMedia("(max-width:900px)").matches) return;
+  const dpip = window.documentPictureInPicture; if (PIP || !dpip || matchMedia("(max-width:900px)").matches) return;
   try {
-    const w = PIP = await documentPictureInPicture.requestWindow({width:420, height:100, preferInitialWindowPlacement:true});
+    const w = PIP = await dpip.requestWindow({width:420, height:100, preferInitialWindowPlacement:true});
     w.document.title = "Damagecheck scan";
     w.document.head.insertAdjacentHTML("beforeend", `<style>body{margin:0;height:100vh;overflow:hidden;background:#141a24;font:600 13.5px/1.35 system-ui,sans-serif}
       #m{box-sizing:border-box;height:100%;display:flex;align-items:center;gap:10px;padding:8px 14px;border:2px solid #3b4658;color:#e6ebf3;transition:background .4s,border-color .4s}

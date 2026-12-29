@@ -1,0 +1,220 @@
+/* ================= THE PARTY FINDER =================
+   party-finder/ is this whole site on another address (party-finder/index.html loads it and sets window.__party): the same header, styles, character and pages. Only Home is different:
+   under the character stands this instead of the tiles and lists, and style 1 is green. What it looks like is in party-finder/party.css.
+   A party is looking for players, then complete, then playing (the leader pressed Start), and ends by itself.
+   Everything that counts is decided in the Worker (block "the party finder" in src/auth/worker.js); this shows it and asks again every 20 seconds. data.json comes from scripts/build_party.js. Test: src/test/party_test.js */
+if (window.__party) {
+$("charbar").insertAdjacentHTML("afterend", `<div class="pf pf-cols" id="pf" data-c="party">
+  <div class="pf-side">
+    <section class="panel pf-mine" id="pf-mine" aria-live="polite" hidden></section>
+    <section class="panel" id="pf-find">
+      <form id="pf-form" novalidate>
+        <h2 id="pf-formT">Find a party</h2>
+        <div class="pf-f" id="pf-charBox"></div>
+        <div id="pf-what">
+          <div class="seg" id="pf-kind" role="group" aria-label="What for"><button type="button" data-k="pq">Party quest</button><button type="button" data-k="map">Training map</button></div>
+          <div class="pf-f" id="pf-mapQ" style="margin-top:12px" hidden><label for="pf-q">Map or monster</label><input class="txt" id="pf-q" type="search" autocomplete="off" placeholder="Wild Boar"></div>
+          <div class="pf-pick" id="pf-pick" role="radiogroup" aria-label="Party quest or map" style="margin-top:12px"></div>
+        </div>
+        <label class="pf-ck" id="pf-dmBox" hidden><input type="checkbox" id="pf-dm" checked>Message me on Discord when it’s ready</label>
+        <p class="pf-err" id="pf-err" role="alert"></p>
+        <div class="pf-acts"><button class="btn primary" id="pf-send" style="flex:1"></button><button type="button" class="btn" id="pf-make" style="flex:1">Make a party…</button></div>
+        <p class="pf-muted" id="pf-how"></p>
+      </form>
+    </section>
+  </div>
+  <div>
+    <div class="pf-top"><div class="seg" id="pf-tab" role="group" aria-label="Which parties"><button type="button" data-t="open"></button><button type="button" data-t="active"></button></div>
+      <label class="pf-ck" id="pf-fitBox"><input type="checkbox" id="pf-fit">Only ones I can join</label>
+      <div class="seg" id="pf-show" role="group" aria-label="Show"><button type="button" data-s="">All</button><button type="button" data-s="pq">Party quests</button><button type="button" data-s="map">Maps</button></div></div>
+    <p class="pf-err" id="pf-lerr" role="alert" style="margin-bottom:12px"></p>
+    <div class="pf-list" id="pf-list" aria-live="polite"><div class="panel pf-skel"></div><div class="panel pf-skel"></div></div>
+    <section class="panel pf-bot" id="pf-bot" hidden><h2>Party finder on your Discord server</h2>
+      <ol><li>Add the bot to a server you manage.</li><li>Type <code>/party setup</code> and pick a channel. New parties are posted there, with a Join button.</li><li>Everyone can use <code>/party queue</code> to find a party without leaving Discord.</li></ol>
+      <a class="btn" id="pf-botAdd" target="_blank" rel="noopener">Add to Discord</a></section>
+  </div>
+</div>`);
+{ const b = document.querySelector("header .pxbrand"), t = b.nextElementSibling; t.textContent = "MS Classic Party Finder"; t.parentNode.setAttribute("aria-label", "party-finder, a part of damagecheck.it: home");
+  // the red sticker over the name, with the corner at the end peeling off
+  b.insertAdjacentHTML("beforeend", `<svg class="pf-stick" viewBox="0 0 170 34" aria-hidden="true"><defs><linearGradient id="pfS" x2="0" y2="1"><stop stop-color="#f0473f"/><stop offset="1" stop-color="#c81e24"/></linearGradient><linearGradient id="pfB" x1="1" y1="1" x2=".25" y2=".1"><stop stop-color="#b9a9a2"/><stop offset=".3" stop-color="#fffaf5"/><stop offset="1" stop-color="#d9cbc4"/></linearGradient></defs>
+    <path d="M4 5H160L132 31H4Q1 31 1 28V8Q1 5 4 5Z" fill="url(#pfS)"/><text x="7" y="23.5">party-finder</text><path d="M160 5Q143 13 132 31Q134 14 141 3Q150 1 160 5Z" fill="#000" opacity=".35" transform="translate(-3 2)"/><path d="M160 5Q143 13 132 31Q130 15 139 4Q149 0 160 5Z" fill="url(#pfB)"/></svg>`); }
+const W = "https://damagecheck-auth.damagecheck.workers.dev", $$ = $, box = $("pf");
+(($, seg) => {
+const token = () => { try { return (JSON.parse(localStorage.getItem("dc_auth_v1")) || {}).token; } catch(e){} }, WN = {windia: "Windia", zenith: "Zenith"};
+const api = async (path, body) => { const r = await fetch(W + path, {method: body ? "POST" : "GET", headers: {...(token() ? {Authorization: "Bearer " + token()} : {}), ...(body ? {"Content-Type": "application/json"} : {})}, body: body && JSON.stringify(body)}); return {st: r.status, ...await r.json()}; };
+const JOBS = {beginner: "Beginner", warrior: "Warrior", fighter: "Fighter", page: "Page", spearman: "Spearman", magician: "Magician", fpwizard: "F/P Wizard", ilwizard: "I/L Wizard", cleric: "Cleric", bowman: "Bowman", hunter: "Hunter", crossbowman: "Crossbowman", thief: "Thief", assassin: "Assassin", bandit: "Bandit"};
+const THIRD = {crusader: ["Crusader", "fighter"], whiteknight: ["White Knight", "page"], dragonknight: ["Dragon Knight", "spearman"], fpmage: ["F/P Mage", "fpwizard"], ilmage: ["I/L Mage", "ilwizard"], priest: ["Priest", "cleric"], ranger: ["Ranger", "hunter"], sniper: ["Sniper", "crossbowman"], hermit: ["Hermit", "assassin"], chiefbandit: ["Chief Bandit", "bandit"]};
+const base = j => THIRD[j] ? THIRD[j][1] : j, jobN = j => THIRD[j] ? THIRD[j][0] : JOBS[j] || j, cls = j => { const i = Object.keys(JOBS).indexOf(base(j)); return i < 1 ? "beginner" : i < 5 ? "warrior" : i < 9 ? "magician" : i < 12 ? "bowman" : "thief"; };
+
+let D = null, chars = null, admin = false, P = null, failed = false, busy = false, seen = null;
+let world = WN[S.cozyWorld] ? S.cozyWorld : "windia", kind = "pq", what = "", show = "", tab = "open", link = null;
+{ const m = location.hash.match(/^#(windia|zenith)(?:\/([\w-]{8}))?$/); if (m){ S.cozyWorld = world = m[1]; link = m[2]; } }
+const mineHere = () => (chars || []).filter(c => c.world === world && ["scan", "admin"].includes(c.lvBy) && !c.fault), me = () => { const L = mineHere(); return L.find(c => c.name === ($("char") || {}).value) || L[0] || null; };
+const title = p => p.kind === "pq" ? (D.pq[p.what] || {}).name || "Party quest" : (D.maps[p.what] || ["Map"])[0], pic = p => `<img class="pf-pic" src="maps/small/${p.kind === "pq" ? (D.pq[p.what] || {}).pic : p.what}.webp" alt="" loading="lazy">`;
+const who = (id) => ((D.maps[id] || [])[1] || []).map(m => `${m[1]} (${m[2]})`).join(", ");
+const need = p => { const c = p.kind === "pq" && !p.ch ? (D.pq[p.what] || {ch: {}}).ch[world] : null; return [p.lv[1] < D.cap ? `Level ${p.lv[0]} to ${p.lv[1]}` : `Level ${p.lv[0]} and up`, p.jobs.length && p.jobs.length < 15 ? p.jobs.map(jobN).join(", ") : "", p.sc ? `gear score ${p.sc.toLocaleString("en-US")} or more` : "", p.ch ? `channel ${p.ch}` : c ? `channel ${c}` : "", p.voice ? "voice chat" : "", p.auto ? "" : "the leader approves who joins"].filter(Boolean).join(", ") + "."; };
+const when = t => new Date(t).toLocaleString("en-GB", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}), clock = t => new Date(t).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
+const why = (p, c) => !c ? "" : c.level < p.lv[0] ? `Needs level ${p.lv[0]}` : c.level > p.lv[1] ? `Up to level ${p.lv[1]}` : p.jobs.length && !p.jobs.includes(base(c.job)) ? "Looking for other jobs" : p.sc && !(c.score >= p.sc && !(c.hide || []).includes("score")) ? `Needs gear score ${p.sc.toLocaleString("en-US")}` : "";
+const man = (m, extra = "") => `<li class="${cls(m.job)}"><div><b>${esc(m.n)}${m.me ? " (you)" : ""}</b><span>Level ${+m.lv} ${esc(jobN(m.job))}</span></div>${extra}</li>`;
+
+/* ---------- the left side: looking, or your party ---------- */
+function drawPick(){
+  seg("kind", b => b.dataset.k === kind); $("mapQ").hidden = kind !== "map"; if (!D) return;
+  const c = me(), q = $("q").value.trim().toLowerCase(), lvOf = L => L.reduce((a, m) => a + m[2], 0) / L.length; let L;
+  if (kind === "pq") L = Object.entries(D.pq).map(([k, p]) => [k, p.name, `Level ${p.lv} and up, ${p.min < p.size ? `${p.min} or ${p.size}` : p.size} players. ${p.at}, channel ${p.ch[world]}.`, p.pic]);
+  else { L = Object.entries(D.maps).filter(([, [n, ms]]) => !q || (n + " " + ms.map(m => m[1]).join(" ")).toLowerCase().includes(q)); if (c && !q) L.sort((a, b) => Math.abs(lvOf(a[1][1]) - c.level) - Math.abs(lvOf(b[1][1]) - c.level));
+    const on = L.find(x => x[0] === what); L = [...(on ? [on] : []), ...L.filter(x => x !== on)].slice(0, 5).map(([k, [n]]) => [k, n, who(k), k]); }
+  if (!L.some(x => x[0] === what)) what = kind === "pq" ? L[0][0] : "";
+  $("pick").innerHTML = L.map(([k, n, t, img]) => `<label class="pf-opt"><input type="radio" name="what" value="${k}" ${k === what ? "checked" : ""}><img class="pf-pic" src="maps/small/${img}.webp" alt=""><span><b>${esc(n)}</b><small>${esc(t)}</small></span></label>`).join("") || `<p class="pf-muted">No map or monster with that name.</p>`;
+}
+function drawForm(){
+  const c = me(), inn = !!token(), L = mineHere(), old = $("char") && $("char").value;
+  $("charBox").innerHTML = !inn ? "" : !chars ? `<p class="pf-muted">Loading your characters</p>` : L.length ? `<label for="pf-char">Character</label><select id="pf-char">${L.map(x => `<option value="${esc(x.name)}" ${x.name === old ? "selected" : ""}>${esc(x.name)}, level ${+x.level} ${esc(jobN(x.job))}</option>`).join("")}</select>`
+    : `<p>No scanned character in ${WN[world]} yet. Scan your stat window and it appears here.</p><p><button type="button" class="btn" data-scan>Scan a character</button></p>`;
+  $("charBox").hidden = !$("charBox").innerHTML; $("dmBox").hidden = !inn || !(P && P.bot); $("make").hidden = !inn;
+  $("send").textContent = !inn ? "Log in with Discord" : "Queue"; $("send").disabled = busy || inn && !c; $("make").disabled = busy || !c;
+  $("how").textContent = !inn ? "Your Discord login on Damage Check works here too." : `Queue: you join a party that suits you${kind === "map" ? ", with players at most 10 levels away" : ""}, or the next players are added to yours. Make a party: you set who can join.`;
+}
+function drawMine(){
+  const p = P && P.mine, el = $("mine"); el.hidden = !p; $("find").hidden = !!p; if (!p || !D){ el._h = ""; return; }
+  const free = p.size - p.mem.length, play = p.on && p.full, by = esc(p.mem[0].n), who = n => `${n} ${n === 1 ? "player" : "players"}`, st = p.asked ? "The leader has your request. This page tells you when they say yes." : play ? `Playing since ${clock(p.on)}. Ends at ${clock(p.til - ASK)}, unless you extend it.` : p.full ? p.lead ? "Your party is complete. Invite everyone in the game, then press Start." : `The party is complete. ${by} invites you in the game and starts.` : `Looking for ${who(free)} until ${clock(p.til)}.`;
+  const lead = p.lead && !p.asked, b = (cls, x, txt) => `<button type="button" class="btn${cls}" ${x}>${txt}</button>`;
+  const h = `<div class="pf-top"><h2>${p.asked ? "You asked to join" : play ? "Your party is active" : "Your party"}</h2>${lead ? b(" small", "data-edit", "⚙ Change") : ""}</div>
+    ${p.on && Date.now() > p.til - ASK ? `<div class="pf-state pf-ready">Is your party still active? It closes at ${clock(p.til)}.<div class="pf-acts" style="margin-top:8px">${b(" primary small", 'data-op="keep"', "Extend for 2 more hours")}</div></div>` : ""}
+    ${p.vc ? `<a class="btn primary pf-vc" href="${esc(p.vc)}" target="_blank" rel="noopener noreferrer">🔊 Join the voice chat</a>` : ""}
+    ${p.ask.length ? `<div class="pf-asks"><h3>Wants to join</h3><ul class="pf-slots">${p.ask.map(m => man(m, `${m.sc ? `<small class="pf-muted">Gear score ${m.sc.toLocaleString("en-US")}</small>` : ""}${b(" primary small", `data-op="yes" data-n="${esc(m.n)}"`, "Let in")}${b(" small", `data-op="kick" data-n="${esc(m.n)}"`, "No")}`)).join("")}</ul></div>` : ""}
+    <button type="button" class="pf-opt" data-pmap aria-haspopup="dialog">${pic(p)}<span><b>${esc(title(p))}</b><small>${p.auto ? "" : "🔒 "}${esc(need(p))}</small><em>${lead ? "Change the map" : "See the map"}</em></span></button><p class="pf-state${p.full ? " pf-ready" : ""}">${st}</p>${p.at && !p.on ? `<p>Starts ${when(p.at)}.</p>` : ""}${p.note ? `<p class="pf-note">${esc(p.note)}</p>` : ""}${p.msg ? `<p class="pf-note"><b>${p.on ? `${by} says` : "At the start"}:</b> ${esc(p.msg)}</p>` : ""}
+    <ul class="pf-slots">${p.mem.map((m, i) => man(m, `${i ? "" : `<small class="pf-muted">Leader</small>`}${m.me ? "" : b(" small", `data-copy="${esc(m.n)}"`, "Copy name")}${lead && !m.me ? b(" small", `data-op="kick" data-n="${esc(m.n)}"`, "Remove") : ""}`)).join("")}${p.full ? "" : `<li class="pf-free">${free} ${free === 1 ? "place" : "places"} free</li>`}</ul>
+    <p class="pf-err" id="pf-merr" role="alert"></p><div class="pf-acts">${lead && !play ? b(" primary", "data-start", p.on ? `Go on with ${p.mem.length}` : "Start") : ""}${lead && play && free ? b("", 'data-op="open"', "Find another player") : ""}
+    ${lead && !p.full && !p.on ? b("", 'data-op="keep"', "Look 2 hours longer") : ""}${p.full || p.asked ? "" : b("", `data-copy="${esc(location.origin + location.pathname + "#" + world + "/" + p.id)}"`, "Copy invite link")}${lead && p.on ? b("", "data-stop", "Stop the party") + b("", 'data-stop="new"', "Make a new party") : ""}${b("", 'data-op="leave"', p.asked ? "Never mind" : "Leave")}</div>`;
+  if (el._h !== h) el.innerHTML = el._h = h;
+}
+/* ---------- the right side: every open party ---------- */
+function drawList(){
+  seg("show", b => b.dataset.s === show);
+  const c = me(), el = $("list"); if (failed && !P){ el._h = ""; el.innerHTML = `<div class="panel"><h3>The parties didn't load</h3><p class="pf-muted">Trying again in a few seconds.</p></div>`; return; } if (!P || !D) return;
+  const act = tab === "active", own = P.mine, of = (L, yes) => own && yes ? [own, ...L.filter(p => p.id !== own.id)] : L.filter(p => !own || p.id !== own.id), opened = of(P.list, own && !own.full), active = of(P.active || [], own && own.full), src = act ? active : opened, all = src.filter(p => !show || p.kind === show), taken = !!P.mine; $("fitBox").hidden = !c || act;
+  const L = act ? all.sort((a, b) => (b.on || b.full) - (a.on || a.full)) : all.filter(p => p === own || !(c && $("fit").checked) || !why(p, c)).sort((a, b) => (b === own) - (a === own) || (b.id === link) - (a.id === link) || !!(c && why(a, c)) - !!(c && why(b, c)) || (a.at || 0) - (b.at || 0) || b.mem.length / b.size - a.mem.length / a.size || a.t - b.t);
+  $("tab").children[0].textContent = `Open parties (${opened.length})`; $("tab").children[1].textContent = `Active parties (${active.length})`; seg("tab", b => b.dataset.t === tab);
+  const h = L.map(p => { const no = p === own ? "" : why(p, c); return `<article class="panel pf-party${p.id === link ? " pf-hit" : ""}">${pic(p)}<div class="pf-body"><div><h3>${p.auto || act ? "" : `<span title="Closed party: the leader approves who joins">🔒</span> `}${esc(title(p))}</h3><p class="pf-muted">${act ? p.on ? `Playing since ${clock(p.on)}${p.ch ? `, channel ${p.ch}` : ""}.` : "Complete, starts soon." : `${esc(need(p))}${p.on ? " Playing already." : p.at ? ` Starts ${when(p.at)}.` : ""}`}</p></div>${p.note ? `<p class="pf-note">${esc(p.note)}</p>` : ""}
+      <ul class="pf-slots">${p.mem.map(m => man(m)).join("")}${act ? "" : `<li class="pf-free">Free</li>`.repeat(p.size - p.mem.length)}</ul></div>
+      <div class="pf-act">${p === own ? `<p class="pf-own">${p.asked ? "You asked to join" : "Your party"}</p>` : act ? "" : no ? `<p class="pf-muted">${no}</p>` : taken ? "" : `<button type="button" class="btn primary" data-join="${p.id}">${p.auto ? "Join" : "Ask to join"}</button>`}${admin ? `<button type="button" class="btn" data-close="${p.id}">Take away</button>` : ""}</div></article>`; }).join("")
+    || `<div class="panel"><h3>${src.length ? "Nothing here with these filters" : `No ${act ? "active" : "open"} parties in ${WN[world]} right now`}</h3><p class="pf-muted">${src.length ? "Show all of them, or queue for what you want to do." : act ? "A party moves here once it is complete, and stays until it stops." : "Queue for something and you're the first. The next players are added to your party."}</p></div>`;
+  if (el._h !== h) el.innerHTML = el._h = h;
+}
+const draw = () => { if (document.activeElement !== $("char")) drawForm(); drawMine(); drawList(); $("bot").hidden = !(P && P.bot); if (P && P.bot) $("botAdd").href = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(P.bot); };
+
+/* ---------- news: in the tab's title, and as a notification when this page isn't in front ---------- */
+function news(){
+  const p = P.mine, now = p && {id: p.id, what: p.what, n: p.mem.length, full: !!p.full, on: p.on, asked: !!p.asked, ask: p.ask.length}, old = seen; seen = now; document.title = p ? p.on && p.full ? "Your party is playing" : p.full ? "Complete! Your party" : `${p.mem.length}/${p.size} in your party` : "Party finder for MapleStory Classic World";
+  windows(); if (!old || !D) return; const say = !p ? "You are no longer in the party. It ended, or the leader closed it." : p.id !== old.id ? "" : p.on && !old.on ? "Your party starts now!" : p.full && !old.full ? "Your party is complete: " + p.mem.map(m => m.n).join(", ") : old.asked && !p.asked ? "You are in!" : p.ask.length > old.ask ? `${p.ask[p.ask.length - 1].n} wants to join` : p.mem.length > old.n ? `${p.mem[p.mem.length - 1].n} joined your party` : p.what !== old.what ? "Your party goes to another place now" : "";
+  if (say && !document.hidden) toast(esc(say));
+  if (say && document.hidden && window.Notification && Notification.permission === "granted") try { const n = new Notification(p ? title(p) : "Party finder", {body: say, tag: "party"}); n.onclick = () => { focus(); n.close(); }; } catch (e) {}
+}
+let turn = 0;
+async function load(){ const w = world, t = ++turn; let r = null; try { r = await api("/party?world=" + w); } catch (e) {} if (w !== world || t !== turn) return; failed = !(r && r.ok);
+  if (!failed){ P = r; news(); } draw(); }
+async function act(b, err){
+  if (busy) return; busy = true; $("err").textContent = $("lerr").textContent = ""; const c = me(); if (window.Notification && Notification.permission === "default" && ["queue", "make", "join"].includes(b.op)) Notification.requestPermission().catch(() => {});   // the browser asks once; without it the title still tells
+  let r = {}; try { r = await api("/party", {world, name: c && c.name, dm: !!(P && P.bot) && $("dm").checked, ...b}); } catch (e) {} busy = false; turn++;
+  if (r.ok){ P = r; seen = null; news(); draw(); if (["queue", "make", "join"].includes(b.op)) $("mine").scrollIntoView({block: "nearest"}); return true; }
+  draw(); const el = $(err) || $("lerr"); el.textContent = r.st === 401 ? "Log in again first." : r.error || "That didn't work. Try again in a moment.";
+}
+const login = () => location.href = W + "/login?return=" + encodeURIComponent(location.origin + location.pathname);
+$("form").addEventListener("submit", ev => { ev.preventDefault(); if (!token()) return login(); if (!what){ $("err").textContent = "Pick a map first."; return; } act({op: "queue", kind, what}, "err"); });
+$("form").addEventListener("change", ev => { if (ev.target.name === "what") what = ev.target.value; if (ev.target.id === "pf-char") drawPick(); drawForm(); drawList(); });
+$("q").addEventListener("input", drawPick); $("fit").addEventListener("change", drawList);
+box.addEventListener("click", async ev => { const b = ev.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.k){ kind = d.k; what = ""; drawPick(); drawForm(); } else if (d.s !== undefined){ show = d.s; drawList(); } else if (d.t){ tab = d.t; drawList(); }
+  else if ("pmap" in d) mapOpen();
+  else if ("scan" in d){ $$("btnNewScan").click(); }
+  else if (d.join){ if (!token()) return login(); if (!me()){ $("lerr").textContent = `You need a scanned character in ${WN[world]} first. Press New scan at the top.`; return; } act({op: "join", id: d.join}, "lerr"); }
+  else if (d.close) act({op: "close", id: d.close}, "lerr"); else if (d.op) act({op: d.op, n: d.n}, "merr");
+  else if (d.copy){ const t = b.textContent; try { await navigator.clipboard.writeText(d.copy); b.textContent = "Copied"; } catch (e) { b.textContent = "Couldn't copy"; } setTimeout(() => b.textContent = t, 1500); }
+  else if ("edit" in d) settings(P.mine); else if (b.id === "pf-make"){ if (!what){ $("err").textContent = "Pick a map first."; return; } $("err").textContent = ""; settings(); }
+  else if ("start" in d) startAsk(); else if ("stop" in d) stopAsk(d.stop); });
+
+/* ---------- the windows: settings of a party, its start, and whether it still goes on ---------- */
+const ASK = 9e5, GS_TIP = "<b>Gear score</b><br>One number for how strong a character is: the damage it does per second × its chance to hit, averaged over seven monsters from Snail to Wild Kargo.<br><br>It comes from the scanned stats and weapon and the best skill for the level, without potions or buffs, and is evened out per job: the same quality of gear gives every job about the same score.";   // ASK = PARTY_ASK in the Worker
+const dbox = document.createElement("div"); dbox.className = "modal pf"; dbox.id = "pf-dlg"; dbox.setAttribute("role", "dialog"); dbox.setAttribute("aria-modal", "true"); dbox.setAttribute("aria-labelledby", "pf-dlgT"); document.body.appendChild(dbox);
+let dkind = ""; const dshut = () => { dbox.classList.remove("open"); dkind = ""; };
+function dlg(k, head, html, wide){ dkind = k; dbox.innerHTML = `<form class="panel${wide ? " pf-wide" : ""}" novalidate><div class="mhead"><h3 id="pf-dlgT">${head}</h3><button type="button" class="btn small" data-x style="margin-left:auto">✕ Close</button></div>${html}<p class="pf-err" id="pf-derr" role="alert"></p></form>`; dbox.classList.add("open"); }
+const num = id => +$(id).value || null, two = n => String(n).padStart(2, "0"), local = t => { const d = new Date(t); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
+// the settings of the last party on this device, for the next one; not its planned start
+function lastSet(){ try { return JSON.parse(localStorage.getItem("partyfinder.last")); } catch(e){ return null; } }
+function settings(p){   // p = your party; without it: a new one for what is picked in the form
+  const c = me(), k = p ? p.kind : kind, w = p ? p.what : what, pq = k === "pq" && D.pq[w], last = p ? null : lastSet(), v = p || {lv: [1, D.cap], jobs: [], size: 4, auto: false, note: "", msg: "", ...last}, grp = [["Beginner", ["beginner"]], ["Warrior", ["warrior", "fighter", "page", "spearman"]], ["Magician", ["magician", "fpwizard", "ilwizard", "cleric"]], ["Bowman", ["bowman", "hunter", "crossbowman"]], ["Thief", ["thief", "assassin", "bandit"]]];
+  dlg("set", p ? "Change your party" : "Make a party", `<p class="pf-muted">${esc(title({kind: k, what: w}))}${c && !p ? `, with ${esc(c.name)}` : ""}${last ? ". Filled in as last time." : ""}</p><div class="pf-sets">
+    <section><h4>Who can join</h4><div class="pf-row"><div class="pf-f"><label for="pf-lvMin">Level from</label><input class="txt" id="pf-lvMin" type="number" min="${pq ? pq.lv : 1}" max="${D.cap}" inputmode="numeric" value="${Math.max(pq ? pq.lv : 1, v.lv[0])}"></div><div class="pf-f"><label for="pf-lvMax">Level to</label><input class="txt" id="pf-lvMax" type="number" min="1" max="${D.cap}" inputmode="numeric" value="${Math.max(pq ? pq.lv : 1, Math.min(D.cap, v.lv[1]))}"></div>
+      ${pq ? "" : `<div class="pf-f"><label for="pf-size">Players</label><select id="pf-size">${[2, 3, 4, 5, 6].map(n => `<option ${n === v.size ? "selected" : ""} ${p && n < p.mem.length ? "disabled" : ""}>${n}</option>`).join("")}</select></div>`}<div class="pf-f"><label for="pf-score" style="white-space:nowrap">Gear score <span class="pf-q" tabindex="0" data-tip="${esc(GS_TIP)}" aria-label="What is gear score?">?</span></label><input class="txt" id="pf-score" type="number" min="0" inputmode="numeric" placeholder="Any" value="${v.sc || ""}"></div></div>
+      <fieldset><legend>Jobs <small class="pf-muted">Tick none to welcome everyone</small></legend><div class="pf-jobs" id="pf-jobs">${grp.map(([, L]) => `<div>${L.map(j => `<label class="pf-ck"><input type="checkbox" value="${j}" ${v.jobs.includes(j) ? "checked" : ""}>${JOBS[j]}</label>`).join("")}</div>`).join("")}</div></fieldset></section>
+    <section><h4>How they join</h4><div class="pf-ways"><label class="pf-opt"><input type="radio" name="pf-auto" value="" ${v.auto ? "" : "checked"}><i>🔒</i><span><b>Closed party</b><small>You approve everyone who asks to join.</small></span></label><label class="pf-opt"><input type="radio" name="pf-auto" value="1" ${v.auto ? "checked" : ""}><i>🔓</i><span><b>Open party</b><small>Whoever fits is in at once, also from the queue.</small></span></label></div>
+      <div class="pf-f"><label for="pf-vc">🔊 Voice chat invite</label><input class="txt" id="pf-vc" inputmode="url" maxlength="120" placeholder="https://discord.gg/…" value="${esc(v.vc || "")}" aria-describedby="pf-vcH"><p class="pf-muted" id="pf-vcH">Only players who are in your party see this link.</p></div>
+      <label class="pf-ck"><input type="checkbox" id="pf-voice" ${v.voice ? "checked" : ""}>We use voice chat</label></section>
+    <section><h4>Where and when</h4><div class="pf-row"><div class="pf-f"><label for="pf-ch">Channel</label><input class="txt" id="pf-ch" type="number" min="1" max="60" inputmode="numeric" placeholder="Any" value="${v.ch || ""}"></div><div class="pf-f" style="grid-column:span 2"><label for="pf-at">Planned start</label><input class="txt" id="pf-at" type="datetime-local" value="${v.at ? local(v.at) : ""}"></div></div><p class="pf-muted">Leave the start empty to begin as soon as you can.</p></section>
+    <section><h4>Messages</h4><div class="pf-f"><label for="pf-note">In the list, for everyone</label><input class="txt" id="pf-note" maxlength="120" placeholder="Two runs, bring potions" value="${esc(v.note)}"></div><div class="pf-f"><label for="pf-msg">When you press Start, for your party</label><textarea class="txt" id="pf-msg" maxlength="200" rows="2" placeholder="Stand on the top left platform and jump">${esc(v.msg || "")}</textarea></div></section>
+  </div><div class="pf-acts pf-end"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">${p ? "Save" : "Make party"}</button></div>`, true);
+  dbox.querySelector(".panel").dataset.k = JSON.stringify(p ? {op: "edit"} : {op: "make", kind: k, what: w});
+}
+const conf = () => ({lvMin: num("lvMin"), lvMax: num("lvMax"), jobs: [...document.querySelectorAll("#pf-jobs :checked")].map(x => x.value), size: $("size") ? +$("size").value : null, score: num("score"), ch: num("ch"), at: $("at").value ? new Date($("at").value).getTime() : null, note: $("note").value, msg: $("msg").value, vc: $("vc").value, voice: $("voice").checked, auto: !!dbox.querySelector("[name=pf-auto]:checked").value});
+function startAsk(){ const p = P.mine; dlg("go", "Start your party", `<p>Everyone in your party gets this in a window: go to <b>${esc(title(p))}</b>, the channel and your message.${p.full ? "" : " The search stops: nobody can join any more, and your party moves to the active parties."}</p><div class="pf-f"><label for="pf-ch">Channel</label><input class="txt" id="pf-ch" type="number" min="1" max="60" inputmode="numeric" placeholder="Any" value="${p.ch || ""}"></div><div class="pf-f"><label for="pf-msg">Message</label><textarea class="txt" id="pf-msg" maxlength="200" rows="3" placeholder="Stand on the top left platform and jump">${esc(p.msg || "")}</textarea></div><div class="pf-acts pf-end"><button class="btn primary">Start with ${p.mem.length}</button></div>`); }
+function stopAsk(k){ dlg("stop", "Stop this party?", `<p>It ends for everyone in it.</p><div class="pf-acts pf-end"><button type="button" class="btn" data-x>Go on playing</button><button class="btn primary">${k ? "Stop, and make a new one" : "Stop the party"}</button></div>`); dbox.querySelector(".panel").dataset.k = k; }
+dbox.addEventListener("submit", async ev => { ev.preventDefault(); const k = dkind, f = dbox.querySelector(".panel").dataset.k, done = k === "set" ? await act({...JSON.parse(f), ...conf()}, "derr") : k === "go" ? await act({op: "go", ch: num("ch"), msg: $("msg").value}, "derr") : k === "stop" ? await act({op: "close"}, "derr") : k === "still" ? await act({op: "keep"}, "derr") : true;
+  if (!done) return; if (k === "set" && P.mine) try { const {lv, jobs, size, auto, note, msg, sc, ch, vc, voice} = P.mine; localStorage.setItem("partyfinder.last", JSON.stringify({lv, jobs, size, auto, note, msg, sc, ch, vc, voice})); } catch(e){} dshut(); if (k === "go"){ tab = "active"; drawList(); } if (k === "stop" && f){ kind = "map"; what = ""; drawPick(); drawForm(); $("find").scrollIntoView({block: "nearest"}); } });
+dbox.addEventListener("click", ev => { if (ev.target === dbox && dkind !== "set" || ev.target.closest("[data-x]")) dshut(); if (ev.target.closest("[data-halt]")) stopAsk(""); });
+// what everyone gets to see by itself: where to go when the leader presses Start, and after two hours whether the party still goes on. Once per start and per two hours, on this device
+function windows(){
+  const p = P.mine, once = k => { const at = "partyfinder." + k[0]; try { if (localStorage.getItem(at) === k) return false; localStorage.setItem(at, k); } catch(e){} return true; };
+  if (!p || p.asked){ if (["go", "went", "stop", "still"].includes(dkind)) dshut(); return; } if (!D || !p.on || !p.full || dkind && dkind !== "went" && dkind !== "still") return;
+  if (Date.now() > p.til - ASK){ if (once("s" + p.id + p.til)) dlg("still", "Is your party still active?", `<p>You have been playing for a while. Without an answer it closes at ${clock(p.til)}.</p><div class="pf-acts pf-end">${p.lead ? `<button type="button" class="btn" data-halt>Stop the party</button>` : ""}<button class="btn primary">Extend for 2 more hours</button></div>`); return; }
+  if (dkind === "still") dshut(); const k = "g" + p.id + p.on; if (p.lead) once(k); else if (once(k)) dlg("went", "Your party starts now!", `<div class="pf-go">${pic(p)}<div><b>${esc(title(p))}</b><p>${p.ch ? `Channel ${p.ch}` : p.kind === "pq" && D.pq[p.what] ? `Channel ${D.pq[p.what].ch[world]}` : "Any channel, ask your party"}</p></div></div>${p.msg ? `<p class="pf-say"><b>${esc(p.mem[0].n)}:</b> ${esc(p.msg)}</p>` : ""}${p.vc ? `<a class="btn primary pf-vc" href="${esc(p.vc)}" target="_blank" rel="noopener noreferrer">🔊 Join the voice chat</a>` : ""}<div class="pf-acts pf-end"><button class="btn${p.vc ? "" : " primary"}">On my way</button></div>`);
+}
+
+/* ---------- the map of your party in a window: all maps with what the site knows of them, and the leader's party moves there at once ---------- */
+let at = null, look = "map"; const mbox = document.createElement("div"); mbox.className = "modal pf"; mbox.id = "pf-mapM"; mbox.setAttribute("role", "dialog"); mbox.setAttribute("aria-modal", "true"); mbox.setAttribute("aria-labelledby", "pf-mapT");
+mbox.innerHTML = `<div class="panel pf-maps"><div class="mhead"><h3 id="pf-mapT"></h3><button type="button" class="btn small" data-x style="margin-left:auto">✕ Close</button></div>
+  <div class="pf-mtop"><input class="txt" id="pf-mq" type="search" autocomplete="off" placeholder="Search a map, town or monster" aria-label="Search a map, town or monster"><div class="seg" id="pf-look" role="group" aria-label="Show"><button type="button" data-l="map">Maps</button><button type="button" data-l="pq">Party quests</button></div></div>
+  <div class="pf-mcols"><div class="pf-mlist" id="pf-mlist"></div><div class="pf-minfo dwin" id="pf-minfo" aria-live="polite"></div></div></div>`; document.body.appendChild(mbox); document.addEventListener("keydown", ev => { if (ev.key === "Escape") setTimeout(() => { if (!dbox.classList.contains("open")) dkind = ""; }); });
+const shut = () => mbox.classList.remove("open");
+function mapOpen(){ const p = P && P.mine; if (!p || !D) return; look = p.kind; at = p.what; $("mq").value = ""; $("mapT").textContent = p.lead ? "Where does your party go?" : "Where your party goes"; mbox.classList.add("open"); mbox.classList.remove("pf-one"); drawMaps(); if (p.lead && matchMedia("(pointer:fine)").matches) $("mq").focus(); mapData().then(mapInfo); }
+function drawMaps(){
+  const q = $("mq").value.trim().toLowerCase(), lv = (P.mine.mem.find(m => m.me) || P.mine.mem[0]).lv; seg("look", b => b.dataset.l === look); let L;
+  if (look === "pq") L = Object.entries(D.pq).filter(([, p]) => p.name.toLowerCase().includes(q)).map(([k, p]) => ({k, n:p.name, img:p.pic, t:`Level ${p.lv} and up, ${p.size} players`}));
+  else L = Object.keys(D.maps).map(k => { const [n, street] = MAP_NAMES[k] || [D.maps[k][0], ""], m = mapMobs(k), tot = m.reduce((t, x) => t + x.n, 0), xr = mapExpRate({map:n, street, id:k}); return {k, n, street, m, tot, xr, lv:tot ? m.reduce((t, x) => t + x.n * x.e.level, 0) / tot : 999, img:k}; })
+    .filter(r => !q || q.split(/\s+/).every(w => [r.n, r.street, mapArea(r.k), ...r.m.map(x => x.e.name)].some(t => t.toLowerCase().includes(w)))).sort((a, b) => q ? b.n.toLowerCase().startsWith(q) - a.n.toLowerCase().startsWith(q) || a.n.localeCompare(b.n) : (b.k === P.mine.what) - (a.k === P.mine.what) || Math.abs(a.lv - lv) - Math.abs(b.lv - lv))
+    .map(r => { const l = r.m.map(x => x.e.level), lo = Math.min(...l), hi = Math.max(...l); return {...r, t:`${mapArea(r.k) || r.street}, ${r.tot} spawns${r.xr ? `, ${fmtMz(r.xr.exp)} EXP/hr` : ""}`, l:l.length ? `Lv ${lo === hi ? lo : `${lo}–${hi}`}` : "", who:r.m.slice(0, 3).map(x => x.e.name).join(", ") + (r.m.length > 3 ? ` +${r.m.length - 3}` : "")}; });
+  $("mlist").innerHTML = L.map(r => `<button type="button" class="pf-opt${r.k === at ? " pf-on" : ""}" data-at="${r.k}" aria-pressed="${r.k === at}"><img class="pf-pic" src="maps/small/${r.img}.webp" alt="" loading="lazy"><span><b>${esc(r.n)}${r.k === P.mine.what ? ' <i class="pf-now">Now</i>' : ""}</b><small>${esc(r.t)}</small>${r.who ? `<small><i class="lvpill">${r.l}</i> ${esc(r.who)}</small>` : ""}</span></button>`).join("") || `<p class="pf-muted">Nothing found with that name.</p>`; mapInfo();
+}
+function mapInfo(){
+  const el = $("minfo"), p = P && P.mine; if (!p || !at) return void (el.innerHTML = ""); const pq = D.pq[at];
+  const use = `<div class="pf-use"><button type="button" class="btn pf-back" data-b>Back to the list</button>${!p.lead ? `<p class="pf-muted">Only the leader can change the map.</p>` : at === p.what ? `<p class="pf-muted">Your party goes here now.</p>` : `<button type="button" class="btn primary" data-use>Go here with your party</button>`}<p class="pf-err" id="pf-uerr" role="alert"></p></div>`;
+  el.innerHTML = use + (pq ? `<h3>${esc(pq.name)}</h3><img class="pf-big" src="maps/small/${pq.pic}.webp" alt=""><p>Level ${pq.lv} and up, ${pq.min < pq.size ? `${pq.min} or ${pq.size}` : pq.size} players. Starts at ${esc(pq.at)}, channel ${pq.ch[world]}.</p>` : mapHtml(at));
+}
+$("mq").addEventListener("input", drawMaps);
+// before the site's own clicks on monsters and maps: in this window they search and pick
+addEventListener("click", async ev => { if (!mbox.contains(ev.target)) return; const q = s => ev.target.closest(s); let b;
+  if (ev.target === mbox || q("[data-x]")) return shut(); if (q("[data-b]")) return mbox.classList.remove("pf-one");
+  if (b = q("[data-l]")){ look = b.dataset.l; return drawMaps(); }
+  if (b = q("[data-at]")){ at = b.dataset.at; mbox.classList.add("pf-one"); $("mlist").querySelectorAll("[data-at]").forEach(x => { x.classList.toggle("pf-on", x === b); x.setAttribute("aria-pressed", x === b); }); $("minfo").scrollTop = 0; return mapInfo(); }
+  if (q("[data-use]")){ if (await act({op:"what", kind:D.pq[at] ? "pq" : "map", what:at}, "uerr")) shut(); return; }
+  if (b = q("[data-jump],a[href]")){ ev.preventDefault(); ev.stopImmediatePropagation(); const id = b.dataset.jump, e = id && BYID.get(id), k = (b.getAttribute("href") || "").split("map-")[1]; if (e){ look = "map"; $("mq").value = e.name; mbox.classList.remove("pf-one"); drawMaps(); } else if (D.maps[k]){ at = k; drawMaps(); $("minfo").scrollTop = 0; } } }, true);
+
+/* ---------- together with the rest of the site: its login, world, scans and character ---------- */
+let tok = token(), sent = "", name = S.charName;
+const pickChar = () => { const o = $("char") && [...$("char").options].find(o => o.value === S.charName); if (o && !o.selected){ o.selected = true; drawPick(); draw(); } };
+// scanned before you logged in: sent once more, so the scan becomes yours
+function claim(){ const n = S.charImported && S.charName, k = world + "/" + n; if (n && S.scanOf === cpId({world, name:n}) && token() && chars && k !== sent && !chars.some(c => c.world === world && c.name === n)){ sent = k; charSend(); } }
+async function loadChars(){ if (!token()) return; try { const c = await api("/chars?mine=1"); if (c.ok) chars = c.chars; } catch (e) {} if (!chars){ chars = []; $("err").textContent = "Your characters didn't load. Reload the page."; } drawPick(); draw(); pickChar(); claim(); }
+{ const post = window.__dcPost; if (post) window.__dcPost = async (path, b) => { const r = await post(path, b); if (path === "/scan" && r.ok) loadChars(); return r; }; }
+window.__partySync = () => {   // after every change on the site (renderAll) and of the login (auth.js)
+  const w = WN[S.cozyWorld] ? S.cozyWorld : "windia", t = token();
+  if (w !== world){ world = w; P = null; seen = null; link = null; shut(); $("list")._h = ""; $("list").innerHTML = `<div class="panel pf-skel"></div>`; drawPick(); draw(); load(); claim(); }
+  if (t !== tok){ tok = t; chars = null; admin = false; seen = null; shut(); load(); loadChars(); }
+  if (S.charName !== name){ name = S.charName; pickChar(); claim(); } };
+let beat = 0; setInterval(() => { if (P && P.mine && P.mine.full && !P.mine.on || ++beat % 2) if (!document.hidden || P && P.mine) load(); }, 10e3);   // every 20 seconds; a complete party that is about to start: every 10
+ document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+$$("navCalc").dataset.tip = "<b><i class=mhome></i> Home</b><br>Your character, and every party you can join."; drawPick(); draw(); load();
+fetch("party-finder/data.json").then(r => r.json()).then(j => { D = j; if (P) windows(); drawPick(); draw(); }).catch(() => { $("err").textContent = "The maps didn't load. Reload the page."; });
+if (token()){ loadChars(); api("/me").then(m => { if (m.ok){ admin = m.admin; draw(); } }).catch(() => {}); }
+})(id => document.getElementById("pf-" + id), (id, on) => document.querySelectorAll(`#pf-${id} button`).forEach(b => { b.classList.toggle("on", on(b)); b.setAttribute("aria-pressed", on(b)); }));
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://damagecheck.it/party-finder/">
+<title>Party finder for MapleStory Classic World</title>
+<meta name="description" content="Queue for a party quest or find people to train with on a map in MapleStory Classic World. Set the level and jobs you are looking for.">
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:12px;background:#14201d;color:#eef5f1;font:600 16px/1.5 system-ui,sans-serif}a{color:#7fe0b6}</style>
+</head>
+<body>
+<noscript>The party finder needs JavaScript.</noscript>
+<script>
+/* The party finder is Damage Check itself on this address: the page of the folder above, with window.__party set (src/party.js, party.css). <base> keeps every file where it was;
+   links to a page behind the # would leave this address with it, so those are followed here */
+(() => {
+  const ICON = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2314201d'/><circle cx='11' cy='12' r='4' fill='%235fd4a2'/><circle cx='21' cy='12' r='4' fill='%23f2b84b'/><path d='M4 26c0-5 3-8 7-8s5 2 5 4c0-2 1-4 5-4s7 3 7 8z' fill='%23eef5f1'/></svg>";
+  fetch("../index.html", {cache: "no-cache"}).then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => {
+    const own = document.title, about = document.querySelector("[name=description]").content;
+    document.open(); window.__party = true;
+    addEventListener("click", ev => { const a = ev.target.closest && ev.target.closest("a[href^='#']"), h = a && a.getAttribute("href"); if (!a || ev.defaultPrevented) return; ev.preventDefault(); if (ev.ctrlKey || ev.metaKey || ev.shiftKey) open(location.pathname + h); else if (h.length > 1) location.hash = h; });
+    document.write(t.replace("<head>", () => `<head><base href="../">`).replace(/<title>.*?<\/title>/, () => `<title>${own}</title>`).replace(/(<meta name="description" content=")[^"]*/, (m, a) => a + about).replace(/<link rel="canonical"[^>]*>/, () => `<link rel="canonical" href="https://damagecheck.it/party-finder/">`).replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" href="${ICON}">`).replace("</head>", () => `<link rel="stylesheet" href="party-finder/party.css"></head>`)); document.close();
+  }).catch(() => { document.body.innerHTML = `<p>The party finder didn't load.</p><a href="">Try again</a>`; });
+})();
+</script>
+</body>
+</html>

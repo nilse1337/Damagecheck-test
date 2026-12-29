@@ -63,6 +63,6 @@ fi
 commit -m "Go live: test PR $*"
 
 A=$T/../artifact; rm -rf "$A"; mkdir -p "$A"
-cp --parents index.html scan.js mapdata.json drops.json mctdrops.json exprates.json $(git diff --name-only --diff-filter=d HEAD^ -- mobs borders maps/mark tools '*.webp' ':!maps' ':!icons') "$A/"
-sed -i -E 's#href="(monster|item|map|api)/"#href="https://damagecheck.it/\1/"#g; s#href="maple-leaf/#href="https://damagecheck.it/maple-leaf/#g; s#"quester-proef/"#"https://damagecheck.it/quester/"#' "$A/index.html"
+cp --parents index.html scan.js mapdata.json drops.json mctdrops.json exprates.json party-finder/data.json $(git diff --name-only --diff-filter=d HEAD^ -- mobs borders maps/mark tools '*.webp' ':!maps' ':!icons') "$A/"
+sed -i -E 's#href="(monster|item|map|api)/"#href="https://damagecheck.it/\1/"#g; s#href="maple-leaf/#href="https://damagecheck.it/maple-leaf/#g; s#"party-finder/(["\#])#"https://damagecheck.it/party-finder/\1#g; s#"quester-proef/"#"https://damagecheck.it/quester/"#' "$A/index.html"
 say "Next: 1. check the site in $M  2. there: git push -f origin HEAD:<your branch>, PR, merge  3. git -C $L push origin live  4. publish $A to the artifact"

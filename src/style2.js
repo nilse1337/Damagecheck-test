@@ -4,7 +4,7 @@ const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 &&
 // New Year season, every year, everyone's own local time: 30 December 7:00 until 7 January 10:00. Only then the New Year style (button 9) can be picked, and it is the style everyone starts on
 const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() + d.getHours() / 24 >= 30 + 7 / 24) || (d.getMonth() === 0 && (d.getDate() < 7 || (d.getDate() === 7 && d.getHours() < 10)));
 (() => {
-  const KEY = "msacc-style", OFFKEY = "msacc-styleoff";
+  const KEY = window.__party ? "msacc-style-party" : "msacc-style", OFFKEY = "msacc-styleoff";
   let offs = []; try { offs = JSON.parse(localStorage.getItem(OFFKEY)) || []; } catch(e){}   // styles an admin switched off, as last heard from /online, so the page never starts in one
   const isOff = v => offs.includes("style-" + v);
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
@@ -12,7 +12,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() + d.getHour
   // After it the button is gone, and anyone still on it goes back to style 1, the default (xmasEnd below also does this on a page that is open at that moment)
   try {
     const d = new Date(), y = d.getFullYear() - (d.getMonth() ? 2000 : 2001);   // msacc-xmas26 and msacc-ny26 = the winter of 2026, January 2027 included
-    for (const [on, k, v] of [[xmasOn(), "msacc-xmas", "9"], [nyOn(), "msacc-ny", "12"]]) if (on && !localStorage.getItem(k + y)){ cur = v; localStorage.setItem(k + y, "1"); localStorage.setItem(KEY, v); }
+    for (const [on, k, v] of [[xmasOn(), "msacc-xmas", "9"], [nyOn(), "msacc-ny", "12"]]) if (on && !window.__party && !localStorage.getItem(k + y)){ cur = v; localStorage.setItem(k + y, "1"); localStorage.setItem(KEY, v); }
   } catch(e){}
   if ((cur === "9" && !xmasOn()) || (cur === "12" && !nyOn())) cur = "1";
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
@@ -266,7 +266,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() + d.getHour
   function stopCloud(){ cancelAnimationFrame(raf); if (cv){ cv.remove(); cv = null; } }
   function apply(v, keep = true){
     cur = v; if (keep) try { localStorage.setItem(KEY, v); } catch(e){}
-    requestAnimationFrame(() => { const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim(); document.documentElement.style.backgroundColor = bg || ""; }); document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9" || v === "12"); document.body.classList.toggle("ny", v === "12"); document.body.classList.toggle("st10", v === "10");
+    requestAnimationFrame(() => { const bg = getComputedStyle(document.body).getPropertyValue("--bg").trim(); document.documentElement.style.backgroundColor = bg || ""; }); document.body.classList.toggle("pfg", v === "1" && !!window.__party); document.body.classList.toggle("st2", v === "2"); document.body.classList.toggle("st3", v === "3"); document.body.classList.toggle("st4", v === "4"); document.body.classList.toggle("st5", v === "5"); document.body.classList.toggle("st6", v === "6"); document.body.classList.toggle("st7", v === "7"); document.body.classList.toggle("st8", v === "8"); document.body.classList.toggle("st9", v === "9" || v === "12"); document.body.classList.toggle("ny", v === "12"); document.body.classList.toggle("st10", v === "10");
     box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.st === v));
     fonts(v);
     // light version (no hardware acceleration): skip every animated / layered background
