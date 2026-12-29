@@ -866,7 +866,7 @@ function drawAds(){
 /* ---- the looks of the site: on/off, and how many accounts use each one ---- */
 async function showStyles(){
   const j = await api("/admin/styles"), n = k => (j.used.find(u => u.style === k) || {n: 0}).n, known = j.used.reduce((a, u) => a + (u.style ? u.n : 0), 0), none = j.used.reduce((a, u) => a + (u.style ? 0 : u.n), 0);
-  const note = {1: "Always on: whoever has a style that is off sees this one.", 9: "Only in December, until 1 January 10:00. Everyone starts December on it once.", 12: "Only from 29 December until 7 January 10:00."};
+  const note = {1: "Always on: whoever has a style that is off sees this one.", 9: "Only in December, until 1 January 10:00. Everyone starts December on it once.", 12: "Only from 30 December 7:00 until 7 January 10:00, everyone's own local time. Everyone starts on it once."};
   main.innerHTML = `<div class="tb"><table class="acttab"><tr><th>On</th><th>Style</th><th class="num">Accounts</th><th>Share</th></tr>${Object.entries(STYLES).sort((a, b) => a[1].localeCompare(b[1])).map(([k, l]) => `<tr>
       <td><input type="checkbox" role="switch" class="sw" data-k="style-${k}" aria-label="Style ${esc(l)}"${j.off.includes("style-" + k) ? "" : " checked"}${j.owner && k !== "1" ? "" : " disabled"}></td>
       <td>${esc(l)}${note[k] ? `<div class="muted small">${note[k]}</div>` : ""}</td><td class="num"><b>${n(k)}</b></td><td>${known ? Math.round(n(k) / known * 100) : 0}%</td></tr>`).join("")}</table></div>
