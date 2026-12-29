@@ -101,7 +101,7 @@ body > header,.sitefoot{width:100%;font:14px/1.45 var(--body)}.btn{font:600 13px
 @media (min-width:901px){html:not(.lite) body.blur>:is(main,header,.sitefoot){filter:blur(3px)}}body.blur{overflow:hidden}
 main{padding-top:32px}h1{font-size:30px;margin:0}.lead{max-width:none;margin-bottom:12px}.hol{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
 .view,.side{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:16px}.view{overflow:auto;overscroll-behavior-x:contain}.view svg{display:block;width:100%;height:auto;max-height:calc(100vh - var(--headH,0px) - var(--footH,0px) - 82px)}
-.view text{font:600 27px var(--head);fill:var(--ink);text-anchor:middle;dominant-baseline:central}.view .mapname{font-size:58px;fill:var(--dotink)}.view .num{font-size:19px;fill:var(--dotink)}.view .say{font-size:29px}.view .small{font-size:23px}.view .l{text-anchor:start}.view .r{text-anchor:end}
+.view text{font:600 27px var(--head);fill:var(--ink);text-anchor:middle;dominant-baseline:central}.view .mapname{font-size:58px;fill:var(--dotink)}.sign rect{fill:transparent}.sign:hover text{fill:#8a4b00}.sign:focus-visible{outline:none}.sign:focus-visible rect{stroke:var(--lit);stroke-width:7}.view .num{font-size:19px;fill:var(--dotink)}.view .say{font-size:29px}.view .small{font-size:23px}.view .l{text-anchor:start}.view .r{text-anchor:end}
 .plate{fill:var(--plate);stroke:var(--c,var(--lit));stroke-width:3}.case{fill:none;stroke:var(--case);stroke-width:26;stroke-linecap:round}.road{fill:none;stroke:var(--road);stroke-width:14;stroke-linecap:round}.dash{stroke-dasharray:7 21;stroke-width:12}
 .n{--c:var(--dot);cursor:pointer}.town{--c:var(--town)}.exit{--c:var(--exit)}.fresh{--c:var(--fresh)}.quest{--c:var(--quest)}
 .dot{fill:var(--c);stroke:var(--case);stroke-width:6}.halo{fill:none;stroke:var(--ink);stroke-width:7;opacity:0}.tag{fill:var(--fresh)}.view .tagt{font-size:20px;fill:var(--dotink)}
@@ -173,7 +173,7 @@ function hollowPage(c){
   for (const [a, b, dash] of ROADS){ (near[a] = near[a] || []).push([b, dash]); (near[b] = near[b] || []).push([a, dash]); }
   const tag = (x, y) => `<rect class="tag" x="${x}" y="${y}" width="70" height="32" rx="8"/><text class="tagt" x="${x + 35}" y="${y + 17}">New</text>`;
   const svg = `<svg viewBox="0 0 2000 1550" role="group" aria-label="Map of Forgotten Hollow"><image href="../../hollow.webp" width="2000" height="1550"/>
-<text class="mapname" x="363" y="144" aria-hidden="true">Forgotten Hollow</text>
+<a class="sign" href="#all" aria-label="Forgotten Hollow: back to the overview"><rect x="50" y="36" width="620" height="206"/><text class="mapname" x="363" y="144">Forgotten Hollow</text></a>
 ${ROADS.map(([a, b, dash, ...p]) => road(`M${at[a][1]} ${at[a][2]}C${p.join(" ")} ${at[b][1]} ${at[b][2]}`, [sl(a), sl(b)], dash)).join("\n")}
 ${QUEST.slice(1).map((q, i) => road(`M${qx(i)} ${qy(i)}L${qx(i + 1)} ${qy(i + 1)}`, [sl(...QUEST[i]), sl(...q)])).join("\n")}
 ${PLATES.map(([t, ...b]) => `<g class="grp" data-of="${esc(t)}" style="--c:var(--${t === "Rotting Shaft" ? "fresh" : "dot"})">${plate(b, t)}</g>`).join("")}${tag(282, 606)}
