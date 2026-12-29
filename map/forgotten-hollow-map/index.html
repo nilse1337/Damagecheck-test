@@ -104,8 +104,9 @@ header .nav{overflow-x:auto;scrollbar-width:none}
 .btn.savechar:hover{background:rgba(16,185,129,.22)}
 .logo img{display:block;image-rendering:pixelated;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .sitefoot{max-width:var(--pageW,1357px);margin:10px auto 0;padding:22px 24px 30px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
-.sf-links .sfadv{align-self:center;color:var(--muted);text-decoration:none}
-.sf-links .sfadv:hover{color:var(--accent)}
+.sf-links .sfapi{display:flex;align-items:center}
+.sf-links :is(.sfadv,.sfapi){align-self:center;color:var(--muted);text-decoration:none}
+.sf-links :is(.sfadv,.sfapi):hover{color:var(--accent)}
 @media (max-width:900px){.sf-links .sfadv{display:none}
 }
 .sf-row{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
@@ -364,7 +365,9 @@ body.mdrawer > .sfgap{z-index:0}
 @media (min-width:901px){.sfgap{max-width:calc(var(--pageW,1357px) + 84px)}
 html:not(.lite) .sfgap{background:linear-gradient(90deg,transparent,var(--bg) 42px calc(100% - 42px),transparent)}
 }
-@media (max-width:380px){.sitefoot .sf-links > *{font-size:11px;padding:6px 2px}
+@media (max-width:430px){.sitefoot .sf-links > *{font-size:11px;padding:6px 2px}
+}
+@media (max-width:380px){.sitefoot .sf-links > *{font-size:10.4px;padding:6px 1px}
 }
 .sitefoot .sf-links > [data-theme-tog]{border:1px solid color-mix(in srgb,currentColor 55%,transparent);border-radius:8px;padding:3px 8px;text-decoration:none}
 @media (min-width:901px){body > .sitefoot{max-width:calc(var(--pageW,1357px) + 84px)!important;margin-left:auto;margin-right:auto;
@@ -1296,6 +1299,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() + d.getHour
       <button type="button" data-sfpop="sfAbout">About<span class="sfl"> &amp; credits</span></button>
       <button type="button" data-sfpop="sfLegal">Disclaimer</button>
       <a class="sfadv" href="../../#advertise">Advertise</a>
+      <a class="sfapi" href="api/">API</a>
       <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener">☕ <span class="sfl">Support me on </span>Ko-fi</a>
     </nav>
   </div>
