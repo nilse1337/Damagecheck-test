@@ -554,7 +554,7 @@ html body #topTrain .tthead .kxp > button{border-radius:7px 0 0 7px}html body #t
 @keyframes kxmob{0%{background-position:33.333% 0}37.5%{background-position:66.667% 0}62.5%{background-position:100% 0}}
 @keyframes kxturn{to{transform:rotate(360deg)}}
 @keyframes kxcrit{0%{transform:scale(.55) rotate(-14deg);opacity:.5}30%{transform:scale(1.45) rotate(7deg);opacity:1}60%{transform:scale(1.05) rotate(0)}100%{transform:none}}
-.ttplan{display:flex!important;flex-direction:column;gap:2px!important;margin-top:3px!important}.tpl{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center}
+.ttplan{display:flex!important;flex-direction:column;gap:2px!important;margin-top:1px!important}.tpl{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center}
 .ttag{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid var(--line2);color:var(--text);margin-left:4px;vertical-align:1px}
 .tcond{font-size:10.5px;font-weight:600;padding:0 6px;border-radius:6px;border:1px solid var(--line2)}.tcond.ok{color:var(--good);border-color:color-mix(in srgb,var(--good) 40%,transparent)}.tcond.warn{color:var(--tamber,#f5a524);border-color:#f5a52466}.tcond.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
 
@@ -725,7 +725,7 @@ html.touring :is(#toast,.medpop,.annpop),html[data-win~="impModal"] .wcard{displ
 .cb-head{display:flex;align-items:center;gap:12px;margin:-2px 0 12px;padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--c-char) 22%,var(--line))}
 .cb-ava{width:56px;height:60px;border-radius:12px;flex:none;display:grid;place-items:center;font-size:26px;background:color-mix(in srgb,var(--c-char) 16%,var(--panel2));border:1px solid color-mix(in srgb,var(--c-char) 40%,var(--line2));overflow:hidden}
 .cb-ava img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
-.cb-who{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cb-who{display:flex;flex-direction:column;gap:8px;min-width:0}
 .cb-name{font-family:inherit;font-size:19px;font-weight:700;line-height:1.2;color:var(--text);background:transparent;border:1px dashed transparent;border-radius:7px;padding:2px 6px;margin-left:-7px;width:min(260px,60vw)}
 .cb-name:hover{border-color:var(--line2)}.cb-name:focus{outline:none;border-color:var(--c-char);background:var(--panel2)}.cb-name::placeholder{color:var(--muted);font-weight:600}
 .updbtn{border-color:color-mix(in srgb,var(--c-char) 45%,var(--line2))}.updbtn:hover{border-color:var(--c-char)}
@@ -750,7 +750,7 @@ html.touring :is(#toast,.medpop,.annpop),html[data-win~="impModal"] .wcard{displ
 /* ---- Your character: identity on top, then two labelled groups ---- */
 .cb-top{display:flex;align-items:center;gap:14px;margin:-2px 0 12px}
 .cb-top .cb-ava{width:76px;height:76px}.cb-ava img{object-fit:contain;object-position:50% 100%}
-.cb-who{flex:1}.cb-sub{font-size:13px;color:var(--muted);font-weight:600}.cb-who #accNote{font-size:12px}
+.cb-who{flex:1}.cb-sub{font-size:13px;color:var(--muted);font-weight:600}
 .cb-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-self:flex-start}
 /* medals (medals.js): places next to the character, window, pop-up */
 :root{--md1:#c9824a;--md2:#c3cede;--md3:#f4c430;--md4:#6fe3f7;--mdin:#1b2233}
@@ -760,7 +760,7 @@ html.touring :is(#toast,.medpop,.annpop),html[data-win~="impModal"] .wcard{displ
 .cb-medals{display:flex;align-items:center;gap:4px}.mslot .mdl{width:27px;height:34.5px}.mslot{background:none;border:0;border-radius:8px;padding:3px 4px;cursor:pointer;transition:transform .15s,background-color .15s}.mslot[draggable="true"]{cursor:grab}
 .mslot:hover{background:color-mix(in srgb,var(--text) 8%,transparent);transform:translateY(-2px)}.mslot.over{background:color-mix(in srgb,var(--accent) 28%,transparent)}.mslot:focus-visible,.medpop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* the top of the character, the name and the medals on one line */
-@media (min-width:901px){.cb-top{align-items:flex-start}.framed .cb-top{margin-top:5px}.cb-top .cb-who{flex:0 1 300px;margin-top:-5px}.cb-medals{margin-top:-1px}.cb-top .cb-actions{margin-left:auto}}@media (min-width:901px) and (max-width:1150px){.mslot{padding:3px 2px}}
+@media (min-width:901px){.cb-top{align-items:flex-start}.framed .cb-top{margin-top:5px}.cb-top .cb-who{flex:0 1 300px;margin-top:-5px}.cb-medals{margin-top:-1px}.cb-top .cb-actions{margin-left:auto}.cb-top .cb-ava:has(img){margin-top:1px!important}}@media (min-width:901px) and (max-width:1150px){.mslot{padding:3px 2px}}
 @media (max-width:900px){.cb-medals,.mput,.mauto,.mpick{display:none!important}}
 .minv{display:flex;align-items:center;gap:8px;margin:0 10px 0 auto;font-size:13px}.mcard small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}.mcard a{color:inherit;font-weight:700}.cbframe{--fp:2px;position:absolute;inset:calc(-1*var(--fp));pointer-events:none;z-index:3}
 .cbframe i{position:absolute;inset:calc(-25*var(--fp));border:calc(45*var(--fp)) solid transparent;border-image:none 90 round}
@@ -1781,9 +1781,10 @@ html:not(.hubpower) .hubnote,#impHub:empty{display:none}   /* .hubnote: shown wh
 .swl i,.swr i{display:block;height:5px;border-radius:2px}.swl i.p{background:#c9578a;width:60%}.swl i.g{background:#9cc23c;width:60%}.swr i.b{background:#5f87c9;width:55%}
 .swdet{align-self:flex-end;margin-top:2px;padding:1px 4px;border-radius:3px;background:#b8d33a;color:#223;font:800 7px/1.3 sans-serif;box-shadow:0 0 0 2px #fbbf24}
 /* your character: bigger, no box — standing on a small oval shadow */
-.cb-top .cb-ava:has(img){width:84px;height:88px;background:none!important;border:0!important;border-radius:0;overflow:visible;position:relative}
+/* as tall as the text beside it: head at the top of the name, feet on the last line (picTrim cuts off the empty edges) */
+.cb-top .cb-ava:has(img){width:84px;height:auto;min-height:88px;align-self:stretch;margin-block:6px 3px;background:none!important;border:0!important;border-radius:0;overflow:visible;position:relative}
 .cb-top .cb-ava:has(img)::before{content:"";position:absolute;left:50%;bottom:1px;width:56px;height:12px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,.25) 60%,transparent)}
-.cb-top .cb-ava:has(img) img{position:absolute;left:50%;bottom:0;width:96px;height:96px;max-width:none;transform:translateX(-50%);object-fit:contain;object-position:50% 100%}
+.cb-top .cb-ava:has(img) img{position:absolute;left:50%;bottom:0;width:96px;height:100%;max-width:none;transform:translateX(-50%);object-fit:contain;object-position:50% 100%}
 /* monster pictures in the list at (about) their own size again */
 #tbody .mobpic{width:64px!important;height:52px!important}#tbody .mobpic img{max-height:52px!important;max-width:64px!important}
 @media (max-width:900px){#tbody .mobpic{width:44px!important;height:40px!important}#tbody .mobpic img{max-height:40px!important;max-width:44px!important}}
@@ -3404,7 +3405,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
     <div class="cb-top">
       <div class="cb-guild" id="cbGuild" role="group" aria-label="Your guild" hidden></div>
       <div class="cb-ava" id="cbAva"></div>
-      <div class="cb-who"><input id="inName" class="cb-name" placeholder="Your character name" maxlength="16" autocomplete="off" spellcheck="false" title="Your character's name in MapleStory — click to change"><span class="cb-sub" id="cbSub"></span><span class="note" id="accNote"></span></div>
+      <div class="cb-who"><input id="inName" class="cb-name" placeholder="Your character name" maxlength="16" autocomplete="off" spellcheck="false" title="Your character's name in MapleStory — click to change"><span class="cb-sub" id="cbSub"></span></div>
       <div class="cb-right">
       <div class="cb-medals" id="cbMedals" role="group" aria-label="Your medals"></div>
       <div class="cb-actions">
@@ -4159,7 +4160,6 @@ function renderChar(){
   };
   $("lvlSrc").innerHTML = sw ? tag(S.level, sw.level, sw.levelSrc, "level") : "";
   $("accSrc").innerHTML = sw ? tag(S.baseAcc, sw.acc, sw.accSrc, "baseAcc") : "";
-  $("accNote").innerHTML = `Total ACC <b class="mono" style="color:var(--accent2)">${totalAcc()}</b>${extra ? ` <span class="note">(${S.baseAcc} + ${extra} from potions/buffs)</span>` : ''}`;
   document.querySelectorAll("[data-char]").forEach(el => { if (document.activeElement !== el) el.value = ch[el.dataset.char]; });
   // only the buffs your class can get: its own skills, plus Bless (a party buff from a Cleric)
   const canBuff = k => buffFits(k, ch.job, (S.gear || {}).weapon);
@@ -6804,7 +6804,16 @@ function renderCharHead(){
   { const rw = $("resetWho"); if (rw) rw.textContent = S.charName || "this character"; }
   const L = S.charLook, want = S.charPic ? `<img src="${S.charPic}" alt="" title="From your CHARACTER INFO window">` : L && L.img ? `<img src="${esc(L.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : (JOB_EMO[j.cls] || "🍁");
   const rf = S.charName && /^[A-Za-z0-9]{3,12}$/.test(S.charName) ? `<button type="button" class="avarefresh" data-avarefresh="1" title="Get a fresh picture of ${esc(S.charName)} from ClassicRank" aria-label="Refresh picture">↻</button>` : "";
-  if (a.dataset.v !== want + rf){ a.dataset.v = want + rf; a.innerHTML = want + rf; }
+  if (a.dataset.v !== want + rf){ a.dataset.v = want + rf; a.innerHTML = want + rf; const im = a.querySelector("img"); if (im) im.addEventListener("load", () => picTrim(im), {once:true}); }
+}
+/* cut the transparent edges off a picture, so the character itself fills it */
+function picTrim(im){
+  const c = document.createElement("canvas"), W = c.width = im.naturalWidth, H = c.height = im.naturalHeight, g = c.getContext("2d", {willReadFrequently:true});
+  let d; try { g.drawImage(im, 0, 0); d = g.getImageData(0, 0, W, H).data; } catch(e){ return; }   // a picture from another site stays as it is
+  let l = W, t = H, r = -1, b = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 20){ l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = y; }
+  if (r < 0 || (r - l + 1 === W && b - t + 1 === H)) return;
+  const o = document.createElement("canvas"); o.width = r - l + 1; o.height = b - t + 1; o.getContext("2d").drawImage(c, -l, -t); im.src = o.toDataURL();
 }
 function gearReminder(){
   if (!S.charImported) return null;

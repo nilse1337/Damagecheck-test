@@ -135,7 +135,7 @@ function histUse(id){
   S.charImported = S.charImported || Date.now(); S.importDone = true; S.gearAt = sn.t;
   { const G = gearSums(), base = {}; MAINST.forEach(k => base[k] = st[k] != null ? st[k] - G[k] : null); S.statRef = {t: Date.now(), base, gear: G}; } S.gearLv = sn.lv; S.histChar = skey(sn);
   S.histChar = S.curSlot = skey(sn); S.curSnap = sn.id;
-  save(); renderAll(); renderHistory();
+  save(); mctKept(); renderAll(); renderHistory();
   try { toast(`✓ Switched to ${sn.name || "this character"} · Lv ${sn.lv} on every page`); } catch(e){}
 }
 // the one below it in the list (or above it, when it was the last one)

@@ -69,9 +69,15 @@ async function page(){
   }, async () => {
   let ans, t;
   ans = off({level:36, exp:500, pct:12.5}); t = await open(ans); await t.run(30); ans.v.last = null; await t.run(35 * 60); assert.deepEqual(await t.get(), [34, 100, 1, 34], "hidden since then: your own again");
-  ans = off({level:36, exp:500, pct:12.5}); t = await open(ans); await t.run(30); await t.ev(() => histUse("a")); assert.equal((await t.get())[0], 34); await t.run(30); assert.equal((await t.get())[0], 36, "asked anew after switching");
+  ans = off({level:36, exp:500, pct:12.5}); t = await open(ans); await t.run(30); await t.ev(() => histUse("a")); assert.equal((await t.get())[0], 36, "remembered when switching"); { const k = t.n.ask; await t.run(30); assert(t.n.ask > k, "asked anew after switching"); }
   for (const [last, why] of [[{level:34, exp:50, pct:0.5}, "less than here"], [{level:33, exp:5, pct:90}, "lower"], [{level:120, exp:5, pct:9}, "someone else"], [null, "not there"]]){ t = await open(off(last)); await t.run(30); assert.deepEqual(await t.get(), [34, 100, 1, 34], why); }
   t = await open(off({level:34, exp:900, pct:9})); await t.run(30); assert.deepEqual(await t.get(), [34, 900, 9, 34]); await t.ev(() => { mctNext = Infinity; applyStatValues({level:34, exp:300, expPct:3, str:20, dex:150, int:4, luk:4}, "hunter"); save(); }); assert.deepEqual((await disk(t)).slice(0, 4), [34, 300, 3, 34], "a new scan wins");
+  }, async () => {
+  const ans = off({level:36, exp:500, pct:12.5}), t = await open(ans); await t.run(30);
+  // opening the page again: the last answer is there at once, also when asking fails; not saved, and gone after 20 hours
+  const again = async () => { await t.p.reload(); await t.run(1); }; ans.v = {ok:false}; await again(); assert.equal(await t.ev(() => mctAsked), "", "nothing asked yet"); assert.match(await t.bar(), /12\.5/); assert.deepEqual(await disk(t), own); await t.run(200); assert.deepEqual(await t.get(), [36, 500, 12.5, 34], "stays when asking fails");
+  await t.ev(() => { const m = JSON.parse(localStorage.getItem("dc_mct_v1")); m.mainy.t -= 21 * 3600e3; localStorage.setItem("dc_mct_v1", JSON.stringify(m)); }); await again(); assert.deepEqual(await t.get(), [34, 100, 1, 34], "too old"); assert.equal(await t.ev(() => localStorage.getItem("dc_mct_v1")), "{}");
+  ans.v = off({level:36, exp:500, pct:12.5}).v; await t.ev(() => mctNext = 0); await t.run(30); ans.v = off(null).v; await t.ev(() => { mctNext = 0; mctAskT = 0; }); await t.run(30); await again(); assert.deepEqual(await t.get(), [34, 100, 1, 34], "hidden there: forgotten here too");
   }].map(f => f()));
   assert.deepEqual(errs, []); await b.close();
 }
