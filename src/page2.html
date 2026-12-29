@@ -320,7 +320,7 @@ svg text{font-family:var(--mono)}
 
 /* modals */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:50;padding:20px;overflow:auto}
-.modal.open{display:grid}
+.modal.open{display:grid}.modal.front{z-index:51}
 .modal .panel{width:min(480px,100%);padding:18px}
 .modal .panel.wide{width:min(920px,100%)}
 .mhead{display:flex;align-items:center;margin-bottom:10px}.mhead h3{margin:0}
@@ -1363,6 +1363,7 @@ body.mdrawer .spot{display:none}
 .annhit{position:absolute;inset:0;border-radius:14px}.annx{position:absolute;top:4px;right:4px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(0,0,0,.45);background-clip:content-box;padding:5px;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer}.annx:hover{background-color:rgba(0,0,0,.75)}.annhit:focus-visible,.annx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.annsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (max-width:900px){.annpop[data-pos=left]{left:0;right:0}}@media (prefers-reduced-motion:reduce){.annpop{transition:none}}
 .updtoast{position:fixed;top:14px;right:14px;z-index:10050;display:flex;align-items:center;gap:12px;max-width:min(420px,calc(100vw - 28px));padding:12px 12px 12px 14px;border-radius:14px;background:var(--popbg,#0f1522);border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line2));box-shadow:0 14px 40px rgba(0,0,0,.5);opacity:0;transform:translateY(-10px);transition:opacity .3s,transform .3s}
+html[data-win~="impModal"] .updtoast{display:none}   /* Refresh and Load would throw the scan away: they wait until the scan window is closed */
 .updtoast.on{opacity:1;transform:none}.updtoast .ui{font-size:22px;background:none}.updtoast b{display:block;font-size:13.5px}.updtoast small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .updtoast.dcthank.dcthank.dcthank{left:0;right:0;margin:0 auto;width:max-content;max-width:min(460px,calc(100vw - 28px));padding:16px 14px 16px 18px;gap:14px;background:#1e4fa3!important;border:1px solid #4f83dc!important;color:#fff!important;box-shadow:0 14px 40px rgba(0,0,0,.45)!important}
 .dcthank .ui{font-size:38px!important;animation:dcwave .5s ease-in-out 4 alternate}.dcthank b{font-size:17px;color:#fff!important}.dcthank small{font-size:14px;line-height:1.4;color:#fff!important}.dcthank .updx{color:#fff;align-self:flex-start}
@@ -5952,6 +5953,7 @@ document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e =
     if (!top && front && front.id === "mobWins") for (let e = front; e !== document.body; e = e.parentElement){ next.delete(e); if (e.tagName !== "MAIN") [...e.parentElement.children].forEach(x => { if (x !== e && !x.dataset.mclose) next.add(x); }); }
     if (!top && front && front.id === "welcome" && matchMedia("(max-width:900px)").matches) next.delete(document.querySelector(".sitefoot"));
     off.forEach(e => { if (!next.has(e)) e.inert = false; }); next.forEach(e => { e.inert = true; }); off = [...next];
+    document.querySelectorAll(".modal").forEach(m => m.classList.toggle("front", m === front && stack.length > 1));   // the newest also lies on top, or you look at a window that doesn't work
     document.documentElement.dataset.win = now.map(w => w.id).join(" ");   // for the css: html:has() / body:has() made the browser restyle the whole page on every change
     document.documentElement.classList.toggle("modalopen", !!(front || top)); };
   const mo = new MutationObserver(lock), cls = {attributes:true, attributeFilter:["class"]};
@@ -6243,6 +6245,7 @@ function statFromPhoto(pv, c, r){
     else if (clsS && lvj >= 10 && lvj < 30) dj = {job:clsS, conf:0.8};
     else if (clsS && lvj >= 30){ const firstSub = Object.entries(JOBS).filter(([k, j]) => j.cls === clsS && j.sub && !j.third); if (firstSub.length === 1) dj = {job:firstSub[0][0], conf:0.7}; }
     statShow(res, pv.canvas || c, 1, dj);
+    try { const cv = $("impCanvas"); scanSave({chk:Object.assign({}, pv, {canvas:null, pic:shrinkCanvas(cv, 0, 0, cv.width, cv.height, 900).toDataURL("image/jpeg", .7)})}); } catch(e){}   // the page can load again before you're done checking
     // a camera scan knows what it's sure of: green = sure, orange = a guess (read once, or the photos disagreed), red = nothing
     if (pv.sureKeys){ const mark = (el, cls) => { if (!el) return; el.classList.remove("sure", "unsure", "miss"); el.classList.add(cls); };
       document.querySelectorAll("#impGrid [data-imp]").forEach(el => { const k = el.dataset.imp; mark(el, !el.value.trim() ? "miss" : pv.sureKeys.includes(k) ? "sure" : "unsure"); });
