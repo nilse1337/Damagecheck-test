@@ -883,7 +883,7 @@ function reqItem(r, topics){
         <span>Linked to</span><span>${r.user ? `Discord account <a href="#user=${esc(r.user)}">${esc(r.uname || r.user)}</a>${r.topic === "api" ? ` · id ${esc(r.user)} · <a href="https://discord.com/users/${esc(r.user)}" target="_blank" rel="noopener">open in Discord</a>` : " and the browser it was sent from"}` : r.topic === "api" ? "A Discord account that has been deleted since" : "The browser it was sent from (not logged in)"}</span>
         ${r.char ? `<span>Character</span><span>${esc(r.char)} <span class="muted">(as shown on their page)</span></span>` : ""}${r.sender ? `<span>Name in form</span><span>${esc(r.sender)}</span>` : ""}
         ${r.decided ? `<span>${r.status === "accepted" ? "Accepted" : "Declined"}</span><span>${esc(when(r.decided))}</span>` : ""}
-        ${!isQ(r) && r.topic !== "api" && (r.seen || r.status === "accepted") ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
+        ${!isQ(r) && r.topic !== "api" && r.topic !== "help" && (r.seen || r.status === "accepted") ? `<span>Thank-you</span><span>${r.seen ? "shown " + esc(when(r.seen)) : "not shown yet, waits for their next visit"}</span>` : ""}</div>
       ${r.letters.length ? `<div class="talk">${r.letters.map(l => `<div class="${l.admin ? "us" : ""}"><small>${l.admin ? "Damage Check" : esc(r.uname || r.user)} · ${esc(when(l.t))}${l.admin ? ` · ${l.readt ? "read" : "not read yet"} · <button data-drop="${l.id}">Take back</button>` : ""}</small>${esc(l.msg)}</div>`).join("")}</div>` : ""}
       <div class="reqmsg">${r.user ? `<label for="m-${esc(r.id)}">Message to ${esc(r.uname || r.user)}</label><textarea id="m-${esc(r.id)}" maxlength="2000">${esc(DRAFT[r.id] || "")}</textarea>
         <p class="muted small" style="margin:0">They read it in their inbox on ${isQ(r) ? "damagecheck.it (not on Quester)" : "the site"}, from "Damage Check", and can write back. Accept and Decline also send what you typed here.</p>`
@@ -898,7 +898,7 @@ function bindReqs(list, done){
       catch (e) { el.disabled = false; toast("Failed: " + e.message); } };
     const T = d.querySelector("textarea"), text = () => T.value.trim(); if (T) T.oninput = () => { DRAFT[r.id] = T.value; };
     d.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { const s = b.dataset.st, reply = T && s !== "new" && text() ? {reply: text()} : {};
-      save(b, {status: s, ...reply}, (r.topic === "api" ? (s === "accepted" ? "Accepted. They get a message and can make their key" : "Saved") : s === "accepted" && !r.seen && !isQ(r) ? "Accepted. They see a thank-you on the site" : "Saved") + (reply.reply ? ", message sent" : "")); });
+      save(b, {status: s, ...reply}, (r.topic === "api" ? (s === "accepted" ? "Accepted. They get a message and can make their key" : "Saved") : s === "accepted" && !r.seen && !isQ(r) && r.topic !== "help" ? "Accepted. They see a thank-you on the site" : "Saved") + (reply.reply ? ", message sent" : "")); });
     const M = d.querySelector("[data-msg]"); if (M) M.onclick = () => text() ? save(M, {reply: text()}, "Message sent") : T.focus();
     d.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => save(b, {drop: b.dataset.drop}, "Message taken back"));
     d.ontoggle = () => { OPENREQ[d.open ? "add" : "delete"](r.id); if (!d.open || !unreadRe(r)) return;   // opened = their answers are read
