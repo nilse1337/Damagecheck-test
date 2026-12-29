@@ -67,5 +67,9 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "t
   // three ads take turns
   await call("/admin/action", {action: "switch", k: "spot-left", on: true}, 11111); for (const n of [1, 2]){ await db.prepare("INSERT INTO spots (id, name, link, side, weeks, state, t, at, til) VALUES (?, ?, 'https://x.y/', 'left', 1, 'on', 1, ?, ?)").bind("t" + n, "Turn " + n, n, Date.now() + 1e8).run(); }
   s = await page(W(1920)); await s.goto("https://damagecheck.it/#tools"); await s.waitForSelector(".spot.left img"); const one = await s.locator(".spot.left img").getAttribute("alt"); await s.waitForFunction(x => document.querySelector(".spot.left img").alt !== x, one, {timeout: 12000});
+  // the cross: closes that side for the day, also after a refresh, and doesn't open the ad
+  await call("/admin/action", {action: "switch", k: "spot-right", on: true}, 11111); await s.reload(); await calm(s); await s.waitForSelector(".spot.right"); await shot(s, "kruisje"); await s.click(".spot.left .spx"); assert.equal(await s.locator(".spot.left").count(), 0); assert.equal(s.context().pages().length, 1);
+  await s.reload(); await calm(s); await s.waitForSelector(".spot.right"); assert.equal(await s.locator(".spot.left").count(), 0); await s.click(".spot.right .spx"); assert(await s.evaluate(() => !document.documentElement.classList.contains("spots")));
+  await s.evaluate(() => localStorage.setItem("dc_spots_shut_v1", '{"left":"Mon Dec 28 2020","right":"Mon Dec 28 2020"}')); await s.reload(); await calm(s); await s.waitForSelector(".spot.left"); assert.equal(await s.locator(".spot").count(), 2);   // the next day it is back
   await b.close(); await mf.dispose(); console.log("site ok");
 })().catch(e => { console.error(e); process.exit(1); });
