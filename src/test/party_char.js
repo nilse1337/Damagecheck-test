@@ -22,7 +22,7 @@ module.exports = async ({db, T, OUT, open, PC, PHONE}) => {
     await p.evaluate(t => { localStorage.setItem("dc_auth_v1", JSON.stringify({token: t, user: null})); localStorage.setItem("dc_sync_v1", JSON.stringify({first: 1, gone: []})); }, T.Hal); await p.goto(AT); await p.reload(); await p.locator("#pf-char option", {hasText: NAME}).waitFor({state: "attached"}); row = await db.prepare("SELECT user FROM chars WHERE name = 'halbert'").first(); assert.equal(row.user, id);
     // the site's own switches work on the parties too
     await p.locator("[data-theme-tog]").first().click(); assert(await p.locator("body.light.pfg").count()); await shot("licht"); await p.locator("[data-cozyw=zenith]").first().click(); await p.getByText("No open parties in Zenith").waitFor(); assert.equal((await state()).cozyWorld, "zenith"); await p.locator("[data-cozyw=windia]").first().click(); await p.getByText("Open parties in Windia").waitFor();
-    await p.getByRole("button", {name: "Training map"}).click(); await p.locator("#pf-pick .pf-opt").first().click(); await p.locator("#pf-send").click(); await p.getByText("Looking for 5 players").waitFor(); await shot("party");
+    await p.getByRole("button", {name: "Training map"}).click(); await p.locator("#pf-pick .pf-opt").first().click(); await p.locator("#pf-send").click(); await p.getByText("You're in the queue").waitFor(); await shot("party");
     await p.locator(".dcbtn").first().click(); await p.locator("[data-dc=out]").click(); await p.locator("#pf-send", {hasText: "Log in with Discord"}).waitFor(); await p.context().close();
   }
 };
