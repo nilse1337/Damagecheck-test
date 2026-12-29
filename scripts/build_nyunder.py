@@ -59,8 +59,7 @@ def rope(x, y, k, foot): d = ImageDraw.Draw(im); d.line((x, y, x, y + 220), fill
 def fire(x, y): glow(x + 80, y + 60, (255, 150, 50), 80, 130); put(lit(size(obj(SEWER + "0"), 2.2), .85), x, y)
 CARD, TOY = "citySG.img/BoatQuay/portStep/", "acc4.img/toyCastle/"
 
-# bricks 1: a duck in a bucket on a shelf (once in the picture)
-at(size(obj("citySG.img/Jungle/artificiality/26"), 1), 230, 272); at(pet("58", h=2), 215, 146); at(lit(big(pic("Map/Obj/thai.img/town/acc/3/0"), 1.7), .9), 215, 218)
+# bricks 1
 for n in (1, 3, 5): fire(SLOT[n] - 80, 90)
 
 # the subway: rails on sleepers, the driver waits next to the train
@@ -77,8 +76,8 @@ for x in (215, 2045): at(big(obj(METRO + "2"), 1.15), x, RAIL + 3)
 for x in (30, 1905): stand(METRO + "4", x, RAIL + 5, 1, 1)
 at(npc("9201057", flip=True), 420, RAIL + 3)
 
-# bricks 2: one monkey on a rope (once in the picture)
-rope(190, 900, "21", 1080); pipe(SLOT[5] - 80, 950); pipe(SLOT[2] - 80, 950); fire(SLOT[3] - 80, 960)
+# bricks 2: one monkey on a rope (once in the picture; the cat further down hangs at another distance from the middle, Niels)
+rope(400, 900, "21", 1080); pipe(SLOT[5] - 80, 950); pipe(SLOT[2] - 80, 950); fire(SLOT[3] - 80, 960)
 
 # the cats' New Year café
 tunnel(1140, 1620, .5, (1.2, .86, .74)); garland(1158)
@@ -91,12 +90,13 @@ def cats(x, a, food, k="17"):   # they sit behind the table, the food stands on 
 def heart(x, y, r=11): d = ImageDraw.Draw(im); d.polygon([(x - 2 * r, y), (x + 2 * r, y), (x, y + 2.3 * r)], fill="#ff6f91"); d.ellipse((x - 2.1 * r, y - 1.2 * r, x + .1 * r, y + r), fill="#ff6f91"); d.ellipse((x - .1 * r, y - 1.2 * r, x + 2.1 * r, y + r), fill="#ff6f91")
 for n, x in enumerate(SLOT):
     glow(x, 1340, (255, 205, 120), 150, 70)
+    if n == 0: x += 55; at(pet("58", h=2), 104, FLOOR - 52); at(lit(big(pic("Map/Obj/thai.img/town/acc/3/0"), 1.6), .95), 104, FLOOR + 2)   # a duck in a bucket next to the table (once in the picture)
     if n in (0, 3): cats(x, (pet("00", "rest0", flip=True, h=0), pet("04", "chat", h=1), pet("00", "chat", h=3)), ("2022000", "2020019", "2022002") if n == 0 else ("2020013", "2020017", "2020013")); heart(x - 60, 1388, 9); heart(x + 176, 1416, 8)
     if n in (1, 4): at(big(pic("Item/Install/0301.img/03010116/effect/0"), 1.7), x, FLOOR + 2); at(pet("00", "rise", flip=True, h=2), x - 150, FLOOR + 2); at(pet("04", "jump", h=0), x + 150, FLOOR - 24)
     if n == 5: cats(x, (npc("9000049", flip=True), npc("9000038", h=0), npc("9000047")), ("2020013", "2020020", "2022002")); heart(x + 180, 1396, 9)
     if n == 2: a = big(pic("Item/Install/0301.img/03010012/effect/0"), 2.2); at(a, x - 60, FLOOR + 2); at(pet("04", "rest0", h=2), x - 66, 1534); at(pet("00", "stretch", h=1), x + 120, FLOOR + 2)
-for n, x in enumerate((567, 1183, 1799, 2415, 3031, 3599)): at(big(pic("Item/Install/0301.img/03010019/effect/0"), 1.5) if n % 2 else big(pic("Map/Obj/eventGL.img/CakeObj/Cake_Walk/0/0"), .5), x, FLOOR + 2)   # kadomatsu, the New Year's bamboo, and a big cake
-for n in (0, 3, 5): at(size(banner(), 1.15), SLOT[n], 1404)
+for n, x in enumerate((590, 1183, 1799, 2415, 3031, 3599)): at(big(pic("Item/Install/0301.img/03010019/effect/0"), 1.5) if n % 2 else big(pic("Map/Obj/eventGL.img/CakeObj/Cake_Walk/0/0"), .5), x, FLOOR + 2)   # kadomatsu, the New Year's bamboo, and a big cake
+for x in (SLOT[0] + 55, SLOT[3], SLOT[5]): at(size(banner(), 1.15), x, 1404)
 confetti(0, 1250, W, 1540, 50)
 
 # bricks 3
@@ -129,7 +129,7 @@ for n, x in enumerate(SLOT):
         for bx, by in ((0, -70), (-34, -120), (40, -150), (70, -210), (-80, -230)): ball(x + bx, SNOW + by, 14)
 
 # bricks 4: one cat on a rope (once in the picture)
-rope(3390, 2370, "00", 2530); fire(SLOT[0] - 80, 2440); fire(SLOT[3] - 80, 2440); pipe(SLOT[2] - 80, 2410)
+rope(3350, 2370, "00", 2530); fire(SLOT[0] - 80, 2440); fire(SLOT[3] - 80, 2440); pipe(SLOT[2] - 80, 2410)
 
 # the sewer: the water comes out of the pipes, penguins sail on a boat, a crocodile brings the bunnies across
 tunnel(2610, 3120); garland(2628); SEA = 3012
