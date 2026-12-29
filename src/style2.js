@@ -1,18 +1,18 @@
 /* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest, 8 = Kerning dusk, 9 = Christmas, 10 = game window, 12 = New Year (button 9)) ---------- */
 // Christmas season, every year: 1 December until 1 January 10:00 on the visitor's own clock (also the lights in page2.html; admin.html has the same rule)
 const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() < 10);
-// New Year season, every year: 29 December until 7 January 10:00. Only then the New Year style (button 9) can be picked; nobody gets it by itself
-const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d.getMonth() === 0 && (d.getDate() < 7 || (d.getDate() === 7 && d.getHours() < 10)));
+// New Year season, every year, everyone's own local time: 30 December 7:00 until 7 January 10:00. Only then the New Year style (button 9) can be picked, and it is the style everyone starts on
+const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() + d.getHours() / 24 >= 30 + 7 / 24) || (d.getMonth() === 0 && (d.getDate() < 7 || (d.getDate() === 7 && d.getHours() < 10)));
 (() => {
   const KEY = "msacc-style", OFFKEY = "msacc-styleoff";
   let offs = []; try { offs = JSON.parse(localStorage.getItem(OFFKEY)) || []; } catch(e){}   // styles an admin switched off, as last heard from /online, so the page never starts in one
   const isOff = v => offs.includes("style-" + v);
   let cur = "1"; try { cur = localStorage.getItem(KEY) || "1"; } catch(e){} if (cur === "3" || cur === "4") cur = "1";   // styles 3 and 4 were removed
-  // in the season everyone starts once on the Christmas style (button 7), again every year; they can still switch away.
+  // in the season everyone starts once on the Christmas style (button 7) and from 30 December 7:00 once on the New Year style (button 9), again every year; they can still switch away.
   // After it the button is gone, and anyone still on it goes back to style 1, the default (xmasEnd below also does this on a page that is open at that moment)
   try {
-    const d = new Date(), k = "msacc-xmas" + (d.getFullYear() - (d.getMonth() ? 2000 : 2001));   // msacc-xmas26 = Christmas 2026, 1 January 2027 included
-    if (xmasOn() && !localStorage.getItem(k)){ cur = "9"; localStorage.setItem(k, "1"); localStorage.setItem(KEY, cur); }
+    const d = new Date(), y = d.getFullYear() - (d.getMonth() ? 2000 : 2001);   // msacc-xmas26 and msacc-ny26 = the winter of 2026, January 2027 included
+    for (const [on, k, v] of [[xmasOn(), "msacc-xmas", "9"], [nyOn(), "msacc-ny", "12"]]) if (on && !localStorage.getItem(k + y)){ cur = v; localStorage.setItem(k + y, "1"); localStorage.setItem(KEY, v); }
   } catch(e){}
   if ((cur === "9" && !xmasOn()) || (cur === "12" && !nyOn())) cur = "1";
   const box = document.createElement("div"); box.className = "dbgstyle"; box.title = "Debug: site style";
@@ -100,7 +100,7 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() > 28) || (d
   function nyPets(el){
     const R = Math.random, mix = a => { a = [...a]; for (let i = a.length; --i > 0;){ const j = R() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const put = (k, x, y, flip = R() < .5, big) => `<i class="nyp${big ? " b" : ""}" style="--k:${k};--x:${x | 0};--y:${y | 0}${flip ? ";transform:scaleX(-1)" : ""}"></i>`;
-    const roofs = mix([[-1160,444],[-380,478],[510,458],[790,444]]), up = mix([1,2,4,8,9,13,16]);
+    const roofs = mix([[-1160,444],[-380,478],[510,458],[845,444]]), up = mix([1,2,4,8,9,13,16]);
     el.querySelector(".nytown").innerHTML = roofs.slice(1).map(([x, y], i) => put(up[i], x, y)).join("");
     let h = "";
     for (const t of [0, 1920]){   // the picture twice under each other: enough for the longest list
