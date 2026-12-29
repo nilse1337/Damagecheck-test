@@ -154,8 +154,8 @@
     const box = $("inList");
     try {
       const r = await api("/inbox", "POST", {}); if (!r.ok) throw 0; const last = Math.max(0, ...r.talks.flatMap(k => k.letters.filter(l => l.fresh).map(l => l.id)));
-      const line = (us, t, msg, fresh) => `<div class="inl${us ? " us" : ""}"><small><b>${us ? "Damage Check" : "You"}</b> · ${esc(ago(t))}${fresh ? ' · <b class="inew">New</b>' : ""}</small>${esc(msg)}</div>`;
-      box.innerHTML = r.talks.map(k => `<article class="inmsg">${k.status === "new" ? "" : `<span class="inst${k.status === "accepted" ? "" : " no"}">${k.kofi ? "✓ Donation approved" : k.ad || k.api ? (k.status === "accepted" ? "✓ " : "") + (k.ad ? "Ad" : "API key") + (k.status === "accepted" ? " approved" : " not approved") : k.status === "accepted" ? "✓ Suggestion accepted" : "Suggestion declined"}</span>`}${line(0, k.t, k.msg)}${k.letters.map(l => line(l.admin, l.t, l.msg, l.fresh)).join("")}
+      const line = (us, t, msg, fresh, pic) => `<div class="inl${us ? " us" : ""}"><small><b>${us ? "Damage Check" : "You"}</b> · ${esc(ago(t))}${fresh ? ' · <b class="inew">New</b>' : ""}</small>${esc(msg)}${pic ? `<img src="data:image/jpeg;base64,${esc(pic)}" alt="Your ad" width="80" height="300">` : ""}</div>`;
+      box.innerHTML = r.talks.map(k => `<article class="inmsg">${k.spot ? `<span class="inst${/yes|on/.test(k.spot.state) ? "" : " no"}">Ad · ${esc(advState(k.spot).replace(/\. .*/, ""))}</span>` : k.status === "new" ? "" : `<span class="inst${k.status === "accepted" ? "" : " no"}">${k.kofi ? "✓ Donation approved" : k.ad || k.api ? (k.status === "accepted" ? "✓ " : "") + (k.ad ? "Ad" : "API key") + (k.status === "accepted" ? " approved" : " not approved") : k.status === "accepted" ? "✓ Suggestion accepted" : "Suggestion declined"}</span>`}${k.kofi ? "" : line(0, k.t, k.msg + (k.spot ? `\n$${k.spot.price}` : ""), 0, k.spot && k.spot.pic)}${k.letters.map(l => line(l.admin, l.t, l.msg, l.fresh)).join("")}
         ${k.kofi ? `<button type="button" class="btn primary" data-banner>Get your custom banner 🎁</button>` : `<form class="inform" data-talk="${esc(k.id)}"><textarea class="txt" rows="1" maxlength="2000" required placeholder="Write back…" aria-label="Write back">${esc(talkDraft[k.id] || "")}</textarea><button class="btn primary small">Send</button></form>`}</article>`).join("")
         || '<p class="note" style="margin:0">No messages yet. When we answer a suggestion you sent while logged in, you find the answer here.</p>';
       if (!last || (await api("/inbox", "POST", {seen: last})).ok) setUnread(0);
@@ -166,6 +166,25 @@
     b.disabled = true; let r = {}; try { r = await api("/inbox", "POST", {to, msg}); } catch(e){}
     if (r.ok){ delete talkDraft[to]; toast("Message sent"); return inboxLoad(); }
     b.disabled = false; toast(r.error === "too many" ? "That's a lot of messages. Try again in an hour." : "Not sent. Try again in a moment."); });
+  /* ---- "Ask for help" under the inbox: goes to Telegram through the Worker, behind Cloudflare's spam filter (Turnstile), which is only loaded once this is opened ---- */
+  let tsJs = null, tsId = null;
+  const tsLoad = () => tsJs = tsJs || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.onload = ok; s.onerror = () => { tsJs = null; s.remove(); no(); }; document.head.appendChild(s); });
+  $("helpAsk").onclick = async () => {
+    const box = $("helpBox"), open = box.hidden; box.hidden = !open; $("helpAsk").setAttribute("aria-expanded", open); if (!open) return;
+    if (!box.firstChild){
+      box.innerHTML = `<form><p class="note">Your message goes straight to the maker of Damage Check. The answer comes here, in your inbox.</p><textarea class="txt" maxlength="2000" required placeholder="What do you need help with?" aria-label="What do you need help with?"></textarea><div id="helpTs"></div><button class="btn primary" disabled>Send</button></form>${foldEnd("#helpAsk", "ask for help")}`;
+      box.querySelector("form").onsubmit = helpSend; }
+    box.querySelector("textarea").focus(); if (tsId !== null) return;
+    const say = t => { $("helpTs").innerHTML = `<p class="note" role="status">${t}</p>`; }, ready = on => { box.querySelector("form .btn").disabled = !on; }; say("Loading the spam filter…");
+    try { const r = await api("/help", "POST", {}); if (!r.ok) throw 0; await tsLoad(); if (tsId !== null) return; $("helpTs").innerHTML = "";
+      tsId = turnstile.render("#helpTs", {sitekey: r.sitekey, size: "flexible", theme: document.body.classList.contains("lt") ? "light" : "dark", callback: () => ready(true), "expired-callback": () => ready(false), "error-callback": () => ready(false)});
+    } catch(e){ say("Asking for help doesn't work right now. Close this and try again in a moment."); }
+  };
+  async function helpSend(ev){ ev.preventDefault(); const T = ev.target.querySelector("textarea"), b = ev.target.querySelector(".btn"), msg = T.value.trim(); if (!msg) return;
+    b.disabled = true; let r = {}; try { r = await api("/help", "POST", {msg, token: turnstile.getResponse(tsId)}); } catch(e){}
+    turnstile.reset(tsId);   // a proof works once; the new one switches Send on again
+    if (r.ok){ T.value = ""; $("helpAsk").click(); }
+    toast(r.ok ? "Message sent. The answer comes here, in your inbox." : r.error === "too many" ? "That's a lot of messages. Try again in an hour." : r.error === "spam filter" ? "The spam filter stopped this. Try again." : "Not sent. Try again in a moment."); }
   let thankT = 0;
   const thankBox = window.__dcThank = (n, letter) => {
     const d = document.createElement("div"); d.className = "updtoast dcthank"; d.setAttribute("role", "status");

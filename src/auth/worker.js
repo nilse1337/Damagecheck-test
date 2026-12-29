@@ -21,6 +21,8 @@
 //   MCT_KEY                optional: Maple Classic Tracker key (secret, put here by the same Action), for the level and EXP while you track there
 //   TG_TOKEN, TG_CHAT      optional: Niels's own Telegram bot (token from @BotFather) and his chat id (put here by the same Action from the repository
 //                          secrets with the same names): a message for every big event, a daily summary at 22:00 and answers to his commands (telegram below)
+//   TURNSTILE_SITEKEY, TURNSTILE_SECRET   the two keys of our Cloudflare Turnstile widget, the spam filter of "Ask for help" in the inbox (put here by the same
+//                          Action from the repository secrets with the same names). Without them nobody can ask for help
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
 const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
@@ -90,6 +92,7 @@ export default {
       if (url.pathname === "/apikey") return await apiKey(req, env, user, origin, out);
       if (url.pathname === "/social" && req.method === "POST") return await social(req, env, user, origin, out);
       if (url.pathname === "/inbox" && req.method === "POST") return await inbox(req, env, user, out);
+      if (url.pathname === "/help" && req.method === "POST") return await help(req, env, user, origin, out);
       if (url.pathname === "/tracker" && req.method === "GET") return await tracker(env, user, url.searchParams.get("name") || "", out);
       if (url.pathname === "/me" && req.method === "GET") return out({ok: true, user: pub(user), updated: user.updated || 0, admin: await isAdmin(env, user.id), owner: isOwner(env, user.id), unread: (await env.DB.prepare("SELECT COUNT(*) AS n FROM suggestions s JOIN letters l ON l.sugg = s.id WHERE s.user = ? AND l.admin = 1 AND l.readt IS NULL").bind(user.id).first()).n});
       if (url.pathname === "/data" && req.method === "GET"){
@@ -183,7 +186,7 @@ const HUB_POWER = false;   // gear scores to 86Hub (hubPower below). true only o
 // the kinds of Telegram message, each with its own switch on the admin page (Actions)
 const TG_KINDS = [["comments", "Feedback comments", "Item feedback notes and the contact form (sent by the relay Worker)."], ["account", "New accounts", "Someone logs in with Discord for the first time."],
   ["quester", "Quester suggestions", "A suggestion sent on Quester."], ["apikey", "API key requests", "Someone asks for a key for the public API."], ["ad", "Ad requests", "Someone wants to advertise."],
-  ["inbox", "Inbox answers", "A player answers a message you sent."], ["kofi", "Ko-fi donations and purchases", "Every donation, shop purchase or membership on Ko-fi, with the amount, the product and who."], ["banner", "Custom banners", "A Ko-fi supporter asks for a custom banner (you approve it on the admin page, Ads), and it is ready or refused."], ["claude", "Claude finished a request", "After Send to Claude."],
+  ["inbox", "Inbox answers", "A player answers a message you sent."], ["help", "Ask for help", "A player asks for help at the bottom of their inbox."], ["kofi", "Ko-fi donations and purchases", "Every donation, shop purchase or membership on Ko-fi, with the amount, the product and who."], ["banner", "Custom banners", "A Ko-fi supporter asks for a custom banner (you approve it on the admin page, Ads), and it is ready or refused."], ["claude", "Claude finished a request", "After Send to Claude."],
   ["daily", "Daily summary", "Visitors, new accounts, scans and open requests of the day."]];
 // topic = the part it stands under on the admin page (Actions); group = where it runs
 const SWITCHES = [
@@ -644,6 +647,7 @@ const TOPICS = [["scanner", "Scanner & import", /\b(scan\w*|ocr|screenshots?|imp
   ["design", "Design & layout", /\b(design|layout|colou?rs?|themes?|dark|light|buttons?|fonts?|mobile|phone|tablet|tiles?|languages?|translat\w*)\b/gi],
   ["account", "Account & characters", /\b(accounts?|log ?in|discord|sync\w*|sav(e|ed|ing)|history|characters?|profiles?)\b/gi],
   ["api", "API keys", /(?!)/g],   // sent from the page api/ (apiKey below), never guessed from words. Accepted = the sender can make a key; declined afterwards = the key stops
+  ["help", "Asked for help", /(?!)/g],   // from the inbox (help below)
   ["social", "Maple Leaf reports", /(?!)/g],   // a reported post (social, op "report")
   ["other", "Other", null]];
 const topicList = () => TOPICS.map(([k, name]) => ({k, name}));
@@ -674,7 +678,7 @@ async function thanks(req, env, user, out){
   const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
   const seen = list(b.seen), ids = list(b.ids);
   if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
-  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND topic IS NOT 'api' AND topic IS NOT 'social' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND topic IS NOT 'api' AND topic IS NOT 'help' AND topic IS NOT 'social' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
   return out({ok: true, thanks: results.map(r => r.id), letter: !!user && results.some(r => r.letter && r.user === user.id)});   // letter: there is an unread personal message with it, in the inbox
 }
 // the inbox: the conversations an admin started about a suggestion, only those of the logged-in account. {seen: id}: read up to this message; {to: suggestion, msg}: write back
@@ -683,13 +687,29 @@ async function inbox(req, env, user, out){
   if (b.seen !== undefined){ await env.DB.prepare(`UPDATE letters SET readt = ? WHERE admin = 1 AND readt IS NULL AND id <= ? AND ${mine}`).bind(now, +b.seen || 0, user.id).run(); return out({ok: true}); }
   if (b.to !== undefined){
     const to = String(b.to), msg = plain(b.msg, 2000); if (!msg) return out({ok: false, error: "no message"}, 400);
-    if (!await env.DB.prepare("SELECT 1 FROM suggestions WHERE id = ? AND user = ? AND topic IS NOT 'kofi' AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1)").bind(to, user.id).first()) return out({ok: false, error: "no such conversation"}, 404);
+    if (!await env.DB.prepare("SELECT 1 FROM suggestions WHERE id = ? AND user = ? AND topic IS NOT 'kofi' AND (topic = 'ads' OR EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1))").bind(to, user.id).first()) return out({ok: false, error: "no such conversation"}, 404);
     if ((await env.DB.prepare(`SELECT COUNT(*) AS n FROM letters WHERE admin = 0 AND t > ? AND ${mine}`).bind(now - 36e5, user.id).first()).n >= 10) return out({ok: false, error: "too many"}, 429);
     await env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t) VALUES (?, 0, ?, ?)").bind(to, msg, now).run();
     await tg(env, `✉️ ${user.name} answered in the inbox\n\n“${tgText(msg, 600)}”`, "inbox"); return out({ok: true});
   }
-  const L = (await withLetters(env.DB, "WHERE user = ? AND EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id) ORDER BY (SELECT MAX(id) FROM letters WHERE sugg = suggestions.id) DESC LIMIT 50", user.id));
-  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.status, ad: s.topic === "ads", api: s.topic === "api", kofi: s.topic === "kofi", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
+  // a request for an ad is a conversation from the start, anything else once there is a message
+  const L = await withLetters(env.DB, "WHERE user = ? AND (topic = 'ads' OR EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id)) ORDER BY COALESCE((SELECT MAX(t) FROM letters WHERE sugg = suggestions.id), t) DESC LIMIT 50", user.id);
+  const A = L.some(s => s.topic === "ads") ? (await env.DB.prepare("SELECT s.id, s.weeks, s.state, s.til, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id WHERE s.user = ?").bind(user.id).all()).results : [], spot = id => { const a = A.find(x => x.id === id); return a && {weeks: a.weeks, price: SPOT_PRICE[a.weeks], state: a.state, til: a.til, pic: a.pic}; };
+  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.topic === "help" ? "new" : s.status, ad: s.topic === "ads", spot: spot(s.id), api: s.topic === "api", kofi: s.topic === "kofi", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
+}
+// "Ask for help" at the bottom of the inbox: straight to Niels's Telegram, and kept as a request so an admin can answer in that same inbox.
+// {}: the public key for Cloudflare's spam filter (Turnstile); {msg, token}: the message with the proof the filter gave the page, which works once
+async function help(req, env, user, origin, out){
+  if (!env.TURNSTILE_SITEKEY || !env.TURNSTILE_SECRET) return out({ok: false, error: "not set up"}, 503);
+  const b = await readSmall(req) || {}, now = Date.now(); if (b.msg === undefined) return out({ok: true, sitekey: env.TURNSTILE_SITEKEY});
+  const msg = plain(b.msg, 2000); if (!msg) return out({ok: false, error: "no message"}, 400);
+  if ((await env.DB.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE user = ? AND topic = 'help' AND t > ?").bind(user.id, now - 36e5).first()).n >= 3) return out({ok: false, error: "too many"}, 429);
+  const v = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({secret: env.TURNSTILE_SECRET, response: String(b.token || ""), remoteip: req.headers.get("CF-Connecting-IP") || undefined})}).then(r => r.json()).catch(() => ({}));
+  if (v.success !== true) return out({ok: false, error: "spam filter"}, 403);
+  await env.DB.prepare("INSERT INTO suggestions (id, user, uname, msg, topic, site, status, t) VALUES (?, ?, ?, ?, 'help', ?, 'new', ?)").bind(rand(16), user.id, user.name, msg, /damagecheck\.it$/.test(origin) ? "live" : "test", now).run();
+  await tg(env, `🆘 ${user.name} asks for help (Discord ${user.id})\n\n“${tgText(msg, 2000)}”\n\nAnswer: https://damagecheck.it/admin.html#requests`, "help");
+  return out({ok: true});
 }
 // suggestions with their conversation, oldest message first
 async function withLetters(db, where, ...bind){
@@ -1086,7 +1106,7 @@ function partyConf(b, now){
   const pq = b.kind === "pq" && PARTY_PQ[b.what], from = Math.max(pq ? pq.lv : 1, Math.round(cNum(b.lvMin, 200) || 1)), to = Math.min(PARTY_CAP, Math.round(cNum(b.lvMax, 200) || 200)), size = pq ? pq.size : Math.round(+b.size), [note, msg] = [[b.note, 120], [b.msg, 200]].map(([s, n]) => plain(s, n).replace(/\s+/g, " ")), vc = String(b.vc || "").trim().replace(/^(?!https?:)(?=discord\.)/i, "https://"), at = b.at ? Math.round(+b.at) : null;
   if (from > to || !(size >= 2 && size <= 6) || at !== null && !(at > now - PARTY_H && at < now + 7 * 864e5) || /https?:|www\.|discord\.(gg|com)|\]\(/i.test(note + " " + msg)) return null;
   if (vc && !/^https:\/\/(discord\.gg\/|(www\.)?discord\.com\/(invite|channels)\/)[\w\/-]{2,80}$/i.test(vc)) return {bad: "The voice chat link must be a Discord invite, such as https://discord.gg/abc123."};
-  return {size, min: pq ? pq.min : 2, lv: [from, to], jobs: PARTY_JOBS.filter(j => Array.isArray(b.jobs) && b.jobs.includes(j)), sc: Math.round(cNum(b.score, 1e6) || 0) || null, note, ch: Math.round(cNum(b.ch, 60) || 0) || null, voice: b.voice === true || !!vc, vc: vc || null, msg, auto: b.auto !== false, at};
+  return {size, lv: [from, to], jobs: PARTY_JOBS.filter(j => Array.isArray(b.jobs) && b.jobs.includes(j)), sc: Math.round(cNum(b.score, 1e6) || 0) || null, note, ch: Math.round(cNum(b.ch, 60) || 0) || null, voice: b.voice === true || !!vc, vc: vc || null, msg, auto: b.auto !== false, at};
 }
 const pTil = (p, now) => p.on ? Math.max(p.til, now + 2 * PARTY_H + PARTY_ASK) : Math.max(now, p.at || 0) + 2 * PARTY_H;
 function pDone(p, now){ if (p.mem.length < p.size) return; p.full = now; if (!p.on) p.til = pTil(p, now); p.ask = []; }
@@ -1130,7 +1150,7 @@ function partyDo(L, now, me, b, adm){
   if (!lead) return {no: "Only the leader can do that."}; const p = lead;
   if (op === "yes"){ const m = p.ask.find(x => x.n === b.n); if (!m || !pRoom(p)) return {no: "That didn't work: they are gone, or the party is full."}; pJoin(p, m, now); return {p, ev: p.full ? "full" : "yes", who: m.u}; }
   if (op === "kick"){ const m = [...p.ask, ...p.mem.slice(1)].find(x => x.n === b.n); if (!m) return {no: "They are not in your party any more."}; p.no.push(m.u); p.mem = p.mem.filter(x => x !== m); p.ask = p.ask.filter(x => x !== m); return {p, ev: "left", gone: pLess(L, p, now)}; }
-  if (op === "go"){ if (p.on && p.full) return {no: "Your party has started already."}; if (p.mem.length < p.min) return {no: `You need at least ${p.min} players.`};
+  if (op === "go"){ if (p.on && p.full) return {no: "Your party has started already."};
     if (b.msg !== undefined || b.ch !== undefined){ const c = partyConf({...b, kind: p.kind, what: p.what, size: p.size}, now); if (!c || c.bad) return {no: "Links are not possible in the message. The channel is a number up to 60."}; p.msg = c.msg; p.ch = c.ch; }
     const was = p.full; p.on = p.on || now; p.full = p.full || now; p.ask = []; p.til = pTil(p, now); return {p, ev: "start", was}; }
   if (op === "open"){ if (!p.full || p.mem.length >= p.size) return {no: "Your party has no free place."}; p.full = null; p.at = null; p.til = pTil(p, now); const gone = pPull(L, p, now); return {p, ev: p.full ? "full" : "", gone}; }
@@ -1139,7 +1159,7 @@ function partyDo(L, now, me, b, adm){
     if (!pKnown(b.kind, b.what)) return {no: "Pick a party quest or a map first."}; if (b.kind === p.kind && b.what === p.what) return {p, ev: ""};
     const pq = b.kind === "pq" && PARTY_PQ[b.what], low = pq && p.mem.find(m => m.lv < pq.lv);
     if (low) return {no: `${pq.name} needs level ${pq.lv}. ${low.n} was level ${low.lv} at the last scan.`}; if (pq && p.mem.length > pq.size) return {no: `${pq.name} is for ${pq.size} players.`}; if (pq && p.full && p.mem.length < pq.min) return {no: `${pq.name} needs ${pq.min} players.`};
-    if (pq) p.lv = [Math.max(pq.lv, p.lv[0]), Math.max(pq.lv, p.lv[1])]; if (pq || p.kind === "pq") Object.assign(p, pq ? {size: pq.size, min: pq.min} : {size: 6, min: 2});
+    if (pq) p.lv = [Math.max(pq.lv, p.lv[0]), Math.max(pq.lv, p.lv[1])]; if (pq || p.kind === "pq") p.size = pq ? pq.size : 6;
     p.kind = b.kind; p.what = b.what; if (p.full) return {p, ev: ""}; p.til = Math.max(p.til, pTil(p, now)); pDone(p, now); const gone = pPull(L, p, now); return {p, ev: p.full ? "full" : "", gone}; }
   if (op === "edit"){ const c = partyConf({...b, kind: p.kind, what: p.what}, now); if (!c || c.bad || c.size < p.mem.length) return {no: c && c.bad || (c ? `There are ${p.mem.length} players in your party already.` : "Something in your requirements isn't right.")};
     const play = p.on && p.full; delete p.quick; Object.assign(p, c); if (play) return {p, ev: ""};
@@ -1186,7 +1206,7 @@ function dcCard(p, world, closed){   // a party as a Discord message
 async function dcDm(env, u, body){ const c = await dcApi(env, "/users/@me/channels", "POST", {recipient_id: u}); if (c) await dcApi(env, `/channels/${c.id}/messages`, "POST", body); }
 // after a change: the messages on Discord follow, a new party goes to the servers that want it, and members who asked for it get a message. by = who did it, they see it already; from = the channel it was done in
 async function partyTell(env, world, a, by, from){
-  if (a.ev === "start" ? !a.was : a.ev === "full" && !a.p.on) for (const m of a.p.mem) await mlEvent(env, m.u, world, m.n, "party", {what: pName(a.p), n: a.p.mem.length});   // a post on Maple Leaf, for who wants that
+  if (a.p && a.p.mem.length > 1 && (a.ev === "start" ? !a.was : a.ev === "full" && !a.p.on)) for (const m of a.p.mem) await mlEvent(env, m.u, world, m.n, "party", {what: pName(a.p), n: a.p.mem.length});   // a post on Maple Leaf, for who wants that
   if (!env.DISCORD_BOT_TOKEN) return; const {p, ev} = a, patch = (q, closed) => (q.posts || []).map(([c, m]) => dcApi(env, `/channels/${c}/messages/${m}`, "PATCH", dcCard(q, world, closed)));
   await Promise.all([...(a.gone || []).flatMap(q => patch(q, true)), ...(p ? patch(p) : [])]);
   if (!p) return;
@@ -1705,8 +1725,9 @@ async function admin(req, url, env, me, out){
   }
   if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), requests: await withLetters(db, "WHERE topic IS NOT 'ads' AND topic IS NOT 'kofi' ORDER BY t DESC LIMIT 1000")});
   if (p === "spots" && req.method === "GET"){
+    const C = (await db.prepare("SELECT user, shown, name, level, job FROM chars WHERE user IN (SELECT user FROM spots) ORDER BY level DESC").all()).results;
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
-    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, banners: (await db.prepare("SELECT b.id, b.user, b.name, b.redo, b.wish, b.state, b.why, b.t, u.name AS uname, CASE WHEN b.state = 'ask' THEN (SELECT pic FROM bannerpics WHERE id = b.id AND part = 'wish') END AS pic, (SELECT json_object('eur', eur, 't', t, 'via', via) FROM kofi WHERE user = b.user AND eur > 0 AND ok = 1 ORDER BY via = 'mail', t DESC LIMIT 1) AS paid FROM banners b LEFT JOIN users u ON u.id = b.user ORDER BY b.t DESC LIMIT 100").all()).results, donations: (await db.prepare("SELECT k.id, k.eur, k.t, k.user, k.via, k.info, k.ok, u.name AS uname FROM kofi k LEFT JOIN users u ON u.id = k.user WHERE k.eur > 0 ORDER BY k.ok IS NOT NULL, k.t DESC LIMIT 50").all()).results, claude: !!env.CLAUDE_BANNER_TOKEN, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
+    return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, banners: (await db.prepare("SELECT b.id, b.user, b.name, b.redo, b.wish, b.state, b.why, b.t, u.name AS uname, CASE WHEN b.state = 'ask' THEN (SELECT pic FROM bannerpics WHERE id = b.id AND part = 'wish') END AS pic, (SELECT json_object('eur', eur, 't', t, 'via', via) FROM kofi WHERE user = b.user AND eur > 0 AND ok = 1 ORDER BY via = 'mail', t DESC LIMIT 1) AS paid FROM banners b LEFT JOIN users u ON u.id = b.user ORDER BY b.t DESC LIMIT 100").all()).results, donations: (await db.prepare("SELECT k.id, k.eur, k.t, k.user, k.via, k.info, k.ok, u.name AS uname FROM kofi k LEFT JOIN users u ON u.id = k.user WHERE k.eur > 0 ORDER BY k.ok IS NOT NULL, k.t DESC LIMIT 50").all()).results, claude: !!env.CLAUDE_BANNER_TOKEN, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, decided: t && t.decided, letters: t ? t.letters : [], chars: C.filter(c => c.user === s.user).map(c => ({name: c.shown || c.name, level: c.level, job: c.job}))}; })}); }
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
   if (p === "styles" && req.method === "GET"){ await styleTimers(env); return out({ok: true, timers: (await db.prepare("SELECT k, at, state FROM styletimers ORDER BY at").all()).results, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
