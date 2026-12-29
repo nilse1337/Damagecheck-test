@@ -4,7 +4,8 @@
 const SPOT_MQ = matchMedia("(min-width:1700px)"), SPOT_KEY = "dc_spots_v1", SPOT_TURN = 8000, SPOT_API = "https://damagecheck-auth.damagecheck.workers.dev/spot/";
 const SPOT = {d:null, t:0, at:{left:0, right:0}, key:"", pic:null, mine:null};
 try { SPOT.d = JSON.parse(localStorage.getItem(SPOT_KEY)); } catch(e){}   // what was there last time, so the page doesn't move while loading
-const spotOff = () => window.__siteOff || SPOT.d && SPOT.d.off || [], spotOn = side => !!SPOT.d && !spotOff().includes("spot-" + side);
+const SPOT_SHUT = "dc_spots_shut_v1"; let spotShut = {}; try { spotShut = JSON.parse(localStorage.getItem(SPOT_SHUT)) || {}; } catch(e){}   // closed with the cross: {left: the day}, gone on this device for the rest of that day
+const spotOff = () => window.__siteOff || SPOT.d && SPOT.d.off || [], spotOn = side => !!SPOT.d && !spotOff().includes("spot-" + side) && spotShut[side] !== new Date().toDateString();
 const spotHost = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return ""; } };
 async function spotLoad(){
   if (!window.__dcGet || Date.now() - SPOT.t < 3e5) return; SPOT.t = Date.now();
@@ -21,6 +22,7 @@ function spotDraw(){
     const ads = L(s), a = ads[SPOT.at[s] % ads.length];
     el.innerHTML = a ? `<a class="spbox" href="${esc(a.link)}" target="_blank" rel="sponsored noopener" title="${esc(a.name)} · ${esc(spotHost(a.link))}"><img src="${SPOT_API + a.id}" alt="${esc(a.name)}"></a><p><span>Ad</span><a href="#advertise">Advertise here</a></p>`
       : `<a class="spbox free" href="#advertise"><b>Your ad here</b><span>Show your guild, tool or channel to MapleStory Classic players</span><i>See how</i></a>`;
+    el.insertAdjacentHTML("beforeend", `<button type="button" class="spx" data-spx="${s}" title="Close ad" aria-label="Close ad">✕</button>`);
   }
 }
 setInterval(() => {
@@ -28,6 +30,7 @@ setInterval(() => {
   if (Date.now() - (SPOT.turned || 0) >= SPOT_TURN && !document.querySelector(".spot:is(:hover,:focus-within),.modal.open")){ SPOT.turned = Date.now(); SPOT.at.left++; SPOT.at.right++; }
   spotDraw();
 }, 1000);
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-spx]"); if (!b) return; spotShut[b.dataset.spx] = new Date().toDateString(); try { localStorage.setItem(SPOT_SHUT, JSON.stringify(spotShut)); } catch(e){} spotDraw(); });
 SPOT_MQ.addEventListener("change", () => SPOT.d && spotDraw()); if (SPOT.d) spotDraw();
 
 /* ---------- #advertise ---------- */
@@ -41,7 +44,7 @@ function advPrice(){
 function renderAdvertise(){
   const inn = !!(window.__dcIn && __dcIn()), box = $("advBody"); if (box.dataset.k !== String(inn)){ box.dataset.k = inn; SPOT.pic = null;
     box.innerHTML = `<section class="panel advcard"><h3>What you get</h3>
-        <p>One of two spots beside the page, on every page of Damage Check. Up to 3 ads share a spot and take turns, ${SPOT_TURN / 1000} seconds each. Ads show on computers with a wide screen, not on phones.</p>
+        <p>One of two spots beside the page, on every page of Damage Check. Up to 3 ads share a spot and take turns, ${SPOT_TURN / 1000} seconds each. Ads show on computers with a wide screen, not on phones. A visitor can close an ad for the rest of the day.</p>
         <dl><div id="advPrice"></div><div><div><dt>Your picture</dt><dd>160 × 600 pixels or bigger, PNG or JPG</dd></div><div><dt>Visitors</dt><dd>about 1,900 per 30 days</dd></div></div></dl></section>
       <section class="panel advcard"><h3>Ask for a spot</h3>
         <p>${inn ? "Send" : "Log in with Discord, then send"} your picture and link. We look at every ad first, and you only pay after a yes.</p>
