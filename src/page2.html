@@ -47,6 +47,8 @@
   }
   if (lite) document.documentElement.classList.add("lite");
 } catch(e){} })();
+/* the character block in a frame on another page of this site (src/part.js) */
+try { if (self !== parent && /[?&]part=char\b/.test(location.search) && parent.document){ window.__inPart = true; document.documentElement.classList.add("part"); } } catch(e){}
 /* the page is built by script: show it in one go once it's ready, instead of painting a half-built page that then jumps around */
 document.documentElement.classList.add("boot");
 /* phones and small tablets: also wait for the data and pictures that used to drop in one by one (bootWait in mobile.js) */
@@ -2008,7 +2010,7 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <script>
   var WIDE = window.matchMedia("(min-width: 901px)");
   /* visitor counts (GoatCounter: no cookies, no personal data); only on the real site, never in previews */
-  if (!window.__newUser && /(^|\.)damagecheck\.it$/.test(location.hostname)){
+  if (!window.__newUser && !window.__inPart && /(^|\.)damagecheck\.it$/.test(location.hostname)){
     window.goatcounter = {path: p => p + (/^#(calc|monsters|maps|drops)?(\W|$)/.test(location.hash) ? "" : location.hash.split("/")[0])};   // #char/<world>/<name> counts as #char: no character names
     const gc = document.createElement("script"); gc.async = true; gc.src = "https://gc.zgo.at/count.js"; gc.dataset.goatcounter = "https://damagecheck.goatcounter.com/count"; document.head.appendChild(gc);
     addEventListener("hashchange", () => { try { window.goatcounter.count && window.goatcounter.count({path: location.pathname + location.hash.split(/[/?]/)[0]}); } catch(e){} });
@@ -3342,6 +3344,15 @@ body.st9.ny.light .dbgstyle.mini{background:#343b6d!important;border-color:#828c
 body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow:hidden;text-indent:-99em;background:currentColor;vertical-align:-.25em;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}   /* line icons: Phosphor (MIT, github.com/phosphor-icons/core) */
 .ei.sword{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216%2C28H152a12%2C12%2C0%2C0%2C0-9.33%2C4.45L79.5%2C110.51l-4.66-4.65a20%2C20%2C0%2C0%2C0-28.29%2C0L29.86%2C122.55a20%2C20%2C0%2C0%2C0%2C0%2C28.29h0L45%2C166%2C23.86%2C187.17a20%2C20%2C0%2C0%2C0%2C0%2C28.28l16.69%2C16.69a20%2C20%2C0%2C0%2C0%2C28.28%2C0L90%2C211l15.17%2C15.16a20%2C20%2C0%2C0%2C0%2C28.29%2C0l16.69-16.69a20%2C20%2C0%2C0%2C0%2C0-28.3l-4.65-4.65%2C78.06-63.17A12%2C12%2C0%2C0%2C0%2C228%2C104V40A12%2C12%2C0%2C0%2C0%2C216%2C28ZM54.69%2C212.34l-11-11L62%2C183l11%2C11Zm64.61-6L49.65%2C136.7l11.05-11%2C69.65%2C69.65ZM204%2C98.27l-75.58%2C61.17L121%2C152l47.51-47.5a12%2C12%2C0%2C0%2C0-17-17L104%2C135l-7.45-7.44L157.73%2C52H204Z'/%3E%3C/svg%3E")}
 .ei.crosshair{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M232%2C116h-4.72A100.21%2C100.21%2C0%2C0%2C0%2C140%2C28.72V24a12%2C12%2C0%2C0%2C0-24%2C0v4.72A100.21%2C100.21%2C0%2C0%2C0%2C28.72%2C116H24a12%2C12%2C0%2C0%2C0%2C0%2C24h4.72A100.21%2C100.21%2C0%2C0%2C0%2C116%2C227.28V232a12%2C12%2C0%2C0%2C0%2C24%2C0v-4.72A100.21%2C100.21%2C0%2C0%2C0%2C227.28%2C140H232a12%2C12%2C0%2C0%2C0%2C0-24Zm-92%2C87v-3a12%2C12%2C0%2C0%2C0-24%2C0v3a76.15%2C76.15%2C0%2C0%2C1-63-63h3a12%2C12%2C0%2C0%2C0%2C0-24H53a76.15%2C76.15%2C0%2C0%2C1%2C63-63v3a12%2C12%2C0%2C0%2C0%2C24%2C0V53a76.15%2C76.15%2C0%2C0%2C1%2C63%2C63h-3a12%2C12%2C0%2C0%2C0%2C0%2C24h3A76.15%2C76.15%2C0%2C0%2C1%2C140%2C203ZM128%2C84a44%2C44%2C0%2C1%2C0%2C44%2C44A44.05%2C44.05%2C0%2C0%2C0%2C128%2C84Zm0%2C64a20%2C20%2C0%2C1%2C1%2C20-20A20%2C20%2C0%2C0%2C1%2C128%2C148Z'/%3E%3C/svg%3E")}
+</style>
+<style>
+/* the character block in a frame (src/part.js) */
+html.part,html.part body{background:transparent!important;overflow-x:clip}html.part{scrollbar-gutter:auto!important;zoom:1!important}html.part{overflow:hidden!important}html.part body{min-height:0!important;padding:0!important}html.part body::before,html.part body::after{display:none!important}
+html.part body > :is(header,footer,.litebar,.sfgap,.dbgstyle,#testBar,#testBar+a,#toTop,.totop,.skiplink,#st6bg,#st7bg,#st8bg,#st9bg,#st9snow,#st9aurora,.st2cloud,.spot,.annpop,.xlights,.welcome){display:none!important}
+html.part #pageCalc{padding:0 20px 24px!important;margin:var(--partTop,0px) auto 0!important;max-width:1240px!important;width:100%;box-sizing:border-box;display:flow-root}html.part #pageCalc > :not(.partrow,[data-c=char],.charbar){display:none!important}html.part .page:not(#pageCalc){display:none!important}
+html.part [data-randomchar]{display:none!important}
+.partrow{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;position:relative;z-index:3;padding-top:12px}.partrow .btn{display:inline-flex;align-items:center;min-height:40px;text-decoration:none;color:var(--text)}
+@media (max-width:560px){html.part #pageCalc{padding-inline:14px!important}.partrow .newscan{order:-1;flex:1 0 100%;justify-content:center}.partrow a.btn{flex:1;justify-content:center}}
 </style>
 <button type="button" class="skiplink" id="skipLink">Skip to content</button>
 <header>
@@ -5795,7 +5806,7 @@ const tourPending = () => S.tour === undefined || S.tour === "on";
 window.__tourAfterImport = () => tourAfterImport();
 function tourAfterImport(){ S.importDone = Date.now(); if (NEWSCAN_NOTOUR){ NEWSCAN_NOTOUR = false; if (S.tour === undefined) S.tour = "off"; save(); return false; } save(); if (!tourPending()) return false; setTimeout(() => { tourStart("short"); }, 450); return true; }
 setTimeout(() => { if (S.importDone && tourPending() && !$("setModal").classList.contains("open") && !$("impModal").classList.contains("open")) tourStart("short"); }, 400);
-var WELCOME_PEEK = false;
+var WELCOME_PEEK = !!window.__inPart;
 $("welcomeLogo").src = document.querySelector("header .logo img").src;
 $("welcomeClose").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); };
 /* ---------- first-time help: welcome choices, the ❓ Help window ("where is what"), keyboard and a header that always fits ---------- */

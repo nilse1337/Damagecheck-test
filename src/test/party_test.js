@@ -1,7 +1,7 @@
 // The party finder: the Worker (queueing, requirements, who may do what, what others see), the Discord bot (signature, commands, messages) and the page party-finder/ with the tile.
-// Needs miniflare@3 and playwright, and the built index.html in the repo root; run: node src/test/party_test.js [screenshot folder]
+// Needs miniflare@3 and playwright, and the built index.html in the repo root; run: node src/test/party_test.js [screenshot folder, - = none] [char = only the character block and its scan, party_char.js]
 const {Miniflare} = require("miniflare"), {chromium} = require("playwright"), assert = require("assert"), fs = require("fs"), path = require("path"), crypto = require("crypto");
-const R = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "text/html", js: "text/javascript", json: "application/json", webp: "image/webp", png: "image/png", woff2: "font/woff2", css: "text/css"};
+const R = path.join(__dirname, "../.."), OUT = process.argv[2] === "-" ? "" : process.argv[2], mime = {html: "text/html", js: "text/javascript", json: "application/json", webp: "image/webp", png: "image/png", woff2: "font/woff2", css: "text/css"};
 (async () => {
   const keys = crypto.generateKeyPairSync("ed25519"), pubHex = keys.publicKey.export({format: "der", type: "spki"}).subarray(-32).toString("hex"), sent = [];
   const mf = new Miniflare({modules: true, script: fs.readFileSync(path.join(R, "src/auth/worker.js"), "utf8"), compatibilityDate: "2024-09-23", d1Databases: {DB: "db"},
