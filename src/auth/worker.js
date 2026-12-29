@@ -183,7 +183,7 @@ const HUB_POWER = false;   // gear scores to 86Hub (hubPower below). true only o
 // the kinds of Telegram message, each with its own switch on the admin page (Actions)
 const TG_KINDS = [["comments", "Feedback comments", "Item feedback notes and the contact form (sent by the relay Worker)."], ["account", "New accounts", "Someone logs in with Discord for the first time."],
   ["quester", "Quester suggestions", "A suggestion sent on Quester."], ["apikey", "API key requests", "Someone asks for a key for the public API."], ["ad", "Ad requests", "Someone wants to advertise."],
-  ["inbox", "Inbox answers", "A player answers a message you sent."], ["kofi", "Ko-fi", "A payment through Ko-fi (only the amount)."], ["banner", "Custom banners", "A Ko-fi supporter asks for a custom banner (you approve it on the admin page, Ads), and it is ready or refused."], ["claude", "Claude finished a request", "After Send to Claude."],
+  ["inbox", "Inbox answers", "A player answers a message you sent."], ["kofi", "Ko-fi donations and purchases", "Every donation, shop purchase or membership on Ko-fi, with the amount, the product and who."], ["banner", "Custom banners", "A Ko-fi supporter asks for a custom banner (you approve it on the admin page, Ads), and it is ready or refused."], ["claude", "Claude finished a request", "After Send to Claude."],
   ["daily", "Daily summary", "Visitors, new accounts, scans and open requests of the day."]];
 const SWITCHES = [
   {k: "live-drops", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops."},
@@ -268,8 +268,19 @@ async function kofi(req, env, out){
   await env.DB.batch([env.DB.prepare("UPDATE kofi SET mail = NULL WHERE mail IS NOT NULL AND t < ?").bind(Date.now() - 365 * 864e5),
     env.DB.prepare("INSERT OR IGNORE INTO kofi (id, eur, t, user, mail) VALUES (?, ?, ?, ?, ?)").bind(id, test ? 0 : Math.round(n / ((await rates(env))[b.currency] || 1) * 100) / 100, at, who, mail),   // sent twice = the same id, counts once
     env.DB.prepare("UPDATE hub86 SET t = 0 WHERE k = 'online'")]);   // counted again at the next look, so the bar moves right away
-  if (!test) await tg(env, `☕ Ko-fi: ${n} ${String(b.currency || "").replace(/[^A-Z]/g, "").slice(0, 3)} came in (${String(b.type || "payment").replace(/[^\w ]/g, "").slice(0, 30)})`, "kofi");
+  await tg(env, kofiText(b, n, test, who && await env.DB.prepare("SELECT name FROM users WHERE id = ?").bind(who).first()), "kofi");   // Ko-fi's own test button too, so the link can be checked
   return out({ok: true});
+}
+
+// one Telegram message for everything from Ko-fi: a donation and a purchase (shop order) look alike, with what kind it is on top. What a supporter typed is information only
+function kofiText(b, n, test, user){
+  const type = String(b.type || ""), cur = String(b.currency || "").replace(/[^A-Z]/g, "").slice(0, 3), items = Array.isArray(b.shop_items) ? b.shop_items.slice(0, 5) : [];
+  const head = /shop/i.test(type) ? "🛒 Ko-fi purchase" : /subscr/i.test(type) || b.is_subscription_payment ? "⭐ Ko-fi membership" : /commission/i.test(type) ? "🎨 Ko-fi commission" : "☕ Ko-fi donation";
+  return [`${test ? "🧪 TEST from Ko-fi · " : ""}${head}: ${Number.isFinite(n) ? n.toFixed(2) : "?"} ${cur}`,
+    ...(items.length ? ["Product: " + items.map(i => `${tgText(i.variation_name || i.direct_link_code || "item", 60)}${+i.quantity > 1 ? " ×" + (+i.quantity) : ""}`).join(", ")] : []),
+    ...(b.tier_name ? ["Tier: " + tgText(b.tier_name, 60)] : []),
+    `From: ${tgText(b.is_public === false ? "(private)" : b.from_name || "?", 60)}${user ? ` · account: ${tgText(user.name, 40)}` : " · not linked to an account yet"}`,
+    ...(b.message ? ["", "“" + tgText(b.message, 400) + "”"] : [])].join("\n");
 }
 
 /* ---------- the custom banner of a Ko-fi supporter (src/banner.js): a border around the character block, made by Claude ----------
@@ -1902,11 +1913,18 @@ async function tgStats(env){
     `🆕 New accounts: ${r.newToday} · 7 days: ${r.newWeek}`, `📸 Stat scans: ${r.scansToday} · 7 days: ${r.scansWeek}`, `💬 Item feedback: ${r.fbToday} · requests: ${r.suggToday}`, "",
     `In all: ${r.users} accounts (${r.logins} logged in), ${r.chars} characters, ${r.scans} scans`, `📥 Open requests: ${r.open}`, `☕ Ko-fi this month: €${Math.round(r.kofi)} of €${COST}`].join("\n");
 }
-const TG_HELP = "Commands:\n/stats – today and totals\n/requests – the open requests\n/feedback – the last item feedback comments\n/users – the newest accounts\n/user <name> – find an account\n/switches – what is switched off\n/help – this list";
+const TG_HELP = "Commands:\n/stats – today and totals\n/test – one sample of every kind of message, to see which arrive\n/requests – the open requests\n/feedback – the last item feedback comments\n/users – the newest accounts\n/user <name> – find an account\n/switches – what is switched off\n/help – this list";
 async function tgAnswer(env, text){
   const db = env.DB, [cmd, ...rest] = text.trim().split(/\s+/), arg = rest.join(" ").slice(0, 40), c = cmd.toLowerCase().replace(/@\w+$/, "");
   if (c === "/start" || c === "/help") return TG_HELP;
   if (c === "/stats" || c === "/today") return await tgStats(env);
+  if (c === "/daily"){ await tg(env, "🌙 Daily summary (asked now)\n\n" + await tgStats(env), "daily"); return "Sent the daily summary as a message (if Telegram messages and Daily summary are on)."; }
+  if (c === "/test"){
+    const off = await offKeys(env); if (off.includes("whatsapp")) return "⛔ Telegram messages is switched OFF on the admin page (Actions), so no message is sent. Switch it on there: https://damagecheck.it/admin.html#actions";
+    for (const [k, name] of TG_KINDS.filter(([k]) => k !== "comments" && !off.includes("tg-" + k))) await tg(env, `🧪 Test: ${name}`, k);
+    const no = TG_KINDS.filter(([k]) => off.includes("tg-" + k)).map(x => x[1]);
+    return `Sent a test message for every kind that is on.${no.length ? " Off: " + no.join(", ") + "." : ""} Feedback comments come from the other Worker: send one on the site to test them.`;
+  }
   if (c === "/requests"){
     const {results} = await db.prepare("SELECT uname, sender, msg, topic, site, t FROM suggestions WHERE status = 'new' ORDER BY t DESC LIMIT 6").all();
     const n = (await db.prepare("SELECT COUNT(*) AS n FROM suggestions WHERE status = 'new'").first()).n;

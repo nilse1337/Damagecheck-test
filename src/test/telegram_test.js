@@ -37,6 +37,17 @@ const R = path.join(__dirname, "../..");
   a = await (await bot("/feedback")).json(); assert.match(a.text, /No item feedback/);
   a = await (await bot("/switches")).json(); assert.equal(a.text, "Everything is switched on.");
   a = await (await bot("delete everything")).json(); assert.match(a.text, /^I only know these/);
+  // Ko-fi: a purchase and a donation, both one kind, also Ko-fi's test button
+  await db.prepare("INSERT INTO hub86 (k, data, t) VALUES ('kofi', ?, 0)").bind(crypto.createHash("sha256").update("vt").digest("base64url")).run();
+  const kofi = d => mf.dispatchFetch("https://a/kofi", {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body: new URLSearchParams({data: JSON.stringify({verification_token: "vt", timestamp: new Date().toISOString(), ...d})}).toString()});
+  assert.equal((await kofi({message_id: "m1", type: "Shop Order", amount: "5.00", currency: "EUR", from_name: "Ann", shop_items: [{direct_link_code: "abc", variation_name: "Custom banner", quantity: 1}]})).status, 200);
+  assert.match(sent.at(-1).text, /^🛒 Ko-fi purchase: 5\.00 EUR\nProduct: Custom banner\nFrom: Ann · not linked/);
+  await kofi({message_id: "m2", type: "Donation", amount: "3", currency: "EUR", from_name: "Bo", message: "keep it up https://x.example"}); assert.match(sent.at(-1).text, /^☕ Ko-fi donation: 3\.00 EUR/); assert(sent.at(-1).text.includes("https[:]//x[.]example"));
+  await kofi({message_id: "m3", type: "Donation", amount: "1", currency: "USD", kofi_transaction_id: "00000000-1111-2222-3333-444444444444"}); assert.match(sent.at(-1).text, /^🧪 TEST from Ko-fi · ☕ Ko-fi donation/);
+  await db.prepare("INSERT INTO offswitches (k) VALUES ('tg-kofi')").run(); const k0 = sent.length; await kofi({message_id: "m4", type: "Donation", amount: "2", currency: "EUR"}); assert.equal(sent.length, k0); await db.prepare("DELETE FROM offswitches").run();
+  // /test: one sample of every kind that is on; master off = a clear answer
+  const t0 = sent.length; a = await (await bot("/test")).json(); assert.match(a.text, /^Sent a test message/); assert.equal(sent.length - t0, 9);   // every kind but comments
+  await db.prepare("INSERT INTO offswitches (k) VALUES ('whatsapp')").run(); a = await (await bot("/test")).json(); assert.match(a.text, /switched OFF/); await db.prepare("DELETE FROM offswitches").run();
   // the daily summary
   const before = sent.length; const w = await mf.getWorker(); await w.scheduled({cron: "0 21 * * *"}); await new Promise(r => setTimeout(r, 300));
   assert.equal(sent.length, before + 1); assert.match(sent.at(-1).text, /^🌙 Daily summary/);
