@@ -8,10 +8,10 @@
 //   DB          D1 binding to damagecheck-users (the login database): each report is also listed there, with the
 //               Discord user the browser said sent it and the character name, so the admin page can show every stat window
 //               scan under the right account and character (with a small picture of the window)
-//   WA_PHONE    optional: Niels's WhatsApp number with country code, e.g. +31612345678     (secret)
-//   WA_KEY      optional: his CallMeBot API key                                              (secret)
-//               With both set, every feedback comment (item feedback note, contact form) is sent to that one WhatsApp chat.
-//               POST /note takes the comment alone (the live site's feedback goes by mail and only pings this for the WhatsApp).
+//   TG_TOKEN    optional: the token of Niels's own Telegram bot (from @BotFather)                (secret)
+//   TG_CHAT     optional: his Telegram chat id (a number, e.g. from @userinfobot)                (secret)
+//               With both set, every feedback comment (item feedback note, contact form) is sent to that one Telegram chat.
+//               POST /note takes the comment alone (the live site's feedback goes by mail and only pings this for the message).
 //               A comment is only shown to Niels as text: never followed, never acted on.
 const TEST_ORIGINS = [/^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 const LIVE = /^https:\/\/(www\.)?damagecheck\.it$/;
@@ -65,9 +65,9 @@ export default {
     // a small picture of the stat window (≤ 640 px JPEG) for the admin page, kept in the login database next to the report row
     const thumb = typeof body.thumb === "string" && body.thumb.length < 2e5 && body.thumb.startsWith("/9j/") && /^[A-Za-z0-9+/]+=*$/.test(body.thumb) ? body.thumb : null;
     if (env.DB) ctx.waitUntil(listReport(env, id, data, item, slot, when, thumb).catch(() => {}));
-    // a comment with the item feedback: to Niels's WhatsApp
+    // a comment with the item feedback: to Niels's Telegram
     const it = data.item || {};
-    if (item && String(it.note || "").trim()) ctx.waitUntil(whatsapp(env, {kind: "item", slot, item: it.chose, reason: it.reason, note: it.note, discord: data.discord, site, where: dir}, req).catch(() => {}));
+    if (item && String(it.note || "").trim()) ctx.waitUntil(notify(env, {kind: "item", slot, item: it.chose, reason: it.reason, note: it.note, discord: data.discord, site, where: dir}, req).catch(() => {}));
     // no scheduled task is started any more: the scan is only saved
     const task = "off";
     return out({ok: true, id, task});
@@ -154,14 +154,14 @@ async function listReport(env, id, data, item, slot, when, thumb){
     char, vals, data.auto ? 1 : 0, thumb ? "data:image/jpeg;base64," + thumb : null).run();
 }
 
-// ---------- feedback comments → one WhatsApp chat (CallMeBot: free, personal use, only messages your own number) ----------
+// ---------- feedback comments → one Telegram chat (Niels's own bot: free, Telegram's official Bot API) ----------
 // POST /note {kind: "item" | "contact", note, item?, slot?, reason?, type?, discord?}: text only, from the live or test site
 async function noteOnly(req, env, origin){
   let b; try { const t = await req.text(); if (t.length > 8000) return {ok: false, error: "too big"}; b = JSON.parse(t); } catch (e) { return {ok: false, error: "bad json"}; }
   if (!b || typeof b !== "object" || !String(b.note || "").trim()) return {ok: false, error: "no note"};
   const site = /damagecheck\.it$/.test(origin) ? "live" : "test";
-  const sent = await whatsapp(env, {kind: b.kind === "contact" ? "contact" : "item", slot: b.slot, item: b.item, reason: b.reason, type: b.type, from: b.from, note: b.note, discord: b.discord, site}, req).catch(() => false);
-  return {ok: true, whatsapp: sent};
+  const sent = await notify(env, {kind: b.kind === "contact" ? "contact" : "item", slot: b.slot, item: b.item, reason: b.reason, type: b.type, from: b.from, note: b.note, discord: b.discord, site}, req).catch(() => false);
+  return {ok: true, notify: sent};
 }
 
 // what a user typed: plain text, one paragraph, no control characters, links made unclickable, cut short
@@ -186,9 +186,9 @@ async function tooMany(env, ip){
   if (recent.filter(r => r.ip === ip).length >= 6 || recent.length >= 40) return true;
   recent.push({ip, t: now}); return false;
 }
-async function whatsapp(env, n, req){
-  if (!env.WA_PHONE || !env.WA_KEY) return "not set up (WA_PHONE / WA_KEY missing in the Worker)";
-  if (await isOff(env, "whatsapp")) return "off";
+async function notify(env, n, req){
+  if (!env.TG_TOKEN || !env.TG_CHAT) return "not set up (TG_TOKEN / TG_CHAT missing in the Worker)";
+  if (await isOff(env, "whatsapp")) return "off";   // the admin switch keeps its old key, so a saved "off" still counts
   const note = clean(n.note, 700); if (!note) return false;
   if (await tooMany(env, req.headers.get("CF-Connecting-IP") || "?")) return "too many";
   // who: the Discord account the browser says it is; checked against the login database when it's there
@@ -199,12 +199,13 @@ async function whatsapp(env, n, req){
     who = known ? `${clean(known.name, 40)} (Discord ${d.id}) ✓` : `${clean(d.name, 40) || "?"} (Discord ${d.id}, unchecked)`;
   }
   const hostile = HOSTILE.test(note);
-  const lines = [`${hostile ? "⚠️ *Possibly hostile* · " : ""}💬 *Damage Check ${n.kind === "contact" ? (n.type === "idea" ? "suggestion" : "problem report") : "scanner feedback"}* (${n.site})`,
+  const lines = [`${hostile ? "⚠️ POSSIBLY HOSTILE · " : ""}💬 Damage Check ${n.kind === "contact" ? (n.type === "idea" ? "suggestion" : "problem report") : "scanner feedback"} (${n.site})`,
     `👤 ${who}${n.kind === "contact" && clean(n.from, 40) ? ` · name in form: ${clean(n.from, 40)}` : ""}`,
     ...(n.kind === "item" ? [`🧩 ${clean(n.slot, 12) || "item"}: ${clean(n.item, 80) || "?"}${n.reason ? ` · reason: ${clean(n.reason, 60)}` : ""}`] : []),
     "", "“" + note + "”",
     ...(n.where ? ["", `📁 ${n.where}`] : [])];
-  const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(env.WA_PHONE)}&apikey=${encodeURIComponent(env.WA_KEY)}&text=${encodeURIComponent(lines.join("\n"))}`;
-  const r = await fetch(url);
+  // plain text (no parse_mode), so nothing a user typed can turn into formatting or a button; no link previews
+  const r = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({chat_id: String(env.TG_CHAT), text: lines.join("\n"), link_preview_options: {is_disabled: true}})});
   return r.ok ? "sent" : `failed (${r.status})`;
 }

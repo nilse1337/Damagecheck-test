@@ -6201,7 +6201,7 @@ function scanDebugBtn(){
 /* where "Send to Claude" posts a scan report: a small relay (Cloudflare Worker, src/relay/) that saves it in a private GitHub
    repo with its own key, so no key is in this page. Empty: the report goes by mail instead */
 const DBG_RELAY = "https://damagecheck-debug.damagecheck.workers.dev/";
-/* a feedback comment that went by mail (live site): the relay only passes its text on to Niels's WhatsApp (POST /note).
+/* a feedback comment that went by mail (live site): the relay only passes its text on to Niels's Telegram (POST /note).
    Plain text body, so no CORS preflight; nothing waits for it and nothing breaks if it fails */
 function waNote(o){ try { if (DBG_RELAY) fetch(DBG_RELAY + "note", {method:"POST", keepalive:true, headers:{"Content-Type":"text/plain"}, body:JSON.stringify(o)}).catch(() => {}); } catch(e){} }
 /* the scan report: what was read, and what the form says now (the values as the user fixed them) */
