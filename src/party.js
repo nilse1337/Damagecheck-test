@@ -34,7 +34,7 @@ $("charbar").insertAdjacentHTML("afterend", `<div class="pf pf-cols" id="pf" dat
       <a class="btn" id="pf-botAdd" target="_blank" rel="noopener">Add to Discord</a></section>
   </div>
 </div>`);
-{ const b = document.querySelector("header .pxbrand"), t = b.nextElementSibling; t.textContent = "MS Classic Party Finder"; t.parentNode.setAttribute("aria-label", "party-finder, a part of damagecheck.it: home"); document.querySelector("header .logo").title = "MS Classic Party Finder";
+{ const b = document.querySelector("header .pxbrand"), t = b.nextElementSibling; t.textContent = "MS Classic Party Finder"; t.parentNode.setAttribute("aria-label", "party-finder, a part of damagecheck.it: home");
   // the red sticker over the name, with the corner at the end peeling off
   b.insertAdjacentHTML("beforeend", `<svg class="pf-stick" viewBox="0 0 170 34" aria-hidden="true"><defs><linearGradient id="pfS" x2="0" y2="1"><stop stop-color="#f0473f"/><stop offset="1" stop-color="#c81e24"/></linearGradient><linearGradient id="pfB" x1="1" y1="1" x2=".25" y2=".1"><stop stop-color="#b9a9a2"/><stop offset=".3" stop-color="#fffaf5"/><stop offset="1" stop-color="#d9cbc4"/></linearGradient></defs>
     <path d="M4 5H160L132 31H4Q1 31 1 28V8Q1 5 4 5Z" fill="url(#pfS)"/><text x="7" y="23.5">party-finder</text><path d="M160 5Q143 13 132 31Q134 14 141 3Q150 1 160 5Z" fill="#000" opacity=".35" transform="translate(-3 2)"/><path d="M160 5Q143 13 132 31Q130 15 139 4Q149 0 160 5Z" fill="url(#pfB)"/></svg>`); }
