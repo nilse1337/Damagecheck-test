@@ -181,6 +181,13 @@ const SWITCHES = [
 ];
 const STYLE_KEY = /^style-(2|[5-9]|10|12)$/;   // the looks of the site (admin page, Styles): the number is the saved key in style2.js. Style 1 is what everyone falls back to, so it has no switch
 const offKeys = async env => (await env.DB.prepare("SELECT k FROM offswitches").all()).results.map(r => r.k);
+// a style with a timer (admin page, Styles): on or off at a moment. Nothing runs at that moment itself: the first page that asks (every open page does, each minute) carries it out
+async function styleTimers(env){
+  const now = Date.now(), {results} = await env.DB.prepare("SELECT k, at, state FROM styletimers WHERE at <= ? ORDER BY at").bind(now).all(); if (!results.length) return;
+  await env.DB.batch(results.flatMap(({k, at, state}) => { const due = "FROM styletimers WHERE k = ?1 AND at = ?2";   // gone already = another page was first
+    return [env.DB.prepare(state ? `DELETE FROM offswitches WHERE k IN (SELECT k ${due})` : `INSERT OR IGNORE INTO offswitches (k, t) SELECT k, at ${due}`).bind(k, at),
+      env.DB.prepare(`INSERT INTO audit (t, admin, action, target, detail) SELECT at, '', 'switch', k, '${state ? "on" : "off"} (timer)' ${due}`).bind(k, at), env.DB.prepare(`DELETE ${due}`).bind(k, at)]; }));
+}
 // "N online" under the site's logo = the number of active logins (unexpired sessions), the same number as "active logins" on the admin page,
 // plus "N scans" = how many stat window scans have been saved, and off = the switches that are off (the site and the GitHub Actions read it here).
 async function online(req, origin, env, out){
@@ -191,7 +198,7 @@ async function online(req, origin, env, out){
   if (!c){
     c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sessions WHERE expires > ?) AS n, (SELECT COUNT(*) FROM reports WHERE kind = 'stats') AS scans, (SELECT COALESCE(SUM(eur), 0) FROM kofi WHERE t >= ?) AS got").bind(now, monthStart(now)).first();
     await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('online', ?, ?)").bind(JSON.stringify(c), now).run(); }
-  const off = await offKeys(env), ann = (await env.DB.prepare("SELECT MAX(t) AS t FROM announcements").first()).t || 0;   // ann: changed = the page fetches /announcements again
+  await styleTimers(env); const off = await offKeys(env), ann = (await env.DB.prepare("SELECT MAX(t) AS t FROM announcements").first()).t || 0;   // ann: changed = the page fetches /announcements again
   const fx = await rates(env), cur = MONEY[(req.cf || {}).country], per = fx[cur] || 1;   // the support bar in the money of the visitor's country; not known = euros
   return out({ok: true, ...c, got: c.got * per, goal: COST * per, cur: fx[cur] ? cur : "EUR", off, ann, hub: HUB_POWER && !off.includes("hubpower")});   // hub: the page tells players their gear score goes to 86Hub
 }
@@ -887,6 +894,7 @@ async function ensure(env){
     env.DB.prepare("DELETE FROM crpace WHERE m < ?").bind(Math.floor(Date.now() / 60e3) - 60),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS hub86 (k TEXT PRIMARY KEY, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS styletimers (k TEXT, at INTEGER, state INTEGER, PRIMARY KEY (k, at))"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS announcements (id TEXT PRIMARY KEY, data TEXT, t INTEGER, made INTEGER)"),
     env.DB.prepare("DELETE FROM offswitches WHERE k LIKE 'border-%' AND t < 1798071760000"),   // turned off before 24 Dec 2026 00:22:40 UTC: the ten old drawings, replaced since (Niels wants the new ones on)
     env.DB.prepare("CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user TEXT, uname TEXT, char TEXT, sender TEXT, msg TEXT, topic TEXT, site TEXT, status TEXT, t INTEGER, decided INTEGER, seen INTEGER)"),
@@ -1066,7 +1074,7 @@ async function admin(req, url, env, me, out){
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
     return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, letters: t ? t.letters : []}; })}); }
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
-  if (p === "styles" && req.method === "GET") return out({ok: true, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results});
+  if (p === "styles" && req.method === "GET"){ await styleTimers(env); return out({ok: true, timers: (await db.prepare("SELECT k, at, state FROM styletimers ORDER BY at").all()).results, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
   if (p === "statrec" && req.method === "GET"){
     const H = t => ({"Authorization": `Bearer ${t}`, "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28", "Accept": "application/vnd.github+json"});
@@ -1171,6 +1179,13 @@ async function admin(req, url, env, me, out){
     if (a === "kofi"){
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can link Ko-fi"}, 403); const k = String(b.token || "").trim(); if (!/^[\w-]{16,80}$/.test(k)) return out({ok: false, error: "that is not a token"}, 400);
       await db.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('kofi', ?, ?)").bind(await sha(k), now).run(); await log(a, "", "token filled in"); return out({ok: true});
+    }
+    if (a === "styletimer"){   // at = the moment, on = what happens then; on null = this timer goes away
+      if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can set a timer"}, 403);
+      if (!STYLE_KEY.test(b.k) || !Number.isInteger(b.at) || ![true, false, null].includes(b.on)) return out({ok: false, error: "bad timer"}, 400);
+      if (b.on !== null && !(b.at > now && b.at < now + 2 * 366 * 864e5)) return out({ok: false, error: "pick a moment in the future, at most two years ahead"}, 400);
+      await (b.on === null ? db.prepare("DELETE FROM styletimers WHERE k = ? AND at = ?").bind(b.k, b.at) : db.prepare("INSERT OR REPLACE INTO styletimers (k, at, state) VALUES (?, ?, ?)").bind(b.k, b.at, b.on ? 1 : 0)).run();
+      await log(a, b.k, (b.on === null ? "removed" : b.on ? "on" : "off") + " at " + new Date(b.at).toISOString()); return out({ok: true});
     }
     if (a === "switch"){
       if (!isOwner(env, me.id)) return out({ok: false, error: "only an owner can switch actions"}, 403);
