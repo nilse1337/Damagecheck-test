@@ -131,10 +131,10 @@ button,input,select{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 20px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .logo{width:38px;height:38px;display:grid;place-items:center;background:none;border:0}
 /* the icon of the site opens a list of our other sites; the same list is on Quester (its index.html) */
-header .logo{width:auto;height:42px;display:flex;align-items:center;gap:5px;padding:0 6px 0 3px;border:1px solid transparent;border-radius:10px;background:none;color:var(--muted);cursor:pointer;flex:none;filter:none}
-header .logo::after{content:"";width:6px;height:6px;margin-top:-3px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
-header .logo:is(:hover,[aria-expanded=true]){background:var(--panel2);border-color:var(--line2);color:var(--text)}
-header .logo[aria-expanded=true]::after{transform:translateY(3px) rotate(225deg)}
+header .logo{position:relative;border-radius:8px;background:none;color:var(--text);cursor:pointer;flex:none;filter:none}
+header .logo::after{content:"";position:absolute;right:1px;bottom:3px;width:4px;height:4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .15s}
+header .logo:is(:hover,[aria-expanded=true]){background:var(--panel2)}
+header .logo[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}body.st10.light header .logo{color:#fff}
 #siteMenu{position:absolute;z-index:3;min-width:270px;padding:8px;border:1px solid var(--line2);border-radius:12px;background:linear-gradient(var(--popbg,var(--panel)),var(--popbg,var(--panel))) var(--bg);box-shadow:0 14px 34px #0009}
 html body > header.smenu{z-index:30!important}body.st10.light #siteMenu{--accent:#566900;--muted:#4a4d78}
 #siteMenu[hidden],#siteMenu [hidden]{display:none!important}
