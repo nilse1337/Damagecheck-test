@@ -27,6 +27,21 @@
   }, true);
 } catch(e){} })();
 </script>
+<script>
+/* ?win = this page in a frame over another page of the site (dcwin.js in the main folder): only the item, monster and map windows, nothing around them (html.win).
+   It works on a copy of this browser's storage without the login: a second page may never write an older character over yours, and nothing of it is counted, synced or announced. theme and st: how the page around it looks */
+(function(){ var q = new URLSearchParams(location.search); if (!q.has("win") || self === top) return;
+  var M = new Map(), real = localStorage, S = "msacc-fire-ice-v4", i, k;
+  for (i = 0; i < real.length; i++) if ((k = real.key(i)) !== "dc_auth_v1") M.set(k, real.getItem(k));
+  if (q.get("st")) M.set("msacc-style", q.get("st"));
+  if (q.get("theme")) try { var c = JSON.parse(M.get(S) || "{}"); c.theme = q.get("theme") === "light" ? "light" : "dark"; M.set(S, JSON.stringify(c)); } catch(e){}
+  Object.defineProperty(window, "localStorage", {value: {getItem: function(k){ return M.has(k) ? M.get(k) : null; }, setItem: function(k, v){ M.set(k, String(v)); }, removeItem: function(k){ M.delete(k); }}});
+  window.__win = function(m){ parent.postMessage({dcwin: m}, location.origin); }; window.__newUser = true;   // __newUser: storage of its own, as in the Debug view
+  document.documentElement.classList.add("win"); })();
+</script>
+<style>html.win.win.win,html.win.win.win body{background:transparent!important;color-scheme:light!important}html.win.win{overflow:hidden!important;scrollbar-gutter:auto!important}
+html.win body::before,html.win body::after,html.win body > :not(main,.ftip,.piczoom,.zoomov,script,style),html.win #pageCalc > :not(#layoutMain),html.win #layoutMain > .list,html.win [data-pin]{display:none!important}
+html.win.win .mshade{background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}</style>
 <style>#newUserBar{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:10px;border:2px dashed #0b1020;background:#f59e0b;color:#0b1020;font:600 13px/1.3 system-ui,sans-serif;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.45)}
 #newUserBar button{border:0;border-radius:6px;padding:5px 9px;background:#0b1020;color:#fff;font:inherit;cursor:pointer}#newUserBar button:focus-visible{outline:2px solid #fff}</style>
 <script>
@@ -53,7 +68,7 @@ if (window.__party) document.documentElement.classList.add("party");
 document.documentElement.classList.add("boot");
 /* phones and small tablets: also wait for the data and pictures that used to drop in one by one (bootWait in mobile.js) */
 window.__phone1 = Math.min(innerWidth, screen.width) <= 900;   // screen: this runs before the viewport tag, when a phone still says it is 980 wide
-if (window.__phone1) document.documentElement.classList.add("boot1");
+if (window.__phone1 && !window.__win) document.documentElement.classList.add("boot1");
 function bootShow(){ document.documentElement.classList.remove("boot", "boot1"); }
 addEventListener("DOMContentLoaded", function(){ requestAnimationFrame(function(){ setTimeout(function(){ if (window.__bootWait) window.__bootWait(bootShow); else bootShow(); }, 0); }); });
 setTimeout(bootShow, 4000);   // safety net
@@ -2828,7 +2843,7 @@ a.near{display:flex;align-items:center;gap:8px;min-width:0;padding:4px;border:1p
 .prt{position:absolute;width:19px;height:19px;margin:-19px 0 0 -9.5px;text-decoration:none;z-index:2}.prt:hover{background:#facc15;color:#111}
 @container (min-width:600px){.mapnet>div{grid-template-columns:auto minmax(0,max(300px,62vh*var(--ar,1.5))) auto;grid-template-areas:"h h h" "t t t" "l m r" "b b b";justify-content:center;align-items:center}.mapnet .ptitle{grid-area:h}.mapnet .smapwrap{grid-area:m;order:0}
   .nears.nl{grid-area:l}.nears.nr{grid-area:r}.nears.nt{grid-area:t}.nears.nb{grid-area:b}.nears.nt,.nears.nb{display:flex;flex-flow:row wrap;justify-content:center}a.near{flex-direction:column;width:104px;text-align:center;gap:4px}.nearpic{width:94px}}
-.npcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 10px;margin:0 0 14px;font-weight:700}.npcs span{display:flex;align-items:center;gap:8px;min-width:0}.npcs img{width:38px;height:38px;object-fit:contain;flex:none}
+.npcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 10px;margin:0 0 14px;font-weight:700}.npcs .lit{color:var(--accent)}.npcs span{display:flex;align-items:center;gap:8px;min-width:0}.npcs img{width:38px;height:38px;object-fit:contain;flex:none}
 .npcf{display:block;font-size:12px;font-weight:700}
 .maprates{display:grid;gap:12px;font-size:12.5px;line-height:1.45;color:var(--muted)}.maprates b{color:var(--text)}
 .mdback[hidden]{display:none!important}
@@ -5410,7 +5425,7 @@ function showUpdate(){
   d.querySelector("#updGo").onclick = () => { try { save(); } catch(e){} location.reload(); };
   d.querySelector(".updx").onclick = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 300); };
 }
-setTimeout(checkUpdate, 20000); setInterval(checkUpdate, 5 * 60000);
+if (!window.__win) setTimeout(checkUpdate, 20000); setInterval(checkUpdate, 5 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
 try { document.getElementById("sfYear").textContent = new Date().getFullYear(); } catch(e){}
 /* Tools page: other fan-made tools. Add a tool by adding an entry to TOOLS. */
@@ -5828,12 +5843,12 @@ $("tourOn").onchange = () => { S.tour = $("tourOn").checked ? "on" : "off"; save
 { const closeSet = () => { if (S.tour === "on" && tourAt < 0 && S.importDone) setTimeout(() => { tourStart("short"); }, 150); };
   new MutationObserver(() => { if (!$("setModal").classList.contains("open")) closeSet(); }).observe($("setModal"), {attributes:true, attributeFilter:["class"]}); }
 // first visit (or switched on again): start the tour
-const tourPending = () => !window.__party && (S.tour === undefined || S.tour === "on");
+const tourPending = () => !window.__party && !window.__win && (S.tour === undefined || S.tour === "on");
 // the tour only comes after a complete import (stat window → equipment → build → Apply)
 window.__tourAfterImport = () => tourAfterImport();
 function tourAfterImport(){ S.importDone = Date.now(); if (NEWSCAN_NOTOUR){ NEWSCAN_NOTOUR = false; if (S.tour === undefined) S.tour = "off"; save(); return false; } save(); if (!tourPending()) return false; setTimeout(() => { tourStart("short"); }, 450); return true; }
 setTimeout(() => { if (S.importDone && tourPending() && !document.querySelector(".modal.open")) tourStart("short"); }, 400);
-var WELCOME_PEEK = !!window.__party;
+var WELCOME_PEEK = !!(window.__party || window.__win);
 $("welcomeLogo").src = document.querySelector("header .logo img").src;
 $("welcomeClose").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); };
 /* ---------- first-time help: welcome choices, the ❓ Help window ("where is what"), keyboard and a header that always fits ---------- */
@@ -6051,7 +6066,7 @@ document.addEventListener("paste", e => {
   });
 });
 // switching page closes the open history panels (stats / equipment / info) and the open "See top 5" list
-window.addEventListener("hashchange", () => { S.histPanels = {}; S.topList = null; try { save(); } catch(e){} shareGo(); });
+window.addEventListener("hashchange", () => { if (window.__win && location.hash && !SHARE_RE.test(location.hash)) return void (top.location.href = location.pathname + location.hash); S.histPanels = {}; S.topList = null; try { save(); } catch(e){} shareGo(); });
 $("btnManualGear").onclick = () => {   // open the fill-in form on the selected (or first empty) slot
   const order = ["weapon","hat","overall","top","bottom","gloves","shoes","cape","shield","earrings"];
   const sl = S.gearSel && order.includes(S.gearSel) && !S.gear[S.gearSel] ? S.gearSel : (order.find(k => !S.gear[k] && !((k === "top" || k === "bottom") && S.gear.overall) && !(k === "overall" && (S.gear.top || S.gear.bottom))) || S.gearSel || "weapon");
@@ -6874,7 +6889,7 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
    rolling up like an odometer. Refreshed every minute while the page is visible; your own scan adds one straight away. */
 (function(){
   const el = document.getElementById("onlineNow"), API = "https://damagecheck-auth.damagecheck.workers.dev/online";
-  if (!el || !/^((www\.)?damagecheck\.it|nilse1337\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  if (!el || window.__win || !/^((www\.)?damagecheck\.it|nilse1337\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
   const onl = el.querySelector(".onlp"), scn = el.querySelector(".scn"), odo = scn.querySelector(".odo");
   const fmt = n => n.toLocaleString("en-US");
   // one cell per digit: a strip 0-9 0-9 that only ever rolls up (9 → 0 goes on to the second 0, then jumps back without being seen)
@@ -6956,7 +6971,7 @@ function toast(html){ const t = $("toast"); t.innerHTML = html; t.classList.add(
   let t = 0; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(draw, lw ? 150 : 0); }).observe(box); draw();
 })();
 
-shareGo(); SHARE_WAIT = false; shareSync();
+shareGo(); SHARE_WAIT = false; shareSync(); if (window.__win) mapData().catch(() => {}).then(() => __win("ready"));
 try { const o = sessionStorage.getItem("dc-open"); sessionStorage.removeItem("dc-open"); if (o) document.querySelector(o).click(); } catch(e){}   // a button of the top bar or footer on the Forgotten Hollow map (hollow.js)
 })();
 </script>

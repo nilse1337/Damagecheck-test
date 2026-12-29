@@ -67,7 +67,7 @@ function lvProgress(){
 /* Once a day (Niels, 23 Dec) every saved character gets its level, job, fame and picture from ClassicRank. Stats and gear stay as you scanned
    them: ClassicRank doesn't know your stats or scrolls. Another level, job or fame is its own row in the history, and the next days update that same row */
 const CR_DAY = "dc_crday_v1", CR_WHY = "Updated from ClassicRank";
-const crFree = () => !(window.__siteOff || []).includes("crdaily") && !document.hidden && !document.querySelector(".modal.open, .gcam") && (!window.__dcSync || window.__dcSync.settled());   // not during a scan, and never before a newer save of your other device is in
+const crFree = () => !window.__win && !(window.__siteOff || []).includes("crdaily") && !document.hidden && !document.querySelector(".modal.open, .gcam") && (!window.__dcSync || window.__dcSync.settled());   // not during a scan, and never before a newer save of your other device is in
 let crDayBusy = false;
 async function crAsk(names, w){ const r = await fetch(`${CR_API.slice(0, -1)}?names=${names.join(",")}&world=${w}&fields=name,level,job,fame,last_checked,overall_rank,claimed`, {referrerPolicy:"no-referrer"}); return r.ok ? (await r.json()).data : null; }
 async function crDaily(){
