@@ -11,7 +11,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   await p.evaluate(([k,set])=>{const S=JSON.parse(localStorage.getItem(k));Object.assign(S,{charTemplate:false,charImported:true,charName:'Test',tour:'done',pots:[],buffs:{},dmgBuffs:{},statWin:null,...set});S.char={...S.char,...set.char};window.onbeforeunload=null;localStorage.setItem('T',JSON.stringify(S));},[K,set]);
   await c.addInitScript(k=>{const t=localStorage.getItem('T');if(t){localStorage.setItem(k,t);localStorage.removeItem('T');}},K);await p.reload();await p.waitForTimeout(1500);return p;};
  const ed=async(p,k)=>{await p.click(`.edb[data-ed=${k}]`,{position:{x:24,y:14}});await p.waitForTimeout(500);};   // open the window of one of the three buttons
- const num=p=>p.evaluate(()=>document.querySelector('#skillInfo .gc:nth-child(2) dd').textContent+document.querySelector('#accNote b').textContent),names=(p,s)=>p.$$eval(s,L=>L.filter(e=>e.offsetParent).map(e=>e.textContent));
+ const num=p=>p.evaluate(()=>document.querySelector('#skillInfo .gc:nth-child(2) dd').textContent+parseInt(document.querySelector('#charSum').lastChild.textContent)),names=(p,s)=>p.$$eval(s,L=>L.filter(e=>e.offsetParent).map(e=>e.textContent));
  // physical: attack, accuracy, crit, speed, evasion, defense; not magic
  let p=await open({viewport:{width:1500,height:1000}},{extraAcc:7,skill:'power-strike',char:{cls:'warrior',job:'fighter'}});
  const acc=await p.inputValue('#inAcc');assert((await num(p)).endsWith(acc),'the old extra accuracy no longer counts');
@@ -27,7 +27,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  await p.click('[data-buff=bless]');assert((await num(p)).endsWith(acc),'Bless gives no accuracy');
  // Sword Mastery: Fighter and Page with a sword (or no weapon known); switched off, not hidden, for the rest
  const swords=[['fighter','warrior',null,1],['page','warrior',12,1],['whiteknight','warrior',9,1],['fighter','warrior',10,0],['page','warrior',11,0],['warrior','warrior',9,0],['spearman','warrior',15,0],['hunter','bowman',19,0],['assassin','thief',22,0],['cleric','magician',17,0]],one=async([job,cls,sub,ok])=>{
-  const p=await open({viewport:{width:1300,height:900}},{skill:'basic',buffs:{mastery:true},gear:sub?{weapon:{name:'x',sub}}:{},char:{cls,job}});const base=+await p.inputValue('#inAcc'),tot=parseInt(await p.textContent('#accNote b'));
+  const p=await open({viewport:{width:1300,height:900}},{skill:'basic',buffs:{mastery:true},gear:sub?{weapon:{name:'x',sub}}:{},char:{cls,job}});const base=+await p.inputValue('#inAcc'),tot=await p.evaluate(()=>parseInt(document.querySelector('#charSum').lastChild.textContent));
   assert.equal(await p.locator('[data-buff=mastery]').count(),ok,job+sub);assert.equal(tot-base,ok?20:0,job+sub);assert.equal(await p.evaluate(k=>!!JSON.parse(localStorage.getItem(k)).buffs.mastery,K),!!ok,job+sub);await p.context().close();};
  for(let i=0;i<swords.length;i+=5)await Promise.all(swords.slice(i,i+5).map(one));
  // magician: magic, no weapon attack; Meditation from the party counts for a cleric
