@@ -1713,7 +1713,7 @@ function statCam(kind){
       if (!w || !w.good){ say("bad", "Point at the window again", ""); await new Promise(ok => setTimeout(ok, 250)); continue; }
       say("good", "📸 Hold still", ""); tries++;
       const b0 = w.box, m = Math.max(b0.w, b0.h) * 0.22, x0 = Math.max(0, b0.x - m), y0 = Math.max(0, b0.y - m), x1 = Math.min(w.canvas.width, b0.x + b0.w + m), y1 = Math.min(w.canvas.height, b0.y + b0.h + m);
-      const pic = photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
+      const pic = w.straight && !w.held ? w.straight() : photoBoxCut(w.canvas, {x:x0, y:y0, w:x1 - x0, h:y1 - y0}), sh = camSharpness(pic), best = Math.max(0, ...shots.map(s => s.sh));
       if (!manual && shots.length && sh < best * 0.6){ say("bad", "Too blurry — hold still", ""); continue; }   // much softer than the best one: again
       if (!dbgM && (fault = statFault(pic, w))){ say("bad", fault === "bright" ? "Too bright — dim your screen or tilt your phone" : "Too blurry — hold still", ""); await new Promise(ok => setTimeout(ok, 700)); continue; }
       shots.push({pic, sh});   // Niels (12 Dec): the photos straight after each other, the reading only starts when all are taken
