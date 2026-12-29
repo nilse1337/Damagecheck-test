@@ -2389,7 +2389,8 @@ html body header .btn.newscan:hover{filter:brightness(1.08)}html body header .bt
 .scread .scrrow.ok .scrval{background:#dcfce7;color:#14532d;animation:scrin .3s ease-out}
 .scrspin{display:inline-block;width:.9em;height:.9em;border:2px solid #94a3b8;border-top-color:transparent;border-radius:50%;animation:scrsp .8s linear infinite}
 @keyframes scrsp{to{transform:rotate(360deg)}}@keyframes scrin{from{background:#86efac}}
-.gcframe.reading .cfcol{opacity:0}.scuse{margin-left:auto}.nmre{margin-left:6px;padding:2px 8px;font-size:11px;vertical-align:1px;text-transform:none;letter-spacing:0}.gcframe.reading .gcdbg{opacity:0}
+.gcframe.reading .cfcol{opacity:0}.scuse{margin-left:auto}#impTwin{font-size:12px;color:var(--muted)}#impTwin:not(:empty){margin-top:6px}.twin{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-top:4px;font:700 16px/1 ui-monospace,Consolas,Menlo,monospace;color:var(--text)}.twin button{font:inherit;min-width:32px;min-height:32px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:pointer}.twin button:first-child{border-radius:6px 0 0 6px}.twin button:last-child{border-radius:0 6px 6px 0;border-left:0}.twin button[aria-pressed=true]{background:var(--accent,#2563eb);color:#fff}.twin span{display:inline-flex;margin:0 3px}
+.nmre{margin-left:6px;padding:2px 8px;font-size:11px;vertical-align:1px;text-transform:none;letter-spacing:0}.gcframe.reading .gcdbg{opacity:0}
 .gcframe.near{border-color:#facc15}.gcstate{flex:1;background:rgba(0,0,0,.55);padding:9px 12px;border-radius:999px;font-size:13px;text-align:center}
 .mpcrop.check .mpctop b{font-size:17px}.mpcrop.check .mpcbtns{justify-content:space-between}.mpcrop.check .btn.bad{border-color:#ef4444;color:#fecaca}
 .gcbot{position:absolute;left:0;right:0;bottom:18px;display:flex;align-items:center;justify-content:center;gap:24px}
@@ -6220,9 +6221,19 @@ function statFromImage(src, W, H, load){
     const d = $("impPh"); if (d) d.remove();
     const w = await statWindow(c); impFault(w.why || statFault(c, w.at && w));
     window.__scanDebug = {source:"photo", session:scanSession(true), photos:[{pic:c, values:pv && pv.values, name:pv && pv.name, job:pv && pv.job, txt:pv && pv.txt}], pixelReader:r.res && r.res.values};
-    return statFromPhoto(pv, c, r);
+    await statFromPhoto(pv, c, r); statOutAsk(w.at, c);
   }).catch(() => { const d = $("impPh"); if (d) d.remove(); return statDoubleCheck(r, null); }));
   return ok;
+}
+/* a part of the stat window is past the edge of the picture: ask before going on (Niels, 29 Dec). No = another scan. Without the NAME row a name can't have been read */
+function statOutAsk(at, c){
+  const out = at && at.ok >= 0.5 ? statOut(at, c.width, c.height) : [], m = $("impModal"); if (!out.length || !m.classList.contains("open") || m.querySelector(".gcask")) return;
+  const ys = at.corners.map(p => p[1]), noName = -Math.min(...ys) / (Math.max(...ys) - Math.min(...ys)) > 0.1, el = $("impName"), d = document.createElement("div"); d.className = "gcask";
+  if (noName && el){ el.value = ""; el.placeholder = "Type your character name"; el.dispatchEvent(new Event("input", {bubbles:true})); }
+  d.innerHTML = `<div role="alertdialog" aria-labelledby="outT" aria-describedby="outD"><b id="outT">Stat window outside screen</b><small id="outD">The ${out.map(o => o[0]).join(" and ")} of your stat window ${out.length > 1 ? "aren't" : "isn't"} in the picture, so ${noName ? "your name" : "some values"} can't be read.</small><b>Want to continue?</b><span><button type="button" class="btn primary" data-out="1">Yes</button><button type="button" class="btn" data-out="">No</button></span></div>`;
+  d.addEventListener("click", e => { const b = e.target.closest("[data-out]"); if (!b) return; d.remove(); if (b.dataset.out){ if (noName && el) el.focus(); return; }
+    impFault(""); $("impResult").style.display = "none"; IMPW.step = "stat"; if (IMPW.q) IMPW.q.stat = {}; if (LIVE.stream){ LIVE.mode = "stat"; LIVE.sreads = []; LIVE.statOk = false; } renderLive(); });
+  m.appendChild(d); d.querySelector("button").focus();
 }
 /* a stat window read the photo way (a gallery picture, or the camera's votes over several photos) → the check step.
    r: what the pixel reader made of the same picture, or null (the camera) */
@@ -6430,9 +6441,12 @@ function statDoubleCheck(got, dj){
   return tessStat(got.c, got.res).then(async tv => {
     if (!tv || !$("impModal").classList.contains("open")) return;
     let bar = null, barC = null; try { if (got.src && got.W){ barC = statBarCut(got.src, got.W, got.H); bar = await statBarRead(barC); } } catch(e){}
-    const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#impGrid");
-    if (typing) return;   // you're already fixing values yourself
     const m = statBarMerge(mergeStat(got.res, tv), got.res, tv, bar, got.c);
+    // a name whose letters aren't pixel for pixel the game's (a stretched or smoothed window): the trained model reads those better
+    let rec = null; if (!got.res.nameN) try { const q = await statRecRead(got.c); if (q && q.fitScore >= SR_FIT && q.name.length >= 3 && q.pName >= (m.name && m.name.length >= 3 ? 0.7 : 0.3)) rec = q.name; } catch(e){}
+    IMPW.nmCand = [rec, m.name, got.res.name, tv.name, bar && bar.name]; if (rec) m.name = rec;
+    const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#impGrid");
+    if (typing || !$("impModal").classList.contains("open")){ IMPW.nmCand = null; return; }   // you're already fixing values yourself
     // the debug report (test site): what the bar said, and one picture of how it was read
     const D = window.__scanDebug; if (D && bar && !D.bar) try { D.bar = {values:bar.values, name:bar.name, txt:bar.txt, used:m.bar ? m.bar.used : []};
       const pic = statBarPic(barC, bar); if (pic && D.photos && !D.photos.some(p => p.bar)) D.photos.push({pic, values:bar.values, name:bar.name, bar:true}); } catch(e){}
@@ -6443,6 +6457,8 @@ function statDoubleCheck(got, dj){
     const s2 = $("impStatus"); if (s2 && nv) s2.insertAdjacentHTML("beforeend", ' <span class="ok">· double-checked ✓</span>');
     if (s2 && nv && m.bar && m.bar.txt && (m.bar.txt.hp || m.bar.name)) s2.insertAdjacentHTML("beforeend", ' <span class="ok">· bottom bar ✓</span>');
     try { scanDebugBtn(); } catch(x){}   // statShow rewrote the status line: put the 🐞 back
+    // a row of labels is missing: does the model see the window go past the edge of the picture?
+    const F = got.res.found || {}; if (!IMPW.shut && (F.pink < 7 || F.green < 4 || F.blue < 10)) statOutAsk(await statLoc(got.c), got.c);
   }).catch(() => { const d = $("impDbl"); if (d) d.remove(); });
 }
 /* accuracy from your stats alone, when the window's ACCURACY wasn't read */
@@ -6460,13 +6476,14 @@ function statShow(res, pic, sc, djIn){
     impLast = v; IMPW.shut = statShut(res);
     const dj = djIn || detectJob(res.job, v);
     $("impStatus").innerHTML = IMPW.shut ? `<span class="bad">${SHUT_MSG}</span>` : n ? `<span class="ok">Read ${n} of ${IMP_FIELDS.length} values.</span>${sc && sc < 0.93 ? ' <span class="near">Your stat window looks smaller than normal size, so some numbers may be off — please check.</span>' : ''}` : `<span class="bad">Couldn't find the stat window.</span> Use an uncropped screenshot with the CHARACTER STAT window and DETAIL panel fully visible.`;
-    $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok">✓ read — please check</span>' : '<span class="note">(optional)</span>'}${window.__statPics && window.__statPics.length ? ' <button type="button" class="btn small nmre" data-nmre title="Read the name from the photo again">↻ Read again</button>' : ''}</label><input class="txt" id="impName" value="${esc((IMPW.man ? res.name : nameCap(res.name)) || IMPW.hub || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${!n || !(res.job || djIn) ? '<option value="" selected>— pick your job —</option>' + jobOptions("") : jobOptions(dj.job)}</select></div>` +
+    $("impGrid").innerHTML = `<div style="grid-column:span 2"><label>Character name ${res.name ? '<span class="ok" id="impNmOk">✓ read — please check</span>' : '<span class="note">(optional)</span>'}${window.__statPics && window.__statPics.length ? ' <button type="button" class="btn small nmre" data-nmre title="Read the name from the photo again">↻ Read again</button>' : ''}</label><input class="txt" id="impName" value="${esc((IMPW.man ? res.name : nameCap(res.name)) || IMPW.hub || S.charName || "")}" placeholder="e.g. Rokusho" maxlength="16" autocomplete="off"><div id="impTwin" data-l="${res.name && res.name[0] === "l" ? 1 : ""}"></div></div><div style="grid-column:span 2"><label>Job ${!n || !(res.job || djIn) ? '<span class="note">(pick your job)</span>' : dj.conf < 0.6 ? '<span class="near">(please check)</span>' : '<span class="ok">✓ read</span>'}</label><select class="txt" id="impCls">${!n || !(res.job || djIn) ? '<option value="" selected>— pick your job —</option>' + jobOptions("") : jobOptions(dj.job)}</select></div>` +
       IMP_FIELDS.map(([k,l]) => { const ph = k === "level" && v.level === undefined ? (levelFromStats(v) ? "≈" + levelFromStats(v) + " (from stats)" : "") : k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) === null ? "auto from stats" : "";
         if (k === "accuracy" && v.accuracy === undefined && accFromStatsV(v, dj.job) !== null) return `<div><label>${l} <span class="note">(from your stats)</span></label><input class="txt mono" data-imp="accuracy" value="${accFromStatsV(v, dj.job)}" inputmode="numeric"></div>`;
         return `<div><label>${l}</label><input class="txt mono ${v[k]===undefined && !ph?'miss':''}" data-imp="${k}" value="${v[k] ?? ''}" placeholder="${ph}" inputmode="numeric"></div>`; }).join("");
     $("impResult").style.display = ""; $("impResult").classList.remove("manual");
     IMP_BUFFS = null; try { renderImpBuffs(); } catch(e){}
     try { impMageFields(); } catch(e){}
+    try { nameTwins(); nameKnown(IMPW.nmCand || [res.name], v.level); } catch(e){} IMPW.nmCand = null;
     try { renderImpCheck(); } catch(e){}
     if (IMPW.shut ? !matchMedia("(max-width:900px)").matches : was) statWarn(IMPW.shut);
     return n;

@@ -9,7 +9,8 @@ function histSave(){ setTimeout(medalCheck, 0); try { localStorage.setItem(HIST_
   try { localStorage.setItem(HIST_KEY, JSON.stringify(HIST)); } catch(e2){} } }
 const picKey = d => { let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d.charCodeAt(i)) | 0; return "p" + (h >>> 0).toString(36) + d.length.toString(36); };
 /* a scanned name starts with a capital (Niels, 25 Dec), also when the game shows a small letter, unless you wrote yours with a small one (26 Dec); finding a character never looks at capitals (charKey) */
-const nameCap = n => { if (!n) return n; const own = [S.charName, ...HIST.snaps.map(s => s.name).reverse()].find(k => charKey(k) === charKey(n)); return (own ? own.trim()[0] : n[0].toUpperCase()) + n.slice(1); };
+const nameCap = n => { if (!n) return n; const own = [S.charName, ...HIST.snaps.map(s => s.name).reverse()].find(k => charKey(k) === charKey(n)), twin = !own && HIST.snaps.map(s => s.name).reverse().find(k => k && twinKey(k) === twinKey(n)); if (twin) return twin;   // I and l: as you chose before
+  return (own ? own.trim()[0] : n[0].toUpperCase()) + n.slice(1); };
 /* the name as you typed it; only other capitals = the same character, so its saves get the new spelling too */
 function nameSet(n){
   if (n && charKey(n) === charKey(S.charName)){ HIST.snaps.forEach(s => { if (charKey(s.name) === charKey(n)) s.name = n; }); histSave(); }
