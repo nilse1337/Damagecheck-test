@@ -83,9 +83,10 @@ function statFit(c, opt){
   // 1) coarse: size, aspect and place, axis-aligned, on a small copy
   const M1 = srClassMap(c, 160), I1 = [null, 1, 2, 3, 4, 5].map(cl => cl && srIntegral(M1, cl));
   let best = {s:-9};
-  const smin = M1.w * 0.3 / 736, smax = M1.w * 1.08 / 736;
+  // whole: the live camera, where the whole window is in the picture and not tiny (a lot fewer sizes and places to try)
+  const smin = M1.w * (opt.whole ? 0.45 : 0.3) / 736, m0 = opt.whole ? 0.05 : 0.15, m1 = opt.whole ? 0.95 : 0.6, smax = M1.w * 1.08 / 736;
   for (let sx = smin; sx <= smax; sx *= 1.05) for (const a of [0.88, 0.94, 1, 1.06, 1.12]){ const sy = sx * a;
-    for (let ty = -556 * sy * 0.15; ty <= M1.h - 556 * sy * 0.6; ty += 2) for (let tx = -736 * sx * 0.15; tx <= M1.w - 736 * sx * 0.6; tx += 2){
+    for (let ty = -556 * sy * m0; ty <= M1.h - 556 * sy * m1; ty += 2) for (let tx = -736 * sx * m0; tx <= M1.w - 736 * sx * m1; tx += 2){
       const s = srScoreAxis(I1, M1.w, M1.h, sx, sy, tx, ty, SR_COARSE); if (s > best.s) best = {s, sx, sy, tx, ty}; } }
   // finer, with every label, gap and field
   { const b0 = best; best = {s:-9};
