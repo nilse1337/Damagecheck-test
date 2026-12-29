@@ -5,7 +5,7 @@
    and calls window.__part: world(w), theme(t), scan(), claim() = send this scan again, now that you are logged in */
 if (window.__inPart){
   const tell = x => { try { parent.dcPart(x); } catch(e){} }, root = document.documentElement, bar = $("charbar"), row = document.createElement("div");
-  WELCOME_PEEK = true; $("welcome").classList.remove("on"); row.className = "partrow"; row.innerHTML = `<a class="btn small" href="#profile">My Profile</a><a class="btn small" href="#history">Characters</a><a class="btn small" href="#gear">Gear</a>`; row.append($("btnNewScan")); $("pageCalc").prepend(row);
+  WELCOME_PEEK = true; $("welcome").classList.remove("on"); row.className = "partrow"; row.innerHTML = `<a class="btn small" href="#profile">My Profile</a><a class="btn small" href="#history">Characters</a><a class="btn small" href="#gear">Gear</a>`; row.append($("btnNewScan")); bar.querySelector(".cempty .note").textContent = "Press Get started! to scan it."; $("pageCalc").prepend(row);
   // other pages of the site open for real, not in the frame. A scan that jumps to Gear by itself stays here
   const out = h => { top.location.href = location.pathname + h; };
   document.addEventListener("click", ev => { const a = ev.target.closest("a[href]"), h = a ? a.getAttribute("href") : ev.target.closest("[data-opengear]") ? "#gear" : ""; if (!h || a && (a.target === "_blank" || a.hasAttribute("download"))) return;
