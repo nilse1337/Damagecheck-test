@@ -71,5 +71,6 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "t
   await call("/admin/action", {action: "switch", k: "spot-right", on: true}, 11111); await s.reload(); await calm(s); await s.waitForSelector(".spot.right"); await shot(s, "kruisje"); await s.click(".spot.left .spx"); assert.equal(await s.locator(".spot.left").count(), 0); assert.equal(s.context().pages().length, 1);
   await s.reload(); await calm(s); await s.waitForSelector(".spot.right"); assert.equal(await s.locator(".spot.left").count(), 0); await s.click(".spot.right .spx"); assert(await s.evaluate(() => !document.documentElement.classList.contains("spots")));
   await s.evaluate(() => localStorage.setItem("dc_spots_shut_v1", '{"left":"Mon Dec 28 2020","right":"Mon Dec 28 2020"}')); await s.reload(); await calm(s); await s.waitForSelector(".spot.left"); assert.equal(await s.locator(".spot").count(), 2);   // the next day it is back
+  await s.locator(".spot.left .sptop").getByText("Turn off ads").click(); assert.equal(await s.locator(".spot").count(), 0); await s.reload(); await s.waitForTimeout(2500); assert.equal(await s.locator(".spot").count(), 0);   // both sides at once
   await b.close(); await mf.dispose(); console.log("site ok");
 })().catch(e => { console.error(e); process.exit(1); });
