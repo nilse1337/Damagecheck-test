@@ -165,5 +165,7 @@ jobs:
             jq -n --arg s "$sec" '{url: "https://damagecheck-auth.damagecheck.workers.dev/telegram", secret_token: $s, allowed_updates: ["message"], drop_pending_updates: true}' | tgapi setWebhook | jq -e '.ok' > /dev/null && echo "Telegram bot connected"
             jq -n '{commands: [{command: "stats", description: "Today and totals"}, {command: "requests", description: "The open requests"}, {command: "feedback", description: "Last item feedback comments"},
               {command: "users", description: "Newest accounts"}, {command: "user", description: "Find an account: /user name"}, {command: "switches", description: "What is switched off"}]}' | tgapi setMyCommands | jq -e '.ok' > /dev/null
-            echo '[{"cron": "0 21 * * *"}]' | curl -fsS -X PUT "$API/damagecheck-auth/schedules" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null && echo "Daily summary at 21:00 UTC"
+            # the second one: the party finder's alerts that wait for their turn (/server-alerts frequency)
+            jq -n --arg b "$DISCORD_BOT_TOKEN" '[{cron: "0 21 * * *"}] + (if $b != "" then [{cron: "* * * * *"}] else [] end)' | curl -fsS -X PUT "$API/damagecheck-auth/schedules" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null && echo "Daily summary at 21:00 UTC"
+          elif [ -n "$DISCORD_BOT_TOKEN" ]; then echo '[{"cron": "* * * * *"}]' | curl -fsS -X PUT "$API/damagecheck-auth/schedules" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
           else echo "::notice::Secrets TG_TOKEN / TG_CHAT are not set: no Telegram bot"; fi
