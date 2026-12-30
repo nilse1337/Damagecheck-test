@@ -1,5 +1,5 @@
 // node src/test/pages_test.js : every page for search engines has its own address, title and description, and only links to pages that exist
-const assert = require("assert"), {PAGES, HOLLOW, MAP_LINKS} = require("../pages.js"), H = require("../hollow.js"), one = (s, re) => { const m = s.match(re); assert(m, re); return m[1]; }, all = [], known = new Set(["", "monster/", "item/", "map/"]);
+const assert = require("assert"), {PAGES, HOLLOW, MAP_LINKS} = require("../pages.js"), H = require("../hollow.js"), one = (s, re) => { const m = s.match(re); assert(m, re); return m[1]; }, all = [], known = new Set(["", "monster/", "item/", "map/", "api/", "privacy/", "terms/"]);
 for (const [k, [list, L, page]] of Object.entries(PAGES)){
   assert(L.length > 60, k); all.push([k + "/", list()]);
   L.forEach((x, i) => { const u = `${k}/${x.slug}/`; assert(x.slug && !known.has(u), u); known.add(u); all.push([u, page(x, i)]); });

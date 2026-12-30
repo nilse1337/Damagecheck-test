@@ -45,7 +45,7 @@ def _footcss(t):
         elif re.search(r'\.sitefoot|\.sf-(row|brand|links|legal|kofi)\b|\.costbar|^\.lbl-s,', sel) and not re.search(r'body\.|html|#costNow', sel): out+=f'{sel}{{{re.sub(chr(10)+" *","",body)}}}'
     return out
 _fcss=_footcss(re.sub(r'/\*.*?\*/','',''.join(re.findall(r'<style>(.*?)</style>',p,re.S)),flags=re.S))+'.sitefoot{width:100%;box-sizing:border-box}@media (min-width:1366px) and (pointer:fine){.sitefoot{zoom:1.1;--pageW:1234px}}'   # the main site is 10% bigger there
-_fhtml=re.sub(r'\n\s*','',re.sub(r'href="(#|monster/|item/|map/|api/)',r'href="../\1',re.search(r'<footer class="sitefoot">.*?</footer>',p,re.S)[0]))
+_fhtml=re.sub(r'\n\s*','',re.sub(r'href="(#|monster/|item/|map/|api/|privacy/|terms/)',r'href="../\1',re.search(r'<footer class="sitefoot">.*?</footer>',p,re.S)[0]))
 assert '.sf-legal' in _fcss and 'sf-kofi' in _fhtml
 open('/home/claude/acc-sim/sitefoot.js','w').write(open('sitefoot.js').read().replace('"/*__CSS__*/"',_j.dumps(_fcss)).replace('"/*__HTML__*/"',_j.dumps(_fhtml,ensure_ascii=False)))
 for i,m in enumerate(re.findall(r'<script>(.*?)</script>',s,re.S)): open(f'/tmp/g{i}.js','w').write(m)
