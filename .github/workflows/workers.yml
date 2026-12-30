@@ -154,6 +154,9 @@ jobs:
               # Discord calls the address at once and only takes it when the Worker answers with the new key. 395405519952 = LF_NEED in worker.js
               jq -n '{interactions_endpoint_url: "https://damagecheck-auth.damagecheck.workers.dev/discord", integration_types_config: {"0": {oauth2_install_params: {scopes: ["applications.commands", "bot"], permissions: "395405519952"}}}}' > app.json
               for n in 1 2 3 4 5 6; do sleep 10; dc -X PATCH --data-binary @app.json https://discord.com/api/v10/applications/@me > /dev/null && { echo "Discord bot connected"; break; } || [ $n -lt 6 ] || { echo "::error::Discord did not take the Worker's address"; exit 1; }; done
+              # Discord also tells the Worker at once when a server invites the bot, so the setup starts right away
+              jq -n '{event_webhooks_url: "https://damagecheck-auth.damagecheck.workers.dev/discord", event_webhooks_status: 2, event_webhooks_types: ["APPLICATION_AUTHORIZED"]}' > hook.json
+              dc -X PATCH --data-binary @hook.json https://discord.com/api/v10/applications/@me | jq -r '"Discord invites: status \(.event_webhooks_status) (2 = on)"' || echo "::error::Discord did not take the address for invites: the setup starts within a minute instead"
             fi
           fi
           if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; } && changed src/relay/worker.js; then deploy damagecheck-debug src/relay/worker.js; fi
