@@ -87,7 +87,7 @@ const LOOK = (() => {
   if (!/#st9bg/.test(css) || !/body\.light\{/.test(css) || !lite.startsWith("(function")) throw new Error("hollow.js: page2.html changed, look at LOOK");
   /* its top bar and footer: without what belongs to your character there (world, Reset data, login, online count). A button that opens a window goes to the site and opens it there (dc-open in page2.html) */
   const cut = (a, b) => { const i = page.indexOf(a), j = page.indexOf(b, i); if (i < 0 || j < 0) throw new Error("hollow.js: page2.html changed, no " + a); return page.slice(i, j + b.length); };
-  const link = t => t.replace(/ data-tip="[^"]*"/g, "").replace(/href="(#|monster\/|item\/|map\/)/g, 'href="../../$1');
+  const link = t => t.replace(/ data-tip="[^"]*"/g, "").replace(/href="(#|(?:monster|item|map|api|privacy|terms)\/)/g, 'href="../../$1');
   const head = link(cut("<header>", "</header>")).replace("<header>", '<header class="hc1">').replace(/<small class="onl"[\s\S]*?<\/small>/, "").replace(/<div class="hgear"[\s\S]*?\n/, "").replace(/<div class="worldsel"[\s\S]*?\n/, "").replace(/<button class="btn resetbtn"[\s\S]*?\n/, "").replace(/<h1 class="title">([\s\S]*?)<\/h1>/, '<div class="title">$1</div>');
   const foot = link(cut('<i class="sfgap"', "</footer>")), lights = cut("(() => { if (!xmasOn()) return;\n  const hd", "\n})();");
   return {css:up(css), lite, js:up(rd("style2.js")) + "\n" + lights, head, foot};
