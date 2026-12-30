@@ -14,6 +14,7 @@ async function charSend(withGear){
   try {
     const b = charBody(s, c, n), r = await window.__dcPost("/scan", {...b, equip:withGear, gear:withGear ? b.gear : undefined});
     if (r.ok && !r.saved && window.__dcIn()) toast(`${esc(c.name)} is already claimed by another Discord account, so its page wasn't changed.`);
+    if (r.ok){ CLM.set(cpId(c), !r.saved && window.__dcIn() || !!r.claimed); if (r.claimed && !$("cbClaim").hidden) toast(`✓ ${esc(c.name)} is claimed, it's yours now`); renderCharHead(); renderHistory(); }
     if (cpKey()){ CP.key = null; renderCharPage(); }
   } catch(e){}
 }
@@ -28,6 +29,53 @@ async function cpScores(mine){
   try { await window.__dcPost("/score", {chars:L.map(c => ({world:c.world, name:c.name, t:c.t, score:c.score, scoreV:GS_V}))}); } catch(e){}
 }
 /* ---- what others may see: the claimer picks per part, the Worker leaves the rest out ---- */
+/* ---- UNCLAIMED: nobody claimed this character, so what we show of it was looked up on another site, typed in, or scanned without a login (Niels, 30 Dec). Under the EXP bar of your own character it
+   opens the window that claims it (claimModal); at other characters it is only a label ---- */
+const CLM = new Map(), CLM_ASK = new Set(), CLM_BACK = "dc_claim_v1"; let clmT = 0;   // CLM: "world/name" → claimed, null = no answer (yet)
+const clmTag = () => ` <span class="uncl" data-tip="<b>Unclaimed</b><br>Nobody has shown yet that this character is theirs. A character is claimed with a scan of its stat window, logged in with Discord.">UNCLAIMED</span>`;
+function unclaimed(name){   // asked once per visit, all names on the page in one request
+  if (!window.__dcGet || window.__newUser && !window.__inPart || !frName(name || "")) return false;
+  const k = cpId({world:cozyWorld(), name}); if (!CLM.has(k)){ CLM.set(k, null); CLM_ASK.add(k); clearTimeout(clmT); clmT = setTimeout(clmLoad, 300); }
+  return CLM.get(k) === false;
+}
+async function clmLoad(){
+  const L = [...CLM_ASK].slice(0, 200); L.forEach(k => CLM_ASK.delete(k)); if (CLM_ASK.size) clmT = setTimeout(clmLoad, 300);
+  for (const w of ["windia", "zenith"]){ const N = L.filter(k => k.startsWith(w)).map(k => k.split("/")[1]); if (!N.length) continue;
+    try { const r = await window.__dcGet(`/chars?world=${w}&names=${N.join(",")}`); if (!r.ok) continue; const yes = new Set(r.chars.filter(c => c.claimed).map(cpId)); N.forEach(n => CLM.set(w + "/" + n, yes.has(w + "/" + n))); } catch(e){} }
+  renderAll(); renderHistory(); claimBack();
+}
+const clmOwn = () => !!S.charImported && unclaimed(S.charName);
+function claimHead(after){   // under the EXP bar and gear score (renderCharHead)
+  let e = $("cbClaim"); if (!e){ e = document.createElement("button"); e.type = "button"; e.id = "cbClaim"; e.className = "cbclaim"; e.dataset.tip = "<b>Claim this character</b><br>Share a screenshot of your stat window to show that it is yours. Click to see how."; e.innerHTML = "<b>UNCLAIMED</b> <span>Claim it with a stat window screenshot</span>"; after.insertAdjacentElement("afterend", e); }
+  e.hidden = !clmOwn();
+}
+function claimOpen(){
+  const inn = window.__dcIn(), done = S.scanOf === cpId({world:cozyWorld(), name:S.charName}), phone = matchMedia("(max-width:900px)").matches, share = !phone && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  const opt = (k, ico, t, x) => `<button type="button" class="btn clmopt" data-clm="${k}"><span aria-hidden="true">${ico}</span><span><b>${t}</b><small>${x}</small></span></button>`;
+  $("clmWho").textContent = S.charName;
+  $("clmBody").innerHTML = `<p>Nobody has claimed this character yet. ${done ? "You already scanned its stat window here, so only the last step is left." : "Show your stat window once and it is yours."}</p>
+    <ol class="gsteps"><li class="${inn ? "done" : ""}">Log in with Discord</li>${done ? `<li>Claim it</li>` : `<li>Open <b>CHARACTER STAT</b> in the game and click <b>DETAIL ▸</b>, so both halves show</li><li>Share that window in one of the ways below and check the numbers</li>`}</ol>
+    <div class="clmopts">${!inn ? `<button type="button" class="btn primary" data-clmlogin="1" data-dcgo="1">Log in with Discord</button>` : done ? `<button type="button" class="btn primary" data-clm="now">Claim ${esc(S.charName)}</button>`
+      : phone ? opt("open", "🖼", "Add my stat window", "A screenshot from your gallery, or your camera")
+      : (share ? opt("share", "🖥", "Share my Maple screen", "Pick the MapleStory window, we read it by itself") : "") + opt("open", "📋", "Paste a screenshot", "Windows + Shift + S in the game, then Ctrl + V here") + opt("file", "📁", "Open a screenshot", "Pick a picture you saved")}</div>
+    <p class="note">Claimed? Then only your scans change its page. Others can see its stats and equipment there, and you choose on My Profile what to hide.</p>`;
+  $("claimModal").classList.add("open");
+}
+function claimBack(){   // back from the Discord login, or from the block on Quester: the window opens (again)
+  let on; try { on = sessionStorage.getItem(CLM_BACK); } catch(e){} if (!on || window.__win) return;
+  if (window.__dcSync && !window.__dcSync.settled() && Date.now() - on < 60e3) return void setTimeout(claimBack, 300);   // your saved characters first: loading those starts the page again
+  sessionStorage.removeItem(CLM_BACK); if (clmOwn() && Date.now() - on < 6e5) claimOpen();
+}
+addEventListener("load", () => setTimeout(() => { renderCharHead(); renderHistory(); }, 0));   // the first drawing comes before the page can ask the Worker (auth.js)
+const claimKeep = () => { try { sessionStorage.setItem(CLM_BACK, Date.now()); } catch(e){} };
+document.addEventListener("click", async ev => {
+  if (ev.target.closest("#cbClaim")) return claimOpen();
+  if (ev.target.closest("[data-clmlogin]")) return claimKeep();
+  const b = ev.target.closest("[data-clm]"); if (!b) return; const k = b.dataset.clm;
+  if (k === "now"){ b.disabled = true; await charSend(); b.disabled = false; if (clmOwn()) toast("Couldn't claim it. Try again in a moment."); else $("claimModal").classList.remove("open"); return; }
+  $("claimModal").classList.remove("open"); openUpdate("stat"); const go = () => k === "share" ? liveStart("stat") : k === "file" && $("impFile").click();
+  if (k !== "open" && scanTutNew()) scanTut(go); else go();
+});
 const CP_PARTS = [["score", "Gear score"], ["stats", "Stats"], ["gear", "Equipment"], ["exp", "EXP"], ["build", "Build and attack"], ["fame", "Fame"], ["levels", "Level and stats over time"], ["posts", "Posts on Maple Leaf"]];
 /* the tooltips of the items scanned in this import, as one picture through the relay to the admin page (Ranking), like the stat window */
 let EQ_SENT = 0;
@@ -106,7 +154,7 @@ function renderCharPage(){
       + cpHead(c.mine ? "My profile" : "Character")
       + `<section class="panel cphead">${cpPic(c)}<div class="cpwho"><h2>${esc(c.name)}</h2><p><b>Lv ${c.level || "?"}</b>${c.lvBy === "cr" ? ` <small title="Never scanned here, so this is the level on ClassicRank">(ClassicRank)</small>` : ""} · ${esc(J.label)} · <img src="${WORLD_ICON[c.world]}" alt=""> ${c.world === "zenith" ? "Zenith" : "Windia"}</p>
           ${pc != null ? `<div class="expbar"><b>EXP.</b><span class="ebx"><i style="width:${pc}%"></i></span><span>[${pc}%]</span></div>` : ""}
-          <span class="${c.claimed ? "hin" : "cpfree"}">${c.mine ? "✓ Yours" : c.claimed ? "✓ Claimed" : "Not claimed yet"}</span></div>
+          ${c.claimed ? `<span class="hin">${c.mine ? "✓ Yours" : "✓ Claimed"}</span>` : clmTag()}</div>
         <dl class="cpfacts">${facts.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl>
         ${c.mine ? `<details class="cpact cpshow"${CP.fold ? " open" : ""}><summary><b>What others see</b>${c.hide.length ? `${c.hide.length} of ${CP_PARTS.length} parts hidden` : "everything"}</summary><p class="note">Tap a part to hide or show it. You always see everything.</p><div>${CP_PARTS.map(([p, l]) => `<button type="button" class="btn small" data-cphide="${p}" aria-pressed="${!off(p)}">${off(p) ? "🚫" : "👁"} ${l}</button>`).join("")}</div>${foldEnd(".cpshow>summary", "this part")}</details>` : ""}
         ${c.mine && (c.fault || !c.level) ? `<div class="cpact" role="status"><p><b class="bad">▲ This scan doesn't count</b> ${esc(c.fault || "The level wasn't read")}. Others don't see this character until you scan your stat window again.</p><button type="button" class="btn primary" data-newscan="1">Scan again</button></div>` : ""}
@@ -128,6 +176,6 @@ document.addEventListener("click", async ev => {
   const rl = ev.target.closest("[data-cprelease]"); if (rl){ $("relOk").dataset.id = rl.dataset.cprelease; $("relWho").textContent = CP.c.name; $("releaseModal").classList.add("open"); return; }
   if (!ev.target.closest("#relOk")) return;
   $("releaseModal").classList.remove("open"); const [world, name] = $("relOk").dataset.id.split("/");
-  try { const r = await window.__dcPost("/unclaim", {world, name}); if (!r.ok) throw 0; if (S.scanOf === world + "/" + name){ S.scanOf = null; save(); } toast("✓ Released: another account can claim it now"); CP.key = null; renderCharPage(); } catch(e){ toast("Couldn't release it. Try again in a moment."); }
+  try { const r = await window.__dcPost("/unclaim", {world, name}); if (!r.ok) throw 0; if (S.scanOf === world + "/" + name){ S.scanOf = null; save(); } CLM.set(world + "/" + name, false); renderCharHead(); renderHistory(); toast("✓ Released: another account can claim it now"); CP.key = null; renderCharPage(); } catch(e){ toast("Couldn't release it. Try again in a moment."); }
 });
 document.addEventListener("toggle", ev => { if (ev.target.matches(".cpshow")) CP.fold = ev.target.open; }, true);   // stays open while you hide parts
