@@ -529,7 +529,7 @@
       "name": "channel",
       "description": "The channel in the game",
       "min_value": 1,
-      "max_value": 60
+      "max_value": 40
      },
      {
       "type": 3,
