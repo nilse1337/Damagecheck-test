@@ -35,7 +35,7 @@ const snap = (id, name, lv, t) => ({id, name, lv, job:"fpwizard", st:{...st, acc
     x = await open(S({scanOf:"windia/looked", statWin:{level:80, scan:80}}), true); p = x.p; await p.locator("#cbClaim").click(); await p.locator("[data-clm=now]").click(); await p.locator("#cbClaim").waitFor({state:"hidden"}); assert(!await p.locator("#claimModal.open").count()); assert.equal(x.sent.filter(q => q[1] === "/scan").length, 1); await x.end();
     // back from the login the window opens again; claimed, an example character or no answer = no line
     x = await open(S(), true); await x.p.evaluate(() => sessionStorage.setItem("dc_claim_v1", Date.now())); await x.p.reload(); await x.p.locator("#claimModal.open").waitFor(); await x.end();
-    x = await open(S({charName:"Taken"}), true); assert(!await x.p.locator("#cbClaim").isVisible()); await x.end();
+    x = await open(S({charName:"Taken", gear:{weapon:{name:"Maple Staff", sub:12, st:{matk:60}}}, gearLv:70, gearAt:T - 9 * 864e5}), true); assert.equal(await x.p.locator(".remind").count(), 0, "no reminder after a level-up or an old gear scan"); assert(!await x.p.locator("#cbClaim").isVisible()); await x.end();
     x = await open(S(), true, "/", true); assert(!await x.p.locator("#cbClaim").isVisible()); await x.end();
     // Quester: the same line in the block, a click opens the window on the real site
     x = await open(S(), false, "/quester-proef/"); p = x.p; await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); const q = p.frameLocator("#dcHead iframe.on").locator("#cbClaim"); await q.waitFor(); await pic(p, "quester"); await q.click(); await p.waitForURL(O + "/"); await p.locator("#claimModal.open").waitFor(); await x.end();

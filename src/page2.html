@@ -6860,15 +6860,11 @@ function gearReminder(){
   if (!S.charImported) return null;
   // one player's scan of 27 Dec with the right half closed (name misread too, no login, so no inbox): asked here until the next scan (Niels)
   if (S.charName === "115EXPS601671748341" && S.charImported < Date.UTC(2026, 11, 27, 0, 30)) return {k:"shut", u:"stat", t:"Please scan your stat window again", x:"The right half was closed, so your attack, magic and accuracy are missing. Click DETAIL ▸ in the CHARACTER STAT window first."};
-  if (!Object.values(S.gear || {}).some(Boolean)) return null;   // no equipment yet: no message about it (Niels, 30 Dec)
-  if (S.gearLv && S.level > S.gearLv) return {k:"lv" + S.level, t:`You levelled up since your last gear scan (Lv ${S.gearLv} → ${S.level})`, x:"New items or scrolls? Update your gear so everything stays right."};
-  const d = S.gearAt ? Math.floor((Date.now() - S.gearAt) / 86400000) : 0;
-  if (d >= 7) return {k:"d" + Math.floor(d / 7), t:`Your gear was scanned ${d} days ago`, x:"Changed anything since? Update it in a minute."};
-  return null;
+  return null;   // no reminders about equipment any more: missing, after a level-up, after a week (Niels, 30 Dec)
 }
 function renderRemind(){
   const r = gearReminder(), show = r && S.remindHide !== r.k;
-  const h = show ? `<div class="remind"><span style="font-size:17px">⏰</span><div><b>${esc(r.t)}</b><div class="note">${esc(r.x)}</div></div><button class="btn small primary" data-update="${r.u || "gear"}">${r.u ? "📷 Scan again" : "🛡 Update gear"}</button><button class="x" data-remindhide="${r.k}" title="Hide this reminder">✕</button></div>` : "";
+  const h = show ? `<div class="remind"><span style="font-size:17px">⏰</span><div><b>${esc(r.t)}</b><div class="note">${esc(r.x)}</div></div><button class="btn small primary" data-update="${r.u}">📷 Scan again</button><button class="x" data-remindhide="${r.k}" title="Hide this reminder">✕</button></div>` : "";
   ["remindCalc","remindGear"].forEach(id => { const e = $(id); if (e && e.innerHTML !== h) e.innerHTML = h; });
 }
 document.addEventListener("click", ev => {
