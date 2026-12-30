@@ -1036,7 +1036,7 @@ async function hideParts(req, env, user, out){
    A character joins with what its last stat window scan says (level, job, gear score), and only its claimer can. Nobody gets to see a Discord id or name.
    Kept as one row per world: a page that asks every 20 seconds reads one row (D1's daily read limit), and a change only goes through when nobody else saved in between (partyEdit).
    shortcut: fine up to some hundreds of parties at once; a table with a row per party when it gets busier than that
-   A party: {id, kind: "pq" | "map" | "boss", what (of a boss: the map it is on), size, min, lv: [from, to], jobs: [] = all, lf: [] = the jobs it would like most, only a tag, sc: least gear score, note, ch: channel, voice, auto: false = the leader says yes first, at: planned start,
+   A party: {id, kind: "pq" | "map" | "boss", what (of a boss: the map it is on), size, min, lv: [from, to], jobs: [] = all, pl: [] = the jobs that places are kept for (the leader's own place doesn't count), lf: [] = the same without doubles, for a page from before pl; there it was only a wish, sc: least gear score, note, ch: channel, voice, auto: false = the leader says yes first, at: planned start,
      vc: a Discord invite to talk, msg: what the leader says at the start (both only for who is in it),
      run: ["rush", "bonus"] = what kind of run of a party quest (for who queues: what they want), inv: [{u, n, t, no}] invited, from the queue or from who went away (no: they said no), seek: inviting by itself,
      out: [{…member, t, left}] who went away, for the page (kicked), to report and to invite back; left = by themselves, quick: made by queueing, t, til: gone after this, full: since when it is complete, on: since when it is playing (the leader pressed Start; it stays complete, unless they look for another player), mem: [{u, n, job, lv, sc, dm, mark}] (the first one leads), ask: same, no: [u] sent away, posts: [[channel, message]] on Discord} */
@@ -1053,7 +1053,11 @@ const pJob = k => ({fpwizard: "F/P Wizard", ilwizard: "I/L Wizard", fpmage: "F/P
 const pQ = p => !!p.quick && p.mem.length === 1 && !p.full && !p.on, pRun = (p, q) => !(p.run || []).length || !(q.run || []).length || p.run.every(x => q.run.includes(x));   // nothing ticked = either is fine
 // pFits: room for this player; who just left may also come back while the others are playing
 const pFits = (p, u) => pRoom(p) || p.mem.length < p.size && pAway(p).some(o => o.u === u), pLow = (p, m) => p.kind === "pq" && m.lv < PARTY_PQ[p.what].lv, pName = p => !p.what ? "any party quest, map or boss" : p.kind === "pq" ? PARTY_PQ[p.what].name : p.kind === "boss" ? PARTY_BOSS[p.what][0] : PARTY_MAPS[p.what][0], pKnown = (kind, what) => Object.hasOwn(kind === "pq" ? PARTY_PQ : kind === "map" ? PARTY_MAPS : kind === "boss" ? PARTY_BOSS : {}, what);
-const pWhy = (p, m) => m.lv < p.lv[0] ? `it needs level ${p.lv[0]}` : m.lv > p.lv[1] ? `it goes up to level ${p.lv[1]}` : p.jobs.length && !p.jobs.includes(PARTY_3RD[m.job] || m.job) ? "it is looking for other jobs" : p.sc && !(m.sc >= p.sc) ? `it needs a gear score of ${p.sc}` : null;
+const pBase = m => PARTY_3RD[m.job] || m.job;
+// pLeft: the jobs that the free places are still kept for; a player with that job takes such a place, whatever is ticked at Jobs, and the others need a place without one
+const pLeft = p => { const L = [...(p.pl || [])]; for (const m of p.mem.slice(1)){ const i = L.indexOf(pBase(m)); if (i >= 0) L.splice(i, 1); } return L.slice(0, p.size - p.mem.length); };
+const pTaken = (p, m) => { const L = pLeft(p); return L.length && !L.includes(pBase(m)) && L.length >= p.size - p.mem.length ? `it is looking for ${[...new Set(L)].map(pJob).join(", ")}` : null; };
+const pWhy = (p, m) => m.lv < p.lv[0] ? `it needs level ${p.lv[0]}` : m.lv > p.lv[1] ? `it goes up to level ${p.lv[1]}` : pTaken(p, m) || (p.jobs.length && !p.jobs.includes(pBase(m)) && !pLeft(p).includes(pBase(m)) ? "it is looking for other jobs" : p.sc && !(m.sc >= p.sc) ? `it needs a gear score of ${p.sc}` : null);
 const pRoom = p => !p.full && p.mem.length < p.size, pSoon = (p, now) => !p.at || p.at - now < PARTY_H / 2, pOf = (L, u) => L.find(p => [...p.mem, ...p.ask].some(m => m.u === u));
 // the marks at a name, by Discord account, from what the admins decided about flags (page Requests): 1 = red flag, PARTY_FLAGS accepted flags from different leaders; 2 = white flag, PARTY_WRONG declined flags sent.
 // pclear = an admin took the marks away: only what is decided after that counts
@@ -1093,8 +1097,8 @@ function partyConf(b, now){
   const pq = b.kind === "pq" && PARTY_PQ[b.what], from = Math.max(pq ? pq.lv : 1, Math.round(cNum(b.lvMin, 200) || 1)), to = Math.min(PARTY_CAP, Math.round(cNum(b.lvMax, 200) || 200)), size = pq ? pq.size : Math.round(+b.size), run = pq && Array.isArray(b.run) ? ["rush", "bonus"].filter(x => b.run.includes(x)) : [], [note, msg] = [[b.note, 120], [b.msg, 200]].map(([s, n]) => plain(s, n).replace(/\s+/g, " ")), vc = String(b.vc || "").trim().replace(/^(?!https?:)(?=discord\.)/i, "https://"), at = b.at ? Math.round(+b.at) : null;
   if (from > to || !(size >= 2 && size <= 6) || at !== null && !(at > now - PARTY_H && at < now + 7 * 864e5) || /https?:|www\.|discord\.(gg|com)|\]\(/i.test(note + " " + msg)) return null;
   if (vc && !/^https:\/\/(discord\.gg\/|(www\.)?discord\.com\/(invite|channels)\/)[\w\/-]{2,80}$/i.test(vc)) return {bad: "The voice chat link must be a Discord invite, such as https://discord.gg/abc123."};
-  const [jobs, lf] = [b.jobs, b.lf].map(L => PARTY_JOBS.filter(j => Array.isArray(L) && L.includes(j))), odd = jobs.length && lf.find(j => !jobs.includes(j)); if (odd) return {bad: `You look for a ${pJob(odd)}, but that job can't join. Tick it at Jobs too.`};
-  return {size, run, lv: [from, to], jobs, lf, sc: Math.round(cNum(b.score, 1e6) || 0) || null, note, ch: Math.round(cNum(b.ch, 60) || 0) || null, voice: b.voice === true || !!vc, vc: vc || null, msg, auto: b.auto !== false, at};
+  const pl = Array.isArray(b.pl) ? b.pl.filter(j => PARTY_JOBS.includes(j)).slice(0, size - 1) : null, [jobs, lf] = [b.jobs, pl || b.lf].map(L => PARTY_JOBS.filter(j => Array.isArray(L) && L.includes(j))), odd = !pl && jobs.length && lf.find(j => !jobs.includes(j)); if (odd) return {bad: `You look for a ${pJob(odd)}, but that job can't join. Tick it at Jobs too.`};
+  return {size, run, lv: [from, to], jobs, lf, pl: pl || [], sc: Math.round(cNum(b.score, 1e6) || 0) || null, note, ch: Math.round(cNum(b.ch, 60) || 0) || null, voice: b.voice === true || !!vc, vc: vc || null, msg, auto: b.auto !== false, at};
 }
 const pTil = (p, now) => p.on ? Math.max(p.til, now + 2 * PARTY_H + PARTY_ASK) : Math.max(now, p.at || 0) + 2 * PARTY_H;
 function pDone(p, now){ if (p.mem.length < p.size) return; p.full = now; if (!p.on) p.til = pTil(p, now); p.ask = []; }
@@ -1111,8 +1115,8 @@ function pPull(L, p, now){
 function pSeek(L, now){
   const Q = L.filter(pQ), out = [];
   for (const p of L){ if (!p.inv && !p.seek) continue; p.inv = (p.inv || []).filter(i => pFits(p, i.u) && (Q.some(q => q.mem[0].u === i.u) || !pOf(L, i.u) && pAway(p).some(o => o.u === i.u))); if (!p.seek || !pRoom(p)) continue;
-    const n = p.size - p.mem.length - p.inv.filter(i => !i.no && now - i.t < 3e5).length;
-    if (n > 0) for (const q of Q.filter(q => q !== p && (!q.what || q.kind === p.kind && q.what === p.what) && pRun(p, q) && !pWhy(p, q.mem[0]) && !p.no.includes(q.mem[0].u) && !p.inv.some(i => i.u === q.mem[0].u)).sort((x, y) => !!y.what - !!x.what || x.t - y.t).slice(0, n)){ p.inv.push({u: q.mem[0].u, n: q.mem[0].n, t: now}); out.push({p, m: q.mem[0]}); } }
+    const wait = p.inv.filter(i => !i.no && now - i.t < 3e5), x = {...p, mem: [...p.mem, ...wait.map(i => (Q.find(q => q.mem[0].u === i.u) || {mem: [{}]}).mem[0])]};   // x: the party as if everyone who still thinks about it said yes
+    for (const q of Q.filter(q => q !== p && (!q.what || q.kind === p.kind && q.what === p.what) && pRun(p, q) && !p.no.includes(q.mem[0].u) && !p.inv.some(i => i.u === q.mem[0].u)).sort((x, y) => !!y.what - !!x.what || x.t - y.t)) if (x.mem.length < p.size && !pWhy(x, q.mem[0])){ x.mem.push(q.mem[0]); p.inv.push({u: q.mem[0].u, n: q.mem[0].n, t: now, s: 1}); out.push({p, m: q.mem[0]}); } }
   return out;
 }
 /* everything you can do, on the list of one world. me = your character (pMember), or {u} for what needs none. Gives {p: the party, ev: what happened, who: to whom} or {no: why not}
@@ -1141,6 +1145,7 @@ function partyOp(L, now, me, b, adm){
   }
   if (op === "accept"){ const p = L.find(q => q.id === b.id), i = p && (p.inv || []).find(i => i.u === me.u && !i.no); if (mine) return {no: "You are in a party already. Leave that one first."}; if (!i || !pFits(p, me.u)) return {no: "This place is taken or the party is gone." + (me.n ? " You are still in the queue." : "")};
     if (!me.n){ const {t, left, ...m} = pAway(p).find(o => o.u === me.u) || {}; if (!m.n) return {no: "This invite is too old."}; me = m; }   // back in the party without the queue
+    if (i.s && pTaken(p, me)) return {no: `This place is taken: ${pTaken(p, me)}. You are still in the queue.`};   // invited by searching, and somebody else was first
     if (pLow(p, me)) return {no: `${pName(p)} needs level ${PARTY_PQ[p.what].lv}.`}; p.no = p.no.filter(x => x !== me.u); pJoin(p, me, now); return {p, ev: p.full ? "full" : "join"}; }
   if (op === "decline"){ const p = L.find(q => q.id === b.id), i = p && (p.inv || []).find(i => i.u === me.u); if (i) i.no = 1; return {ev: ""}; }
   if (op === "join"){
@@ -1151,7 +1156,8 @@ function partyOp(L, now, me, b, adm){
   }
   if (op === "close"){ const p = adm && b.id ? L.find(q => q.id === b.id) : lead; if (!p) return {no: "Only the leader can close a party."}; L.splice(L.indexOf(p), 1); return {ev: "close", gone: [p]}; }
   if (!mine) return {no: "You are not in a party."};
-  if (op === "leave"){ const p = mine, asked = p.ask.some(m => m.u === me.u), was = p.mem.find(m => m.u === me.u); if (was) pOut(p, was, now, 1); p.mem = p.mem.filter(m => m.u !== me.u); p.ask = p.ask.filter(m => m.u !== me.u);
+  if (op === "leave"){ const p = mine, asked = p.ask.some(m => m.u === me.u), was = p.mem.find(m => m.u === me.u), first = p.mem[0]; if (was) pOut(p, was, now, 1); p.mem = p.mem.filter(m => m.u !== me.u); if (p.mem[0] && p.mem[0] !== first && (p.pl || []).includes(pBase(p.mem[0]))) p.pl.splice(p.pl.indexOf(pBase(p.mem[0])), 1);   // who leads now no longer fills a place
+    p.ask = p.ask.filter(m => m.u !== me.u);
     if (!p.mem.length){ L.splice(L.indexOf(p), 1); return {ev: "close", gone: [p]}; } return {p, ev: asked ? "" : "left", gone: asked ? [] : pLess(L, p, now)}; }
   if (op === "lv"){ const m = [...mine.mem, ...mine.ask].find(m => m.u === me.u), lv = pLv(b.lv); if (!lv || m.n !== b.name) return {no: "This is another character."}; m.lv = Math.max(lv, m.cr || 0); return {p: mine, ev: ""}; }   // a new level while you wait or play
   if (op === "keep" && mine.on && mine.mem.some(m => m.u === me.u)){ mine.til = pTil(mine, now); return {p: mine, ev: ""}; }
@@ -1180,7 +1186,7 @@ function partyOp(L, now, me, b, adm){
 // a party as a page gets it: without the ids. Who asks to join is only for the leader, the voice chat and the message only for who is in it
 function pView(p, u){
   const {posts, no, out, inv, mem, ask, vc, msg, ...x} = p, inn = !!u && mem.some(m => m.u === u), one = m => ({n: m.n, job: m.job, lv: m.lv, sc: m.sc, mark: m.mark, ...(m.u === u ? {me: 1} : {})}), lead = !!u && mem[0].u === u;
-  return {...x, ...(inn ? {vc, msg} : {}), mem: mem.map(one), ask: lead ? ask.map(one) : [], away: lead ? pAway(p).map(o => o.n) : undefined, went: lead ? pAway(p).map(one) : undefined, inv: lead ? (inv || []).map(i => ({n: i.n, no: i.no})) : [], asked: !!u && ask.some(m => m.u === u) || undefined, lead: lead || undefined};
+  return {...x, left: pLeft(p), ...(inn ? {vc, msg} : {}), mem: mem.map(one), ask: lead ? ask.map(one) : [], away: lead ? pAway(p).map(o => o.n) : undefined, went: lead ? pAway(p).map(one) : undefined, inv: lead ? (inv || []).map(i => ({n: i.n, no: i.no})) : [], asked: !!u && ask.some(m => m.u === u) || undefined, lead: lead || undefined};
 }
 async function party(req, url, env, user, out, ctx){
   const u = user ? user.id : null, b = req.method === "POST" ? await readSmall(req) : null, world = b ? b.world : url.searchParams.get("world"); if (!WORLDS.includes(world)) return out({ok: false, error: "bad world"}, 400);
@@ -1237,7 +1243,7 @@ const dcApi = async (env, path, method = "GET", body) => { const r = await fetch
   return r.ok ? r.status === 204 ? {} : await r.json() : null; };
 const dcTime = (t, f) => `<t:${Math.round(t / 1000)}:${f}>`, dcLink = (label, url) => ({type: 2, style: 5, label, url});
 function dcCard(p, world, closed){   // a party as a Discord message
-  const open = !closed && pRoom(p), pq = p.kind === "pq" && PARTY_PQ[p.what], need = [p.lv[1] < 200 ? `Level ${p.lv[0]} to ${p.lv[1]}` : `Level ${p.lv[0]} and up`, p.jobs.length ? p.jobs.map(pJob).join(", ") : "", p.sc ? `Gear score ${p.sc} or more` : "", (p.run || []).map(x => ({rush: "Rush", bonus: "Bonus stage"})[x]).join(", "), (p.lf || []).map(j => `LF > ${pJob(j)}`).join(", "), p.voice ? "Voice chat" : ""].filter(Boolean).join("\n");
+  const open = !closed && pRoom(p), pq = p.kind === "pq" && PARTY_PQ[p.what], need = [p.lv[1] < 200 ? `Level ${p.lv[0]} to ${p.lv[1]}` : `Level ${p.lv[0]} and up`, p.jobs.length ? p.jobs.map(pJob).join(", ") : "", p.sc ? `Gear score ${p.sc} or more` : "", (p.run || []).map(x => ({rush: "Rush", bonus: "Bonus stage"})[x]).join(", "), (L => L.length ? `Looking for: ${L.map(pJob).join(", ")}` : "")((p.pl || []).length ? pLeft(p) : p.lf || []), p.voice ? "Voice chat" : ""].filter(Boolean).join("\n");
   return {allowed_mentions: {parse: []}, embeds: [{title: pName(p).slice(0, 200), color: closed ? 0x7a8580 : p.full ? 0x3fa66b : 0xe8b04a, thumbnail: {url: `https://damagecheck.it/maps/small/${pq ? pq.pic : p.what}.webp`},
     description: [closed ? "This party is closed." : p.full ? p.on ? "This party is playing." : "This party is complete." : `Looking for ${p.size - p.mem.length} more, until ${dcTime(p.til, "t")}.`, p.at ? `Starts ${dcTime(p.at, "f")}.` : "", p.note ? p.note.replace(/([*_~`|>\\\[\]])/g, "\\$1") : ""].filter(Boolean).join("\n"),
     fields: [{name: `Players ${p.mem.length}/${p.size}`, value: p.mem.map(m => `${m.n}, level ${m.lv} ${pJob(m.job)}`).join("\n") || "Nobody", inline: true}, ...(open ? [{name: "Needs", value: need, inline: true}] : []),
