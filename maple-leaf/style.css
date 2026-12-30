@@ -89,7 +89,7 @@ body{display:flex;flex-direction:column}.app{flex:1 0 auto;width:100%}.sitefoot.
 /* windows */
 dialog{border:0;padding:0;background:var(--sheet);color:inherit;border-radius:var(--r);box-shadow:var(--pop);width:min(460px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto}dialog::backdrop{background:var(--shade)}dialog .in{padding:16px;display:grid;gap:12px}dialog h2{font-size:var(--s4);color:var(--ink)}dialog .end{display:flex;gap:8px;justify-content:flex-end}
 .menu{position:absolute;z-index:6;min-width:160px;background:var(--sheet);border-radius:10px;box-shadow:var(--pop);padding:4px;display:grid}.menu button{display:flex;align-items:center;min-height:34px;padding:0 10px;border-radius:6px}.menu button:hover{background:var(--dip)}.menu .no{color:var(--redtext)}
-#toast{position:fixed;z-index:50;left:50%;bottom:calc(var(--footH,0px) + 16px);translate:-50% 0;background:var(--ink);color:var(--sheet);padding:8px 14px;border-radius:8px;font-weight:550;max-width:calc(100% - 32px);opacity:0;visibility:hidden;transition:opacity var(--quick)}#toast.up{opacity:1;visibility:visible}
+#toast{position:fixed;z-index:50;left:50%;bottom:calc(var(--footH,0px) + 16px);translate:-50% 0;background:var(--ink);color:var(--sheet);padding:4px 4px 4px 14px;border-radius:8px;font-weight:550;display:flex;align-items:center;gap:6px;max-width:calc(100% - 32px);opacity:0;visibility:hidden;transition:opacity var(--quick)}#toast.up{opacity:1;visibility:visible}#toast button{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;color:inherit}
 
 /* the list of buddies is a page of its own (Buddies) where there is no room beside the posts */
 @media (min-width:921px){main .seek{display:none}}
