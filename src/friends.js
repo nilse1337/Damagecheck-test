@@ -36,7 +36,7 @@ function frSorted(R, by){
 }
 const frJobLbl = j => ((JOBS[j] || {}).label || "").replace(/ \((1st job|3rd)\)$/, "");
 const frSeen = p => p.lvBy === "cr" ? "Level from ClassicRank" : "Last scan on Damagecheck: " + crDay(p.t, true);
-const frLine = (r, big) => { const gain = r.P.length ? r.lv - r.P[0].lv : 0, nm = r.page ? `<a href="${cpLink(r.page)}">${esc(r.name)}</a>` : esc(r.name);
+const frLine = (r, big) => { const gain = r.P.length ? r.lv - r.P[0].lv : 0, nm = r.page ? `<a href="${cpLink(r.page)}">${esc(r.name)}</a>${r.page.claimed ? "" : clmTag()}` : esc(r.name);
   if (!big) return `<div data-frshow="${esc(r.name)}" title="${esc([frJobLbl(r.job), r.score != null && "Gear score " + fmt(r.score), r.page ? frSeen(r.page) : "From your buddy list: " + crDay(r.seen, true)].filter(Boolean).join(" · "))}"><span class="gl">${nm} <small>${esc(frJobLbl(r.job))}</small></span><b>${gain ? `<i class="up">+${gain}</i> ` : ""}Lv ${r.lv || "?"}</b></div>`;
   return `<div class="g2" data-frshow="${esc(r.name)}" title="${r.page ? frSeen(r.page) : "From your buddy list: " + crDay(r.seen, true)}"><span class="gl">${nm}</span><b>Lv ${r.lv || "?"}</b><small>${esc(frJobLbl(r.job))}${r.score != null ? ` · Gear ${fmt(r.score)}` : ""}</small><small>${gain ? `<i class="up">+${gain}</i> since ${crDay(r.P[0].t)}` : !r.page ? "No page yet" : ""}</small></div>`; };
 
@@ -54,7 +54,7 @@ function frDraw(){
     frPutHtml(q(".frn"), `<b>${n}</b>`);
     const L = frSorted(R, S.frSort), have = new Set(R.map(r => frKey(r.name)));
     frPutHtml(q(".frows"), FR.add ? !FR.q ? `<p>Type a name. You can pick from every character on Damagecheck.</p>` : !FR.res ? `<p>Searching…</p>` : FR.res === "fail" ? `<p>The search didn't answer. Try again later.</p>` : !FR.res.length ? `<p>This character has no scan on Damagecheck yet.</p>`
-        : FR.res.map(c => { const on = have.has(frKey(c.name)); return `<button type="button" data-frpick="${esc(c.name)}" ${on ? "disabled" : ""}><span class="gl">${esc(c.name)} <small>${esc(frJobLbl(c.job))}</small></span><b>${on ? "✓ Added" : `Lv ${+c.level} ＋`}</b></button>`; }).join("")
+        : FR.res.map(c => { const on = have.has(frKey(c.name)); return `<button type="button" data-frpick="${esc(c.name)}" ${on ? "disabled" : ""}><span class="gl">${esc(c.name)}${c.claimed ? "" : clmTag()} <small>${esc(frJobLbl(c.job))}</small></span><b>${on ? "✓ Added" : `Lv ${+c.level} ＋`}</b></button>`; }).join("")
       : !n ? `<p>Scan the buddy list of your game, or add someone who has a character on Damagecheck.</p>` : L.map(r => frLine(r)).join("")); });
   if (win) frWin(R);
 }

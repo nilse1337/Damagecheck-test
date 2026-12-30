@@ -8,6 +8,7 @@ if (window.__inPart){
     const a = ev.target.closest("a[href]"), b = ev.target.closest("button,[role=button],.gscore"), ed = ev.target.closest(".edb"); if (a && a.target === "_blank") return;
     ev.preventDefault(); ev.stopImmediatePropagation(); if (!a && !b) return;
     if (ed) sessionStorage.setItem("dc-open", `.edb[data-ed=${ed.dataset.ed}]`);
+    if (b && b.id === "cbClaim") claimKeep();
     top.location.href = a ? a.href : location.pathname + (b.matches(".mslot") ? "#profile" : b.matches(".gscore") ? "#gear" : "");
   }, true);
   for (const k of ["paste", "drop", "dragstart"]) addEventListener(k, ev => { ev.preventDefault(); ev.stopImmediatePropagation(); }, true);
