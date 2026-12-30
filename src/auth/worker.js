@@ -1098,7 +1098,7 @@ async function hideParts(req, env, user, out){
    shortcut: fine up to some hundreds of parties at once; a table with a row per party when it gets busier than that
    A party: {id, kind: "pq" | "map" | "boss", what (of a boss: the map it is on), size, min, lv: [from, to], jobs: [] = all, pl: [] = the jobs that places are kept for (the leader's own place doesn't count), lf: [] = the same without doubles, for a page from before pl; there it was only a wish, sc: least gear score, note, ch: channel, voice, auto: false = the leader says yes first, at: planned start,
      vc: a Discord invite to talk, msg: what the leader says at the start (both only for who is in it),
-     run: ["rush", "bonus"] = what kind of run of a party quest (for who queues: what they want), inv: [{u, n, t, no}] invited, from the queue or from who went away (no: they said no), seek: inviting by itself,
+     run: ["rush", "bonus"] = what kind of run of a party quest (for who queues: what they want), inv: [{u, n, t, no}] invited, from the queue or from who went away (no: they said no; j: for the place kept for this job), seek: inviting by itself,
      out: [{…member, t, left}] who went away, for the page (kicked), to report and to invite back; left = by themselves, quick: made by queueing, t, til: gone after this, full: since when it is complete, on: since when it is playing (the leader pressed Start; it stays complete, unless they look for another player), mem: [{u, n, job, lv, sc, dm, mark}] (the first one leads), ask: same, no: [u] sent away, posts: [[channel, message]] on Discord} */
 const PARTY_PQ = {"kpq":{"name":"Kerning City Party Quest","lv":21,"size":4,"min":4,"ch":{"windia":"3 to 9","zenith":"3 to 4"},"at":"Lakelis in Kerning City","pic":"010003000"},"road":{"name":"The Road Home","lv":41,"size":4,"min":3,"ch":{"windia":"10 to 14","zenith":"5 to 6"},"at":"Moss Firefly in The Faded Threshold, after the quest Light for the Road","pic":"080004500"}};   // written by scripts/build_party.js
 const PARTY_BOSS = {"010000013":["Mano",20],"010004057":["Stumpy",35],"010001005":["Mushmom",40],"010003112":["Shade",48],"010005078":["Zombie Mushmom",55],"010006121":["Rotten Mushmom",60],"010007042":["King Clang",50],"010005105":["Jr. Balrog",80]};   // written by scripts/build_party.js
@@ -1141,7 +1141,7 @@ async function partyEdit(env, world, f){   // f(list, now) changes the list and 
   for (let i = 0; i < 8; i++){
     const r = await env.DB.prepare("SELECT data, t FROM parties WHERE world = ?").bind(world).first(), now = Date.now(), all = r ? JSON.parse(r.data) : [], L = all.filter(p => p.til > now), a = f(L, now); if (a.no) return a; const inv = [...(a.inv || []), ...pSeek(L, now)];
     const save = r ? env.DB.prepare("UPDATE parties SET data = ?2, t = ?3 WHERE world = ?1 AND t = ?4").bind(world, JSON.stringify(L), Math.max(now, r.t + 1), r.t) : env.DB.prepare("INSERT OR IGNORE INTO parties (world, data, t) VALUES (?, ?, ?)").bind(world, JSON.stringify(L), now);
-    if ((await save.run()).meta.changes) return {...a, v: r ? Math.max(now, r.t + 1) : now, inv, gone: [...(a.gone || []), ...all.filter(p => p.til <= now)]}; }
+    if ((await save.run()).meta.changes) return {...a, L, v: r ? Math.max(now, r.t + 1) : now, inv, gone: [...(a.gone || []), ...all.filter(p => p.til <= now)]}; }
   throw new Error("busy, try again");
 }
 /* The level of who waits or plays comes from the page of that player, which may be closed or show another character. So ClassicRank is asked too, every half hour, 20 names in one request:
@@ -1206,7 +1206,8 @@ function partyOp(L, now, me, b, adm){
   if (op === "accept"){ const p = L.find(q => q.id === b.id), i = p && (p.inv || []).find(i => i.u === me.u && !i.no); if (mine) return {no: "You are in a party already. Leave that one first."}; if (!i || !pFits(p, me.u)) return {no: "This place is taken or the party is gone." + (me.n ? " You are still in the queue." : "")};
     if (!me.n){ const {t, left, ...m} = pAway(p).find(o => o.u === me.u) || {}; if (!m.n) return {no: "This invite is too old."}; me = m; }   // back in the party without the queue
     if (i.s && pTaken(p, me)) return {no: `This place is taken: ${pTaken(p, me)}. You are still in the queue.`};   // invited by searching, and somebody else was first
-    if (pLow(p, me)) return {no: `${pName(p)} needs level ${PARTY_PQ[p.what].lv}.`}; p.no = p.no.filter(x => x !== me.u); pJoin(p, me, now); return {p, ev: p.full ? "full" : "join"}; }
+    if (pLow(p, me)) return {no: `${pName(p)} needs level ${PARTY_PQ[p.what].lv}.`}; if (i.j && pBase(me) !== i.j && pLeft(p).includes(i.j)) p.pl.splice(p.pl.indexOf(i.j), 1);   // the leader gave a place that was kept for a job to somebody else
+    p.no = p.no.filter(x => x !== me.u); pJoin(p, me, now); return {p, ev: p.full ? "full" : "join"}; }
   if (op === "decline"){ const p = L.find(q => q.id === b.id), i = p && (p.inv || []).find(i => i.u === me.u); if (i) i.no = 1; return {ev: ""}; }
   if (op === "join"){
     const p = L.find(q => q.id === b.id && q.what); if (!p) return {no: "This party is gone."}; if (mine === p) return {no: "You are in this party already."}; if (mine) return {no: "You are in a party already. Leave that one first."};
@@ -1223,7 +1224,7 @@ function partyOp(L, now, me, b, adm){
   if (op === "keep" && mine.on && mine.mem.some(m => m.u === me.u)){ mine.til = pTil(mine, now); return {p: mine, ev: ""}; }
   if (!lead) return {no: "Only the leader can do that."}; const p = lead; if (!p.what && op !== "keep") return {no: "Pick a party quest or a map first."};
   if (op === "invite"){ const q = L.find(q => pQ(q) && q !== p && q.mem[0].n === b.n), o = !q && pAway(p).find(o => o.n === b.n), m = q ? q.mem[0] : o, i = m && (p.inv || []).find(i => i.u === m.u); if (!m) return {no: "They are not in the queue any more."}; if (o && pOf(L, o.u)) return {no: `${o.n} is in the queue with another character or in another party.`}; if (!pFits(p, m.u)) return {no: "Your party has no free place."};
-    if (pLow(p, m)) return {no: `${pName(p)} needs level ${PARTY_PQ[p.what].lv}. ${m.n} is level ${m.lv}.`}; if (i) return i.no ? {no: `${m.n} said no.`} : {p, ev: ""}; (p.inv = p.inv || []).push({u: m.u, n: m.n, t: now}); return {p, ev: "", inv: [{p, m}]}; }
+    if (pLow(p, m)) return {no: `${pName(p)} needs level ${PARTY_PQ[p.what].lv}. ${m.n} is level ${m.lv}.`}; if (i) return i.no ? {no: `${m.n} said no.`} : {p, ev: ""}; (p.inv = p.inv || []).push({u: m.u, n: m.n, t: now, ...(pLeft(p).includes(b.j) ? {j: b.j} : {})}); return {p, ev: "", inv: [{p, m}]}; }
   if (op === "seek"){ if (b.on && !pRoom(p)) return {no: "Your party has no free place."}; p.seek = b.on ? 1 : undefined; return {p, ev: ""}; }
   if (op === "yes"){ const m = p.ask.find(x => x.n === b.n); if (!m || !pRoom(p)) return {no: "That didn't work: they are gone, or the party is full."}; pJoin(p, m, now); return {p, ev: p.full ? "full" : "yes", who: m.u}; }
   if (op === "kick"){ const m = [...p.ask, ...p.mem.slice(1)].find(x => x.n === b.n); if (!m) return {no: "They are not in your party any more."}; p.no.push(m.u); if (p.mem.includes(m)) pOut(p, m, now); p.mem = p.mem.filter(x => x !== m); p.ask = p.ask.filter(x => x !== m); return {p, ev: "left", gone: pLess(L, p, now)}; }
@@ -1248,6 +1249,7 @@ function pView(p, u){
   const {posts, no, out, inv, mem, ask, vc, msg, ...x} = p, inn = !!u && mem.some(m => m.u === u), one = m => ({n: m.n, job: m.job, lv: m.lv, sc: m.sc, mark: m.mark, ...(m.u === u ? {me: 1} : {})}), lead = !!u && mem[0].u === u;
   return {...x, left: pLeft(p), ...(inn ? {vc, msg} : {}), mem: mem.map(one), ask: lead ? ask.map(one) : [], away: lead ? pAway(p).map(o => o.n) : undefined, went: lead ? pAway(p).map(one) : undefined, inv: lead ? (inv || []).map(i => ({n: i.n, no: i.no})) : [], asked: !!u && ask.some(m => m.u === u) || undefined, lead: lead || undefined};
 }
+const pSeen = {};
 async function party(req, url, env, user, out, ctx){
   const u = user ? user.id : null, b = req.method === "POST" ? await readSmall(req) : null, world = b ? b.world : url.searchParams.get("world"); if (!WORLDS.includes(world)) return out({ok: false, error: "bad world"}, 400);
   let L, a = {};
@@ -1259,8 +1261,8 @@ async function party(req, url, env, user, out, ctx){
     const adm = b.op === "close" && !!b.id && await isAdmin(env, u); a = await partyEdit(env, world, (l, now) => { L = l; return partyDo(l, now, me, b, adm); }); if (a.no) return out({ok: false, error: a.no}, 400);
     ctx.waitUntil(partyTell(env, world, a, u).catch(e => console.log("party", e.message)));
   } else {
-    // &wait=<v of the last answer>: who is in a party or the queue gets the answer as soon as something changes, or after 25 seconds. One row read every 2.5 seconds
-    const v = +url.searchParams.get("wait"), at = () => env.DB.prepare("SELECT t FROM parties WHERE world = ?").bind(world).first(); if (u && v) for (let i = 0; i < 10; i++){ const r = await at(); if (!r || r.t !== v) break; await nap(2500); }
+    // &wait=<v of the last answer>: the answer comes as soon as something changes, or after 25 seconds. One row read every 2.5 seconds, shared by everybody who waits in the same Worker
+    const v = +url.searchParams.get("wait"), at = () => { const o = pSeen[world]; return o && Date.now() - o.at < 2e3 ? o.r : (pSeen[world] = {at: Date.now(), r: env.DB.prepare("SELECT t FROM parties WHERE world = ?").bind(world).first()}).r; }; if (v) for (let i = 0; i < 10; i++){ const r = await at(); if (!r || r.t !== v) break; await nap(2500); }
     const r = await env.DB.prepare("SELECT data, t FROM parties WHERE world = ?").bind(world).first(), now = Date.now(); a.v = r ? r.t : 0; L = r ? JSON.parse(r.data).filter(p => p.til > now) : [];
     if (u) ctx.waitUntil(partyLevels(env, world, L).catch(e => console.log("party levels", e.message))); }
   const mine = u && pOf(L, u);
@@ -1290,18 +1292,19 @@ async function partyReport(env, req, user, world, b, out){
   await env.DB.prepare("INSERT INTO suggestions (id, user, uname, msg, topic, site, status, t, about) VALUES (?, ?, ?, ?, 'party', ?, 'new', ?, ?)").bind(rand(16), user.id, user.name, msg, /damagecheck\.it$/.test(req.headers.get("Origin") || "") ? "live" : "test", now, m.u).run();
   await tg(env, `🚩 ${tgText(msg, 1300)}\n\nJudge it: https://damagecheck.it/admin.html#requests`, "party"); return out({ok: true});
 }
-const partyForget = async (env, id) => { for (const w of WORLDS){ const a = await partyEdit(env, w, (L, now) => pOf(L, id) ? partyDo(L, now, {u: id}, {op: "leave"}) : {no: "not in one"}); if (!a.no) await partyTell(env, w, a, id); } };   // an account that is deleted or banned
+const partyForget = async (env, id) => { await env.DB.prepare("DELETE FROM partyalerts WHERE user = ?").bind(id).run(); for (const w of WORLDS){ const a = await partyEdit(env, w, (L, now) => pOf(L, id) ? partyDo(L, now, {u: id}, {op: "leave"}) : {no: "not in one"}); if (!a.no) await partyTell(env, w, a, id); } };   // an account that is deleted or banned
 
 /* ---------- its Discord bot. No connection that stays open: Discord sends every command and click to POST /discord, signed ----------
    DISCORD_BOT_TOKEN, DISCORD_PUBLIC_KEY and DISCORD_APP_ID are put here by the "Deploy workers" Action, from the one repository secret DISCORD_BOT_TOKEN; it also gives Discord the commands (commands.json) and this address.
    Without the token nothing is sent and the page shows no bot. A Discord id is the id of the account here, so whoever scanned while logged in needs nothing more.
-   partybots: the channel of a server where new parties of a world are posted (/party setup).
-   shortcut: at most 15 servers get a new party (a Worker may make 50 calls per request on the free plan); a queue when more servers want it */
+   partyalerts: who wants to hear about new parties, a row per wish: in a channel of a server (/server-alerts, guild and perhaps a role to ping) or as a direct message (/alerts, user; channel = the one with the bot).
+     what: "" = everything, "pq" / "map" / "boss" = all of a kind, "map/010003061" = only that one · job: only when the leader asks for that job · every: also what none of their characters can join
+   shortcut: at most 25 alerts per new party, who waits longest first (a Worker may make 50 calls per request on the free plan); a queue when more want it */
 const dcApi = async (env, path, method = "GET", body) => { const r = await fetch("https://discord.com/api/v10" + path, {method, headers: {"Authorization": "Bot " + env.DISCORD_BOT_TOKEN, "User-Agent": "DiscordBot (https://damagecheck.it, 1.0)", ...(body ? {"Content-Type": "application/json"} : {})}, body: body && JSON.stringify(body)});
   if (!r.ok) console.log("discord", method, path.replace(/\d{5,}/g, "#"), r.status);
-  if ((r.status === 403 || r.status === 404) && method === "POST" && path.endsWith("/messages")) await env.DB.prepare("DELETE FROM partybots WHERE channel = ?").bind(path.split("/")[2]).run();   // the bot or the channel is gone
+  if ((r.status === 403 || r.status === 404) && method === "POST" && path.endsWith("/messages")) await env.DB.prepare("DELETE FROM partyalerts WHERE channel = ?").bind(path.split("/")[2]).run();   // the bot or the channel is gone
   return r.ok ? r.status === 204 ? {} : await r.json() : null; };
-const dcTime = (t, f) => `<t:${Math.round(t / 1000)}:${f}>`, dcLink = (label, url) => ({type: 2, style: 5, label, url});
+const dcTime = (t, f) => `<t:${Math.round(t / 1000)}:${f}>`, dcLink = (label, url) => ({type: 2, style: 5, label, url}), dcBtn = (label, custom_id, style = 2) => ({type: 2, style, label: label.slice(0, 80), custom_id}), dcRow = (...components) => ({type: 1, components});
 function dcCard(p, world, closed){   // a party as a Discord message
   const open = !closed && pRoom(p), pq = p.kind === "pq" && PARTY_PQ[p.what], need = [p.lv[1] < 200 ? `Level ${p.lv[0]} to ${p.lv[1]}` : `Level ${p.lv[0]} and up`, p.jobs.length ? p.jobs.map(pJob).join(", ") : "", p.sc ? `Gear score ${p.sc} or more` : "", (p.run || []).map(x => ({rush: "Rush", bonus: "Bonus stage"})[x]).join(", "), (L => L.length ? `Looking for: ${L.map(pJob).join(", ")}` : "")((p.pl || []).length ? pLeft(p) : p.lf || []), p.voice ? "Voice chat" : ""].filter(Boolean).join("\n");
   return {allowed_mentions: {parse: []}, embeds: [{title: pName(p).slice(0, 200), color: closed ? 0x7a8580 : p.full ? 0x3fa66b : 0xe8b04a, thumbnail: {url: `https://damagecheck.it/maps/small/${pq ? pq.pic : p.what}.webp`},
@@ -1310,16 +1313,32 @@ function dcCard(p, world, closed){   // a party as a Discord message
       {name: "World", value: world[0].toUpperCase() + world.slice(1) + (p.ch ? `, channel ${p.ch}` : pq ? `, channel ${pq.ch[world]}` : ""), inline: true}]}],
     components: [{type: 1, components: [...(open ? [{type: 2, style: 3, label: p.auto ? "Join" : "Ask to join", custom_id: `join:${world}:${p.id}`}] : []), dcLink("Open party finder", PARTY_PAGE)]}]};
 }
+const paWhat = v => { if (!v) return ""; if (["pq", "map", "boss"].includes(v)) return v; const [k, w] = String(v).split("/"); return pKnown(k, w) ? k + "/" + w : null; }, PA_ALL = {"": "Everything", pq: "All party quests", map: "All training maps", boss: "All bosses"};
+const paName = r => `${PA_ALL[r.what] || pName({kind: r.what.split("/")[0], what: r.what.split("/")[1]})}, ${r.world[0].toUpperCase() + r.world.slice(1)}${r.job ? `, looking for a ${pJob(r.job)}` : ""}${r.every ? ", also what I can't join" : ""}`;
+// the alerts of one person or one server, with a menu to take some off
+async function paList(env, by, v, head){
+  const L = (await env.DB.prepare(`SELECT * FROM partyalerts WHERE ${by} = ? ORDER BY rowid`).bind(v).all()).results, line = r => `${paName(r)}${r.guild ? ` in <#${r.channel}>${r.role ? `, pings <@&${r.role}>` : ""}` : ""}`;
+  return {flags: 64, allowed_mentions: {parse: []}, content: [head, ...(L.length ? L.map(r => "- " + line(r)) : ["No alerts."])].filter(Boolean).join("\n").slice(0, 2000), components: L.length ? [dcRow({type: 3, custom_id: `drop:${by}`, placeholder: "Remove alerts", min_values: 1, max_values: L.length, options: L.map((r, n) => ({label: `${n + 1}. ${paName(r)}`.slice(0, 100), value: r.id}))})] : []};
+}
+// a new party goes to who asked for it, not to who is in it or in another party. Gives where the messages of servers stand, to keep them up to date
+async function paSend(env, world, p, L, by, from){
+  const R = (await env.DB.prepare("SELECT a.*, c.shown, c.level, c.job AS cjob, c.score, c.hide FROM partyalerts a LEFT JOIN chars c ON a.user IS NOT NULL AND c.user = a.user AND c.world = a.world AND c.level > 0 AND c.fault IS NULL AND c.lvby IN ('scan', 'admin') WHERE a.world = ?1 AND a.what IN ('', ?2, ?3) ORDER BY a.t LIMIT 500").bind(world, p.kind, p.kind + "/" + p.what).all()).results;
+  const jobs = [...pLeft(p), ...(p.lf || []), ...(p.jobs.length < PARTY_JOBS.length ? p.jobs : [])], to = new Map();
+  for (const r of R){ if (to.size >= 25) break; if (to.has(r.channel) || r.channel === from || r.job && !jobs.includes(r.job)) continue;
+    if (r.user && (r.user === by || p.no.includes(r.user) || L.some(q => !pQ(q) && q.mem.some(m => m.u === r.user)) || !r.every && (!r.shown || pWhy(p, pMember({...r, job: r.cjob}, r.user))))) continue; to.set(r.channel, r); }
+  if (!to.size) return []; await env.DB.prepare("UPDATE partyalerts SET t = ? WHERE id IN (SELECT value FROM json_each(?))").bind(Date.now(), JSON.stringify([...to.values()].map(r => r.id))).run();
+  const card = dcCard(p, world), sent = await Promise.all([...to.values()].map(async r => { const m = await dcApi(env, `/channels/${r.channel}/messages`, "POST", {...card, ...(r.role ? {content: `<@&${r.role}>`, allowed_mentions: {roles: [r.role]}} : {}), ...(r.user ? {components: [...card.components, dcRow(dcBtn("Stop this alert", "off:" + r.id))]} : {})}); return m && r.guild && [r.channel, m.id]; }));
+  return sent.filter(Boolean);
+}
 async function dcDm(env, u, body){ const c = await dcApi(env, "/users/@me/channels", "POST", {recipient_id: u}); if (c) await dcApi(env, `/channels/${c.id}/messages`, "POST", body); }
 // after a change: the messages on Discord follow, a new party goes to the servers that want it, and members who asked for it get a message. by = who did it, they see it already; from = the channel it was done in
 async function partyTell(env, world, a, by, from){
   if (a.p && a.p.mem.length > 1 && (a.ev === "start" ? !a.was : a.ev === "full" && !a.p.on)) for (const m of a.p.mem) await mlEvent(env, m.u, world, m.n, "party", {what: pName(a.p), n: a.p.mem.length});   // a post on Maple Leaf, for who wants that
   if (!env.DISCORD_BOT_TOKEN) return; const {p, ev} = a, patch = (q, closed) => (q.posts || []).map(([c, m]) => dcApi(env, `/channels/${c}/messages/${m}`, "PATCH", dcCard(q, world, closed)));
   await Promise.all([...(a.gone || []).flatMap(q => patch(q, true)), ...(p ? patch(p) : [])]);
-  await Promise.all((a.inv || []).filter(i => i.m.dm).map(i => dcDm(env, i.m.u, {content: `**${i.p.mem[0].n}** invites you to a party for **${pName(i.p)}**. Say yes or no on the party finder.`, allowed_mentions: {parse: []}, components: [{type: 1, components: [dcLink("Open party finder", PARTY_PAGE)]}]})));
+  await Promise.all((a.inv || []).filter(i => i.m.dm).map(i => dcDm(env, i.m.u, {content: `**${i.p.mem[0].n}** invites you to a party for **${pName(i.p)}**.`, allowed_mentions: {parse: []}, components: [{type: 1, components: [dcBtn("Accept", `accept:${world}:${i.p.id}`, 3), dcBtn("Decline", `decline:${world}:${i.p.id}`), dcLink("Open party finder", PARTY_PAGE)]}]})));
   if (!p) return;
-  if (ev === "new"){ const to = (await env.DB.prepare("SELECT channel FROM partybots WHERE world = ? AND channel IS NOT ? LIMIT 15").bind(world, from || null).all()).results;
-    await partyPosts(env, world, p.id, (await Promise.all(to.map(async ({channel}) => { const m = await dcApi(env, `/channels/${channel}/messages`, "POST", dcCard(p, world)); return m && [channel, m.id]; }))).filter(Boolean)); }
+  if (ev === "new") await partyPosts(env, world, p.id, await paSend(env, world, p, a.L, by, from));
   const md = s => s.replace(/([*_~`|>\\\[\]])/g, "\\$1"), talk = p.vc ? `\nVoice chat: ${p.vc}` : "", go = [`Go to **${pName(p)}**${p.ch ? ` on channel ${p.ch}` : ""}.`, p.msg ? md(p.msg) : ""].filter(Boolean).join("\n");
   const names = p.mem.map(m => `${m.n} (level ${m.lv} ${pJob(m.job)})`).join(", "), say = {start: `Your party starts now! ${go}${talk}`, full: `Your party for **${pName(p)}** is complete: ${names}.${p.on ? `\n${go}` : ""}${talk}`, join: `Someone joined your party for **${pName(p)}**. In it now: ${names}.`, ask: `${(p.ask[p.ask.length - 1] || {}).n} asks to join your party for **${pName(p)}**.`, yes: `You are in the party for **${pName(p)}**: ${names}.${p.on ? `\n${go}` : ""}${talk}`}[ev];
   const to = ev === "full" || ev === "start" || ev === "join" && p.kind !== "pq" ? p.mem : ev === "ask" ? [p.mem[0]] : ev === "yes" ? p.mem.filter(m => m.u === a.who) : [];
@@ -1332,36 +1351,51 @@ async function discord(req, env, ctx){
   if (!ok) return new Response("bad signature", {status: 401});
   const i = JSON.parse(raw); if (i.type === 1) return say({type: 1});
   const only = (content, components) => say({type: 4, data: {content, flags: 64, allowed_mentions: {parse: []}, ...(components ? {components: [{type: 1, components}]} : {})}}), id = String(((i.member || i).user || {}).id); if (!okId(id)) return only("That didn't work.");
-  const sub = ((i.data || {}).options || [])[0] || {}, o = Object.fromEntries((sub.options || []).map(x => [x.name, x.value])), rows = await pMine(env, id);
+  const cmd = (i.data || {}).name, sub = ((i.data || {}).options || [])[0] || {}, o = Object.fromEntries((sub.options || []).map(x => [x.name, x.value])), rows = await pMine(env, id);
   if (i.type === 4){   // typing: the choices
     const f = (sub.options || []).find(x => x.focused) || {}, t = String(f.value || "").toLowerCase(), hit = L => L.filter(([n, , more]) => (n + " " + (more || "")).toLowerCase().includes(t)).slice(0, 25).map(([n, value]) => ({name: n.slice(0, 100), value}));
     return say({type: 8, data: {choices: f.name === "character" ? hit(rows.map(r => [`${r.shown}, level ${r.level} ${pJob(r.job)}, ${r.world}`, `${r.world}/${r.shown}`]))
-      : hit([...Object.entries(PARTY_PQ).map(([k, q]) => [`${q.name} (level ${q.lv} and up)`, "pq/" + k, "pq"]), ...Object.entries(PARTY_BOSS).map(([k, [n, lv]]) => [`${n} (boss, level ${lv})`, "boss/" + k]), ...Object.entries(PARTY_MAPS).map(([k, [n, who]]) => [`${n} (${who.split(", ")[0]})`, "map/" + k, who])])}});
+      : hit([...(f.name === "what" && cmd !== "party" ? ["pq", "map", "boss"].map(k => [PA_ALL[k], k]) : []), ...Object.entries(PARTY_PQ).map(([k, q]) => [`${q.name} (level ${q.lv} and up)`, "pq/" + k, "pq"]), ...Object.entries(PARTY_BOSS).map(([k, [n, lv]]) => [`${n} (boss, level ${lv})`, "boss/" + k]), ...Object.entries(PARTY_MAPS).map(([k, [n, who]]) => [`${n} (${who.split(", ")[0]})`, "map/" + k, who])].filter(x => f.name === "what" || x[1].startsWith({quest: "pq"}[f.name] || f.name)))}});
   }
   if (await env.DB.prepare("SELECT 1 FROM bans WHERE id = ?").bind(id).first()) return only("This Discord account can't use the party finder.");
   if ((await offKeys(env)).includes("party")) return only("The party finder is closed for a moment. Try again later.");
   const click = i.type === 3 ? String(i.data.custom_id).split(":") : null, page = [dcLink("Open party finder", PARTY_PAGE)];
-  if (!click && sub.name === "setup"){
-    if (!i.guild_id || !((BigInt(i.member.permissions || 0) >> 5n) & 1n)) return only("Only someone who may manage this server can do this.");
-    if (!o.channel){ await env.DB.prepare("DELETE FROM partybots WHERE guild = ? AND world = ?").bind(i.guild_id, o.world).run(); return only("New parties are no longer posted in this server for that world."); }
-    if (!WORLDS.includes(o.world) || !await dcApi(env, `/channels/${o.channel}/messages`, "POST", {content: `New parties for ${o.world[0].toUpperCase() + o.world.slice(1)} are posted here from now on.`})) return only("I can't write in that channel. Let me see it, send messages and embed links there, then try again.");
-    await env.DB.prepare("INSERT OR REPLACE INTO partybots (guild, world, channel) VALUES (?, ?, ?)").bind(i.guild_id, o.world, o.channel).run(); return only(`Done. New parties for that world go to <#${o.channel}>.`);
+  const add = async (r, by, v) => { const what = paWhat(o.what), job = o.job || null; if (what === null || job && !PARTY_JOBS.includes(job)) return only("Pick one from the list that appears while you type.");
+    const n = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM partyalerts WHERE ${by} = ? AND NOT (channel = ? AND world = ? AND what = ? AND job IS ?)`).bind(v, r.channel, r.world, what, job).first()).n; if (n >= 25) return only("That is the most there can be: 25. Remove one first.");
+    await env.DB.batch([env.DB.prepare("DELETE FROM partyalerts WHERE channel = ? AND world = ? AND what = ? AND job IS ?").bind(r.channel, r.world, what, job), env.DB.prepare("INSERT INTO partyalerts (id, world, what, job, channel, user, guild, role, every, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)").bind(rand(10), r.world, what, job, r.channel, r.user || null, r.guild || null, r.role || null, r.every || null)]); return say({type: 4, data: await paList(env, by, v, "Saved.")}); };
+  const mgr = !!i.guild_id && !!((BigInt((i.member || {}).permissions || 0) >> 5n) & 1n), waiting = (p, w, inv = []) => say({type: 4, data: {flags: 64, allowed_mentions: {parse: []}, content: `**${p.mem[0].n}** is in the player queue for **${pName(p)}** until ${dcTime(p.til, "t")}. ${inv.length ? "These parties invite you:" : "You get a direct message when a leader invites you."}`,
+    components: [...inv.map(q => dcRow(dcBtn(`Accept ${q.mem[0].n}: ${pName(q)}`, `accept:${w}:${q.id}`, 3), dcBtn("Decline", `decline:${w}:${q.id}`))), dcRow(dcBtn("Leave", `leave:${w}:${p.id}`, 4), ...page)]}});
+  if (cmd === "server-alerts" || click && click[0] === "drop" && click[1] === "guild"){
+    if (!mgr) return only("Only someone who may manage this server can do this."); if (!click && sub.name === "list") return say({type: 4, data: await paList(env, "guild", i.guild_id)});
+    if (!click){ if (!WORLDS.includes(o.world) || paWhat(o.what) === null) return only("Pick one from the list that appears while you type."); if (o.role === i.guild_id) return only("I don't ping everyone. Pick a role.");
+      if (!await dcApi(env, `/channels/${o.channel}/messages`, "POST", {content: `New parties are posted here: ${paName({what: paWhat(o.what), world: o.world, job: PARTY_JOBS.includes(o.job) && o.job})}.`})) return only("I can't write in that channel. Let me see it, send messages and embed links there, then try again.");
+      return await add({guild: i.guild_id, channel: o.channel, world: o.world, role: o.role}, "guild", i.guild_id); }
   }
-  if (!rows.length) return only("Your character isn't known yet. Log in with this Discord account on Damage Check, scan your stat window once, and try again.", [dcLink("Open Damage Check", new URL("..", PARTY_PAGE).href)]);
+  if (click && click[0] === "drop"){ const by = click[1] === "guild" ? "guild" : "user", v = by === "guild" ? i.guild_id : id; await env.DB.prepare(`DELETE FROM partyalerts WHERE ${by} = ? AND id IN (SELECT value FROM json_each(?))`).bind(v, JSON.stringify(i.data.values || [])).run(); return say({type: 7, data: await paList(env, by, v, "Removed.")}); }
+  if (click && click[0] === "off"){ await env.DB.prepare("DELETE FROM partyalerts WHERE id = ? AND user = ?").bind(click[1], id).run(); return only("Stopped. /alerts list shows what is left."); }
+  if (!rows.length && !(click && click[0] === "drop")) return only("Your character isn't known yet. Log in with this Discord account on Damage Check, scan your stat window once, and try again.", [dcLink("Open Damage Check", new URL("..", PARTY_PAGE).href)]);
+  if (cmd === "alerts"){
+    if (sub.name === "list") return say({type: 4, data: await paList(env, "user", id)});
+    const chan = (await env.DB.prepare("SELECT channel FROM partyalerts WHERE user = ? LIMIT 1").bind(id).first() || {}).channel || (await dcApi(env, "/users/@me/channels", "POST", {recipient_id: id}) || {}).id; if (!chan) return only("I can't send you a direct message. Allow them for a server that we share, then try again.");
+    return await add({user: id, channel: chan, world: WORLDS.includes(o.world) ? o.world : rows[0].world, every: o.all === true ? 1 : null}, "user", id);
+  }
   const pick = click ? rows.find(r => r.world === click[1]) : o.character ? rows.find(r => `${r.world}/${r.shown}` === o.character) : rows[0]; if (!pick) return only(click ? `You have no scanned character in ${click[1]}.` : "Pick one of your own characters from the list.");
   const world = pick.world, now = Date.now(), read = async w => { const r = await env.DB.prepare("SELECT data FROM parties WHERE world = ?").bind(w).first(); return r ? JSON.parse(r.data).filter(p => p.til > now) : []; };
-  if (!click && sub.name === "list"){ const me = pMember(pick, id), L = (await read(world)).filter(p => p.auto && pRoom(p) && !pWhy(p, me) && !p.no.includes(id) && !p.mem.some(m => m.u === id)).slice(0, 5); if (!L.length) return only(`No open party suits ${pick.shown} right now. Use /party queue, then you are the first.`, page);
+  if (!click && sub.name === "list"){ const me = pMember(pick, id), L = (await read(world)).filter(p => p.auto && pRoom(p) && !pWhy(p, me) && !p.no.includes(id) && !p.mem.some(m => m.u === id)).slice(0, 5); if (!L.length) return only(`No open party suits ${pick.shown} right now. Use /queue, then you are the first.`, page);
     const C = L.map(p => dcCard(p, world)); return say({type: 4, data: {flags: 64, allowed_mentions: {parse: []}, embeds: C.flatMap(c => c.embeds), components: L.map((p, n) => ({type: 1, components: [{type: 2, style: 3, label: `Join ${pName(p)}`.slice(0, 80), custom_id: `join:${world}:${p.id}:list`}]}))}}); }
-  if (!click && sub.name === "status" || click && click[0] === "status"){ for (const w of WORLDS){ const p = pOf(await read(w), id); if (p) return say({type: 4, data: {...dcCard(p, w), flags: 64, components: [{type: 1, components: [{type: 2, style: 4, label: "Leave", custom_id: `leave:${w}:${p.id}`}, ...page]}]}}); } return only("You are not in a party.", page); }
+  if (!click && sub.name === "status" || click && click[0] === "status"){ for (const w of WORLDS){ const p = pOf(await read(w), id); const inv = p && pQ(p) ? (await read(w)).filter(q => pFits(q, id) && (q.inv || []).some(i => i.u === id && !i.no)).slice(0, 4) : []; if (p && pQ(p)) return waiting(p, w, inv); if (p) return say({type: 4, data: {...dcCard(p, w), flags: 64, components: [{type: 1, components: [{type: 2, style: 4, label: "Leave", custom_id: `leave:${w}:${p.id}`}, ...page]}]}}); } return only("You are not in a party.", page); }
   let w = world, b;
   if (click && click[0] === "leave" || !click && sub.name === "leave"){ if (click) w = click[1]; else for (const x of WORLDS) if (pOf(await read(x), id)) w = x; b = {op: "leave"}; }
-  else if (click && click[0] === "join") b = {op: "join", id: click[2]};
-  else { const [kind, what] = String(o.what).split("/"); b = {op: sub.name === "make" ? "make" : "queue", kind, what, size: o.size || 4, lvMin: o.level_from, lvMax: o.level_to, jobs: PARTY_CLS[o.job], note: o.note, voice: o.voice}; }
-  const a = await partyEdit(env, w, (L, now) => partyDo(L, now, pMember(pick, id, true), b)); if (a.no) return only(a.no, page);
+  else if (click && ["join", "accept", "decline"].includes(click[0])) b = {op: click[0], id: click[2]};
+  else { const [kind, what] = String(o.what || o.map || o.quest || o.boss || "").split("/"); b = {op: cmd === "queue" ? "queue" : "make", kind, what, run: [o.run], size: o.size || 4, lvMin: o.level_from, lvMax: o.level_to, jobs: PARTY_CLS[o.job], note: o.note, voice: o.voice}; }
+  const a = await partyEdit(env, w, (L, now) => partyDo(L, now, ["accept", "decline"].includes(b.op) ? {u: id} : pMember(pick, id, true), b)); if (a.no) return only(a.no, page);
   ctx.waitUntil((async () => {
-    if (b.op === "queue" || b.op === "make"){ const m = await dcApi(env, `/webhooks/${i.application_id}/${i.token}/messages/@original`); if (m && a.p) await partyPosts(env, w, a.p.id, [[m.channel_id, m.id]]); }   // so it follows what happens on the site
+    if ((b.op === "queue" || b.op === "make") && a.p.what){ const m = await dcApi(env, `/webhooks/${i.application_id}/${i.token}/messages/@original`); if (m && a.p) await partyPosts(env, w, a.p.id, [[m.channel_id, m.id]]); }   // so it follows what happens on the site
     await partyTell(env, w, a, id, i.channel_id); })().catch(e => console.log("party", e.message)));
   if (b.op === "leave") return only("You left the party.");
+  if (b.op === "decline") return say({type: 7, data: {content: "You said no to this invite.", embeds: [], components: []}});
+  if (b.op === "accept") return say({type: 7, data: {content: "", ...dcCard(a.p, w)}});
+  if (!a.p.what) return waiting(a.p, w);
   if (b.op === "join") return a.ev === "ask" ? only("The leader gets your request. You get a message when they say yes.") : click[3] ? only(`You are in: ${a.p.mem.map(m => m.n).join(", ")}.`, page) : say({type: 7, data: dcCard(a.p, w)});
   return say({type: 4, data: dcCard(a.p, w)});
 }
@@ -1690,7 +1724,8 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS spots (id TEXT PRIMARY KEY, user TEXT, name TEXT, link TEXT, side TEXT, weeks INTEGER, state TEXT, t INTEGER, at INTEGER, til INTEGER)"),   // ads and requests for one
     env.DB.prepare("CREATE TABLE IF NOT EXISTS pclear (user TEXT PRIMARY KEY, t INTEGER)"),   // when an admin took somebody's marks in the party finder away
     env.DB.prepare("CREATE TABLE IF NOT EXISTS parties (world TEXT PRIMARY KEY, data TEXT, t INTEGER)"),   // the party finder: one row per world
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS partybots (guild TEXT, world TEXT, channel TEXT, PRIMARY KEY (guild, world))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS partyalerts (id TEXT PRIMARY KEY, world TEXT, what TEXT, job TEXT, channel TEXT, user TEXT, guild TEXT, role TEXT, every INTEGER, t INTEGER)"),   // what the Discord bot tells about new parties, and where
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS partyalerts_what ON partyalerts(world, what)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS kofi (id TEXT PRIMARY KEY, eur REAL, t INTEGER)"),   // payments through Ko-fi, for the support bar
     env.DB.prepare("CREATE TABLE IF NOT EXISTS banners (id TEXT PRIMARY KEY, user TEXT, k TEXT, wish TEXT, state TEXT, why TEXT, key TEXT, img TEXT, t INTEGER, done INTEGER, name TEXT, redo INTEGER)"),   // custom banners of supporters
     env.DB.prepare("CREATE TABLE IF NOT EXISTS kofilink (user TEXT PRIMARY KEY, code TEXT UNIQUE, mail TEXT UNIQUE)"),   // the code a player puts in the message on Ko-fi, and the keyed hash of the address of a payment that had it
@@ -1828,7 +1863,7 @@ async function admin(req, url, env, me, out){
       one("SELECT j.key AS k, COUNT(*) AS n FROM medals m, json_each(m.data, '$.got') j WHERE j.value != '[]' GROUP BY j.key ORDER BY n DESC"),
       one("SELECT json_extract(data, '$.frame') AS k, COUNT(*) AS n FROM medals WHERE json_extract(data, '$.frame') != '' GROUP BY 1 ORDER BY n DESC"),
       one("SELECT CASE WHEN topic = 'ads' THEN 'ads' WHEN site = 'quester' THEN 'quester' ELSE 'site' END AS k, COUNT(*) AS n, SUM(status = 'new') AS fresh FROM suggestions WHERE topic IS NOT 'kofi' GROUP BY 1"),
-      one("SELECT (SELECT COUNT(*) FROM reports WHERE kind = 'equip') AS equip, (SELECT COUNT(*) FROM reports WHERE kind = 'item') AS item, (SELECT COUNT(*) FROM charlevels) AS levels, (SELECT COUNT(*) FROM crlevels) AS crlevels, (SELECT COUNT(*) FROM letters) AS letters, (SELECT COUNT(*) FROM announcements) AS notices, (SELECT COUNT(*) FROM spots WHERE state = 'on' AND til > ?1) AS spots, (SELECT COUNT(*) FROM audit) AS audit, (SELECT COUNT(*) FROM parties, json_each(parties.data) j WHERE json_extract(j.value, '$.til') > ?1) AS parties, (SELECT COUNT(DISTINCT guild) FROM partybots) AS partybots, (SELECT COUNT(*) FROM mlusers) AS mlusers, (SELECT COUNT(*) FROM mlposts) AS mlposts, (SELECT COUNT(*) FROM mlnotes) AS mlnotes, (SELECT COUNT(*) FROM banners WHERE state = 'done') AS banners, (SELECT COUNT(DISTINCT user) FROM kofi) AS supporters").bind(now)])).map(r => r.results);
+      one("SELECT (SELECT COUNT(*) FROM reports WHERE kind = 'equip') AS equip, (SELECT COUNT(*) FROM reports WHERE kind = 'item') AS item, (SELECT COUNT(*) FROM charlevels) AS levels, (SELECT COUNT(*) FROM crlevels) AS crlevels, (SELECT COUNT(*) FROM letters) AS letters, (SELECT COUNT(*) FROM announcements) AS notices, (SELECT COUNT(*) FROM spots WHERE state = 'on' AND til > ?1) AS spots, (SELECT COUNT(*) FROM audit) AS audit, (SELECT COUNT(*) FROM parties, json_each(parties.data) j WHERE json_extract(j.value, '$.til') > ?1) AS parties, (SELECT COUNT(DISTINCT guild) FROM partyalerts) AS partybots, (SELECT COUNT(*) FROM mlusers) AS mlusers, (SELECT COUNT(*) FROM mlposts) AS mlposts, (SELECT COUNT(*) FROM mlnotes) AS mlnotes, (SELECT COUNT(*) FROM banners WHERE state = 'done') AS banners, (SELECT COUNT(DISTINCT user) FROM kofi) AS supporters").bind(now)])).map(r => r.results);
     const vis = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'visitors'").first();
     return out({ok: true, visitors: vis && {...JSON.parse(vis.data), t: vis.t}, scans: scans[0], days, chars: chars[0], jobs, levels, gear: gear[0], medals: medals[0], got, frames, msgs, rest: rest[0]});
   }
