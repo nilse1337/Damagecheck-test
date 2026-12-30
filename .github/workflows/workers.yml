@@ -156,7 +156,7 @@ jobs:
               for n in 1 2 3 4 5 6; do sleep 10; dc -X PATCH --data-binary @app.json https://discord.com/api/v10/applications/@me > /dev/null && { echo "Discord bot connected"; break; } || [ $n -lt 6 ] || { echo "::error::Discord did not take the Worker's address"; exit 1; }; done
               # Discord also tells the Worker at once when a server invites the bot, so the setup starts right away
               jq -n '{event_webhooks_url: "https://damagecheck-auth.damagecheck.workers.dev/discord", event_webhooks_status: 2, event_webhooks_types: ["APPLICATION_AUTHORIZED"]}' > hook.json
-              dc -X PATCH --data-binary @hook.json https://discord.com/api/v10/applications/@me | jq -r '"Discord invites: status \(.event_webhooks_status) (2 = on)"' || echo "::error::Discord did not take the address for invites: the setup starts within a minute instead"
+              for n in 1 2 3 4; do h=$(dc --no-fail -X PATCH --data-binary @hook.json https://discord.com/api/v10/applications/@me | jq -r 'if .id then "Discord invites: status \(.event_webhooks_status) (2 = on)" else "Discord says no to the address for invites: " + ({message, errors} | tojson) end'); echo "$h"; case "$h" in *"(2 = on)") break;; esac; [ $n -lt 4 ] && sleep 10 || echo "::error::Discord did not take the address for invites: the setup starts within a minute instead"; done
             fi
           fi
           if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; } && changed src/relay/worker.js; then deploy damagecheck-debug src/relay/worker.js; fi
