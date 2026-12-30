@@ -128,7 +128,7 @@
      {
       "type": 4,
       "name": "size",
-      "description": "Players in total, with you. A party quest has its own number",
+      "description": "Players in total, with you",
       "min_value": 2,
       "max_value": 6,
       "required": true
