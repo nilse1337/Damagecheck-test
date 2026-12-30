@@ -67,18 +67,19 @@
 <ul>
 <li><b>Your party or place in the queue:</b> your Discord id, your character's name, world, level, job and gear score, and what you are looking for.</li>
 <li><b>What a party leader fills in:</b> the title, requirements, channel, party instructions and a link to a voice chat.</li>
+<li><b>The party channel of a server:</b> the ids of the server and its channels, how the channel was set before, and which messages and private chats belong to which party. What you fill in at the bot is kept for an hour, so you can try again.</li>
 <li><b>Alerts for yourself:</b> your Discord id, the direct message channel with the bot, and which parties you want to hear about.</li>
 <li><b>Queueing in a server:</b> if you use <code>/queue</code> in a channel of a server, we also keep which channel and server that was. The bot tags you there when a party suits you or a leader invites you, so others in that channel can see it. Use the command in a direct message with the bot if you don't want that.</li>
 <li><b>Alerts for a server:</b> the id of the server, the channel and the role to ping, which parties to post and how often.</li>
 <li><b>Against spam:</b> when you made your last parties, and which messages the bot posted about them. We use this for about ten minutes, and it is cleared the next time somebody makes a party.</li>
 <li><b>Flags:</b> if a leader flags a player, we keep who flagged whom, the character and the reason.</li>
 </ul>
-<p>With every command, Discord also sends us details such as your name and the server you are in. We use those to answer the command. The bot asks a server for three permissions: see channels, send messages and embed links. It has no access to the content of other people's messages and doesn't collect lists of members.</p>
+<p>With every command, Discord also sends us details such as your name and the server you are in. We use those to answer the command. The bot asks a server for permission to see channels, send messages and embed links, and to manage channels, roles (for the permissions of its own channel), messages and threads. It uses those for the party channel the owner of the server picks: it keeps that channel as it should be and removes messages of others there, without saving them. It doesn't collect lists of members; it only looks up whether the leader of a party is in a server with a party channel.</p>
 <h2 id="what-others-can-see">4. What others can see</h2>
 <ul>
 <li><b>Your character page:</b> a scanned or saved character gets a public page with its name, world, level and job. After a scan it also shows stats and gear score, and once you claim the character its equipment. On My Profile you choose which parts others see.</li>
 <li><b>Rankings, guild pages and our public API:</b> name, world, level, job, gear score and scan date. A hidden gear score isn't given out.</li>
-<li><b>Party finder:</b> while you are in the queue or in a party, others see your character's name, level, job and gear score. New parties can be posted in Discord servers with the alerts on. The voice link and the leader's message at the start are only for members of that party.</li>
+<li><b>Party finder:</b> while you are in the queue or in a party, others see your character's name, level, job and gear score. New parties can be posted in Discord servers with the alerts on or with a party channel. There each party has a private chat in Discord: if you join with the bot or press "Party chat", you are added to it and the other players see your Discord name. The people who run that server can read it too. The voice link and the leader's message at the start are only for members of that party.</li>
 <li><b>Maple Leaf:</b> your characters, posts and comments. Others can follow a character, and new levels, guilds and gear scores can then become posts. You can turn that off there.</li>
 </ul>
 <p>We never show your Discord id or Discord name on these pages.</p>
@@ -118,6 +119,7 @@
 <li><b>Account and saved characters:</b> until you delete them.</li>
 <li><b>Login:</b> 30 days, or until you log out.</li>
 <li><b>Queue and party:</b> until you leave or the party closes. A party closes by itself after a few hours at most, unless its members extend it or it is planned for later.</li>
+<li><b>The private chat of a party in Discord:</b> removed when the party closes. What belongs to a server's party channel stays until its owner turns that off or removes the bot.</li>
 <li><b>Bot alerts:</b> until you remove them, delete your account, or the bot can no longer post in that channel. Messages the bot already sent stay in Discord until somebody deletes them there.</li>
 <li><b>Hash of your IP address:</b> about one hour. It is cleared with the next request after that.</li>
 <li><b>Scan pictures:</b> as long as they help to improve the scanner, or until you ask us to delete them.</li>

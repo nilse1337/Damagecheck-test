@@ -871,5 +871,18 @@
     "description": "See and remove the alerts of this server"
    }
   ]
+ },
+ {
+  "name": "setup",
+  "description": "For the server owner: where the bot works, and the party channel it runs",
+  "type": 1,
+  "integration_types": [
+   0
+  ],
+  "contexts": [
+   0
+  ],
+  "default_member_permissions": "8",
+  "options": []
  }
 ]
