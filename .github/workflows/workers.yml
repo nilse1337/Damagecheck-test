@@ -151,8 +151,8 @@ jobs:
                 jq -n --arg k "$k" '{name: $k, text: env[$k], type: "secret_text"}' \
                   | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null; done
               dc -X PUT --data-binary @src/auth/commands.json "https://discord.com/api/v10/applications/$DISCORD_APP_ID/commands" | jq -r '"Discord commands: " + (map(.name) | join(", "))'
-              # Discord calls the address at once and only takes it when the Worker answers with the new key. 19456 = see channels, send messages, embed links
-              jq -n '{interactions_endpoint_url: "https://damagecheck-auth.damagecheck.workers.dev/discord", integration_types_config: {"0": {oauth2_install_params: {scopes: ["applications.commands", "bot"], permissions: "19456"}}}}' > app.json
+              # Discord calls the address at once and only takes it when the Worker answers with the new key. 395405519952 = LF_NEED in worker.js
+              jq -n '{interactions_endpoint_url: "https://damagecheck-auth.damagecheck.workers.dev/discord", integration_types_config: {"0": {oauth2_install_params: {scopes: ["applications.commands", "bot"], permissions: "395405519952"}}}}' > app.json
               for n in 1 2 3 4 5 6; do sleep 10; dc -X PATCH --data-binary @app.json https://discord.com/api/v10/applications/@me > /dev/null && { echo "Discord bot connected"; break; } || [ $n -lt 6 ] || { echo "::error::Discord did not take the Worker's address"; exit 1; }; done
             fi
           fi

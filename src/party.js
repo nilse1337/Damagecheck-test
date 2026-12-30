@@ -25,9 +25,9 @@ $("charbar").insertAdjacentHTML("afterend", `<div class="pf pf-cols" id="pf" dat
     </section>
     <section class="panel pf-bot" id="pf-bot" hidden><div class="mhead"><h2>Discord</h2><button type="button" class="btn small" id="pf-botX" aria-label="Close Discord" style="margin-left:auto">✕</button></div>
       <div class="seg" id="pf-botTab" role="group" aria-label="Discord"><button type="button" data-b="0" class="on" aria-pressed="true">Add the bot</button><button type="button" data-b="1" aria-pressed="false">Players</button><button type="button" data-b="2" aria-pressed="false">Server</button></div>
-      <div data-bp="0"><ol><li>Press Add to Discord and log in.</li><li>Pick your server and press Authorize. You need the Manage Server permission there.</li><li>Type <code>/server-alerts add</code> in your server and pick a channel. New parties are posted there.</li></ol><a class="btn primary" id="pf-botAdd" target="_blank" rel="noopener">Add to Discord</a></div>
+      <div data-bp="0"><ol><li>Press Invite to Discord and log in.</li><li>Pick your server and press Authorize. You need the Manage Server permission there.</li><li>Within a minute the bot posts a <b>Start setup</b> button in your server. Only the owner of the server can use it.</li></ol><a class="btn primary" id="pf-botAdd" target="_blank" rel="noopener">Invite to Discord</a></div>
       <dl data-bp="1" hidden><dt>/queue</dt><dd>Sign up for anywhere, a map, a party quest or a boss. The bot tags you there when a party suits you</dd><dt>/party make</dt><dd>Make a party: pick the map, players, levels and jobs</dd><dt>/party list</dt><dd>Open parties that suit you</dd><dt>/party status, /party leave</dt><dd>See or leave your party</dd><dt>/alerts add</dt><dd>A direct message about new parties, per job, map, party quest or boss</dd><dt>/alerts list</dt><dd>See and remove your alerts</dd></dl>
-      <dl data-bp="2" hidden><dt>/server-alerts add</dt><dd>Post new parties in a channel, per world, job, map, party quest or boss, with a role to ping</dd><dt>/server-alerts frequency</dt><dd>Set how many seconds there are at least between two messages</dd><dt>/server-alerts list</dt><dd>See and remove them</dd></dl></section>
+      <dl data-bp="2" hidden><dt>/setup</dt><dd>For the server owner: where the bot works, and the channel it runs for you, with a Create party button and a private chat per party</dd><dt>/server-alerts add</dt><dd>Post new parties in a channel, per world, job, map, party quest or boss, with a role to ping</dd><dt>/server-alerts frequency</dt><dd>Set how many seconds there are at least between two messages</dd><dt>/server-alerts list</dt><dd>See and remove them</dd></dl></section>
     <button type="button" class="btn" id="pf-botOpen" style="width:100%" hidden>Discord bot</button>
   </div>
   <div>
@@ -179,7 +179,7 @@ let botShut = false; try { botShut = localStorage.getItem("partyfinder.discord")
 for (const [id, to, v] of [["botX", "botOpen", "0"], ["botOpen", "botX", "1"]]) $(id).addEventListener("click", () => { botShut = v === "0"; try { localStorage.setItem("partyfinder.discord", v); } catch(e){} drawBot(); $(to).focus(); });
 $("botTab").addEventListener("click", ev => { const b = ev.target.closest("[data-b]"); if (b){ seg("botTab", x => x === b); $("bot").querySelectorAll("[data-bp]").forEach(x => x.hidden = x.dataset.bp !== b.dataset.b); } });
 function drawBot(){ const id = P && P.bot, a = $("botAdd"), no = !P || !id && /(^|\.)damagecheck\.it$/.test(location.hostname); $("bot").hidden = no || botShut; $("botOpen").hidden = no || !botShut;
-  if (id) a.href = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(id); a.textContent = id ? "Add to Discord" : "The bot is not online yet"; a.setAttribute("aria-disabled", !id); }
+  if (id) a.href = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(id); a.textContent = id ? "Invite to Discord" : "The bot is not online yet"; a.setAttribute("aria-disabled", !id); }
 const draw = () => { drawStack(); lvSync(); if (document.activeElement !== $("char")) drawForm(); drawMine(); drawList(); if (wn) whoShow(wn); if (dkind === "pick") drawQ(); if (dkind === "char") drawChar(); drawBot(); if (waits()) watch(); };
 
 /* ---------- news: in the tab's title, and as a notification when this page isn't in front ---------- */
@@ -267,7 +267,7 @@ function drawChar(){
   if (el._h !== h) el.innerHTML = el._h = h;
 }
 async function reportAsk(n){
-  dlg("report", `Flag ${esc(n)}`, `<div class="pf-f"><label for="pf-why">Reason</label><textarea class="txt" id="pf-why" minlength="5" maxlength="1000" rows="4" placeholder="Tell what this player did, and when"></textarea></div><p class="pf-muted">An admin reads your reason and decides. ${esc(n)} doesn't see it.</p><div id="pf-ts" class="pf-ts"></div><div class="pf-acts pf-end"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary" disabled>Flag player</button></div>`);
+  dlg("report", `Flag ${esc(n)}`, `<div class="pf-f"><label for="pf-why">Reason</label><textarea class="txt" id="pf-why" minlength="5" maxlength="1000" rows="4" placeholder="Tell what this player did, and when"></textarea></div><p class="pf-muted">An admin reads your reason and decides. ${esc(n)} doesn't see it. <b>Flag somebody falsely and you can be banned yourself.</b></p><div id="pf-ts" class="pf-ts"></div><div class="pf-acts pf-end"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary" disabled>Flag player</button></div>`);
   dbox.querySelector(".panel").dataset.k = n; $("why").focus(); await tsAsk("Flagging doesn't work right now. Try again in a moment.");
 }
 // Cloudflare's spam filter in a window: its main button works once the filter says yes
