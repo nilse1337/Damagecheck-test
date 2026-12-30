@@ -26,10 +26,13 @@ const StatOCR = (function(){
     return out;
   }
 
-  function findLabels(px, W, H, color){
+  function findLabels(px, W, H, color, under){
     const mask = new Uint8Array(W*H);
     for (let i=0;i<W*H;i++){ const o=i*4; mask[i] = near(px[o],px[o+1],px[o+2],COLORS[color],80) ? 1 : 0; }
     let comps = components(mask, W, H).filter(c => c.w >= 14 && c.h >= 7 && c.w/c.h >= 1.3 && c.w/c.h <= 9 && c.n > c.w*c.h*0.35);
+    // the green labels stand right under the pink ones, just as wide. Other things have their colour too: a column of squares of the Omok board was taken for them
+    const u = under && under[under.length-1], col = u ? comps.filter(c => c.y0 > u.y1 && Math.abs(c.x0-u.x0) < u.w*0.4 && Math.abs(c.w-u.w) < u.w*0.3) : [];
+    if (col.length > 1) comps = col;
     // largest group sharing left edge and width
     let best = [];
     for (const c of comps){
@@ -335,7 +338,7 @@ const StatOCR = (function(){
     const {data:px, width:W, height:H} = imageData;
     const raw = {}, found = {}, lab = {}; let jobInfo = null;
     for (const color of ["pink","green","blue"]){
-      const boxes = findLabels(px, W, H, color);
+      const boxes = findLabels(px, W, H, color, color === "green" && lab.pink.length > 3 && lab.pink);
       found[color] = boxes.filter(Boolean).length; lab[color] = boxes.filter(Boolean);
       boxes.forEach((b,i) => {
         const key = FIELDS[color][i]; if (!b) return;
