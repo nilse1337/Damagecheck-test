@@ -24,10 +24,7 @@ $("charbar").insertAdjacentHTML("afterend", `<div class="pf pf-cols" id="pf" dat
       </form>
     </section>
     <section class="panel pf-bot" id="pf-bot" hidden><div class="mhead"><h2>Discord</h2><button type="button" class="btn small" id="pf-botX" aria-label="Close Discord" style="margin-left:auto">✕</button></div>
-      <div class="seg" id="pf-botTab" role="group" aria-label="Discord"><button type="button" data-b="0" class="on" aria-pressed="true">Add the bot</button><button type="button" data-b="1" aria-pressed="false">Players</button><button type="button" data-b="2" aria-pressed="false">Server</button></div>
-      <div data-bp="0"><ol><li>Press Invite to Discord and log in.</li><li>Pick your server and press Authorize. You need the Manage Server permission there.</li><li>The owner of the server gets a direct message with the setup. Typing <code>/setup</code> in the server works too.</li></ol><a class="btn primary" id="pf-botAdd" target="_blank" rel="noopener">Invite to Discord</a></div>
-      <dl data-bp="1" hidden><dt>/queue</dt><dd>Sign up for anywhere, a map, a party quest or a boss. The bot tags you there when a party suits you</dd><dt>/party make</dt><dd>Make a party: pick the map, players, levels and jobs</dd><dt>/party list</dt><dd>Open parties that suit you</dd><dt>/party status, /party leave</dt><dd>See or leave your party</dd><dt>/alerts add</dt><dd>A direct message about new parties, per job, map, party quest or boss</dd><dt>/alerts list</dt><dd>See and remove your alerts</dd></dl>
-      <dl data-bp="2" hidden><dt>/setup</dt><dd>For the server owner: where the bot works, and the channel it runs for you, with a Create party button and a private chat per party</dd><dt>/server-alerts add</dt><dd>Post new parties in a channel, per world, job, map, party quest or boss, with a role to ping</dd><dt>/server-alerts frequency</dt><dd>Set how many seconds there are at least between two messages</dd><dt>/server-alerts list</dt><dd>See and remove them</dd></dl></section>
+      <b class="pf-botH">Adding the bot</b><ol><li>Press Invite to Discord and log in.</li><li>Pick your server and press Authorize. You need the Manage Server permission there.</li><li>Type <code>/setup</code> in your server to set up the bot. Only the owner of the server can do this.</li></ol><a class="btn primary" id="pf-botAdd" target="_blank" rel="noopener">Invite to Discord</a></section>
     <button type="button" class="btn" id="pf-botOpen" style="width:100%" hidden>Discord bot</button>
   </div>
   <div>
@@ -176,7 +173,6 @@ async function lvSync(){
 // what the bot can do, until you close it. On the test site also before there is a bot
 let botShut = false; try { botShut = localStorage.getItem("partyfinder.discord") === "0"; } catch(e){}
 for (const [id, to, v] of [["botX", "botOpen", "0"], ["botOpen", "botX", "1"]]) $(id).addEventListener("click", () => { botShut = v === "0"; try { localStorage.setItem("partyfinder.discord", v); } catch(e){} drawBot(); $(to).focus(); });
-$("botTab").addEventListener("click", ev => { const b = ev.target.closest("[data-b]"); if (b){ seg("botTab", x => x === b); $("bot").querySelectorAll("[data-bp]").forEach(x => x.hidden = x.dataset.bp !== b.dataset.b); } });
 function drawBot(){ const id = P && P.bot, a = $("botAdd"), no = !P || !id && /(^|\.)damagecheck\.it$/.test(location.hostname); $("bot").hidden = no || botShut; $("botOpen").hidden = no || !botShut;
   if (id) a.href = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(id); a.textContent = id ? "Invite to Discord" : "The bot is not online yet"; a.setAttribute("aria-disabled", !id); }
 const draw = () => { drawStack(); lvSync(); if (document.activeElement !== $("char")) drawForm(); drawMine(); drawList(); if (wn) whoShow(wn); if (dkind === "pick") drawQ(); if (dkind === "char") drawChar(); drawBot(); if (waits()) watch(); };

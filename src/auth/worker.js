@@ -1503,10 +1503,10 @@ const lfMaps = (at, page, n, back) => { const G = LF_GROUPS[n] || LF_GROUPS[0]; 
 // another map and other settings for a party that exists
 function pTurn(L, now, u, p, b){ const x = p.kind === b.kind && p.what === b.what ? {} : partyDo(L, now, {u}, {op: "what", kind: b.kind, what: b.what}), y = x.no ? x : partyDo(L, now, {u}, {...b, op: "edit"}); return y.no ? y : {...y, gone: [...(x.gone || []), ...(y.gone || [])]}; }
 const lfV2 = (...components) => ({flags: LF_V2, allowed_mentions: {parse: []}, components}), lfT = content => ({type: 10, content});
-function lfManage(p, world, head, open){   // for the leader only, as Niels drew it: the settings, everybody in it, disband, and Cancel and Save. Discord takes 40 parts in one message, a full party makes 40
+function lfManage(p, world, head){   // for the leader only, as Niels drew it: the settings, everybody in it, disband, and Cancel and Save. Discord takes 40 parts in one message, a full party makes 39
   const id = `${world}:${p.id}`, e = dcCard(p, world).embeds[0], who = p.mem.slice(1), box = (...components) => ({type: 17, components});
   return lfV2(box(lfT([head || "", `### ${e.title}`, e.description, ...e.fields.filter(f => !/^Players/.test(f.name)).map(f => `**${f.name}:** ${f.value.replace(/\n/g, ", ")}`), p.msg ? `**Party instructions:** ${dcText(p.msg)}` : "", p.vc && (p.lfp || {}).v ? `**Voice chat link:** ${p.vc}` : ""].filter(Boolean).join("\n").slice(0, 2500)),
-      dcRow(dcBtn("Map", `gp:${id}:a`), dcBtn("Settings", `fo:${id}:a`, 1), dcBtn("Places", `fo:${id}:d`), dcBtn("More settings", `fo:${id}:b`), ...(open || p.on && p.full ? [] : [dcBtn("Start now", `go:${id}`)]))),
+      dcRow(dcBtn("Map", `gp:${id}:a`), dcBtn("Settings", `fo:${id}:a`, 1), dcBtn("Places", `fo:${id}:d`), dcBtn("More settings", `fo:${id}:b`))),
     box(...(who.length ? who.flatMap(m => [lfT(`**${m.n}**, level ${m.lv} ${pJob(m.job)}`), dcRow(dcBtn("Promote to leader", `pr:${id}:${m.n}`), dcBtn("Kick from party", `ki:${id}:${m.n}`, 4), {...dcBtn("Flag", `fl:${id}:${m.n}`), emoji: {name: "🚩"}})]) : [lfT("Nobody else is in your party yet.")])),
     dcRow(dcBtn("Disband party", `db:${id}`, 4), dcBtn("Leave party", `lv:${id}`)), dcRow(dcBtn("Cancel", `ca:${id}`), dcBtn("Save", `sv:${id}`, 3)));
 }
@@ -1536,7 +1536,7 @@ async function lfDo(env, ctx, i, click, id, rows, g, only, say){
     const raw = op === "fp" ? {} : lfRead(i); if (raw.c1){ const L = [...raw.c1, ...raw.c2], L2 = L.filter(c => c !== String(d.ch ?? (p && p.ch))); raw.ch = L.length < 2 ? L[0] || "" : L2.length === 1 ? L2[0] : "x"; delete raw.c1; delete raw.c2; }
     if (raw.p1){ raw.pl = [1, 2, 3, 4, 5].flatMap(k => raw["p" + k] || []).filter(j => j !== "0"); for (const k of [1, 2, 3, 4, 5]) delete raw["p" + k]; }   // two lists of 20: the one that changed counts
     const f = {...d, ...raw, ...(to ? {w: to, what: pName({kind, what})} : {})}, bad = async s => { await lfKeep(env, id, f); return v2 ? say({type: 7, data: lfV2(lfT(s), dcRow(dcBtn("Try again", `fr:${at}:${n}`, 1), dcBtn("Back", fresh ? "mk" : `bk:${at}`)))}) : only(s); }, b = lfConf(f, p, now); if (b.no) return await bad(b.no);
-    if (!fresh){ const a = lfApply(await list(w), now, id, x, f); if (a.no) return await bad(a.no); await lfKeep(env, id + ":m", {p: x, f}); return say({type: v2 ? 7 : 4, data: lfManage(a.p, w, "**Not saved yet.** Press Save to change your party.", true)}); }
+    if (!fresh){ const a = lfApply(await list(w), now, id, x, f); if (a.no) return await bad(a.no); await lfKeep(env, id + ":m", {p: x, f}); return say({type: v2 ? 7 : 4, data: lfManage(a.p, w, "**Not saved yet.** Press Save to change your party.")}); }
     [b.kind, b.what] = f.w.split("/");
     const r = rows.find(r => r.world === w && r.shown === x); if (!r) return only("Pick one of your own characters."); if (!g || !g.lfp) return only("This server has no party channel any more."); const many = await partyMany(env, id); if (many) return only(many);
     const a = await edit((L, now) => partyDo(L, now, {...pMember(r, id, true), d: 1}, {...b, op: "make"})); if (a.no) return await bad(a.no); await partyMade(env, id);
@@ -1549,10 +1549,10 @@ async function lfDo(env, ctx, i, click, id, rows, g, only, say){
     const a = await edit((L, now) => pOf(L, id) && pOf(L, id).id === x ? partyDo(L, now, {u: id}, {op: "leave"}) : {no: "You are not in this party any more."}); if (a.no) return text(a.no); tell(a); return text("You left the party."); }
   if (op === "ld"){ const a = await edit((L, now) => { const p = L.find(p => p.id === x), y = p && p.mem[0].u === id ? partyDo(L, now, {u: id}, {op: "lead", n: i.data.values[0]}) : {no: "You don't lead this party any more."}; return y.no ? y : partyDo(L, now, {u: id}, {op: "leave"}); }); if (a.no) return text(a.no); tell(a); return text(`You left the party. ${i.data.values[0]} leads it now.`); }
   if (op === "no") return text("Nothing changed.");
-  if (!["mg", "bk", "pr", "pr2", "ki", "ki2", "fl", "ff", "db", "db2", "go", "ca", "sv"].includes(op)) return null;
+  if (!["mg", "bk", "pr", "pr2", "ki", "ki2", "fl", "ff", "db", "db2", "ca", "sv"].includes(op)) return null;
   const p = await find(); if (!p) return op === "mg" ? only("This party is gone.") : text("This party is gone."); if (op === "mg" && p.mem[0].u !== id) return p.mem.some(m => m.u === id) ? say({type: 4, data: lfV2(lfT(`You are in the party of **${p.mem[0].n}** for **${pName(p)}**.`), dcRow(dcBtn("Leave party", `lv:${at}`, 4)))}) : only("You are not in this party.");
   if (p.mem[0].u !== id) return only("Only the party leader can do this.");
-  const draft = op === "mg" ? {} : await lfDraft(env, id, x), show = (p, head) => { const a = Object.keys(draft).length ? lfApply([structuredClone(p)], now, id, x, draft) : {no: 1}; return say({type: op === "mg" ? 4 : 7, data: a.no ? lfManage(p, w, head) : lfManage(a.p, w, [head, "**Not saved yet.** Press Save to change your party."].filter(Boolean).join("\n"), true)}); };
+  const draft = op === "mg" ? {} : await lfDraft(env, id, x), show = (p, head) => { const a = Object.keys(draft).length ? lfApply([structuredClone(p)], now, id, x, draft) : {no: 1}; return say({type: op === "mg" ? 4 : 7, data: a.no ? lfManage(p, w, head) : lfManage(a.p, w, [head, "**Not saved yet.** Press Save to change your party."].filter(Boolean).join("\n"))}); };
   if (op === "mg" || op === "ca") await lfKeep(env, id + ":m"); if (op === "ca") return text("Nothing changed in the settings."); if (op === "mg" || op === "bk") return show(p);
   if (op === "sv"){ if (!Object.keys(draft).length) return text("There was nothing to save."); const a = await edit((L, now) => lfApply(L, now, id, x, draft)); if (a.no) return show(p, a.no); await lfKeep(env, id + ":m"); tell(a); return text("Saved. Your party is changed."); }
   if (op === "db") return say({type: 7, data: lfSure("Are you sure you want to disband this party? Everybody is out and this chat is removed.", `db2:${at}`, `bk:${at}`)});
@@ -1561,8 +1561,8 @@ async function lfDo(env, ctx, i, click, id, rows, g, only, say){
   if (op === "ki") return say({type: 7, data: lfSure(`Are you sure you want to kick **${n}** from the party? They can't join it again by themselves.`, `ki2:${at}:${n}`, `bk:${at}`)});
   if (op === "fl") return say({type: 9, data: {custom_id: `ff:${at}:${n}`, title: `Are you sure you want to flag ${n}?`.slice(0, 45), components: [lfT(`An admin reads your reason and decides. ${n} doesn't see it.\n⚠️ **Flag somebody falsely and you can be banned yourself.**`), {type: 18, label: "Reason", description: "Tell what this player did, and when", component: {type: 4, custom_id: "why", style: 2, min_length: 5, max_length: 1000, required: true}}]}});
   if (op === "ff"){ const no = await partyFlag(env, id, ((await env.DB.prepare("SELECT name FROM users WHERE id = ?").bind(id).first()) || {}).name, w, n, lfRead(i).why, "live"); return show(p, no ? no[0] : `You flagged ${n}. An admin looks at it.`); }
-  const a = await edit((L, now) => partyDo(L, now, {u: id}, {pr2: {op: "lead", n}, ki2: {op: "kick", n}, db2: {op: "close"}, go: {op: "go"}}[op])); if (a.no) return show(p, a.no); tell(a);
-  return op === "db2" ? text("Your party is disbanded.") : op === "pr2" ? text(`**${n}** leads the party now.`) : show(a.p, op === "go" ? "Your party has started." : `${n} is out of your party.`);
+  const a = await edit((L, now) => partyDo(L, now, {u: id}, {pr2: {op: "lead", n}, ki2: {op: "kick", n}, db2: {op: "close"}}[op])); if (a.no) return show(p, a.no); tell(a);
+  return op === "db2" ? text("Your party is disbanded.") : op === "pr2" ? text(`**${n}** leads the party now.`) : show(a.p, `${n} is out of your party.`);
 }
 /* ---- /setup: only the owner of the server ---- */
 const lfSum = g => { const L = JSON.parse(g && g.chans || "[]"); return [`**Channels where my commands work:** ${L.length ? L.map(c => `<#${c}>`).join(", ") : "all of them"}`, `**Party channel:** ${g && g.lfp ? `<#${g.lfp}>` : "none"}`, `**Voice chat links:** ${g && g.voice ? "allowed" : "not allowed"}`].join("\n"); };
