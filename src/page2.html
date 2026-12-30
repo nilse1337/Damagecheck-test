@@ -6861,8 +6861,7 @@ function gearReminder(){
   if (!S.charImported) return null;
   // one player's scan of 27 Dec with the right half closed (name misread too, no login, so no inbox): asked here until the next scan (Niels)
   if (S.charName === "115EXPS601671748341" && S.charImported < Date.UTC(2026, 11, 27, 0, 30)) return {k:"shut", u:"stat", t:"Please scan your stat window again", x:"The right half was closed, so your attack, magic and accuracy are missing. Click DETAIL ▸ in the CHARACTER STAT window first."};
-  const n = Object.values(S.gear || {}).filter(Boolean).length;
-  if (!n) return {k:"none", t:"No equipment scanned yet", x:"Scan your gear so damage, hits to kill and upgrades use your real items."};
+  if (!Object.values(S.gear || {}).some(Boolean)) return null;   // no equipment yet: no message about it (Niels, 30 Dec)
   if (S.gearLv && S.level > S.gearLv) return {k:"lv" + S.level, t:`You levelled up since your last gear scan (Lv ${S.gearLv} → ${S.level})`, x:"New items or scrolls? Update your gear so everything stays right."};
   const d = S.gearAt ? Math.floor((Date.now() - S.gearAt) / 86400000) : 0;
   if (d >= 7) return {k:"d" + Math.floor(d / 7), t:`Your gear was scanned ${d} days ago`, x:"Changed anything since? Update it in a minute."};
