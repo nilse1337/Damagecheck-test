@@ -28,6 +28,7 @@ $("charbar").insertAdjacentHTML("afterend", `<div class="pf pf-cols" id="pf" dat
       <div data-bp="0"><ol><li>Press Add to Discord and log in.</li><li>Pick your server and press Authorize. You need the Manage Server permission there.</li><li>Type <code>/server-alerts add</code> in your server and pick a channel. New parties are posted there.</li></ol><a class="btn primary" id="pf-botAdd" target="_blank" rel="noopener">Add to Discord</a></div>
       <dl data-bp="1" hidden><dt>/queue</dt><dd>Sign up for anywhere, a map, a party quest or a boss. The bot tags you there when a party suits you</dd><dt>/party make</dt><dd>Make a party: pick the map, players, levels and jobs</dd><dt>/party list</dt><dd>Open parties that suit you</dd><dt>/party status, /party leave</dt><dd>See or leave your party</dd><dt>/alerts add</dt><dd>A direct message about new parties, per job, map, party quest or boss</dd><dt>/alerts list</dt><dd>See and remove your alerts</dd></dl>
       <dl data-bp="2" hidden><dt>/server-alerts add</dt><dd>Post new parties in a channel, per world, job, map, party quest or boss, with a role to ping</dd><dt>/server-alerts frequency</dt><dd>Set how many seconds there are at least between two messages</dd><dt>/server-alerts list</dt><dd>See and remove them</dd></dl></section>
+    <button type="button" class="btn" id="pf-botOpen" style="width:100%" hidden>Discord bot</button>
   </div>
   <div>
     <div class="pf-top"><div class="seg" id="pf-tab" role="group" aria-label="Which parties"><button type="button" data-t="open"></button><button type="button" data-t="active"></button><button type="button" data-t="queue"></button></div>
@@ -174,9 +175,10 @@ async function lvSync(){
   let r = null; const w = world; try { r = await api("/party", {world: w, op: "lv", name: c.name, lv: c.level}); } catch(e){} if (r && r.ok && w === world){ turn++; P = r; draw(); }
 }
 // what the bot can do, until you close it. On the test site also before there is a bot
-$("botX").addEventListener("click", () => { try { localStorage.setItem("partyfinder.discord", "0"); } catch(e){} drawBot(true); });
+let botShut = false; try { botShut = localStorage.getItem("partyfinder.discord") === "0"; } catch(e){}
+for (const [id, to, v] of [["botX", "botOpen", "0"], ["botOpen", "botX", "1"]]) $(id).addEventListener("click", () => { botShut = v === "0"; try { localStorage.setItem("partyfinder.discord", v); } catch(e){} drawBot(); $(to).focus(); });
 $("botTab").addEventListener("click", ev => { const b = ev.target.closest("[data-b]"); if (b){ seg("botTab", x => x === b); $("bot").querySelectorAll("[data-bp]").forEach(x => x.hidden = x.dataset.bp !== b.dataset.b); } });
-function drawBot(shut){ const id = P && P.bot, a = $("botAdd"); try { shut = shut || localStorage.getItem("partyfinder.discord") === "0"; } catch(e){} $("bot").hidden = shut || !P || !id && /(^|\.)damagecheck\.it$/.test(location.hostname);
+function drawBot(){ const id = P && P.bot, a = $("botAdd"), no = !P || !id && /(^|\.)damagecheck\.it$/.test(location.hostname); $("bot").hidden = no || botShut; $("botOpen").hidden = no || !botShut;
   if (id) a.href = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(id); a.textContent = id ? "Add to Discord" : "The bot is not online yet"; a.setAttribute("aria-disabled", !id); }
 const draw = () => { drawStack(); lvSync(); if (document.activeElement !== $("char")) drawForm(); drawMine(); drawList(); if (wn) whoShow(wn); if (dkind === "pick") drawQ(); if (dkind === "char") drawChar(); drawBot(); if (waits()) watch(); };
 
