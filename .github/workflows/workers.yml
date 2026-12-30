@@ -139,10 +139,14 @@ jobs:
                   | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null; done
               echo "Secrets TURNSTILE_SITEKEY and TURNSTILE_SECRET set on damagecheck-auth"
             else echo "::warning::Secrets TURNSTILE_SITEKEY / TURNSTILE_SECRET are not set: no Ask for help in the inbox"; fi
-            if [ -n "$DISCORD_BOT_TOKEN" ]; then
-              export DISCORD_BOT_TOKEN="$(printf %s "$DISCORD_BOT_TOKEN" | tr -d '[:space:]' | sed 's/^Bot//')"
-              dc() { curl -fsS -m 30 -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H "User-Agent: DiscordBot (https://damagecheck.it, 1.0)" -H "Content-Type: application/json" "$@"; }
-              app=$(dc https://discord.com/api/v10/applications/@me); export DISCORD_APP_ID=$(jq -r .id <<< "$app") DISCORD_PUBLIC_KEY=$(jq -r .verify_key <<< "$app")
+            export DISCORD_BOT_TOKEN="$(printf %s "$DISCORD_BOT_TOKEN" | tr -d '[:space:]"' | sed 's/^Bot//')"
+            dc() { curl -fsS -m 30 -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H "User-Agent: DiscordBot (https://damagecheck.it, 1.0)" -H "Content-Type: application/json" "$@"; }
+            if [ -z "$DISCORD_BOT_TOKEN" ]; then echo "::notice::Secret DISCORD_BOT_TOKEN is not set: no Discord bot for the party finder"
+            elif ! app=$(dc https://discord.com/api/v10/applications/@me); then   # says only what kind of value it looks like, never the value
+              case "$DISCORD_BOT_TOKEN" in *.*.*) k="a bot token, but an old or incomplete one";; *[!0-9]*) [ ${#DISCORD_BOT_TOKEN} = 64 ] && k="the public key" || { [ ${#DISCORD_BOT_TOKEN} = 32 ] && k="the client secret" || k="something else"; };; *) k="the application id";; esac
+              echo "::error::Discord refuses DISCORD_BOT_TOKEN: it looks like $k (${#DISCORD_BOT_TOKEN} characters). The bot stays as it was"; DISCORD_BOT_TOKEN=
+            else
+              export DISCORD_APP_ID=$(jq -r .id <<< "$app") DISCORD_PUBLIC_KEY=$(jq -r .verify_key <<< "$app")
               for k in DISCORD_BOT_TOKEN DISCORD_PUBLIC_KEY DISCORD_APP_ID; do
                 jq -n --arg k "$k" '{name: $k, text: env[$k], type: "secret_text"}' \
                   | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null; done
@@ -150,7 +154,7 @@ jobs:
               # Discord calls the address at once and only takes it when the Worker answers with the new key. 19456 = see channels, send messages, embed links
               jq -n '{interactions_endpoint_url: "https://damagecheck-auth.damagecheck.workers.dev/discord", integration_types_config: {"0": {oauth2_install_params: {scopes: ["applications.commands", "bot"], permissions: "19456"}}}}' > app.json
               for n in 1 2 3 4 5 6; do sleep 10; dc -X PATCH --data-binary @app.json https://discord.com/api/v10/applications/@me > /dev/null && { echo "Discord bot connected"; break; } || [ $n -lt 6 ] || { echo "::error::Discord did not take the Worker's address"; exit 1; }; done
-            else echo "::notice::Secret DISCORD_BOT_TOKEN is not set: no Discord bot for the party finder"; fi
+            fi
           fi
           if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; } && changed src/relay/worker.js; then deploy damagecheck-debug src/relay/worker.js; fi
           if [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT" ]; then   # Niels's Telegram bot: same token and chat on both Workers
