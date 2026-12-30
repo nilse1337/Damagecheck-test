@@ -2431,7 +2431,7 @@ function gearFlash(rs){ const q = qState(); q.gflash = Date.now(); q.gsel = fals
   const r = (rs || []).filter(x => x && x.ok && x.slot).pop(); q.glast = r ? {slot:(SLOTS.find(z => z[0] === r.slot) || [, r.slot])[1], name:(S.gear[r.slot] || {}).name || ""} : null; renderLive(); setTimeout(() => { try { renderLive(); } catch(e){} }, 1700); }
 /* scanning from the PC with your phone (QR code) and the debug camera are still in testing: only on the test site for now. The phone's own camera scan: liveScanOn */
 /* the QR code on a computer: also on damagecheck.it (Niels, 29 Dec); phoneScanOn() keeps the debug parts on the test site */
-const remoteOn = () => scanBetaOn() && (phoneScanOn() || /^((www\.)?damagecheck|party-finder)\.it$/i.test(location.hostname));
+const remoteOn = () => scanBetaOn() && (phoneScanOn() || /^(www\.)?damagecheck\.it$/i.test(location.hostname));
 function phoneScanOn(){ return typeof openRemote === "function" && (/github\.io$/i.test(location.hostname) && /damagecheck-test/i.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)); }
 function qState(){ return IMPW.q || (IMPW.q = {sel:null, stat:{}, cinfo:{}, gear:{n:0}}); }
 function qslotsHtml(){

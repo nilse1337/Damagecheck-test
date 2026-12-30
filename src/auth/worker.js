@@ -25,7 +25,7 @@
 //                          Action from the repository secrets with the same names). Without them nobody can ask for help
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
-const ORIGINS = [/^https:\/\/((www\.)?damagecheck|party-finder)\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 const STATREC_REPO = "nilse1337/Damagecheck-test", STATREC_AT = 50;
 // Niels (24 Dec): "Train now" starts a Claude task (it reads the photos itself, then trains) — the scheduled task "Train phone stat model"
 const STATREC_ROUTINE = "trig_01TKvPkokLtfd79g5sdqPoY6";   // where the stat model Action lives, and how many new debug photos start it
@@ -196,7 +196,6 @@ const SWITCHES = [
   {k: "live-exprates", topic: "Prices, drops and EXP", group: "Live site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
   {k: "live-prices", topic: "Prices, drops and EXP", group: "Live site · GitHub Actions", name: "Cozy Markets prices", when: "4x a day", what: "Fetches the item prices, also used by the test site."},
   {k: "live-stats", topic: "Maintenance", group: "Live site · GitHub Actions", name: "Visitor stats", when: "every hour", what: "Fetches the visitor numbers for the stats page."},
-  {k: "partysite", topic: "Party finder", group: "Test site · GitHub Actions", name: "Copy to party-finder.it", when: "every 15 minutes", what: "Puts the newest damagecheck.it, with the party finder on the front page, on party-finder.it. While off, party-finder.it stays as it is."},
   {k: "live-quester", topic: "Quester", group: "Live site · GitHub Actions", name: "Copy Quester", when: "every 15 minutes", what: "Puts the latest Quester (repository Quester, main) on damagecheck.it/quester."},
   {k: "test-drops", topic: "Prices, drops and EXP", group: "Test site · GitHub Actions", name: "MeowDB drops and quests", when: "daily", what: "Fetches the confirmed drops and the quests."},
   {k: "test-exprates", topic: "Prices, drops and EXP", group: "Test site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},

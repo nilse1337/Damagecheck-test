@@ -174,7 +174,7 @@ async function lvSync(){
 // what the bot can do, until you close it. On the test site also before there is a bot
 let botShut = false; try { botShut = localStorage.getItem("partyfinder.discord") === "0"; } catch(e){}
 for (const [id, to, v] of [["botX", "botOpen", "0"], ["botOpen", "botX", "1"]]) $(id).addEventListener("click", () => { botShut = v === "0"; try { localStorage.setItem("partyfinder.discord", v); } catch(e){} drawBot(); $(to).focus(); });
-function drawBot(){ const id = P && P.bot, a = $("botAdd"), no = !P || !id && /(damagecheck|party-finder)\.it$/.test(location.hostname); $("bot").hidden = no || botShut; $("botOpen").hidden = no || !botShut;
+function drawBot(){ const id = P && P.bot, a = $("botAdd"), no = !P || !id && /(^|\.)damagecheck\.it$/.test(location.hostname); $("bot").hidden = no || botShut; $("botOpen").hidden = no || !botShut;
   if (id) a.href = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(id); a.textContent = id ? "Invite to Discord" : "The bot is not online yet"; a.setAttribute("aria-disabled", !id); }
 const draw = () => { drawStack(); lvSync(); if (document.activeElement !== $("char")) drawForm(); drawMine(); drawList(); if (wn) whoShow(wn); if (dkind === "pick") drawQ(); if (dkind === "char") drawChar(); drawBot(); if (waits()) watch(); };
 
