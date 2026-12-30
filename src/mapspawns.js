@@ -258,7 +258,7 @@ function mapExpRate(m){
 /* mouseover: every class on this map at that level, your own one marked */
 function expRateTip(m, r){
   const row = (n, x, on) => `<tr${on ? ' class="on"' : ''}><td>${n}</td><td>${x ? `${fmt(x[0])} / hr` : "too few players"}</td><td>${x ? `${x[1]} players` : ""}</td></tr>`;
-  return `<b>EXP per hour on ${esc(m.map)}</b><br>Players around level ${r.lv}${r.far ? ` (too little data at your level ${S.level})` : ""}:`
+  return `<b>EXP per hour on ${esc(m.map)}</b><br>Players around <span class="ok">level ${r.lv}</span>${r.far ? ` (too little data at your level ${S.level})` : ""}:`
     + `<table class="exprt">${r.per.map(([k, x]) => row(EXPR_CLS[k], x, k === r.own)).join("")}${row("Map average", r.all, !r.own)}</table>`
     + (r.mesos != null ? `${EXPR_CLS[r.own]} also pick up ${fmt(r.mesos)} mesos / hr${r.pots != null ? ` and use ${fmt(r.pots)} mesos of potions / hr` : ""}.<br>` : "")
     + `${r.own ? "Shown: your class. The data has no split per job." : EXPR_CLS[r.cls] ? "Shown: the map average, too few of your class were tracked here." : "Shown: the map average."}<br>Half of the players got more, half got less.`;
@@ -281,7 +281,7 @@ function mapMesoRate(m){
 const rateFrom = r => `${r.own ? `map average<br>for ${r.own}` : '<em class="avgt">map average</em>'}${r.far ? `<br>Lv ${r.lv}` : ''}`;
 function mesoRateTip(m, r){
   const row = (n, v, pl, on) => `<tr${on ? ' class="on"' : ''}><td>${n}</td><td>${v != null ? `${fmt(v)} / hr` : "too few players"}</td><td>${v != null ? `${pl} players` : ""}</td></tr>`;
-  return `<b>Mesos per hour on ${esc(m.map)}</b><br>Players around level ${r.lv}${r.far ? ` (too little data at your level ${S.level})` : ""}:`
+  return `<b>Mesos per hour on ${esc(m.map)}</b><br>Players around <span class="ok">level ${r.lv}</span>${r.far ? ` (too little data at your level ${S.level})` : ""}:`
     + `<table class="exprt">${r.per.map(([k, x]) => row(EXPR_CLS[k], x && x[2], x && x[1], k === r.own)).join("")}${row("Map average", Math.round(r.avg / 100) * 100, r.n, !r.own)}</table>`
     + (r.pots != null ? `${EXPR_CLS[r.own]} use ${fmt(r.pots)} mesos of potions / hr there.<br>` : "")
     + `Mesos picked up, before potions${r.own ? "" : EXPR_CLS[r.cls] ? ". Shown: the map average, too few of your class were tracked here" : ". Shown: the map average"}.`;
