@@ -1209,8 +1209,8 @@ async function party(req, url, env, user, out, ctx){
     if (b.op === "report") return await partyReport(env, req, user, world, b, out);
     if (b.op === "who") return await partyWho(env, u, world, b.n, out);
     let me = {u}; if (["queue", "make", "join"].includes(b.op)){ const r = (await pMine(env, u)).find(r => r.world === world && r.shown === b.name); if (!r) return out({ok: false, error: "Scan this character on Damage Check first."}, 400); me = {...pMember(r, u, b.dm === true), lv: pLv(b.lv) || r.level}; }
-    // Cloudflare's spam filter before a new party. The page on damagecheck.it asks for it from the go-live of test PR 647 on; then take the condition on the origin away
-    if (b.op === "make" && env.TURNSTILE_SECRET && !/damagecheck\.it$/.test(req.headers.get("Origin") || "") && !await tsOk(env, req, b.token)) return out({ok: false, error: "The spam filter stopped this. Try again."}, 403);
+    // Cloudflare's spam filter before a new party.
+    if (b.op === "make" && env.TURNSTILE_SECRET && !await tsOk(env, req, b.token)) return out({ok: false, error: "The spam filter stopped this. Try again."}, 403);
     const many = b.op === "make" && await partyMany(env, u); if (many) return out({ok: false, error: many}, 429);
     const adm = b.op === "close" && !!b.id && await isAdmin(env, u); a = await partyEdit(env, world, (l, now) => { L = l; return partyDo(l, now, me, b, adm); }); if (a.no) return out({ok: false, error: a.no}, 400); if (b.op === "make") await partyMade(env, u);
     ctx.waitUntil(partyTell(env, world, a, u).catch(e => console.log("party", e.message)));

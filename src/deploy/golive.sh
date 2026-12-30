@@ -10,7 +10,7 @@ T=$(git -C "$(dirname "$0")" rev-parse --show-toplevel); L=$T/../live; M=$T/../M
 say(){ echo "$*" >&2; }
 commit(){ git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -q "$@" ${TRAILERS:+-m "$TRAILERS"}; }
 # made by the build or by an Action, so never part of a change
-SKIP=(':!/index.html' ':!/scan.js' ':!/monster' ':!/item' ':!/map' ':!/pages.css' ':!/sitemap.xml' ':!/drops.json' ':!/exprates.json' ':!/mctdrops.json' ':!/quests.json' ':!/equip_icons.json' ':!/.github')
+SKIP=(':!/index.html' ':!/scan.js' ':!/monster' ':!/item' ':!/map' ':!/pages.css' ':!/sitemap.xml' ':!/drops.json' ':!/exprates.json' ':!/mctdrops.json' ':!/quests.json' ':!/equip_icons.json' ':!/.github' ':!sitefoot.js')
 
 cd "$T"
 [ "$(git rev-parse --is-shallow-repository)" = false ] && git fetch -q origin || git fetch -q --unshallow origin
