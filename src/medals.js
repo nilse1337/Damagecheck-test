@@ -291,8 +291,10 @@ function medalFly(d, done, own){
 }
 // the card itself, on the page but not visible yet: a secret border (won), borders to choose (pick) or medals (L)
 function medalCard({won, pick, L = [], r = medalRank(L[L.length - 1])}){
-  const phone = matchMedia("(max-width:900px)").matches, k = L[L.length - 1], m = medalOf(k), many = L.length > 1, own = won && won.startsWith("my"), d = document.createElement("button"); d.type = "button"; d.className = "medpop" + (won || pick ? " gift" : ""); d.setAttribute("role", "status");
+  const phone = matchMedia("(max-width:900px)").matches, k = L[L.length - 1], m = medalOf(k), many = L.length > 1, own = won && won.startsWith("my"), d = document.createElement("div"); d.className = "medpop" + (won || pick ? " gift" : ""); d.setAttribute("role", "status");
   d.innerHTML = won ? `${frameOf(won).img ? `<img src="${frameFile(won, "top")}" alt="">` : ""}<span><b>${won === "xmas" ? "A heartfelt Merry Christmas from Damagecheck.IT" : own ? "Your custom banner is ready!" : "New border!"}</b><small>${own ? "It's with your secret borders." : `${won === "xmas" ? "Our gift: the" : "You unlocked the"} ${frameOf(won).n} border.`} Click to see it.</small></span>` : pick ? `${medalSvg(2, FRAME_NEXT, 1)}<span><b>New border!</b><small>You can choose ${pick > 1 ? pick + " borders" : "a border"} for your character. Click to choose.</small></span>` : `${medalPic(k)}<span><b>${many ? `${L.length} new medals!` : phone ? `${m.n}: ${medalName(m, r)}` : `${medalName(m, r)} medal!`}</b>${phone ? "" : `<small>${many ? L.map(x => medalOf(x).n).join(", ") : `${m.n}: ${m.d(m.at[r - 1]).replace(/^./, c => c.toLowerCase())}`}. Click to see ${many ? "them" : "it"}.</small>`}</span>`;
+  d.insertAdjacentHTML("beforeend", `<button type="button" class="annhit" style="border:0;background:none;cursor:pointer" aria-label="See it"></button><button type="button" class="annx" aria-label="Close">✕</button>`);
+  d.lastChild.onclick = ev => { ev.stopPropagation(); d.remove(); };
   const hd = document.querySelector("body > header"); d.style.top = Math.max(0, hd ? hd.getBoundingClientRect().bottom : 0) + (phone ? 6 : 14) + "px";
   document.body.appendChild(d); return d;
 }
@@ -307,6 +309,7 @@ function medalPop(){ if (window.__win) return;
     land = () => { if (d.isConnected && d.classList.contains("on")){ d.remove(); medalUp = null; medalCall(k); } },
     t = setTimeout(won || pick ? () => medalFly(d, land, own) : off, phone && !won && !pick ? 3500 : 7000);
   d.onclick = () => { clearTimeout(t); off(); medalGo(k); };
+  d.lastChild.onclick = ev => { ev.stopPropagation(); clearTimeout(t); off(); if (won || pick) medalCall(k); };   // closed = the same as leaving it alone: a new border still flashes on My Profile, and it isn't told again
 }
 // a click on a notice: to the medals on My Profile. A medal opens the window on it (Niels, 26 Dec); for a border the All borders button there flashes until you click it (Niels, 28 Dec)
 function medalGo(k){ $("bannerModal").classList.remove("open"); const call = k === "pick" || k.startsWith("b-"); if (call) medalCall(k); location.hash = "#profile"; setTimeout(() => { const s = $("profMedals"); if (s) s.scrollIntoView({block:"center"}); if (!call) medalOpen(null, k); }, 60); }
