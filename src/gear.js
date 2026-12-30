@@ -2658,7 +2658,7 @@ function gearNotice(){
   let n = $("setNotice"); if (n) n.remove();
   const a = $("navGear"); if (!a) return; const r = a.getBoundingClientRect();
   n = document.createElement("div"); n.id = "setNotice"; n.className = "setnotice left";
-  n.innerHTML = `<b>✓ Your character is saved</b><div class="note">You can still change your stats and gear set here in <b>Gear &amp; Upgrades</b>.</div><div class="snbtns"><button class="btn small" data-opengear="1">Open Gear &amp; Upgrades</button><button class="btn small ghost" data-closenote="1">OK</button></div>`;
+  n.innerHTML = `<button type="button" class="updx" data-closenote="1" aria-label="Close">✕</button><b>✓ Your character is saved</b><div class="note">You can still change your stats and gear set here in <b>Gear &amp; Upgrades</b>.</div><div class="snbtns"><button class="btn small" data-opengear="1">Open Gear &amp; Upgrades</button><button class="btn small ghost" data-closenote="1">OK</button></div>`;
   n.style.top = (r.bottom + 10) + "px"; n.style.left = Math.max(10, r.left) + "px";
   document.body.appendChild(n); a.classList.add("pulse"); setTimeout(() => a.classList.remove("pulse"), 2400);
   requestAnimationFrame(() => n.classList.add("on"));
@@ -2840,7 +2840,8 @@ function scanToast(r){
   if (t){ t.dataset.n = +t.dataset.n + 1; t.classList.remove("fade"); }
   else { t = document.createElement("div"); t.className = "scantoast"; t.dataset.k = key; t.dataset.n = 1; box.appendChild(t); }
   const n = +t.dataset.n;
-  t.innerHTML = `${ico}<span>${esc(txt)}</span>${n > 1 ? `<b class="stcnt" title="Confirmed ${n} times">${n}×</b>` : ''}`;
+  t.innerHTML = `${ico}<span>${esc(txt)}</span>${n > 1 ? `<b class="stcnt" title="Confirmed ${n} times">${n}×</b>` : ''}<button type="button" class="updx" aria-label="Close">✕</button>`;
+  t.lastChild.onclick = () => t.remove();
   pipSay("ok", `${ico}<span>${esc(txt)}</span>${pipCount(key)}`);
   clearTimeout(t._f); clearTimeout(t._r);
   t._f = setTimeout(() => t.classList.add("fade"), 1300);
