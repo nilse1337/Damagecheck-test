@@ -24,9 +24,10 @@ $("charbar").insertAdjacentHTML("afterend", `<div class="pf pf-cols" id="pf" dat
       </form>
     </section>
     <section class="panel pf-bot" id="pf-bot" hidden><div class="mhead"><h2>Discord</h2><button type="button" class="btn small" id="pf-botX" aria-label="Close Discord" style="margin-left:auto">✕</button></div>
-      <p class="pf-muted">Use the party finder from your own server.</p>
-      <dl><dt>/queue</dt><dd>Sign up: anywhere, a map, a party quest or a boss</dd><dt>/party</dt><dd>Make a party, see or leave yours</dd><dt>/alerts</dt><dd>A message about new parties, per job, map, party quest or boss</dd><dt>/server-alerts</dt><dd>The same in a channel, with a role to ping. For who manages the server</dd></dl>
-      <a class="btn" id="pf-botAdd" target="_blank" rel="noopener">Add to Discord</a></section>
+      <div class="seg" id="pf-botTab" role="group" aria-label="Discord"><button type="button" data-b="0" aria-pressed="true">Add the bot</button><button type="button" data-b="1" aria-pressed="false">Players</button><button type="button" data-b="2" aria-pressed="false">Server</button></div>
+      <div data-bp="0"><ol><li>Press Add to Discord and log in.</li><li>Pick your server and press Authorize. You need the Manage Server permission there.</li><li>Type <code>/server-alerts add</code> in your server and pick a channel. New parties are posted there.</li></ol><a class="btn primary" id="pf-botAdd" target="_blank" rel="noopener">Add to Discord</a></div>
+      <dl data-bp="1" hidden><dt>/queue</dt><dd>Sign up for anywhere, a map, a party quest or a boss</dd><dt>/party make</dt><dd>Make a party with your own requirements</dd><dt>/party list</dt><dd>Open parties that suit you</dd><dt>/party status, /party leave</dt><dd>See or leave your party</dd><dt>/alerts add</dt><dd>A direct message about new parties, per job, map, party quest or boss</dd><dt>/alerts list</dt><dd>See and remove your alerts</dd></dl>
+      <dl data-bp="2" hidden><dt>/server-alerts add</dt><dd>Post new parties in a channel, per world, job, map, party quest or boss, with a role to ping</dd><dt>/server-alerts list</dt><dd>See and remove them</dd></dl></section>
   </div>
   <div>
     <div class="pf-top"><div class="seg" id="pf-tab" role="group" aria-label="Which parties"><button type="button" data-t="open"></button><button type="button" data-t="active"></button><button type="button" data-t="queue"></button></div>
@@ -173,6 +174,7 @@ async function lvSync(){
 }
 // what the bot can do, until you close it. On the test site also before there is a bot
 $("botX").addEventListener("click", () => { try { localStorage.setItem("partyfinder.discord", "0"); } catch(e){} drawBot(true); });
+$("botTab").addEventListener("click", ev => { const b = ev.target.closest("[data-b]"); if (b){ seg("botTab", x => x === b); $("bot").querySelectorAll("[data-bp]").forEach(x => x.hidden = x.dataset.bp !== b.dataset.b); } });
 function drawBot(shut){ const id = P && P.bot, a = $("botAdd"); try { shut = shut || localStorage.getItem("partyfinder.discord") === "0"; } catch(e){} $("bot").hidden = shut || !P || !id && /(^|\.)damagecheck\.it$/.test(location.hostname);
   if (id) a.href = "https://discord.com/oauth2/authorize?client_id=" + encodeURIComponent(id); a.textContent = id ? "Add to Discord" : "The bot is not online yet"; a.setAttribute("aria-disabled", !id); }
 const draw = () => { drawStack(); lvSync(); if (document.activeElement !== $("char")) drawForm(); drawMine(); drawList(); if (wn) whoShow(wn); if (dkind === "pick") drawQ(); if (dkind === "char") drawChar(); drawBot(); if (waits()) watch(); };
