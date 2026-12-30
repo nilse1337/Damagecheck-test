@@ -22,6 +22,7 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2] === "-" ? "" : pr
   const db = await mf.getD1Database("DB"), T = {}, P = [["11111", "Owner", 35, "fighter"], ["22222", "Bella", 25, "cleric"], ["33333", "Carl", 22, "thief"], ["44444", "Dora", 28, "hunter"], ["55555", "Emil", 60, "priest"], ["66666", "Fay", 15, "magician"], ["77777", "Gus", 27, "page"]];
   for (const q of fs.readFileSync(path.join(R, "src/auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await db.prepare(q).run();
   await mf.dispatchFetch("https://a/online", {headers: {Origin: "https://damagecheck.it"}});
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM schemav").first()).n, 1);   // the tables are up to date: the next copy of the Worker answers after one read
   for (const [id, n, lv, job] of P){ T[n] = id[0].repeat(30); await db.prepare("INSERT INTO users (id, name, updated, created) VALUES (?, ?, 0, 1)").bind(id, "discord-" + n).run();
     await db.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)").bind(crypto.createHash("sha256").update(T[n]).digest("base64url"), id, Date.now() + 1e8).run();
     await db.prepare("INSERT INTO chars (world, name, shown, level, job, score, t, user, claimed, data, lvby, hide) VALUES ('windia', ?, ?, ?, ?, ?, 1, ?, 1, '{}', 'scan', ?)").bind(n.toLowerCase(), n, lv, job, lv * 100, id, n === "Carl" ? ",score," : null).run(); }
