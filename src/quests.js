@@ -1,7 +1,7 @@
 /* ================= AT A GLANCE: QUESTER =================
    The quests you still have to do on Quester (damagecheck.it/quester, same browser storage: "quester.v1"), what is in your quest log first. Never synced or picked a quest there = the tile sends you there first.
    Names, NPCs, what a quest asks and gives: Quester's own data/quester.json. The dots are those of About your job (geartiles.js). Only the live site and quester-proef/ on test share storage with this page */
-const QUESTER = location.hostname === "damagecheck.it" ? "quester/" : "quester-proef/", QT_MAX = 10;
+const QUESTER = /(damagecheck|party-finder)\.it$/.test(location.hostname) ? "quester/" : "quester-proef/", QT_MAX = 10;
 const QUESTS = {d:null, st:"idle"};
 function loadQuests(){
   if (QUESTS.st !== "idle") return; QUESTS.st = "loading";
