@@ -68,7 +68,9 @@
 <li><b>Your party or place in the queue:</b> your Discord id, your character's name, world, level, job and gear score, and what you are looking for.</li>
 <li><b>What a party leader fills in:</b> the title, requirements, channel, party instructions and a link to a voice chat.</li>
 <li><b>Alerts for yourself:</b> your Discord id, the direct message channel with the bot, and which parties you want to hear about.</li>
-<li><b>Alerts for a server:</b> the id of the server, the channel and the role to ping, and which parties to post.</li>
+<li><b>Queueing in a server:</b> if you use <code>/queue</code> in a channel of a server, we also keep which channel and server that was. The bot tags you there when a party suits you or a leader invites you, so others in that channel can see it. Use the command in a direct message with the bot if you don't want that.</li>
+<li><b>Alerts for a server:</b> the id of the server, the channel and the role to ping, which parties to post and how often.</li>
+<li><b>Against spam:</b> when you made your last parties, and which messages the bot posted about them. We use this for about ten minutes, and it is cleared the next time somebody makes a party.</li>
 <li><b>Flags:</b> if a leader flags a player, we keep who flagged whom, the character and the reason.</li>
 </ul>
 <p>With every command, Discord also sends us details such as your name and the server you are in. We use those to answer the command. The bot asks a server for three permissions: see channels, send messages and embed links. It has no access to the content of other people's messages and doesn't collect lists of members.</p>
@@ -92,7 +94,7 @@
 <h2 id="who-else-gets-data">6. Who else gets data</h2>
 <p>We use other companies to run the site. They only get what they need for their part:</p>
 <ul>
-<li><b>Cloudflare:</b> runs our server and database, and the check that you aren't a robot when you ask for help or flag a player.</li>
+<li><b>Cloudflare:</b> runs our server and database, and the check that you aren't a robot when you ask for help, flag a player or make a party on the site.</li>
 <li><b>GitHub:</b> hosts the website and keeps the scan pictures in a private storage.</li>
 <li><b>Discord:</b> logging in, the bot, its messages and your avatar.</li>
 <li><b>Anthropic (Claude):</b> an AI service that helps us build the site, train the scanner, carry out suggestions and make custom banners. It can process scan pictures and the text of your request for that.</li>
