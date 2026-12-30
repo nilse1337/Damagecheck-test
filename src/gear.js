@@ -511,7 +511,7 @@ function placeGear(g, forceSlot){
   // guess the item name from MeowDB: same subtype, base stats ≤ read stats, closest total
   const cands = ITEMS.filter(it => it.sub === g.sub && usable(it, S.char.cls) && GSTATS.every(([k]) => (it.st[k] || 0) <= (g.st[k] || 0) + 0.1));
   const score = it => GSTATS.reduce((s,[k]) => s + ((g.st[k] || 0) - (it.st[k] || 0)), 0) + Math.abs(it.lv - S.level)*0.01;
-  S.gear[slot] = g; S.gearSel = slot; S.gearAt = Date.now(); S.gearLv = S.level;   // for the 'update your gear' reminder
+  S.gear[slot] = g; S.gearSel = slot; S.gearAt = Date.now(); S.gearLv = S.level;
   return slot;
 }
 /* read a tooltip at its own size and also enlarged ×1.5 / ×2 (small or blurry screenshots read better enlarged); keep the best result */
@@ -1111,7 +1111,7 @@ const camCard = kind => liveScanOn() && scanBetaOn() ? betaCard(`<button type="b
 function phoneShot(kind, next){
   const what = kind === "gear" ? "Screenshots of your item tooltips" : kind === "cinfo" ? "Screenshot of your CHARACTER INFO window" : "Stat window screenshot, DETAIL open";
   const opt = (ico, t, sub) => `<span class="mpico" aria-hidden="true">${ico}</span><span class="mptxt"><b>${t}</b><small>${sub}</small></span>`;
-  return `<div class="mphoto${next ? " mpnext" : ""}">${next ? `<span class="mpstep">✓ Stats done · Step 3 · Equipment</span><b>🛡 Next: add your equipment</b>` : kind === "cinfo" ? "" : `<b>Choose how to import</b>`}
+  return `<div class="mphoto${next ? " mpnext" : ""}">${next ? `<span class="mpstep">✓ Stats done · Step 3 · Equipment</span><b>🛡 Do you want to scan your equipment too?</b>` : kind === "cinfo" ? "" : `<b>Choose how to import</b>`}
     ${kind === "cinfo" ? "" : `<button type="button" class="btn primary mpopt" data-impman="${kind}">${opt("✏️", kind === "gear" ? "Input equipment manually" : "Input all settings manually", kind === "gear" ? "Pick your items and their stats" : "Start with your character name")}</button>`}
     <label class="btn mpopt">${opt("🖼", "From gallery", what)}<input type="file" accept="image/*" ${kind === "gear" ? "multiple" : ""} hidden data-mphoto="${kind}"></label>
     ${camCard(kind)}
@@ -2537,7 +2537,7 @@ function renderImp(){
     else im.innerHTML = phone ? phoneShot("stat") : `<span class="scico">🖥</span><span class="sctxt"><b>Share MapleStory screen</b><small>Stats and equipment are read straight from MapleStory — step by step.</small></span><button class="btn small go" data-livestat="1">Share Maple screen</button>`;
     ["impIntro","drop"].forEach(i => show(i, !phone && !(shotFull && !IMPW.only))); show("impApply", !shotFull); show("impNext", shotFull);
     ["impSumStat","impSumGear","impGear","impBuild","impSumBuild","impDone"].forEach(i => set(i, ""));
-    set("impSteps", shotFull ? `<span class="cur">1 · Stats</span><span>2 · Character</span><span>3 · Equipment</span><span>4 · Build</span><span>5 · All set</span>` : "");
+    set("impSteps", shotFull ? `<span class="cur">1 · Stats</span><span>2 · Character</span><span>3 · Equipment (optional)</span><span>4 · Build</span><span>5 · All set</span>` : "");
     return;
   }
   const st = IMPW.step, order = ["stat","check","cinfo","gear","build","done"], at = order.indexOf(st === "cinfocheck" ? "cinfo" : st);
@@ -2545,7 +2545,7 @@ function renderImp(){
   const badge = TESS.state === "off" ? "" : TESS.state === "ready" ? `<span class="tbadge ok" title="Text is read with Tesseract${TESS.mode === 'page' ? ' (on the page)' : ''}">🔬 Precise scanner on</span>`
     : TESS.state === "fail" ? `<span class="tbadge bad" title="${esc(TESS.err)}">⚠ Precise scanner couldn't start — basic reader</span>` : `<span class="tbadge">⏳ Loading precise scanner…</span>`;
   set("impSteps", badge + (IMPW.only === "gear" ? chip("1 · Equipment", 3, 3) + chip("2 · All set", 5, 5) : IMPW.only === "stat" ? chip("1 · Stats", 0, 1) + (IMPW.lvl ? chip("2 · All set", 5, 5) : chip("2 · Character", 2, 2) + chip("3 · All set", 5, 5))
-    : chip("1 · Stats", 0, 1) + chip(IMPW.crUsed ? "2 · Picture from ClassicRank" : "2 · Character", 2, 2) + chip("3 · Equipment", 3, 3) + chip("4 · Build", 4, 4) + chip("5 · All set", 5, 5)));
+    : chip("1 · Stats", 0, 1) + chip(IMPW.crUsed ? "2 · Picture from ClassicRank" : "2 · Character", 2, 2) + chip("3 · Equipment (optional)", 3, 3) + chip("4 · Build", 4, 4) + chip("5 · All set", 5, 5)));
   ["impIntro","drop"].forEach(i => show(i, false)); show("impApply", false); show("impNext", st === "check");
   show("impResult", st === "check");
   im.className = ""; im.style.display = st === "stat" || st === "check" || st === "cinfo" || st === "cinfocheck" || (shotFull && st === "gear") ? "" : "none";
@@ -2639,7 +2639,7 @@ function renderImp(){
         if (usesStars() && got.includes("stars")) tot.watk = (tot.watk || 0) + curStar()[1];
         const parts = GSTATS.filter(([k]) => tot[k]).map(([k, l]) => `<b>${l} ${tot[k] > 0 ? '+' : ''}${Math.round(tot[k]*10)/10}</b>`).concat(EXSTATS.filter(([k]) => ex[k]).map(([k, l]) => `${l} +${ex[k]}`));
         return parts.length ? `<div class="imptotal"><span>Total from your equipment</span><div>${parts.join(' · ')}</div></div>` : ''; })() : ''}${usesStars() ? `<div class="impammo"><div class="note"><b>Your ${ammoName().toLowerCase()}</b> — hover them in game, or pick them here:</div><div class="ammorow">${AMMO().map(x => `<button data-star="${esc(x[0])}" class="${x[0] === curStar()[0] && S[ammoKey()] ? 'on' : ''}" title="${esc(x[0])} · W.ATK +${x[1]}"><img src="icons/${x[2]}.png" referrerpolicy="no-referrer" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'"><b>+${x[1]}</b></button>`).join("")}</div></div>` : ''}
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">${IMPW.only === "gear" ? `<button class="btn" data-close="impModal">Cancel</button>${got.length ? '<button class="btn primary" data-impgo="done">Looks good ▸</button>' : ''}` : `<button class="btn" data-impgo="build" data-impskip="1">Skip equipment</button>${got.length ? '<button class="btn primary" data-impgo="build">Looks good — next: build ▸</button>' : ''}`}</div></div></div>`);
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end;margin-top:12px">${IMPW.only !== "gear" && !got.length ? '<span class="note" style="flex:1 1 220px"><b>Scanning your equipment is optional.</b> You can also add it later under <b>Gear &amp; Upgrades</b>.</span>' : ''}${IMPW.only === "gear" ? `<button class="btn" data-close="impModal">Cancel</button>${got.length ? '<button class="btn primary" data-impgo="done">Looks good ▸</button>' : ''}` : `<button class="btn ${got.length ? '' : 'primary'}" data-impgo="build" data-impskip="1">Skip equipment${got.length ? '' : ' ▸'}</button>${got.length ? '<button class="btn primary" data-impgo="build">Looks good — next: build ▸</button>' : ''}`}</div></div></div>`);
   } else set("impGear", "");
   // step 3: the build, from your base stats (stat window minus the gear you just scanned)
   const gk = buildGroup(), G = gk ? BUILDS[gk] : null, auto = gk ? detectBuild() : null, bcur = gk ? ((S.builds && S.builds[gk]) || auto) : null;
