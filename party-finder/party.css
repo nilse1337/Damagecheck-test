@@ -77,7 +77,7 @@ html body.pfg.light{--bg:#e9f1ec;--panel:#fff;--panel2:#f3f8f5;--line:#cddbd3;--
 .pf-mine .pf-slots{display:grid}.pf-mine .pf-slots li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pf-mine .pf-slots li > div{margin-right:auto}.pf-mine .pf-free{justify-content:center}
 .pf-state{padding:10px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--line2);font-weight:700}.pf-state.pf-ready{border-color:var(--gold);color:var(--gold)}
 .pf-acts{display:flex;flex-wrap:wrap;gap:10px}.pf .pf-mine > * + *{margin-top:14px}
-.pf-skel{height:118px;opacity:.6}.pf-bot .seg{margin:12px 0 4px}.pf-bot dl{margin:0}.pf-bot ol{margin:10px 0 16px;padding-left:20px;display:grid;gap:8px}.pf-bot code{font:600 13px var(--mono);color:var(--accent)}.pf-bot dt{margin-top:12px;font:600 14px var(--mono);color:var(--accent)}.pf-bot dd{margin:2px 0 0}.pf-bot .btn[aria-disabled=true]{opacity:.6;pointer-events:none}
+.pf-skel{height:118px;opacity:.6}.pf-botH{display:block;margin-top:12px}.pf-bot ol{margin:10px 0 16px;padding-left:20px;display:grid;gap:8px}.pf-bot code{font:600 13px var(--mono);color:var(--accent)}.pf-bot .btn[aria-disabled=true]{opacity:.6;pointer-events:none}
 
 /* ---------- the window with the map of your party ---------- */
 /* as high as the screen: % and not dvh, which is too much where the site is made 10% bigger (html zoom) */
