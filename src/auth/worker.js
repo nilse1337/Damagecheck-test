@@ -1450,10 +1450,15 @@ async function lfAgain(env, g){
 async function lfServers(env){
   const G = await dcApi(env, "/users/@me/guilds?limit=200"); if (!Array.isArray(G)) return; const known = (await env.DB.prepare("SELECT guild FROM partyguilds").all()).results.map(r => r.guild);
   if (G.length < 200) for (const id of known.filter(id => !G.some(g => g.id === id)).slice(0, 5)){ await lfOff(env, id); await env.DB.prepare("DELETE FROM partyguilds WHERE guild = ?").bind(id).run(); }
-  for (const {id} of G.filter(g => !known.includes(g.id)).slice(0, 3)){ if (!(await env.DB.prepare("INSERT OR IGNORE INTO partyguilds (guild, t) VALUES (?, 0)").bind(id).run()).meta.changes) continue;
-    const s = await dcApi(env, `/guilds/${id}`); if (!s) continue; const hi = {content: `<@${s.owner_id}> Thanks for the invite! Press **Start setup** to pick where I work and which channel becomes the party channel. Only the owner of this server can do this.`, allowed_mentions: {users: [s.owner_id]}, components: [dcRow(dcBtn("Start setup", "setup:open", 3))]};
-    if (s.system_channel_id && await dcApi(env, `/channels/${s.system_channel_id}/messages`, "POST", hi)) continue;
-    const c = (await dcApi(env, `/guilds/${id}/channels`) || []).filter(c => c.type === 0).sort((a, b) => a.position - b.position); for (const x of c.slice(0, 3)) if (await dcApi(env, `/channels/${x.id}/messages`, "POST", hi)) break; }   // no channel for welcome messages
+  for (const {id} of G.filter(g => !known.includes(g.id)).slice(0, 3)) await lfHello(env, id);   // only when Discord's own message about the invite didn't arrive
+}
+// the setup itself in the server, right after the invite. Not twice in two minutes, and not where the bot runs a channel already
+async function lfHello(env, id){
+  const now = Date.now(); if (!(await env.DB.prepare("INSERT INTO partyguilds (guild, t) VALUES (?1, ?2) ON CONFLICT(guild) DO UPDATE SET t = ?2 WHERE lfp IS NULL AND t < ?2 - 120000").bind(id, now).run()).meta.changes) return;
+  let s = null; for (let n = 0; n < 4 && !s; n++){ if (n) await new Promise(f => setTimeout(f, 1500)); s = await dcApi(env, `/guilds/${id}`); } if (!s) return;   // the message can be earlier than the bot itself
+  const {flags, ...m} = lfPick(await lfRow(env, id), `<@${s.owner_id}> Thanks for the invite! Pick below where I work. Only the owner of this server can do this.`), hi = {...m, allowed_mentions: {users: [s.owner_id]}};
+  if (s.system_channel_id && await dcApi(env, `/channels/${s.system_channel_id}/messages`, "POST", hi)) return;
+  const c = (await dcApi(env, `/guilds/${id}/channels`) || []).filter(c => c.type === 0).sort((a, b) => a.position - b.position); for (const x of c.slice(0, 3)) if (await dcApi(env, `/channels/${x.id}/messages`, "POST", hi)) break;   // no channel for welcome messages
 }
 // everything back as it should be: name, topic, rights, no messages of others, the button at the bottom
 async function lfGuard(env, g){
@@ -1609,13 +1614,14 @@ async function lfDo(env, ctx, i, click, id, rows, g, only, say){
   return op === "db2" ? text("Your party is disbanded.") : op === "pr2" ? text(`**${n}** leads the party now.`) : show(a.p, op === "go" ? "Your party has started." : `${n} is out of your party.`);
 }
 /* ---- /setup: only the owner of the server ---- */
+function lfPick(g, head){   const L = JSON.parse(g && g.chans || "[]"), pick = (custom_id, placeholder, ids, max) => dcRow({type: 8, custom_id, placeholder, channel_types: [0], min_values: 0, max_values: max, default_values: ids.map(id => ({id, type: "channel"}))});
+  return {flags: 64, allowed_mentions: {parse: []}, content: [head, `**Channels where my commands work:** ${L.length ? L.map(c => `<#${c}>`).join(", ") : "all of them"}`, `**Party channel:** ${g && g.lfp ? `<#${g.lfp}>` : "none yet"}`, "", "I take the party channel over: only I can write in it, and what somebody changes there I put back within a minute. Its old messages stay. Who can see it is up to you.", "Use /setup again to change this."].filter(x => x !== undefined).join("\n"), components: [pick("setup:chans", "Channels where my commands work", L, 25), pick("setup:lfp", "The party channel", g && g.lfp ? [g.lfp] : [], 1)]}; }
 async function lfSetup(env, ctx, i, click, id, g, only, say){
   const s = i.guild_id && await dcApi(env, `/guilds/${i.guild_id}`); if (!i.guild_id) return only("Use this in your server."); const again = [dcLink("Give the permissions", lfInvite(env, i.guild_id))];
   if (!s) return only("I'm not in this server yet. Add me first.", again); if (s.owner_id !== id) return only("Only the owner of this server can do this.");
   const have = BigInt(i.app_permissions || 0); if (!(have & 8n) && (have & LF_NEED) !== LF_NEED) return only("I need more permissions to run a party channel: manage channels, roles, messages and threads. Press the button, choose this server again, and use /setup once more.", again);
-  const panel = (g, head) => { const L = JSON.parse(g && g.chans || "[]"), pick = (custom_id, placeholder, ids, max) => dcRow({type: 8, custom_id, placeholder, channel_types: [0], min_values: 0, max_values: max, default_values: ids.map(id => ({id, type: "channel"}))});
-    return {flags: 64, allowed_mentions: {parse: []}, content: [head, `**Channels where my commands work:** ${L.length ? L.map(c => `<#${c}>`).join(", ") : "all of them"}`, `**Party channel:** ${g && g.lfp ? `<#${g.lfp}>` : "none yet"}`, "", "I take the party channel over: only I can write in it, and what somebody changes there I put back within a minute. Its old messages stay. Who can see it is up to you.", "Use /setup again to change this."].filter(x => x !== undefined).join("\n"), components: [pick("setup:chans", "Channels where my commands work", L, 25), pick("setup:lfp", "The party channel", g && g.lfp ? [g.lfp] : [], 1)]}; };
-  if (!click || click[1] === "open") return say({type: 4, data: panel(g)}); const v = i.data.values || [];
+  const panel = (g, head) => { const {flags, ...m} = lfPick(g, head); return m; };   // the message stays private or public as it was
+  if (!click || click[1] === "open") return say({type: 4, data: lfPick(g)}); const v = i.data.values || [];
   if (click[1] === "chans"){ await env.DB.prepare("INSERT INTO partyguilds (guild, chans, t) VALUES (?1, ?2, 0) ON CONFLICT(guild) DO UPDATE SET chans = ?2").bind(i.guild_id, v.length ? JSON.stringify(v) : null).run(); return say({type: 7, data: panel(await lfRow(env, i.guild_id), "Saved.")}); }
   ctx.waitUntil((async () => { const no = v[0] ? await lfTake(env, i.guild_id, v[0]) : g && g.lfp ? await lfFree(env, g) : null; await dcApi(env, `/webhooks/${i.application_id}/${i.token}/messages/@original`, "PATCH", panel(await lfRow(env, i.guild_id), no || "Saved.")); })().catch(e => console.log("party setup", e.message)));
   return say({type: 6});
@@ -1624,7 +1630,8 @@ async function discord(req, env, ctx){
   const raw = await req.text(), hex = s => Uint8Array.from(String(s || "").match(/../g) || [], x => parseInt(x, 16)), say = o => new Response(JSON.stringify(o), {headers: {"Content-Type": "application/json"}}); let ok = false;
   try { const key = await crypto.subtle.importKey("raw", hex(env.DISCORD_PUBLIC_KEY), {name: "Ed25519"}, false, ["verify"]); ok = await crypto.subtle.verify({name: "Ed25519"}, key, hex(req.headers.get("X-Signature-Ed25519")), new TextEncoder().encode(req.headers.get("X-Signature-Timestamp") + raw)); } catch (e) {}
   if (!ok) return new Response("bad signature", {status: 401});
-  const i = JSON.parse(raw); if (i.type === 1) return say({type: 1});
+  const i = JSON.parse(raw); if (i.type === 0 || i.event){ const e = i.event || {}, g = (e.data || {}).guild; if (e.type === "APPLICATION_AUTHORIZED" && g) ctx.waitUntil(ensure(env).then(() => lfHello(env, g.id)).catch(e => console.log("party hello", e.message))); return new Response(null, {status: 204}); }   // Discord tells that a server invited the bot
+  if (i.type === 1) return say({type: 1});
   const only = (content, components) => say({type: 4, data: {content, flags: 64, allowed_mentions: {parse: []}, ...(components ? {components: [{type: 1, components}]} : {})}}), id = String(((i.member || i).user || {}).id); if (!okId(id)) return only("That didn't work.");
   const cmd = (i.data || {}).name, sub = ((i.data || {}).options || [])[0] || {}, o = Object.fromEntries((sub.options || []).map(x => [x.name, x.value])), rows = await pMine(env, id);
   if (i.type === 4){   // typing: the choices
