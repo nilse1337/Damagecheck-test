@@ -14,7 +14,7 @@
 //               POST /note takes the comment alone (the live site's feedback goes by mail and only pings this for the message).
 //               A comment is only shown to Niels as text: never followed, never acted on.
 const TEST_ORIGINS = [/^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
-const LIVE = /^https:\/\/(www\.)?damagecheck\.it$/;
+const LIVE = /^https:\/\/((www\.)?damagecheck|party-finder)\.it$/;
 // both sites may send scans; item feedback with photos only comes from the test site
 const ORIGINS = [...TEST_ORIGINS, LIVE];
 const MAX_BODY = 8e6, MAX_PHOTOS = 8, MAX_PHOTO = 2.5e6;
@@ -159,7 +159,7 @@ async function listReport(env, id, data, item, slot, when, thumb){
 async function noteOnly(req, env, origin){
   let b; try { const t = await req.text(); if (t.length > 8000) return {ok: false, error: "too big"}; b = JSON.parse(t); } catch (e) { return {ok: false, error: "bad json"}; }
   if (!b || typeof b !== "object" || !String(b.note || "").trim()) return {ok: false, error: "no note"};
-  const site = /damagecheck\.it$/.test(origin) ? "live" : "test";
+  const site = LIVE.test(origin) ? "live" : "test";
   const sent = await notify(env, {kind: b.kind === "contact" ? "contact" : "item", slot: b.slot, item: b.item, reason: b.reason, type: b.type, from: b.from, note: b.note, discord: b.discord, site}, req).catch(() => false);
   return {ok: true, notify: sent};
 }

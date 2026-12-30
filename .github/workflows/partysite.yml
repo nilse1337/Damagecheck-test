@@ -1,0 +1,56 @@
+name: party-finder.it
+
+# party-finder.it = the live site (Mob-Filer, main) with the party finder on its front page: src/deploy/party_site.sh, on Cloudflare as Worker "party-finder" (only files, no code).
+# Runs when Mob-Filer has something new. Change nothing there by hand: the next run replaces it.
+
+on:
+  schedule:
+    - cron: "9,24,39,54 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: partysite
+  cancel-in-progress: false
+
+jobs:
+  switch:   # on/off on the admin page (Actions tab); on when the login Worker can't be reached
+    runs-on: ubuntu-latest
+    outputs:
+      off: ${{ steps.s.outputs.off }}
+    steps:
+      - id: s
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if curl -fsS -m 20 --retry 2 -H "Origin: https://damagecheck.it" https://damagecheck-auth.damagecheck.workers.dev/online | grep -q '"partysite"'; then
+            echo "off=1" >> "$GITHUB_OUTPUT"; echo "::notice::Switched off on the admin page"; exit
+          fi
+          [ "$GITHUB_EVENT_NAME" = schedule ] || exit 0   # by hand: always
+          new=$(gh api repos/nilse1337/Mob-Filer/commits/main -q .sha)
+          old=$(curl -fsS -m 20 https://party-finder.damagecheck.workers.dev/version.txt || true)
+          if [ "$new" = "$old" ]; then echo "off=1" >> "$GITHUB_OUTPUT"; echo "Nothing new"; fi
+  deploy:
+    needs: switch
+    if: needs.switch.outputs.off != '1'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: src/deploy
+      - uses: actions/checkout@v4
+        with:
+          repository: nilse1337/Mob-Filer
+          path: live
+      - name: Put it on Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          bash src/deploy/party_site.sh live site
+          git -C live rev-parse HEAD | tr -d '\n' > site/version.txt
+          echo '{"name": "party-finder", "compatibility_date": "2026-12-01", "workers_dev": true, "assets": {"directory": "./site"}}' > wrangler.json
+          npx --yes wrangler@4 deploy
