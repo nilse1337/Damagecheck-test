@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path"), R = path.join(__dirname, "..")
 // Checked on 29 December 2026 with ms-classic.com, metacw.com and mapleclassicguide.com. Not in it: Moon Bunny's Rice Cake (Henesys), an event that ended on 9 December 2026
 const PQ = {
   kpq: {name: "Kerning City Party Quest", lv: 21, size: 4, min: 4, ch: {windia: "3 to 9", zenith: "3 to 4"}, at: "Lakelis in Kerning City", pic: "010003000"},
-  road: {name: "The Road Home", lv: 41, size: 4, min: 3, ch: {windia: "10 to 14", zenith: "5 to 6"}, at: "Moss Firefly in The Faded Threshold, after the quest Light for the Road", pic: "080004500"}};
+  road: {name: "The Road Home (FHPQ)", lv: 41, size: 4, min: 3, ch: {windia: "10 to 14", zenith: "5 to 6"}, at: "Moss Firefly in The Faded Threshold, after the quest Light for the Road", pic: "080004500"}};
 const CAP = 100;   // the highest level in the game (Niels, 29 December 2026). When an update raises it: change this, run this script, deploy
 const {RAW, MOB_MAPS, MAP_NAMES} = new Function("window", "document", "localStorage", ["raw.js", "logic.js", "mapspawns.js", "spawns.js"].map(rd).join("\n") + "\nreturn {RAW, MOB_MAPS, MAP_NAMES}")({}, {addEventListener(){}}, {getItem(){}, setItem(){}});
 const M = {};
