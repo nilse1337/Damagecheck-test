@@ -16,9 +16,9 @@ open(sys.argv[2],'w',encoding='utf-8').write(s)
 # the pages for search engines: same, kept out of Google here
 import glob,os,shutil
 a,t=os.path.dirname(sys.argv[1]),os.path.dirname(sys.argv[2])
-for k in ('monster','item','map'): shutil.rmtree(f'{t}/{k}',ignore_errors=True); shutil.copytree(f'{a}/{k}',f'{t}/{k}')
-for k in ('sitemap.xml','pages.css'): shutil.copy(f'{a}/{k}',t)
-for f in [f for k in ('monster','item','map') for f in glob.glob(f'{t}/{k}/**/*.html',recursive=True)]:
+for k in ('monster','item','map','training'): shutil.rmtree(f'{t}/{k}',ignore_errors=True); shutil.copytree(f'{a}/{k}',f'{t}/{k}')
+for k in ('sitemap.xml','pages.css','404.html'): shutil.copy(f'{a}/{k}',t)
+for f in [f for k in ('monster','item','map','training') for f in glob.glob(f'{t}/{k}/**/*.html',recursive=True)]:
     s=open(f,encoding='utf-8').read().replace('<head>','<head>\n<meta name="robots" content="noindex,nofollow">',1)
     open(f,'w',encoding='utf-8').write(s)
 PY

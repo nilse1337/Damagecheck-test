@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://damagecheck.it/</loc></url>
+  <url><loc>https://damagecheck.it/quester/</loc></url>
+  <url><loc>https://damagecheck.it/party-finder/</loc></url>
+  <url><loc>https://damagecheck.it/maple-leaf/</loc></url>
+  <url><loc>https://damagecheck.it/training/</loc></url>
+  <url><loc>https://damagecheck.it/api/</loc></url>
   <url><loc>https://damagecheck.it/monster/</loc></url>
   <url><loc>https://damagecheck.it/monster/snail/</loc></url>
   <url><loc>https://damagecheck.it/monster/blue-snail/</loc></url>

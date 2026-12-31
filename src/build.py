@@ -67,5 +67,7 @@ _j.dump(sorted(_pn), open('/home/claude/acc-sim/price_names.json','w'), separato
 import subprocess
 shutil.copy('/home/claude/acc-sim/index.html', '/tmp/index.full.html')
 for f in ('index.html', 'scan.js'): subprocess.run(['node', 'minify.js', '/home/claude/acc-sim/'+f], check=True)
+# Google reads only the first 2 MB of a page (developers.google.com/search/blog/2026/03/crawler-blog-post)
+import os; _kb=os.path.getsize('/home/claude/acc-sim/index.html')//1000; print('index.html', _kb, 'kB' + (': WARNING, Google stops reading at 2000 kB, move data to a file of its own' if _kb>1950 else ''))
 # pages for search engines (one per monster, item and map) and sitemap.xml
 subprocess.run(['node', 'pages.js', '/home/claude/acc-sim'], check=True)
