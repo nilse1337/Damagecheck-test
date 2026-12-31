@@ -38,7 +38,7 @@ function shareSync(){
 function shareGo(){
   if (location.hash === "#feedback"){   // a link from outside (Ko-fi): straight to the suggestion form, no welcome window; the address is free again after
     history.replaceState(null, "", location.pathname + location.search); WELCOME_PEEK = true; document.querySelector('[data-cfopen="idea"]').click(); }
-  if (/^#banner\b/.test(location.hash) && location.hostname !== "damagecheck.it"){ history.replaceState(null, "", location.pathname + location.search); setTimeout(bannerShow, 0); WELCOME_PEEK = true; }   // only on the test site (Niels): on the real one the window has no address
+  if (/^#banner\b/.test(location.hash) && !/(damagecheck|party-finder)\.it$/.test(location.hostname)){ history.replaceState(null, "", location.pathname + location.search); setTimeout(bannerShow, 0); WELCOME_PEEK = true; }   // only on the test site (Niels): on the real one the window has no address
   const x = shareRead(location.hash); NPC_LIT = x && x.p.get("npc") || ""; if (x) x.p.delete("npc"); let was = ""; try { was = sessionStorage.getItem("msacc-hash") || ""; } catch(e){}
   LINKED = false; listsOwn(); LINKED = !!x && !!String(x.p) && was !== "0" + location.hash;
   if (!x){ renderAll(); return; }

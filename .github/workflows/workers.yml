@@ -1,6 +1,7 @@
 # Puts the Cloudflare Workers live whenever their code changes on main (or by hand: Actions → Deploy workers → Run workflow).
 #   src/auth/worker.js  → Worker "damagecheck-auth"
 #   src/relay/worker.js → Worker "damagecheck-debug"
+#   src/partysite/worker.js → Worker "party-finder" (party-finder.it)
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
 #   CF_API_TOKEN   Cloudflare API token with "Workers Scripts: Edit" on the account
 #   CF_ACCOUNT_ID  the Cloudflare account id
@@ -22,13 +23,13 @@ name: Deploy workers
 on:
   push:
     branches: [main]
-    paths: ["src/auth/worker.js", "src/auth/commands.json", "src/relay/worker.js"]
+    paths: ["src/auth/worker.js", "src/auth/commands.json", "src/relay/worker.js", "src/partysite/worker.js"]
   workflow_dispatch:
     inputs:
       which:
         description: Which Worker
         type: choice
-        options: [both, damagecheck-auth, damagecheck-debug]
+        options: [both, damagecheck-auth, damagecheck-debug, party-finder]
         default: both
 permissions:
   contents: read
@@ -77,7 +78,7 @@ jobs:
           API="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts"
           deploy() {    # $1 = Worker name, $2 = file
             local date
-            date=$(curl -fsS -H "Authorization: Bearer $CF_API_TOKEN" "$API/$1/settings" | jq -r '.result.compatibility_date // empty')
+            date=$(curl -fsS -H "Authorization: Bearer $CF_API_TOKEN" "$API/$1/settings" | jq -r '.result.compatibility_date // empty') || true   # a new Worker has none yet
             [ -n "$date" ] || date="2024-09-23"
             jq -n --arg d "$date" '{main_module: "worker.js", compatibility_date: $d, keep_bindings: ["plain_text", "secret_text", "d1", "kv_namespace", "r2_bucket", "durable_object_namespace", "service", "queue", "analytics_engine", "ai", "browser", "vectorize", "hyperdrive", "version_metadata"]}' > meta.json
             curl -fsS -X PUT "$API/$1" -H "Authorization: Bearer $CF_API_TOKEN" \
@@ -85,6 +86,8 @@ jobs:
               -F "worker.js=@$2;filename=worker.js;type=application/javascript+module" | jq -e '.success' > /dev/null
             echo "Deployed $1 from $2 (compatibility date $date)"
           }
+          deploy party-finder src/partysite/worker.js
+          if [ "$WHICH" = "party-finder" ]; then exit 0; fi
           if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-debug" ]; }; then
             deploy damagecheck-auth src/auth/worker.js
             if [ -n "$CLASSICRANK_KEY" ]; then
