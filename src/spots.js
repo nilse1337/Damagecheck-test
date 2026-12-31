@@ -71,6 +71,5 @@ document.addEventListener("submit", async ev => {
   const f = ev.target; if (f.id !== "advForm") return; ev.preventDefault(); if (!SPOT.pic) return toast("Pick a picture of 160 × 600 pixels or bigger first."); const b = f.querySelector(".btn.primary"), v = n => f.elements[n].value.trim(); b.disabled = true;
   let r = {}; try { r = await __dcPost("/spotask", {name:v("name"), link:v("link"), weeks:+v("weeks"), pic:SPOT.pic}); } catch(e){} b.disabled = false;
   if (!r.ok) return toast(r.error === "too many" ? "You already have 3 open requests. Wait for our answer first." : r.error === "not logged in" ? "Log in with Discord first." : r.error === "bad link" ? "Use a link that starts with https://" : "Not sent. Try again in a moment.");
-  waNote({kind:"contact", type:"idea", note:`Ad request: ${v("name")} · ${v("weeks")} week(s) · ${v("link")}`, discord:typeof dbgUser === "function" ? dbgUser() : undefined});
   f.reset(); SPOT.pic = null; $("advPic").innerHTML = ""; toast("✓ Request sent. Follow it in your inbox, behind your Discord picture."); advMine();
 });
