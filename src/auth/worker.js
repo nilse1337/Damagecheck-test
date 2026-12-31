@@ -692,16 +692,22 @@ const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b
 const forget = (env, id) => ["UPDATE kofi SET user = NULL, info = NULL, ok = COALESCE(ok, 0) WHERE user = ?", "DELETE FROM kofiwait WHERE user = ?", "DELETE FROM kofilink WHERE user = ?", "DELETE FROM bannerpics WHERE id IN (SELECT id FROM banners WHERE user = ?)", "DELETE FROM banners WHERE user = ?", "DELETE FROM push WHERE user = ?", "DELETE FROM spotpics WHERE id IN (SELECT id FROM spots WHERE user = ?)", "DELETE FROM spots WHERE user = ?", "DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "UPDATE suggestions SET about = NULL WHERE about = ?", "DELETE FROM pclear WHERE user = ?", "DELETE FROM apikeys WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", ...mlForget("SELECT 'c:' || world || '/' || name FROM chars WHERE user = ?1"), "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?", ...ML_FORGET].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
-  const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(), qu = !!b && b.app === "quester", ct = !qu && !!b && b.kind === "contact"; if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
+  const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(), qu = !!b && b.app === "quester", ct = !qu && !!b && b.kind === "contact";
+  // the contact form: {} gives the public key of Cloudflare's spam filter, a message needs the proof the filter gave the page. Opened on Advertise (ad): we must be able to answer
+  if (ct && b.msg === undefined) return env.TURNSTILE_SITEKEY && env.TURNSTILE_SECRET ? out({ok: true, sitekey: env.TURNSTILE_SITEKEY}) : out({ok: false, error: "not set up"}, 503);
+  if (ct && b.ad && plain(b.from, 80).length < 2) return out({ok: false, error: "no sender"}, 400);
+  if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
   // at most 5 an hour from one address and 200 a day in all; the address is only kept (hashed) for that hour
   const ip = await sha("sugg" + (req.headers.get("CF-Connecting-IP") || "?")), id = rand(16);
   await env.DB.prepare("DELETE FROM suggrate WHERE t < ?").bind(now - 36e5).run();
   const c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM suggrate WHERE ip = ?) AS one, (SELECT COUNT(*) FROM suggestions WHERE t > ?) AS every").bind(ip, now - 864e5).first();
   if (c.one >= 5 || c.every >= 200) return out({ok: false, error: "too many"}, 429);
+  // shortcut: a form without the filter still gets through on the real sites, until the page with it is live there
+  if (ct && !(b.token === undefined && /\.it$/.test(origin)) && !await tsOk(env, req, b.token)) return out({ok: false, error: "spam filter"}, 403);
   await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
     env.DB.prepare("INSERT INTO suggestions (id, user, uname, char, sender, msg, topic, site, status, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)").bind(id, user ? user.id : null, user ? user.name : null,
       plain(b.char, 60) || null, plain(b.from, 80) || null, msg, qu ? (QUESTER_PARTS.some(x => x[0] === b.part) ? b.part : "other") : ct ? "contact" : b.kind === "bug" ? "bug" : topicOf(msg), qu ? "quester" : /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
-  if (ct) await tg(env, `📥 Inbox, new message\n\nFrom: ${user ? `${user.name} (Discord ${user.id})` : "someone not logged in"}${b.from ? `\nE-mail or Discord in the form: ${tgText(b.from, 80)}` : ""}\n\n“${tgText(msg, 2000)}”\n\n${user ? "Answer" : "See it"}: https://damagecheck.it/admin.html#requests`, "contact");
+  if (ct) await tg(env, `${b.ad ? "📢 Question about an ad" : "📥 Inbox, new message"}\n\nFrom: ${user ? `${user.name} (Discord ${user.id})` : "someone not logged in"}${b.from ? `\nE-mail or Discord in the form: ${tgText(b.from, 80)}` : ""}\n\n“${tgText(msg, 2000)}”\n\n${user ? "Answer" : "See it"}: https://damagecheck.it/admin.html#requests`, "contact");
   // a problem or suggestion from the site's own form already reaches Telegram through the relay (/note); Quester's doesn't
   if (qu) await tg(env, `💡 Quester suggestion from ${user ? user.name : plain(b.from, 80) || "someone not logged in"}\n\n“${tgText(msg, 600)}”`, "quester");
   return out({ok: true, id});
