@@ -3644,7 +3644,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
 </div></div>
 <div class="modal" id="sfContact"><div class="panel" style="max-width:480px">
   <div class="mhead"><h3 id="cfTitle">✉ Contact</h3><button class="btn small" data-close="sfContact" style="margin-left:auto">✕</button></div>
-  <div class="seg cfseg" style="margin:0 0 10px"><button type="button" data-cftype="bug" class="on">🐞 Report a problem</button><button type="button" data-cftype="idea">💡 Give a suggestion</button></div>
+  <div class="seg cfseg" id="cfSeg" style="margin:0 0 10px"><button type="button" data-cftype="bug" class="on">🐞 Report a problem</button><button type="button" data-cftype="idea">💡 Give a suggestion</button></div>
   <p class="note" id="cfHint" style="margin:0 0 10px">Found a bug, a wrong number or a monster that's missing? Tell us what you were doing, your job and level.</p>
   <form id="cfForm" autocomplete="off">
     <textarea id="cfMsg" class="txt" rows="5" maxlength="2000" placeholder="Write your message…" style="width:100%;resize:vertical;min-height:110px;font-family:inherit"></textarea>
@@ -5928,16 +5928,18 @@ $("fSpecial").onchange = e => { S.showSpecial = e.target.checked; renderAll(); }
 $("btnResetFilters").onclick = () => { const L = listState(); if (L){ L.q = ""; L.cat = -1; if (L.f) L.f = {}; renderList(); return; } Object.assign(S, {search:"", region:"all", status:"all", elFilter:"all", exclude:[], showSpecial:false}); $("inSearch").value = ""; renderAll(); };
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-sfpop]"); if (b) $(b.dataset.sfpop).classList.add("open"); });
 document.querySelector(".sf-kofi").onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); const f = $("kofiFrame"); if (!f.firstChild) f.innerHTML = '<iframe src="https://ko-fi.com/damagecheck/?hidefeed=true&widget=true&embed=true&preview=true" title="Ko-fi" style="border:none;width:100%;display:block;background:#f9f9f9" height="640"></iframe>'; $("kofiModal").classList.add("open"); };
-/* contact form: messages go by e-mail through a form service (the address itself is only stored there, never in this page).
+/* contact form: a plain message ("contact") goes to our own server, which sends it to Niels's Telegram and the admin page. A problem or
+   suggestion goes by e-mail through a form service (the address itself is only stored there, never in this page).
    Spam guard: hidden trap field, a minimum time on the form, link limit, and at most 2 messages per day per browser */
 const CF_KEY = "2a05b34f-6a24-4fd8-8be1-ffe4ce137d09";
-let cfType = "bug", cfOpenedAt = 0;
-const cfSetType = t => { cfType = t; document.querySelectorAll("[data-cftype]").forEach(b => b.classList.toggle("on", b.dataset.cftype === t));
-  $("cfHint").textContent = t === "idea" ? "An idea for the tool, a feature you miss, or something that could be clearer? We read every suggestion." : "Found a bug, a wrong number or a monster that's missing? Tell us what you were doing, your job and level.";
-  $("cfMsg").placeholder = t === "idea" ? "Your suggestion…" : "What went wrong?"; };
+let cfType = "contact", cfOpenedAt = 0;
+const cfSetType = t => { cfType = t; const c = t === "contact"; $("cfSeg").style.display = c ? "none" : ""; document.querySelectorAll("[data-cftype]").forEach(b => b.classList.toggle("on", b.dataset.cftype === t));
+  $("cfHint").textContent = c ? "A question or anything else? Write us a message. " + (window.__dcIn && __dcIn() ? "Our answer comes in your inbox on this site." : "Leave your e-mail or Discord name if you want an answer.") : t === "idea" ? "An idea for the tool, a feature you miss, or something that could be clearer? We read every suggestion." : "Found a bug, a wrong number or a monster that's missing? Tell us what you were doing, your job and level.";
+  $("cfFrom").placeholder = c ? "Your e-mail or Discord name (optional)" : "Your name or Discord (optional, if you want an answer)";
+  $("cfMsg").placeholder = c ? "Your message…" : t === "idea" ? "Your suggestion…" : "What went wrong?"; };
 const cfSent = () => { let a = []; try { a = JSON.parse(localStorage.getItem("msacc-cf") || "[]"); } catch(e){} const day = Date.now() - 864e5; return a.filter(t => t > day); };
 document.addEventListener("click", ev => { const o = ev.target.closest("[data-cfopen]"), t = ev.target.closest("[data-cftype]");
-  if (o || (ev.target.closest('[data-sfpop="sfContact"]'))){ cfSetType(o ? o.dataset.cfopen : "bug"); cfOpenedAt = Date.now(); $("cfStatus").textContent = ""; $("cfStatus").className = "note"; }
+  if (o || (ev.target.closest('[data-sfpop="sfContact"]'))){ cfSetType(o ? o.dataset.cfopen : "contact"); cfOpenedAt = Date.now(); $("cfStatus").textContent = ""; $("cfStatus").className = "note"; }
   if (t){ ev.preventDefault(); cfSetType(t.dataset.cftype); } });
 $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
   const st = $("cfStatus"), say = (m, c) => { st.textContent = m; st.className = "note " + (c || ""); };
@@ -5949,12 +5951,15 @@ $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
   if (sent.length >= 2) return say("You can send 2 messages per day. Please try again tomorrow.", "near");
   if (!CF_KEY || CF_KEY.indexOf("__") === 0) return say("Sending isn't set up yet — please try again later.", "bad");
   $("cfSend").disabled = true; say("Sending…");
+  const done = () => { sent.push(Date.now()); try { localStorage.setItem("msacc-cf", JSON.stringify(sent)); } catch(e){} $("cfMsg").value = ""; say("✓ Sent. Thank you!", "ok"); };
   try {
+    if (cfType === "contact"){ const r = await __dcPost("/suggest", {kind:"contact", msg, from}); $("cfSend").disabled = false;
+      return r.ok ? done() : say(r.error === "too many" ? "Too many messages right now. Please try again in an hour." : "Couldn't send right now — please try again later.", "bad"); }
     const r = await fetch("https://api.web3forms.com/submit", {method:"POST", headers:{"Content-Type":"application/json", Accept:"application/json"},
       body: JSON.stringify({access_key:CF_KEY, subject:`[Damage Check] ${cfType === "idea" ? "Suggestion" : "Problem report"}`, from_name:"Damage Check site", botcheck:"",
         name: from || "anonymous", message: msg, page: location.href, character: `${jobOf().label} Lv ${S.level}`, browser: navigator.userAgent})});
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.success !== false){ sent.push(Date.now()); try { localStorage.setItem("msacc-cf", JSON.stringify(sent)); } catch(e){} $("cfMsg").value = ""; say("✓ Sent. Thank you!", "ok");
+    if (r.ok && j.success !== false){ done();
       waNote({kind:"contact", type:cfType, from, note:msg, discord:typeof dbgUser === "function" ? dbgUser() : undefined});
       if (cfType === "idea" && window.__dcSuggest) __dcSuggest({msg, from, char:hasChar() ? `${S.charName || "No name"} · ${jobOf().label} Lv ${S.level}` : ""}); }
     else say("Couldn't send right now — please try again later.", "bad");

@@ -653,6 +653,7 @@ const TOPICS = [["scanner", "Scanner & import", /\b(scan\w*|ocr|screenshots?|imp
   ["account", "Account & characters", /\b(accounts?|log ?in|discord|sync\w*|sav(e|ed|ing)|history|characters?|profiles?)\b/gi],
   ["api", "API keys", /(?!)/g],   // sent from the page api/ (apiKey below), never guessed from words. Accepted = the sender can make a key; declined afterwards = the key stops
   ["help", "Asked for help", /(?!)/g],   // from the inbox (help below)
+  ["contact", "Contact messages", /(?!)/g],   // the plain contact form (suggest, kind "contact")
   ["party", "Flagged players", /(?!)/g],   // by a party leader (partyReport); about = the account of who was reported, only for admins
   ["social", "Maple Leaf reports", /(?!)/g],   // a reported post (social, op "report")
   ["other", "Other", null]];
@@ -666,7 +667,7 @@ const plain = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0009\u000b
 const forget = (env, id) => ["UPDATE kofi SET user = NULL, info = NULL, ok = COALESCE(ok, 0) WHERE user = ?", "DELETE FROM kofiwait WHERE user = ?", "DELETE FROM kofilink WHERE user = ?", "DELETE FROM bannerpics WHERE id IN (SELECT id FROM banners WHERE user = ?)", "DELETE FROM banners WHERE user = ?", "DELETE FROM push WHERE user = ?", "DELETE FROM spotpics WHERE id IN (SELECT id FROM spots WHERE user = ?)", "DELETE FROM spots WHERE user = ?", "DELETE FROM letters WHERE sugg IN (SELECT id FROM suggestions WHERE user = ?)", "UPDATE suggestions SET user = NULL, uname = NULL, char = NULL, sender = NULL WHERE user = ?", "UPDATE suggestions SET about = NULL WHERE about = ?", "DELETE FROM pclear WHERE user = ?", "DELETE FROM apikeys WHERE user = ?", "DELETE FROM medals WHERE user = ?", "DELETE FROM charfree WHERE user = ?", "DELETE FROM invited WHERE by = ?", ...mlForget("SELECT 'c:' || world || '/' || name FROM chars WHERE user = ?1"), "DELETE FROM charlevels WHERE EXISTS (SELECT 1 FROM chars c WHERE c.world = charlevels.world AND c.name = charlevels.name AND c.user = ?)", "DELETE FROM chars WHERE user = ?", ...ML_FORGET].map(q => env.DB.prepare(q).bind(id));
 async function readSmall(req){ const t = await req.text(); if (t.length > 12000) return null; try { const b = JSON.parse(t); return b && typeof b === "object" ? b : null; } catch (e) { return null; } }
 async function suggest(req, env, user, origin, out){
-  const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(), qu = !!b && b.app === "quester"; if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
+  const b = await readSmall(req), msg = plain(b && b.msg, 2000), now = Date.now(), qu = !!b && b.app === "quester", ct = !qu && !!b && b.kind === "contact"; if (msg.length < 10) return out({ok: false, error: "no message"}, 400);
   // at most 5 an hour from one address and 200 a day in all; the address is only kept (hashed) for that hour
   const ip = await sha("sugg" + (req.headers.get("CF-Connecting-IP") || "?")), id = rand(16);
   await env.DB.prepare("DELETE FROM suggrate WHERE t < ?").bind(now - 36e5).run();
@@ -674,7 +675,7 @@ async function suggest(req, env, user, origin, out){
   if (c.one >= 5 || c.every >= 200) return out({ok: false, error: "too many"}, 429);
   await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
     env.DB.prepare("INSERT INTO suggestions (id, user, uname, char, sender, msg, topic, site, status, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)").bind(id, user ? user.id : null, user ? user.name : null,
-      plain(b.char, 60) || null, plain(b.from, 80) || null, msg, qu ? (QUESTER_PARTS.some(x => x[0] === b.part) ? b.part : "other") : topicOf(msg), qu ? "quester" : /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
+      plain(b.char, 60) || null, plain(b.from, 80) || null, msg, qu ? (QUESTER_PARTS.some(x => x[0] === b.part) ? b.part : "other") : ct ? "contact" : topicOf(msg), qu ? "quester" : /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
   return out({ok: true, id});
 }
 // {ids: the ids this browser has}: its accepted suggestions, plus those of the logged-in account, not thanked yet. {seen: ids}: the thank-you was shown
@@ -682,7 +683,7 @@ async function thanks(req, env, user, out){
   const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
   const seen = list(b.seen), ids = list(b.ids);
   if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
-  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND topic IS NOT 'api' AND topic IS NOT 'help' AND topic IS NOT 'party' AND topic IS NOT 'social' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND topic IS NOT 'api' AND topic IS NOT 'help' AND topic IS NOT 'contact' AND topic IS NOT 'party' AND topic IS NOT 'social' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
   return out({ok: true, thanks: results.map(r => r.id), letter: !!user && results.some(r => r.letter && r.user === user.id)});   // letter: there is an unread personal message with it, in the inbox
 }
 // the inbox: the conversations an admin started about a suggestion, only those of the logged-in account. {seen: id}: read up to this message; {to: suggestion, msg}: write back
@@ -698,7 +699,7 @@ async function inbox(req, env, user, out){
   // a request for an ad is a conversation from the start, anything else once there is a message
   const L = await withLetters(env.DB, "WHERE user = ? AND (topic = 'ads' OR EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id)) ORDER BY COALESCE((SELECT MAX(t) FROM letters WHERE sugg = suggestions.id), t) DESC LIMIT 50", user.id);
   const A = L.some(s => s.topic === "ads") ? (await env.DB.prepare("SELECT s.id, s.weeks, s.state, s.til, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id WHERE s.user = ?").bind(user.id).all()).results : [], spot = id => { const a = A.find(x => x.id === id); return a && {weeks: a.weeks, price: SPOT_PRICE[a.weeks], state: a.state, til: a.til, pic: a.pic}; };
-  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: s.topic === "help" || s.topic === "party" ? "new" : s.status, ad: s.topic === "ads", spot: spot(s.id), api: s.topic === "api", kofi: s.topic === "kofi", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
+  return out({ok: true, talks: L.map(s => ({id: s.id, msg: s.msg, status: ["help", "contact", "party"].includes(s.topic) ? "new" : s.status, ad: s.topic === "ads", spot: spot(s.id), api: s.topic === "api", kofi: s.topic === "kofi", t: s.t, letters: s.letters.map(l => ({id: l.id, admin: l.admin, msg: l.msg, t: l.t, fresh: !!l.admin && !l.readt}))}))});
 }
 // the proof Cloudflare's spam filter (Turnstile) gave the page; it works once
 const tsOk = async (env, req, token) => (await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {method: "POST", headers: {"Content-Type": "application/json"},
@@ -2250,7 +2251,7 @@ async function admin(req, url, env, me, out){
     const scans = ids.map(id => ({id, changed: changed[id] || null, user: who[id] && who[id].user || null, uname: who[id] && who[id].user ? who[id].name || "" : "", created: who[id] && who[id].t || null}));
     return out({ok: true, setup: true, repo: env.DEBUG_REPO, scans});
   }
-  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), pmarks: await pMarks(env), requests: await withLetters(db, "WHERE topic IS NOT 'ads' AND topic IS NOT 'kofi' ORDER BY t DESC LIMIT 1000")});
+  if (p === "requests" && req.method === "GET") return out({ok: true, topics: topicList(), qtopics: questerList(), pmarks: await pMarks(env), requests: await withLetters(db, "WHERE topic IS NOT 'ads' AND topic IS NOT 'kofi' ORDER BY t DESC LIMIT 1000"), ads: await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100")});
   if (p === "spots" && req.method === "GET"){
     const C = (await db.prepare("SELECT user, shown, name, level, job FROM chars WHERE user IN (SELECT user FROM spots) ORDER BY level DESC").all()).results;
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
