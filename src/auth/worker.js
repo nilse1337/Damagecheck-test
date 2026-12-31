@@ -974,12 +974,25 @@ async function crLevels(env, now){
       await db.batch(P.map(c => ok(c) ? db.prepare("UPDATE chars SET level = ?, lvby = 'cr', score = NULL WHERE world = ? AND name = ? AND level IS NULL").bind(D.get(c.name).level, world, c.name) : db.prepare("INSERT OR REPLACE INTO charmiss (name, t) VALUES (?, ?)").bind(c.name, now)));
       await nap(1000); } }
 }
+const moveWorld = async (db, to, name, user = null) => { const from = WORLDS.find(w => w !== to);   // user: only that account's page
+  if ((await db.prepare("UPDATE OR IGNORE chars SET world = ?1 WHERE world = ?2 AND name = ?3 AND (?4 IS NULL OR user = ?4)").bind(to, from, name, user).run()).meta.changes)
+    await db.batch(["charlevels", "mlstate"].map(t => db.prepare(`UPDATE OR IGNORE ${t} SET world = ? WHERE world = ? AND name = ?`).bind(to, from, name))); };
+/* pages in the wrong world: a name exists in only one, and ClassicRank says which. Once a day, and right away the first time; worldbak = where everything stood before that (Niels, 31 Dec).
+   shortcut: 900 characters a day, picked at random; go through them in turns when there are many more */
+async function fixWorlds(env){
+  const db = env.DB; await db.prepare("CREATE TABLE IF NOT EXISTS worldbak AS SELECT world, name, t FROM chars").run();
+  const L = (await db.prepare("SELECT world, name, job, level FROM chars ORDER BY RANDOM() LIMIT 900").all()).results;
+  for (let i = 0; i < L.length; i += 60){ if (i) await nap(1000); if (!await crRoom(env, 1)) return; const P = L.slice(i, i + 60), t = await crGet(env, `/characters?names=${P.map(c => c.name).join(",")}&fields=name,level,family&limit=60`); if (!t) return; const D = JSON.parse(t).data;
+    for (const c of P){ const R = D.filter(d => String(d.name).toLowerCase() === c.name), d = R[0]; if (!d || !WORLDS.includes(d.world) || R.some(d => d.world === c.world) || d.level < (c.level || 1) - 3 || c.job !== "beginner" && FAM[d.family] && !FAM[d.family].test(c.job)) continue;   // someone else, or misread
+      await moveWorld(db, d.world, c.name); } }
+}
 let fillAt = 0;
 async function fillChars(env, user, hand){   // hand = the button on the Ranking tab: one group now ("count": only how many there are), answers {left, made, none: [[name, known on ClassicRank]]}, or {busy} / {off}
   const now = Date.now(), db = env.DB;
-  if (!user && !hand){ if (now - fillAt < 864e5) return; fillAt = now; if (!(await db.prepare("UPDATE charmiss SET t = ?1 WHERE name = '' AND t < ?1 - 86400000").bind(now).run()).meta.changes) return; }
+  const worlds = () => env.CLASSICRANK_KEY && fixWorlds(env).catch(e => console.log("worlds", e.message));
+  let first = false; if (!user && !hand){ if (now - fillAt < 864e5) return; fillAt = now; if ((first = !await db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'worldbak'").first())) await worlds(); if (!(await db.prepare("UPDATE charmiss SET t = ?1 WHERE name = '' AND t < ?1 - 86400000").bind(now).run()).meta.changes) return; }
   if (!env.CLASSICRANK_KEY || (await offKeys(env)).includes("scans")) return {off: true};
-  if (hand !== "count"){ if (!user) await fixPages(db); await crLevels(env, now); }
+  if (hand !== "count"){ if (!user) await fixPages(db); if (!user && !hand && !first) await worlds(); await crLevels(env, now); }
   const miss = new Set((await db.prepare("SELECT name FROM charmiss WHERE t > ?").bind(now - MISS_KEEP).all()).results.map(r => r.name)), L = new Map();
   const add = (c, v) => { try { v = JSON.parse(v); } catch (e) { return; } const l = c.last && JSON.parse(c.last), s = l && readScan(l.vals, l.fix), ok = s && s.lv && /^[a-z]{4,14}$/.test(s.job);   // s: its last scan. Without one the saved level only helps to find the world
     if (ok) v = {...v, lv: s.lv, job: s.job, st: s.st, exp: {pct: s.exp}}; if (v && charName(v.name) && !miss.has(c.name) && !L.has(c.name) && /^[a-z]{4,14}$/.test(v.job) && +v.lv >= 1) L.set(c.name, {...c, v, lv: Math.round(v.lv), s: ok ? s : null, t: ok ? l.t : c.t}); };
@@ -1052,9 +1065,7 @@ async function saveScan(req, env, user, out, ctx){
   const c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM suggrate WHERE ip = ?1) AS n, (SELECT COUNT(*) FROM chars WHERE user = ?2 AND NOT (world = ?3 AND name = ?4)) AS own").bind(ip, me, b.world, key).first();
   if (c.n >= SCANS_HOUR || c.own >= CHAR_OWN) return out({ok: false, error: "too many"}, 429);
   // a name exists in only one world: your page from before the right world was known comes along, with what you hid and its levels
-  const other = WORLDS.find(w => w !== b.world);
-  if (me && (await env.DB.prepare("UPDATE OR IGNORE chars SET world = ? WHERE world = ? AND name = ? AND user = ?").bind(b.world, other, key, me).run()).meta.changes)
-    await env.DB.batch(["charlevels", "mlstate"].map(t => env.DB.prepare(`UPDATE OR IGNORE ${t} SET world = ? WHERE world = ? AND name = ?`).bind(b.world, other, key)));
+  if (me) await moveWorld(env.DB, b.world, key, me);
   const gear = charGear(b.gear);
   const hasGear = Object.keys(gear).length > 0 && (!!me || b.equip === true);   // equip: sent after the equipment step (a page from before 25 Dec could still hold the character before this one). A scan without equipment (only the stat window) leaves the equipment that is there
   // the equipment comes after the stat window: it never changes the level, and nothing of what an admin corrected
@@ -2239,7 +2250,8 @@ async function admin(req, url, env, me, out){
     const mr = u && await db.prepare("SELECT data, fix FROM medals WHERE user = ?").bind(id).first(), md = mr && JSON.parse(mr.data), own = u ? await ownsSecret(env, id) : [];
     const medals = u && {got: md && md.got || {}, border: [...(md && md.ev && md.ev.border || []), ...(own.includes("mitrandir") ? ["sakura"] : []), ...(own.includes("inakula") ? ["horntail"] : [])], frame: md && md.frame, fix: mr && mr.fix ? JSON.parse(mr.fix) : {}, off: (await offKeys(env)).filter(k => k.startsWith("border-")).map(k => k.slice(7))};
     const key = await db.prepare("SELECT t FROM apikeys WHERE user = ?").bind(id).first();   // the public API: when the key was made; it works while the last request in `requests` is accepted
-    return out({ok: true, apiKey: key ? key.t : null, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, medals, sessions, reports, guest, requests, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
+    const at = u && await db.prepare("SELECT world FROM chars WHERE name = LOWER((SELECT json_extract(data, '$.S.charName') FROM users WHERE id = ?)) ORDER BY t DESC LIMIT 1").bind(id).first();
+    return out({ok: true, world: at ? at.world : null, apiKey: key ? key.t : null, user: u ? Object.assign(pub(u), {style: u.style, created: u.created, updated: u.updated, size: (u.data || "").length, data: u.data ? JSON.parse(u.data) : null}) : null, medals, sessions, reports, guest, requests, topics: topicList(), qtopics: questerList(), askAI: isOwner(env, me.id), audit, ban, role, adminSince: adm ? adm.t : null, canManage: isOwner(env, me.id)});
   }
   if (p === "reports" && req.method === "GET"){
     const {results} = await db.prepare(REP + " ORDER BY t DESC LIMIT 300").all();

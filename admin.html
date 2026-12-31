@@ -335,7 +335,7 @@ async function showUser(id){
   main.innerHTML = `<p><a href="#users">← All accounts</a></p>
   <div class="grid">
   <div class="card profile"><div class="head">${pic ? `<img class="ch" src="${esc(pic)}" alt="">` : u ? `<img src="${esc(avOk(u.avatar))}" alt="">` : ""}<div><h2>${esc(S.charName || u && u.name || j.ban && "Banned user" || "No account")}${roleTag(j.role)}${j.ban ? '<span class="tag red">banned</span>' : ""}${self ? '<span class="tag">you</span>' : ""}</h2>
-    ${S.charName ? `<div>${esc([S.level && "Lv " + S.level, c.job].filter(Boolean).join(" · "))}</div>` : u ? `<div class="muted">No character${d ? " name" : ""}</div>` : ""}
+    ${S.charName ? `<div>${esc([S.level && "Lv " + S.level, c.job, worldName(j.world)].filter(Boolean).join(" · "))}</div>` : u ? `<div class="muted">No character${d ? " name" : ""}</div>` : ""}
     <div class="muted small">Discord ${u ? `<b>${esc(u.name)}</b> · ` : ""}id ${esc(id)} · <a href="https://discord.com/users/${esc(id)}" target="_blank" rel="noopener">open in Discord</a></div></div></div>
     <div class="kv">${u ? `<span>Account since</span><span>${esc(when(u.created))}</span><span>Last save</span><span>${u.updated ? esc(when(u.updated)) + " (" + ago(u.updated) + ")" : "never"}</span><span>Stored</span><span>${kb(u.size)}</span><span>Site style</span><span>${esc(STYLES[u.style] || "not known yet")}</span><span>API key</span><span>${esc(apiState(API[0], j))}</span>` : `<span>Account</span><span>deleted / never logged in</span>`}
       <span>Logins</span><span>${j.sessions.filter(s => s.expires > Date.now()).length} active${j.sessions.length ? ", last " + esc(when(j.sessions[0].start)) : ""}</span>
@@ -490,6 +490,7 @@ main.addEventListener("click", async e => {
 
 /* ClassicRank keeps a picture of every Classic World character (96×96, open to other sites); same as the site: as a data URL, or null */
 let CRPIC = null;
+const worldName = w => ({windia: "Windia", zenith: "Zenith"})[w];
 function crAvatar(name, world){ return new Promise(res => {
   const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; const to = setTimeout(() => res(null), 8000);
   im.onload = () => { clearTimeout(to); try { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(c.toDataURL("image/png")); } catch(e){ res(null); } };
@@ -501,11 +502,12 @@ async function act(e){
   const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a, id = cur && (cur.user ? cur.user.id : location.hash.split("=")[1]);
   if (a === "edit"){ openSec("char"); editor(); return; }
   // ClassicRank picture check: fetch a fresh picture of this character, show it next to the saved one, save only on "Use this picture"
-  if (a === "crpic"){ const S = cur.user.data.S || {}, w = String(S.cozyWorld || "windia").toLowerCase(), box = $("#crbox"); b.disabled = true; b.textContent = "Asking ClassicRank…";
-    const pic = await crAvatar(S.charName, w); b.disabled = false; b.textContent = "🔄 Refresh picture from ClassicRank";
+  if (a === "crpic"){ const S = cur.user.data.S || {}, box = $("#crbox"); let w = cur.world || String(S.cozyWorld || "windia").toLowerCase(); b.disabled = true; b.textContent = "Asking ClassicRank…";
+    let pic = await crAvatar(S.charName, w); if (!pic){ const o = w === "zenith" ? "windia" : "zenith"; pic = await crAvatar(S.charName, o); if (pic) w = o; }
+    b.disabled = false; b.textContent = "🔄 Refresh picture from ClassicRank";
     box.innerHTML = pic ? `<div class="row" style="align-items:center;gap:14px;margin-bottom:10px">${imgOk(S.charPic) ? `<div class="muted small">Saved<br><img src="${esc(S.charPic)}" alt="" style="width:96px;image-rendering:pixelated;border-radius:8px"></div>` : ""}<div class="muted small">ClassicRank now (${esc(w)})<br><img src="${esc(pic)}" alt="" style="width:96px;image-rendering:pixelated;border-radius:8px"></div>
       <div class="row" style="flex-direction:column;align-items:flex-start"><button class="btn acc" data-a="crsave">✓ Use this picture</button><button class="btn" data-a="crcancel">Cancel</button></div></div>`
-      : `<p class="muted small">ClassicRank has no picture of <b>${esc(S.charName)}</b> on ${esc(w)} right now.</p>`;
+      : `<p class="muted small">ClassicRank has no picture of <b>${esc(S.charName)}</b> right now, in Windia or Zenith.</p>`;
     CRPIC = pic; return; }
   if (a === "crcancel"){ $("#crbox").innerHTML = ""; CRPIC = null; return; }
   if (a === "crsave"){ if (!CRPIC) return; b.disabled = true;
@@ -811,7 +813,7 @@ async function rankInfo(name){
   const j = await api("/admin/ranking?char=" + encodeURIComponent(name)), r = j.scans[0], who = j.scans.find(x => x.user), a = j.account, o = RANK.find(x => x.char === name);
   // HP, MP, fame, defence and so on are only in the scan's text file
   let also = []; try { const x = await api("/admin/reportphotos?id=" + encodeURIComponent(r.id)); also = ((x.text || "").split("Also read:")[1] || "").trim().split("\n").map(l => l.match(/^(.+?) {2,}(.+)$/)).filter(Boolean); } catch (e) { if (e.message === "logged out") throw e; }
-  const kv = [["Gear score", o.score == null ? null : o.score.toLocaleString("en-US")], ["Job", o.job], ...VLAB.map(([k, l]) => [l, o.v[k]]), ...also.map(m => [m[1], m[2]])].filter(x => x[1] != null && x[1] !== "");
+  const kv = [["World", worldName(o.world)], ["Gear score", o.score == null ? null : o.score.toLocaleString("en-US")], ["Job", o.job], ...VLAB.map(([k, l]) => [l, o.v[k]]), ...also.map(m => [m[1], m[2]])].filter(x => x[1] != null && x[1] !== "");
   const items = x => Object.entries(x || {}).filter(([, g]) => g && g.name), seen = items(j.gear && j.gear.items), gear = seen.length ? seen : items(a && a.gear), eq = j.equip;
   return `<div class="grid">
     <div><div class="rpic"></div>${r.haspic ? `<img class="sp" data-pic="${esc(r.id)}" alt="Stat window">` : `<p class="muted">No picture</p>`}<button class="btn" data-photos="${esc(r.id)}" style="margin-top:8px">📷 Photos</button></div>
