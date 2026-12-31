@@ -5,18 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>One moment…</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-content:center;background:#14201d;color:#eef5f1;font:600 16px/1.5 system-ui,sans-serif}</style>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;background:#14201d;color:#eef5f1;font:600 16px/1.5 system-ui,sans-serif}main{max-width:340px;padding:24px;text-align:center}h1{margin:0 0 8px;font-size:22px}p{margin:0 0 18px}button{margin:0 5px;padding:10px 20px;border:1px solid #5fd4a2;border-radius:10px;background:none;color:inherit;font:inherit;cursor:pointer}#yes{background:#5fd4a2;color:#14201d}</style>
 </head>
 <body>
-<p>One moment…</p>
+<main><p>One moment…</p></main>
 <script>
 /* Between damagecheck.it and party-finder.it: brings your login along (src/auth.js sends you here): hop.html#<code>/<page to open>. The code works once, for a minute.
+   Logged out: hop.html#~<your scanned character>/<page to open>, and you choose if you want to use it here (Niels, 31 Dec).
    Only from our own sites: otherwise someone else's link could log you in to their account */
 (async () => {
-  const m = location.hash.match(/^#([\w-]{43})(\/.*)$/), go = m && new URL(location.origin + m[2]), to = go && go.origin === location.origin ? go.href : "./", K = "dc_auth_v1", M = "dc_sync_v1";
+  const m = location.hash.match(/^#(~[^/]*|[\w-]{43})(\/.*)$/), go = m && new URL(location.origin + m[2]), to = go && go.origin === location.origin ? go.href : "./", K = "dc_auth_v1", M = "dc_sync_v1",
+    rd = k => JSON.parse(localStorage.getItem(k) || "null") || {}, CH = "msacc-fire-ice-v4", HI = "msacc-history-v1", NO = "dc_hopno_v1";
   history.replaceState(null, "", location.pathname);
   try {
     if (m && /^https:\/\/(www\.)?(damagecheck|party-finder)\.it\/$/.test(document.referrer.replace(/^(https:\/\/[^/]+).*/, "$1/")) && !JSON.parse(localStorage.getItem(K) || "null")){
+      if (m[1][0] === "~"){
+        const {S, h} = JSON.parse(decodeURIComponent(m[1].slice(1))), now = rd(CH), id = S.charName + "|" + S.charImported;
+        if (now.charName === S.charName && now.charImported >= S.charImported || localStorage.getItem(NO) === id) return location.replace(to);   // already here, or you said no to this scan
+        const box = document.querySelector("main"); box.innerHTML = `<h1>Use your Damage Check character?</h1><p></p><button id="yes">Yes, use it</button><button id="no">No</button>`;
+        box.querySelector("p").textContent = `${S.charName}, level ${S.level}` + (now.charImported && now.charName ? `. It takes the place of ${now.charName} here.` : "");
+        box.onclick = ev => { const b = ev.target.id; if (!b) return;
+          try { if (b === "no") localStorage.setItem(NO, id);
+            else { const H = rd(HI); H.snaps = (H.snaps || []).filter(s => !h || s.id !== h.id).concat(h || []); localStorage.setItem(CH, JSON.stringify(S)); localStorage.setItem(HI, JSON.stringify(H)); } } catch(e){}
+          location.replace(to); };
+        return;
+      }
       const r = await (await fetch("https://damagecheck-auth.damagecheck.workers.dev/hop", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({code: m[1]}), signal: AbortSignal.timeout(6000)})).json();
       if (r.ok){ const old = JSON.parse(localStorage.getItem(M) || "null") || {}; localStorage.setItem(M, JSON.stringify({first: 1, gone: old.gone || []})); localStorage.setItem(K, JSON.stringify({token: r.token, user: null})); }   // as after a login with Discord
     }
