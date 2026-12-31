@@ -36,7 +36,7 @@ function frSorted(R, by){
 }
 const frJobLbl = j => ((JOBS[j] || {}).label || "").replace(/ \((1st job|3rd)\)$/, "");
 const frSeen = p => p.lvBy === "cr" ? "Level from ClassicRank" : "Last scan on Damagecheck: " + crDay(p.t, true);
-const frLine = (r, big) => { const gain = r.P.length ? r.lv - r.P[0].lv : 0, nm = r.page ? `<a href="${cpLink(r.page)}">${esc(r.name)}</a>${r.page.claimed ? "" : clmTag()}` : esc(r.name);
+const frLine = (r, big) => { const gain = r.P.length ? r.lv - r.P[0].lv : 0, nm = r.page ? `<a href="${cpLink(r.page)}">${esc(r.name)}</a>${r.page.claimed ? "" : clmTag(r.name)}` : esc(r.name);
   if (!big) return `<div data-frshow="${esc(r.name)}" title="${esc([frJobLbl(r.job), r.score != null && "Gear score " + fmt(r.score), r.page ? frSeen(r.page) : "From your buddy list: " + crDay(r.seen, true)].filter(Boolean).join(" · "))}"><span class="gl">${nm} <small>${esc(frJobLbl(r.job))}</small></span><b>${gain ? `<i class="up">+${gain}</i> ` : ""}Lv ${r.lv || "?"}</b></div>`;
   return `<div class="g2" data-frshow="${esc(r.name)}" title="${r.page ? frSeen(r.page) : "From your buddy list: " + crDay(r.seen, true)}"><span class="gl">${nm}</span><b>Lv ${r.lv || "?"}</b><small>${esc(frJobLbl(r.job))}${r.score != null ? ` · Gear ${fmt(r.score)}` : ""}</small><small>${gain ? `<i class="up">+${gain}</i> since ${crDay(r.P[0].t)}` : !r.page ? "No page yet" : ""}</small></div>`; };
 

@@ -161,7 +161,7 @@ function guildTile(t, at, plain){
       <div class="gopts dctl gctl">${inn ? `<a class="btn primary small" href="https://86hub.app/" target="_blank" rel="noopener">Open 86Hub</a><button type="button" class="btn small" data-guildagain>Check again</button>` : `<button type="button" class="btn primary small" data-dcgo>Log in with Discord</button>`}</div>`); }
   const myLv = scanLv();
   const R = guildRank(g.mem, g.me, myLv);
-  if (t.k === "mates") return out(esc(g.name), `Closest to your level ${myLv} · Source: ${hub}`, R.near.length ? `<div class="xrows">${R.near.map(m => row(`${esc(m[0])}${unclaimed(m[0]) ? clmTag() : ""} <small>${esc(m[2])}</small>`, `Lv ${m[1]}`)).join("")}</div>` : "");
+  if (t.k === "mates") return out(esc(g.name), `Closest to your level ${myLv} · Source: ${hub}`, R.near.length ? `<div class="xrows">${R.near.map(m => row(`${esc(m[0])}${unclaimed(m[0]) ? clmTag(m[0]) : ""} <small>${esc(m[2])}</small>`, `Lv ${m[1]}`)).join("")}</div>` : "");
   const cell = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
   if (t.k === "gme"){
     const Y = guildMe(g.mem, g.me, myLv), dif = myLv - R.avg, up = Y.up;
