@@ -189,9 +189,10 @@
     if (r.ok){ T.value = ""; $("helpAsk").click(); }
     toast(r.ok ? "Message sent. The answer comes here, in your inbox." : r.error === "too many" ? "That's a lot of messages. Try again in an hour." : r.error === "spam filter" ? "The spam filter stopped this. Try again." : "Not sent. Try again in a moment."); }
   let thankT = 0;
-  const thankBox = window.__dcThank = (n, letter) => {
+  const thankBox = window.__dcThank = (n, letter, bug) => {
+    const w = bug ? "problem report" : "suggestion";
     const d = document.createElement("div"); d.className = "updtoast dcthank"; d.setAttribute("role", "status");
-    d.innerHTML = `<span class="ui">🎉</span><div><b>Your suggestion${n > 1 ? "s were" : " was"} accepted!</b><small>The Damage Check admins would like to thank you for your help by submitting ${n > 1 ? "your suggestions" : "a suggestion"}!${letter ? " We also wrote you a message." : ""}</small></div>${letter ? '<button class="btn small" data-inbox>Read it</button>' : ""}<button class="updx" aria-label="Close">✕</button>`;
+    d.innerHTML = `<span class="ui">🎉</span><div><b>Your ${w}${n > 1 ? "s were" : " was"} accepted!</b><small>The Damage Check admins would like to thank you for your help by submitting ${n > 1 ? `your ${w}s` : `a ${w}`}!${letter ? " We also wrote you a message." : ""}</small></div>${letter ? '<button class="btn small" data-inbox>Read it</button>' : ""}<button class="updx" aria-label="Close">✕</button>`;
     document.body.appendChild(d); return d; };
   async function thank(){
     const ids = rd(SUGG_KEY, []), free = () => !document.hidden && !document.querySelector(".modal.open,#welcome.on,#tour.on,.gcam,.updtoast,.annpop");
@@ -200,7 +201,7 @@
     try {
       const r = await sugg("/thanks", {ids}), L = r.ok && r.thanks || []; if (!L.length) return;
       if (!free()){ thankT = 0; return; }   // something opened meanwhile: at the next look
-      const d = thankBox(L.length, r.letter); requestAnimationFrame(() => d.classList.add("on"));
+      const d = thankBox(L.length, r.letter, r.bug); requestAnimationFrame(() => d.classList.add("on"));
       const bye = () => { d.classList.remove("on"); setTimeout(() => d.remove(), 300); }; d.querySelector(".updx").onclick = bye;
       if (r.letter) d.querySelector("[data-inbox]").onclick = () => { bye(); inboxOpen(); };
       confetti(); L.forEach(id => medalAdd("ok", id)); suggIds(ids.filter(i => !L.includes(i))); await sugg("/thanks", {seen: L});

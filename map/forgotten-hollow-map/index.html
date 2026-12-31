@@ -372,9 +372,9 @@ body.mdrawer > .sfgap{z-index:0}
 @media (min-width:901px){.sfgap{max-width:calc(var(--pageW,1357px) + 84px)}
 html:not(.lite) .sfgap{background:linear-gradient(90deg,transparent,var(--bg) 42px calc(100% - 42px),transparent)}
 }
-@media (max-width:430px){.sitefoot .sf-links > *{font-size:11px;padding:6px 2px}
+@media (max-width:430px){.sitefoot .sf-links > *{font-size:11px;padding:6px 1px}
 }
-@media (max-width:380px){.sitefoot .sf-links > *{font-size:10.4px;padding:6px 1px}
+@media (max-width:380px){.sitefoot .sf-links > *{font-size:10px;padding:6px .5px}
 }
 .sitefoot .sf-links > [data-theme-tog]{border:1px solid color-mix(in srgb,currentColor 55%,transparent);border-radius:8px;padding:3px 8px;text-decoration:none}
 @media (min-width:901px){body > .sitefoot{max-width:calc(var(--pageW,1357px) + 84px)!important;margin-left:auto;margin-right:auto;
@@ -382,7 +382,7 @@ html:not(.lite) .sfgap{background:linear-gradient(90deg,transparent,var(--bg) 42
   mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
   padding-left:66px!important;padding-right:66px!important;background:color-mix(in srgb,var(--bg) 98%,transparent)!important}
 }
-@media (min-width:901px) and (max-width:1199px){.sitefoot .sf-brand,.sf-kofi .sfl{display:none}
+@media (min-width:901px) and (max-width:1199px){.sitefoot .sf-brand,.sf-kofi .sfl,.sitefoot .sfrew,[data-sfpop=sfAbout] .sfl{display:none}
 }
 @media (max-width:560px){html body header .hbtns{gap:5px!important}
 html body header .btn.resetbtn .lbltxt{display:none!important}
@@ -420,7 +420,7 @@ html body header .btn.newscan,html body header .btn.resetbtn{display:inline-flex
 html body header .btn.newscan .lbltxt,html body header .btn.resetbtn .lbltxt{line-height:1;display:block}
 html.lite #st6bg,html.lite #st7bg,html.lite #st8bg,html.lite #st9bg,html.lite #st9aurora,html.lite #st9snow,html.lite .st2cloud{display:none!important}
 html.lite footer,html.lite .tablewrap,html.lite #st9aurora{-webkit-mask:none!important;mask:none!important}
-.helpbtn .hq{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;font:900 11.5px/1 system-ui,sans-serif}
+.helpbtn .hq{font-size:15px;line-height:1}
 html body header.hc1 #btnHelp .lbltxt,html body header.hc1 #btnSettings .lbltxt,html body header.hc1 .btn.resetbtn .lbltxt{display:none!important}
 html body header.hc2 .nav .nvl{display:none}
 html body header.hc4 .title > span{display:none}
@@ -520,7 +520,7 @@ if (window.__party) document.documentElement.classList.add("party");
   <nav class="nav" aria-label="Pages"><a href="../../#calc" id="navCalc"><i class=mhome></i> Home</a><a href="../../#gear" id="navGear">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="../../#history" id="navHist">📜 Characters</a><a href="../../#tools" id="navTools">🧰 Tools</a></nav>
     <div class="hbtns">
         <button class="btn newscan" id="btnNewScan">➕ <span class="lbltxt"><span class="nsc">New </span>scan</span></button>
-        <button class="btn helpbtn" id="btnHelp" aria-label="Help: how the site works and where everything is"><span class="hq" aria-hidden="true">?</span> <span class="lbltxt">Help</span></button>
+        <button class="btn helpbtn" id="btnHelp" aria-label="Help: how the site works and where everything is"><span class="hq" aria-hidden="true">❓</span> <span class="lbltxt">Help</span></button>
     <button class="btn" id="btnSettings" title="Settings" aria-label="Settings">⚙ <span class="lbltxt">Settings</span></button>
   </div>
 </header>
@@ -932,7 +932,7 @@ if (window.__party) document.documentElement.classList.add("party");
     st.setProperty("--hdrHide", hide + "px"); st.setProperty("--headH", h - hide + "px"); st.setProperty("--footH", document.querySelector(".sitefoot").getBoundingClientRect().height + "px"); };
   const ro = new ResizeObserver(bars); ro.observe(document.querySelector("body > header")); ro.observe(document.querySelector(".sitefoot")); bars();
   document.addEventListener("click", e => { const x = e.target.closest(".logo,.title,.hbtns button,.sf-links button:not([data-theme-tog])"); if (!x) return;
-    if (x.matches("button")) try { sessionStorage.setItem("dc-open", x.id ? "#" + x.id : x.dataset.cfopen ? "footer [data-cfopen]" : 'footer [data-sfpop="' + x.dataset.sfpop + '"]'); } catch(e){} location.href = "../../"; }); }); }
+    if (x.matches("button")) try { sessionStorage.setItem("dc-open", x.id ? "#" + x.id : x.dataset.cfopen ? 'footer [data-cfopen="' + x.dataset.cfopen + '"]' : 'footer [data-sfpop="' + x.dataset.sfpop + '"]'); } catch(e){} location.href = "../../"; }); }); }
 /* ---------- debug: style switcher (1 = current look, 2 = digital point-silhouette look, 3 = indigo + gold, 4 = flat slate + sky blue, 5 = adventurer quest journal, 6 = synthwave arcade, 7 = deep forest, 8 = Kerning dusk, 9 = Christmas, 10 = game window, 12 = New Year (button 9)) ---------- */
 // Christmas season, every year: 1 December until 1 January 10:00 on the visitor's own clock (also the lights in page2.html; admin.html has the same rule)
 const xmasOn = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() < 10);
@@ -1303,14 +1303,13 @@ const nyOn = (d = new Date()) => (d.getMonth() === 11 && d.getDate() + d.getHour
     <span class="sf-brand">MS Classic Damage Check</span>
     <nav class="sf-links">
       <button type="button" data-theme-tog="1"></button>
-      <button type="button" id="footHelp"><span class="sfe">❓ </span>Help</button>
+      <button type="button" data-sfpop="sfContact" data-cfopen="bug" title="A report that turns out to be right gets a reward"><span class="sfe">🐞 </span><span class="sfl">Report a problem </span><span class="sfs">Report</span><b class="sfl sfrew">Reward</b></button>
       <button type="button" data-sfpop="sfContact"><span class="sfe">✉ </span>Contact</button>
       <button type="button" data-sfpop="sfContact" data-cfopen="idea"><span class="sfe">💡 </span><span class="sfl">Give a s</span><span class="sfs">S</span>uggestion</button>
       <button type="button" data-sfpop="sfAbout">About<span class="sfl"> &amp; credits</span></button>
       <button type="button" data-sfpop="sfLegal">Disclaimer</button>
       <a class="sfapi sfadv" href="../../privacy/">Privacy</a>
       <a class="sfapi sfadv" href="../../terms/">Terms</a>
-      <a class="sfadv" href="../../#advertise">Advertise</a>
       <a class="sfapi" href="../../api/">API</a>
       <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener"><span>☕ <span class="sfl">Support me on </span>Ko-fi</span><i class="costbar" hidden><i></i></i></a>
     </nav>

@@ -20,7 +20,7 @@ const assert = require("assert"), {chromium, devices} = require("playwright"), R
     // the site's top bar and footer: Light / Dark works here, the other buttons open their window on the site
     const lit = () => p.evaluate(() => document.body.matches(".light,.day")); assert.equal(await lit(), false); await p.locator("[data-theme-tog]").click(); assert.equal(await lit(), true); await p.reload(); assert.equal(await lit(), true);
     await p.waitForFunction(() => { scrollTo(0, 0); const [h, f] = ["body > header", ".sitefoot"].map(q => document.querySelector(q).getBoundingClientRect()); return h.top <= 0 && h.bottom > 40 && Math.abs(f.bottom - innerHeight) < 1.5; });
-    for (const [q, id] of [["#btnHelp", "helpModal"], ["#btnSettings", "setModal"], ["#btnNewScan", "impModal"], ["#footHelp", "helpModal"], ["[data-sfpop=sfContact]:not([data-cfopen])", "sfContact"], ["[data-cfopen]", "sfContact"], ["[data-sfpop=sfAbout]", "sfAbout"], ["[data-sfpop=sfLegal]", "sfLegal"]]){
+    for (const [q, id] of [["#btnHelp", "helpModal"], ["#btnSettings", "setModal"], ["#btnNewScan", "impModal"], ["[data-sfpop=sfContact]:not([data-cfopen])", "sfContact"], ["[data-cfopen=idea]", "sfContact"], ["[data-cfopen=bug]", "sfContact"], ["[data-sfpop=sfAbout]", "sfAbout"], ["[data-sfpop=sfLegal]", "sfLegal"]]){
       await p.goto(U); await p.locator(q).click(); await p.waitForURL(R); await p.locator("#" + id + ".open").waitFor(); }
     await p.goto(U); await p.locator("#navGear").click(); await p.waitForURL(R + "#gear");
     assert.deepEqual(errs, []);

@@ -17,6 +17,9 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "t
   assert.match(sent[0], /^📥 Inbox, new message\n\nFrom: Tester \(Discord 22222\)/); let r = (await reqs()).requests[0]; assert.deepEqual([r.topic, r.user, r.status], ["contact", "22222", "new"]);
   assert((await call("/admin/action", {action: "request", request: id, status: "accepted", reply: "Yes"}, 11111)).ok); assert.deepEqual((await call("/thanks", {ids: [id]}, 22222)).thanks, []);   // no "your suggestion was accepted"
   const talk = (await call("/inbox", {}, 22222)).talks[0]; assert.deepEqual([talk.status, talk.letters[0].msg], ["new", "Yes"]);
+  // a problem report: in Requests, and once accepted the thank-you (and with it the medal) says so
+  const bug = (await call("/suggest", {kind: "bug", msg: "The scanner misreads my level"})).id; assert.equal((await reqs()).requests.find(x => x.id === bug).topic, "bug");
+  await call("/admin/action", {action: "request", request: bug, status: "accepted"}, 11111); const th = await call("/thanks", {ids: [bug]}); assert.deepEqual([th.thanks, th.bug], [[bug], true]);
   assert((await call("/spotask", {name: "My guild", link: "https://example.com/x", weeks: 4, pic: "data:image/jpeg;base64,/9j/4AAQSkZJRg=="}, 22222)).ok); assert.equal(sent.length, 2); assert.match(sent[1], /^📢 Ad request\n\nFrom: Tester/); assert.equal((await reqs()).ads.length, 1);
   await db.prepare("INSERT INTO offswitches (k) VALUES ('tg-contact')").run(); assert((await call("/suggest", {kind: "contact", msg: "Telegram is off now"})).ok); assert.equal(sent.length, 2); await db.prepare("DELETE FROM offswitches").run(); await db.prepare("DELETE FROM suggrate").run();
   console.log("worker ok");
@@ -35,7 +38,9 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "t
     const c = await ctx(o), p = await c.newPage(), seg = () => p.locator("#cfSeg").isVisible(), shut = () => p.click('[data-close="sfContact"]');
     await p.goto("https://damagecheck.it/#advertise"); await p.locator("#welcomeClose").click({timeout: 3000}).catch(() => {});
     await p.locator("#pageAdv [data-sfpop=sfContact]").click(); await p.waitForSelector("#sfContact.open"); assert.equal(await seg(), false); if (OUT) await p.screenshot({path: `${OUT}/contact-${name}.png`}); await shut();
-    await p.locator(".sitefoot [data-cfopen]").click(); assert.equal(await seg(), true, "a suggestion still has both choices"); await shut();
+    await p.locator(".sitefoot [data-cfopen=idea]").click(); assert.equal(await seg(), true, "a suggestion still has both choices"); await shut();
+    assert.equal(await p.locator("#footHelp, .sitefoot [href='#advertise']").count(), 0); await p.locator(".sitefoot [data-cfopen=bug]").click(); assert.match(await p.textContent("#cfHint"), /reward/); assert.equal(await p.locator("[data-cftype=bug].on").count(), 1);
+    if (OUT) await p.screenshot({path: `${OUT}/report-${name}.png`}); await shut(); await p.locator("#btnHelp").click(); await p.waitForSelector("#helpModal.open"); await p.click('[data-close="helpModal"]');
     await p.locator(".sitefoot [data-sfpop=sfContact]:not([data-cfopen])").click(); assert.equal(await seg(), false);
     await p.fill("#cfMsg", "Hello from " + name); await p.fill("#cfFrom", "me@example.com"); await p.waitForTimeout(4100); const n = sent.length; await p.click("#cfSend"); await p.waitForFunction(() => /Sent/.test(document.querySelector("#cfStatus").textContent));
     assert.equal(sent.length, n + 1); assert.match(sent.at(-1), /^📥 Inbox, new message/); assert(sent.at(-1).includes("me@example.com") && sent.at(-1).includes("Hello from " + name)); assert.equal(mails, 0);
