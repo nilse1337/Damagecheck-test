@@ -337,12 +337,23 @@ body > header > .dcwrap{margin-left:8px}
   const login = () => { if (window.__newUser) return toast("Logging in is off in Debug view.");   // it would mix the test character into your real account
     winKeep();
     location.href = AUTH_API + "/login?return=" + encodeURIComponent(location.origin + location.pathname + location.search); };
+  /* ---- damagecheck.it and party-finder.it are one platform (Niels, 31 Dec): a link to the other one takes your login along (hop.html). Logged out it is a plain link ---- */
+  const PFS = "https://party-finder.it", DCS = "https://damagecheck.it", THERE = /^\/(quester|maple-leaf|monster|item|map|api|stats|privacy|terms|admin\.html)(\/|$)/;   // THERE: as in partysite/worker.js
+  document.addEventListener("click", async ev => {
+    const a = ev.target.closest && ev.target.closest("a[href]"); if (!a || !auth || ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || a.target === "_blank" || !/^(damagecheck|party-finder)\.it$/.test(location.hostname)) return;
+    const u = new URL(a.href), here = location.origin; let to = "";
+    if (here === DCS) to = u.origin === PFS || u.origin === DCS && /^\/party-finder\/?$/.test(u.pathname) && !window.__party ? PFS + u.pathname.replace(/^\/party-finder\/?$/, "/") : "";
+    else if (u.origin === DCS || u.origin === PFS && THERE.test(u.pathname)) to = DCS + u.pathname;
+    if (!to) return; ev.preventDefault(); to = new URL(to + u.search + u.hash); let r = {};
+    try { r = await Promise.race([(async () => { if (pushT) await push(true); return api("/hop", "POST"); })(), new Promise(ok => setTimeout(ok, 4000, {}))]); } catch(e){}
+    location.href = r.ok ? to.origin + "/hop.html#" + r.code + to.pathname + to.search + to.hash : to.href;
+  });
   const onClick = async ev => {
     const b = ev.target.closest("[data-dc]"); if (!b) return; ev.stopPropagation();
     const a = b.dataset.dc;
     if (a === "menu"){ menuOpen = !menuOpen; delSure = false; draw(); return; }
     if (a === "go"){ login(); return; }
-    if (a === "admin"){ location.href = "admin.html"; return; }
+    if (a === "admin"){ location.href = location.hostname === "party-finder.it" ? "https://damagecheck.it/admin.html" : "admin.html"; return; }
     if (a === "profile"){ menuOpen = false; draw(); location.hash = "#profile"; return; }
     if (a === "inbox"){ menuOpen = false; draw(); inboxOpen(); return; }
     if (a === "medals"){ menuOpen = false; draw(); medalOpen(); return; }
