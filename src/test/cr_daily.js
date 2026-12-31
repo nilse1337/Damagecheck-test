@@ -11,7 +11,7 @@ const row = (name, level, job, fame) => ({world:"windia", name, level, job, fame
     const c = await b.newContext(), p = await c.newPage(), asked = []; p.on("pageerror", e => errs.push(String(e)));
     await p.clock.install({time:new Date(NOW)});
     await p.route(/^https:/, r => r.abort());
-    await p.route(/classicrank\.com\/api\/v1\/characters\?/, r => { asked.push(new URL(r.request().url()).searchParams.get("names")); r.fulfill({json:{data:rows}, headers:{"Access-Control-Allow-Origin":"*"}}); });
+    await p.route(/classicrank\.com\/api\/v1\/characters\?/, r => { const q = new URL(r.request().url()).searchParams; assert(!q.get("world")); asked.push(q.get("names")); r.fulfill({json:{data:rows}, headers:{"Access-Control-Allow-Origin":"*"}}); });
     await p.route(/classicrank\.com\/api\/avatar/, r => r.fulfill({body:PNG, contentType:"image/png", headers:{"Access-Control-Allow-Origin":"*"}}));
     await p.route(/workers\.dev\/online/, r => r.fulfill({json:{ok:true, n:1, scans:1, off:o.off || []}, headers:{"Access-Control-Allow-Origin":"*"}}));
     if (o.dc) await p.addInitScript(() => { let f; Object.defineProperty(window, "__dcIn", {get:() => f && (() => true), set:x => f = x}); });   // as if logged in
@@ -52,6 +52,9 @@ const row = (name, level, job, fame) => ({world:"windia", name, level, job, fame
     r[0].level = 37; r[0].last_checked = new Date(NOW + DAY).toISOString(); await t.p.clock.fastForward(DAY); await up(); await t.run(62e3); s = await t.state(); assert.deepEqual([s.lv, by("cra").lv], [37, 37], "ClassicRank is higher"); }
   t = await open(rows, {off:["crdaily"]}); await t.run(70e3); assert.equal(t.asked.length, 0, "switched off");
   t = await open(rows); await t.ev(() => $("impModal").classList.add("open")); await t.run(70e3); assert.equal(t.asked.length, 0, "during a scan");
+  // from Zenith, while the world stands on Windia: asked in both worlds, its picture from its own; and Zenith stays Zenith without the prices
+  { t = await open([{...row("Mainy", 37, "Hunter", 9), world:"zenith"}]); const pics = []; t.p.on("request", r => /api\/avatar/.test(r.url()) && pics.push(r.url())); await t.run(12e3); s = await t.state(); assert.deepEqual([s.lv, s.pic], [37, true]); assert(pics.some(u => u.includes("/zenith/Mainy")), pics.join());
+    assert.equal(await t.ev(() => { S.cozyWorld = "zenith"; return cozyWorld() + !PRICES.d; }), "zenithtrue"); }
   // later that day, logged in: only the open character, every hour, only upwards, also when Maple Classic Tracker knows something
   const later = [row("Mainy", 34, "Hunter", 1)]; t = await open(later, {dc:1}); await t.run(12e3); const jump = async ms => { await t.p.clock.fastForward(ms); await t.run(25e3); };
   await t.run(25e3); assert.deepEqual(t.asked.slice(1), ["mainy"]); later[0].level = 36; await jump(20 * 60e3); assert.equal(t.asked.length, 2, "not yet an hour"); await jump(45 * 60e3); assert.deepEqual([t.asked.length, (await t.state()).lv], [3, 36]);
