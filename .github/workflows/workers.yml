@@ -32,6 +32,7 @@ on:
         default: both
 permissions:
   contents: read
+concurrency: workers   # one at a time: two at once get in each other's way (HTTP 409), and the older code could end up live
 jobs:
   switch:   # on/off on the admin page (Actions tab); on when the login Worker can't be reached
     runs-on: ubuntu-latest
@@ -48,10 +49,10 @@ jobs:
     if: needs.switch.outputs.off != '1'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
-          fetch-depth: 2
-      - name: Deploy changed Workers
+          ref: main   # always the newest code, also when this run had to wait
+      - name: Deploy the Workers
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
@@ -70,15 +71,10 @@ jobs:
           TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
           WHICH: ${{ github.event.inputs.which }}
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ]; then echo "::error::Secrets CF_API_TOKEN and CF_ACCOUNT_ID are not set"; exit 1; fi
           API="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts"
-          changed() {   # $1 = file; true when it changed in this push (or always for a manual run)
-            [ "$EVENT" = "workflow_dispatch" ] && return 0
-            if git cat-file -e "$BEFORE" 2>/dev/null; then ! git diff --quiet "$BEFORE" HEAD -- "$1"; else return 0; fi
-          }
           deploy() {    # $1 = Worker name, $2 = file
             local date
             date=$(curl -fsS -H "Authorization: Bearer $CF_API_TOKEN" "$API/$1/settings" | jq -r '.result.compatibility_date // empty')
@@ -89,7 +85,7 @@ jobs:
               -F "worker.js=@$2;filename=worker.js;type=application/javascript+module" | jq -e '.success' > /dev/null
             echo "Deployed $1 from $2 (compatibility date $date)"
           }
-          if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-debug" ]; } && { changed src/auth/worker.js || changed src/auth/commands.json; }; then
+          if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-debug" ]; }; then
             deploy damagecheck-auth src/auth/worker.js
             if [ -n "$CLASSICRANK_KEY" ]; then
               jq -n '{name: "CLASSICRANK_KEY", text: (env.CLASSICRANK_KEY | gsub("^\\s*(Bearer\\s+)?|\\s+$"; "")), type: "secret_text"}' \
@@ -159,7 +155,7 @@ jobs:
               for n in 1 2 3 4; do h=$(dc --no-fail -X PATCH --data-binary @hook.json https://discord.com/api/v10/applications/@me | jq -r 'if .id then "Discord invites: status \(.event_webhooks_status) (2 = on)" else "Discord says no to the address for invites: " + ({message, errors} | tojson) end'); echo "$h"; case "$h" in *"(2 = on)") break;; esac; [ $n -lt 4 ] && sleep 10 || echo "::error::Discord did not take the address for invites: the setup starts within a minute instead"; done
             fi
           fi
-          if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; } && changed src/relay/worker.js; then deploy damagecheck-debug src/relay/worker.js; fi
+          if { [ "$EVENT" != "workflow_dispatch" ] || [ "$WHICH" != "damagecheck-auth" ]; }; then deploy damagecheck-debug src/relay/worker.js; fi
           if [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT" ]; then   # Niels's Telegram bot: same token and chat on both Workers
             export TG_TOKEN="$(printf %s "$TG_TOKEN" | tr -d '[:space:]')" TG_CHAT="$(printf %s "$TG_CHAT" | tr -d '[:space:]')"
             for w in damagecheck-auth damagecheck-debug; do for k in TG_TOKEN TG_CHAT; do
