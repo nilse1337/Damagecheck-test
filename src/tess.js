@@ -1351,6 +1351,7 @@ async function statBarRead(c){
     const s = R.findIndex((r, i) => i > 1 && i < R.length - 2 && r.slash); if (s < 0) return rd(q, NUM);
     const L = await rd(part(q, R[1].a, R[s - 1].b), "0123456789"), Rt = await rd(part(q, R[s + 1].a, R[R.length - 2].b), "0123456789"); return L + "/" + Rt; };
   const expRead = async q => { if (!q) return ""; const R = blobs(q); if (R.length < 5) return rd(q, NUM);
+    if (R[0].open) return "[" + await rd(part(q, R[1].a, R[R.length - 2].b), "0123456789.%") + "]";   // only "[80.54%]"
     const o = R.findIndex((r, i) => i > 0 && i < R.length - 2 && r.open); if (o < 0) return rd(q, NUM);
     const L = await rd(part(q, R[0].a, R[o - 1].b), "0123456789,"), Rt = await rd(part(q, R[o + 1].a, R[R.length - 2].b), "0123456789.%"); return L + "[" + Rt + "]"; };
   try { txt.hp = await pairRead(cut(g.r + 0.16 * P, g.b - 0.03 * P, ty, th, false)); } catch(e){}
@@ -1368,7 +1369,7 @@ async function statBarRead(c){
   const fix = p => { if (p && p[0] > p[1] && String(p[0]).startsWith("1") && +String(p[0]).slice(1) <= p[1]) p[0] = +String(p[0]).slice(1); return p && p[0] <= p[1] ? p : null; };
   if (fix(hp)){ out.hp = hp[0]; out.maxHp = hp[1]; }
   if (fix(mp)){ out.mp = mp[0]; out.maxMp = mp[1]; }
-  { const m = (txt.exp || "").match(/^(\d{1,3}(?:,\d{3})*|\d+)\[(\d{1,2})[.,]?\d*%?\]$/) || (txt.exp || "").match(/^\D*(\d{1,3}(?:[,.]\d{3})*|\d+)\s*[\[(1l]?\s*(\d{1,2})(?:[.,]\d+)?\s*%/); if (m){ out.exp = +m[1].replace(/[,.]/g, ""); out.expPct = +m[2]; } }
+  { const m = (txt.exp || "").match(/^(\d{1,3}(?:,\d{3})*|\d+)\[(\d{1,2})[.,]?\d*%?\]$/) || (txt.exp || "").match(/^\D*(\d{1,3}(?:[,.]\d{3})*|\d+)\s*[\[(1l]?\s*(\d{1,2})(?:[.,]\d+)?\s*%/); if (m){ out.exp = +m[1].replace(/[,.]/g, ""); out.expPct = +m[2]; } else if (/^\[\d{1,2}[.,]\d\d/.test(txt.exp || "")) out.expPct = parseInt(txt.exp.slice(1), 10); }
   const boxes = {name:[g.r - 1.32 * P, g.r - 0.1 * P, Math.max(0, g.top - Math.round(P * 0.03)), th], hp:[g.r + 0.16 * P, g.b - 0.03 * P, ty, th], mp:[g.b + 0.18 * P, g.b + 0.97 * P, ty, th], exp:[g.b + 1.28 * P, g.b + 2.1 * P, ty, th]};
   return {values:out, name:txt.name || "", txt, g, boxes};
 }
@@ -1415,7 +1416,7 @@ function statBarPic(c, bar){
   o.width = W; o.height = Hb + fs * 3.4; const x = o.getContext("2d"); x.fillStyle = "#141822"; x.fillRect(0, 0, o.width, o.height);
   x.imageSmoothingEnabled = false; x.drawImage(c, x0, y0, x1 - x0, y1 - y0, 0, 0, W, Hb);
   const col = {name:"#ffd700", hp:"#ff6e6e", mp:"#6eb4ff", exp:"#8ce678"}, v = bar.values || {}, T = bar.txt || {};
-  const said = {name:bar.name || "–", hp:v.hp !== undefined ? v.hp + "/" + v.maxHp : "– (" + (T.hp || "") + ")", mp:v.mp !== undefined ? v.mp + "/" + v.maxMp : "– (" + (T.mp || "") + ")", exp:v.exp !== undefined ? v.exp + " (" + v.expPct + "%)" : "– (" + (T.exp || "") + ")"};
+  const said = {name:bar.name || "–", hp:v.hp !== undefined ? v.hp + "/" + v.maxHp : "– (" + (T.hp || "") + ")", mp:v.mp !== undefined ? v.mp + "/" + v.maxMp : "– (" + (T.mp || "") + ")", exp:v.exp !== undefined ? v.exp + " (" + v.expPct + "%)" : v.expPct !== undefined ? v.expPct + "%" : "– (" + (T.exp || "") + ")"};
   x.lineWidth = Math.max(2, S); x.font = `bold ${fs}px sans-serif`;
   ["name", "hp", "mp", "exp"].forEach((k, i) => { const b = (bar.boxes || {})[k]; x.strokeStyle = col[k];
     if (b) x.strokeRect((b[0] - x0) * S, (b[2] - y0) * S, (b[1] - b[0]) * S, b[3] * S);
