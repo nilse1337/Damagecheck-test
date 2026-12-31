@@ -678,8 +678,7 @@ async function suggest(req, env, user, origin, out){
   await env.DB.prepare("DELETE FROM suggrate WHERE t < ?").bind(now - 36e5).run();
   const c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM suggrate WHERE ip = ?) AS one, (SELECT COUNT(*) FROM suggestions WHERE t > ?) AS every").bind(ip, now - 864e5).first();
   if (c.one >= 5 || c.every >= 200) return out({ok: false, error: "too many"}, 429);
-  // shortcut: a form without the filter still gets through on the real sites, until the page with it is live there
-  if (ct && !(b.token === undefined && /\.it$/.test(origin)) && !await tsOk(env, req, b.token)) return out({ok: false, error: "spam filter"}, 403);
+  if (ct && !await tsOk(env, req, b.token)) return out({ok: false, error: "spam filter"}, 403);
   await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
     env.DB.prepare("INSERT INTO suggestions (id, user, uname, char, sender, msg, topic, site, status, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)").bind(id, user ? user.id : null, user ? user.name : null,
       plain(b.char, 60) || null, plain(b.from, 80) || null, msg, qu ? (QUESTER_PARTS.some(x => x[0] === b.part) ? b.part : "other") : ct ? "contact" : b.kind === "bug" ? "bug" : topicOf(msg), qu ? "quester" : /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
