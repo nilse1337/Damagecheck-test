@@ -85,7 +85,7 @@ const PIC = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
     await p.reload(); await p.waitForSelector("#rank table"); assert.equal(await p.inputValue('[data-p="0"]'), "level");   // remembered
     await p.waitForFunction(() => document.querySelector("#rstate").textContent === "", null, {timeout: 25000}); await p.click('[data-rk="score"]');
     await p.click('tr[data-char="ALPHA"] .fold'); await p.waitForSelector(".more .grid"); await p.waitForTimeout(400);
-    const t = await p.locator(".more").innerText(); for (const x of ["Maple Wagner", "Old Raggedy Cape", "Scanned", "Items (", "Player", "1294 / 1294", "Weapon Def", "Scans (2)"]) assert(t.includes(x), x);
+    const t = await p.locator(".more").innerText(); for (const x of ["Maple Wagner", "Old Raggedy Cape", "Scanned", "Items (", "Player", "1294 / 1294", "Weapon Def", "Scans (2)", "Windia"]) assert(t.includes(x), x);
     // the picture: from ClassicRank in the row and the opened row, and a fresh one with the button; without a known world both are asked
     assert.equal(await p.locator('tr[data-char="ALPHA"] .pic img').count(), 1); assert.equal(await p.locator('tr[data-char="Gamma"] .pic img').count(), 0); let at = avatars.length;
     await p.click(".rpic button"); await p.waitForFunction(() => /✓/.test(document.querySelector(".rpic").textContent)); assert.deepEqual(avatars.slice(at), ["windia/ALPHA"]); assert(await p.evaluate(() => [...document.querySelectorAll('tr[data-char="ALPHA"] .pic img, .rpic img')].every(i => i.src.startsWith("blob:"))));

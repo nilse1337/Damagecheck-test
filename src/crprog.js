@@ -38,7 +38,8 @@ function crWorld(w, name){
 let crWorldOf = window.__party && /^#(windia|zenith)/.test(location.hash) ? charKey(S.charName) : "";
 setInterval(async () => {
   const k = charKey(S.charName); if (k === crWorldOf || !S.charImported || !/^[a-z0-9]{3,12}$/.test(k) || !crFree()) return;
-  crWorldOf = k; const w = await crWhere(k); if (w && k === charKey(S.charName)) crWorld(w, S.charName);
+  crWorldOf = k; const w = await crWhere(k); if (!w || w === cozyWorld() || k !== charKey(S.charName)) return;
+  crWorld(w, S.charName); if (window.__dcIn && window.__dcIn()) charSend(true);   // its page moves along (saveScan in auth/worker.js)
 }, 1500);
 const crKey = () => S.charTemplate && !S.charImported || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "") ? null : cozyWorld() + "/" + S.charName.toLowerCase();
 function crLvAdd(k, d, old){   // old = the levels before this one · true = something new
