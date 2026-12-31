@@ -23,6 +23,17 @@ function lvChart(P){
    Kept in S.crLv["world/name"] = {L:[[when it got the level, level], …], seen}. Asked at most every 6 hours, and only while the tile is on the page.
    The link to ClassicRank stands in About & credits (Niels, 22 Dec) */
 const CR_API = "https://classicrank.com/api/v1/characters/", CR_HIST = "https://damagecheck-auth.damagecheck.workers.dev/levels", CR_ASKED = {}, CR_WAIT = 6 * 3600e3;
+/* A name exists in only one of the two worlds, so ClassicRank is asked without a world and its answer says which one it is. crWorld: the world at the top follows that */
+async function crWhere(name){   // the world of a name, or null: not there, or another class than yours (then it's someone else)
+  const r = await fetch(`${CR_API}${encodeURIComponent(name)}?fields=name,family`, {referrerPolicy:"no-referrer", signal:AbortSignal.timeout(8000)}).then(r => r.ok ? r.json() : null).catch(() => null), d = r && r.data, f = d && String(d.family || "").toLowerCase();
+  return d && !(S.charImported && ["warrior", "magician", "bowman", "thief"].includes(f) && S.char.cls !== "beginner" && f !== S.char.cls) ? d.world : null;
+}
+function crWorld(w, name){
+  const old = cozyWorld(); if (!WORLD_ICON[w] || w === old) return;
+  S.cozyWorld = w; HIST.snaps.forEach(s => { if (s.world && charKey(s.name) === charKey(name)) s.world = w; }); HCH = null; histSave();   // its saves go along, else it would be a second character
+  if (S.scanOf === cpId({world:old, name})) S.scanOf = cpId({world:w, name});
+  save(); renderAll(); toast(`🌍 ${esc(name)} is in ${worldName()}, so your world is now ${worldName()}`);
+}
 const crKey = () => S.charTemplate && !S.charImported || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "") ? null : cozyWorld() + "/" + S.charName.toLowerCase();
 function crLvAdd(k, d, old){   // old = the levels before this one · true = something new
   const lv = +d.level, seen = Date.parse(d.last_checked), up = Date.parse(d.level_updated) || seen; if (!(lv >= 1 && lv <= 200) || !(seen > 0)) return false;
@@ -39,7 +50,7 @@ async function crLvLoad(){
   if (Date.now() - (at[k] || 0) < CR_WAIT) return;
   const [w, n] = k.split("/"), cls = S.char.cls;
   try {
-    const r = await fetch(`${CR_API}${encodeURIComponent(n)}?world=${w}&fields=name,level,family,last_checked,level_updated,overall_rank,claimed`, {referrerPolicy:"no-referrer"}); if (!r.ok && r.status !== 404) return;
+    const r = await fetch(`${CR_API}${encodeURIComponent(n)}?fields=name,level,family,last_checked,level_updated,overall_rank,claimed`, {referrerPolicy:"no-referrer"}); if (!r.ok && r.status !== 404) return;
     try { localStorage.setItem("dc_crlv_v1", JSON.stringify({[k]:Date.now()})); } catch(e){}
     if (!r.ok) return; const d = (await r.json()).data, f = d && String(d.family || "").toLowerCase();
     if (!d || ["warrior", "magician", "bowman", "thief"].includes(f) && cls !== "beginner" && f !== cls) return;   // another class: the name was misread and this is someone else
@@ -47,7 +58,7 @@ async function crLvLoad(){
     const put = old => { if (crLvAdd(k, d, old)){ save(); if (crKey() === k) renderAll(); } }; put();
     // the levels before now: the first time for a character this takes a few seconds
     for (let i = 0; i < 4 && crKey() === k; i++){
-      const h = await fetch(`${CR_HIST}?world=${w}&name=${encodeURIComponent(n)}`);
+      const h = await fetch(`${CR_HIST}?world=${d.world || w}&name=${encodeURIComponent(n)}`);
       if (h.status === 429){ await new Promise(r => setTimeout(r, 65e3)); continue; }   // too many characters at once: a minute later again
       const j = h.ok ? await h.json() : null; if (j && j.ok && Array.isArray(j.levels)) put(j.levels.map(x => [+x[0], +x[1]])); break; }
   } catch(e){}
@@ -69,19 +80,19 @@ function lvProgress(){
 const CR_DAY = "dc_crday_v1", CR_WHY = "Updated from ClassicRank";
 const crFree = () => !window.__win && !(window.__siteOff || []).includes("crdaily") && !document.hidden && !document.querySelector(".modal.open, .gcam") && (!window.__dcSync || window.__dcSync.settled());   // not during a scan, and never before a newer save of your other device is in
 let crDayBusy = false;
-async function crAsk(names, w){ const r = await fetch(`${CR_API.slice(0, -1)}?names=${names.join(",")}&world=${w}&fields=name,level,job,fame,last_checked,overall_rank,claimed`, {referrerPolicy:"no-referrer"}); return r.ok ? (await r.json()).data : null; }
+async function crAsk(names){ const r = await fetch(`${CR_API.slice(0, -1)}?names=${names.join(",")}&fields=name,level,job,fame,last_checked,overall_rank,claimed`, {referrerPolicy:"no-referrer"}); return r.ok ? (await r.json()).data : null; }
 async function crDaily(){
   const day = new Date().toDateString(); if (crDayBusy || !crFree() || localStorage.getItem(CR_DAY) === day) return;
   const names = [...new Set([...HIST.snaps.map(s => s.name), S.charImported ? S.charName : ""].map(charKey))].filter(n => /^[a-z0-9]{3,12}$/.test(n)); if (!names.length) return;
   crDayBusy = true;
   try {
-    const rows = [], w = cozyWorld();
+    const rows = [];
     for (let i = 0; i < names.length; i += 20){   // 20 names a request is what they allow without a key
       if (i) await new Promise(r => setTimeout(r, 1100));
-      const L = await crAsk(names.slice(i, i + 20), w); if (!L) return;
+      const L = await crAsk(names.slice(i, i + 20)); if (!L) return;
       rows.push(...L); }
     if (rows.length) medalAdd("rank", 1);
-    for (const d of rows) d.pic = await crAvatar(d.name, w, true);
+    for (const d of rows) d.pic = await crAvatar(d.name, d.world, true);
     if (!crFree()) return;
     localStorage.setItem(CR_DAY, day);
     if (rows.filter(crRefresh).length){ histSave(); save(); renderAll(); renderHistory(); }
@@ -124,8 +135,8 @@ async function crLevel(click){   // true = ClassicRank answered
   if (!click && k === crLvName && Date.now() - crLvT < CR_LV) return;
   crLvName = k; crLvT = Date.now(); crDayBusy = true;
   try {
-    const d = (await crAsk([name], w) || []).find(x => charKey(x.name) === name); if (!d || !(+d.level > mctReal().level)) return true;   // what the tracker said by name may not be saved, so a save waits for ClassicRank to say it too
-    d.pic = await crAvatar(d.name, w, true);
+    const d = (await crAsk([name]) || []).find(x => charKey(x.name) === name); if (!d || !(+d.level > mctReal().level)) return true;   // what the tracker said by name may not be saved, so a save waits for ClassicRank to say it too
+    d.pic = await crAvatar(d.name, d.world, true);
     if (crFree() && !mctTries() && k === cozyWorld() + "/" + charKey(S.charName) && +d.level > mctReal().level && crRefresh(d)){ histSave(); save(); renderAll(); renderHistory(); }
     return true;
   } catch(e){} finally { crDayBusy = false; }

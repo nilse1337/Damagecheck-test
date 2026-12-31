@@ -8,7 +8,9 @@ const CR=[['EricIsHere',68,'Magician'],['ImGod',10,'Beginner'],['lmGod',91,'Magi
 (async()=>{const b=await chromium.launch();
  const page=async(cr=CR,o)=>{ const c=await b.newContext({viewport:{width:1440,height:900},deviceScaleFactor:OUT?2:1,...o});
   await c.route('**/*',r=>{const u=new URL(r.request().url());
-   if(u.hostname==='classicrank.com'&&u.searchParams.get('names')){ const q=u.searchParams.get('names').split(','); return r.fulfill({json:{data:cr.filter(x=>q.includes(x[0].toLowerCase())).map(([name,level,family])=>({name,level,family}))},headers:{'access-control-allow-origin':'*'}}); }
+   if(u.hostname==='classicrank.com'&&u.searchParams.get('names')){ const q=u.searchParams.get('names').split(','); return r.fulfill({json:{data:cr.filter(x=>q.includes(x[0].toLowerCase())).filter(x=>!u.searchParams.get('world')||u.searchParams.get('world')===(x[3]||'windia')).map(([name,level,family,world='windia'])=>({world,name,level,family}))},headers:{'access-control-allow-origin':'*'}}); }
+   const one=u.hostname==='classicrank.com'&&u.pathname.match(/^\/api\/v1\/characters\/(\w+)$/), x=one&&cr.find(x=>x[0].toLowerCase()===one[1].toLowerCase()), w=x&&(x[3]||'windia');
+   if(one) return x&&(u.searchParams.get('world')||w)===w?r.fulfill({json:{data:{world:w,name:x[0],level:x[1],family:x[2],job:x[2]}},headers:{'access-control-allow-origin':'*'}}):r.fulfill({status:404,json:{},headers:{'access-control-allow-origin':'*'}});
    if(u.hostname!=='damagecheck.it') return r.abort();
    const f=u.pathname==='/'?'/index.html':u.pathname, p=[B+f,R+f].find(p=>fs.existsSync(p)); return p?r.fulfill({body:fs.readFileSync(p),contentType:mime[p.split('.').pop()]||'application/octet-stream'}):r.fulfill({status:404,body:''});});
   await c.addInitScript(()=>localStorage.setItem('dc_scantut_v1','1'));
@@ -25,6 +27,12 @@ const CR=[['EricIsHere',68,'Magician'],['ImGod',10,'Beginner'],['lmGod',91,'Magi
  // not on ClassicRank: as read, you choose; a badly read name is found among what the readers saw
  p=await page([]); await scan(p,'2026-12-28_16-21-34_EriclsHere'); await dbl(p); assert.equal(await name(p),'EriclsHere'); assert.equal(await p.locator('.twin').count(),1);
  p=await page(); await scan(p,'2026-12-25_02-08-27_hlscnoPeak'); await is(p,'NachoPeak'); assert.equal(await p.locator('.gcask').count(),0,'whole window: no question');
+ // from Zenith while the world stands on Windia (the default): found, and the world follows once you go on; an earlier save goes along
+ const world=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('msacc-fire-ice-v4')).cozyWorld||'windia');
+ p=await page([['NachoPeak',91,'Thief','zenith']]); await scan(p,'2026-12-25_02-08-27_hlscnoPeak'); await is(p,'NachoPeak'); await p.waitForFunction(()=>/Lv 91, Zenith/.test(document.querySelector('#impNmOk').textContent)); assert.equal(await world(p),'windia','not before you go on');
+ await p.click('#impNext'); await p.waitForFunction(()=>JSON.parse(localStorage.getItem('msacc-fire-ice-v4')).cozyWorld==='zenith'); if(OUT) await p.screenshot({path:OUT+'/zenith-scan.png'});
+ // typed on a phone, with Windia picked
+ p=await page([['Zeni',50,'Thief','zenith']],{viewport:{width:390,height:844},isMobile:true,hasTouch:true}); await p.click('[data-impman=stat]'); await p.fill('#manName','zeni'); await p.click('[data-man=find]'); await p.waitForSelector('.crfound'); assert.match(await p.innerText('.crfound'),/Zeni/); assert.equal(await p.inputValue('[data-imp=level]'),'50'); assert.equal(await world(p),'zenith'); if(OUT) await p.screenshot({path:OUT+'/zenith-naam.png'});
  // the top is outside the picture: Yes = go on and type the name, No = another scan
  p=await page([],{viewport:{width:390,height:844},isMobile:true,hasTouch:true}); const add=()=>p.setInputFiles('[data-mphoto=stat]',pic('2026-12-24_16-47-13_THIEF'));
  await add(); await p.waitForSelector('.gcask',{timeout:90000}); assert.match(await p.innerText('.gcask'),/Stat window outside screen[^]*top[^]*Want to continue\?/); if(OUT) await p.screenshot({path:OUT+'/buiten-beeld.png'});

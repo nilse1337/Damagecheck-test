@@ -1121,12 +1121,13 @@ function phoneShot(kind, next){
 /* "Input manually" on phones. Stats: first your name (IMPW.man "ask"), ClassicRank fills in what it knows (IMPW.cr), then the check form
    for the rest, typed or read from a screenshot ("fill"). Equipment: finish the import and open the fill-in form on Gear & Upgrades */
 const crJob = l => { const n = x => x.replace(/ \((3rd|1st job)\)$/, ""), a = {Archer:"bowman", Swordsman:"warrior"}; return a[l] || Object.keys(JOBS).find(k => n(JOBS[k].label) === l); };
-async function crChar(name){   // {name, level, job, fame, gear:{slot: item name}} · null = not on ClassicRank · undefined = couldn't ask
-  const w = cozyWorld(), get = async u => { const r = await fetch(u, {referrerPolicy:"origin", signal:AbortSignal.timeout(8000)}); if (r.status === 404 && u.startsWith(CR_API)) return {data:null}; if (!r.ok) throw new Error(r.status); return r.json(); };
+async function crChar(name, w = cozyWorld()){   // {name, world, level, job, fame, gear:{slot: item name}} · null = not on ClassicRank · undefined = couldn't ask
+  const get = async u => { const r = await fetch(u, {referrerPolicy:"origin", signal:AbortSignal.timeout(8000)}); if (r.status === 404 && u.startsWith(CR_API)) return {data:null}; if (!r.ok) throw new Error(r.status); return r.json(); };
   let d; try { d = (await get(`${CR_HIST.replace("/levels", "/char")}?world=${w}&name=${name}`)).char; }   // our Worker: with the equipment
   catch(e){ try { d = (await get(`${CR_API}${name}?world=${w}&fields=name,level,job,fame`)).data; } catch(x){ return undefined; } }
-  if (d) medalAdd("rank", 1);
-  return d && {name:d.name, level:d.level, job:crJob(d.job), fame:d.fame, gear:d.gear || {}};
+  if (!d){ const x = await crWhere(name); return x && x !== w ? crChar(name, x) : d; }
+  medalAdd("rank", 1);
+  return {name:d.name, world:w, level:d.level, job:crJob(d.job), fame:d.fame, gear:d.gear || {}};
 }
 /* the items ClassicRank saw you wear, with their normal stats (it doesn't know your scrolls); an item you had here already keeps its own */
 function crGearFill(){
@@ -1170,8 +1171,9 @@ document.addEventListener("click", async ev => {
   IMPW.manBusy = true; IMPW.manMsg = ""; renderLive();
   const c = await crChar(name); IMPW.manBusy = false;
   if (IMPW.man !== "ask" || IMPW.manName !== name){ renderLive(); return; }   // went on without it, or another name by now
+  if (c) crWorld(c.world, c.name);
   IMPW.cr = c || null;   // not found: on to the form anyway, with the name you typed
-  if (!c) IMPW.manMsg = c === null ? `${name} isn't on ClassicRank in this world. Typed it wrong? Go back with "Other character".` : "Couldn't reach ClassicRank right now, so nothing is filled in for you.";
+  if (!c) IMPW.manMsg = c === null ? `${name} isn't on ClassicRank. Typed it wrong? Go back with "Other character".` : "Couldn't reach ClassicRank right now, so nothing is filled in for you.";
   manFill();
 });
 document.addEventListener("click", ev => {
@@ -1839,11 +1841,16 @@ function crAvatar(name, world, fresh){
     im.src = `https://classicrank.com/api/avatar/${encodeURIComponent(world)}/${encodeURIComponent(name)}${fresh ? "?t=" + Date.now() : ""}`;
   });
 }
+/* the same in whichever world the name is: {pic, world}, or null */
+async function crPic(name, fresh){
+  const pic = await crAvatar(name, null, fresh); if (pic) return {pic, world:cozyWorld()};
+  const w = await crWhere(name), p = w && w !== cozyWorld() ? await crAvatar(name, w, fresh) : null; return p && {pic:p, world:w};
+}
 /* your picture is kept with your character (no ClassicRank request on every visit); the ↻ on the picture asks for a fresh one */
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-avarefresh]"); if (!b) return; ev.stopPropagation();
   if (!S.charName || b.classList.contains("busy")) return; b.classList.add("busy");
-  const pic = await crAvatar(S.charName, null, true); b.classList.remove("busy");
+  const {pic} = await crPic(S.charName, true) || {}; b.classList.remove("busy");
   if (pic){ S.charPic = pic; save(); const a = $("cbAva"); if (a) a.dataset.v = ""; try { renderAll(); } catch(e){} toast && toast("🔄 Picture updated from ClassicRank"); }
   else { try { toast("Couldn't get a new picture from ClassicRank right now"); } catch(e){} }
 }, true);
@@ -1852,18 +1859,18 @@ document.addEventListener("click", async ev => {
 let CR_NAMETK = 0;
 async function crNameChanged(name){
   const tk = ++CR_NAMETK; if (!/^[A-Za-z0-9]{3,12}$/.test(name || "")) return;
-  const pic = await crAvatar(name, null, true); if (tk !== CR_NAMETK || S.charName !== name) return;
-  if (pic){ S.charPic = pic; save(); const a = $("cbAva"); if (a) a.dataset.v = ""; try { renderAll(); } catch(e){} try { toast(`🔄 Picture of ${esc(name)} loaded from ClassicRank`); } catch(e){} }
+  const {pic, world} = await crPic(name, true) || {}; if (tk !== CR_NAMETK || S.charName !== name) return;
+  if (pic){ crWorld(world, name); S.charPic = pic; save(); const a = $("cbAva"); if (a) a.dataset.v = ""; try { renderAll(); } catch(e){} try { toast(`🔄 Picture of ${esc(name)} loaded from ClassicRank`); } catch(e){} }
   else { try { toast(`${esc(name)} wasn't found on ClassicRank — your picture stays as it was`); } catch(e){} }
 }
 /* find you on ClassicRank even when the name was misread: the pixel font mixes up i/j/l/1/I and o/0, so a few
-   look-alike spellings are tried too. Resolves to {pic, name} with the name as ClassicRank knows it, or null. */
+   look-alike spellings are tried too. Resolves to {pic, world, name} with the name as ClassicRank knows it, or null. */
 async function crFind(name){
   name = (name || "").trim(); if (!name) return null;
   const sw = {i:["j","l","1","I"], j:["i"], l:["I","1","i"], I:["l","1"], "1":["l","I"], o:["0"], O:["0"], "0":["o","O"], e:["c"], c:["e"], rn:["m"], m:["rn"]};
   const tries = [name]; if (IMPW.nmPick !== name)   // you chose between I and l yourself: only that spelling
   for (let p = 0; p < name.length && tries.length < 14; p++) for (const [a, bs] of Object.entries(sw)) if (name.startsWith(a, p) || !p && (name[0].toLowerCase() + name.slice(1)).startsWith(a)) for (const b of bs){ const v = name.slice(0, p) + b + name.slice(p + a.length); if (!tries.includes(v) && /^[A-Za-z0-9]{3,12}$/.test(v)) tries.push(v); }
-  for (const t of tries.slice(0, 14)){ const pic = await crAvatar(t); if (pic){ medalAdd("rank", 1); return {pic, name:t[0] === name[0] ? t : nameCap(t)}; } }
+  for (const t of tries.slice(0, 14)){ const f = t === name ? await crPic(t) : {pic:await crAvatar(t), world:cozyWorld()}; if (f && f.pic){ medalAdd("rank", 1); return {...f, name:t[0] === name[0] ? t : nameCap(t)}; } }
   return null;
 }
 /* a capital I and a small l look the same in the game, and players use that when a name is taken: choose the right one under the name (Niels, 29 Dec) */
@@ -1882,16 +1889,17 @@ let NAME_TK = 0;
 async function nameKnown(cands, lv){
   const el = $("impName"), tk = ++NAME_TK, L = [...new Set(cands.filter(n => /^[A-Za-z0-9]{3,12}$/.test(n || "")))], all = new Set(), was = el && el.value; if (!el || !lv || !L.length || IMPW.man) return;
   for (const n of L){ let V = [""]; for (const c of n) V = V.length < 16 && /[Il]/.test(c) ? V.flatMap(v => [v + "l", v + "i"]) : V.map(v => v + c.toLowerCase()); V.forEach(v => all.size < 40 && all.add(v)); }
-  const d = await fetch(`${CR_API.slice(0, -1)}?names=${[...all].slice(0, 20).join(",")}&world=${cozyWorld()}&fields=name,level,family`, {referrerPolicy:"origin", signal:AbortSignal.timeout(8000)}).then(r => r.ok ? r.json() : null).catch(() => null);
+  const d = await fetch(`${CR_API.slice(0, -1)}?names=${[...all].slice(0, 20).join(",")}&fields=name,level,family`, {referrerPolicy:"origin", signal:AbortSignal.timeout(8000)}).then(r => r.ok ? r.json() : null).catch(() => null);
   if (!d || tk !== NAME_TK || !el.isConnected || el.value !== was) return;
   const cls = (JOBS[($("impCls") || {}).value] || {}).cls, fit = (d.data || []).filter(c => c.level >= lv - 6 && c.level <= lv + 2 && (!cls || cls === "beginner" || cls === (c.family || "").toLowerCase()));
   const own = L.map(n => fit.filter(c => twinKey(c.name) === twinKey(n))).find(x => x.length) || []; if (own.length !== 1) return;   // 6 levels: ClassicRank can be behind
-  const c = own[0], n = /^l/.test(c.name) ? c.name : nameCap(c.name), ok = $("impNmOk"); if (ok) ok.textContent = `✓ on ClassicRank, Lv ${c.level}`; el.classList.remove("unsure");
+  const c = own[0], n = /^l/.test(c.name) ? c.name : nameCap(c.name), ok = $("impNmOk"); if (ok) ok.textContent = `✓ on ClassicRank, Lv ${c.level}${c.world === "zenith" ? ", Zenith" : ""}`; IMPW.nmWorld = c; el.classList.remove("unsure");
   if (n !== was){ el.value = n; el.dispatchEvent(new Event("input", {bubbles:true})); }
 }
 async function crApply(){   // after the stats: your picture (and right name) from ClassicRank, so the character info step can be skipped
   const f = await crFind(S.charName); if (!f) return false;
   if (f.name !== S.charName){ S.charName = f.name; const nm = $("impName"); if (nm) nm.value = f.name; }
+  if (f.world !== cozyWorld()){ crWorld(f.world, f.name); charSend(); }
   applyCinfo({pic:f.pic, level:S.level, job:S.char.job, fame:S.fame, name:f.name}); IMPW.crUsed = true; save(); return true;
 }
 document.addEventListener("click", async ev => {
