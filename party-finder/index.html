@@ -28,7 +28,14 @@
 <script>
 /* The party finder is Damage Check itself on this address: the page of the folder above, with window.__party set (src/party.js, party.css). <base> keeps every file where it was;
    links to a page behind the # would leave this address with it, so those are followed here */
-(() => {
+(async () => {
+  // who comes from damagecheck.it goes on to party-finder.it, login and all (Niels, 31 Dec). From anywhere else this page stays: it is the one Google knows
+  if (location.hostname === "damagecheck.it" && document.referrer.startsWith("https://damagecheck.it/")){
+    const to = "https://party-finder.it", at = "/" + location.search + location.hash; let c = "";
+    try { const t = (JSON.parse(localStorage.getItem("dc_auth_v1") || "null") || {}).token;
+      if (t) c = (await (await fetch("https://damagecheck-auth.damagecheck.workers.dev/hop", {method: "POST", headers: {Authorization: "Bearer " + t}, signal: AbortSignal.timeout(4000)})).json()).code || ""; } catch(e){}
+    return location.replace(c ? to + "/hop.html#" + c + at : to + at);
+  }
   const ICON = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2314201d'/><circle cx='11' cy='12' r='4' fill='%235fd4a2'/><circle cx='21' cy='12' r='4' fill='%23f2b84b'/><path d='M4 26c0-5 3-8 7-8s5 2 5 4c0-2 1-4 5-4s7 3 7 8z' fill='%23eef5f1'/></svg>";
   fetch("../index.html", {cache: "no-cache"}).then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => {
     const own = document.title, ld = document.querySelector("[type='application/ld+json']").outerHTML, metas = [...document.querySelectorAll("meta[property],meta[name=description],meta[name^=twitter]")].map(m => [m.getAttribute("property") || m.name, m.content]);   // what Google and a shared link show
