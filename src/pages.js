@@ -1,4 +1,4 @@
-// node pages.js <out> : pages Google can read, next to the app: a list and one page each in <out>/monster/, <out>/item/ and <out>/map/ (maps/ holds the pictures), pages.css and sitemap.xml.
+// node pages.js <out> : pages Google can read, next to the app: a list and one page each in <out>/monster/, <out>/item/ and <out>/map/ (maps/ holds the pictures), training/, 404.html, pages.css and sitemap.xml.
 // Run by build.py. Same data as the app. Check: test/pages_test.js
 // shortcut: the drops are those of the last build, run it in drops.yml when that gets too old
 const fs = require("fs"), path = require("path"), H = require("./hollow.js"), rd = f => fs.readFileSync(path.join(__dirname, f), "utf8");
@@ -36,10 +36,13 @@ main{padding-block:20px 32px}h1,h2{font-family:var(--head);font-weight:600;line-
 .who{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}.who img{image-rendering:pixelated;max-width:min(34vw,240px);max-height:200px;width:auto;height:auto}
 .go{display:inline-block;margin-top:6px;padding:11px 18px;border-radius:10px;background:var(--accent);color:var(--on);font-weight:800;text-decoration:none}.go:hover{background:var(--link);color:var(--bg)}
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1px;margin:28px 0 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}dl div{box-shadow:0 0 0 1px var(--line);padding:12px 14px}dt{font-size:14px;color:var(--muted)}dd{margin:0;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
-.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:9px 12px;border-bottom:1px solid var(--line)}th{font-size:14px;color:var(--muted);font-weight:700}th:first-child,td:first-child{text-align:left;padding-left:0}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:9px 12px;border-bottom:1px solid var(--line)}th{font-size:14px;color:var(--muted);font-weight:700}td small{color:var(--muted);font-size:14px;white-space:nowrap}.tl{text-align:left}th:first-child,td:first-child{text-align:left;padding-left:0}
 ul{margin:0;padding:0;list-style:none;columns:2 280px;column-gap:32px}li{padding:5px 0;break-inside:avoid}li small,.muted{color:var(--muted);font-size:14px}h3{font-size:16px;margin:18px 0 4px}
 .map{display:block;max-width:100%;max-height:520px;width:auto;height:auto;margin-top:24px;border:1px solid var(--line);border-radius:12px}.near{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:40px}.foot{padding-block:20px 40px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
-@media (max-width:520px){.wide{display:none}th,td{padding-inline:3px;font-size:14px}.top{column-gap:18px}.brand{width:100%}}`;
+@media (max-width:520px){.wide{display:none}th,td{padding-inline:3px;font-size:14px}.top{column-gap:14px;font-size:14px}th.tl,td.tl{padding-left:12px}.brand{width:100%}}`;
+/* where a page stands, for the line above the title in Google's results */
+const LISTS = {monster:"Monsters", item:"Items", map:"Maps"}, crumbs = (url, body) => { const [k, one] = url.split("/"), L = [["Damage Check", SITE], ...(LISTS[k] ? [[LISTS[k], `${SITE}${k}/`]] : []), ...(one || !LISTS[k] ? [[/<h1>(.*?)<\/h1>/.exec(body)[1], SITE + url]] : [])];
+  return `\n<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[${L.map(([n, u], i) => `{"@type":"ListItem","position":${i + 1},"name":${JSON.stringify(n.replace(/&#?\w+;/g, c => ({"&amp;":"&", "&quot;":'"', "&lt;":"", "&gt;":""}[c])))},"item":"${u}"}`).join(",")}]}</script>`; };
 const page = (rel, url, title, desc, img, body) => `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -55,14 +58,14 @@ const page = (rel, url, title, desc, img, body) => `<!DOCTYPE html>
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${SITE}${img}">
 <meta name="twitter:card" content="summary${img === "og.png" ? "_large_image" : ""}">
-<link rel="stylesheet" href="${rel}pages.css">
+<link rel="stylesheet" href="${rel}pages.css">${crumbs(url, body)}
 </head>
 <body>
-<header class="top"><a class="brand" href="${rel}">damagecheck<i>.it</i></a><a href="${rel}">Calculator</a><a href="${rel}monster/">Monsters</a><a href="${rel}item/">Items</a><a href="${rel}map/">Maps</a></header>
+<header class="top"><a class="brand" href="${rel}">damagecheck<i>.it</i></a><a href="${rel}">Calculator</a><a href="${rel}training/">Training</a><a href="${rel}monster/">Monsters</a><a href="${rel}item/">Items</a><a href="${rel}map/">Maps</a></header>
 <main>
 ${body}
 </main>
-<footer class="foot">Free fan-made tool, not affiliated with Nexon. MapleStory and its images belong to Nexon.</footer>
+<footer class="foot">More free tools: <a href="${rel}quester/">quest planner</a> and <a href="${rel}party-finder/">party finder</a>. Free fan-made tool, not affiliated with Nexon. MapleStory and its images belong to Nexon.</footer>
 </body>
 </html>
 `;
@@ -171,14 +174,30 @@ const mapList = () => page("../", "map/", "All maps with their monsters and NPCs
 <a class="go" href="forgotten-hollow-map/">Open the Forgotten Hollow map</a>
 ${group([...MAPS].sort((a, b) => a.area.localeCompare(b.area) || a.title.localeCompare(b.title)), x => x.area, x => `<li><a href="${x.slug}/">${esc(x.title)}</a>${x.mobs.length ? ` <small>${esc(some(x.mobs.map(q => q[0].name), 2))}</small>` : ""}</li>`)}`);
 
+/* the monsters that give the most EXP for the HP you have to take off, per ten levels: true for every job. Bosses and the party quest left out */
+const BANDS = [[1, 10], [11, 20], [21, 30], [31, 40], [41, 50], [51, 60], [61, 200]], per = m => m.exp / m.hp * 1000, best = m => [...m.maps].sort((a, b) => b[1] - a[1])[0];
+const training = () => page("../", "training/", "Best training spots by level (1 to 75) | MapleStory Classic World", "Where to train in MapleStory Classic World: per ten levels the monsters that give the most EXP for their HP, the accuracy you need and the map with the most of them.", "og.png", `<h1>Best training spots in MapleStory Classic World</h1>
+<p>Per ten levels, the monsters that give the most EXP for the HP you have to take off, with the map where most of them spawn. Accuracy is what you need to hit every time at the monster's own level.</p>
+<p>The best spot for you also depends on your damage: a monster you kill in one hit beats a better one that takes three. The calculator works that out for your own character.</p>
+<a class="go" href="../">Find the best spot for your character</a>
+${BANDS.map(([a, b]) => { const L = MOBS.filter(m => m.level >= a && m.level <= b && !m.boss && m.maps.length && best(m)[1] > 4).sort((x, y) => per(y) - per(x)).slice(0, 6); return `<h2>${b > 99 ? `Level ${a} and up` : `Level ${a} to ${b}`}</h2>
+<div class="scroll"><table><thead><tr><th scope="col">Monster</th><th scope="col">Level</th><th scope="col">EXP per 1,000 HP</th><th scope="col">Accuracy</th><th scope="col" class="tl">Map with the most</th></tr></thead><tbody>
+${L.map(m => `<tr><td><a href="../monster/${m.slug}/">${esc(m.name)}</a></td><td>${m.level}</td><td>${Math.round(per(m))}</td><td>${m.acc(m.level, 1)}</td><td class="tl">${mapLink(best(m)[0], "../map/")} <small>${spawns(best(m)[1])}</small></td></tr>`).join("\n")}
+</tbody></table></div>`; }).join("\n")}
+<nav class="near" aria-label="More"><a href="../monster/">All monsters</a><a href="../map/">All maps</a><a href="../party-finder/">Find people to train with</a></nav>`);
+/* GitHub Pages shows this for every address that does not exist, however deep: so whole addresses */
+const lost = () => page(SITE, "404.html", "Page not found | damagecheck.it", "This page does not exist.", "og.png", `<h1>This page doesn't exist</h1>
+<p>The address may have changed. This is what we do have:</p>
+<ul>${[["", "Damage and accuracy calculator"], ["training/", "Best training spots by level"], ["monster/", "All monsters"], ["item/", "All item drops"], ["map/", "All maps"], ["quester/", "Quest planner"], ["party-finder/", "Party finder"]].map(([u, n]) => `<li><a href="${SITE}${u}">${n}</a></li>`).join("")}</ul>`).replace(/<link rel="canonical".*\n/, "").replace("<head>", '<head>\n<meta name="robots" content="noindex">');
+
 const PAGES = {monster:[listPage, MOBS, mobPage], item:[itemList, ITEMS, itemPage], map:[mapList, MAPS, mapPage]};
 if (OUT){
   // the sitemap leaves out maps without monsters (Niels: not every map)
-  const put = (d, s) => { fs.mkdirSync(d, {recursive:true}); fs.writeFileSync(path.join(d, "index.html"), s); }, urls = [""];
+  const put = (d, s) => { fs.mkdirSync(d, {recursive:true}); fs.writeFileSync(path.join(d, "index.html"), s); }, urls = ["", "quester/", "party-finder/", "maple-leaf/", "training/", "api/"];
   for (const [k, [list, L, one]] of Object.entries(PAGES)){ const dir = path.join(OUT, k); fs.rmSync(dir, {recursive:true, force:true}); put(dir, list()); L.forEach((x, i) => put(path.join(dir, x.slug), one(x, i))); urls.push(k + "/", ...L.filter(x => k !== "map" || x.mobs.length).map(x => `${k}/${x.slug}/`)); }
-  put(path.join(OUT, H.URL), HOLLOW); urls.push(H.URL);
+  put(path.join(OUT, "training"), training()); fs.writeFileSync(path.join(OUT, "404.html"), lost()); put(path.join(OUT, H.URL), HOLLOW); urls.push(H.URL);
   fs.writeFileSync(path.join(OUT, "pages.css"), CSS);
   fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${SITE}${u}</loc></url>`).join("\n")}\n</urlset>\n`);
   console.log("in the sitemap", urls.length);
 }
-module.exports = {PAGES, HOLLOW, MAP_LINKS:A.MAP_LINKS};
+module.exports = {PAGES, training, lost, HOLLOW, MAP_LINKS:A.MAP_LINKS};

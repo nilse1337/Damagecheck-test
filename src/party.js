@@ -36,6 +36,7 @@ $("charbar").insertAdjacentHTML("afterend", `<div class="pf pf-cols" id="pf" dat
     <div class="pf-list" id="pf-list" aria-live="polite"><div class="panel pf-skel"></div><div class="panel pf-skel"></div></div>
   </div>
 </div>`);
+$("seoAbout").innerHTML = `<h1>MapleStory Classic World party finder</h1><p>Queue for a party quest, a boss or a training map, and get matched with players of the right level and job in Windia or Zenith. Or make your own party and pick who you are looking for. The Discord bot shows the same parties in your server.</p><p>Not sure where to go? See the <a href="training/">best training spots by level</a> and <a href="map/">all maps with their monsters</a>.</p>`;
 { const b = document.querySelector("header .pxbrand"), t = b.nextElementSibling; t.textContent = "MS Classic Party Finder"; t.parentNode.setAttribute("aria-label", "party-finder, a part of damagecheck.it: home");
   // the red sticker over the name, with the corner at the end peeling off
   b.insertAdjacentHTML("beforeend", `<svg class="pf-stick" viewBox="0 0 170 34" aria-hidden="true"><defs><linearGradient id="pfS" x2="0" y2="1"><stop stop-color="#f0473f"/><stop offset="1" stop-color="#c81e24"/></linearGradient><linearGradient id="pfB" x1="1" y1="1" x2=".25" y2=".1"><stop stop-color="#b9a9a2"/><stop offset=".3" stop-color="#fffaf5"/><stop offset="1" stop-color="#d9cbc4"/></linearGradient></defs>

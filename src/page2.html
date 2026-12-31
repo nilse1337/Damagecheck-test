@@ -92,14 +92,14 @@ html.boot1 body::after{content:"";position:fixed;left:50%;top:50%;width:38px;hei
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="damagecheck.it">
 <meta property="og:url" content="https://damagecheck.it/">
-<meta property="og:title" content="damagecheck.it — MS Classic Damage Simulator">
+<meta property="og:title" content="MapleStory Classic World Damage and Accuracy Calculator">
 <meta property="og:description" content="Hit chance and hits to kill on every MapleStory Classic World monster, the best training spots, and the gear upgrades that add the most damage. Scan your stat window and go.">
 <meta property="og:image" content="https://damagecheck.it/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="damagecheck.it — MS Classic Damage Simulator">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="damagecheck.it — MS Classic Damage Simulator">
+<meta name="twitter:title" content="MapleStory Classic World Damage and Accuracy Calculator">
 <meta name="twitter:description" content="Hit chance, hits to kill, best training spots and gear upgrades for MapleStory Classic World.">
 <meta name="twitter:image" content="https://damagecheck.it/og.png">
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC">
@@ -1542,7 +1542,7 @@ body.st2::after{content:"";position:fixed;inset:0;z-index:2;pointer-events:none;
 body.st2 .st2cloud{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
 body.st2 main,body.st2 header,body.st2 footer{position:relative;z-index:1}
 body.st2 header{background:rgba(11,11,18,.9);border-bottom:2px solid var(--line2);gap:8px;flex-wrap:wrap}
-body.st2 h1,body.st2 h2,body.st2 h3,body.st2 h4,body.st2 .sechead b,body.st2 .title b,body.st2 .tile .v,body.st2 .dval,body.st2 .kst b,body.st2 .upct,body.st2 .lbl{font-family:"VT323",var(--mono)!important;letter-spacing:.03em}
+body.st2 h1,body.st2 .title,body.st2 h2,body.st2 h3,body.st2 h4,body.st2 .sechead b,body.st2 .title b,body.st2 .tile .v,body.st2 .dval,body.st2 .kst b,body.st2 .upct,body.st2 .lbl{font-family:"VT323",var(--mono)!important;letter-spacing:.03em}
 body.st2 .sechead b{font-size:28px;text-transform:uppercase}
 body.st2 .tile .v{font-size:30px}body.st2 .kst b{font-size:21px}body.st2 .upct{font-size:20px}
 body.st2 .title b{font-size:20px;white-space:nowrap;line-height:1;text-shadow:0 0 8px rgba(255,224,74,.45)}
@@ -1592,7 +1592,7 @@ body.st3 #tbody tr{background:#1c1a3a;border-color:#2a2652}
 body.st3 #tbody tr:hover{background:#23204a;border-color:#f5b942}
 body.st3 .kst,body.st3 .heq,body.st3 .hgi,body.st3 .heqi{background:#100d27;border-color:#1d1940}
 body.st3 #summary .tile.t-hit{--tc:#34d399!important}body.st3 #summary .tile.t-acc{--tc:#a78bfa!important}body.st3 #summary .tile.t-exp{--tc:#f5b942!important}body.st3 #summary .tile.neutral{--tc:#94a3b8!important}
-body.st3 h1,body.st3 h2,body.st3 h3,body.st3 .title b{font-weight:800;letter-spacing:-.01em}
+body.st3 h1,body.st3 .title,body.st3 h2,body.st3 h3,body.st3 .title b{font-weight:800;letter-spacing:-.01em}
 body.st3 .title b{font-size:17px}
 body.st3 .ftip,body.st3 #toast,body.st3 .savetoast,body.st3 .updtoast{background:#100d27;border-color:#2f2a5c}
 
@@ -1628,7 +1628,7 @@ body.st5{--bg:#1b130d;--panel:#2a1d14;--panel2:#352619;--line:#4d3824;--line2:#6
   --accent:#d9a441;--accent2:#f0c869;--good:#9ccc65;--warn:#e6b450;--bad:#d9573f;--c-char:#d9a441;--c-glance:#c0562f;--c-mobs:#7fa36b;
   --r:6px;--rb:6px;--rc:4px;font-family:"Crimson Text",Georgia,serif;font-size:15px;
   background:radial-gradient(1200px 600px at 20% -10%,rgba(217,164,65,.12),transparent 60%),linear-gradient(180deg,#22170f,#160f0a);background-attachment:fixed}
-body.st5 h1,body.st5 h2,body.st5 h3,body.st5 h4,body.st5 .sechead b,body.st5 .title b,body.st5 .lbl,body.st5 .tile .v,body.st5 .dval,body.st5 .kst span,body.st5 .ulbl,body.st5 .hpanel h5,body.st5 th{font-family:"Cinzel",Georgia,serif!important;letter-spacing:.04em}
+body.st5 h1,body.st5 .title,body.st5 h2,body.st5 h3,body.st5 h4,body.st5 .sechead b,body.st5 .title b,body.st5 .lbl,body.st5 .tile .v,body.st5 .dval,body.st5 .kst span,body.st5 .ulbl,body.st5 .hpanel h5,body.st5 th{font-family:"Cinzel",Georgia,serif!important;letter-spacing:.04em}
 body.st5 header{background:linear-gradient(180deg,#2c1f15,#20160f);border-bottom:2px solid #6b4e2f;box-shadow:0 2px 0 rgba(217,164,65,.25)}
 body.st5 .panel,body.st5 .tile,body.st5 .gcard,body.st5 .tablewrap,body.st5 .fpanel,body.st5 .modal .panel{background:linear-gradient(180deg,rgba(255,240,200,.04),transparent 40%),#2a1d14;border:1px solid #6b4e2f!important;box-shadow:inset 0 0 0 3px #2a1d14,inset 0 0 0 4px rgba(217,164,65,.35),0 6px 18px rgba(0,0,0,.45)!important}
 body.st5 .sechead{background:none!important;justify-content:center;text-align:center;padding:6px 0}
@@ -1663,7 +1663,7 @@ body.st7 #st7bg .town{--pic:var(--town);--sh:.085;--w:min(1700px,max(900px,110vw
 body.st7 footer{background:rgba(12,10,5,.55)}
 body.st7 main,body.st7 header,body.st7 footer{position:relative;z-index:1}
 body.st7 main{background:none}
-body.st7 h1,body.st7 h2,body.st7 h3,body.st7 .sechead b,body.st7 .title b,body.st7 .tile .v,body.st7 .dval{font-family:Cinzel,Georgia,serif!important;letter-spacing:.03em}
+body.st7 h1,body.st7 .title,body.st7 h2,body.st7 h3,body.st7 .sechead b,body.st7 .title b,body.st7 .tile .v,body.st7 .dval{font-family:Cinzel,Georgia,serif!important;letter-spacing:.03em}
 body.st7 header{background:linear-gradient(180deg,rgba(30,24,12,.95),rgba(20,18,9,.93));border-bottom:2px solid #6b5a2c;box-shadow:0 3px 0 rgba(120,160,50,.25)}
 body.st7 .sechead{background:none!important}
 body.st7 .sechead b{color:#e9d98c;text-shadow:0 2px 0 #1a1408,0 0 12px rgba(155,207,74,.35)}
@@ -1697,7 +1697,7 @@ body.st8 #st8bg .street{position:absolute;left:50%;bottom:0;width:max(4600px,110
 @media (max-width:900px){body.st8 #st8bg .street{width:2700px}}
 body.st8 main,body.st8 header,body.st8 footer{position:relative;z-index:1}
 body.st8 main{background:none}
-body.st8 h1,body.st8 h2,body.st8 h3,body.st8 .sechead b,body.st8 .title b,body.st8 .tile .v,body.st8 .dval{font-family:Bungee,Nunito,sans-serif!important;font-weight:400;letter-spacing:.02em}
+body.st8 h1,body.st8 .title,body.st8 h2,body.st8 h3,body.st8 .sechead b,body.st8 .title b,body.st8 .tile .v,body.st8 .dval{font-family:Bungee,Nunito,sans-serif!important;font-weight:400;letter-spacing:.02em}
 body.st8 header{background:linear-gradient(180deg,rgba(26,14,30,.96),rgba(36,18,40,.94));border-bottom:2px solid #ff8a4a;box-shadow:0 2px 14px rgba(255,120,80,.25)}
 body.st8 .sechead{background:none!important}
 body.st8 .sechead,body.st8 .sechead *{text-shadow:0 1px 2px #1a0a1e,0 0 8px rgba(26,10,30,.9)}
@@ -1922,7 +1922,7 @@ body.st9 #st9bg .town2{--w:1804px;bottom:166px;transform:scaleX(-1);filter:brigh
 @media (prefers-reduced-motion:reduce){#st9snow i{animation:none}}
 body.st9 main,body.st9 header,body.st9 footer{position:relative;z-index:1}
 body.st9 main{background:none}
-body.st9 h1,body.st9 h2,body.st9 .sechead b,body.st9 .cb-name{font-family:"Russo One","Chakra Petch",sans-serif!important;font-weight:400;letter-spacing:.01em}
+body.st9 h1,body.st9 .title,body.st9 h2,body.st9 .sechead b,body.st9 .cb-name{font-family:"Russo One","Chakra Petch",sans-serif!important;font-weight:400;letter-spacing:.01em}
 body.st9 header{background:linear-gradient(180deg,rgba(10,18,38,.97),rgba(14,24,48,.95));border-bottom:3px solid transparent;border-image:repeating-linear-gradient(135deg,#e8434a 0 12px,#fff 12px 24px) 3}
 body.st9 .sechead{background:none!important}
 body.st9 .sechead b{color:#fff;text-shadow:0 2px 0 #0a1226,0 0 14px rgba(245,197,66,.45)}
@@ -2008,7 +2008,7 @@ body.st6.scrolling #st6bg .grid::before,body.st6.mdrawer #st6bg .grid::before{an
 @media (prefers-reduced-motion:reduce){body.st6 #st6bg .grid::before{animation:none}}
 body.st6 main,body.st6 header,body.st6 footer{position:relative;z-index:1}
 body.st6 header{background:rgba(13,4,32,.94);border-bottom:1px solid #ff2fb3;box-shadow:0 1px 0 rgba(255,47,179,.35);backdrop-filter:none}
-body.st6 h1,body.st6 h2,body.st6 h3,body.st6 .sechead b,body.st6 .title b,body.st6 .tile .v,body.st6 .dval,body.st6 .kst b,body.st6 .upct{font-family:Orbitron,Rajdhani,sans-serif!important;letter-spacing:.04em}
+body.st6 h1,body.st6 .title,body.st6 h2,body.st6 h3,body.st6 .sechead b,body.st6 .title b,body.st6 .tile .v,body.st6 .dval,body.st6 .kst b,body.st6 .upct{font-family:Orbitron,Rajdhani,sans-serif!important;letter-spacing:.04em}
 body.st6 .title b{background:linear-gradient(180deg,#fff 0%,#ffc2ec 45%,#ff2fb3 55%,#7a1fff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:16px}
 body.st6 .sechead{background:none!important}
 body.st6 .sechead b{font-size:22px;text-transform:uppercase;color:#fff;text-shadow:0 0 6px var(--sc,#ff2fb3),0 0 18px var(--sc,#ff2fb3)}
@@ -2179,11 +2179,9 @@ body.st6.day .ftip,body.st6.day #toast,body.st6.day .savetoast,body.st6.day .upd
 body.st6.day .sitefoot{background:rgba(232,178,216,.96)!important}
 body.st6.day #summary .tile{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 32%,#efc2e2) 0%,#efc2e2 100%)!important;color:#2a0b4d}
 body.st6.day #summary .tile .lbl,body.st6.day #summary .tile .th{color:#2a0b4d}
-h1.title{margin:0;font-size:inherit;font-weight:inherit;line-height:inherit}
 @media (min-width:901px){main,#pageCalc.page{padding-bottom:16px!important}}
 .seoabout{position:relative;z-index:2;max-width:1100px;margin:6px auto 0;padding:0 18px;color:var(--muted);font-size:12.5px;line-height:1.6}
-.seoabout h2{font-size:13px;margin:0 0 6px;color:var(--text);letter-spacing:.02em}
-.seoabout b{color:var(--text);font-weight:600}
+.seoabout h1{font-size:13px;margin:0 0 6px;color:var(--text);letter-spacing:.02em}.seoabout p{margin:0 0 6px}.seoabout a{color:var(--text)}
 /* big screens (e.g. 1920×1080): a taller monster list */
 /* pc: the footer stays visible at the bottom of the screen and scrolls along */
 @media (min-width:901px){
@@ -3395,7 +3393,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
 <button type="button" class="skiplink" id="skipLink">Skip to content</button>
 <header>
   <button type="button" class="logo" id="siteBtn" title="Switch site" aria-label="Switch site" aria-expanded="false"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABsElEQVR42q2VO0jDUBiFT2oVSnaVQLvUQkSNi04Oim4dhFIKDpmcugQcXJTSInQruLiKS0EKHVwEHRw66KAFpUrR0EmlD6mDQx+gld9BE5o2SU2aM95czvk597s3gEN6KxLprbuGNc5E2gQAjyffA8NsK5fsUC7ZIY4ViGMFUtZsmaXEFukFcKxARET54rMa4pgU83K1TofpE00A44T5fvAaANBYP0c8msDdTQG2ApRep0MjA/dOzDCMAoAlYlJii1Jii8xqsY2jcsBWzF12Oi83CqjU3nF2cYl4NIHjnVtTyoaiJSW2yIx5t9ntBICNrIdRJttOezSTV5r3DACqFb4Mh2KMzK8eXgAAYdGvfss/ffYZLPJjAICVmJv5VwUSL5PEy6RXi0JP9/Ngqd/TsEdDhOMocqxAzSNWfbTK1brG3PLFGRTSO7nEy2QVQ12KApIfryUR3qk1AFBosSV37/RhbxYAsLUKlA72EJB+KZJ4mXwLXssBTG/A5vIHZllZxbRbS3M+9V7Y6j4W9PWRokeXLfNMpG1oMoy5i2MFCo3vYnJ+1HDTMIesTuj4f/RPPyWMMuQlfb+DAAAAAElFTkSuQmCC" width="36" height="36" alt="" aria-hidden="true"></button>
-  <h1 class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span><small class="onl" id="onlineNow" hidden><span class="onlp" hidden title="People on damagecheck.it right now"><i></i><em></em> online</span><span class="scn" hidden><em class="odo" aria-hidden="true"></em> scans</span></small></h1>
+  <div class="title"><b class="pxbrand">damagecheck<i>.it</i></b><span>MS Classic Damage Simulator</span><small class="onl" id="onlineNow" hidden><span class="onlp" hidden title="People on damagecheck.it right now"><i></i><em></em> online</span><span class="scn" hidden><em class="odo" aria-hidden="true"></em> scans</span></small></div>
   <nav class="nav" aria-label="Pages"><a href="#calc" id="navCalc" data-tip="<b><i class=mhome></i> Home</b><br>Your character, quick answers and every monster with your hit rate, hits to kill and EXP."><i class=mhome></i> Home</a><a href="#gear" id="navGear" data-tip="<b>🛡 Gear &amp; Upgrades</b><br>Your equipment, your build, and which upgrades add the most damage (with prices).">🛡 Gear<span class="nvl"> &amp; Upgrades</span></a><a href="#history" id="navHist" data-tip="<b>📜 Characters</b><br>Every scan you made, per character. Switch between your characters here.">📜 Characters</a><a href="#tools" id="navTools" data-tip="<b>🧰 Tools</b><br>Other free fan-made tools for MapleStory Classic World.">🧰 Tools</a></nav>
   <div class="hgear" id="hdrGear" style="display:none"><span class="lbl">Monsters page uses</span><div class="seg" id="viewSwitch"></div><div class="seg" id="genderSwitch" title="Male or female clothes in the suggested set"></div></div>
   <div class="hbtns">
@@ -3557,6 +3555,10 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
     </div>
     <div class="mshade" id="mobShade" data-mclose="1"></div><button type="button" class="btn small iclose mdclose" data-mclose="1" aria-label="Close">✕</button><div id="mobWins"><svg id="winLines" aria-hidden="true"></svg><button type="button" class="btn small mdback" id="winBack" title="Back" aria-label="Back" hidden>←</button><div class="rcol" id="mobDrawer"><aside class="panel insp" id="insp"></aside><section class="panel drside" id="dmgBox" hidden></section><section class="panel drside" id="dropPanel" hidden></section><div class="rside"><section class="panel kside" id="killPanel"></section><section class="panel dside" id="dmgPanel" hidden></section></div></div><div class="rcol dwin" id="itemDrawer"><aside class="panel insp"></aside></div><div class="rcol dwin" id="mapDrawer"><aside class="panel insp"></aside></div></div>
   </section>
+  <!-- what the page is, in words a search engine can read; the only h1. party.js puts its own text in here -->
+  <section class="seoabout" id="seoAbout"><h1>MapleStory Classic World damage and accuracy calculator</h1>
+    <p>Import your stats from a screenshot and see your hit chance on every monster, how many hits you need to kill it, where you gain the most EXP and which gear upgrade adds the most damage. Free, and it works without an account.</p>
+    <p>Look something up: <a href="training/">best training spots by level</a>, <a href="monster/">all monsters and the accuracy they need</a>, <a href="item/">item drops</a> and <a href="map/">maps</a>. Plan your quests with <a href="https://damagecheck.it/quester/">Quester</a> or find people to play with in the <a href="party-finder/">Party finder</a>.</p></section>
 </main>
 
 <main class="page" id="pageGear">
