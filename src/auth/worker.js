@@ -69,6 +69,7 @@ export default {
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
       if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
       const user = await sessionUser(req, env);
+      if (url.pathname === "/hop" && req.method === "POST") return await hop(req, env, user, out);
       if (url.pathname === "/suggest" && req.method === "POST") return await suggest(req, env, user, origin, out);   // these also work without a login
       if (url.pathname === "/thanks" && req.method === "POST") return await thanks(req, env, user, out);
       if (url.pathname === "/guild" && req.method === "POST") return await guild(req, env, user, out);
@@ -168,6 +169,16 @@ async function callback(req, url, env, redirect){
     env.DB.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)").bind(await sha(token), id, now + SESSION_DAYS * 864e5),
     env.DB.prepare("DELETE FROM sessions WHERE expires < ?").bind(now)]);
   return new Response(null, {status: 302, headers: {"Location": back.href + "#dcauth=" + token, "Set-Cookie": "dcn=; Path=/callback; Max-Age=0; HttpOnly; Secure; SameSite=Lax"}});
+}
+
+// from damagecheck.it to party-finder.it or back, still logged in (hop.html): logged in you get a code that works once, for a minute; with that code the other site gets a login of its own.
+// The code stands in sessions as "hop:<hash>", which no login token can match
+async function hop(req, env, user, out){
+  const now = Date.now(), add = (hash, id, ms) => env.DB.prepare("INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)").bind(hash, id, now + ms).run(), key = rand(32);
+  if (user){ await add("hop:" + await sha(key), user.id, 6e4); return out({ok: true, code: key}); }
+  const b = await req.json().catch(() => ({})), r = /^[\w-]{43}$/.test(b && b.code) && await env.DB.prepare("DELETE FROM sessions WHERE hash = ? RETURNING user, expires").bind("hop:" + await sha(b.code)).first();
+  if (!r || r.expires < now) return out({ok: false, error: "not valid"}, 400);
+  await add(await sha(key), r.user, SESSION_DAYS * 864e5); return out({ok: true, token: key});
 }
 
 async function sessionUser(req, env){

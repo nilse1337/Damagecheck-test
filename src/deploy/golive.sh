@@ -47,7 +47,7 @@ mkdir -p "$O"; rm -rf "$O"/{monster,item,map,training,404.html,sitefoot.js}; cp 
 rm -rf monster item map training
 cp -r "$O"/{index.html,scan.js,mapdata.json,price_names.json,mscw_icons.json,pages.css,sitemap.xml,monster,item,map} .; for f in training 404.html; do [ ! -e "$O/$f" ] || cp -r "$O/$f" .; done
 for d in maps borders mobs fonts icons ocr tools api privacy terms party-finder maple-leaf; do [ ! -d "$L/$d" ] || { rm -rf "$d"; cp -r "$L/$d" .; }; done
-cp "$L/admin.html" "$L"/*.webp .; for f in "$L/sw.js" "$L/dcwin.js" "$O/sitefoot.js"; do [ ! -f "$f" ] || cp "$f" .; done   # not on `live` yet
+cp "$L/admin.html" "$L"/*.webp .; [ ! -f "$L/hop.html" ] || cp "$L/hop.html" .; for f in "$L/sw.js" "$L/dcwin.js" "$O/sitefoot.js"; do [ ! -f "$f" ] || cp "$f" .; done   # not on `live` yet
 git add -A
 stamp(){ sed -E 's/\b1[0-9]{9}\b/0/g'; }
 if [ "$(git diff --cached --name-only)" = index.html ] && cmp -s <(git show HEAD:index.html | stamp) <(stamp < index.html); then
