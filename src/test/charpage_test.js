@@ -34,6 +34,10 @@ const ROOT = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html:
   assert.equal((await call("/scan", "c", ch("Loose"))).claimed, true);
   assert.equal((await call("/unclaim", "b", {world: "windia", name: "Loose"})).ok, false); assert.equal((await call("/unclaim", "c", {world: "windia", name: "Loose"})).ok, true); assert.equal((await get("loose", "a")).claimed, false);
   assert.equal((await call("/scan", "c", ch("Loose"))).claimed, true); assert.equal((await call("/unclaim", "a", {world: "windia", name: "Loose"})).ok, true);   // an admin can too
+  // first saved in the wrong world: the owner's next scan takes the page along, with what is hidden; someone else's scan leaves it
+  await call("/scan", "b", ch("Zeni")); await call("/hide", "b", {world: "windia", name: "Zeni", hide: ["stats"]}); await call("/scan", null, ch("Zeni", {world: "zenith"}), "3"); assert(await get("zeni", "b")); await db.batch(["chars", "charlevels"].map(t => db.prepare(`DELETE FROM ${t} WHERE world = 'zenith'`)));
+  assert.equal((await call("/scan", "b", ch("Zeni", {world: "zenith", level: 46}))).claimed, true); assert.equal(await get("zeni", "b"), null);
+  assert.deepEqual((await db.prepare("SELECT world, level, hide FROM chars WHERE name = 'zeni'").all()).results, [{world: "zenith", level: 46, hide: ",stats,"}]); assert.deepEqual((await db.prepare("SELECT world, level FROM charlevels WHERE name = 'zeni' ORDER BY level").all()).results, [{world: "zenith", level: 45}, {world: "zenith", level: 46}]); await db.prepare("DELETE FROM chars WHERE name = 'zeni'").run();
   // bad input, and nothing of the account in any answer
   for (const o of [{world: "x"}, {name: "a<b>"}, {job: "<i>"}, {level: 0}, {level: 300}]) assert.equal((await call("/scan", null, ch("Fine", o), "2")).ok, false);
   await call("/scan", "b", ch("Dirty", {gear: {weapon: {name: "x".repeat(99), st: {watk: "<b>", luk: 3}}, "<b>": {name: "y"}}, build: 5, fame: "x", skill: "<i>"}));

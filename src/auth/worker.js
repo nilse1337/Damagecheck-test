@@ -1049,6 +1049,10 @@ async function saveScan(req, env, user, out, ctx){
   await env.DB.prepare("DELETE FROM suggrate WHERE t < ?").bind(now - 36e5).run();   // the same hour list as the suggestions, under its own hash
   const c = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM suggrate WHERE ip = ?1) AS n, (SELECT COUNT(*) FROM chars WHERE user = ?2 AND NOT (world = ?3 AND name = ?4)) AS own").bind(ip, me, b.world, key).first();
   if (c.n >= SCANS_HOUR || c.own >= CHAR_OWN) return out({ok: false, error: "too many"}, 429);
+  // a name exists in only one world: your page from before the right world was known comes along, with what you hid and its levels
+  const other = WORLDS.find(w => w !== b.world);
+  if (me && (await env.DB.prepare("UPDATE OR IGNORE chars SET world = ? WHERE world = ? AND name = ? AND user = ?").bind(b.world, other, key, me).run()).meta.changes)
+    await env.DB.batch(["charlevels", "mlstate"].map(t => env.DB.prepare(`UPDATE OR IGNORE ${t} SET world = ? WHERE world = ? AND name = ?`).bind(b.world, other, key)));
   const gear = charGear(b.gear);
   const hasGear = Object.keys(gear).length > 0 && (!!me || b.equip === true);   // equip: sent after the equipment step (a page from before 25 Dec could still hold the character before this one). A scan without equipment (only the stat window) leaves the equipment that is there
   // the equipment comes after the stat window: it never changes the level, and nothing of what an admin corrected
