@@ -34,6 +34,12 @@ function crWorld(w, name){
   if (S.scanOf === cpId({world:old, name})) S.scanOf = cpId({world:w, name});
   save(); renderAll(); toast(`🌍 ${esc(name)} is in ${worldName()}, so your world is now ${worldName()}`);
 }
+/* the character you have open, once per visit and again when you open another one: the site goes to its world by itself (Niels, 31 Dec). Not on the party finder with a link to a world's parties */
+let crWorldOf = window.__party && /^#(windia|zenith)/.test(location.hash) ? charKey(S.charName) : "";
+setInterval(async () => {
+  const k = charKey(S.charName); if (k === crWorldOf || !S.charImported || !/^[a-z0-9]{3,12}$/.test(k) || !crFree()) return;
+  crWorldOf = k; const w = await crWhere(k); if (w && k === charKey(S.charName)) crWorld(w, S.charName);
+}, 1500);
 const crKey = () => S.charTemplate && !S.charImported || !/^[A-Za-z0-9]{3,12}$/.test(S.charName || "") ? null : cozyWorld() + "/" + S.charName.toLowerCase();
 function crLvAdd(k, d, old){   // old = the levels before this one · true = something new
   const lv = +d.level, seen = Date.parse(d.last_checked), up = Date.parse(d.level_updated) || seen; if (!(lv >= 1 && lv <= 200) || !(seen > 0)) return false;
