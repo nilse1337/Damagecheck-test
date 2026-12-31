@@ -59,5 +59,7 @@ const R = path.join(__dirname, "../.."), OUT = process.argv[2], mime = {html: "t
   const c = await ctx({viewport: {width: 1440, height: 1000}}, 11111), p = await c.newPage(); await p.goto("https://damagecheck.it/admin.html#requests"); await p.getByText("Ad requests (1)").waitFor();
   assert.equal(await p.getByText(/^Contact messages \(5\)/).count(), 1); await p.locator(".req", {hasText: "Hello from pc"}).locator("summary").click(); await p.locator(".req", {hasText: "Ad request:"}).locator("summary").click();
   if (OUT) await p.screenshot({path: `${OUT}/admin.png`, fullPage: true}); assert.equal(await p.locator(".req", {hasText: "Ad request:"}).locator("select").count(), 0); await p.getByText("Answer on the Ads page").click(); await p.waitForSelector(".adrow");
+  for (const w of [1440, 390]){ await p.setViewportSize({width: w, height: 900}); await p.goto("https://damagecheck.it/admin.html#requests"); await p.locator(".req .who").first().waitFor(); if (OUT) await p.screenshot({path: `${OUT}/admin-account-${w}.png`});   // the sender's name in the list opens the account
+    assert.equal(await p.locator(".req", {hasText: "The scanner misreads"}).locator(".who").count(), 0); await p.locator(".req", {hasText: "Ad request:"}).locator(".who").click(); await p.waitForFunction(() => location.hash === "#user=22222" && /22222/.test(document.querySelector("main").textContent)); }
   assert.deepEqual(bad, []); await b.close(); await mf.dispose(); console.log("site ok");
 })().catch(e => { console.error(e); process.exit(1); });
