@@ -31,5 +31,9 @@ const DC = "https://damagecheck.it", PF = "https://party-finder.it", A = "https:
   // from somewhere else the code does nothing; logged out it is a plain link
   await p.goto(PF + "/hop.html"); await p.evaluate(() => localStorage.clear()); const c2 = (await hop(DC, "", T)).code; await x.route("https://evil.it/**", r => r.fulfill({contentType: "text/html", body: `<a href="${PF}/hop.html#${c2}/">x</a>`})); await p.goto("https://evil.it/"); await p.locator("a").click(); await p.waitForURL(PF + "/"); await p.locator("#pf-send").waitFor(); assert.equal(await tok(), "");
   await link("https://damagecheck.it/privacy/"); await p.waitForURL(DC + "/privacy/"); assert.deepEqual(errs, []);
+  // Maple Leaf, the logo or logged out: party-finder/ on damagecheck.it goes on by itself, but not when you come from outside
+  await p.evaluate(() => localStorage.clear()); await link("/party-finder/#windia"); await p.waitForURL(PF + "/#windia*"); await p.locator("#pf-send").waitFor(); assert.equal(await tok(), "");
+  await p.goto(DC + "/party-finder/"); await p.locator("#pf-send").waitFor(); assert.equal(new URL(p.url()).origin, DC); await p.locator("body > header .title").click(); await p.waitForURL(u => u.origin === PF); await p.locator("#pf-send").waitFor();
+  await p.goto(DC + "/privacy/"); await p.evaluate(t => localStorage.setItem("dc_auth_v1", JSON.stringify({token: t})), T); await link("/party-finder/"); await p.waitForURL(u => u.origin === PF && u.pathname === "/"); assert.equal((await tok()).length, 43); assert.deepEqual(errs, []);
   await b.close(); await mf.dispose(); console.log("hop ok");
 })().catch(e => { console.log(e); process.exit(1); });
