@@ -271,13 +271,14 @@ async function rates(env){
   await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES ('fx', ?, ?)").bind(JSON.stringify(fx), ok ? now : now - 11 * 3600e3).run(); return fx;
 }
 const monthStart = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
-// the Discord name a player put in the message (Niels, 29 Dec: a name instead of a code). Anyone can type a name, so it proves nothing: the address isn't linked to it, and an admin sees how it was found.
-// Only names of who opened the Ko-fi window here; the longest one in the message counts, and the same name on two accounts gives nobody
+// the character name a player put in the message (Niels, 31 Dec; before that the Discord name, which still counts). Anyone can type a name, so it proves nothing: the address isn't linked to it, and an admin sees how it was found.
+// Only names of who opened the Ko-fi window here; the longest one in the message counts. The same name on two accounts: the one whose world is in the message too, else nobody
 const kofiNorm = v => String(v || "").toLowerCase().replace(/\s+/g, " ").trim();
 async function kofiName(env, msg){
   const m = kofiNorm(plain(msg, 2000)), w = /[\p{L}\p{N}_]/u, whole = n => { for (let i = -1; (i = m.indexOf(n, i + 1)) >= 0;) if (!w.test(m[i - 1] || " ") && !w.test(m[i + n.length] || " ")) return true; return false; };
-  const L = (await env.DB.prepare("SELECT user, name FROM kofilink WHERE INSTR(?, name)").bind(m).all()).results.filter(x => whole(x.name)), top = L.filter(x => x.name.length === Math.max(...L.map(y => y.name.length)));
-  return top.length === 1 ? top[0].user : null;
+  const L = (await env.DB.prepare("SELECT user, name, NULL AS world FROM kofilink WHERE INSTR(?1, name) UNION SELECT c.user, c.name, c.world FROM kofilink k CROSS JOIN chars c ON c.user = k.user WHERE INSTR(?1, c.name)").bind(m).all()).results.filter(x => whole(x.name));
+  const top = L.filter(x => x.name.length === Math.max(...L.map(y => y.name.length))), one = A => { const U = new Set(A.map(x => x.user)); return U.size === 1 ? A[0].user : null; };
+  return one(top) || one(top.filter(x => x.world && whole(x.world.toLowerCase())));
 }
 async function kofi(req, env, out){
   const t = await req.text(); let b; if (t.length < 60000) try { b = JSON.parse(new URLSearchParams(t).get("data")); } catch (e) {}
@@ -352,9 +353,12 @@ async function banner(req, env, user, out){
     let u; try { u = new URL(String(b.to)); } catch (e) {} if (!u || u.protocol !== "https:" || u.port || u.href.length > 800 || !PUSH_HOST.test(u.hostname)) return out({ok: false, error: "bad request"}, 400);
     await db.batch([db.prepare("INSERT OR REPLACE INTO push (url, user, t) VALUES (?, ?, ?)").bind(u.href, user.id, now), db.prepare("DELETE FROM push WHERE user = ?1 AND url NOT IN (SELECT url FROM push WHERE user = ?1 ORDER BY t DESC LIMIT 5)").bind(user.id)]); return out({ok: true}); }
   if (b.op === "key") return out({ok: true, key: (await pushKey(env)).pub});
-  if (b.op === "name"){   // to put in the message on Ko-fi: the unique Discord username, or the shown name for who logged in before we kept that
-    const u = await db.prepare("SELECT name, handle FROM users WHERE id = ?").bind(user.id).first(), name = String(u.handle || u.name).trim(), n = kofiNorm(name); if (n.length < 2 || !/[\p{L}\p{N}]/u.test(n)) return out({ok: false, error: "no name"}, 404);
-    await db.prepare("INSERT INTO kofilink (user, name) VALUES (?, ?) ON CONFLICT(user) DO UPDATE SET name = excluded.name").bind(user.id, n).run(); return out({ok: true, name}); }
+  if (b.op === "name"){   // to put in the message on Ko-fi. char: the character on the page when it is theirs, else the one they used last, with its world when somebody else has that name on the other one. name: the Discord name, for who has no character yet
+    const u = await db.prepare("SELECT name, handle FROM users WHERE id = ?").bind(user.id).first(), name = String(u.handle || u.name).trim(), n = kofiNorm(name), ok = n.length > 1 && /[\p{L}\p{N}]/u.test(n);
+    const c = await db.prepare("SELECT shown, world, EXISTS (SELECT 1 FROM chars o WHERE o.world != c.world AND o.name = c.name AND o.user IS NOT NULL AND o.user != c.user) AS twin FROM chars c WHERE user = ?1 ORDER BY name = ?2 AND world = ?3 DESC, name = ?2 DESC, t DESC LIMIT 1").bind(user.id, plain(b.char, 40).toLowerCase(), plain(b.world, 20)).first();
+    if (!ok && !c) return out({ok: false, error: "no name"}, 404);
+    await db.prepare("INSERT INTO kofilink (user, name) VALUES (?, ?) ON CONFLICT(user) DO UPDATE SET name = excluded.name").bind(user.id, ok ? n : null).run();
+    return out({ok: true, name, char: c ? c.shown + (c.twin ? ` (${c.world[0].toUpperCase() + c.world.slice(1)})` : "") : null}); }
   if (b.op === "code"){   // the code from before the name; codes that are already in a message keep working. No letters or numbers that look alike
     const code = [...crypto.getRandomValues(new Uint8Array(6))].map(x => "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"[x & 31]).join("");
     await db.prepare("INSERT INTO kofilink (user, code) VALUES (?, ?) ON CONFLICT(user) DO UPDATE SET code = COALESCE(code, excluded.code)").bind(user.id, code).run(); const r = await db.prepare("SELECT code FROM kofilink WHERE user = ?").bind(user.id).first(); return r ? out({ok: true, code: "DC-" + r.code}) : out({ok: false, error: "try again"}, 503); }
