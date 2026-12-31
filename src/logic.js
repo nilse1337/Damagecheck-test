@@ -13,6 +13,7 @@ function parseEl(code){
 
 /* ---------- SKILLS (MeowDB MSCW skill tables, value per skill level) ---------- */
 const R = (a, b, step, last) => { const o = []; for (let v = a; o.length < b; v += step) o.push(v); if (last !== undefined) o[o.length-1] = last; return o; };
+/* 3rd job: checked against the skill texts of the closed test (maplestory.io, MCW CBT2), 31 Dec 2026. Left out: Shout (50%, for combos) and what is no plain % of your attack (Poison Mist, Shadow Meso, Meso Explosion, Band of Thieves) */
 const SKILLS = [
   {k:"basic", cls:"all", job:"Any", name:"Basic attack", type:"phys", v:[100]},
   // Magician
@@ -24,32 +25,37 @@ const SKILLS = [
   {k:"thunder-bolt", cls:"magician", job:"I/L", name:"Thunder Bolt", type:"magic", el:"lightning", tg:6, v:R(50,30,1,80), ms:"A"},
   {k:"holy-arrow", cls:"magician", job:"Cleric", name:"Holy Arrow", type:"magic", el:"holy", v:R(110,30,2,170), ms:[1,1,1,1,2,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10]},
   {k:"explosion", cls:"magician", job:"F/P Mage", name:"Explosion", type:"magic", el:"fire", tg:4, v:R(90,30,3,180), ms:"B"},
+  {k:"element-composition-fp", cls:"magician", job:"F/P Mage", name:"Element Composition", type:"magic", el:"fire", v:R(160,30,3,250), ms:"B"},   // fire and poison in one; only fire is counted on a monster
   {k:"ice-strike", cls:"magician", job:"I/L Mage", name:"Ice Strike", type:"magic", el:"ice", tg:6, v:R(60,30,2,120), ms:"B"},
-  {k:"thunder-spear", cls:"magician", job:"I/L Mage", name:"Thunder Spear", type:"magic", el:"lightning", v:R(150,30,3,240), ms:"B"},
+  {k:"thunder-spear", cls:"magician", job:"I/L Mage", name:"Thunder Spear", type:"magic", el:"lightning", tg:2, v:R(150,30,3,240), ms:"B"},
+  {k:"element-composition-il", cls:"magician", job:"I/L Mage", name:"Element Composition", type:"magic", el:"ice", v:R(160,30,3,250), ms:"B"},   // ice and lightning in one; only ice is counted on a monster
   {k:"shining-ray", cls:"magician", job:"Priest", name:"Shining Ray", type:"magic", el:"holy", tg:4, v:R(70,30,2,130), ms:"B"},
   // Warrior
   {k:"power-strike", cls:"warrior", job:"1st", name:"Power Strike", type:"phys", v:R(160,20,5,260)},
   {k:"slash-blast", cls:"warrior", job:"1st", name:"Slash Blast", type:"phys", tg:6, v:R(70,20,3,130)},
   {k:"panic", cls:"warrior", job:"Crusader", name:"Panic", type:"phys", v:R(230,30,3,320)},
   {k:"coma", cls:"warrior", job:"Crusader", name:"Coma", type:"phys", tg:6, v:R(100,30,2,160)},
-  {k:"charged-blow", cls:"warrior", job:"White Knight", name:"Charged Blow", type:"phys", v:R(150,30,2,210)},
-  {k:"dragon-fury", cls:"warrior", job:"Dragon Knight", name:"Dragon Fury", type:"phys", tg:6, v:R(150,30,3,240)},
-  {k:"piercing-crusher", cls:"warrior", job:"Dragon Knight", name:"Piercing Crusher", type:"phys", v:[170,175,180,185,190,200,110,114,118,122,126,130,134,140,100,104,108,112,116,120,124,130,90,94,98,102,106,110,114,120], hitsAt:lv => lv <= 14 ? 2 : 3},
+  {k:"charged-blow", cls:"warrior", job:"White Knight", name:"Charged Blow", type:"phys", tg:4, v:R(150,30,2,210)},
+  {k:"dragon-fury", cls:"warrior", job:"Dragon Knight", name:"Dragon Fury", type:"phys", tg:4, v:R(150,30,3,240)},
+  {k:"dragon-roar", cls:"warrior", job:"Dragon Knight", name:"Dragon Roar", type:"phys", tg:8, v:R(120,30,2,180)},
+  {k:"piercing-crusher", cls:"warrior", job:"Dragon Knight", name:"Piercing Crusher", type:"phys", tg:3, v:[170,175,180,185,190,200,110,114,118,122,126,130,134,140,100,104,108,112,116,120,124,130,90,94,98,102,106,110,114,120], hitsAt:lv => lv <= 14 ? 2 : 3},
   // Bowman
   {k:"arrow-blow", cls:"bowman", job:"1st", name:"Arrow Blow", type:"phys", v:R(160,20,4,240)},
   {k:"double-shot", cls:"bowman", job:"1st", name:"Double Shot", type:"phys", tg:2, v:R(80,20,2,120)},
   {k:"arrow-bomb", cls:"bowman", job:"Hunter", name:"Arrow Bomb", type:"phys", tg:6, v:R(70,30,2,130)},
   {k:"iron-arrow", cls:"bowman", job:"Crossbowman", name:"Iron Arrow", type:"phys", tg:6, v:R(120,30,2,180)},
-  {k:"inferno", cls:"bowman", job:"Ranger", name:"Inferno", type:"phys", el:"fire", tg:6, v:R(115,30,2,175)},
+  {k:"inferno", cls:"bowman", job:"Ranger", name:"Inferno", type:"phys", el:"fire", tg:4, v:R(115,30,2,175)},
+  {k:"arrow-rain", cls:"bowman", job:"Ranger", name:"Arrow Rain", type:"phys", hits:2, tg:4, v:R(60,30,2,120)},
   {k:"strafe-r", cls:"bowman", job:"Ranger/Sniper", name:"Strafe", type:"phys", v:[80,82,84,86,88,90,92,94,96,98,100,102,104,106,110,85,86,87,88,89,90,91,92,93,94,95,96,97,98,100], hitsAt:lv => lv <= 15 ? 3 : 4},
-  {k:"blizzard", cls:"bowman", job:"Sniper", name:"Blizzard", type:"phys", el:"ice", tg:6, v:R(130,30,2,190)},
+  {k:"arrow-eruption", cls:"bowman", job:"Sniper", name:"Arrow Eruption", type:"phys", tg:4, v:R(130,30,4,250)},
+  {k:"blizzard", cls:"bowman", job:"Sniper", name:"Blizzard", type:"phys", el:"ice", tg:4, v:R(130,30,2,190)},
   // Thief
   {k:"double-stab", cls:"thief", job:"1st", name:"Double Stab", type:"phys", hits:2, v:R(80,20,4,160)},
   {k:"lucky-seven", cls:"thief", job:"1st", name:"Lucky Seven", type:"l7", hits:2, v:R(50,20,4,130)},
   {k:"drain", cls:"thief", job:"Assassin", name:"Drain", type:"phys", v:R(180,30,2,240)},
   {k:"savage-blow", cls:"thief", job:"Bandit", name:"Savage Blow", type:"phys", v:[65,66,67,68,69,70,71,72,73,75,65,66,67,68,69,70,71,72,73,75,65,66,67,68,69,70,71,72,73,75], hitsAt:lv => lv <= 10 ? 4 : lv <= 20 ? 5 : 6},
   {k:"steal", cls:"thief", job:"Bandit", name:"Steal", type:"phys", tg:2, v:R(120,30,2,180)},
-  {k:"avenger", cls:"thief", job:"Hermit", name:"Avenger", type:"phys", tg:6, v:R(90,30,2,150)},
+  {k:"avenger", cls:"thief", job:"Hermit", name:"Avenger", type:"phys", tg:4, v:R(90,30,2,150)},
   {k:"assaulter", cls:"thief", job:"Chief Bandit", name:"Assaulter", type:"phys", v:R(480,30,4,600)}
 ];
 const MS_A = [1,1,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10];
@@ -121,8 +127,8 @@ function skillAt(sk, lv){
   lv = Math.max(1, Math.min(sk.max, lv || sk.max));
   return { S: sk.v[lv-1]/100, ms: sk.ms ? sk.ms[lv-1] : 0, hits: sk.hitsAt ? sk.hitsAt(lv) : (sk.hits || 1), lv };
 }
-function rawRange(){
-  const c = S.char, sk = skillByKey(S.skill), at = skillAt(sk, S.skillLv);
+function rawRange(sk = skillByKey(S.skill), lv = S.skillLv){
+  const c = S.char, at = skillAt(sk, lv);
   if (sk.type === "magic"){
     const MT = c.magic + (S.dmgBuffs.meditation ? 25 : 0) + potSum("matk");
     const m = (at.ms/10 + 0.1) * 0.7;
