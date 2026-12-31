@@ -21,10 +21,11 @@ const DC = "https://damagecheck.it", PF = "https://party-finder.it", A = "https:
     if (u.origin === DC) a = file(u); else if (u.origin === PF) a = await W.fetch(new Request(u.href)); else return r.abort();
     if (a.status === 302) return r.fulfill({contentType: "text/html", body: `<script>location.replace(${JSON.stringify(a.headers.get("Location"))})</script>`});
     return r.fulfill({status: a.status, headers: Object.fromEntries(a.headers), body: Buffer.from(await a.arrayBuffer())}); });
-  const tok = () => p.evaluate(() => (JSON.parse(localStorage.getItem("dc_auth_v1") || "null") || {}).token || ""), link = async href => { await p.evaluate(h => { const a = document.createElement("a"); a.href = h; a.id = "tl"; document.body.append(a); a.click(); }, href); };
+  const ev = async f => { for (let i = 0; ; i++) try { return await p.evaluate(f); } catch(e){ if (i > 4 || !/context was destroyed/.test(e.message)) throw e; await p.waitForLoadState(); } };   // the page may load again by itself with your account's character
+  const tok = () => ev(() => (JSON.parse(localStorage.getItem("dc_auth_v1") || "null") || {}).token || ""), link = async href => { await p.evaluate(h => { const a = document.createElement("a"); a.href = h; a.id = "tl"; document.body.append(a); a.click(); }, href); };
   await p.goto(DC + "/privacy/"); await p.evaluate(t => { localStorage.setItem("dc_auth_v1", JSON.stringify({token: t, user: {id: "22222", name: "Ann", avatar: ""}})); }, T);
   await p.goto(DC + "/"); await p.locator("#siteBtn").waitFor(); await link("party-finder/#windia"); await p.waitForURL(u => u.origin === PF && u.pathname === "/", {timeout: 15e3}); await p.locator("#pf-send").waitFor(); assert.match(p.url(), /#windia/);
-  const t3 = await tok(); assert.equal(t3.length, 43); assert.notEqual(t3, T); await p.waitForFunction(() => !/Log in/.test(document.querySelector("#pf-send").textContent));
+  const t3 = await tok(); assert.equal(t3.length, 43); assert.notEqual(t3, T); await p.waitForFunction(() => { const b = document.querySelector("#pf-send"); return b && !/Log in/.test(b.textContent); });
   // back, to a page of its own: the login there is still the first one
   await p.waitForTimeout(1500); await link("privacy/"); await p.waitForURL(DC + "/privacy/"); assert.equal(await tok(), T);
   await p.evaluate(() => localStorage.clear()); await p.goto(PF + "/"); await p.locator("#pf-send").waitFor(); await p.waitForTimeout(1500); await link("https://damagecheck.it/privacy/#x"); await p.waitForURL(DC + "/privacy/#x"); const t4 = await tok(); assert(t4 && t4 !== T && t4 !== t3);
@@ -35,5 +36,11 @@ const DC = "https://damagecheck.it", PF = "https://party-finder.it", A = "https:
   await p.evaluate(() => localStorage.clear()); await link("/party-finder/#windia"); await p.waitForURL(PF + "/#windia*"); await p.locator("#pf-send").waitFor(); assert.equal(await tok(), "");
   await p.goto(DC + "/party-finder/"); await p.locator("#pf-send").waitFor(); assert.equal(new URL(p.url()).origin, DC); await p.locator("body > header .title").click(); await p.waitForURL(u => u.origin === PF); await p.locator("#pf-send").waitFor();
   await p.goto(DC + "/privacy/"); await p.evaluate(t => localStorage.setItem("dc_auth_v1", JSON.stringify({token: t})), T); await link("/party-finder/"); await p.waitForURL(u => u.origin === PF && u.pathname === "/"); assert.equal((await tok()).length, 43); assert.deepEqual(errs, []);
+  // logged out with a scanned character: asked once, No is remembered for that scan, Yes puts it here
+  const chr = lv => p.evaluate(lv => { localStorage.removeItem("dc_auth_v1"); localStorage.setItem("msacc-fire-ice-v4", JSON.stringify({charName: "A<b>/é", level: lv, charImported: lv, char: {}})); localStorage.setItem("msacc-history-v1", JSON.stringify({snaps: [{id: "s" + lv, t: lv, name: "A<b>/é", lv, st: {atkMin: 1, atkMax: 2}, gear: {}, pic: "p1"}], pics: {}})); }, lv);
+  const here = () => ev(() => (JSON.parse(localStorage.getItem("msacc-fire-ice-v4") || "null") || {}).level), go = async lv => { await p.goto(DC + "/privacy/"); await chr(lv); await link("/party-finder/#windia"); };
+  await p.evaluate(() => localStorage.clear()); await go(41); await p.locator("#no").waitFor(); assert.equal(await p.locator("main p").textContent(), "A<b>/é, level 41"); assert.equal(await p.evaluate(() => location.hash), ""); if (process.env.SHOT) await p.screenshot({path: process.env.SHOT}); await p.click("#no"); await p.locator("#pf-send").waitFor(); assert.notEqual(await here(), 41);
+  await go(41); await p.locator("#pf-send").waitFor(); await go(42); await p.click("#yes"); await p.locator("#pf-send").waitFor(); assert.match(p.url(), /#windia/); assert.equal(await here(), 42); assert(await p.evaluate(() => JSON.parse(localStorage.getItem("msacc-history-v1")).snaps.some(s => s.id === "s42")));
+  await go(42); await p.locator("#pf-send").waitFor(); assert.deepEqual(errs, []);
   await b.close(); await mf.dispose(); console.log("hop ok");
 })().catch(e => { console.log(e); process.exit(1); });
