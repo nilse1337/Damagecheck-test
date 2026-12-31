@@ -15,7 +15,9 @@ const CH={hunter:[{job:'hunter',cls:'bowman',str:60,dex:260,int:4,luk:4,atkMin:7
   const get=()=>T.evaluate(t=>({txt:t.innerText,sel:[...t.querySelectorAll('select')].map(s=>s.value),names:[...t.querySelectorAll('select')].slice(0,3).filter((_,i)=>i!==1).map(s=>[...s.options].map(o=>o.text)),avg:[...t.querySelectorAll('.dval')].map(x=>+x.textContent.replace(/,/g,'')),
    wide:[...t.querySelectorAll('*')].filter(e=>{const r=e.getBoundingClientRect(),q=t.getBoundingClientRect();return r.width&&(r.right>q.right+1||r.bottom>q.bottom+1)}).length}));
   const pick=async(i,v)=>{await T.locator('select').nth(i).selectOption(v);await p.waitForTimeout(250);return get();};
-  const g=await get();assert(!/didn't load/.test(g.txt),g.txt);assert.equal(g.wide,0,w+' '+job+': something sticks out');await fn(g,pick,p,get);
+  let g=await get();if(job!=='beginner'){assert.equal(g.sel.length,2);assert.equal(g.wide,0);assert(!/per attack/.test(g.txt));   // comparing is off until you press the button
+   if(OUT)await T.screenshot({path:`${OUT}/${job}-${w}-${theme}-solo.png`});await T.locator('[data-tjc]').click();await p.waitForTimeout(w<900?600:300);g=await get();}
+  assert(!/didn't load/.test(g.txt),g.txt);assert.equal(g.wide,0,w+' '+job+': something sticks out');await fn(g,pick,p,get);
   if(OUT)await T.screenshot({path:`${OUT}/${job}-${w}-${theme}.png`});assert(!errs.length,errs.join());console.log(w,job,theme,'ok',(await get()).avg.join(' / '));await c.close();};
  const hunter=async(g,pick,p,get)=>{
   assert.deepEqual(g.names[0].sort(),['Arrow Rain','Inferno','Strafe']);assert.deepEqual(g.names[1].sort(),['Arrow Blow','Arrow Bomb','Double Shot']);
@@ -24,7 +26,9 @@ const CH={hunter:[{job:'hunter',cls:'bowman',str:60,dex:260,int:4,luk:4,atkMin:7
   g=await pick(1,'15');assert.equal(g.avg[0],3300);   // level 15: 3 x 110%
   g=await pick(0,'inferno');assert.deepEqual([g.sel[1],g.avg[0]],['30',1750]);
   g=await pick(2,'arrow-blow');assert.deepEqual([g.sel[3],g.avg[1]],['20',2400]);assert.match(g.txt,/27% less than Arrow Blow/);
-  await p.reload();await p.waitForTimeout(900);assert.deepEqual((await get()).sel,['inferno','30','arrow-blow','20']);};   // kept
+  await p.reload();await p.waitForTimeout(900);assert.deepEqual((await get()).sel,['inferno','30','arrow-blow','20']);
+  const x=p.locator('#summary [data-tid=t3] [data-tjc]');await x.click();await p.waitForTimeout(300);assert.deepEqual((await get()).sel,['inferno','30']);   // off again
+  await x.click();await p.waitForTimeout(300);assert.deepEqual((await get()).sel,['inferno','30','arrow-blow','20']);};   // kept
  const mage=async g=>{assert.deepEqual(g.names[0].sort(),['Element Composition','Explosion']);assert.deepEqual(g.names[1].sort(),['Energy Bolt','Fire Arrow','Magic Claw','Poison Breath']);
   assert(g.avg[0]>g.avg[1]);assert.equal(g.sel[0],'element-composition-fp');};
  const first=async g=>{assert.equal(g.names[0].length,6);assert.deepEqual(g.names[1].sort(),['Power Strike','Slash Blast']);};   // before the 2nd job: every line of the class
