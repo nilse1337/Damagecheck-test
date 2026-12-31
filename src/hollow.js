@@ -211,7 +211,7 @@ ${QUEST.map(([id, n], i) => card(id, n, [...(i ? [] : [["010006003", nm("0100060
     st.setProperty("--hdrHide", hide + "px"); st.setProperty("--headH", h - hide + "px"); st.setProperty("--footH", document.querySelector(".sitefoot").getBoundingClientRect().height + "px"); };
   const ro = new ResizeObserver(bars); ro.observe(document.querySelector("body > header")); ro.observe(document.querySelector(".sitefoot")); bars();
   document.addEventListener("click", e => { const x = e.target.closest(".logo,.title,.hbtns button,.sf-links button:not([data-theme-tog])"); if (!x) return;
-    if (x.matches("button")) try { sessionStorage.setItem("dc-open", x.id ? "#" + x.id : x.dataset.cfopen ? "footer [data-cfopen]" : 'footer [data-sfpop="' + x.dataset.sfpop + '"]'); } catch(e){} location.href = "../../"; }); }); }
+    if (x.matches("button")) try { sessionStorage.setItem("dc-open", x.id ? "#" + x.id : x.dataset.cfopen ? 'footer [data-cfopen="' + x.dataset.cfopen + '"]' : 'footer [data-sfpop="' + x.dataset.sfpop + '"]'); } catch(e){} location.href = "../../"; }); }); }
 ${LOOK.js}</script>`).replace("</main>", () => `</main>\n<div class="win" hidden role="dialog" aria-label="Monster"><p>Loading…</p></div>
 <script>(${hollowRun})()</script>`).replace(/<header class="top">.*<\/header>/, () => LOOK.head).replace(/<footer class="foot">.*<\/footer>/, () => LOOK.foot).replace("</head>", () => `<style>${LOOK.css}${CSS}</style>\n<script>${LOOK.lite}</script>\n</head>`);
 }

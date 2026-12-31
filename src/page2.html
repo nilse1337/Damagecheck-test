@@ -1362,7 +1362,7 @@ body.mdrawer .spot{display:none}
 .sf-links .sfapi{display:flex;align-items:center}.sf-links .sfapi{align-self:center;color:var(--muted);text-decoration:none}.sf-links .sfapi:hover{color:var(--accent)}
 .sf-row{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
 .sf-brand{font-weight:800;color:var(--text)}
-.sf-links{display:flex;gap:6px 18px;flex-wrap:wrap}.sf-links button{background:none;border:0;padding:0;font:inherit;color:var(--muted);cursor:pointer}.sf-links button:hover{color:var(--accent)}.sf-list{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.6}.sf-list b{color:var(--text)}
+.sf-links{display:flex;gap:6px 18px;flex-wrap:wrap}.sf-links button{background:none;border:0;padding:0;font:inherit;color:var(--muted);cursor:pointer}.sf-links button:hover{color:var(--accent)}.sfrew{margin-left:4px;padding:1px 6px;border:1px solid currentColor;border-radius:9px;font-size:.82em;color:var(--accent)}.sf-list{margin:0;padding-left:18px;color:var(--muted);font-size:13px;line-height:1.6}.sf-list b{color:var(--text)}
 .sf-legal{margin-top:10px;font-size:11.5px;line-height:1.5;opacity:.8}
 /* an announcement from the admin page (announce.js): the look is in the frame, the link and the close button lie over it */
 .annpop{position:fixed;z-index:49;left:0;right:0;margin:0 auto;width:max-content;opacity:0;transition:opacity .3s,transform .35s;visibility:hidden}.annpop.on{opacity:1;visibility:visible;transform:none!important}.annpop iframe{display:block;border:0;background:none;color-scheme:normal;pointer-events:none}
@@ -2531,13 +2531,13 @@ main.page{min-height:calc(100vh - 230px);align-content:start}
 .sfgap{position:fixed;z-index:39;bottom:-2px;left:0;right:0;height:5px;margin:0 auto;background:var(--bg);pointer-events:none}body.mdrawer > .sfgap{z-index:0}
 @media (min-width:901px){.sfgap{max-width:calc(var(--pageW,1357px) + 84px)}html:not(.lite) .sfgap{background:linear-gradient(90deg,transparent,var(--bg) 42px calc(100% - 42px),transparent)}}
 /* footer: wider than the page, so the list's edges vanish behind it, with a soft fade outside them */
-@media (max-width:430px){.sitefoot .sf-links > *{font-size:11px;padding:6px 2px}}@media (max-width:380px){.sitefoot .sf-links > *{font-size:10.4px;padding:6px 1px}}
+@media (max-width:430px){.sitefoot .sf-links > *{font-size:11px;padding:6px 1px}}@media (max-width:380px){.sitefoot .sf-links > *{font-size:10px;padding:6px .5px}}
 .sitefoot .sf-links > [data-theme-tog]{border:1px solid color-mix(in srgb,currentColor 55%,transparent);border-radius:8px;padding:3px 8px;text-decoration:none}
 @media (min-width:901px){body > .sitefoot{max-width:calc(var(--pageW,1357px) + 84px)!important;margin-left:auto;margin-right:auto;
   -webkit-mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
   mask:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 14px,rgba(0,0,0,.8) 28px,#000 42px,#000 calc(100% - 42px),rgba(0,0,0,.8) calc(100% - 28px),rgba(0,0,0,.35) calc(100% - 14px),transparent 100%);
   padding-left:66px!important;padding-right:66px!important;background:color-mix(in srgb,var(--bg) 98%,transparent)!important}}
-@media (min-width:901px) and (max-width:1199px){.sitefoot .sf-brand,.sf-kofi .sfl{display:none}}   /* the links on one line */
+@media (min-width:901px) and (max-width:1199px){.sitefoot .sf-brand,.sf-kofi .sfl,.sitefoot .sfrew,[data-sfpop=sfAbout] .sfl{display:none}}   /* the links on one line */
 /* tablets: the style tab stays in the empty edge, and a border's top part gets the heading's line to itself */
 @media (min-width:701px) and (max-width:1000px){html body .dbgstyle.mini span{width:19px;font-size:9px!important;letter-spacing:.1em}}@media (max-width:1000px){.sechead:has(+ .framed) .sh-sub{display:none}}
 /* Most useful upgrades: only the title makes room for the tab; the choices use the full width, side by side */
@@ -2941,7 +2941,7 @@ html body .welcome .dcwel{margin:14px 0 0;padding-top:14px;border-top:1px solid 
   html body .welcome .wcard{padding:22px 16px 18px}html body .welcome h2{font-size:min(29px,7.6vw)}.welcome h2 small{font-size:17px}}
 @media (max-width:350px){.wbrand{justify-content:flex-start}}
 /* ❓ Help button + window */
-.helpbtn .hq{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;font:900 11.5px/1 system-ui,sans-serif}
+.helpbtn .hq{font-size:15px;line-height:1}
 html body .modal .panel.helppanel{width:min(780px,100%);padding:20px 22px}
 .helppanel .hsh{font:800 11.5px/1 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:18px 0 8px}
 .helppanel .hstart .hsh{margin-top:6px}
@@ -3400,7 +3400,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
     <div class="worldsel" id="worldSel" title="World select"></div>
     <button class="btn newscan" id="btnNewScan" data-tip="<b>New scan</b><br>One button for two things, it picks the right one by itself from the name it scans:<br>➕ A new name: added to your saved characters.<br>🔁 A name you already have: that character is updated.<br>💾 Your current character is saved first, so nothing gets lost.">➕ <span class="lbltxt"><span class="nsc">New </span>scan</span></button>
     <button class="btn resetbtn" id="btnImport" title="Reset data" aria-label="Reset data">↺ <span class="lbltxt">Reset data</span></button>
-    <button class="btn helpbtn" id="btnHelp" aria-label="Help: how the site works and where everything is" data-tip="<b>❓ Help</b><br>How the site works and where everything is. Shortcut: press <b>?</b>"><span class="hq" aria-hidden="true">?</span> <span class="lbltxt">Help</span></button>
+    <button class="btn helpbtn" id="btnHelp" aria-label="Help: how the site works and where everything is" data-tip="<b>❓ Help</b><br>How the site works and where everything is. Shortcut: press <b>?</b>"><span class="hq" aria-hidden="true">❓</span> <span class="lbltxt">Help</span></button>
     <button class="btn" id="btnSettings" title="Settings" aria-label="Settings">⚙ <span class="lbltxt">Settings</span></button>
   </div>
 </header>
@@ -3611,14 +3611,13 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
     <span class="sf-brand">MS Classic Damage Check</span>
     <nav class="sf-links">
       <button type="button" data-theme-tog="1"></button>
-      <button type="button" id="footHelp"><span class="sfe">❓ </span>Help</button>
+      <button type="button" data-sfpop="sfContact" data-cfopen="bug" title="A report that turns out to be right gets a reward"><span class="sfe">🐞 </span><span class="sfl">Report a problem </span><span class="sfs">Report</span><b class="sfl sfrew">Reward</b></button>
       <button type="button" data-sfpop="sfContact"><span class="sfe">✉ </span>Contact</button>
       <button type="button" data-sfpop="sfContact" data-cfopen="idea"><span class="sfe">💡 </span><span class="sfl">Give a s</span><span class="sfs">S</span>uggestion</button>
       <button type="button" data-sfpop="sfAbout">About<span class="sfl"> &amp; credits</span></button>
       <button type="button" data-sfpop="sfLegal">Disclaimer</button>
       <a class="sfapi sfadv" href="privacy/">Privacy</a>
       <a class="sfapi sfadv" href="terms/">Terms</a>
-      <a class="sfadv" href="#advertise">Advertise</a>
       <a class="sfapi" href="api/">API</a>
       <a class="sf-kofi" href="https://ko-fi.com/damagecheck" target="_blank" rel="noopener"><span>☕ <span class="sfl">Support me on </span>Ko-fi</span><i class="costbar" hidden><i></i></i></a>
     </nav>
@@ -5882,7 +5881,7 @@ $("welcomeClose").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.
 $("welcomeTry").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); randomTemplate(); };
 $("welcomeTour").onclick = () => { WELCOME_PEEK = true; $("welcome").classList.remove("on"); helpOpen(); };
 function helpOpen(){ if (tourAt >= 0) return; document.querySelectorAll(".htour").forEach(b => { b.lastElementChild.textContent = tourList(b.dataset.help.slice(5)).length + " steps"; }); $("helpModal").querySelector(".hmore").open = false; $("helpModal").classList.add("open"); setTimeout(() => { const b = $("helpModal").querySelector("[data-close]"); b && b.focus(); }, 30); }
-$("btnHelp").onclick = helpOpen; $("footHelp").onclick = helpOpen;
+$("btnHelp").onclick = helpOpen;
 $("helpModal").addEventListener("click", ev => { const b = ev.target.closest("[data-help]"); if (!b) return; const h = b.dataset.help;
   $("helpModal").classList.remove("open");
   if (h.startsWith("tour:")){ WELCOME_PEEK = true; return tourStart(h.slice(5)); }
@@ -5934,7 +5933,7 @@ document.querySelector(".sf-kofi").onclick = e => { if (e.ctrlKey || e.metaKey |
 const CF_KEY = "2a05b34f-6a24-4fd8-8be1-ffe4ce137d09";
 let cfType = "contact", cfOpenedAt = 0;
 const cfSetType = t => { cfType = t; const c = t === "contact"; $("cfSeg").style.display = c ? "none" : ""; document.querySelectorAll("[data-cftype]").forEach(b => b.classList.toggle("on", b.dataset.cftype === t));
-  $("cfHint").textContent = c ? "A question or anything else? Write us a message. " + (window.__dcIn && __dcIn() ? "Our answer comes in your inbox on this site." : "Leave your e-mail or Discord name if you want an answer.") : t === "idea" ? "An idea for the tool, a feature you miss, or something that could be clearer? We read every suggestion." : "Found a bug, a wrong number or a monster that's missing? Tell us what you were doing, your job and level.";
+  $("cfHint").textContent = c ? "A question or anything else? Write us a message. " + (window.__dcIn && __dcIn() ? "Our answer comes in your inbox on this site." : "Leave your e-mail or Discord name if you want an answer.") : t === "idea" ? "An idea for the tool, a feature you miss, or something that could be clearer? We read every suggestion." : "Found a bug, a wrong number or a monster that's missing? Tell us what you were doing, your job and level. 🎁 There is a reward: a report that turns out to be right counts double for your Bright idea medal.";
   $("cfFrom").placeholder = c ? "Your e-mail or Discord name (optional)" : "Your name or Discord (optional, if you want an answer)";
   $("cfMsg").placeholder = c ? "Your message…" : t === "idea" ? "Your suggestion…" : "What went wrong?"; };
 const cfSent = () => { let a = []; try { a = JSON.parse(localStorage.getItem("msacc-cf") || "[]"); } catch(e){} const day = Date.now() - 864e5; return a.filter(t => t > day); };
@@ -5961,7 +5960,7 @@ $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.success !== false){ done();
       waNote({kind:"contact", type:cfType, from, note:msg, discord:typeof dbgUser === "function" ? dbgUser() : undefined});
-      if (cfType === "idea" && window.__dcSuggest) __dcSuggest({msg, from, char:hasChar() ? `${S.charName || "No name"} · ${jobOf().label} Lv ${S.level}` : ""}); }
+      if (window.__dcSuggest) __dcSuggest({kind:cfType, msg, from, char:hasChar() ? `${S.charName || "No name"} · ${jobOf().label} Lv ${S.level}` : ""}); }
     else say("Couldn't send right now — please try again later.", "bad");
   } catch(e){ say("Couldn't send right now — check your connection.", "bad"); }
   $("cfSend").disabled = false; });
