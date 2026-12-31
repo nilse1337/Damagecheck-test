@@ -22,7 +22,7 @@
 //                          Action from the repository secrets with the same names). Without them nobody can ask for help
 // Stored per user: Discord id, display name, avatar hash, and the site's character + history data. No e-mail (scope "identify"),
 // no Discord token (used once to read your name, then thrown away). Sessions: random token in the browser, only its SHA-256 here.
-const ORIGINS = [/^https:\/\/(www\.)?damagecheck\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+const ORIGINS = [/^https:\/\/((www\.)?damagecheck|party-finder)\.it$/, /^https:\/\/nilse1337\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 const STATREC_REPO = "nilse1337/Damagecheck-test", STATREC_AT = 50;
 // Niels (24 Dec): "Train now" starts a Claude task (it reads the photos itself, then trains) — the scheduled task "Train phone stat model"
 const STATREC_ROUTINE = "trig_01TKvPkokLtfd79g5sdqPoY6";   // where the stat model Action lives, and how many new debug photos start it

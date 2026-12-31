@@ -2053,10 +2053,11 @@ body.st6 .ftip,body.st6 #toast,body.st6 .savetoast,body.st6 .updtoast{background
 <script>
   var WIDE = window.matchMedia("(min-width: 901px)");
   /* visitor counts (GoatCounter: no cookies, no personal data); only on the real site, never in previews */
-  if (!window.__newUser && /(^|\.)damagecheck\.it$/.test(location.hostname)){
-    window.goatcounter = {path: p => p + (/^#(calc|monsters|maps|drops)?(\W|$)/.test(location.hash) ? "" : location.hash.split("/")[0])};   // #char/<world>/<name> counts as #char: no character names
+  if (!window.__newUser && /(damagecheck|party-finder)\.it$/.test(location.hostname)){
+    const PF = location.hostname === "party-finder.it" ? "/party-finder" : "";   // counted under the address it had
+    window.goatcounter = {path: p => PF + p + (/^#(calc|monsters|maps|drops)?(\W|$)/.test(location.hash) ? "" : location.hash.split("/")[0])};   // #char/<world>/<name> counts as #char: no character names
     const gc = document.createElement("script"); gc.async = true; gc.src = "https://gc.zgo.at/count.js"; gc.dataset.goatcounter = "https://damagecheck.goatcounter.com/count"; document.head.appendChild(gc);
-    addEventListener("hashchange", () => { try { window.goatcounter.count && window.goatcounter.count({path: location.pathname + location.hash.split(/[/?]/)[0]}); } catch(e){} });
+    addEventListener("hashchange", () => { try { window.goatcounter.count && window.goatcounter.count({path: PF + location.pathname + location.hash.split(/[/?]/)[0]}); } catch(e){} });
   }
 </script>
 </head>
@@ -5866,7 +5867,7 @@ var WELCOME_PEEK = !!(window.__party || window.__win);
 { const b = $("siteBtn"), img = b.firstElementChild, dc = img.src, pf = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAACM0lEQVR42q1VP2gTURj/vSSCNtRVOAwXyHZHhEBAhyoki0KkoyVbBqGbAVOXDh0cXDQBpQ7dsnW2EDDLCVJKjwqBlrvtaA7K0dItQR2knMPlHff+3an1m9733vf9fu/7874HKMTQ9NDQ9BDXlIIKvNKbRkq/HLqBT/6VgKSCL8Trl6Ei4aPk7Qpp7J49RuX+Y6QBd2p5Zn+IaJ8SkczbL0iSURiaHvLASXHOZji6LMINfCJEsNdaZTdaAPARZv/P827evQ1gBkAPC8lwK70pVkcqt7IyLWmSo2nhU8NLpTcFVnZi/dVgkLmOa/C3/d6p5QUgwebZcxxdFqMucgOfGJoejr6dRMmYW4zxdLkZlaNeZXPd6ML58l6pA0BOyPTcgtnoMk5JQjfwyXBylRkl7aLcdcYAf1tel0bAG9L1ra9vGJuLyaGU9GJyCLPRVT80a9DGndoDoQatepUZA7QxrEGbsW2+3GVGhvDQfj7ahFmvghZcVlxD08PPZokBpEL3nwChG/iEyMbEh/accXqxu8wMvSSBSg5Oz/H6x6+oBklwzx7HgBTcs8fxY0uCH5yeS4Ezi5y8tUxK2xsobW+knq+N3rHjeu/pp6jv7ZtSkvi8j/idbC3dkA+7xblQAwDAyo7wB3j2GNhfZ7rD0PTQse7JCZrHYhfR4qUVjv+t3vac7GmK/yDDyRVU40P8MvfX8fB7Pnbo1PLwFM7O2WyxKkp1gYCmiYK7gU/oH6saaGzqRNvfWkUM1rPi6skAAAAASUVORK5CYII=", test = /github\.io$|^localhost$/.test(location.hostname), m = document.createElement("nav");
   if (window.__party) img.src = pf;
   m.id = "siteMenu"; m.hidden = true; m.setAttribute("aria-label", "Our other sites");   // Quester has a trial copy on the test site
-  m.innerHTML = [window.__party && ["./", `<img src="${dc}" alt="">`, "damagecheck", "Damage, gear and monsters"], [test ? "quester-proef/" : "https://damagecheck.it/quester/", "📜", "quester", "Quest planner"], !window.__party && ["party-finder/", `<img src="${pf}" alt="">`, "party-finder", "Find people to play with"]]
+  m.innerHTML = [window.__party && [location.hostname === "party-finder.it" ? "https://damagecheck.it/" : "./", `<img src="${dc}" alt="">`, "damagecheck", "Damage, gear and monsters"], [test ? "quester-proef/" : "https://damagecheck.it/quester/", "📜", "quester", "Quest planner"], !window.__party && ["party-finder/", `<img src="${pf}" alt="">`, "party-finder", "Find people to play with"]]
     .filter(Boolean).map(([u, i, n, t]) => `<a href="${u}"><span class="si" aria-hidden="true">${i}</span><span><b>${n}<i>.it</i></b><small>${t}</small></span></a>`).join("");
   b.after(m);
   const shut = () => { m.hidden = true; m.parentNode.classList.remove("smenu"); b.setAttribute("aria-expanded", "false"); };
@@ -6935,7 +6936,7 @@ const EGG_VIDEO = "https://www.youtube.com/watch?v=jfZOvQnsBq0", EGG_FROM = 0, E
    rolling up like an odometer. Refreshed every minute while the page is visible; your own scan adds one straight away. */
 (function(){
   const el = document.getElementById("onlineNow"), API = "https://damagecheck-auth.damagecheck.workers.dev/online";
-  if (!el || window.__win || !/^((www\.)?damagecheck\.it|nilse1337\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  if (!el || window.__win || !/^((www\.)?damagecheck\.it|party-finder\.it|nilse1337\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
   const onl = el.querySelector(".onlp"), scn = el.querySelector(".scn"), odo = scn.querySelector(".odo");
   const fmt = n => n.toLocaleString("en-US");
   // one cell per digit: a strip 0-9 0-9 that only ever rolls up (9 → 0 goes on to the second 0, then jumps back without being seen)
