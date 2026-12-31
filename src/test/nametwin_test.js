@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs')
 const R=path.join(__dirname,'../..'),DBG=process.argv[2],B=process.argv[3]||R,OUT=process.argv[4];
 const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'image/webp',png:'image/png',jpg:'image/jpeg',woff2:'font/woff2',wasm:'application/wasm',mjs:'text/javascript'};
 const pic=k=>{ const d=path.join(DBG,'reports',k), f=fs.readdirSync(d).find(f=>/^photo-1\./.test(f)); return path.join(d,f); };
-const CR=[['EricIsHere',68,'Magician'],['ImGod',10,'Beginner'],['lmGod',91,'Magician'],['NachoPeak',91,'Thief']];
+const CR=[['EricIsHere',68,'Magician'],['ImGod',10,'Beginner'],['lmGod',91,'Magician'],['NachoPeak',91,'Thief'],['KooriSalad',87,'Magician']];
 (async()=>{const b=await chromium.launch();
  const page=async(cr=CR,o)=>{ const c=await b.newContext({viewport:{width:1440,height:900},deviceScaleFactor:OUT?2:1,...o});
   await c.route('**/*',r=>{const u=new URL(r.request().url());
@@ -33,6 +33,10 @@ const CR=[['EricIsHere',68,'Magician'],['ImGod',10,'Beginner'],['lmGod',91,'Magi
  await p.click('#impNext'); await p.waitForFunction(()=>JSON.parse(localStorage.getItem('msacc-fire-ice-v4')).cozyWorld==='zenith'); if(OUT) await p.screenshot({path:OUT+'/zenith-scan.png'});
  // typed on a phone, with Windia picked
  p=await page([['Zeni',50,'Thief','zenith']],{viewport:{width:390,height:844},isMobile:true,hasTouch:true}); await p.click('[data-impman=stat]'); await p.fill('#manName','zeni'); await p.click('[data-man=find]'); await p.waitForSelector('.crfound'); assert.match(await p.innerText('.crfound'),/Zeni/); assert.equal(await p.inputValue('[data-imp=level]'),'50'); assert.equal(await world(p),'zenith'); if(OUT) await p.screenshot({path:OUT+'/zenith-naam.png'});
+ // other game font, and an older save with the wrong letter doesn't win from ClassicRank
+ p=await page(); await p.evaluate(()=>localStorage.setItem('msacc-history-v1',JSON.stringify({pics:{},snaps:[{id:'x',name:'KooriSaIad',world:'windia',lv:87,t:Date.now(),st:{},gear:{}}]}))); await p.reload(); await p.waitForTimeout(1500);
+ await p.click('#btnNewScan'); await p.evaluate(()=>window.__tess.start()); await p.waitForFunction(()=>window.__tess.state()==='ready',null,{timeout:90000});
+ await scan(p,'2026-12-30_23-23-02_KooriSaIad'); await is(p,'KooriSalad');
  // the top is outside the picture: Yes = go on and type the name, No = another scan
  p=await page([],{viewport:{width:390,height:844},isMobile:true,hasTouch:true}); const add=()=>p.setInputFiles('[data-mphoto=stat]',pic('2026-12-24_16-47-13_THIEF'));
  await add(); await p.waitForSelector('.gcask',{timeout:90000}); assert.match(await p.innerText('.gcask'),/Stat window outside screen[^]*top[^]*Want to continue\?/); if(OUT) await p.screenshot({path:OUT+'/buiten-beeld.png'});
