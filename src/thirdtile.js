@@ -1,6 +1,6 @@
 /* ================= AT A GLANCE: 3RD JOB DAMAGE =================
-   What a 3rd job skill would do with the stats you have now, next to a 1st or 2nd job skill (Niels, 31 Dec 2026). 3rd job isn't out yet: its numbers are the skill texts of the closed test.
-   Options on the tile: a, al = the 3rd job skill and its level, b, bl = the other one (data-gopt in geartiles.js). Average per attack, all its hits together, before defense and without crits */
+   What a 3rd job skill would do with the stats you have now, and if you want next to a 1st or 2nd job skill (Niels, 31 Dec 2026). 3rd job isn't out yet: its numbers are the skill texts of the closed test.
+   Options on the tile: a, al = the 3rd job skill and its level, b, bl = the other one (data-gopt in geartiles.js), c = compare with it (off until you press the button). Average per attack, all its hits together, before defense and without crits */
 const TJ_LOW = new Set(Object.values(JOBS).filter(j => !j.third).flatMap(j => j.tags));   // the skill groups of the 1st and 2nd job
 function tjSkills(){   // [3rd job, 1st and 2nd job]: of your own job line, before the 2nd job of every line of your class
   const {job, cls} = S.char, T = Object.entries(JOBS).filter(([k, j]) => j.third && j.cls === cls && (!JOBS[job].sub || k === job || JOB_LINE[k] === job)).flatMap(x => x[1].tags);
@@ -19,6 +19,7 @@ function thirdTile(t, at, plain){
       <label class="gsel"><select data-gopt="${t.id}:${k}l" aria-label="Level of ${esc(d.sk.name)}">${Array.from({length:d.sk.max}, (_, i) => o(i + 1, i + 1 === d.lv, `Lv ${i + 1}${d.n > 1 ? ` · ${skillAt(d.sk, i + 1).hits} hits` : ""}`)).join("")}</select></label></div>
       <p><b class="dval">${fmt(d.avg)}</b><span>${fmt(d.lo)}–${fmt(d.hi)}</span><span>${d.sk.tg ? "several mobs" : "one mob"}</span></p></div>`; };
   const {a, b} = P, r = b.avg ? Math.round((a.avg / b.avg - 1) * 100) : 0;
-  return out(SOON_TAG, `<div class="dctl dmgx tjbox"><div class="dcard">${row(a, P.A, "a", "3rd job skill")}${row(b, P.B, "b", "Compare with")}</div><p class="tjsum">${r ? `<b class="${r > 0 ? "up" : "down"}">${fmt(Math.abs(r))}% ${r > 0 ? "more" : "less"}</b> than ${esc(b.sk.name)}` : `As much as ${esc(b.sk.name)}`} per attack</p></div>`);
+  return out(SOON_TAG, `<div class="dctl dmgx tjbox${t.c ? "" : " solo"}"><div class="dcard">${row(a, P.A, "a", "3rd job skill")}${t.c ? row(b, P.B, "b", "Compare with") : ""}</div>${t.c ? `<p class="tjsum"><span>${r ? `<b class="${r > 0 ? "up" : "down"}">${fmt(Math.abs(r))}% ${r > 0 ? "more" : "less"}</b> than ${esc(b.sk.name)}` : `As much as ${esc(b.sk.name)}`} per attack</span><button type="button" class="dmobx" data-tjc="${t.id}" title="Stop comparing" aria-label="Stop comparing">✕</button></p>` : `<div class="dsw"><button type="button" class="dmob" data-tjc="${t.id}"><b>+ Compare with 1st or 2nd job</b></button></div>`}</div>`);
 }
 const thirdNow = t => { const P = tjPick(t); return P ? `${P.a.sk.name} ${fmt(P.a.avg)}` : ""; };
+document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-tjc]"), t = b && tileLive(tileById(b.dataset.tjc)); if (!t) return; ev.stopPropagation(); if (t.c) delete t.c; else t.c = 1; renderAll(); }, true);
