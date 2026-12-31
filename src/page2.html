@@ -3648,6 +3648,7 @@ body.st9 #mobDrawer .ei{display:inline-block;width:1.25em;height:1.25em;overflow
   <form id="cfForm" autocomplete="off">
     <textarea id="cfMsg" class="txt" rows="5" maxlength="2000" placeholder="Write your message…" style="width:100%;resize:vertical;min-height:110px;font-family:inherit"></textarea>
     <input id="cfFrom" class="txt" maxlength="80" placeholder="Your name or Discord (optional, if you want an answer)" style="width:100%;margin-top:8px">
+    <div id="cfTs" style="margin-top:10px;min-height:65px" hidden></div>
     <input id="cfTrap" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
     <div style="display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap"><button type="submit" class="btn primary" id="cfSend">Send</button><span class="note" id="cfStatus"></span></div>
   </form>
@@ -5931,20 +5932,30 @@ document.querySelector(".sf-kofi").onclick = e => { if (e.ctrlKey || e.metaKey |
    suggestion goes by e-mail through a form service (the address itself is only stored there, never in this page).
    Spam guard: hidden trap field, a minimum time on the form, link limit, and at most 2 messages per day per browser */
 const CF_KEY = "2a05b34f-6a24-4fd8-8be1-ffe4ce137d09";
-let cfType = "contact", cfOpenedAt = 0;
+let cfType = "contact", cfOpenedAt = 0, cfAd = false, cfTs = null;   // cfAd: opened on Advertise, so we need a way to answer; cfTs: the drawn spam filter
 const cfSetType = t => { cfType = t; const c = t === "contact"; $("cfSeg").style.display = c ? "none" : ""; document.querySelectorAll("[data-cftype]").forEach(b => b.classList.toggle("on", b.dataset.cftype === t));
-  $("cfHint").textContent = c ? "A question or anything else? Write us a message. " + (window.__dcIn && __dcIn() ? "Our answer comes in your inbox on this site." : "Leave your e-mail or Discord name if you want an answer.") : t === "idea" ? "An idea for the tool, a feature you miss, or something that could be clearer? We read every suggestion." : "Found a bug, a wrong number or a monster that's missing? Tell us what you were doing, your job and level. 🎁 There is a reward: a report that turns out to be right counts double for your Bright idea medal.";
-  $("cfFrom").placeholder = c ? "Your e-mail or Discord name (optional)" : "Your name or Discord (optional, if you want an answer)";
-  $("cfMsg").placeholder = c ? "Your message…" : t === "idea" ? "Your suggestion…" : "What went wrong?"; };
+  $("cfHint").textContent = c ? "A question or anything else? Write us a message. " + (window.__dcIn && __dcIn() ? "Our answer comes in your inbox on this site." : cfAd ? "Fill in your e-mail or Discord name, so we can answer you." : "Leave your e-mail or Discord name if you want an answer.") : t === "idea" ? "An idea for the tool, a feature you miss, or something that could be clearer? We read every suggestion." : "Found a bug, a wrong number or a monster that's missing? Tell us what you were doing, your job and level. 🎁 There is a reward: a report that turns out to be right counts double for your Bright idea medal.";
+  $("cfFrom").placeholder = c ? `Your e-mail or Discord name (${cfAd ? "required" : "optional"})` : "Your name or Discord (optional, if you want an answer)";
+  $("cfMsg").placeholder = c ? "Your message…" : t === "idea" ? "Your suggestion…" : "What went wrong?"; $("cfFrom").required = c && cfAd; $("cfTs").hidden = !c; $("cfSend").disabled = c; if (c) cfTsDraw(); };
+/* Cloudflare's spam filter (Turnstile) under the contact form, only loaded once that form opens; Send works when the filter gave its proof */
+async function cfTsDraw(){
+  await new Promise(r => setTimeout(r));   // #contact opens the form before auth.js has run
+  const ready = on => { if (cfType === "contact") $("cfSend").disabled = !on; };
+  if (cfTs !== null) return turnstile.reset(cfTs);
+  $("cfTs").innerHTML = '<p class="note" role="status">Loading the spam filter…</p>';
+  try { const r = await __dcPost("/suggest", {kind:"contact"}); if (!r.sitekey) throw 0; await __dcTs.load(); if (cfTs !== null) return; $("cfTs").innerHTML = ""; cfTs = __dcTs.draw("#cfTs", r.sitekey, ready); }
+  catch(e){ $("cfTs").innerHTML = '<p class="note" role="status">The spam filter didn\'t load. Close this window and try again in a moment.</p>'; }
+}
 const cfSent = () => { let a = []; try { a = JSON.parse(localStorage.getItem("msacc-cf") || "[]"); } catch(e){} const day = Date.now() - 864e5; return a.filter(t => t > day); };
 document.addEventListener("click", ev => { const o = ev.target.closest("[data-cfopen]"), t = ev.target.closest("[data-cftype]");
-  if (o || (ev.target.closest('[data-sfpop="sfContact"]'))){ cfSetType(o ? o.dataset.cfopen : "contact"); cfOpenedAt = Date.now(); $("cfStatus").textContent = ""; $("cfStatus").className = "note"; }
+  if (o || (ev.target.closest('[data-sfpop="sfContact"]'))){ cfAd = !!ev.target.closest("#pageAdv"); cfSetType(o ? o.dataset.cfopen : "contact"); cfOpenedAt = Date.now(); $("cfStatus").textContent = ""; $("cfStatus").className = "note"; }
   if (t){ ev.preventDefault(); cfSetType(t.dataset.cftype); } });
 $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
   const st = $("cfStatus"), say = (m, c) => { st.textContent = m; st.className = "note " + (c || ""); };
   const msg = $("cfMsg").value.trim(), from = $("cfFrom").value.trim(), sent = cfSent();
   if ($("cfTrap").value) { say("✓ Sent. Thank you!", "ok"); return; }   // bots fill the hidden field: pretend it worked
   if (msg.length < 10) return say("Please write a little more (10+ characters).", "bad");
+  if (cfType === "contact" && cfAd && from.length < 2) return say("Please fill in your e-mail or Discord name, so we can answer you.", "bad");
   if ((msg.match(/https?:\/\/|www\./gi) || []).length > 2) return say("Too many links in the message.", "bad");
   if (Date.now() - cfOpenedAt < 4000) return say("That was quick — please check your message and send again.", "near");
   if (sent.length >= 2) return say("You can send 2 messages per day. Please try again tomorrow.", "near");
@@ -5952,8 +5963,8 @@ $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
   $("cfSend").disabled = true; say("Sending…");
   const done = () => { sent.push(Date.now()); try { localStorage.setItem("msacc-cf", JSON.stringify(sent)); } catch(e){} $("cfMsg").value = ""; say("✓ Sent. Thank you!", "ok"); };
   try {
-    if (cfType === "contact"){ const r = await __dcPost("/suggest", {kind:"contact", msg, from}); $("cfSend").disabled = false;
-      return r.ok ? done() : say(r.error === "too many" ? "Too many messages right now. Please try again in an hour." : "Couldn't send right now — please try again later.", "bad"); }
+    if (cfType === "contact"){ const r = await __dcPost("/suggest", {kind:"contact", ad:cfAd, msg, from, token:turnstile.getResponse(cfTs)}); turnstile.reset(cfTs);   // a proof works once; the new one switches Send on again
+      return r.ok ? done() : say(r.error === "spam filter" ? "The spam filter stopped this. Please send it again." : r.error === "too many" ? "Too many messages right now. Please try again in an hour." : "Couldn't send right now — please try again later.", "bad"); }
     const r = await fetch("https://api.web3forms.com/submit", {method:"POST", headers:{"Content-Type":"application/json", Accept:"application/json"},
       body: JSON.stringify({access_key:CF_KEY, subject:`[Damage Check] ${cfType === "idea" ? "Suggestion" : "Problem report"}`, from_name:"Damage Check site", botcheck:"",
         name: from || "anonymous", message: msg, page: location.href, character: `${jobOf().label} Lv ${S.level}`, browser: navigator.userAgent})});
@@ -5962,8 +5973,8 @@ $("cfForm").addEventListener("submit", async ev => { ev.preventDefault();
       waNote({kind:"contact", type:cfType, from, note:msg, discord:typeof dbgUser === "function" ? dbgUser() : undefined});
       if (window.__dcSuggest) __dcSuggest({kind:cfType, msg, from, char:hasChar() ? `${S.charName || "No name"} · ${jobOf().label} Lv ${S.level}` : ""}); }
     else say("Couldn't send right now — please try again later.", "bad");
-  } catch(e){ say("Couldn't send right now — check your connection.", "bad"); }
-  $("cfSend").disabled = false; });
+  } catch(e){ say("Couldn't send right now — check your connection.", "bad"); if (cfType === "contact" && cfTs !== null) turnstile.reset(cfTs); }
+  if (cfType !== "contact") $("cfSend").disabled = false; });
 document.addEventListener("change", ev => { const a = ev.target.closest("[data-amplv]"); if (!a) return; S.dmgBuffs.ampLv = +a.value; S.dmgBuffs.amp = true; save(); renderAll(); });
 /* the weakness backdrop of the detail panel must cover its whole scroll height, not only the visible part */
 function fitWkbg(){ const p = $("insp"), w = p && p.querySelector(":scope > .wkbg"); if (!w) return; w.style.height = "0px"; w.style.bottom = "auto"; w.style.height = p.scrollHeight + "px"; }
