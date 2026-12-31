@@ -4,12 +4,12 @@ const {chromium, devices} = require("playwright"), assert = require("assert"), f
 const TYPE = {".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".webp":"image/webp", ".png":"image/png", ".woff2":"font/woff2", ".json":"application/json"};
 const st = {str:4, dex:25, int:400, luk:83, atkMin:300, atkMax:400, magic:520, critRate:5, critDmg:20}, T = Date.now() - 864e5;
 const S = o => ({charImported:T, charName:"Looked", cozyWorld:"windia", level:80, expPct:42.5, exp:12345, expLv:80, char:{cls:"magician", job:"fpwizard", ...st}, tour:"off", importDone:1, theme:"dark", friends:{windia:[{n:"Free", h:[[1, 40]]}, {n:"Taken", h:[[1, 50]]}]}, ...o});
-const snap = (id, name, lv, t) => ({id, name, lv, job:"fpwizard", st:{...st, acc:100}, gear:{}, t}), H = {snaps:[snap("a", "Looked", 80, 2), snap("b", "Taken", 44, 1)], pics:{}};
+const snap = (id, name, lv, t) => ({id, name, lv, job:"fpwizard", st:{...st, acc:100}, gear:{}, t}), H0 = {snaps:[snap("a", "Looked", 80, 2), snap("b", "Taken", 44, 1)], pics:{}};
 (async () => {
   const srv = http.createServer((q, s) => { const u = q.url.split("?")[0]; fs.readFile(path.join(ROOT, u.endsWith("/") ? u + "index.html" : u), (e, b) => { if (e){ s.statusCode = 404; return s.end(); } s.setHeader("content-type", TYPE[path.extname(u)] || "text/html"); s.end(b); }); });
   await new Promise(r => srv.listen(0, r)); const O = "http://localhost:" + srv.address().port, b = await chromium.launch();
   for (const [n, o] of [["pc", {viewport:{width:1440, height:900}, deviceScaleFactor:OUT ? 2 : 1}], ["phone", (({defaultBrowserType, ...d}) => d)(devices["iPhone 13"])]]){
-    const open = async (s, inn, url = "/", down) => {
+    const open = async (s, inn, url = "/", down, H = H0) => {
       const c = await b.newContext(o), sent = [], errs = [], claimed = new Set(["taken"]);
       await c.route(u => u.origin !== O, r => { const q = r.request(), u = new URL(q.url()); if (!/workers\.dev$/.test(u.hostname)) return r.abort(); if (down && u.pathname === "/chars") return r.abort(); sent.push([q.method(), u.pathname, u.search, q.postData() || ""]);
         const row = x => ({world:"windia", name:x[0].toUpperCase() + x.slice(1), level:44, job:"fpwizard", score:900, t:T, claimed:claimed.has(x), lvBy:"scan"}), p = u.searchParams; let J = {ok:true};
@@ -26,6 +26,11 @@ const snap = (id, name, lv, t) => ({id, name, lv, job:"fpwizard", st:{...st, acc
     await L.click(); await p.locator("#claimModal.open [data-clmlogin]").waitFor(); assert.equal(await p.locator("[data-clm]").count(), 0); await pic(p, "uitgelogd");
     await p.locator('[data-close="claimModal"]').click(); await p.evaluate(() => { location.hash = "#history"; }); await p.waitForTimeout(500); assert.deepEqual(await p.locator(".hchr:has(.uncl) h3").allInnerTexts(), ["Looked"]); await pic(p, "characters");
     await p.evaluate(() => { location.hash = "#char/windia/Free"; }); await p.locator("#charBody .uncl").waitFor(); await pic(p, "pagina"); await x.end();
+    // the label at your own saved characters starts it too, also at one that is not in use: the login first, then the window for that character, which gets switched to; somebody else's label does nothing
+    const H2 = {snaps:[...H0.snaps, snap("c", "Looked2", 1, 3)], pics:{}}; x = await open(S(), false, "/", false, H2); p = x.p; await p.evaluate(() => { location.hash = "#history"; }); let g = p.locator('.hchr [data-clmgo="Looked2"]'); await g.click(); await p.locator("#claimModal.open [data-clmlogin]").waitFor(); assert.equal(await p.locator("#clmWho").innerText(), "Looked2"); await pic(p, "kaartje-uitgelogd"); await x.end();
+    x = await open(S(), true, "/", false, H2); p = x.p; await p.evaluate(() => sessionStorage.setItem("dc_claim_v1", Date.now() + " Looked2")); await p.reload(); await p.locator("#claimModal.open").waitFor(); assert.equal(await p.locator("#clmWho").innerText(), "Looked2"); await p.locator('[data-close="claimModal"]').click();
+    await p.evaluate(() => { location.hash = "#history"; }); await p.locator('[data-clmgo="Looked2"]').click(); await p.locator("#claimModal.open").waitFor(); await pic(p, "kaartje"); await p.locator("[data-clm=open]").click(); await p.locator("#impModal.open").waitFor(); assert.equal(await p.evaluate(() => JSON.parse(localStorage["msacc-fire-ice-v4"]).charName), "Looked2"); await x.end();
+    x = await open(S()); await x.p.evaluate(() => { location.hash = "#char/windia/Free"; }); await x.p.locator("#charBody span.uncl").click(); assert(!await x.p.locator("#claimModal.open").count()); await x.end();
     // logged in: the ways to share the stat window lead to the import
     x = await open(S(), true); p = x.p; await p.locator("#cbClaim").click(); assert.equal(await p.locator("[data-clm]").count(), n === "pc" ? 3 : 1); await pic(p, "ingelogd");
     await p.locator("[data-clm=open]").click(); await p.locator("#impModal.open").waitFor(); assert(!await p.locator("#claimModal.open").count());
