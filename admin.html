@@ -783,10 +783,13 @@ const rankPic = r => RPIC[r.char] || r.world ? `<img src="${esc(RPIC[r.char] || 
 function drawPic(tr, box, msg = ""){
   const r = RANK.find(x => x.char === tr.dataset.char), e = box.querySelector(".rpic"); if (!e) return;
   e.innerHTML = `${RPIC[r.char] || r.world ? `<div class="big">${rankPic(r)}</div>` : '<p class="muted" style="margin:0 0 8px">No picture on ClassicRank</p>'}<button class="btn">🔄 Refresh picture from ClassicRank</button><div class="muted small" role="status">${msg}</div>`;
-  e.querySelector("button").onclick = async ev => { ev.target.disabled = true; ev.target.textContent = "Asking ClassicRank…"; let res = "ClassicRank has no picture of this character right now.";
+  e.querySelector("button").onclick = async ev => { ev.target.disabled = true; ev.target.textContent = "Asking ClassicRank…"; let res = "ClassicRank doesn't have this character, so there is no picture. Maybe the name was read wrong.";
     for (const w of r.world ? [r.world] : ["windia", "zenith"]) try {
       const q = await fetch(crUrl(w, r.char), {cache: "reload", referrerPolicy: "no-referrer"}); if (!q.ok) continue;   // reload: also replaces the copy the browser kept
-      RPIC[r.char] = URL.createObjectURL(await q.blob()); tr.querySelector(".pic").innerHTML = rankPic(r); res = "✓ Newest picture of ClassicRank"; break; } catch (x) { res = "Couldn't reach ClassicRank."; }
+      RPIC[r.char] = URL.createObjectURL(await q.blob()); tr.querySelector(".pic").innerHTML = rankPic(r); res = "✓ Newest picture of ClassicRank"; break;
+    } catch (x) {   // the browser also blocks their "not found" for a picture; their API does say it when they don't have the character
+      const there = await fetch(`https://classicrank.com/api/v1/characters/${encodeURIComponent(r.char)}?world=${w}`, {referrerPolicy: "no-referrer"}).then(q => q.ok || q.status === 404, () => false);
+      if (!there) res = "Couldn't reach ClassicRank."; }
     drawPic(tr, box, res); };
 }
 /* correct the last scan by hand: the scan itself stays, your values count from then on, until the next scan */
