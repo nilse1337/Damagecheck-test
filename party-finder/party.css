@@ -1,5 +1,5 @@
 /* The party finder (src/party.js) in the site's own look: every style brings its panels, buttons and colours. .pfg = style 1, which is green here */
-html.party #pageCalc > :is([data-c=glance],#glanceBox,[data-c=mobs]),html.party .seoabout,html.party #layoutMain > .list{display:none!important}
+html.party #pageCalc > :is([data-c=glance],#glanceBox,[data-c=mobs]),html.party #layoutMain > .list{display:none!important}
 html.party #pageCalc > #layoutMain{display:contents}
 .winsonly > .pf{display:none!important}
 

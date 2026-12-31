@@ -3,7 +3,7 @@
 // Runs on the route *party-finder.it/* (Cloudflare > party-finder.it > Workers Routes); deployed by the Action "Deploy workers" as Worker "party-finder".
 const HOME = "https://damagecheck.it";
 // pages with an address of their own on damagecheck.it (login, Quester's saved quests and Google belong there)
-const THERE = /^\/(quester|maple-leaf|monster|item|map|api|stats|privacy|terms|admin\.html)(\/|$)/;
+const THERE = /^\/(quester|maple-leaf|monster|item|map|training|api|stats|privacy|terms|admin\.html)(\/|$)/;
 export default {
   async fetch(req){
     const u = new URL(req.url), to = (x, st = 302) => new Response(null, {status: st, headers: {Location: x}});
