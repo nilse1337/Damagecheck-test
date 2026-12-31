@@ -12,7 +12,7 @@ const MEDALS = [
   {k:"alts", n:"Full roster", d:n => `Save ${n} ${n > 1 ? "different characters" : "character"}`, at:[1, 2, 3], val:() => medalChars().length, c:"#9333ea", i:"..xx..|..xx..|......|.xxxx.|xxxxxx|xxxxxx"},
   {k:"share", n:"Town crier", d:n => `Share your invite link on ${n} ${n > 1 ? "days" : "day"}`, at:[1, 3, 7, 15], ev:1, c:"#ea580c", i:"....xx|..xxxx|xxxxxx|xxxxxx|..xxxx|.x..xx"},
   {k:"invite", n:"Party leader", d:n => `Get ${n} new ${n > 1 ? "players" : "player"} to log in through your invite link`, at:[1, 3, 5, 10], val:() => MED.inv || 0, c:"#db2777", i:"..xx..|..xx..|xxxxxx|xxxxxx|..xx..|..xx.."},
-  {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions" : "suggestion"} (accepted = 2)`, at:[1, 3, 5, 10], val:() => ["idea", "ok"].reduce((n, k) => n + (MED.ev[k] || []).length, 0), c:"#ca8a04", i:".xxxx.|xxxxxx|xxxxxx|.xxxx.|......|.xxxx."},
+  {k:"idea", n:"Bright idea", d:n => `Send ${n} ${n > 1 ? "suggestions or problem reports" : "suggestion or problem report"} (accepted = 2)`, at:[1, 3, 5, 10], val:() => ["idea", "ok"].reduce((n, k) => n + (MED.ev[k] || []).length, 0), c:"#ca8a04", i:".xxxx.|xxxxxx|xxxxxx|.xxxx.|......|.xxxx."},
   {k:"login", n:"Linked up", d:() => "Log in with Discord", at:[1], val:() => window.__dcIn && __dcIn() ? 1 : 0, c:"#5865f2", i:".x..x.|xxxxxx|x.xx.x|xxxxxx|xx..xx|......"},
   {k:"tabs", n:"Explorer", d:() => "Use all 4 tabs: Home, Gear, Characters and Tools", at:[4], ev:1, c:"#0891b2", i:"xx..xx|xx..xx|......|......|xx..xx|xx..xx"},
   {k:"level", n:"High level", d:n => `Reach level ${n}, read by a scan of your stat window`, at:[30, 50, 70, 90], val:() => Math.max(0, ...(MED.ev.level || []).map(Number)), c:"#dc2626", i:"x.xx.x|x.xx.x|xxxxxx|xxxxxx|......|xxxxxx",

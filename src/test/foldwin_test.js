@@ -46,7 +46,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
  await fold(p,'#cb-char');await fold(p,'#edWin');assert(await p.isVisible('#edBtns'));
  await p.click('#tbody tr');await p.waitForTimeout(600);const m=await p.locator('.mfoldbtn:visible').count();if(m){await p.locator('.mfoldbtn:visible').click();await p.waitForTimeout(500);await fold(p,'.mfold');}else console.log('monster page: no fold seen');
  p=await open({viewport:{width:1500,height:1000}},{});
- await p.evaluate(()=>[...document.querySelectorAll('.sitefoot button,.sitefoot a')].find(e=>/Help/.test(e.textContent)).click());await p.waitForTimeout(400);await p.click('.hmore>summary');await fold(p,'.hmore',60);
+ await p.click('#btnHelp');await p.waitForTimeout(400);await p.click('.hmore>summary');await fold(p,'.hmore',60);
  p=await open({viewport:{width:800,height:1000}},{});await pic(p,'#charbar','smal-dicht');await ed(p,'char');assert(!await p.isVisible('#cb-char'),'folded on a small screen');await p.click('[data-cbfold=char]');assert(await p.isVisible('#cb-char'));await pic(p,'#charbar','smal-open');
  await p.setViewportSize({width:1500,height:1000});await p.waitForTimeout(300);assert(await p.isVisible('#cb-atk'),'wider: everything open');
  // animations off: closes at once

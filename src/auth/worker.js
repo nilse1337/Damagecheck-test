@@ -677,6 +677,7 @@ const TOPICS = [["scanner", "Scanner & import", /\b(scan\w*|ocr|screenshots?|imp
   ["account", "Account & characters", /\b(accounts?|log ?in|discord|sync\w*|sav(e|ed|ing)|history|characters?|profiles?)\b/gi],
   ["api", "API keys", /(?!)/g],   // sent from the page api/ (apiKey below), never guessed from words. Accepted = the sender can make a key; declined afterwards = the key stops
   ["help", "Asked for help", /(?!)/g],   // from the inbox (help below)
+  ["bug", "Problem reports", /(?!)/g],   // sent as one (suggest, kind "bug"); the reward for a right one is the accepted medal, as with a suggestion
   ["contact", "Contact messages", /(?!)/g],   // the plain contact form (suggest, kind "contact")
   ["party", "Flagged players", /(?!)/g],   // by a party leader (partyReport); about = the account of who was reported, only for admins
   ["social", "Maple Leaf reports", /(?!)/g],   // a reported post (social, op "report")
@@ -699,7 +700,7 @@ async function suggest(req, env, user, origin, out){
   if (c.one >= 5 || c.every >= 200) return out({ok: false, error: "too many"}, 429);
   await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now),
     env.DB.prepare("INSERT INTO suggestions (id, user, uname, char, sender, msg, topic, site, status, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)").bind(id, user ? user.id : null, user ? user.name : null,
-      plain(b.char, 60) || null, plain(b.from, 80) || null, msg, qu ? (QUESTER_PARTS.some(x => x[0] === b.part) ? b.part : "other") : ct ? "contact" : topicOf(msg), qu ? "quester" : /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
+      plain(b.char, 60) || null, plain(b.from, 80) || null, msg, qu ? (QUESTER_PARTS.some(x => x[0] === b.part) ? b.part : "other") : ct ? "contact" : b.kind === "bug" ? "bug" : topicOf(msg), qu ? "quester" : /damagecheck\.it$/.test(origin) ? "live" : "test", now)]);
   if (ct) await tg(env, `📥 Inbox, new message\n\nFrom: ${user ? `${user.name} (Discord ${user.id})` : "someone not logged in"}${b.from ? `\nE-mail or Discord in the form: ${tgText(b.from, 80)}` : ""}\n\n“${tgText(msg, 2000)}”\n\n${user ? "Answer" : "See it"}: https://damagecheck.it/admin.html#requests`, "contact");
   // a problem or suggestion from the site's own form already reaches Telegram through the relay (/note); Quester's doesn't
   if (qu) await tg(env, `💡 Quester suggestion from ${user ? user.name : plain(b.from, 80) || "someone not logged in"}\n\n“${tgText(msg, 600)}”`, "quester");
@@ -710,8 +711,8 @@ async function thanks(req, env, user, out){
   const b = await readSmall(req) || {}, list = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && /^[\w-]{22}$/.test(x)).slice(0, 20), marks = L => L.map(() => "?").join(",");
   const seen = list(b.seen), ids = list(b.ids);
   if (seen.length){ await env.DB.prepare(`UPDATE suggestions SET seen = ? WHERE status = 'accepted' AND seen IS NULL AND id IN (${marks(seen)})`).bind(Date.now(), ...seen).run(); return out({ok: true}); }
-  const {results} = await env.DB.prepare(`SELECT id, user, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND topic IS NOT 'api' AND topic IS NOT 'help' AND topic IS NOT 'contact' AND topic IS NOT 'party' AND topic IS NOT 'social' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
-  return out({ok: true, thanks: results.map(r => r.id), letter: !!user && results.some(r => r.letter && r.user === user.id)});   // letter: there is an unread personal message with it, in the inbox
+  const {results} = await env.DB.prepare(`SELECT id, user, topic, EXISTS (SELECT 1 FROM letters WHERE sugg = suggestions.id AND admin = 1 AND readt IS NULL) AS letter FROM suggestions WHERE status = 'accepted' AND seen IS NULL AND site IS NOT 'quester' AND topic IS NOT 'ads' AND topic IS NOT 'api' AND topic IS NOT 'help' AND topic IS NOT 'contact' AND topic IS NOT 'party' AND topic IS NOT 'social' AND (user = ? OR id IN (${marks(ids)})) ORDER BY t LIMIT 20`).bind(user ? user.id : "", ...ids).all();
+  return out({ok: true, thanks: results.map(r => r.id), bug: results.every(r => r.topic === "bug"), letter: !!user && results.some(r => r.letter && r.user === user.id)});   // letter: there is an unread personal message with it, in the inbox
 }
 // the inbox: the conversations an admin started about a suggestion, only those of the logged-in account. {seen: id}: read up to this message; {to: suggestion, msg}: write back
 async function inbox(req, env, user, out){
