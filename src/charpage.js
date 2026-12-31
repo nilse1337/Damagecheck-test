@@ -19,7 +19,9 @@ async function charSend(withGear){
   } catch(e){}
 }
 document.addEventListener("click", ev => {
-  if (ev.target.closest("#impApply,#impNext") && window.__scanDebug && impReady()) setTimeout(() => { S.scanOf = S.charName ? cpId({world:cozyWorld(), name:S.charName}) : null; save(); charSend(); }, 0);   // after the values are applied
+  if (ev.target.closest("#impApply,#impNext") && window.__scanDebug && impReady()){
+    const c = IMPW.nmWorld; if (c && charKey(c.name) === charKey($("impName").value)) crWorld(c.world, c.name);   // before the values are applied (nameKnown)
+    setTimeout(() => { S.scanOf = S.charName ? cpId({world:cozyWorld(), name:S.charName}) : null; save(); charSend(); }, 0); }   // after the values are applied
   else if (ev.target.closest("#impFinish")){ const gear = IMPW.only !== "stat"; setTimeout(() => { charSend(gear); if (gear) equipSend(); }, 0); }
 }, true);
 /* characters from before there were pages come from the Worker without a gear score (fillChars): the formula is here, so My Profile fills it in */

@@ -449,7 +449,7 @@ function loadPrices(){
   (async () => { for (const u of PRICE_URLS){ try { const r = await fetch(u, {cache:"no-cache"}); if (!r.ok) continue; const d = await r.json(); if (!d || !d.w) continue; PRICES.d = d; PRICES.st = "ok"; renderSoon(); return; } catch(e){} } PRICES.st = "none"; })();
 }
 const pnorm = x => String(x).toLowerCase().replace(/\u2019/g, "'").replace(/[^a-z0-9]/g, "");
-const cozyWorld = () => (PRICES.d && PRICES.d.w && PRICES.d.w[S.cozyWorld]) ? S.cozyWorld : "windia";
+const cozyWorld = () => S.cozyWorld === "zenith" ? "zenith" : "windia";   // not from the prices: those load later or not at all
 function priceOf(name){
   const w = PRICES.d && PRICES.d.w && PRICES.d.w[cozyWorld()]; if (!w || !name) return null;
   const n = pnorm(name), g = (S.gender || detectGender() || "m") === "f" ? "w" : "m";
