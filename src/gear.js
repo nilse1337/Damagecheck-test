@@ -1893,7 +1893,7 @@ async function nameKnown(cands, lv){
   if (!d || tk !== NAME_TK || !el.isConnected || el.value !== was) return;
   const cls = (JOBS[($("impCls") || {}).value] || {}).cls, fit = (d.data || []).filter(c => c.level >= lv - 6 && c.level <= lv + 2 && (!cls || cls === "beginner" || cls === (c.family || "").toLowerCase()));
   const own = L.map(n => fit.filter(c => twinKey(c.name) === twinKey(n))).find(x => x.length) || []; if (own.length !== 1) return;   // 6 levels: ClassicRank can be behind
-  const c = own[0], n = /^l/.test(c.name) ? c.name : nameCap(c.name), ok = $("impNmOk"); if (ok) ok.textContent = `✓ on ClassicRank, Lv ${c.level}${c.world === "zenith" ? ", Zenith" : ""}`; IMPW.nmWorld = c; el.classList.remove("unsure");
+  const c = own[0], cap = nameCap(c.name), n = /^l/.test(c.name) ? c.name : charKey(cap) === charKey(c.name) ? cap : c.name[0].toUpperCase() + c.name.slice(1), ok = $("impNmOk"); if (ok) ok.textContent = `✓ on ClassicRank, Lv ${c.level}${c.world === "zenith" ? ", Zenith" : ""}`; IMPW.nmWorld = c; el.classList.remove("unsure");
   if (n !== was){ el.value = n; el.dispatchEvent(new Event("input", {bubbles:true})); }
 }
 async function crApply(){   // after the stats: your picture (and right name) from ClassicRank, so the character info step can be skipped

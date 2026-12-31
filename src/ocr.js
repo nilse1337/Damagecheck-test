@@ -208,7 +208,10 @@ const StatOCR = (function(){
      shrunk back to one dot per font pixel, then every way of writing it with the font's letters is tried (letters may touch or
      overlap a dot, like "yt" or "fy"), and the spelling that redraws the ink best wins. Exact on a clean name; null when the
      picture isn't a clean whole-number blow-up (then the shape matcher below reads it). */
-  let NAME_N = null; const NAME_ALT = [["d", [0, "....#|....#|.##.#|#..##|#...#|#...#|#...#|#...#|.####"]]];   // other shapes the game draws too
+  let NAME_N = null; const NAME_ALT = [["d", [0, "....#|....#|.##.#|#..##|#...#|#...#|#...#|#...#|.####"]],   // other shapes the game draws too
+    // KooriSalad's PC (30 Dec) draws these wider
+    ["K", [0, "#....#|#...#|#..#|#.#|####|##.##|#...#|#...##|#....##"]], ["S", [0, ".####|#...##|#|##|.####|.....#|#....#|#....#|.####"]], ["a", [3, "..####|.#...#|....##|####.#|#....#|.#####"]],
+    ["d", [0, ".....#|.....#|.....#|.###.#|#...##|#....#|#....#|#....#|.#####"]], ["o", [3, ".####|#....#|#....#|#....#|#....#|.####"]], ["r", [3, "###|#|#|#|#|#"]]];
   function nameNativeT(){
     if (NAME_N) return NAME_N;
     NAME_N = Object.entries(NAME_FONT).concat(NAME_ALT).map(([ch, [r0, rows]]) => { const R = rows.split("|"), w = Math.max(...R.map(r => r.length)), cols = [];
