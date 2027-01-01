@@ -32,5 +32,7 @@ html:has(.dcwin[open]){overflow:hidden}`;
   for (const k of ["pointerover", "focusin"]) document.addEventListener(k, e => { if (at(e)) load(); });
   document.addEventListener("click", e => { const h = at(e); if (!h || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); const u = e.target.closest("a[href]").href; dcWin(h, () => open(u, "_blank", "noopener")); });
 })();
+// buddy requests, on every page that has these windows
+document.head.append(Object.assign(document.createElement("script"), {src: new URL("buddybell.js", document.currentScript.src).href, onload: () => buddyBell.watch()}));
 // the stripe of the test site (deploy_test.sh) on the test copy of Quester. Here and not in quester-proef/, so a fresh copy of Quester keeps it; damagecheck.it has no such folder
 if (location.pathname.includes("/quester-proef/")) document.body.insertAdjacentHTML("afterbegin", '<div id="testBar" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;background:repeating-linear-gradient(45deg,#f59e0b 0 14px,#111 14px 28px);height:4px;pointer-events:none"></div>');

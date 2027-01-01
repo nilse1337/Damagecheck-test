@@ -8,15 +8,15 @@ const FR_MAX = 200, FR_PICS = 4, FRD = {k:null, t:0, fail:false, by:new Map()};
 const FR = {pics:0, busy:false, msg:"", live:false, own:false, seen:new Set(), total:null, open:null, add:false, q:"", res:null, seed:1};
 const FR_SORT = [["lvd", "Level ↓"], ["lva", "Level ↑"], ["az", "Name A-Z"], ["za", "Name Z-A"], ["job", "Per job"], ["mix", "Mixed"]];
 const frName = n => /^[A-Za-z0-9]{3,12}$/.test(n), frKey = n => n.toLowerCase();
-const frList = () => { const L = (S.friends || {})[cozyWorld()]; return Array.isArray(L) ? L.filter(f => f && frName(f.n) && Array.isArray(f.h)) : []; };
-const frSave = L => { S.friends = {...(S.friends || {}), [cozyWorld()]:L.slice(0, FR_MAX)}; save(); frDraw(); };
+const frList = (w = cozyWorld()) => { const L = (S.friends || {})[w]; return Array.isArray(L) ? L.filter(f => f && frName(f.n) && Array.isArray(f.h)) : []; };
+const frSave = (L, w = cozyWorld()) => { S.friends = {...(S.friends || {}), [w]:L.slice(0, FR_MAX)}; save(); frDraw(); };
 /* add or update: rows = [{name, job: key, lv}] · gives how many are new. A lower level than before is a misread or someone else's name: it doesn't count */
-function frPut(rows){
-  const L = frList(), by = new Map(L.map(f => [frKey(f.n), f])), now = Date.now(); let n = 0, ch = false;
+function frPut(rows, w){
+  const L = frList(w), by = new Map(L.map(f => [frKey(f.n), f])), now = Date.now(); let n = 0, ch = false;
   for (const r of rows){ let f = by.get(frKey(r.name)); if (!f){ if (L.length >= FR_MAX) continue; f = {n:r.name, h:[]}; L.push(f); by.set(frKey(r.name), f); n++; ch = true; }
     if (r.job && f.j !== r.job){ f.j = r.job; ch = true; } const top = f.h.length ? f.h[f.h.length - 1][1] : 0; if (r.lv > top){ f.h = [...f.h, [now, r.lv]].slice(-60); ch = true; }
     if (now - (f.t || 0) > 36e5){ f.t = now; ch = true; } }
-  if (ch) frSave(L); return n;
+  if (ch) frSave(L, w); return n;
 }
 async function frLoad(){
   const L = frList(), w = cozyWorld(), k = [w, ...L.map(f => f.n)].join(); if (!L.length || !window.__dcGet || FRD.k === k && Date.now() - FRD.t < 6e5) return;
@@ -58,6 +58,20 @@ function frDraw(){
       : !n ? `<p>Scan the buddy list of your game, or add someone who has a character on Damagecheck.</p>` : L.map(r => frLine(r)).join("")); });
   if (win) frWin(R);
 }
+/* new buddies from a request (buddybell.js leaves them in dc_newbuds, also on Maple Leaf and Quester) come on this list by themselves. Only once this device has the newest save: loading that later would lose them */
+function frNew(){
+  if (window.__win) return; const has = k => { try { return localStorage.getItem(k); } catch(e){} }; if (!has("dc_newbuds") && !has("dc_addfriends")) return;
+  if (window.__dcSync && !__dcSync.settled()) return void setTimeout(frNew, 2e3);
+  let L = []; try { L = JSON.parse(has("dc_newbuds")) || []; } catch(e){} const add = has("dc_addfriends"); localStorage.removeItem("dc_newbuds"); localStorage.removeItem("dc_addfriends");
+  L.forEach(p => frName(p.name) && /^(windia|zenith)$/.test(p.world) && frPut([{name:p.name, job:JOBS[p.job] ? p.job : null, lv:+p.level || 0}], p.world)); if (add) frTile();
+}
+// "Click to add +" in the bubble: the tile at the end of the row, in view. From the other sites it comes in as #add-friends
+function frTile(){
+  if (!$("pageCalc").classList.contains("on")) location.hash = "#calc"; if (!tilesOn().some(x => x.k === "friends")){ if (tileCount() >= TILE_MAX) return toast(`Your row is full (${TILE_MAX} tiles). Remove a tile first`); TPICK = {}; tileSet({k:"friends"}); S.tileAt = deckEnds()[1]; renderAll(); }
+  const el = document.querySelector("#summary .frbox:not(.ptbox,.scbox)"); if (el) el.closest(".tile").scrollIntoView({block:"center", behavior:"smooth"});
+}
+const frWant = () => { if (location.hash === "#add-friends" && !window.__win){ history.replaceState(null, "", location.pathname + location.search); try { localStorage.setItem("dc_addfriends", 1); } catch(e){} setTimeout(frNew); } };
+frWant(); setTimeout(frNew, 1500); addEventListener("hashchange", frWant); addEventListener("buddybell", frNew); addEventListener("storage", ev => { if (ev.key === "dc_newbuds") frNew(); });
 const friendNow = () => { const n = frList().length; return n ? `${n} friend${n === 1 ? "" : "s"}` : ""; };
 let frT = 0;
 function frSearch(v){
@@ -125,7 +139,7 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && FR.add &
 document.addEventListener("click", ev => { const q = s => ev.target.closest(s); let b;
   if (q("[data-fropen]")) frOpen(); else if (q("[data-frshare]")) frShare();
   else if (b = q("[data-fradd]")){ FR.add = !FR.add; FR.q = ""; FR.res = null; frDraw(); if (FR.add) b.closest(".frbox").querySelector("[data-frq]").focus({preventScroll:true}); }
-  else if (b = q("[data-frpick]")){ const c = Array.isArray(FR.res) && FR.res.find(x => x.name === b.dataset.frpick); if (c){ if (frList().length >= FR_MAX) toast(`Your list is full (${FR_MAX})`); else { frPut([{name:c.name, job:c.job, lv:c.level}]); toast(`✓ ${esc(c.name)} is on your friends tile`); } } }
+  else if (b = q("[data-frpick]")){ const c = Array.isArray(FR.res) && FR.res.find(x => x.name === b.dataset.frpick); if (c){ if (frList().length >= FR_MAX) toast(`Your list is full (${FR_MAX})`); else { frPut([{name:c.name, job:c.job, lv:c.level}]); toast(`✓ ${esc(c.name)} is on your friends tile`); if (window.__dcIn && __dcIn()) __dcPost("/social", {op:"bud", world:c.world, name:c.name, on:true}).then(r => { if (r.ok && (r.asked || r.who && r.who.rel === "sent")) toast(`✓ ${esc(c.name)} is on your friends tile and gets a friend request`); else if (r.ok && r.who && r.who.rel === "bud") toast(`✓ You and ${esc(c.name)} are buddies now`); }).catch(() => {}); } } }
   else if (b = q("[data-frdel]")){ frSave(frList().filter(f => frKey(f.n) !== frKey(b.dataset.frdel))); }
   else if (q(".frbox a, #friendModal a")) $("friendModal").classList.remove("open");
   else if (b = q("[data-frshow]")){ if (b.closest("#friendModal")){ FR.open = FR.open === b.dataset.frshow ? null : b.dataset.frshow; frDraw(); } else frOpen(b.dataset.frshow); } });
