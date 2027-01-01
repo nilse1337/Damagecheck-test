@@ -658,7 +658,7 @@ async function guild(req, env, user, out){
   const P = await hubGet(env, here.map(prof), left);
   const open = here.filter(g => !(mine && mine.id === g.id)).map(g => ({g, p: P[prof(g)]})).filter(x => x.p && x.p.profile && x.p.profile.recruitment === "OPEN")
     .map(({g, p}) => ({id: g.id, name: g.name, url: g.url, emblem: pic(p), mark: hubMark(p), n: g.memberCount, lv: p.profile.minLevel, jobs: p.profile.jobs || [], desc: p.profile.description}));
-  return out({ok: true, st, guild: mine, guilds, open});
+  return out({ok: true, st, guild: mine, guilds, open, hub: Object.fromEntries(here.map(g => [g.name, g.url]))});
 }
 
 /* ---------- /rivals {world}: 86Hub's guilds of a world by average gear score, best first ----------
