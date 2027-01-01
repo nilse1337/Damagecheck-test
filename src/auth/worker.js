@@ -1775,11 +1775,12 @@ async function discord(req, env, ctx){
 /* ---------- the ad spots beside the page (src/spots.js) ----------
    A request is a row in spots, its picture in spotpics (JPEG, base64), and a suggestion with topic "ads" and the same id, so the conversation with the sender
    is the inbox that suggestions have. state: new -> yes (approved, not paid yet) or no; yes -> on (from at until til) -> stop. Paying happens outside the site. */
-const SPOT_PRICE = {1: 25, 4: 80}, SPOT_MAX = 3, SPOT_OPEN = 3, spotSide = s => s === "left" || s === "right";   // dollars per number of weeks; ads that share a spot; open requests per account
+const SPOT_PRICE = {1: 25, 4: 30, 8: 60}, SPOT_OFFER = {4: 30, 8: 60}, SPOT_MAX = 3, SPOT_OPEN = 3, spotSide = s => s === "left" || s === "right";   // dollars per number of weeks (1 is no longer offered, its price stays for older requests); ads that share a spot; open requests per account
+// price: for pages from before 1 January, offer: what can be asked for now
 async function spots(origin, env, out){
   if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
   const L = (await env.DB.prepare("SELECT id, name, link, side, til FROM spots WHERE state = 'on' AND til > ? ORDER BY at").bind(Date.now()).all()).results;
-  return out({ok: true, ads: L, price: SPOT_PRICE, off: (await offKeys(env)).filter(k => k.startsWith("spot-"))});
+  return out({ok: true, ads: L, price: {1: 25, 4: 80}, offer: SPOT_OFFER, off: (await offKeys(env)).filter(k => k.startsWith("spot-"))});
 }
 // only of an ad that is online: what nobody looked at yet can't be seen from outside
 async function spotPic(url, env){
