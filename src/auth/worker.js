@@ -33,11 +33,16 @@ const ANN_ROUTINE = "trig_01JToKTwpDVjLE6ErREjnHmk";   // the scheduled task "De
 const REQ_ROUTINE = "trig_011i2B4TyNVfqwTVPFsTTrKS";   // the scheduled task "Handle a request": Claude carries out a request from the admin page (askClaude below)
 const SESSION_DAYS = 30, MAX_DATA = 1.5e6, STATE_MIN = 10;
 const okOrigin = o => ORIGINS.some(r => r.test(o || ""));
+// the Maple Leaf phone app (Lovable, Niels 1 Jan). A phone sends no Origin; its preview in the browser sends APP_WEB. Both reach only these two calls, with a login token.
+// APP_BACK: where the login returns to in the app, that one address only
+const APP_WEB = "https://id-preview--40167adb-11d9-4980-8c57-88d1ea6ebba9.lovable.app", APP_BACK = /^p40167adb11d949808c5788d1ea6ebba9:\/\/\/?login$/, APP_CALLS = ["/social", "/logout"];
+const okApp = (o, path) => (!o || o === APP_WEB) && APP_CALLS.includes(path);
+const okBack = u => okOrigin(u.origin) || u.origin === APP_WEB && u.pathname === "/login" || APP_BACK.test(u.href);
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get("Origin") || "";
-    const cors = {"Access-Control-Allow-Origin": okOrigin(origin) ? origin : "https://damagecheck.it", "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS",
+    const cors = {"Access-Control-Allow-Origin": okOrigin(origin) || origin && okApp(origin, url.pathname) ? origin : "https://damagecheck.it", "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Max-Age": "86400", "Vary": "Origin"};
     const out = (obj, status = 200) => new Response(JSON.stringify(obj), {status, headers: {...cors, "Content-Type": "application/json", "Cache-Control": "no-store"}});
     if (url.pathname.startsWith("/api/v1/")) return await publicApi(req, url, env);   // for everyone, from any site
@@ -67,7 +72,7 @@ export default {
       if (url.pathname === "/levels") return await levels(origin, url, env, out);
       if (url.pathname === "/char") return await charNow(origin, url, env, out);
       // everything below: an API call from the site, with "Authorization: Bearer <token>"
-      if (!okOrigin(origin)) return out({ok: false, error: "not allowed"}, 403);
+      if (!okOrigin(origin) && !okApp(origin, url.pathname)) return out({ok: false, error: "not allowed"}, 403);
       const user = await sessionUser(req, env);
       if (url.pathname === "/hop" && req.method === "POST") return await hop(req, env, user, out);
       if (url.pathname === "/suggest" && req.method === "POST") return await suggest(req, env, user, origin, out);   // these also work without a login
@@ -137,8 +142,8 @@ const page = (msg, status = 400) => new Response(`<!doctype html><meta name="vie
 // 1. the site sends you here: remember where to go back to (signed, plus a cookie so only this browser can finish it), then on to Discord
 async function login(url, env, redirect){
   let back; try { back = new URL(url.searchParams.get("return") || ""); } catch (e) {}
-  if (!back || !okOrigin(back.origin)) return page("Unknown site.");
-  const nonce = rand(16), body = b64u(new TextEncoder().encode(JSON.stringify({r: back.origin + back.pathname + back.search, n: nonce, t: Date.now()})));
+  if (!back || !okBack(back)) return page("Unknown site.");
+  const nonce = rand(16), body = b64u(new TextEncoder().encode(JSON.stringify({r: APP_BACK.test(back.href) ? back.href : back.origin + back.pathname + back.search, n: nonce, t: Date.now()})));
   const state = body + "." + await hmac(env, body);
   const to = "https://discord.com/oauth2/authorize?" + new URLSearchParams({client_id: env.DISCORD_CLIENT_ID, response_type: "code", scope: "identify", redirect_uri: redirect, state, prompt: "none"});
   return new Response(null, {status: 302, headers: {"Location": to, "Set-Cookie": `dcn=${nonce}; Path=/callback; Max-Age=${STATE_MIN * 60}; HttpOnly; Secure; SameSite=Lax`}});
@@ -151,7 +156,7 @@ async function callback(req, url, env, redirect){
   let st; try { st = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(body.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)))); } catch (e) { return page("This login link isn't valid."); }
   const cookie = (req.headers.get("Cookie") || "").match(/(?:^|;\s*)dcn=([\w-]+)/);
   if (!cookie || cookie[1] !== st.n || Date.now() - st.t > STATE_MIN * 60e3) return page("This login took too long or was started in another browser. Please try again.");
-  const back = new URL(st.r); if (!okOrigin(back.origin)) return page("Unknown site.");
+  const back = new URL(st.r); if (!okBack(back)) return page("Unknown site.");
   if (!code) return Response.redirect(back.href + "#dcauth=cancel", 302);    // you pressed Cancel on Discord
   const tr = await fetch("https://discord.com/api/oauth2/token", {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"},
     body: new URLSearchParams({grant_type: "authorization_code", code, redirect_uri: redirect, client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET})});
@@ -2036,7 +2041,7 @@ async function social(req, env, user, origin, out){
     if (at > (u.quests ?? -1) && (await q("UPDATE mlusers SET quests = ?1 WHERE user = ?2 AND quests IS ?3", at, me, u.quests).run()).meta.changes && u.quests !== null) await mlEvent(env, me, u.world, u.name, "quest", {n: at}); return out({ok: true}); }
   if (op === "report"){ const p = await post(b.id), why = plain(b.why, 300); if (!p) return bad("not found", 404);   // lands with the other messages on the admin page (Requests)
     const id = "ml" + (await sha(me + p.id)).slice(0, 20), who = await q("SELECT name, world FROM mlusers WHERE user = ?", p.user).first();
-    await q("INSERT OR IGNORE INTO suggestions (id, user, uname, msg, topic, site, status, t) SELECT ?1, ?2, ?3, ?4, 'social', ?5, 'new', ?6 WHERE (SELECT COUNT(*) FROM suggestions WHERE user = ?2 AND topic = 'social' AND t > ?6 - 86400000) < 20", id, me, user.name, `Maple Leaf post reported, by ${who.name} (${who.world}): "${p.text || mlLine({...p, data: JSON.parse(p.data)})}"${why ? `\nWhy: ${why}` : ""}\nmaple-leaf/#post/${p.id}`, /damagecheck\.it$/.test(origin) ? "live" : "test", now).run(); return out({ok: true}); }
+    await q("INSERT OR IGNORE INTO suggestions (id, user, uname, msg, topic, site, status, t) SELECT ?1, ?2, ?3, ?4, 'social', ?5, 'new', ?6 WHERE (SELECT COUNT(*) FROM suggestions WHERE user = ?2 AND topic = 'social' AND t > ?6 - 86400000) < 20", id, me, user.name, `Maple Leaf post reported, by ${who.name} (${who.world}): "${p.text || mlLine({...p, data: JSON.parse(p.data)})}"${why ? `\nWhy: ${why}` : ""}\nmaple-leaf/#post/${p.id}`, okApp(origin, "/social") || /damagecheck\.it$/.test(origin) ? "live" : "test", now).run(); return out({ok: true}); }
   return bad("not found", 404);
 }
 // what happened to you: leaves and comments on your posts, buddies who said yes, and who wants to be one. t = when, what = leaf | note | yes | ask
