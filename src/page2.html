@@ -3205,8 +3205,8 @@ body.day .gearbox.split.lvscan{background:rgba(255,255,255,.38);border-color:rgb
 html body #summary .tile.tile.drag{z-index:20!important;opacity:.94!important;transform:rotate(1.2deg) scale(1.02)!important;box-shadow:0 18px 40px rgba(0,0,0,.55)!important;transition:transform .15s,box-shadow .15s;filter:none!important}
 html.tiledrag,html.tiledrag *{cursor:grabbing!important}#summary.dragging .tile:not(.drag) *{pointer-events:none}#summary.dragging .tsplit > .tsv,#summary.dragging .tctl{opacity:0!important}
 /* the window with the choices */
-#tilePick .panel{width:auto;max-width:min(860px,100%)}#tpList .tpcat{margin-top:12px;padding:12px;border:1px solid color-mix(in srgb,var(--cc) 38%,transparent);border-radius:14px;background:color-mix(in srgb,var(--cc) 11%,transparent)}
-#tpList h4{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:17px;line-height:1.2;color:color-mix(in srgb,var(--cc) 45%,var(--text))}#tpList h4 i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--cc) 30%,transparent);font-size:18px;font-style:normal}#tpList h4 small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:var(--text);opacity:.8}
+#tilePick .panel{width:auto;max-width:min(860px,100%)}#tpList .tpcat{margin-top:10px;padding:10px;border:1px solid color-mix(in srgb,var(--cc) 38%,transparent);border-radius:14px;background:color-mix(in srgb,var(--cc) 11%,transparent)}
+#tpList h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px;line-height:1.2;color:color-mix(in srgb,var(--cc) 45%,var(--text))}#tpList .itic{background:none;width:36px}#tpList .itic .skic{width:32px;height:32px}
 #tpList > .note{margin:0}
 /* the first tiles of a new visitor: a question with three choices */
 #summary .tile[data-ask] > :is(.v,.s),#summary .tile[data-ask] [data-tilechange]:not(.tamore){display:none}html body #summary .tile.tile[data-ask] .th{padding-right:36px!important}html body #summary .tile[data-ask] .th .lbl{padding-right:0!important;white-space:nowrap}
@@ -3228,8 +3228,8 @@ html.tiledrag,html.tiledrag *{cursor:grabbing!important}#summary.dragging .tile:
 #friendModal .xrows > .frone{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding:4px 4px 4px 10px;background:color-mix(in srgb,var(--text) 8%,transparent)}.frone > .g2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;line-height:1.35}.frone > :is(.lvc,.note){grid-column:1/-1}#friendModal .xrows a{color:inherit}#friendModal .lvc{margin:4px 6px 4px 0}
 .frx{width:34px;height:34px;align-self:center;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer}.frx:hover{background:color-mix(in srgb,var(--text) 14%,transparent)}
 .tpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tpgrid.n4{grid-template-columns:1fr 1fr}.tpgrid.n1{grid-template-columns:1fr}@media (max-width:820px){.tpgrid:not(.n1){grid-template-columns:1fr 1fr}}@media (max-width:560px){.tpgrid.tpgrid{grid-template-columns:1fr}}
-.tpcard{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
-.tpcard:disabled{opacity:.5;cursor:default}.tpcard:not(:disabled):hover{border-color:var(--cc);background:color-mix(in srgb,var(--cc) 16%,var(--panel2))}.tpi{font-size:22px;line-height:1.2}.tpcard b{display:block;font-size:13.5px}.tpcard small{display:block;font-size:12px;line-height:1.35;color:var(--muted);margin-top:2px}.tpcard em{display:block;font-style:normal;font-size:12px;font-weight:700;margin-top:4px;color:var(--accent2)}
+.tpcard{display:flex;gap:10px;align-items:center;text-align:left;padding:7px 10px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.tpcard:disabled{opacity:.5;cursor:default}.tpcard:not(:disabled):hover{border-color:var(--cc);background:color-mix(in srgb,var(--cc) 16%,var(--panel2))}.tpcard b{display:block;font-size:13.5px}.tpcard small{display:block;font-size:12px;line-height:1.35;color:var(--muted);margin-top:2px}
 /* one soft glow behind every title, in the background colour of the style itself (near black in the dark ones), so the text never gets lost in the picture behind it */
 body{--tglow:0 0 3px var(--bg),0 0 8px var(--bg),0 0 16px var(--bg),0 0 26px var(--bg)}body.st9.light{--tglow:0 0 3px #0b1428,0 0 8px #0b1428,0 0 16px #0b1428,0 0 26px #0b1428}
 html body .sechead :is(b,.sh-sub){text-shadow:var(--tedge,0 0 0 transparent),var(--tglow)}
@@ -4425,41 +4425,45 @@ const tileById = id => myTiles().find(x => x.id === id) || null;
 const deckEnds = () => { const add = tileOpen(), l = add === 1 ? 1 : 0; return [-l, Math.max(-l, tileCount() + add - deckN())]; };   // the row ends with the open +, on screen from the start
 /* the choices behind the + : key, icon, name, what it shows, what the tile starts with */
 const TILE_KINDS = [
-  ["exph", "⭐", "Best EXP per hit", "The most EXP for every hit you do.", {k:"train", g:"exph"}],
-  ["exphr", "⭐", "Best EXP per hour", "The monster to train on, on the map where players get the most EXP.", {k:"train", g:"exphr"}],
-  ["exp", "⭐", "Best EXP per mob", "The monster that gives the most EXP per kill.", {k:"train", g:"exp"}],
-  ["mesos", "💰", "Best mesos per hour", "The monster to hunt, on the map where players get the most mesos.", {k:"train", g:"mesos"}],
-  ["mapx", "🗺️", "Best EXP per map", "The top 5 maps for EXP per hour, with the monsters on them.", {k:"maps", g:"exp"}],
-  ["mapm", "🪙", "Best mesos per map", "The top 5 maps for mesos per hour, with the monsters on them.", {k:"maps", g:"mesos"}],
-  ["one", "🎯", "Best one-hit kill", "The most EXP you can get in a single hit.", {k:"train", g:"exp", hk:1}],
-  ["weak", "🔥", "Weak to your skill", "The best monster that takes extra damage from you.", {k:"weak", g:"level"}],
-  ["mob", "📌", "A monster you pick", "Keep an eye on any monster: hit rate and hits to kill.", {k:"mob"}],
-  ["acc", "📈", "Next ACC goal", "The next monster you can always hit, and the ACC you need.", {k:"acc"}],
-  ["boss", "👑", "Strongest boss you can hit", "The highest boss you can hit, and how many hits it takes.", {k:"boss"}],
-  ["lvl", "⏳", "Time to level up", "How long until your next level on your best map.", {k:"lvl"}],
-  ["quest", "📜", "Quester", "The quests you are doing, from Quester: what they ask, the NPC and the reward.", {k:"quest"}],
-  ["guild", "🛡️", "Your guild", "Your rank, your place by level and how the guild grows, from 86Hub.", {k:"guild"}],
-  ["gme", "🎖️", "You in your guild", "Your rank, your place by level and in your job, who you can pass next and if you paid this month.", {k:"gme"}],
-  ["mates", "🤝", "Guild mates near you", "The guild members closest to your level, to train with.", {k:"mates"}],
-  ["gjoin", "🚩", "Guilds you can join", "Guilds in your world that take players of your level.", {k:"gjoin"}],
-  ["rivals", "⚔️", "Rival guilds", "The top 5 guilds of your world by gear score, and your own guild's place.", {k:"rivals"}],
-  ["friends", "👥", "Your friends", "Everyone on your in-game buddy list, with their job, level and progress.", {k:"friends"}],
-  ["party", "⚔️", "Party finder", "Your party, or the open parties for your level and job: party quests and maps to train together.", {k:"party"}],
-  ["social", "🍁", "Social", "What your buddies on Maple Leaf did last: new levels, drops, grind sessions and guilds.", {k:"social"}],
-  ["dmg", "💥", "Damage per hit", "Your lowest, average and highest hit, also on one monster.", {k:"dmg"}],
-  ["third", "🔮", "3rd job damage", "What a 3rd job skill would do with your stats. You can compare it with a 1st or 2nd job skill.", {k:"third"}],
-  ["prog", "📊", "Your progress", "Your level over time in a graph, and what changed since an earlier save.", {k:"prog"}],
-  ["hit", "🎯", "Hit rate", "How many monsters you always hit.", {k:"hit"}],
-  ["rnd", "🎲", "Random", "Turns into another tile every 5 minutes.", {k:"rnd"}]];
-/* the window's categories: icon, title, what it is about, colour, the choices in it (keys of TILE_KINDS and GTILE_KINDS, each in one category) */
+  ["exph", "⭐", "Best EXP per hit", "EXP for every hit", {k:"train", g:"exph"}],
+  ["exphr", "⭐", "Best EXP per hour", "Best monster to train on", {k:"train", g:"exphr"}],
+  ["exp", "⭐", "Best EXP per mob", "EXP for every kill", {k:"train", g:"exp"}],
+  ["mesos", "💰", "Best mesos per hour", "Best monster to farm", {k:"train", g:"mesos"}],
+  ["mapx", "🗺️", "Best EXP per map", "Top 5 maps for EXP", {k:"maps", g:"exp"}],
+  ["mapm", "🪙", "Best mesos per map", "Top 5 maps for mesos", {k:"maps", g:"mesos"}],
+  ["one", "🎯", "Best one-hit kill", "Most EXP in one hit", {k:"train", g:"exp", hk:1}],
+  ["weak", "🔥", "Weak to your skill", "Takes extra damage from you", {k:"weak", g:"level"}],
+  ["mob", "📌", "A monster you pick", "Hit rate and hits to kill", {k:"mob"}],
+  ["acc", "📈", "Next ACC goal", "ACC for the next monster", {k:"acc"}],
+  ["boss", "👑", "Strongest boss you can hit", "Hit rate and hits to kill", {k:"boss"}],
+  ["lvl", "⏳", "Time to level up", "On your best map", {k:"lvl"}],
+  ["quest", "📜", "Quester", "Your open quests", {k:"quest"}],
+  ["guild", "🛡️", "Your guild", "Rank and growth", {k:"guild"}],
+  ["gme", "🎖️", "You in your guild", "Your rank and place", {k:"gme"}],
+  ["mates", "🤝", "Guild mates near you", "Members of your level", {k:"mates"}],
+  ["gjoin", "🚩", "Guilds you can join", "Open for your level", {k:"gjoin"}],
+  ["rivals", "⚔️", "Rival guilds", "Top 5 of your world", {k:"rivals"}],
+  ["friends", "👥", "Your friends", "Your buddy list", {k:"friends"}],
+  ["party", "⚔️", "Party finder", "Parties for your level", {k:"party"}],
+  ["social", "🍁", "Social", "News from your buddies", {k:"social"}],
+  ["dmg", "💥", "Damage per hit", "Lowest, average, highest", {k:"dmg"}],
+  ["third", "🔮", "3rd job damage", "3rd job skills, your stats", {k:"third"}],
+  ["prog", "📊", "Your progress", "Your level in a graph", {k:"prog"}],
+  ["hit", "🎯", "Hit rate", "Monsters you always hit", {k:"hit"}],
+  ["rnd", "🎲", "Random", "New tile every 5 minutes", {k:"rnd"}]];
+/* the window's categories: icon, title, colour, the choices in it (keys of TILE_KINDS and GTILE_KINDS, each in one category) */
 const TILE_CATS = [
-  ["⭐", "Where to train", "The best monster or map for you", "#22c55e", "mapx mapm exph exphr exp mesos one weak"],
-  ["🎯", "Monster goals", "Monsters to work towards or keep an eye on", "#f59e0b", "acc boss mob"],
-  ["💥", "Your damage", "How hard you hit and what raises it", "#ef4444", "dmg third hit stat"],
-  ["🛡️", "Your gear", "What to wear, buy and scroll", "#3b82f6", "upg perf slots next"],
-  ["📊", "Level and job", "How you are doing and what comes next", "#a855f7", "lvl prog job quest"],
-  ["👥", "Guild and friends", "The people you play with", "#14b8a6", "guild gme mates rivals gjoin friends social party"],
-  ["🎲", "Surprise", "Something else every time", "#ec4899", "rnd"]];
+  ["⭐", "Where to train", "#22c55e", "mapx mapm exph exphr exp mesos one weak"],
+  ["🎯", "Monster goals", "#f59e0b", "acc boss mob"],
+  ["💥", "Your damage", "#ef4444", "dmg third hit stat"],
+  ["🛡️", "Your gear", "#3b82f6", "upg perf slots next"],
+  ["📊", "Level and job", "#a855f7", "lvl prog job quest"],
+  ["👥", "Guild and friends", "#14b8a6", "guild gme mates rivals gjoin friends social party"],
+  ["🎲", "Surprise", "#ec4899", "rnd"]];
+/* their pictures in that window, from the game: an item (icons/) or an attack (SKILL_ICONS); the emoji is only there for when a picture does not load */
+const TILE_PIC = {exph:"2070005", exphr:"2000004", exp:"4000009", mesos:"9000001", mapx:"4031028", mapm:"9000003", one:"1312005", weak:"fire-arrow", high:"3000062", mob:"4031045", acc:"2002002", boss:"3000056", lvl:"4000151", quest:"2430047", guild:"1092009", gme:"1002122", mates:"4080100", gjoin:"4001002", rivals:"1302010", friends:"4080000", party:"4001001", social:"1032023", dmg:"power-strike", third:"panic", prog:"4031154", hit:"s4000000", rnd:"3020000", perf:"1002088", upg:"3030000", slots:"2043003", next:"4031126", job:"4031152", stat:"5050100",
+  "Where to train":"3000057", "Monster goals":"3000055", "Your damage":"slash-blast", "Your gear":"1092012", "Level and job":"2000005", "Guild and friends":"1092010", "Surprise":"4000030"};
+const tilePic = (k, emo) => SKILL_ICONS[TILE_PIC[k]] ? `<span class="itic">${skIcon(TILE_PIC[k])}</span>` : itIcon(TILE_PIC[k], emo);
 const tileKind = k => TILE_KINDS.find(x => x[0] === k) || GTILE_KINDS.find(x => x[0] === k);
 /* the Random tile stays {id, k:"rnd"} in S.tiles. What it shows now = S.rnd {id, at, k, …}, per device: a new pick is no change to sync */
 const RND_MS = 5 * 60e3;
@@ -4521,8 +4525,8 @@ let TPICK = null, TILE_NOW = () => "";   // TPICK = {side} for a new tile, {id} 
 function tilePickOpen(o){
   TPICK = o; const left = TILE_MAX - tileCount();
   $("tpTitle").textContent = o.id ? "Change this tile" : "Add your own tile";
-  $("tpList").innerHTML = `<p class="note">${o.id ? "Pick what this tile should show." : `Pick what it should show. You can add ${left} more ${left === 1 ? "tile" : "tiles"}.`}</p>` + TILE_CATS.map(([ci, h, about, col, ks]) => { const L = ks.split(" ").map(tileKind).filter(Boolean); return `<section class="tpcat" style="--cc:${col}"><h4><i aria-hidden="true">${ci}</i><span>${h}<small>${about}</small></span></h4><div class="tpgrid n${L.length}">${L.map(([k, ic, n, x, t]) => { if (k === "weak" && !(RR && RR.sk && RR.sk.el)){ ic = "⛰"; n = "Highest you can hit"; x = "The highest monster you can still hit, and your damage on it."; } const used = k !== "mob" && tileTaken(t, o.id); let now = ""; try { now = used ? "" : TILE_NOW(t); } catch(e){}
-    return `<button type="button" class="tpcard${used || TUSED.includes(tileUseKey(t)) ? "" : " unused"}" data-tilekind="${k}" ${used ? "disabled" : ""}><span class="tpi" aria-hidden="true">${ic}</span><span><b>${n}</b><small>${x}</small>${used ? "<em>✓ Already on your page</em>" : now ? `<em>Now: ${esc(now)}</em>` : ""}</span></button>`; }).join("")}</div></section>`; }).join("");
+  $("tpList").innerHTML = `<p class="note">${o.id ? "Pick what this tile should show." : `Pick what it should show. You can add ${left} more ${left === 1 ? "tile" : "tiles"}.`}</p>` + TILE_CATS.map(([ci, h, col, ks]) => { const L = ks.split(" ").map(tileKind).filter(Boolean); return `<section class="tpcat" style="--cc:${col}"><h4><span aria-hidden="true">${tilePic(h, ci)}</span>${h}</h4><div class="tpgrid n${L.length}">${L.map(([k, ic, n, x, t]) => { if (k === "weak" && !(RR && RR.sk && RR.sk.el)){ ic = "⛰"; n = "Highest you can hit"; x = "And your damage on it"; } const used = k !== "mob" && tileTaken(t, o.id);
+    return `<button type="button" class="tpcard${used || TUSED.includes(tileUseKey(t)) ? "" : " unused"}" data-tilekind="${k}" ${used ? "disabled" : ""}><span class="tpi" aria-hidden="true">${tilePic(ic === "⛰" ? "high" : k, ic)}</span><span><b>${n}</b><small>${used ? "✓ On your page" : x}</small></span></button>`; }).join("")}</div></section>`; }).join("");
   $("tilePick").classList.add("open"); $("tpList").parentElement.scrollTop = 0;
 }
 function tileSet(def){
