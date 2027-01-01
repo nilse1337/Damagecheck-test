@@ -24,6 +24,7 @@ def wanted():
     ids |= set(re.findall(r":(\d{7})", re.search(r"POT_ICON = \{(.*?)\}", rd("src/page2.html")).group(1)))
     ids |= {str(x[1]) for v in json.loads(rd("drops.json"))["m"].values() for x in v if x[1]}
     ids |= set(re.findall(r'\["(\d{7})", ?"', rd("quests.json")))
+    ids |= set(re.findall(r':"(\d{7})"', re.search(r"TILE_PIC = \{(.*?)\}", rd("src/page2.html"), re.S).group(1)))   # the window behind the + (mesos)
     return ids
 
 
