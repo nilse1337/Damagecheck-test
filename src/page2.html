@@ -5911,7 +5911,7 @@ $("skipLink").onclick = () => { const m = document.querySelector("main.page.on")
     return [...H.children].some(e => getComputedStyle(e).position !== "absolute" && e.getBoundingClientRect().right > r.right - pad + 1); };
   const fit = () => { if (busy || !H) return; busy = true;
     H.classList.remove(...LV, "hcrow");
-    if (getComputedStyle(H).flexWrap === "nowrap"){ for (const c of LV){ if (!over()) break; H.classList.add(c); } if (over()){ H.classList.remove(...LV); H.classList.add("hc1", "hc3", "hcrow"); const t = H.querySelector(".title"); if ([...H.querySelectorAll(":scope > .hbtns,:scope > .dcwrap")].some(e => e.offsetTop >= t.offsetTop + t.offsetHeight)) H.classList.add("hc6"); } }
+    if (getComputedStyle(H).flexWrap === "nowrap"){ for (const c of LV){ if (!over()) break; H.classList.add(c); } if (over()){ H.classList.remove(...LV); H.classList.add("hc1", "hc3", "hcrow"); const t = H.querySelector(".title"); if ([...H.querySelectorAll(":scope > :is(.hbtns,.dcwrap,.bgbtn:not([hidden]))")].some(e => e.offsetTop >= t.offsetTop + t.offsetHeight)) H.classList.add("hc6"); } }
     busy = false; };
   let raf = 0; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
   addEventListener("resize", later); addEventListener("load", later);

@@ -289,7 +289,10 @@
 .dclogin{display:flex;align-items:center;gap:6px;background:#5865f2;border-color:#5865f2;color:#fff}
 .dclogin svg{width:18px;height:18px;flex:0 0 auto}
 body > header > .dcwrap{margin-left:8px}
-@media (max-width:700px){body > header > .dcwrap{order:1;margin-left:auto}}
+@media (max-width:700px){body > header > :is(.dcwrap,.bgbtn){order:1}body > header > .dcwrap{margin-left:auto}}
+@media (min-width:701px) and (max-width:760px){body > header:has(.bgbtn:not([hidden])){column-gap:5px!important}header:has(.bgbtn:not([hidden])) > .dcwrap{margin-left:0}header:has(.bgbtn:not([hidden])) > .hbtns{gap:3px!important}}
+.bgbtn{flex:none;color:var(--text)}.bgbtn[hidden]{display:none}.bgbtn svg{width:18px;height:18px}.bgview .bgbtn svg{transform:rotate(180deg)}
+body.bgview > :is(main,.sitefoot,.sfgap,#liteBar,.dbgstyle,.totop,.spot),body.bgview > :is(main,.sitefoot,.sfgap,#liteBar,.dbgstyle,.totop,.spot) *{visibility:hidden!important}
 @media (max-width:1400px) and (min-width:901px){#btnSettings .lbltxt{display:none}}
 .dcmenu{position:fixed;right:12px;top:60px;z-index:1000;width:max-content;max-width:min(300px,calc(100vw - 24px));background:var(--popbg,#131824);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:none}
 .dcmenu.open{display:block}
@@ -307,6 +310,12 @@ body > header > .dcwrap{margin-left:8px}
   const wrap = document.createElement("div"); wrap.className = "dcwrap";
   const hdr = document.querySelector("body > header"); if (!hdr) return;
   hdr.appendChild(wrap);
+  // admins: hide everything under the header, to look at the background; another page brings it back
+  const bgBtn = document.createElement("button"); bgBtn.type = "button"; bgBtn.className = "dcbtn bgbtn"; bgBtn.hidden = true; hdr.appendChild(bgBtn);
+  bgBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg>';
+  const bgView = on => { document.body.classList.toggle("bgview", on); bgBtn.title = on ? "Show the menus again" : "Hide the menus to see the background"; bgBtn.setAttribute("aria-label", bgBtn.title); };
+  bgView(false); bgBtn.onclick = () => bgView(!document.body.classList.contains("bgview"));
+  addEventListener("hashchange", () => bgView(false)); hdr.addEventListener("click", ev => { if (ev.target.closest(".nav a,.title")) bgView(false); });
   // the menu lives on the page itself (not in the header), so nothing on the page can cover it
   const menu = document.createElement("div"); menu.className = "dcmenu"; document.body.appendChild(menu);
   const place = () => { if (!menuOpen) return; const r = wrap.getBoundingClientRect(); menu.style.top = Math.round(r.bottom + 8) + "px"; menu.style.right = Math.max(12, Math.round(innerWidth - r.right)) + "px"; };
@@ -314,6 +323,7 @@ body > header > .dcwrap{margin-left:8px}
   let menuOpen = false, delSure = false;
   function draw(){ if (window.__partySync) __partySync();
     const u = auth && auth.user;
+    bgBtn.hidden = !(auth && auth.admin); if (bgBtn.hidden) bgView(false);
     window.mfDiscord = u ? {id: u.id, name: u.name} : null;   // the scanner's debug reports say who sent them
     document.querySelectorAll(".dcwel").forEach(x => x.hidden = !!auth);
     if (!auth){
