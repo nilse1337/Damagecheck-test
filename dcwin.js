@@ -32,3 +32,5 @@ html:has(.dcwin[open]){overflow:hidden}`;
   for (const k of ["pointerover", "focusin"]) document.addEventListener(k, e => { if (at(e)) load(); });
   document.addEventListener("click", e => { const h = at(e); if (!h || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); const u = e.target.closest("a[href]").href; dcWin(h, () => open(u, "_blank", "noopener")); });
 })();
+// buddy requests, on every page that has these windows
+document.head.append(Object.assign(document.createElement("script"), {src: new URL("buddybell.js", document.currentScript.src).href, onload: () => buddyBell.watch()}));
