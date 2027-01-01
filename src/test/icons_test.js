@@ -6,6 +6,6 @@ assert.deepEqual(names.filter(n => !has(itemIconId(n))), []);
 assert.deepEqual(JSON.parse(S("scrolls.json")).filter(r => r[6]).map(([target, stat, grade]) => ({target, stat, grade})).filter(s => !has(scrollIconId(s))), []);
 assert.deepEqual(/MORE_ITEMS = "(.*)";/.exec(S("droplist.js"))[1].split("|").filter(r => !/^\d{7}=./.test(r) || !has(r.slice(0, 7))), []);
 assert.deepEqual([...S("stars.js").matchAll(/"(20[67]\d{4})"/g)].map(m => m[1]).filter(i => !has(i)), []);
-assert.deepEqual([.../TILE_PIC = \{([\s\S]*?)\}/.exec(S("page2.html"))[1].matchAll(/:"(s?\d{7})"/g)].map(m => m[1]).filter(i => !has(i)), []);
+assert.deepEqual([.../TILE_PIC = \{([\s\S]*?)\}/.exec(S("page2.html"))[1].matchAll(/:"(s?\d{7}|\.\.[^"]+)"/g)].map(m => m[1]).filter(i => !has(i)), []);
 const drops = Object.values(JSON.parse(S("../drops.json")).m).flat().filter(x => x[1] && !has(x[1])).map(x => x[2]);   // new drops come in by themselves: no fault, run scripts/build_icons.py
 console.log("icons ok, " + names.length + " equips" + (drops.length ? ", drops without a picture yet: " + drops : ""));
