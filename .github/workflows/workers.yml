@@ -10,6 +10,7 @@
 # Optional: CLAUDE_ANNOUNCE_TOKEN (API token of the Claude task "Design an announcement") goes on damagecheck-auth too, for admin > Announcements.
 # Optional: CLAUDE_REQUEST_TOKEN (API token of the Claude task "Handle a request") goes on damagecheck-auth too, for admin > Requests > Send to Claude.
 # Optional: CLAUDE_BANNER_TOKEN (API token of the Claude task "Make a custom banner") goes on damagecheck-auth too, for the custom banners of Ko-fi supporters.
+# Optional: CLAUDE_ACTIONS_TOKEN (API token of the Claude task "Find out why an action failed") goes on damagecheck-auth too, for admin > Actions.
 # Optional: HUB86_KEY (86Hub API key) goes on damagecheck-auth too, for the guild tiles.
 # Optional: MCT_KEY (Maple Classic Tracker key) goes on damagecheck-auth too, for the level and EXP of players who track there.
 # Optional: DISCORD_BOT_TOKEN (the bot token of a Discord app) switches on the party finder's bot: the Action puts it on damagecheck-auth with the app's id
@@ -63,6 +64,7 @@ jobs:
           CLAUDE_ANNOUNCE_TOKEN: ${{ secrets.CLAUDE_ANNOUNCE_TOKEN }}
           CLAUDE_REQUEST_TOKEN: ${{ secrets.CLAUDE_REQUEST_TOKEN }}
           CLAUDE_BANNER_TOKEN: ${{ secrets.CLAUDE_BANNER_TOKEN }}
+          CLAUDE_ACTIONS_TOKEN: ${{ secrets.CLAUDE_ACTIONS_TOKEN }}
           HUB86_KEY: ${{ secrets.HUB86_KEY }}
           MCT_KEY: ${{ secrets.MCT_KEY }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
@@ -120,6 +122,11 @@ jobs:
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
               echo "Secret CLAUDE_BANNER_TOKEN set on damagecheck-auth"
             else echo "::notice::Secret CLAUDE_BANNER_TOKEN is not set: no custom banners"; fi
+            if [ -n "$CLAUDE_ACTIONS_TOKEN" ]; then   # Claude finds out why an Action failed
+              jq -n '{name: "CLAUDE_ACTIONS_TOKEN", text: (env.CLAUDE_ACTIONS_TOKEN | gsub("^\\s*(Bearer\\s+)?|\\s+$"; "")), type: "secret_text"}' \
+                | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
+              echo "Secret CLAUDE_ACTIONS_TOKEN set on damagecheck-auth"
+            else echo "::notice::Secret CLAUDE_ACTIONS_TOKEN is not set: a failed Action is reported without its cause"; fi
             if [ -n "$HUB86_KEY" ]; then
               jq -n '{name: "HUB86_KEY", text: (env.HUB86_KEY | gsub("^\\s+|\\s+$"; "")), type: "secret_text"}' \
                 | curl -fsS -X PUT "$API/damagecheck-auth/secrets" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
@@ -171,7 +178,7 @@ jobs:
             jq -n --arg s "$sec" '{url: "https://damagecheck-auth.damagecheck.workers.dev/telegram", secret_token: $s, allowed_updates: ["message"], drop_pending_updates: true}' | tgapi setWebhook | jq -e '.ok' > /dev/null && echo "Telegram bot connected"
             jq -n '{commands: [{command: "stats", description: "Today and totals"}, {command: "requests", description: "The open requests"}, {command: "feedback", description: "Last item feedback comments"},
               {command: "users", description: "Newest accounts"}, {command: "user", description: "Find an account: /user name"}, {command: "switches", description: "What is switched off"}]}' | tgapi setMyCommands | jq -e '.ok' > /dev/null
-            # the second one: the party finder's alerts that wait for their turn (/server-alerts frequency)
-            jq -n --arg b "$DISCORD_BOT_TOKEN" '[{cron: "0 21 * * *"}] + (if $b != "" then [{cron: "* * * * *"}] else [] end)' | curl -fsS -X PUT "$API/damagecheck-auth/schedules" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null && echo "Daily summary at 21:00 UTC"
-          elif [ -n "$DISCORD_BOT_TOKEN" ]; then echo '[{"cron": "* * * * *"}]' | curl -fsS -X PUT "$API/damagecheck-auth/schedules" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
+            # 7,22,37,52 = RUN_CRON in worker.js: how the GitHub Actions did. The last one: the party finder's alerts that wait for their turn (/server-alerts frequency)
+            jq -n --arg b "$DISCORD_BOT_TOKEN" '[{cron: "0 21 * * *"}, {cron: "7,22,37,52 * * * *"}] + (if $b != "" then [{cron: "* * * * *"}] else [] end)' | curl -fsS -X PUT "$API/damagecheck-auth/schedules" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null && echo "Daily summary at 21:00 UTC"
+          elif [ -n "$DISCORD_BOT_TOKEN" ]; then echo '[{"cron": "* * * * *"}, {"cron": "7,22,37,52 * * * *"}]' | curl -fsS -X PUT "$API/damagecheck-auth/schedules" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -e '.success' > /dev/null
           else echo "::notice::Secrets TG_TOKEN / TG_CHAT are not set: no Telegram bot"; fi

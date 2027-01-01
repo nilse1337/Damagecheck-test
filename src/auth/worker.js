@@ -14,6 +14,7 @@
 //                          announcement keeps the standard look
 //   CLAUDE_REQUEST_TOKEN   optional: the API token of the Claude task that carries out requests (secret, put here by the same Action), for "Send to Claude"
 //   CLAUDE_BANNER_TOKEN    optional: the API token of the Claude task that makes the custom banners of Ko-fi supporters (secret, put here by the same Action). Without it nobody can ask for one
+//   CLAUDE_ACTIONS_TOKEN   optional: the API token of the Claude task that finds out why an Action failed (secret, put here by the same Action). Without it a failure is only reported
 //   CLASSICRANK_KEY        optional: ClassicRank API key (secret, put here by the "Deploy workers" Action from the repository secret with the same
 //                          name), for the level history on the Your progress tile
 //   HUB86_KEY              optional: 86Hub API key (secret, put here by the same Action from the repository secret with the same name), for the guild tiles
@@ -31,6 +32,7 @@ const STATREC_REPO = "nilse1337/Damagecheck-test", STATREC_AT = 50;
 const STATREC_ROUTINE = "trig_01TKvPkokLtfd79g5sdqPoY6";   // where the stat model Action lives, and how many new debug photos start it
 const ANN_ROUTINE = "trig_01JToKTwpDVjLE6ErREjnHmk";   // the scheduled task "Design an announcement": Claude makes the look of a notice on the site (announce below)
 const REQ_ROUTINE = "trig_011i2B4TyNVfqwTVPFsTTrKS";   // the scheduled task "Handle a request": Claude carries out a request from the admin page (askClaude below)
+const RUN_ROUTINE = "trig_01RFDRw42AcmKrbmdD88F7Gf";   // the scheduled task "Find out why an action failed" (runWatch below)
 const SESSION_DAYS = 30, MAX_DATA = 1.5e6, STATE_MIN = 10;
 const okOrigin = o => ORIGINS.some(r => r.test(o || ""));
 // the Maple Leaf phone app (Lovable, Niels 1 Jan). A phone sends no Origin; its preview in the browser sends APP_WEB. Both reach only these two calls, with a login token.
@@ -64,6 +66,7 @@ export default {
       if (url.pathname === "/request-done" && req.method === "POST") return await requestDone(req, env, out);   // from Claude, with the one-time key of that request
       if (url.pathname === "/visitors" && req.method === "POST") return await visitors(req, env, out);   // from the stats Action of the live site, with GitHub's own signature
       if (url.pathname === "/kofi" && req.method === "POST") return await kofi(req, env, out);   // from Ko-fi, with the token of our page there
+      if (url.pathname === "/run-done" && req.method === "POST") return await runDone(req, env, out);   // from Claude, with the one-time key of that failed Action
       if (url.pathname === "/banner-done" && req.method === "POST") return await bannerDone(req, env, out, ctx);   // from Claude, with the one-time key of that wish
       if (url.pathname.startsWith("/banner/pic/")) return await bannerPic(url, env);
       if (url.pathname === "/spots") return await spots(origin, env, out);
@@ -126,7 +129,8 @@ export default {
     } catch (e) { return out({ok: false, error: String(e.message || e).slice(0, 120)}, 500); }
   },
   // the daily summary on Telegram (cron trigger set by the "Deploy workers" Action: 21:00 UTC = 22:00 in the Netherlands in winter)
-  async scheduled(ev, env, ctx){ if (ev.cron === "* * * * *"){ if (env.DB && env.DISCORD_BOT_TOKEN) await (ensure(env).then(async () => { await paFlush(env); await lfTick(env); await env.DB.prepare("DELETE FROM partyforms WHERE t < ?").bind(Date.now() - 36e5).run(); await lfWatch(env); }).catch(e => console.log("party", e.message))); return; }
+  async scheduled(ev, env, ctx){ if (ev.cron === RUN_CRON){ if (env.DB) await ensure(env).then(() => runWatch(env)).catch(e => console.log("runs", e.message)); return; }
+    if (ev.cron === "* * * * *"){ if (env.DB && env.DISCORD_BOT_TOKEN) await (ensure(env).then(async () => { await paFlush(env); await lfTick(env); await env.DB.prepare("DELETE FROM partyforms WHERE t < ?").bind(Date.now() - 36e5).run(); await lfWatch(env); }).catch(e => console.log("party", e.message))); return; }
     if (env.DB && tgOn(env)) ctx.waitUntil(ensure(env).then(async () => tg(env, "🌙 Daily summary\n\n" + await tgStats(env), "daily")).catch(e => console.log("tg", e.message))); }
 };
 
@@ -204,25 +208,25 @@ const HUB_POWER = false;   // gear scores to 86Hub (hubPower below). true only o
 // the kinds of Telegram message, each with its own switch on the admin page (Actions)
 const TG_KINDS = [["contact", "Contact messages", "Someone sends the contact form."], ["comments", "Feedback comments", "Item feedback notes, problem reports and suggestions (sent by the relay Worker)."], ["account", "New accounts", "Someone logs in with Discord for the first time."],
   ["quester", "Quester suggestions", "A suggestion sent on Quester."], ["apikey", "API key requests", "Someone asks for a key for the public API."], ["ad", "Ad requests", "Someone wants to advertise."],
-  ["inbox", "Inbox answers", "A player answers a message you sent."], ["help", "Ask for help", "A player asks for help at the bottom of their inbox."], ["party", "Flagged players", "A party leader flags a player in the party finder."], ["kofi", "Ko-fi donations and purchases", "Every donation, shop purchase or membership on Ko-fi, with the amount, the product and who."], ["banner", "Custom banners", "A Ko-fi supporter asks for a custom banner (you approve it on the admin page, Ads), and it is ready or refused."], ["claude", "Claude finished a request", "After Send to Claude."],
+  ["inbox", "Inbox answers", "A player answers a message you sent."], ["help", "Ask for help", "A player asks for help at the bottom of their inbox."], ["party", "Flagged players", "A party leader flags a player in the party finder."], ["kofi", "Ko-fi donations and purchases", "Every donation, shop purchase or membership on Ko-fi, with the amount, the product and who."], ["banner", "Custom banners", "A Ko-fi supporter asks for a custom banner (you approve it on the admin page, Ads), and it is ready or refused."], ["claude", "Claude finished a request", "After Send to Claude."], ["runs", "Failed actions", "A GitHub Action failed, with the cause Claude found."],
   ["daily", "Daily summary", "Visitors, new accounts, scans and open requests of the day."]];
-// topic = the part it stands under on the admin page (Actions); group = where it runs
+// topic = the part it stands under on the admin page (Actions); group = where it runs; run = its GitHub Action (repository/file), whose last run is shown there (runWatch)
 const SWITCHES = [
-  {k: "live-drops", topic: "Prices, drops and EXP", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops."},
-  {k: "live-exprates", topic: "Prices, drops and EXP", group: "Live site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
-  {k: "live-prices", topic: "Prices, drops and EXP", group: "Live site · GitHub Actions", name: "Cozy Markets prices", when: "4x a day", what: "Fetches the item prices, also used by the test site."},
-  {k: "live-stats", topic: "Maintenance", group: "Live site · GitHub Actions", name: "Visitor stats", when: "every hour", what: "Fetches the visitor numbers for the stats page."},
-  {k: "live-quester", topic: "Quester", group: "Live site · GitHub Actions", name: "Copy Quester", when: "every 15 minutes", what: "Puts the latest Quester (repository Quester, main) on damagecheck.it/quester."},
-  {k: "test-drops", topic: "Prices, drops and EXP", group: "Test site · GitHub Actions", name: "MeowDB drops and quests", when: "daily", what: "Fetches the confirmed drops and the quests."},
-  {k: "test-exprates", topic: "Prices, drops and EXP", group: "Test site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
-  {k: "test-statrec", topic: "Scanner", group: "Test site · GitHub Actions", name: "Retrain phone stat model", when: "every 50 debug photos", what: "Trains the phone scanner's stat model on the debug-camera photos; a better model goes on the test site."},
-  {k: "workers", topic: "Maintenance", group: "Test site · GitHub Actions", name: "Deploy workers", when: "when their code changes", what: "Puts new Cloudflare Worker code live. Code pushed while this is off is not deployed by itself later: switch it on, then run the Action by hand on GitHub."},
+  {k: "live-drops", run: "Mob-Filer/drops", topic: "Prices, drops and EXP", group: "Live site · GitHub Actions", name: "MeowDB drops", when: "4x a day", what: "Fetches the confirmed monster drops."},
+  {k: "live-exprates", run: "Mob-Filer/exprates", topic: "Prices, drops and EXP", group: "Live site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
+  {k: "live-prices", run: "Mob-Filer/prices", topic: "Prices, drops and EXP", group: "Live site · GitHub Actions", name: "Cozy Markets prices", when: "4x a day", what: "Fetches the item prices, also used by the test site."},
+  {k: "live-stats", run: "Mob-Filer/stats", topic: "Maintenance", group: "Live site · GitHub Actions", name: "Visitor stats", when: "every hour", what: "Fetches the visitor numbers for the stats page."},
+  {k: "live-quester", run: "Mob-Filer/quester", topic: "Quester", group: "Live site · GitHub Actions", name: "Copy Quester", when: "every 15 minutes", what: "Puts the latest Quester (repository Quester, main) on damagecheck.it/quester."},
+  {k: "test-drops", run: "Damagecheck-test/drops", topic: "Prices, drops and EXP", group: "Test site · GitHub Actions", name: "MeowDB drops and quests", when: "daily", what: "Fetches the confirmed drops and the quests."},
+  {k: "test-exprates", run: "Damagecheck-test/exprates", topic: "Prices, drops and EXP", group: "Test site · GitHub Actions", name: "Map EXP rates", when: "daily", what: "Fetches EXP and mesos per hour from Maple Classic Tracker."},
+  {k: "test-statrec", run: "Damagecheck-test/statrec", topic: "Scanner", group: "Test site · GitHub Actions", name: "Retrain phone stat model", when: "every 50 debug photos", what: "Trains the phone scanner's stat model on the debug-camera photos; a better model goes on the test site."},
+  {k: "workers", run: "Damagecheck-test/workers", topic: "Maintenance", group: "Test site · GitHub Actions", name: "Deploy workers", when: "when their code changes", what: "Puts new Cloudflare Worker code live. Code pushed while this is off is not deployed by itself later: switch it on, then run the Action by hand on GitHub."},
   {k: "spot-left", topic: "Ads and Ko-fi", group: "Ads · both sites", name: "Ad spot on the left", when: "computers only", what: "The spot left of the page: the ads, or \"Your ad here\"."},
   {k: "spot-right", topic: "Ads and Ko-fi", group: "Ads · both sites", name: "Ad spot on the right", when: "computers only", what: "The spot right of the page: the ads, or \"Your ad here\"."},
   {k: "crdaily", topic: "Player levels", group: "Outside GitHub · both sites", name: "Daily ClassicRank refresh", when: "daily per visitor", what: "Refreshes a visitor's characters from ClassicRank when they open the site."},
   {k: "mctexp", topic: "Player levels", group: "Outside GitHub · both sites", name: "Level and EXP from Maple Classic Tracker", when: "every minute while a player tracks", what: "Asks Maple Classic Tracker, by Discord id, for the level and EXP of a logged-in visitor who has the site open."},
   {k: "social", topic: "Maple Leaf", group: "Outside GitHub · both sites", name: "Maple Leaf automatic posts", when: "every few minutes", what: "Looks for new levels, guilds and training sessions of people on Maple Leaf (ClassicRank, 86Hub, Maple Classic Tracker) and makes their automatic posts."},
-  {k: "mlnews", topic: "Maple Leaf", group: "Test site · GitHub Actions", name: "Maple Leaf daily news", when: "daily", what: "Makes the daily news post on Maple Leaf: Cozy Markets prices, the fastest climbers on ClassicRank and the maps most people train on. Shown on both sites."},
+  {k: "mlnews", run: "Damagecheck-test/news", topic: "Maple Leaf", group: "Test site · GitHub Actions", name: "Maple Leaf daily news", when: "daily", what: "Makes the daily news post on Maple Leaf: Cozy Markets prices, the fastest climbers on ClassicRank and the maps most people train on. Shown on both sites."},
   {k: "banner", topic: "Ads and Ko-fi", group: "Outside GitHub · both sites", name: "Custom banners by Claude", when: "after your approval", what: "Lets Ko-fi supporters ask for their own banner. Claude makes it once you approve it on Ads. While off, nobody can ask; banners that are ready stay."},
   {k: "phonescan", topic: "Scanner", group: "Outside GitHub · both sites", name: "Phone scan (beta)", when: "phones, and computers with a QR code", what: "The Phone scan block in the import window. While off, players type their stats or use a picture from their gallery."},
   {k: "scans", topic: "Scanner", group: "Outside GitHub · both sites", name: "Save stat window scans", when: "after every scan", what: "Saves the picture and values in the debug repo and lists them here. While off, the scan counter stands still."},
@@ -791,6 +795,39 @@ async function requestDone(req, env, out){
   const done = await env.DB.prepare("UPDATE suggestions SET ai = ? WHERE id = ? AND json_extract(ai, '$.key') = ?").bind(JSON.stringify({...ai, key: undefined, state: b.state, text, url, done: Date.now()}), id, hash).run();
   if (done.meta.changes) await tg(env, `🤖 Claude finished a request: ${b.state}\n${tgText(text, 400)}${url ? "\n" + url : ""}`, "claude");
   return done.meta.changes ? out({ok: true}) : out(bad, 403);
+}
+
+/* ---------- the last run of every GitHub Action in SWITCHES, looked up every 15 minutes for the admin page (table runs). When one failed, a Claude task finds out why:
+   it answers through /run-done with a key that works once, and Niels gets the cause on Telegram. ask = when Claude was asked, state = busy | done | none (no answer) | off (not connected).
+   An Action that keeps failing is looked into once a day, one that worked in between at most once per 3 hours. ---------- */
+const RUN_CRON = "7,22,37,52 * * * *", RUN_BAD = ["failure", "timed_out", "startup_failure"], RUN_BUSY = 3 * 3600e3;
+const runMsg = (s, url, text) => `❌ Action failed: ${s.name} (${s.group})\n${text}\n${url}`;
+async function runWatch(env){
+  const db = env.DB, now = Date.now(), was = (await db.prepare("SELECT * FROM runs").all()).results;
+  for (const s of SWITCHES) if (s.run) try {
+    const [repo, file] = s.run.split("/"), get = h => fetch(`https://api.github.com/repos/nilse1337/${repo}/actions/workflows/${file}.yml/runs?branch=main&status=completed&per_page=5`, {headers: {"User-Agent": "damagecheck-admin", "Accept": "application/vnd.github+json", ...h}});
+    let r = env.GH_TOKEN ? await get({"Authorization": `Bearer ${env.GH_TOKEN}`}) : await get(); if (!r.ok && env.GH_TOKEN) r = await get();   // the repositories are public, the token only gives more requests
+    if (!r.ok) throw new Error("GitHub " + r.status);
+    const x = (await r.json()).workflow_runs.find(x => !["cancelled", "skipped"].includes(x.conclusion)), old = was.find(o => o.k === s.k) || {}; if (!x) continue;
+    const run = x.id + "." + x.run_attempt, fresh = run !== old.run;
+    if (fresh) await db.prepare("INSERT INTO runs (k, run, t, res, url) VALUES (?, ?, ?, ?, ?) ON CONFLICT(k) DO UPDATE SET run = excluded.run, t = excluded.t, res = excluded.res, url = excluded.url").bind(s.k, run, Date.parse(x.run_started_at), x.conclusion, x.html_url).run();
+    if (RUN_BAD.includes(x.conclusion) && (fresh ? now - (old.ask || 0) > (RUN_BAD.includes(old.res) ? 24 * 3600e3 : RUN_BUSY) : old.state === "off" && env.CLAUDE_ACTIONS_TOKEN)) await runAsk(env, s, x.html_url, old.why);
+    else if (old.state === "busy" && now - old.ask > RUN_BUSY && (await db.prepare("UPDATE runs SET state = 'none' WHERE k = ? AND state = 'busy'").bind(s.k).run()).meta.changes) await tg(env, runMsg(s, old.url, "Claude was asked for the cause, but gave no answer."), "runs");
+  } catch (e) { console.log("runs", s.k, e.message); }
+}
+async function runAsk(env, s, url, before){
+  const key = rand(32), set = (state, hash) => env.DB.prepare("UPDATE runs SET ask = ?, state = ?, key = ?, why = NULL WHERE k = ?").bind(Date.now(), state, hash, s.k).run();
+  if (!env.CLAUDE_ACTIONS_TOKEN){ await set("off", null); return tg(env, runMsg(s, url, "Claude isn't connected yet (CLAUDE_ACTIONS_TOKEN), so the cause isn't known."), "runs"); }
+  await set("busy", await sha(key));
+  const a = await fetch(`https://api.anthropic.com/v1/claude_code/routines/${RUN_ROUTINE}/fire`, {method: "POST", headers: {"Authorization": `Bearer ${env.CLAUDE_ACTIONS_TOKEN}`, "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
+    body: JSON.stringify({text: JSON.stringify({id: s.k, key, name: `${s.name} (${s.group})`, run: url, before})})}).catch(e => ({ok: false, status: e.message}));
+  if (!a.ok){ await set("none", null); await tg(env, runMsg(s, url, `Claude could not be started to find the cause (${a.status}).`), "runs"); }
+}
+async function runDone(req, env, out){
+  const b = await readSmall(req) || {}, s = SWITCHES.find(x => x.run && x.k === b.id), text = plain(b.text, 600); if (!text) return out({ok: false, error: "text can't be empty"}, 400);
+  const r = s && await env.DB.prepare("UPDATE runs SET state = 'done', why = ?, key = NULL WHERE k = ? AND key = ? AND ask > ? RETURNING url").bind(text, s.k, await sha(String(b.key)), Date.now() - 24 * 3600e3).first();
+  if (!r) return out({ok: false, error: "this key doesn't work (any more)"}, 403);
+  await tg(env, runMsg(s, r.url, tgText(text, 600)), "runs"); return out({ok: true});
 }
 
 /* ---------- medals (medals.js on the site): the achievements of an account, merged over its devices, and who came in through its invite link ----------
@@ -2089,6 +2126,7 @@ async function ensure(env){
     env.DB.prepare("DELETE FROM crpace WHERE m < ?").bind(Math.floor(Date.now() / 60e3) - 60),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS hub86 (k TEXT PRIMARY KEY, data TEXT, t INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS offswitches (k TEXT PRIMARY KEY, t INTEGER)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS runs (k TEXT PRIMARY KEY, run TEXT, t INTEGER, res TEXT, url TEXT, ask INTEGER, state TEXT, key TEXT, why TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS styletimers (k TEXT, at INTEGER, state INTEGER, PRIMARY KEY (k, at))"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS announcements (id TEXT PRIMARY KEY, data TEXT, t INTEGER, made INTEGER)"),
     env.DB.prepare("DELETE FROM offswitches WHERE k LIKE 'border-%' AND t < 1798071760000"),   // turned off before 24 Dec 2026 00:22:40 UTC: the ten old drawings, replaced since (Niels wants the new ones on)
@@ -2345,7 +2383,7 @@ async function admin(req, url, env, me, out){
     const C = (await db.prepare("SELECT user, shown, name, level, job FROM chars WHERE user IN (SELECT user FROM spots) ORDER BY level DESC").all()).results;
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
     return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, banners: (await db.prepare("SELECT b.id, b.user, b.name, b.redo, b.wish, b.state, b.why, b.t, u.name AS uname, CASE WHEN b.state = 'ask' THEN (SELECT pic FROM bannerpics WHERE id = b.id AND part = 'wish') END AS pic, (SELECT json_object('eur', eur, 't', t, 'via', via) FROM kofi WHERE user = b.user AND eur > 0 AND ok = 1 ORDER BY via = 'mail', t DESC LIMIT 1) AS paid FROM banners b LEFT JOIN users u ON u.id = b.user ORDER BY b.t DESC LIMIT 100").all()).results, donations: (await db.prepare("SELECT k.id, k.eur, k.t, k.user, k.via, k.info, k.ok, u.name AS uname FROM kofi k LEFT JOIN users u ON u.id = k.user WHERE k.eur > 0 ORDER BY k.ok IS NOT NULL, k.t DESC LIMIT 50").all()).results, claude: !!env.CLAUDE_BANNER_TOKEN, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, decided: t && t.decided, letters: t ? t.letters : [], chars: C.filter(c => c.user === s.user).map(c => ({name: c.shown || c.name, level: c.level, job: c.job}))}; })}); }
-  if (p === "switches" && req.method === "GET"){ const off = await offKeys(env); return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k)}))}); }
+  if (p === "switches" && req.method === "GET"){ const off = await offKeys(env), last = (await db.prepare("SELECT k, t, res, url, ask, state, why FROM runs").all()).results; return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k), last: last.find(r => r.k === s.k)}))}); }
   if (p === "styles" && req.method === "GET"){ await styleTimers(env); return out({ok: true, timers: (await db.prepare("SELECT k, at, state FROM styletimers ORDER BY at").all()).results, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
   if (p === "statrec" && req.method === "GET"){
