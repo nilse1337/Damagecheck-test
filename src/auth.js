@@ -146,7 +146,12 @@
   let unread = 0, called = MED.call;   // called: a new border waits on My Profile (medals.js)
   window.__dcMark = () => { if (called !== MED.call){ called = MED.call; draw(); } };
   const setUnread = n => { if ((n = n || 0) !== unread){ unread = n; draw(); } };
-  const setMe = me => { if (auth && me.ok){ if (!!auth.admin !== !!me.admin){ auth.admin = !!me.admin; save1(); draw(); } setUnread(me.unread); } };   // admin only shows the link in the menu: the Worker checks every admin call itself
+  const setMe = me => { if (auth && me.ok){ if (!!auth.admin !== !!me.admin){ auth.admin = !!me.admin; save1(); draw(); } setUnread(me.unread); setBuds(me.buds); } };   // admin only shows the link in the menu: the Worker checks every admin call itself
+  /* ---- buddy requests from Maple Leaf and the Your friends tile: a bubble at the Discord icon (../buddybell.js, loaded when there is one) ---- */
+  let asks = 0;
+  const bell = f => window.buddyBell ? f() : document.head.appendChild(Object.assign(document.createElement("script"), {src: "buddybell.js", onload: f}));
+  const setBuds = b => { const n = b ? b.asks.length : 0; if (n !== asks){ asks = n; draw(); }
+    if (b && (n || b.yes.length) || window.buddyBell) bell(() => buddyBell(b, {at: () => wrap, add: window.__party ? null : frTile, left: k => { asks = k; draw(); }})); };
   const talkDraft = {};   // answers being typed, by suggestion: closing the window doesn't lose them
   async function inboxOpen(){
     $("inList").innerHTML = '<p class="note">Loading…</p>'; $("inboxModal").classList.add("open"); setTimeout(() => $("inboxModal").querySelector("[data-close]").focus(), 30); await inboxLoad();
@@ -325,11 +330,11 @@ body > header > .dcwrap{margin-left:8px}
       return show();
     }
     const st = state === "sync" ? "Saving…" : state === "err" ? "Couldn't reach the server — will try again." : state === "newer" ? "Your other device saved newer data." : meta.base ? `Saved · ${ago(meta.base)}` : "Not saved yet";
-    wrap.innerHTML = `<button type="button" class="dcbtn${state === "sync" ? " sync" : state === "err" ? " err" : ""}" data-dc="menu" title="${u ? esc(u.name) + " — your account" : "Your account"}${unread ? `, ${unread} new in your inbox` : ""}${called ? ", a new border on My Profile" : ""}">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : DC}${state === "newer" ? '<span class="dot"></span>' : ""}</button>${unread + !!called ? `<i class="dcnum">${unread + !!called}</i>` : ""}`;
+    wrap.innerHTML = `<button type="button" class="dcbtn${state === "sync" ? " sync" : state === "err" ? " err" : ""}" data-dc="menu" title="${u ? esc(u.name) + " — your account" : "Your account"}${unread ? `, ${unread} new in your inbox` : ""}${asks ? `, ${asks} buddy request${asks > 1 ? "s" : ""}` : ""}${called ? ", a new border on My Profile" : ""}">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : DC}${state === "newer" ? '<span class="dot"></span>' : ""}</button>${unread + asks + !!called ? `<i class="dcnum">${unread + asks + !!called}</i>` : ""}`;
     menu.innerHTML = `
         <div class="dchead">${u ? `<img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span><b>${u ? esc(u.name) : "Logged in"}</b><small>Logged in with Discord</small></span><button type="button" class="dcbtn dcinb" data-dc="inbox" title="Inbox" aria-label="Inbox${unread ? `, ${unread} new` : ""}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>${unread ? `<i class="dcnum">${unread}</i>` : ""}</button></div>
         <p class="dcst${state === "err" ? " err" : ""}">${st}</p>
-        <div class="dcrow"><button type="button" class="btn primary" data-dc="profile">My Profile</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites${called ? '<i class="dcnum">1</i>' : ""}</button>${auth.admin ? '<button type="button" class="btn" data-dc="admin">Admin Panel</button>' : ""}<button type="button" class="btn" data-dc="out">Log out</button></div>
+        <div class="dcrow">${asks ? `<button type="button" class="btn primary" data-dc="buds">${asks} buddy request${asks > 1 ? "s" : ""}</button>` : ""}<button type="button" class="btn primary" data-dc="profile">My Profile</button>${state === "newer" ? '<button type="button" class="btn primary" data-dc="load">Load newer data</button>' : '<button type="button" class="btn" data-dc="sync">Sync now</button>'}<button type="button" class="btn" data-dc="medals">Medals and invites${called ? '<i class="dcnum">1</i>' : ""}</button>${auth.admin ? '<button type="button" class="btn" data-dc="admin">Admin Panel</button>' : ""}<button type="button" class="btn" data-dc="out">Log out</button></div>
         <p class="note">Your character and character history are saved to your account and loaded on every device you log in on. Your characters have a public page: choose what others see on My Profile.</p>
         <button type="button" class="dcdel${delSure ? " sure" : ""}" data-dc="del">${delSure ? "Sure? Click again to delete everything saved online" : "Delete my saved data"}</button>`;
     show();
@@ -356,15 +361,16 @@ body > header > .dcwrap{margin-left:8px}
     if (a === "go"){ login(); return; }
     if (a === "admin"){ location.href = location.hostname === "party-finder.it" ? "https://damagecheck.it/admin.html" : "admin.html"; return; }
     if (a === "profile"){ menuOpen = false; draw(); location.hash = "#profile"; return; }
+    if (a === "buds"){ menuOpen = false; draw(); buddyBell.open(); return; }
     if (a === "inbox"){ menuOpen = false; draw(); inboxOpen(); return; }
     if (a === "medals"){ menuOpen = false; draw(); medalOpen(); return; }
     if (a === "sync"){ await push(true); if (state === "ok") pull(); return; }
     if (a === "load" && newer){ menuOpen = false; apply(newer.data, newer.updated); return; }
-    if (a === "out"){ if (pushT) await push(true); try { await api("/logout", "POST"); } catch(e){} auth = null; unread = 0; meta = {gone: meta.gone || []}; save1(); keep(); menuOpen = false; state = ""; draw(); renderCharPage(); return; }
+    if (a === "out"){ if (pushT) await push(true); try { await api("/logout", "POST"); } catch(e){} auth = null; unread = 0; setBuds(null); meta = {gone: meta.gone || []}; save1(); keep(); menuOpen = false; state = ""; draw(); renderCharPage(); return; }
     if (a === "del"){
       if (!delSure){ delSure = true; draw(); return; }
       try { const r = await api("/account", "DELETE"); if (!r.ok) throw 0; } catch(e){ state = "err"; draw(); return; }
-      auth = null; unread = 0; meta = {}; save1(); keep(); menuOpen = false; delSure = false; state = "";
+      auth = null; unread = 0; setBuds(null); meta = {}; save1(); keep(); menuOpen = false; delSure = false; state = "";
       draw(); renderCharPage(); if (typeof toast === "function") toast("Your saved data is deleted. Everything on this device stays."); return;
     }
   };
