@@ -7,7 +7,8 @@
       | null = 86Hub doesn't say, fee: mesos a month, reset: day the next fee period starts (both only with a monthly fee), mem: [[name, level, job, rank]]},
     mark = the emblem: [frame, its colour, symbol, its colour] in Classic World's numbers (none = null),
     guilds: names of all guilds your Discord account is in (for the Cherry blossom border),
-    open: [{id, name, url, mark, n, lv: level you need, jobs: classes it takes (none = all), desc}] = guilds of your world that take members}.
+    open: [{id, name, url, mark, n, lv: level you need, jobs: classes it takes (none = all), desc}] = guilds of your world that take members,
+    hub: {name: url} of all guilds of your world on 86Hub}.
    No guild there: ClassicRank through our Worker too (GET /char; its guild field needs the key), which gives cr: {name, mark} | null = no guild | undefined = no answer. Both asked once an hour per character */
 const GUILD = {k:null, t:0, d:null, st:"idle", mine:[]}, guildKey = () => crKey() && crKey() + (window.__dcIn && __dcIn() ? "+" : ""), HUB_GUILDS = "https://86hub.app/#/guilds";
 async function guildCR(k, cls){
@@ -30,7 +31,7 @@ async function guildLoad(){
   const ck = crKey(), [world, name] = ck.split("/"), cls = S.char.cls;
   let d = null; try { d = await __dcPost("/guild", {v:2, world, name}); } catch(e){}
   if (!d || !d.ok) d = {st:"fail", guild:null, open:[]}; else GUILD.mine = d.guilds || [];
-  if (GUILD.k === k && !d.guild) d.cr = await guildCR(ck, cls);
+  if (GUILD.k === k && !d.guild){ d.cr = await guildCR(ck, cls); if (d.cr) d.cr = {...d.cr, url:(d.hub || {})[d.cr.name]}; }
   if (GUILD.k !== k) return; GUILD.d = d; GUILD.st = "ok"; guildHead(); renderSoon();
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-guildagain]")){ GUILD.k = null; try { localStorage.removeItem("dc_crguild_v1"); } catch(e){} renderAll(); } });
@@ -96,12 +97,14 @@ const guildBan = g => `<span class="gban${GUILD_FULL.includes(+(g.mark || [])[0]
 const guildPaid = g => g.paid === true ? `<i class="up">✓ Paid</i>` : g.paid === "exempt" ? "Exempt" : g.paid === false ? "Not yet" : `<a class="gctl" href="https://86hub.app/" target="_blank" rel="noopener">Check on 86Hub</a>`;
 /* no guild: only the outline of the shield, like an empty medal place, with a plus (Niels, 25 Dec) */
 const guildNone = plus => `<svg class="gban gnone" viewBox="0 0 82 89" aria-hidden="true"><path d="M1.500 0v50C1.500 63.500 11 74 26.500 80.500L41 87l14.500-6.500C71 74 80.500 63.500 80.500 50V0"/><path d="M24 13.500h34l5.500 5.500v33L58 57.500H24L18.500 52V19z"/>${plus ? `<path class="gnp" d="M41 27.500v16M33 35.500h16"/>` : ""}</svg>`;
+/* the name of a guild, with a link to its own page on 86Hub when it has one there (Niels, 1 Jan) */
+const guildA = g => g.url ? `<a class="gctl guilda" href="${esc(g.url)}" target="_blank" rel="noopener" title="Open ${esc(g.name)} on 86Hub">${esc(g.name)}</a>` : esc(g.name);
 /* the same guild left of the character. No guild found: the way to the guilds on 86Hub. Nothing at all without a character, or when a source didn't answer */
 function guildHead(){
   const box = $("cbGuild"); if (!box) return; guildLoad();
   const d = GUILD.k && GUILD.k === guildKey() ? GUILD.d : null, g = d && (d.guild || d.cr), sure = d && d.st !== "fail" && d.cr === null;
   const h = GUILD.st === "loading" ? `${guildNone()}<div class="cgn"><span>Looking for your guild…</span></div>`
-    : g ? `${guildBan(g)}<div class="cgn"><b>${esc(g.name)}</b>${g.rank ? `<span><b class="cgr">${esc(g.rank)}</b> ${fmt(g.n)}&nbsp;members</span>` : ""}${g.desc ? `<p class="cgm" title="Guild message: ${esc(g.desc)}">${esc(g.desc)}</p>` : ""}</div>`
+    : g ? `${guildBan(g)}<div class="cgn"><b>${guildA(g)}</b>${g.rank ? `<span><b class="cgr">${esc(g.rank)}</b> ${fmt(g.n)}&nbsp;members</span>` : ""}${g.desc ? `<p class="cgm" title="Guild message: ${esc(g.desc)}">${esc(g.desc)}</p>` : ""}</div>`
     : sure ? `<a class="cgfind" href="${HUB_GUILDS}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${guildNone(1)}</a><div class="cgn"><b>No guild yet</b><span class="cgt">Find or register your guild at <a href="${HUB_GUILDS}" target="_blank" rel="noopener">86Hub</a>.</span><button type="button" class="btn small" data-guildprev>Preview</button></div>` : "";
   box.hidden = !h; if (box.dataset.v !== h){ box.dataset.v = h; box.innerHTML = h; }
 }
@@ -154,22 +157,22 @@ function guildTile(t, at, plain){
     return out(`${n} <span class="vunit">guild${n === 1 ? "" : "s"} for level ${S.level}</span>`, `Guild <span class="gtn">${i + 1}</span> of ${n} · Source: ${hub}`, `<div class="gtips">${L.map((x, k) => `<div class="gtip${k === i ? " on" : ""}" aria-hidden="${k !== i}"><div class="ghubrow">${guildPic(x)}<span><b><a class="gctl" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></b><small>${fmt(x.n)} members · ${x.lv > 1 ? `Level ${x.lv}+` : "Any level"}</small></span></div><p class="gdesc">${esc(x.desc || "")}</p></div>`).join("")}</div>` + gtipNav(t.id, L, i, "guild"));
   }
   if (d.st === "none" && d.cr === undefined) return out("—", "We couldn't look up the guild now. Try again later.");
-  if (d.st === "none") return plain(t, at, d.cr ? guildBan(d.cr) : ico, col, lbl, d.cr ? `<span class="gname">${esc(d.cr.name)}</span>` : "No guild yet", d.cr ? `${hub} doesn't list ${esc(S.charName)} as a member, so there is no more to show.` : `We can't find ${esc(S.charName)} in a guild.`,
+  if (d.st === "none") return plain(t, at, d.cr ? guildBan(d.cr) : ico, col, lbl, d.cr ? `<span class="gname">${guildA(d.cr)}</span>` : "No guild yet", d.cr ? `${hub} doesn't list ${esc(S.charName)} as a member, so there is no more to show.` : `We can't find ${esc(S.charName)} in a guild.`,
     `<div class="gopts dctl gctl"><a class="btn primary small" href="${HUB_GUILDS}" target="_blank" rel="noopener">${d.cr ? "Guilds on 86Hub" : "Find a guild on 86Hub"}</a><button type="button" class="btn small" data-guildagain>Check again</button></div>`);
   if (d.st !== "ok"){ const inn = d.st === "link";   // what is left to do before this tile works
     return out("Set up this tile", inn ? "We can't find your Discord account in a guild on 86Hub. New there? It can take 20 minutes." : "Log in to see your own guild here.", `<ol class="gsteps"><li class="${inn ? "done" : ""}">Log in here with Discord</li><li>Register on ${hub} with the same Discord account</li><li>Add your character there and join your guild; keep your name visible on their leaderboards</li></ol>
       <div class="gopts dctl gctl">${inn ? `<a class="btn primary small" href="https://86hub.app/" target="_blank" rel="noopener">Open 86Hub</a><button type="button" class="btn small" data-guildagain>Check again</button>` : `<button type="button" class="btn primary small" data-dcgo>Log in with Discord</button>`}</div>`); }
   const myLv = scanLv();
   const R = guildRank(g.mem, g.me, myLv);
-  if (t.k === "mates") return out(esc(g.name), `Closest to your level ${myLv} · Source: ${hub}`, R.near.length ? `<div class="xrows">${R.near.map(m => row(`${esc(m[0])}${unclaimed(m[0]) ? clmTag(m[0]) : ""} <small>${esc(m[2])}</small>`, `Lv ${m[1]}`)).join("")}</div>` : "");
+  if (t.k === "mates") return out(guildA(g), `Closest to your level ${myLv} · Source: ${hub}`, R.near.length ? `<div class="xrows">${R.near.map(m => row(`${esc(m[0])}${unclaimed(m[0]) ? clmTag(m[0]) : ""} <small>${esc(m[2])}</small>`, `Lv ${m[1]}`)).join("")}</div>` : "");
   const cell = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
   if (t.k === "gme"){
     const Y = guildMe(g.mem, g.me, myLv), dif = myLv - R.avg, up = Y.up;
-    return plain(t, at, guildBan(g), col, lbl, `<span class="gname">${esc(g.rank)}</span>`, `<b class="grank">${esc(g.me)}</b> · Lv ${myLv} · ${esc(g.name)}`,
+    return plain(t, at, guildBan(g), col, lbl, `<span class="gname">${esc(g.rank)}</span>`, `<b class="grank">${esc(g.me)}</b> · Lv ${myLv} · ${guildA(g)}`,
       `<div class="gcells">${cell("Your place by level", `${R.place} <small>of ${fmt(g.n)}</small>`)}${cell("Versus average", dif ? `${Math.abs(dif)} level${Math.abs(dif) === 1 ? "" : "s"} ${dif > 0 ? "above" : "below"}` : "The same level")}${cell(`As ${esc(Y.job)}`, Y.jobN > 1 ? `${Y.jobPlace} <small>of ${Y.jobN} by level</small>` : "Only you")}${cell("Also your rank", Y.sameRank || "Nobody")}</div>
       <div class="xrows">${up ? row(`Next to pass: ${esc(up[0])}`, `Lv ${up[1]}`) : row("Highest level in the guild", "You")}${g.paid === "off" ? "" : row(`Paid<span class="gtm"> this month</span> <small>${[g.fee && g.paid !== "exempt" ? fmtMz(g.fee) : "", g.reset ? `next ${new Date(g.reset + "T12:00").toLocaleDateString("en-GB", {day:"numeric", month:"short"})}` : ""].filter(Boolean).join(" · ")}</small>`, guildPaid(g))}</div>`);
   }
-  return plain(t, at, guildBan(g), col, lbl, `<span class="gname">${esc(g.name)}</span>`, `<b class="grank">${esc(g.rank)}</b> · ${esc(g.world)}`,
+  return plain(t, at, guildBan(g), col, lbl, `<span class="gname">${guildA(g)}</span>`, `<b class="grank">${esc(g.rank)}</b> · ${esc(g.world)}`,
     `<div class="gcells g3">${cell("Master", esc(g.master))}${cell("Members", `${fmt(g.n)}${g.joined == null ? "" : ` <i class="up">+${fmt(g.joined)}</i> <i class="down">−${fmt(g.left)}</i>`}`)}${cell("Avg. level", R.avg)}${cell("Your place", `${R.place} <small>of ${fmt(g.n)}</small>`)}${cell("Most played", R.job ? `${esc(R.job[0].replace("Ice/Lightning", "I/L").replace("Fire/Poison", "F/P"))} <small>${R.job[1]}×</small>` : "—")}${cell("Takes from", g.lv > 1 ? `Lv ${g.lv}` : "Any level")}</div>
     ${g.desc ? `<p class="gdesc">${esc(g.desc)}</p>` : ""}<div class="xrows">${g.news ? `<div><span class="gl" title="${esc(g.news)}">📜 ${esc(g.news)}</span>${g.paid === "off" ? "" : `<b><small>Paid<span class="gtm"> this month</span></small> ${guildPaid(g)}</b>`}</div>` : g.paid === "off" ? "" : row("Paid this month", guildPaid(g))}</div>`);
 }
