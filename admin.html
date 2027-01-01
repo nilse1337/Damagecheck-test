@@ -1003,13 +1003,16 @@ async function showStyles(){
       try { await timer("style-" + k, new Date(F.at.value).getTime(), !!F.on.value); d.close(); await again("Timer set"); } catch (x) { s.disabled = false; toast("Failed: " + x.message); } }; });
 }
 /* ---- everything that runs by itself, with an on/off switch (list: SWITCHES in the login Worker) ---- */
+// the last run of a GitHub Action (the login Worker looks every 15 minutes), and why it failed according to Claude
+const runLine = r => { if (!r) return ""; const ok = r.res === "success";
+  return `<div class="small" style="margin-top:6px">Last run: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(when(r.t))}</a><span class="tag ${ok ? "ok" : "red"}">${ok ? "succeeded" : "failed"}</span>${ok ? "" : `<div class="${r.why ? "" : "muted"}" style="margin-top:4px">${r.why ? `<b>Cause, found by Claude:</b> ${esc(r.why)}` : r.state === "busy" ? "Claude is looking for the cause…" : r.state === "off" ? "Claude isn't connected yet, so the cause isn't known." : "No cause found."}</div>`}</div>`; };
 async function showActions(){
   const j = await load("/admin/switches");
   let shut = []; try { shut = JSON.parse(localStorage.getItem("dc_act_shut")) || []; } catch (e) {}   // the topics that are folded up, kept in this browser
   const topic = s => s.topic || s.group;
   main.innerHTML = [...new Set(j.switches.map(topic))].map(g => `<details class="act" data-topic="${esc(g)}"${shut.includes(g) ? "" : " open"}><summary><b>${esc(g)}</b><span class="muted small"></span></summary><div><div class="tb"><table class="acttab"><tr><th>On</th><th>Action</th><th>What</th></tr>
     ${j.switches.filter(s => topic(s) === g).map(s => `<tr><td><input type="checkbox" role="switch" class="sw" data-k="${esc(s.k)}" aria-label="${esc(s.name)}"${s.on ? " checked" : ""}${j.owner ? "" : " disabled"}></td>
-      <td>${esc(s.name)}<div class="muted small">${esc(s.when)}${s.k.startsWith("tg-") ? "" : "<br>" + esc(s.group)}</div></td><td class="muted small">${esc(s.what)}</td></tr>`).join("")}</table></div>${foldup("data-actup")}</div></details>`).join("")
+      <td>${esc(s.name)}<div class="muted small">${esc(s.when)}${s.k.startsWith("tg-") ? "" : "<br>" + esc(s.group)}</div>${runLine(s.last)}</td><td class="muted small">${esc(s.what)}</td></tr>`).join("")}</table></div>${foldup("data-actup")}</div></details>`).join("")
     + `<p class="muted small">An Action that is off still shows up on GitHub at its usual time, but skips its work.${j.owner ? "" : " Only an owner can use the switches."}</p>`;
   const count = d => { const L = [...d.querySelectorAll(".sw")]; d.querySelector("summary span").textContent = `${L.filter(c => c.checked).length} of ${L.length} on`; };
   main.querySelectorAll(".act").forEach(d => { count(d);
@@ -1025,14 +1028,13 @@ async function showActions(){
   });
   statrecRow();
 }
-/* the phone stat model's row: new debug photos since the last training (it starts by itself at 50), its last run, and Train now */
+/* the phone stat model's row: new debug photos since the last training (it starts by itself at 50), the progress of a training, and Train now */
 async function statrecRow(){
   const c = main.querySelector('.sw[data-k="test-statrec"]'); if (!c) return;
   const cell = c.closest("tr").children[1], box = document.createElement("div"); box.className = "small srbox"; box.style.marginTop = "6px"; box.textContent = "Counting debug photos…"; cell.appendChild(box);
   let j; try { j = await api("/admin/statrec"); } catch (e) { box.textContent = "Couldn't count: " + e.message; return; }
-  const running = j.last && j.last.status !== "completed", res = j.last ? (running ? "running now" : j.last.result === "success" ? "done" : j.last.result || "?") : "";
+  const running = j.last && j.last.status !== "completed";
   box.innerHTML = `<b style="font-size:15px">${j.count === null ? "?" : j.count} / ${j.at}</b> new debug photos${j.err ? ` <span class="muted">(${esc(j.err)})</span>` : ""}`
-    + (j.last ? `<div class="muted">Last run: <a href="${esc(j.last.url)}" target="_blank" rel="noopener">${esc(when(j.last.t))}</a> · ${esc(res)}${j.last.manual ? " · by hand" : ""}</div>` : "")
     + (j.claude ? `<div class="muted">Last Claude training: ${j.claude.url ? `<a href="${esc(j.claude.url)}" target="_blank" rel="noopener">${esc(when(j.claude.t))}</a>` : esc(when(j.claude.t))} <span class="muted">(Claude reads the photos itself, then trains; its thread shows how far it is)</span></div>` : "")
     + (running ? `<div class="small" style="margin-top:4px">⏳ Training… ${Math.round((Date.now() - j.last.t) / 60000)} min${j.last.step ? ` · step ${j.last.stepN + 1} of ${j.last.steps}: ${esc(j.last.step)}` : ""} <span class="muted">(updates by itself, takes about an hour)</span></div>` : "")
     + (j.owner ? `<button class="btn" data-strain style="margin-top:6px"${j.canStart && !running ? "" : " disabled"}>▶ Train now</button>${j.canStart ? "" : `<div class="muted">Needs the STATREC_TOKEN secret.</div>`}` : "");
