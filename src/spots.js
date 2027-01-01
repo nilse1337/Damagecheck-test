@@ -9,7 +9,7 @@ const spotOff = () => window.__siteOff || SPOT.d && SPOT.d.off || [], spotOn = s
 const spotHost = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return ""; } };
 async function spotLoad(){
   if (!window.__dcGet || Date.now() - SPOT.t < 3e5) return; SPOT.t = Date.now();
-  try { const r = await __dcGet("/spots"); if (r.ok){ SPOT.d = {ads:r.ads, price:r.price, off:r.off}; localStorage.setItem(SPOT_KEY, JSON.stringify(SPOT.d)); } } catch(e){}
+  try { const r = await __dcGet("/spots"); if (r.ok){ SPOT.d = {ads:r.ads, offer:r.offer, off:r.off}; localStorage.setItem(SPOT_KEY, JSON.stringify(SPOT.d)); } } catch(e){}
   spotDraw(); if (location.hash === "#advertise") advPrice();
 }
 function spotDraw(){
@@ -36,7 +36,7 @@ SPOT_MQ.addEventListener("change", () => SPOT.d && spotDraw()); if (SPOT.d) spot
 const ADV_DATE = t => new Date(t).toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"});
 const advState = a => a.state === "new" ? "Waiting for our answer" : a.state === "yes" ? "Approved. How to pay is in your inbox" : a.state === "no" ? "Not approved. The reason is in your inbox" : a.state === "on" && a.til > Date.now() ? `Online until ${ADV_DATE(a.til)}` : `Ended on ${ADV_DATE(a.til)}`;
 function advPrice(){
-  const p = SPOT.d && SPOT.d.price, el = $("advPrice"); if (!el || !p) return;
+  const p = SPOT.d && SPOT.d.offer, el = $("advPrice"); if (!el || !p) return;
   el.innerHTML = Object.entries(p).map(([w, v]) => `<div><dt>${w} week${w > 1 ? "s" : ""}</dt><dd>$${v}</dd></div>`).join("");
   document.querySelectorAll("#advForm [name=weeks]").forEach(r => { r.nextElementSibling.textContent = `${r.value} week${r.value > 1 ? "s" : ""} · $${p[r.value]}`; });
 }
@@ -44,14 +44,14 @@ function renderAdvertise(){
   const inn = !!(window.__dcIn && __dcIn()), box = $("advBody"); if (box.dataset.k !== String(inn)){ box.dataset.k = inn; SPOT.pic = null;
     box.innerHTML = `<section class="panel advcard"><h3>What you get</h3>
         <p>One of two spots beside the page, on every page of Damage Check. Up to 3 ads share a spot and take turns, ${SPOT_TURN / 1000} seconds each. Ads show on computers with a wide screen, not on phones. A visitor can close an ad for the rest of the day.</p>
-        <dl><div id="advPrice"></div><div><div><dt>Your picture</dt><dd>160 × 600 pixels or bigger, PNG or JPG</dd></div><div><dt>Visitors</dt><dd>about 1,900 per 30 days</dd></div></div></dl></section>
+        <dl><div id="advPrice"></div><div><div><dt>Your picture</dt><dd>160 × 600 pixels or bigger, PNG or JPG</dd></div><div><dt>Visitors</dt><dd>about 2,200 per 30 days</dd></div></div></dl></section>
       <section class="panel advcard"><h3>Ask for a spot</h3>
         <p>${inn ? "Send" : "Log in with Discord, then send"} your picture and link. We look at every ad first, and you only pay after a yes.</p>
         ${inn ? `<form id="advForm"><label>Name<input class="txt" name="name" maxlength="60" required placeholder="Your guild, tool or channel"></label><label>Link<input class="txt" name="link" type="url" maxlength="300" required pattern="https://.+" title="A link that starts with https://" placeholder="https://"></label>
-          <fieldset><legend>How long</legend><label><input type="radio" name="weeks" value="1"><span>1 week</span></label><label><input type="radio" name="weeks" value="4" checked><span>4 weeks</span></label></fieldset>
+          <fieldset><legend>How long</legend><label><input type="radio" name="weeks" value="4" checked><span>4 weeks</span></label><label><input type="radio" name="weeks" value="8"><span>8 weeks</span></label></fieldset>
           <label>Picture<input name="pic" type="file" accept="image/png,image/jpeg" required></label><div id="advPic" role="status"></div><button class="btn primary">Send request</button></form><div id="advMine"></div>` : `<button type="button" class="btn primary" data-dcgo="1">Log in with Discord</button>`}
         <p class="note">Questions? <button type="button" class="linkbtn" data-sfpop="sfContact">Contact us</button></p></section>`; }
-  advPrice(); if (!SPOT.d || !SPOT.d.price){ SPOT.t = 0; spotLoad(); } if (inn) advMine();
+  advPrice(); if (!SPOT.d || !SPOT.d.offer){ SPOT.t = 0; spotLoad(); } if (inn) advMine();
 }
 async function advMine(){
   let r = {}; try { r = await __dcGet("/spotask"); } catch(e){} const el = $("advMine"); if (!r.ok || !el) return;
