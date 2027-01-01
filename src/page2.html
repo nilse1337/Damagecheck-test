@@ -3077,7 +3077,7 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 #summary .tile[data-tid]:hover .tctl{opacity:.2;pointer-events:auto}#summary .tile[data-tid] .tctl:is(.live,:has(:focus-visible)){opacity:1;pointer-events:auto}@media (hover:hover){#summary .tile[data-tid] .tctl:hover{opacity:1}}#summary .tile.skipping .tctl{display:none}
 @media (hover:none){#summary .tctl{opacity:.2;pointer-events:auto}#summary .tctl button{height:34px;min-width:36px}}
 @media (max-width:1000px){html body #summary .tile.tadd:is([data-tileadd="l"],.txtra){display:none}}
-#summary .tile.unused .ti{position:relative;overflow:visible}#summary .tile.unused .ti::before{content:"!";position:absolute;left:-7px;top:-7px;z-index:1;box-sizing:border-box;width:16px;height:16px;border:1.5px solid #facc15;border-radius:50%;background:#1c1917;color:#facc15;font:900 11px/13px system-ui,sans-serif;text-align:center}
+.unused :is(.tpi,.tplus){position:relative}.unused :is(.tpi,.tplus)::before{content:"!";position:absolute;left:-7px;top:-7px;z-index:1;box-sizing:border-box;width:16px;height:16px;border:1.5px solid #facc15;border-radius:50%;background:#1c1917;color:#facc15;font:900 11px/13px system-ui,sans-serif;text-align:center}.unused .tplus::before{left:0;top:7px}
 #summary .tile[data-rnd] .ti{position:relative;overflow:visible}#summary .tile[data-rnd] .ti::after{content:"🎲";position:absolute;right:-7px;bottom:-7px;font-size:15px;line-height:1}#summary .tile.tnew{animation:tnew .45s cubic-bezier(.2,.9,.3,1.15)}@keyframes tnew{from{opacity:0;transform:scale(.88)}}
 #summary .tile.t-own .s b{white-space:nowrap}
 .xrows{display:grid;gap:5px;margin-top:auto;padding-top:8px}#summary :is(.xrows,.gcells){gap:1px;margin-top:10px;padding:0;border-radius:10px;overflow:hidden}#summary :is(.xrows,.gcells) > *{border-radius:0}#summary .frows > :last-child{border-radius:0 0 10px 10px}#summary .t-own .v{gap:5px}#summary .xrows + .gopts{margin-top:auto;padding-top:10px}.xrows > div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;padding:3px 10px;border-radius:9px;background:rgba(0,0,0,.24);font-size:13px}.xrows i.up{color:var(--good);font-style:normal}.xrows i.down{color:var(--bad);font-style:normal}
@@ -4330,14 +4330,12 @@ function setTiles(sm, html){
     old[i].replaceWith(n); if (was) tileFlow(n, was, box); });
   else { const L = nw.map(n => { const i = old.findIndex(o => o._src && o._src === n._src); return i < 0 ? n : old.splice(i, 1)[0]; }); old.forEach(o => o.remove()); sm.prepend(...L); }
 }
-/* a yellow ! on every tile you have not used yet; it goes for good once the mouse was on it (phones: a tap) or its list was open. Kept per kind of tile, in this browser only. A class, not in the tile's HTML: setTiles would draw the tile again */
-const TUSED_KEY = "dc_tused_v1"; let TUSED = []; try { TUSED = JSON.parse(localStorage.getItem(TUSED_KEY)) || []; } catch(e){}
-function tileMarks(use){
-  tilesOn().forEach(x => { const id = tileId(x), el = document.querySelector(`#summary .tile[data-tid="${id}"]`), k = tileSig(x).replace(/^mob:.*/, "mob"); if (!el || x.k === "ask") return;
-    if ((id === use || S.topList === (typeof x === "string" ? x : "x" + id)) && !TUSED.includes(k)){ TUSED.push(k); try { localStorage.setItem(TUSED_KEY, JSON.stringify(TUSED)); } catch(e){} }
-    el.classList.toggle("unused", !TUSED.includes(k)); });
-}
-["mouseover", "focusin"].forEach(t => $("summary").addEventListener(t, ev => { const el = ev.target.closest(".tile.unused"); if (el) tileMarks(el.dataset.tid); }));
+/* a yellow ! in the window behind the + on every choice you never had on your page, and on the + itself; it goes for good once the mouse was on it (phones: once you tap it). In this browser only. A class, not in the tile's HTML: setTiles would draw the tile again */
+const TUSED_KEY = "dc_tused_v1", tileUseKey = x => tileSig(x).replace(/^mob:.*/, "mob"); let TUSED = []; try { TUSED = JSON.parse(localStorage.getItem(TUSED_KEY)) || []; } catch(e){}
+function tileUse(L){ const n = L.filter(k => !TUSED.includes(k)); if (!n.length) return; TUSED.push(...n); try { localStorage.setItem(TUSED_KEY, JSON.stringify(TUSED)); } catch(e){} }
+function tileMarks(){ tileUse(tilesOn().filter(x => x.k !== "ask").map(tileUseKey)); document.querySelectorAll("#summary .tadd").forEach(e => e.classList.toggle("unused", !TUSED.includes("+") && !e.classList.contains("txtra"))); }
+["mouseover", "focusin"].forEach(t => document.addEventListener(t, ev => { const el = ev.target.closest && ev.target.closest(".tadd,.tpcard.unused"); if (!el) return;
+  if (el.dataset.tilekind){ tileUse([tileUseKey(tileKind(el.dataset.tilekind)[4])]); el.classList.remove("unused"); } else { tileUse(["+"]); tileMarks(); } }));
 /* ---------- the scan box on the "Time to level up" tile: only your stat window ----------
    always there, so you can update your EXP: share the MapleStory screen, paste (click, then Ctrl+V), or open (or drop) a screenshot. Without screen sharing (phones) only the picture */
 let LV_SEL = false;   // where Ctrl+V goes: "tile" = that box, "char" = the character block (cbSel)
@@ -4524,7 +4522,7 @@ function tilePickOpen(o){
   TPICK = o; const left = TILE_MAX - tileCount();
   $("tpTitle").textContent = o.id ? "Change this tile" : "Add your own tile";
   $("tpList").innerHTML = `<p class="note">${o.id ? "Pick what this tile should show." : `Pick what it should show. You can add ${left} more ${left === 1 ? "tile" : "tiles"}.`}</p>` + TILE_CATS.map(([ci, h, about, col, ks]) => { const L = ks.split(" ").map(tileKind).filter(Boolean); return `<section class="tpcat" style="--cc:${col}"><h4><i aria-hidden="true">${ci}</i><span>${h}<small>${about}</small></span></h4><div class="tpgrid n${L.length}">${L.map(([k, ic, n, x, t]) => { if (k === "weak" && !(RR && RR.sk && RR.sk.el)){ ic = "⛰"; n = "Highest you can hit"; x = "The highest monster you can still hit, and your damage on it."; } const used = k !== "mob" && tileTaken(t, o.id); let now = ""; try { now = used ? "" : TILE_NOW(t); } catch(e){}
-    return `<button type="button" class="tpcard" data-tilekind="${k}" ${used ? "disabled" : ""}><span class="tpi" aria-hidden="true">${ic}</span><span><b>${n}</b><small>${x}</small>${used ? "<em>✓ Already on your page</em>" : now ? `<em>Now: ${esc(now)}</em>` : ""}</span></button>`; }).join("")}</div></section>`; }).join("");
+    return `<button type="button" class="tpcard${used || TUSED.includes(tileUseKey(t)) ? "" : " unused"}" data-tilekind="${k}" ${used ? "disabled" : ""}><span class="tpi" aria-hidden="true">${ic}</span><span><b>${n}</b><small>${x}</small>${used ? "<em>✓ Already on your page</em>" : now ? `<em>Now: ${esc(now)}</em>` : ""}</span></button>`; }).join("")}</div></section>`; }).join("");
   $("tilePick").classList.add("open"); $("tpList").parentElement.scrollTop = 0;
 }
 function tileSet(def){
