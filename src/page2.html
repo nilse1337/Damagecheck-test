@@ -4436,7 +4436,7 @@ const TILE_KINDS = [
   ["mob", "📌", "A monster you pick", "Hit rate and hits to kill", {k:"mob"}],
   ["acc", "📈", "Next ACC goal", "ACC for the next monster", {k:"acc"}],
   ["boss", "👑", "Strongest boss you can hit", "Hit rate and hits to kill", {k:"boss"}],
-  ["lvl", "⏳", "Time to level up", "On your best map", {k:"lvl"}],
+  ["lvl", "⏳", "Time to level up", "Until your next level", {k:"lvl"}],
   ["quest", "📜", "Quester", "Your open quests", {k:"quest"}],
   ["guild", "🛡️", "Your guild", "Rank and growth", {k:"guild"}],
   ["gme", "🎖️", "You in your guild", "Your rank and place", {k:"gme"}],
@@ -4460,9 +4460,9 @@ const TILE_CATS = [
   ["📊", "Level and job", "#a855f7", "lvl prog job quest"],
   ["👥", "Guild and friends", "#14b8a6", "guild gme mates rivals gjoin friends social party"],
   ["🎲", "Surprise", "#ec4899", "rnd"]];
-/* their pictures in that window, from the game: an item (icons/) or an attack (SKILL_ICONS); the emoji is only there for when a picture does not load */
-const TILE_PIC = {exph:"2070005", exphr:"2000004", exp:"4000009", mesos:"9000001", mapx:"4031028", mapm:"9000003", one:"1312005", weak:"fire-arrow", high:"3000062", mob:"4031045", acc:"2002002", boss:"3000056", lvl:"4000151", quest:"2430047", guild:"1092009", gme:"1002122", mates:"4080100", gjoin:"4001002", rivals:"1302010", friends:"4080000", party:"4001001", social:"1032023", dmg:"power-strike", third:"panic", prog:"4031154", hit:"s4000000", rnd:"3020000", perf:"1002088", upg:"3030000", slots:"2043003", next:"4031126", job:"4031152", stat:"5050100",
-  "Where to train":"3000057", "Monster goals":"3000055", "Your damage":"slash-blast", "Your gear":"1092012", "Level and job":"2000005", "Guild and friends":"1092010", "Surprise":"4000030"};
+/* their pictures in that window, from the game: an item (icons/), a monster (mobs/pic/) or an attack (SKILL_ICONS); the emoji is only there for when a picture does not load */
+const TILE_PIC = {exph:"double-stab", exphr:"../mobs/pic/9", exp:"../mobs/pic/8", mesos:"9000001", mapx:"4031028", mapm:"9000003", one:"1312005", weak:"fire-arrow", high:"../mobs/pic/48", mob:"4031045", acc:"2002002", boss:"3000056", lvl:"4000151", quest:"2430047", guild:"1092009", gme:"1002122", mates:"1092003", gjoin:"4001002", rivals:"1302010", friends:"4080000", party:"4001001", social:"1032023", dmg:"power-strike", third:"panic", prog:"4031154", hit:"s4000000", rnd:"3020000", perf:"1002088", upg:"3030000", slots:"2043003", next:"1072046", job:"4031152", stat:"5050100",
+  "Where to train":"3000057", "Monster goals":"3000055", "Your damage":"slash-blast", "Your gear":"1092012", "Level and job":"s1100000", "Guild and friends":"1092010", "Surprise":"4031126"};
 const tilePic = (k, emo) => SKILL_ICONS[TILE_PIC[k]] ? `<span class="itic">${skIcon(TILE_PIC[k])}</span>` : itIcon(TILE_PIC[k], emo);
 const tileKind = k => TILE_KINDS.find(x => x[0] === k) || GTILE_KINDS.find(x => x[0] === k);
 /* the Random tile stays {id, k:"rnd"} in S.tiles. What it shows now = S.rnd {id, at, k, …}, per device: a new pick is no change to sync */
