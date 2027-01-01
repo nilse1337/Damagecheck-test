@@ -19,7 +19,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   const ask = async (id, body) => (await mf.dispatchFetch("https://a/guild", {method: "POST", headers: {Origin: "https://damagecheck.it", ...(id ? {Authorization: "Bearer " + id[0].repeat(30)} : {})}, body: JSON.stringify(body)})).json();
   const old = () => db.prepare("UPDATE hub86 SET t = t - 700000").run();
 
-  let r = await ask(null, {world: "windia", name: "Me"}); assert.equal(r.st, "login"); assert.equal(r.guild, null); assert.deepEqual(r.open.map(g => g.name), ["Aa", "Bb"]);
+  let r = await ask(null, {world: "windia", name: "Me"}); assert.equal(r.st, "login"); assert.equal(r.guild, null); assert.deepEqual(r.open.map(g => g.name), ["Aa", "Bb"]); assert.deepEqual(r.hub, {Aa: A.url, Bb: B.url});
   assert(!calls.some(c => /members|contributions/.test(c)));                    // nobody logged in: no member lists needed
   r = await ask("22222", {world: "windia", name: "me"}); assert.equal(r.st, "ok"); const g = r.guild;
   assert.deepEqual([g.name, g.me, g.rank, g.joined, g.left, g.news, g.paid], ["Aa", "Me", "Member", 4, 1, "new", false]); assert.match(g.emblem.join(), /Mark\/Pattern\/00004010\/7,.*BackGround\/00001012\/7$/); assert.deepEqual([g.fee, g.reset], [500000, "2027-01-01"]);
