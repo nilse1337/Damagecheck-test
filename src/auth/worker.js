@@ -1142,7 +1142,9 @@ async function nameTo(env, c, d, now){   // the scan and the account that has it
   const u = id && await db.prepare("SELECT data, updated FROM users WHERE id = ?").bind(id).first(), D = u && u.data ? JSON.parse(u.data) : {};
   if (D.S && String(D.S.charName || "").toLowerCase() === low){ D.S.charName = d.name; D.t = now;   // the newest "t": devices take it over when they sync, as after a correction on the admin page
     if (!(await db.prepare("UPDATE users SET data = ?, updated = ? WHERE id = ? AND updated IS ?").bind(JSON.stringify(D), now, id, u.updated).run()).meta.changes) throw new Error("an account was saved meanwhile"); }
-  if (row){ await renameScan(db, {...row, owner: id}, d.name); await db.prepare("UPDATE reports SET namok = 1 WHERE id = ?").bind(row.id).run(); }
+  if (row){ await renameScan(db, {...row, owner: id}, d.name); const job = Object.keys(HUB_JOBS).find(k => (CR_JOB[k] || HUB_JOBS[k]) === d.job), first = /^(warrior|magician|bowman|thief)$/;
+    if (job && job !== c.job && !first.test(job) && !first.test(c.job)) await db.prepare("UPDATE chars SET job = ?, score = NULL WHERE name = ? AND t = ?").bind(job, d.name.toLowerCase(), row.t).run();   // the job was misread too: the page gets ClassicRank's
+    await db.prepare("UPDATE reports SET namok = 1 WHERE id = ?").bind(row.id).run(); }
   await db.prepare("INSERT INTO audit (t, admin, action, target, detail) VALUES (?, '', 'namescan', ?, ?)").bind(now, d.name, `was ${c.name} (daily check: ${d.job}, Lv ${d.level}, fame ${d.fame} on ClassicRank)`).run(); return true;
 }
 async function putScores(req, env, user, out){
