@@ -1994,18 +1994,21 @@ function mlData(kind, b){
     : kind === "grind" ? {min: n(b.min, 1440), exp: n(b.exp, 1e10), mesos: n(b.mesos, 1e10), map: s(b.map, 60) || undefined, mid: id(b.mid, /^\d{9}$/), drops: drops.length ? drops : undefined} : {};
   return kind === "drop" && !d.item || kind === "scroll" && (!d.item || d.ok > d.of) || kind === "grind" && !d.min ? null : d;
 }
+// an admin may look at the page as the daily news sees it ({as: "news"}, the switch in the rail): only these calls, so nothing is posted or changed in its name (opening Activity does mark it as read)
+const ML_LOOK = ["me", "feed", "notes", "who", "find", "buds", "news"];
 async function social(req, env, user, origin, out){
   const raw = await req.text(); let b; try { b = raw.length > ML_PIC + 12000 ? null : JSON.parse(raw); } catch (e) {} if (!b || typeof b !== "object") return out({ok: false, error: raw.length > ML_PIC ? "too big" : "bad json"}, 400);
-  const db = env.DB, me = user.id, now = Date.now(), op = String(b.op), q = (s, ...v) => db.prepare(s).bind(...v), rows = async (s, ...v) => (await q(s, ...v).all()).results, bad = (error, st = 400) => out({ok: false, error}, st), J = JSON.stringify;
+  const db = env.DB, as = b.as !== undefined, me = as ? "news" : user.id, now = Date.now(), op = String(b.op), q = (s, ...v) => db.prepare(s).bind(...v), rows = async (s, ...v) => (await q(s, ...v).all()).results, bad = (error, st = 400) => out({ok: false, error}, st), J = JSON.stringify;
+  if (as && (b.as !== "news" || !await isAdmin(env, user.id))) return bad("not allowed", 403); if (as && !ML_LOOK.includes(op)) return bad("only looking", 403);
   let u = await q("SELECT * FROM mlusers WHERE user = ?", me).first();
   // who was asked is followed until the answer: what everyone may see
   const FOLLOW = ML_BUDS + " UNION SELECT b FROM mlbuds WHERE a = ?1 AND ok = 0";
   if (op === "me"){
-    let C = await mlChars(env, me); if (!C.length) try { await fillChars(env, me); C = await mlChars(env, me); } catch (e) { console.log("fill", e.message); }   // scanned before there were pages
+    let C = await mlChars(env, me); if (!C.length && !as) try { await fillChars(env, me); C = await mlChars(env, me); } catch (e) { console.log("fill", e.message); }   // scanned before there were pages
     if (u && C.length && !C.some(c => c.world === u.world && c.name === u.name)){ await q("UPDATE mlusers SET world = ?, name = ? WHERE user = ?", C[0].world, C[0].name, me).run(); u = {...u, world: C[0].world, name: C[0].name}; }   // that character isn't theirs any more
     if (u) await mlStart(env, me, C);
     const n = u && await q(`SELECT (SELECT COUNT(*) FROM mlbuds WHERE b = ?1 AND ok = 0) AS asks, (SELECT COUNT(*) FROM (${ML_NEWS}) x WHERE x.t > ?2) AS news, (SELECT COUNT(*) FROM (${ML_BUDS})) AS buds`, me, u.seen || 0).first();
-    return out({ok: true, chars: C, admin: await isAdmin(env, me), me: u && {pid: u.pid, world: u.world, name: u.name, bio: u.bio || "", see: u.see, auto: mlAuto(JSON.parse(u.auto)), ...n}});
+    return out({ok: true, chars: C, admin: await isAdmin(env, user.id), me: u && {pid: u.pid, world: u.world, name: u.name, bio: u.bio || "", see: u.see, auto: mlAuto(JSON.parse(u.auto)), ...n}});
   }
   if (op === "save"){   // make a profile, or change it
     const c = (await mlChars(env, me)).find(c => c.world === b.world && c.name === b.name); if (!c) return bad("scan this character first");
