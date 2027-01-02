@@ -73,10 +73,11 @@ export default {
       if (url.pathname === "/rivals" && req.method === "POST") return await rivals(req, env, out);
       if (url.pathname === "/chars" && req.method === "GET") return await chars(url, env, user, out);
       if (url.pathname === "/scan" && req.method === "POST") return await saveScan(req, env, user, out, ctx);
+      if (url.pathname === "/style" && req.method === "POST") return await guestStyle(req, env, out);
       if (url.pathname === "/party") return await party(req, url, env, user, out, ctx);
       if (!user) return out({ok: false, error: "not logged in"}, 401);
       { const st = url.searchParams.get("style");   // the site style this account uses (last device wins), for the admin page; written only when it changed
-        if (/^([1-9]|10|12)$/.test(st)) try { await env.DB.prepare("UPDATE users SET style = ?1 WHERE id = ?2 AND style IS NOT ?1").bind(st, user.id).run(); } catch (e) {} }
+        if (STYLE_ID.test(st)) try { await env.DB.prepare("UPDATE users SET style = ?1 WHERE id = ?2 AND style IS NOT ?1").bind(st, user.id).run(); } catch (e) {} }
       if (url.pathname === "/medals" && req.method === "POST") return await medals(req, env, user, out);
       if (url.pathname === "/unclaim" && req.method === "POST") return await unclaim(req, env, user, out);
       if (url.pathname === "/score" && req.method === "POST") return await putScores(req, env, user, out);
@@ -217,6 +218,20 @@ const SWITCHES = [
   ...(HUB_POWER ? [{k: "hubpower", topic: "Public API and 86Hub", group: "Outside GitHub · both sites", name: "Gear scores to 86Hub", when: "after a scan by a logged-in player", what: "Sends the gear score of a claimed character to 86Hub, and tells players so."}] : []),
 ];
 const STYLE_KEY = /^style-(2|[5-9]|10|12)$/;   // the looks of the site (admin page, Styles): the number is the saved key in style2.js. Style 1 is what everyone falls back to, so it has no switch
+const STYLE_ID = /^([1-9]|10|12)$/;
+// the style of somebody who scanned without a login, kept with the character nobody claimed (admin page, Styles). Accounts have users.style
+async function guestStyle(req, env, out){
+  const b = await readSmall(req), now = Date.now(); if (!b || !WORLDS.includes(b.world) || !charName(b.name) || !STYLE_ID.test(b.style)) return out({ok: false, error: "bad request"}, 400);
+  const ip = await sha("style" + (req.headers.get("CF-Connecting-IP") || "?")); await env.DB.prepare("DELETE FROM suggrate WHERE t < ?").bind(now - 36e5).run();
+  if ((await env.DB.prepare("SELECT COUNT(*) AS n FROM suggrate WHERE ip = ?").bind(ip).first()).n >= 30) return out({ok: false, error: "too many"}, 429);
+  await env.DB.batch([env.DB.prepare("INSERT INTO suggrate (ip, t) VALUES (?, ?)").bind(ip, now), env.DB.prepare("UPDATE chars SET style = ?1 WHERE world = ?2 AND name = ?3 AND user IS NULL AND style IS NOT ?1").bind(String(b.style), b.world, b.name.toLowerCase())]);
+  return out({ok: true});
+}
+// everyone who ever scanned a stat window, per style: an account counts once, with its own style; a character that belongs to no account counts as one person. style NULL = not known (yet)
+const styleUse = db => db.prepare(`SELECT acc, style, COUNT(*) AS n FROM (SELECT DISTINCT u.id IS NOT NULL AS acc, COALESCE(u.id, x.name) AS who, CASE WHEN u.id IS NULL THEN x.style ELSE u.style END AS style FROM (
+    SELECT DISTINCT LOWER(r.char) AS name, COALESCE(a.id, (SELECT c.user FROM chars c WHERE c.world IN ('windia', 'zenith') AND c.name = LOWER(r.char) AND c.user IS NOT NULL LIMIT 1), MAX(a.id) OVER (PARTITION BY LOWER(r.char))) AS owner,
+      (SELECT c.style FROM chars c WHERE c.world IN ('windia', 'zenith') AND c.name = LOWER(r.char) AND c.style IS NOT NULL ORDER BY c.t DESC LIMIT 1) AS style
+    FROM reports r LEFT JOIN users a ON a.id = r.user WHERE ${REAL}) x LEFT JOIN users u ON u.id = x.owner) GROUP BY acc, style`).all();
 const offKeys = async env => (await env.DB.prepare("SELECT k FROM offswitches").all()).results.map(r => r.k);
 // a style with a timer (admin page, Styles): on or off at a moment. Nothing runs at that moment itself: the first page that asks (every open page does, each minute) carries it out
 async function styleTimers(env){
@@ -2128,7 +2143,7 @@ async function ensure(env){
   try { await env.DB.prepare("ALTER TABLE users ADD COLUMN style TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE mlbuds ADD COLUMN told INTEGER").run(); } catch (e) {}   // already there. 0 = said yes, and who asked hasn't seen that yet
-  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "reports ADD COLUMN fix TEXT", "reports ADD COLUMN readas TEXT", "reports ADD COLUMN namok INTEGER", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN about TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "kofi ADD COLUMN via TEXT", "kofi ADD COLUMN info TEXT", "kofi ADD COLUMN ok INTEGER", "kofilink ADD COLUMN name TEXT", "users ADD COLUMN handle TEXT", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "chars ADD COLUMN style TEXT", "reports ADD COLUMN fix TEXT", "reports ADD COLUMN readas TEXT", "reports ADD COLUMN namok INTEGER", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN about TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "kofi ADD COLUMN via TEXT", "kofi ADD COLUMN info TEXT", "kofi ADD COLUMN ok INTEGER", "kofilink ADD COLUMN name TEXT", "users ADD COLUMN handle TEXT", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE mlbuds ADD COLUMN ask TEXT").run(); } catch (e) {}   // already there. The character that was asked, of somebody who isn't on Maple Leaf yet
   await env.DB.batch([env.DB.prepare("CREATE INDEX IF NOT EXISTS kofi_user ON kofi(user)"), env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_about ON suggestions(about)")]);
   try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
@@ -2337,7 +2352,7 @@ async function admin(req, url, env, me, out){
     const [S, T, off] = [(await db.prepare("SELECT s.*, p.pic FROM spots s LEFT JOIN spotpics p ON p.id = s.id ORDER BY s.t DESC LIMIT 100").all()).results, await withLetters(db, "WHERE topic = 'ads' ORDER BY t DESC LIMIT 100"), await offKeys(env)];
     return out({ok: true, owner: isOwner(env, me.id), price: SPOT_PRICE, max: SPOT_MAX, off, kofi: {goal: COST, set: !!await db.prepare("SELECT 1 FROM hub86 WHERE k = 'kofi'").first(), ...await db.prepare("SELECT COALESCE(SUM(CASE WHEN t >= ? THEN eur END), 0) AS got, MAX(t) AS last FROM kofi").bind(monthStart(Date.now())).first()}, banners: (await db.prepare("SELECT b.id, b.user, b.name, b.redo, b.wish, b.state, b.why, b.t, u.name AS uname, CASE WHEN b.state = 'ask' THEN (SELECT pic FROM bannerpics WHERE id = b.id AND part = 'wish') END AS pic, (SELECT json_object('eur', eur, 't', t, 'via', via) FROM kofi WHERE user = b.user AND eur > 0 AND ok = 1 ORDER BY via = 'mail', t DESC LIMIT 1) AS paid FROM banners b LEFT JOIN users u ON u.id = b.user ORDER BY b.t DESC LIMIT 100").all()).results, donations: (await db.prepare("SELECT k.id, k.eur, k.t, k.user, k.via, k.info, k.ok, u.name AS uname FROM kofi k LEFT JOIN users u ON u.id = k.user WHERE k.eur > 0 ORDER BY k.ok IS NOT NULL, k.t DESC LIMIT 50").all()).results, claude: !!env.CLAUDE_BANNER_TOKEN, ads: S.map(s => { const t = T.find(x => x.id === s.id); return {...s, uname: t && t.uname, decided: t && t.decided, letters: t ? t.letters : [], chars: C.filter(c => c.user === s.user).map(c => ({name: c.shown || c.name, level: c.level, job: c.job}))}; })}); }
   if (p === "switches" && req.method === "GET"){ const off = await offKeys(env), last = (await db.prepare("SELECT k, t, res, url, ask, state, why FROM runs").all()).results; return out({ok: true, owner: isOwner(env, me.id), switches: SWITCHES.map(s => ({...s, on: !off.includes(s.k), last: last.find(r => r.k === s.k)}))}); }
-  if (p === "styles" && req.method === "GET"){ await styleTimers(env); return out({ok: true, timers: (await db.prepare("SELECT k, at, state FROM styletimers ORDER BY at").all()).results, owner: isOwner(env, me.id), off: await offKeys(env), used: (await db.prepare("SELECT style, COUNT(*) AS n FROM users GROUP BY style").all()).results}); }
+  if (p === "styles" && req.method === "GET"){ await styleTimers(env); return out({ok: true, timers: (await db.prepare("SELECT k, at, state FROM styletimers ORDER BY at").all()).results, owner: isOwner(env, me.id), off: await offKeys(env), used: (await styleUse(db)).results, accounts: (await db.prepare("SELECT COUNT(*) AS n FROM users").first()).n}); }
   // the phone stat model: how many debug-camera photos are new since the last training (the Action trains at STATREC_AT), and its last run
   if (p === "statrec" && req.method === "GET"){
     const H = t => ({"Authorization": `Bearer ${t}`, "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28", "Accept": "application/vnd.github+json"});
