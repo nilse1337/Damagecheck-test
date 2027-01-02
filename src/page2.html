@@ -6493,8 +6493,13 @@ document.addEventListener("click", async e => {
 });
 /* second opinion from the precise scanner: fills in / fixes values the pixel reader got wrong, then shows the window again */
 function statDoubleCheck(got, dj){
-  if (!got || !got.res || TESS.state !== "ready") return;
+  if (!got || !got.res) return;
+  const vals = () => [...document.querySelectorAll("#impGrid [data-imp], #impCls")].map(e => e.value).join("|"), was = vals(), nm0 = ($("impName") || {}).value, slow = TESS.state === "loading";
+  if (!slow && TESS.state !== "ready") return;
   const st = $("impStatus"); if (st) st.insertAdjacentHTML("beforeend", ' <span class="note" id="impDbl">· double-checking…</span>');
+  // the reader is still loading: wait for it, without touching what you changed meanwhile (BriloW, 1 Jan: the first quick read stayed)
+  if (slow) return TESS.ready.then(ok => { const d = $("impDbl"), nm = ($("impName") || {}).value; if (d) d.remove();
+    if (ok && d && vals() === was && nm === nm0) return statDoubleCheck(got, dj); });
   // Tesseract over the stat window, then the game's status bar at the bottom of the same picture (name, HP, MP, EXP again)
   return tessStat(got.c, got.res).then(async tv => {
     if (!tv || !$("impModal").classList.contains("open")) return;

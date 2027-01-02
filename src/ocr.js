@@ -159,7 +159,7 @@ const StatOCR = (function(){
     while (x < lim && miss <= Math.max(2, box.w*0.08)){ if (cellAt(x)){ miss = 0; last = x; } else miss++; x++; }
     const cx1 = last;
     const isBlack = o => lum(px,o) < 110 && Math.abs(px[o]-px[o+1]) < 30;
-    const isRed = o => px[o] > 100 && px[o]-px[o+1] > 22 && px[o]-px[o+2] > 22 && lum(px,o) < 205;
+    let redT = 22; const isRed = o => px[o] > 100 && px[o]-px[o+1] > redT && px[o]-px[o+2] > 22 && lum(px,o) < 205;
     const seg = test => {
       const cols = [];
       for (let xx=cx0; xx<=cx1; xx++){ let d=0; for (let yy=box.y0+1; yy<box.y1; yy++) if (test((yy*W+xx)*4)) d++; cols.push(d); }
@@ -170,7 +170,8 @@ const StatOCR = (function(){
         return {x0:cx0+a, x1:cx0+b, y0, y1, w:b-a+1, h:y1-y0+1};
       }).filter(g => g.y1 >= 0);
     };
-    const blk = seg(isBlack), red = seg(isRed);
+    const blk = seg(isBlack); let red = seg(isRed);
+    redT = 12; const pale = seg(isRed); if (pale.length > red.length) red = pale; else redT = 22;   // faded colours (a shared screen): the paler red splits into more letters there
     const rH = red.length ? Math.max(...red.map(g => g.h)) : 1;
     const redG = red.filter(g => g.h >= 1).map(g => {
       const grid = []; const GX = 5, GY = 7;
@@ -282,8 +283,15 @@ const StatOCR = (function(){
     const cx0 = x; let miss = 0, last = x;
     while (x < lim && miss <= Math.max(2, box.w*0.08)){ if (cellAt(x)){ miss = 0; last = x; } else miss++; x++; }
     const cx1 = last;
-    const isBlack = (xx, yy) => { const o = (yy*W+xx)*4; return lum(px,o) < 120 && Math.abs(px[o]-px[o+1]) < 40 && Math.abs(px[o+1]-px[o+2]) < 40; };
+    const dark = (xx, yy) => { const o = (yy*W+xx)*4; return lum(px,o) < 120 && Math.abs(px[o]-px[o+1]) < 40 && Math.abs(px[o+1]-px[o+2]) < 40; };
     const yA = box.y0, yB = box.y1;
+    // ink hanging in from the field's top edge isn't a letter but the game's mouse pointer: left out with all that touches it
+    const off = new Set(), todo = []; for (let xx = cx0; xx <= cx1; xx++) if (dark(xx, yA)) todo.push([xx, yA]);
+    while (todo.length){ const [xx, yy] = todo.pop(), k = yy*W+xx; if (xx < cx0 || xx > cx1 || yy < yA || yy > yB || off.has(k) || !dark(xx, yy)) continue;
+      off.add(k); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) todo.push([xx+i, yy+j]); }
+    // more than one stroke in a row = letters it touches came along: then the name can't be read this way, everything stays
+    for (let yy = yA; yy <= yB && off.size; yy++){ let runs = 0; for (let xx = cx0; xx <= cx1; xx++) if (off.has(yy*W+xx) && !off.has(yy*W+xx-1)) runs++; if (runs > 1) off.clear(); }
+    const isBlack = (xx, yy) => !off.has(yy*W+xx) && dark(xx, yy);
     readName.x1 = cx1;
     try { const nn = nameNative(px, W, cx0, cx1, yA, yB, isBlack); if (typeof self !== "undefined" && self.__nndbg) self.__nndbg.push(nn);
       if (nn && nn.d <= 0.06 && nn.text.length >= 2){ readName.d = nn.d; readName.x1 = nn.x1; readName.native = true;
