@@ -119,7 +119,7 @@ export default {
     } catch (e) { return out({ok: false, error: String(e.message || e).slice(0, 120)}, 500); }
   },
   // every minute (cron trigger set by the "Deploy workers" Action): alerts that wait for the frequency of a server, and the party channels
-  async scheduled(ev, env, ctx){ if (ev.cron === RUN_CRON){ if (env.DB) await ensure(env).then(async () => { await runWatch(env); await fillAll(env); await checkNames(env); }).catch(e => console.log("runs", e.message)); return; }
+  async scheduled(ev, env, ctx){ if (ev.cron === RUN_CRON){ if (env.DB) await ensure(env).then(async () => { await newsRun(env).catch(e => console.log("news", e.message)); await runWatch(env); await fillAll(env); await checkNames(env); }).catch(e => console.log("runs", e.message)); return; }
     if (ev.cron === "* * * * *" && env.DB && env.DISCORD_BOT_TOKEN) await (ensure(env).then(async () => { await paFlush(env); await lfTick(env); await env.DB.prepare("DELETE FROM partyforms WHERE t < ?").bind(Date.now() - 36e5).run(); await lfWatch(env); }).catch(e => console.log("party", e.message))); }
 };
 
@@ -209,7 +209,7 @@ const SWITCHES = [
   {k: "fillall", topic: "Player levels", group: "Outside GitHub · both sites", name: "Take over all characters", when: "daily, just after 0:00 UTC", what: "Does what the button on the Ranking tab does: gives every scanned or saved character without a page its own page, and asks ClassicRank again for the names it didn't know."},
   {k: "namecheck", topic: "Player levels", group: "Outside GitHub · both sites", name: "Check character names", when: "a day after every scan and new account", what: "Asks ClassicRank for the name. Not there, but one character with nearly the same name, the same job and about the same level and fame is: then it gets that name. Every change is in the Admin log, and Back to the scan on the Ranking tab undoes it for good."},
   {k: "mctexp", topic: "Player levels", group: "Outside GitHub · both sites", name: "Level and EXP from Maple Classic Tracker", when: "every minute while a player tracks", what: "Asks Maple Classic Tracker, by Discord id, for the level and EXP of a logged-in visitor who has the site open."},
-  {k: "mlnews", run: "Damagecheck-test/news", topic: "Maple Leaf", group: "Test site · GitHub Actions", name: "Maple Leaf daily news", when: "daily", what: "Makes the daily news post on Maple Leaf: Cozy Markets prices, the fastest climbers on ClassicRank and the maps most people train on. Shown on both sites."},
+  {k: "mlnews", run: "Damagecheck-test/news", topic: "Maple Leaf", group: "Test site · GitHub Actions", name: "Maple Leaf daily news", when: "daily, posted at 7:10 UTC", what: "Makes the daily news post on Maple Leaf: Cozy Markets prices, the fastest climbers on ClassicRank and the maps most people train on. Shown on both sites."},
   {k: "banner", topic: "Ads and Ko-fi", group: "Outside GitHub · both sites", name: "Custom banners by Claude", when: "after your approval", what: "Lets Ko-fi supporters ask for their own banner. Claude makes it once you approve it on Ads. While off, nobody can ask; banners that are ready stay."},
   {k: "phonescan", topic: "Scanner", group: "Outside GitHub · both sites", name: "Phone scan (beta)", when: "phones, and computers with a QR code", what: "The Phone scan block in the import window. While off, players type their stats or use a picture from their gallery."},
   {k: "social", topic: "Maple Leaf", group: "Outside GitHub · both sites", name: "Maple Leaf automatic posts", when: "every few minutes", what: "Looks for new levels, guilds and training sessions of people on Maple Leaf (ClassicRank, 86Hub, Maple Classic Tracker) and makes their automatic posts."},
@@ -1942,15 +1942,23 @@ async function mlGrind(env, u, now){
   if (stop && stop.sum > 0 && of(stop.name)) await mlEvent(env, u.user, of(stop.name).world, stop.name, "grind", {min: Math.round((stop.t - stop.t0) / 6e4), exp: stop.sum, from: stop.lv0, lv: stop.lv});
 }
 /* the daily news: scripts/build_news.py puts every finished day in maple-leaf/news.json, here each new day becomes one post of the site itself (account "news"; blocking it hides the news).
-   A day that was posted once never comes back, also not after an admin removed it */
-const ML_PAPER = "https://nilse1337.github.io/Damagecheck-test/maple-leaf/news.json";
+   One post every 24 hours, for everybody at the same moment (Niels, 2 Jan): the news of a day comes at ML_NEWSAT, 7:10 UTC the day after. A day that was posted once never comes back, also not after an admin removed it */
+const ML_PAPER = "https://nilse1337.github.io/Damagecheck-test/maple-leaf/news.json", ML_NEWSAT = (24 + 7) * 36e5 + 10 * 6e4, newsDue = now => new Date(now - ML_NEWSAT).toISOString().slice(0, 10);
 async function mlNews(env, now){
-  const db = env.DB, o = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'mlnews'").first(), last = o && o.data || ""; if (last >= new Date(now - 864e5).toISOString().slice(0, 10) || o && now - o.t < 5 * 6e4) return;
+  const db = env.DB, o = await db.prepare("SELECT data, t FROM hub86 WHERE k = 'mlnews'").first(), last = o && o.data || ""; if (last >= newsDue(now) || o && now - o.t < 5 * 6e4) return;
   await db.prepare("INSERT INTO hub86 (k, data, t) VALUES ('mlnews', '', ?1) ON CONFLICT(k) DO UPDATE SET t = ?1").bind(now).run();
-  const r = await fetch(ML_PAPER, {headers: {"User-Agent": "damagecheck.it/1.0"}}); if (!r.ok) return; const L = Object.entries(await r.json()).filter(([d]) => /^\d{4}-\d\d-\d\d$/.test(d) && d > last).sort().slice(-8); if (!L.length) return;
+  const r = await fetch(ML_PAPER, {headers: {"User-Agent": "damagecheck.it/1.0"}}); if (!r.ok) return; const L = Object.entries(await r.json()).filter(([d]) => /^\d{4}-\d\d-\d\d$/.test(d) && d > last && d <= newsDue(now)).sort().slice(-8); if (!L.length) return;
   await db.batch([db.prepare("INSERT OR IGNORE INTO mlusers (user, pid, world, name, bio, auto, see, t, seen) VALUES ('news', 'news', '', 'Maple Leaf', 'The news of Classic World, every day.', '{}', 'all', ?1, ?1)").bind(now),
-    ...L.map(([d, x]) => db.prepare("INSERT OR IGNORE INTO mlposts (id, user, world, name, kind, text, data, see, auto, t) VALUES (?, 'news', '', 'Maple Leaf', 'news', '', ?, 'all', 1, ?)").bind("news" + d, JSON.stringify({day: d, ...x}), Math.min(now, Date.parse(d) + 29 * 36e5))),
+    ...L.map(([d, x]) => db.prepare("INSERT OR IGNORE INTO mlposts (id, user, world, name, kind, text, data, see, auto, t) VALUES (?, 'news', '', 'Maple Leaf', 'news', '', ?, 'all', 1, ?)").bind("news" + d, JSON.stringify({day: d, ...x}), Math.min(now, Date.parse(d) + ML_NEWSAT))),
     db.prepare("UPDATE hub86 SET data = ? WHERE k = 'mlnews'").bind(L[L.length - 1][0])]);
+}
+// on RUN_CRON, also when nobody has a page open. GitHub starts its own schedule up to 9 hours late, so from 1:00 UTC on this starts the Action that makes yesterday's news, again every hour until it is there
+async function newsRun(env){
+  const db = env.DB, now = Date.now(), day = new Date(now - 864e5).toISOString().slice(0, 10); if ((await offKeys(env)).includes("mlnews")) return; await mlNews(env, now);
+  if (!env.STATREC_TOKEN || new Date(now).getUTCHours() < 1 || !(await db.prepare("INSERT INTO hub86 (k, data, t) VALUES ('newsrun', NULL, ?1) ON CONFLICT(k) DO UPDATE SET t = ?1 WHERE t < ?1 - 3540000").bind(now).run()).meta.changes) return;
+  const p = await fetch(ML_PAPER, {headers: {"User-Agent": "damagecheck.it/1.0"}}); if (p.ok && (await p.json())[day]) return;
+  const r = await fetch(`https://api.github.com/repos/${STATREC_REPO}/actions/workflows/news.yml/dispatches`, {method: "POST", headers: {"Authorization": `Bearer ${env.STATREC_TOKEN}`, "User-Agent": "damagecheck-admin", "X-GitHub-Api-Version": "2022-11-28", "Accept": "application/vnd.github+json", "Content-Type": "application/json"}, body: JSON.stringify({ref: "main"})});
+  if (r.status !== 204) throw new Error("GitHub " + r.status);
 }
 let mlAt = 0;
 async function mlTick(env){
