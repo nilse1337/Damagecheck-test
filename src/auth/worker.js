@@ -486,7 +486,7 @@ const ANN_OWN = ["xmas", "border", "medal", "thanks", "update", "banner"], ANN_K
 const oneOf = (v, L) => L.includes(v) ? v : L[0], annT = v => Number.isFinite(v) && v > 0 ? Math.round(v) : null;
 const annConf = b => ({who: oneOf(b.who, ["all", "in", "out", "new", "char", "admin"]), cls: ["beginner", "warrior", "magician", "bowman", "thief"].filter(c => Array.isArray(b.cls) && b.cls.includes(c)),
   lvMin: cNum(b.lvMin, 200) || null, lvMax: cNum(b.lvMax, 200) || null, dev: oneOf(b.dev, ["all", "pc", "phone"]), from: annT(b.from), to: annT(b.to)});
-const annShow = b => ({at: oneOf(b.at, ["open", "scan"]), freq: oneOf(b.freq, ["once", "day", "visit"]), pos: oneOf(b.pos, ["left", "top", "middle", "bottom"]), secs: oneOf(b.secs, [0, 8, 15]),
+const annShow = b => ({at: oneOf(b.at, ["open", "scan"]), freq: oneOf(b.freq, ["once", "day", "visit"]), pos: oneOf(b.pos, ["left", "top", "middle", "bottom"]), secs: Math.round(cNum(b.secs, 3600) || 0),
   link: /^(#[\w\/=?&%.,-]{1,300}|https:\/\/[^\s"'<>]{4,300})$/.test(b.link || "") ? b.link : ""});
 const annText = b => ({title: plain(b.title, 80), text: plain(b.text, 400), button: plain(b.button, 30)});
 const annRow = async (env, id) => { const r = await env.DB.prepare("SELECT data, t FROM announcements WHERE id = ?").bind(id).first(); return r && {t: r.t, d: JSON.parse(r.data)}; };
