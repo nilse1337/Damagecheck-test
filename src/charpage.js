@@ -16,8 +16,19 @@ async function charSend(withGear){
     if (r.ok && !r.saved && window.__dcIn()) toast(`${esc(c.name)} is already claimed by another Discord account, so its page wasn't changed.`);
     if (r.ok){ CLM.set(cpId(c), !r.saved && window.__dcIn() || !!r.claimed); if (r.claimed && !$("cbClaim").hidden) toast(`✓ ${esc(c.name)} is claimed, it's yours now`); renderCharHead(); renderHistory(); }
     if (cpKey()){ CP.key = null; renderCharPage(); }
+    if (r.ok) styleSend(true);
   } catch(e){}
 }
+/* without a login: which style goes with the character you scanned, for the numbers on the admin page (an account sends its own, auth.js). Only when it changed, or after a scan */
+async function styleSend(again){
+  if (!window.__dcPost || window.__dcIn() || window.__newUser || window.__win || window.__party || !S.scanOf) return;
+  try {
+    const style = localStorage.getItem("msacc-style") || "1", k = S.scanOf + " " + style, [world, name] = S.scanOf.split("/"); if (!again && localStorage.getItem("msacc-stylesent") === k) return;
+    if ((await window.__dcPost("/style", {world, name, style})).ok) localStorage.setItem("msacc-stylesent", k);
+  } catch(e){}
+}
+setTimeout(styleSend, 5000);   // after the login and the style of the season are known
+document.addEventListener("click", ev => { if (ev.target.closest(".dbgstyle [data-st]")) setTimeout(styleSend, 0); });
 document.addEventListener("click", ev => {
   if (ev.target.closest("#impApply,#impNext") && window.__scanDebug && impReady()){
     const c = IMPW.nmWorld; if (c && charKey(c.name) === charKey($("impName").value)) crWorld(c.world, c.name);   // before the values are applied (nameKnown)
