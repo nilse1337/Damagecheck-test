@@ -1,4 +1,4 @@
-// The yellow ! on tiles you have not used yet: on every tile but the questions, gone for good after a mouse over (phones: a tap). Run after a build: node src/test/tileunused_test.js [site folder] [screenshot folder]
+// The yellow ! on the + and on the choices behind it that were never on your page: not on tiles in use, gone for good after a mouse over (phones: a tap). Run after a build: node src/test/tileunused_test.js [site folder] [screenshot folder]
 const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs'),path=require('path');
 const R=path.join(__dirname,'../..'),B=process.argv[2]||R,OUT=process.argv[3],K='msacc-fire-ice-v4';
 const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'image/webp',png:'image/png',woff2:'font/woff2'};
@@ -9,16 +9,17 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   if(S)await c.addInitScript(([k,s])=>{if(!localStorage.getItem(k))localStorage.setItem(k,s)},[K,JSON.stringify(S)]);
   const p=await c.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));await p.goto('https://damagecheck.it/');await p.waitForSelector('#summary .tile',{state:'attached'});
   if(await p.isVisible('#welcomeClose'))await p.click('#welcomeClose');return p;};
- const marks=p=>p.$$eval('#summary .tile.unused',e=>e.map(x=>x.dataset.tid).sort());
- for(const [n,vp] of [['pc',{width:1500,height:900}],['phone',{width:390,height:844}]]){
-  const p=await open(vp,{tiles:['acc','train','weak','dmg',{id:'abc',k:'boss'}],tileMoved:1,charImported:1}),tel=n==='phone';
-  const all=await marks(p);assert.deepEqual(all,['abc','acc','dmg','train'],n);
-  await p.locator('#glanceBox').scrollIntoViewIfNeeded();
-  if(OUT){await p.waitForTimeout(900);await p.screenshot({path:`${OUT}/${n}.png`});}
-  const t=p.locator('#summary .tile[data-tid=acc] .lbl');await t.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));if(tel)await t.tap({force:true});else await t.hover({force:true});
-  assert.deepEqual(await marks(p),['abc','dmg','train'],n+': only this one goes');
-  if(OUT&&!tel){await p.waitForTimeout(400);await p.screenshot({path:`${OUT}/${n}_na.png`});}
-  await p.reload();await p.waitForSelector('#summary .tile.unused',{state:'attached'});assert(!(await marks(p)).includes('acc'),n+': stays away');
+ const cards=p=>p.$$eval('.tpcard.unused',e=>e.map(x=>x.dataset.tilekind)),plus=p=>p.locator('#summary .tadd.unused').count();
+ for(const [n,vp,light] of [['pc',{width:1500,height:900}],['pc_licht',{width:1500,height:900},1],['phone',{width:390,height:844}]]){
+  const p=await open(vp,{tiles:['acc','train',{id:'abc',k:'boss'}],tileOff:['weak','dmg'],tileMoved:1,charImported:1,...(light?{theme:'light'}:{})}),tel=n==='phone';
+  const shot=async x=>{if(OUT){await p.waitForTimeout(700);await p.screenshot({path:`${OUT}/${n}_${x}.png`});}},add=p.locator('#summary .tadd[data-tileadd=r]:not(.txtra)'),at=l=>l.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+  assert.equal(await p.locator('#summary .tile.unused:not(.tadd)').count(),0,n+': not on tiles in use');assert(await plus(p),n+': on the +');await at(add);await shot('plus');
+  if(!tel){await add.hover();assert.equal(await plus(p),0,n+': gone from the +');}
+  if(tel)await add.tap();else await add.click();
+  const L=await cards(p);assert(L.includes('mesos')&&L.includes('dmg'),n);for(const k of ['acc','exph','boss'])assert(!L.includes(k),n+': in use '+k);
+  await p.mouse.move(0,0);await shot('lijst');const c=p.locator('.tpcard[data-tilekind=mesos]');await at(c);if(tel)await c.tap();else await c.hover();
+  assert(!(await cards(p)).includes('mesos'),n+': gone after a mouse over');
+  await p.reload();await p.waitForSelector('#summary .tadd',{state:'attached'});assert.equal(await plus(p),0,n+': the + stays without');
+  await at(add);if(tel)await add.tap();else await add.click();const M=await cards(p);assert(!M.includes('mesos')&&M.includes('lvl'),n+': stays away');
   assert(!p.errs.length,p.errs.join());console.log(n,'ok');await p.context().close();}
- const q=await open({width:1500,height:900});assert.deepEqual(await marks(q),[],'not on the questions');console.log('new visitor ok');
  await b.close();})().catch(e=>{console.error(e);process.exit(1)});
