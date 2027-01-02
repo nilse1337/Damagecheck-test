@@ -4334,9 +4334,11 @@ function setTiles(sm, html){
 /* a yellow ! in the window behind the + on every choice you never had on your page, and on the + itself; it goes for good once the mouse was on it (phones: once you tap it). In this browser only. A class, not in the tile's HTML: setTiles would draw the tile again */
 const TUSED_KEY = "dc_tused_v1", tileUseKey = x => tileSig(x).replace(/^mob:.*/, "mob"); let TUSED = []; try { TUSED = JSON.parse(localStorage.getItem(TUSED_KEY)) || []; } catch(e){}
 function tileUse(L){ const n = L.filter(k => !TUSED.includes(k)); if (!n.length) return; TUSED.push(...n); try { localStorage.setItem(TUSED_KEY, JSON.stringify(TUSED)); } catch(e){} }
-function tileMarks(){ tileUse(tilesOn().filter(x => x.k !== "ask").map(tileUseKey)); document.querySelectorAll("#summary .tadd").forEach(e => e.classList.toggle("unused", !TUSED.includes("+") && !e.classList.contains("txtra"))); }
+// the + gets its ! back when we add a new kind of tile: it remembers the kinds it had when the mouse was on it
+const tilePlus = () => [...TILE_KINDS, ...GTILE_KINDS].map(x => tileUseKey(x[4])).filter(k => !TUSED.includes(k) && !TUSED.includes("+" + k));
+function tileMarks(){ tileUse(tilesOn().filter(x => x.k !== "ask").map(tileUseKey)); const n = tilePlus().length; document.querySelectorAll("#summary .tadd").forEach(e => e.classList.toggle("unused", n > 0 && !e.classList.contains("txtra"))); }
 ["mouseover", "focusin"].forEach(t => document.addEventListener(t, ev => { const el = ev.target.closest && ev.target.closest(".tadd,.tpcard.unused"); if (!el) return;
-  if (el.dataset.tilekind){ tileUse([tileUseKey(tileKind(el.dataset.tilekind)[4])]); el.classList.remove("unused"); } else { tileUse(["+"]); tileMarks(); } }));
+  if (el.dataset.tilekind){ tileUse([tileUseKey(tileKind(el.dataset.tilekind)[4])]); el.classList.remove("unused"); } else { tileUse(tilePlus().map(k => "+" + k)); tileMarks(); } }));
 /* ---------- the scan box on the "Time to level up" tile: only your stat window ----------
    always there, so you can update your EXP: share the MapleStory screen, paste (click, then Ctrl+V), or open (or drop) a screenshot. Without screen sharing (phones) only the picture */
 let LV_SEL = false;   // where Ctrl+V goes: "tile" = that box, "char" = the character block (cbSel)

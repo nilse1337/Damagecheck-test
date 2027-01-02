@@ -21,5 +21,8 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   assert(!(await cards(p)).includes('mesos'),n+': gone after a mouse over');
   await p.reload();await p.waitForSelector('#summary .tadd',{state:'attached'});assert.equal(await plus(p),0,n+': the + stays without');
   await at(add);if(tel)await add.tap();else await add.click();const M=await cards(p);assert(!M.includes('mesos')&&M.includes('lvl'),n+': stays away');
+  // a kind of tile we add later: the + gets its ! back
+  await p.evaluate(()=>{const k='dc_tused_v1';localStorage.setItem(k,JSON.stringify(JSON.parse(localStorage.getItem(k)).filter(x=>x!=='+lvl')))});await p.reload();await p.waitForSelector('#summary .tadd',{state:'attached'});
+  assert(await plus(p),n+': a new kind shows on the +');assert.equal(await p.locator('#summary .tile.unused:not(.tadd)').count(),0);
   assert(!p.errs.length,p.errs.join());console.log(n,'ok');await p.context().close();}
  await b.close();})().catch(e=>{console.error(e);process.exit(1)});
