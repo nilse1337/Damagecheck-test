@@ -152,11 +152,12 @@ h3{margin:0 0 8px;font-size:15px}
 /* cards under each other in as many columns as fit, so the page is filled from left to right and no row gets long */
 .home{columns:3 340px;column-gap:12px}.home .card,.nums{width:auto;margin:0 0 12px;min-width:0;break-inside:avoid;overflow:visible}
 .nums dl{margin:0}.nums dl div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.nums dl div:first-child{border:0}.nums dt{color:var(--muted)}.nums dt::first-letter{text-transform:uppercase}.nums dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
-.nums.two{width:760px}.nums.two dl{columns:2 260px;column-gap:40px}.nums.two dl div{break-inside:avoid;border-top:0;border-bottom:1px solid var(--line)}
+.nums.two{width:760px}.nums.two dl{display:grid;column-gap:40px}@media (min-width:640px){.nums.two dl{grid:repeat(3,auto)/auto-flow 1fr}}.nums.two dl div,.nums.two dl div:first-child{border:0;border-bottom:1px solid var(--line)}
 .hb{display:grid;grid-template-columns:fit-content(55%) minmax(60px,1fr) max-content;gap:7px 12px;align-items:center;font-size:14px}.hb span{overflow-wrap:anywhere}.hb i{height:10px;border-radius:0 4px 4px 0;background:var(--acc);min-width:2px}.hb b{text-align:right;font-variant-numeric:tabular-nums}
 .hd{display:flex;gap:2px;height:120px;border-bottom:1px solid var(--line)}.hd div{flex:1;position:relative;display:flex;align-items:flex-end}.hd i{flex:1;border-radius:4px 4px 0 0;background:var(--acc)}.hd div:hover i{background:#8b95f7}
 .hd div:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);z-index:3;padding:4px 9px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);font-size:13px;white-space:nowrap;pointer-events:none}.hd div:nth-child(-n+5):hover::after{left:0;transform:none}.hd div:nth-last-child(-n+5):hover::after{left:auto;right:0;transform:none}
 .hx{display:flex;justify-content:space-between;margin-top:6px}
+.nums [data-tip]{position:relative;cursor:help}.nums [data-tip]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.nums [data-tip]:is(:hover,:focus)::after{content:attr(data-tip);position:absolute;top:100%;left:0;z-index:3;box-sizing:border-box;width:max-content;max-width:min(340px,100%);padding:8px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.45);font-size:13px;line-height:1.45;pointer-events:none}
 /* announcements */
 .anntab td:first-child{width:80px}@media (min-width:901px){.anntab th:nth-child(3){width:260px}.anntab th:nth-child(4){width:220px}}.anntab td:nth-child(2){min-width:240px;white-space:normal!important}.anntab .fold{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}.anntab .fold:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:0;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}dialog::backdrop{background:rgba(4,8,18,.7)}
@@ -258,7 +259,7 @@ main.addEventListener("click", e => { const r = e.target.closest("[data-user]");
 
 /* ---- home: everything that is collected, in numbers (counts: /admin/stats; accounts: the list of the Accounts page) ---- */
 const num = n => Math.round(n || 0).toLocaleString("en-US");
-const rows = (t, L, cls = "") => `<div class="card nums${cls}">${t ? `<h3>${t}</h3>` : ""}<dl>${L.map(([n, l]) => `<div><dt>${l}</dt><dd>${typeof n === "string" ? n : num(n)}</dd></div>`).join("")}</dl></div>`;
+const rows = (t, L, cls = "") => `<div class="card nums${cls}">${t ? `<h3>${t}</h3>` : ""}<dl>${L.map(([n, l, tip]) => `<div${tip ? ` tabindex="0" data-tip="${esc(tip)}"` : ""}><dt>${l}</dt><dd>${typeof n === "string" ? n : num(n)}</dd></div>`).join("")}</dl></div>`;
 const hbars = (t, L) => { const max = Math.max(1, ...L.map(x => x[1])); return `<div class="card"><h3>${t}</h3>${L.length ? `<div class="hb">${L.map(([l, n]) => `<span>${esc(l)}</span><i style="width:${n / max * 100}%"></i><b>${num(n)}</b>`).join("")}</div>` : `<p class="muted">Nothing yet.</p>`}</div>`; };
 // 30 days, today last: v[0] = 29 days ago
 const hdays = (t, v) => { const max = Math.max(1, ...v), date = i => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return d.toLocaleDateString("en-GB", {day: "numeric", month: "short"}); };
@@ -299,7 +300,13 @@ async function showUsers(){
   await loadUsers(); if (view !== "users") return;
   const tot = USERS.reduce((a, u) => (a.sess += u.sessions || 0, a.rep += u.reports || 0, a.chars += u.cname || u.lv ? 1 : 0, a), {sess: 0, rep: 0, chars: 0});
   const day = Date.now() - 864e5, week = Date.now() - 7 * 864e5;
-  main.innerHTML = `${rows("", [[USERS.length, "accounts"], [tot.chars, "with a saved character"], [USERS.filter(u => u.updated > day).length, "saved today"], [USERS.filter(u => u.updated > week).length, "saved this week"], [tot.sess, "active logins"], [tot.rep, "reports from accounts"]], " two")}
+  main.innerHTML = `${rows("", [
+    [USERS.length, "accounts", "Everyone who has logged in with Discord at least once. Deleted accounts don't count."],
+    [tot.chars, "with a saved character", "Accounts with a character saved in them: a name or at least a level. The others logged in but never scanned or filled in a character."],
+    [USERS.filter(u => u.updated > day).length, "saved today", "Accounts whose data was saved in the last 24 hours. The site saves by itself when a logged-in player changes something, such as a new scan."],
+    [USERS.filter(u => u.updated > week).length, "saved this week", "The same as saved today, but for the last 7 days."],
+    [tot.sess, "active logins", "Logins that still work; each one lasts 30 days. Someone logged in on a PC and a phone counts twice. It is not the number of people online now."],
+    [tot.rep, "reports from accounts", "Everything the scanner sent in from players who were logged in: stat window scans, equipment scans and item feedback. Scans from visitors without a login don't count, and neither do reports an admin removed."]], " two")}
     <p class="count" id="cnt"></p><div id="tbl" class="tb"></div>`;
   table();
 }
