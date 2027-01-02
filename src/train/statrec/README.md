@@ -46,6 +46,10 @@ stretched 4 times, name strip only (at most 40 per name, counted 4 times), names
 25600, `INIT=statrec.pt LR=4e-4`, 30 min. Shipped: 0.2 old + 0.8 new. Kept-apart names 328 -> 365 of 430 strips (I = l), 42 test photos 883 -> 885 of 888,
 20 photos kept apart 381 -> 380 of 423.
 
+2 Jan 2027: letters that touch ("tyty" was read as "Tyly"). `synth.py` now gives letters their real spacing (`namefont.json`: row, rows, left bearing, advance), `names.py` paints made-up
+names on clean PC captures and smooths them like a stretched window, plus the names of 118 newer PC scans. 5 epochs of 25600, `INIT=statrec.pt LR=4e-4`, 25 min. Shipped: 0.3 old + 0.7 new.
+tyty itself was never trained on: 0 -> 10 of 10 strips. 42 test photos 885 -> 886 of 888, 20 photos kept apart 380 -> 379 of 423, kept-apart names 365 -> 385 of 430 and 114 -> 117 of 130.
+
 ## Photos that can't be read
 `statFault` (src/statrec.js) calls a photo "bright" or "blur"; the camera then takes a new one and a gallery photo gets a notice.
 After changing it: `node src/test/photo_fault.js <debug clone>` (42 readable photos + the bad ones in `src/test/photo_fault.json`).

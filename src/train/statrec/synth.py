@@ -29,26 +29,27 @@ def rand_name():
 
 def rename(win, Hl, name):
     """paint another name over the NAME field of a clean capture, in the game's name font (Arial 12 px, no smoothing)"""
-    pts = cv2.perspectiveTransform(np.float32([[[117, 66], [350, 66], [350, 94], [117, 94]]]), Hl)[0]
+    pts = cv2.perspectiveTransform(np.float32([[[115, 65], [352, 65], [352, 96], [115, 96]]]), Hl)[0]
     x0, y0 = int(pts[0][0]), int(pts[0][1]); x1, y1 = int(pts[2][0]), int(pts[2][1])
     reg = win[y0:y1, x0:x1].astype(np.float32); g = reg.mean(2)
     bgv = np.median(g); dark = g < bgv - 50
     if dark.sum() < 20: return None
     ys, xs = np.where(dark); tx, ty = xs.min(), ys.min()
     hgt = np.percentile(ys, 95) - ty + 1; sc = max(1, int(round(hgt / 9.5)))
+    if not 8.5 <= hgt / sc <= 12.5 or abs((y1 - y0) / 15.5 - sc) > 0.25: return None   # not the name's letters that were measured
     col = np.median(reg[dark], 0)
     bgc = np.median(reg[~dark], 0)
     out = win.copy(); out[y0:y1, x0:x1] = bgc.astype(np.uint8)
     x = tx
     for ch in name:
         if ch not in FONT: continue
-        off, rows = FONT[ch]; rows = rows.split("|")
+        off, rows, left, adv = FONT[ch]; rows = rows.split("|")   # left, adv: Arial's own spacing, so "ty" and "ry" touch like in the game
         for r, row in enumerate(rows):
             for c, v in enumerate(row):
                 if v == "#":
-                    yy = y0 + ty + (off + r) * sc; xx = x0 + x + c * sc
+                    yy = y0 + ty + (off + r) * sc; xx = x0 + x + (left + c) * sc
                     out[yy:yy + sc, xx:xx + sc] = col.astype(np.uint8)
-        x += (len(rows[0]) + 1) * sc
+        x += adv * sc
     if x0 + x > x1: return None
     return out
 
