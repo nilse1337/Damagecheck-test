@@ -3207,7 +3207,7 @@ html body #summary .tile.tile.drag{z-index:20!important;opacity:.94!important;tr
 html.tiledrag,html.tiledrag *{cursor:grabbing!important}#summary.dragging .tile:not(.drag) *{pointer-events:none}#summary.dragging .tsplit > .tsv,#summary.dragging .tctl{opacity:0!important}
 /* the window with the choices */
 #tilePick .panel{width:auto;max-width:min(860px,100%)}#tpList .tpcat{margin-top:10px;padding:10px;border:1px solid color-mix(in srgb,var(--cc) 38%,transparent);border-radius:14px;background:color-mix(in srgb,var(--cc) 11%,transparent)}
-#tpList h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px;line-height:1.2;color:color-mix(in srgb,var(--cc) 45%,var(--text))}#tpList .itic{background:none;width:36px}#tpList .itic .skic{width:32px;height:32px}
+#tpList h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:16px;line-height:1.2;color:color-mix(in srgb,var(--cc) 45%,var(--text))}#tpList .itic{background:none;width:36px}#tpList .itic img:is([src*="mates"],[src*="pals"]){max-width:38px;max-height:36px;margin:4px 0 0 4px;image-rendering:auto}#tpList .itic .skic{width:32px;height:32px}
 #tpList > .note{margin:0}
 /* the first tiles of a new visitor: a question with three choices */
 #summary .tile[data-ask] > :is(.v,.s),#summary .tile[data-ask] [data-tilechange]:not(.tamore){display:none}html body #summary .tile.tile[data-ask] .th{padding-right:36px!important}html body #summary .tile[data-ask] .th .lbl{padding-right:0!important;white-space:nowrap}
@@ -4461,8 +4461,8 @@ const TILE_CATS = [
   ["📊", "Level and job", "#a855f7", "lvl prog job quest"],
   ["👥", "Guild and friends", "#14b8a6", "guild gme mates rivals gjoin friends social party"],
   ["🎲", "Surprise", "#ec4899", "rnd"]];
-/* their pictures in that window, from the game: an item (icons/), a monster (mobs/pic/) or an attack (SKILL_ICONS); the emoji is only there for when a picture does not load */
-const TILE_PIC = {exph:"double-stab", exphr:"../mobs/pic/9", exp:"../mobs/pic/8", mesos:"9000001", mapx:"4031028", mapm:"9000003", one:"1312005", weak:"fire-arrow", high:"../mobs/pic/48", mob:"4031045", acc:"2002002", boss:"3000056", lvl:"4000151", quest:"2430047", guild:"1092009", gme:"1002122", mates:"1092003", gjoin:"4001002", rivals:"1302010", friends:"4080000", party:"4001001", social:"1032023", dmg:"power-strike", third:"panic", prog:"4031154", hit:"s4000000", rnd:"3020000", perf:"1002088", upg:"3030000", slots:"2043003", next:"1072046", job:"4031152", stat:"5050100",
+/* their pictures in that window, from the game: an item (icons/; the ones with a name: scripts/build_tilepics.py), a monster (mobs/pic/) or an attack (SKILL_ICONS); the emoji is only there for when a picture does not load */
+const TILE_PIC = {exph:"double-stab", exphr:"../mobs/pic/9", exp:"../mobs/pic/8", mesos:"9000001", mapx:"4031028", mapm:"9000003", one:"1312005", weak:"fire-arrow", high:"../mobs/pic/48", mob:"4031045", acc:"2002002", boss:"3000056", lvl:"4031006", quest:"2430047", guild:"1092009", gme:"1002122", mates:"mates", gjoin:"4001002", rivals:"1302010", friends:"pals", party:"4001001", social:"news", dmg:"power-strike", third:"panic", prog:"rise", hit:"s4000000", rnd:"3020000", perf:"1002088", upg:"3030000", slots:"2043003", next:"gear10", job:"4031152", stat:"dmgup",
   "Where to train":"3000057", "Monster goals":"3000055", "Your damage":"slash-blast", "Your gear":"1092012", "Level and job":"s1100000", "Guild and friends":"1092010", "Surprise":"4031126"};
 const tilePic = (k, emo) => SKILL_ICONS[TILE_PIC[k]] ? `<span class="itic">${skIcon(TILE_PIC[k])}</span>` : itIcon(TILE_PIC[k], emo);
 const tileKind = k => TILE_KINDS.find(x => x[0] === k) || GTILE_KINDS.find(x => x[0] === k);
