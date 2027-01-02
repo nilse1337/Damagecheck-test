@@ -1015,6 +1015,7 @@ async function showStyles(){
 /* ---- everything that runs by itself, with an on/off switch (list: SWITCHES in the login Worker) ---- */
 // the last run of a GitHub Action (the login Worker looks every 15 minutes), and why it failed according to Claude
 const runLine = r => { if (!r) return ""; const ok = r.res === "success";
+  if (!r.url) return `<div class="small" style="margin-top:6px">Last run: ${esc(when(r.t))}<span class="tag ${ok ? "ok" : "red"}">${ok ? "succeeded" : "failed"}</span><div class="muted" style="margin-top:4px">${esc(r.why)}</div></div>`;   // a job of the login Worker itself
   return `<div class="small" style="margin-top:6px">Last run: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(when(r.t))}</a><span class="tag ${ok ? "ok" : "red"}">${ok ? "succeeded" : "failed"}</span>${ok ? "" : `<div class="${r.why ? "" : "muted"}" style="margin-top:4px">${r.why ? `<b>Cause, found by Claude:</b> ${esc(r.why)}` : r.state === "busy" ? "Claude is looking for the cause…" : r.state === "off" ? "Claude isn't connected yet, so the cause isn't known." : "No cause found."}</div>`}</div>`; };
 async function showActions(){
   const j = await load("/admin/switches");
