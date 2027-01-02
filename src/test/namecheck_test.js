@@ -20,7 +20,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   const acc = async id => JSON.parse((await db.prepare("SELECT data FROM users WHERE id = ?").bind(id).first()).data).S.charName;
 
   // s1 one letter wrong; s2 a letter too many, with another job and fame; s3 I read as l; s4 known; s5 two characters fit; s6 two letters wrong; s7 another fame; s8 scanned today; s9 corrected by an admin before
-  await scan("s1", "Tyly", "fpwizard", 81, 2, "22222"); await scan("s2", "BriloW", "page", 58); await scan("s3", "KooriSaIad", "ilwizard", 87); await scan("s4", "Goodname", "assassin", 60); await scan("s5", "Twinc", "bandit", 40);
+  await scan("s1", "Tyly", "fpwizard", 81, 2, "22222"); await scan("s2", "BriloW", "page", 58); await db.prepare("INSERT INTO chars (world, name, shown, level, job, t, data, lvby) VALUES ('windia', 'brilow', 'BriloW', 58, 'page', ?, '{}', 'scan')").bind(now - 2 * D).run(); await scan("s3", "KooriSaIad", "ilwizard", 87); await scan("s4", "Goodname", "assassin", 60); await scan("s5", "Twinc", "bandit", 40);
   await scan("s6", "Foxins", "assassin", 40); await scan("s7", "Lonesy", "hunter", 50); await scan("s8", "Tyly", "fpwizard", 81, 0.5); await scan("s9", "Tyly", "fpwizard", 81); await db.prepare("UPDATE reports SET namok = 1 WHERE id = 's9'").run();
   // accounts: 22222 has the misread name of s1; 33333 never scanned; 44444 is from today; 55555's match is somebody else's character
   await user("22222", "Tyly", "fpwizard", 81, 49); await user("33333", "KooriSalud", "ilwizard", 88, 42); await user("44444", "Tyly", "fpwizard", 81, 49, 0.5); await user("55555", "Takem", "hunter", 50, 30);
@@ -30,6 +30,7 @@ const {Miniflare} = require("miniflare"), assert = require("assert"), fs = requi
   down = true; await tick(); assert.equal((await run("namecheck")).res, "failure"); assert.equal((await run("fillall")).res, "failure"); assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM reports WHERE namet IS NOT NULL").first()).n, 0); down = false;
   for (let i = 0; i < 4; i++) await tick();
   assert.deepEqual(await names(), {s1: "tyty", s2: "Brilo", s3: "KooriSalad", s4: "Goodname", s5: "Twinc", s6: "Foxins", s7: "Lonesy", s8: "Tyly", s9: "Tyly"});
+  assert.equal((await db.prepare("SELECT job FROM chars WHERE name = 'brilo'").first()).job, "spearman");   // read as page: ClassicRank's job on its page
   assert.equal(await acc("22222"), "tyty"); assert.equal(await acc("33333"), "KooriSalad"); assert.equal(await acc("44444"), "Tyly"); assert.equal(await acc("55555"), "Takem");
   assert((await db.prepare("SELECT updated FROM users WHERE id = '22222'").first()).updated > 5);   // so its devices take it over
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'namescan' AND detail LIKE '%daily check%'").first()).n, 4); assert.equal((await run("namecheck")).res, "success");
