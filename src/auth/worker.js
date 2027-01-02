@@ -889,7 +889,7 @@ async function medals(req, env, user, out){
    GET /chars?world=&name=a&stats=1   {stats: [[ms, st], …]}: the stats of its scans over time, oldest first. Nothing for others when the claimer hides the stats or the levels
    POST /score {chars: [{world, name, t, score, scoreV}]}   … and sends it here. Only where there is none yet, only the claimer or an admin
    POST /hide {world, name, hide: [parts]}   what others don't get to see (CHAR_PARTS), only the claimer. The claimer still gets everything, with hide = the list
-   POST /unclaim {world, name}     let go of a character: the claimer or an admin */
+   POST /unclaim {world, name}     let go of a character: only the claimer, not an admin either (Niels, 2 Jan) */
 const CHAR_PARTS = {score: ["score", "scoreV"], stats: ["st"], gear: ["gear"], exp: ["exp"], build: ["build", "skill", "skillLv"], fame: ["fame"], levels: ["levels"], posts: []};   // part of the page → fields. Kept in chars.hide as ",score,gear,"
 const charHides = (r, k) => (r.hide || "").includes("," + k + ",");
 const CHARS_PUBLIC = true;   // Niels, 25 Dec: every scan may be public, old ones too. False = visitors only get characters claimed by an owner (ADMIN_IDS) and their own; admins get everything
@@ -1152,9 +1152,9 @@ async function putScores(req, env, user, out){
   return out({ok: true, n: r.meta.changes});
 }
 async function chars(url, env, user, out){
-  const q = k => url.searchParams.get(k), world = q("world"), adm = !!user && await isAdmin(env, user.id);
+  const q = k => url.searchParams.get(k), world = q("world");
   const full = r => { const {gearAt, gearLoose, ...d} = JSON.parse(r.data); if (!r.user || gearLoose) delete d.gear;   // equipment is only for a claimed character's page, and only what its claimer scanned; the admin page has the rest
-    const mine = !!user && r.user === user.id, hide = Object.keys(CHAR_PARTS).filter(k => charHides(r, k)), c = {...d, ...charRow(r), hide, mine, can: !!r.user && (adm || mine), open: r.level > 0 && !r.fault && (CHARS_PUBLIC || owners(env).includes(r.user)), fault: mine && r.fault || undefined};
+    const mine = !!user && r.user === user.id, hide = Object.keys(CHAR_PARTS).filter(k => charHides(r, k)), c = {...d, ...charRow(r), hide, mine, can: mine, open: r.level > 0 && !r.fault && (CHARS_PUBLIC || owners(env).includes(r.user)), fault: mine && r.fault || undefined};
     if (mine) c.score = r.score; else hide.forEach(k => CHAR_PARTS[k].forEach(f => delete c[f])); return c; };
   if (q("mine")){ if (!user) return out({ok: false, error: "not logged in"}, 401);
     try { await fillChars(env, user.id); } catch (e) { console.log("fill", e.message); }
@@ -1228,9 +1228,9 @@ async function hubPower(env){
 }
 async function unclaim(req, env, user, out){
   const b = await readSmall(req) || {};
-  const adm = await isAdmin(env, user.id) ? 1 : 0, bind = [String(b.world), String(b.name).toLowerCase(), adm, user.id];
-  const [, r] = await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO charfree (world, name, user) SELECT world, name, user FROM chars WHERE world = ?1 AND name = ?2 AND user IS NOT NULL AND (?3 OR user = ?4)").bind(...bind),
-    env.DB.prepare("UPDATE chars SET user = NULL, claimed = NULL, data = json_remove(data, '$.gear', '$.gearAt', '$.gearLoose') WHERE world = ?1 AND name = ?2 AND user IS NOT NULL AND (?3 OR user = ?4)").bind(...bind)]);
+  const bind = [String(b.world), String(b.name).toLowerCase(), user.id];
+  const [, r] = await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO charfree (world, name, user) SELECT world, name, user FROM chars WHERE world = ?1 AND name = ?2 AND user = ?3").bind(...bind),
+    env.DB.prepare("UPDATE chars SET user = NULL, claimed = NULL, data = json_remove(data, '$.gear', '$.gearAt', '$.gearLoose') WHERE world = ?1 AND name = ?2 AND user = ?3").bind(...bind)]);
   return r.meta.changes ? out({ok: true}) : out({ok: false, error: "not yours"}, 403);
 }
 async function hideParts(req, env, user, out){
