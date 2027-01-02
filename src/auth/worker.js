@@ -2060,6 +2060,14 @@ function mlData(kind, b){
     : kind === "grind" ? {min: n(b.min, 1440), exp: n(b.exp, 1e10), mesos: n(b.mesos, 1e10), map: s(b.map, 60) || undefined, mid: id(b.mid, /^\d{9}$/), drops: drops.length ? drops : undefined} : {};
   return kind === "drop" && !d.item || kind === "scroll" && (!d.item || d.ok > d.of) || kind === "grind" && !d.min ? null : d;
 }
+// who is in a guild ("world/name"), from ClassicRank, kept for an hour. [] = no such guild, false = no answer now
+async function mlGuild(env, worlds, name){
+  const L = []; for (const w of worlds){ const k = `crg:${w}/${name.toLowerCase()}`, old = await env.DB.prepare("SELECT data FROM hub86 WHERE k = ? AND t > ?").bind(k, Date.now() - 36e5).first(); let R = old && JSON.parse(old.data);
+    if (!R){ if (!env.CLASSICRANK_KEY || !await crRoom(env, 1)) return false; try { const t = await crGet(env, `/guilds/${w}/${encodeURIComponent(name)}`); R = t ? (JSON.parse(t).data.roster || []).filter(m => !m.probably_left).map(m => `${w}/${String(m.name).toLowerCase()}`) : []; } catch (e) { console.log("guild", e.message); return false; }
+      await env.DB.prepare("INSERT OR REPLACE INTO hub86 (k, data, t) VALUES (?, ?, ?)").bind(k, JSON.stringify(R), Date.now()).run(); }
+    L.push(...R); }
+  return L;
+}
 async function social(req, env, user, origin, out){
   const raw = await req.text(); let b; try { b = raw.length > ML_PIC + 12000 ? null : JSON.parse(raw); } catch (e) {} if (!b || typeof b !== "object") return out({ok: false, error: raw.length > ML_PIC ? "too big" : "bad json"}, 400);
   const db = env.DB, me = user.id, now = Date.now(), op = String(b.op), q = (s, ...v) => db.prepare(s).bind(...v), rows = async (s, ...v) => (await q(s, ...v).all()).results, bad = (error, st = 400) => out({ok: false, error}, st), J = JSON.stringify;
@@ -2117,12 +2125,23 @@ async function social(req, env, user, origin, out){
   if (op === "who"){ const id = await one(b.pid), [p] = id ? await people([id]) : []; if (!p) return bad("not found", 404); const x = await q("SELECT bio, auto, t FROM mlusers WHERE user = ?", id).first(), off = mlAuto(JSON.parse(x.auto)).off;
     const n = await q(`SELECT (SELECT COUNT(*) FROM (${ML_BUDS})) AS buds, (SELECT COUNT(*) FROM mlposts WHERE user = ?1) AS posts, (SELECT COUNT(*) FROM mlleafs WHERE post IN (SELECT id FROM mlposts WHERE user = ?1)) AS leafs`, id).first();
     return out({ok: true, who: {...bare([p])[0], bio: x.bio, since: x.t, ...n, chars: p.any ? [{world: p.world, name: p.name, level: p.level, job: p.job}] : (await mlChars(env, id)).filter(c => !off.includes(c.world + "/" + c.name.toLowerCase()))}}); }
-  if (op === "find"){ const t = String(b.q || "").toLowerCase(); if (!/^[a-z0-9]{2,12}$/.test(t)) return bad("bad name");   // by any character they show
-    const L = await rows("SELECT DISTINCT s.user, s.world || '/' || s.name AS k, u.auto FROM mlstate s JOIN mlusers u ON u.user = s.user WHERE INSTR(s.name, ?) ORDER BY LENGTH(s.name), s.name LIMIT 40", t), here = bare(await people(L.filter(x => !x.user.startsWith("c:") && !mlAuto(JSON.parse(x.auto)).off.includes(x.k)).map(x => x.user)));
+  if (op === "find"){   // by a name, by what f asks, or both: {world, job (a class of FAM or a job), from, to (level), guild, score, fame (at least), here (only who is on Maple Leaf)}
+    const t = String(b.q || "").toLowerCase(), f = b.f && typeof b.f === "object" ? b.f : null; if (!(f && !t) && !/^[a-z0-9]{2,12}$/.test(t)) return bad("bad name");
+    const F = f || {}, W = WORLDS.includes(F.world) ? [F.world] : WORLDS, jobs = !F.job ? null : Object.hasOwn(FAM, F.job) ? Object.keys(HUB_JOBS).filter(j => FAM[F.job].test(j)) : [String(F.job)], guild = plain(F.guild, 20), M = guild ? await mlGuild(env, W, guild) : null;
+    if (M === false) return bad("busy", 429); if (M && !M.length) return bad("no guild", 404);
+    // the level is that of the page (the last scan); a hidden gear score or fame never counts, so nobody finds out by trying
+    const fits = `c.world IN (SELECT value FROM json_each(?2)) AND (?4 IS NULL OR c.job IN (SELECT value FROM json_each(?4))) AND (?5 IS NULL OR c.level >= ?5) AND (?6 IS NULL OR c.level <= ?6) AND (?7 IS NULL OR c.world || '/' || c.name IN (SELECT value FROM json_each(?7)))
+      AND (?8 IS NULL OR c.score >= ?8 AND INSTR(COALESCE(c.hide, ''), ',score,') = 0) AND (?9 IS NULL OR json_extract(c.data, '$.fame') >= ?9 AND INSTR(COALESCE(c.hide, ''), ',fame,') = 0)`;
+    const least = v => cNum(v) || null, V = [me, J(W), t, jobs && J(jobs), least(F.from), least(F.to), M && J(M), least(F.score), least(F.fame)], order = "ORDER BY CASE ?3 WHEN '' THEN -c.t ELSE LENGTH(c.name) END, c.name LIMIT";
+    // who is here, by any character they show
+    const L = (await rows(`SELECT s.user, s.world || '/' || s.name AS k, u.auto, c.shown AS name, c.level, c.job FROM mlstate s JOIN mlusers u ON u.user = s.user JOIN chars c ON c.world = s.world AND c.name = s.name WHERE s.user NOT LIKE 'c:%' AND INSTR(s.name, ?3) AND ?1 = ?1 AND ${f ? "c.user = s.user AND c.level > 0 AND c.fault IS NULL AND c.lvby IN ('scan', 'admin') AND " : ""}${fits} ${order} 40`, ...V))
+      .filter(x => !mlAuto(JSON.parse(x.auto)).off.includes(x.k)), P = new Map((await people([...new Set(L.map(x => x.user))])).map(p => [p.id, p]));
+    const own = p => p.world + "/" + p.name.toLowerCase(), hit = new Map(); L.forEach(x => { const p = P.get(x.user); if (p && (!hit.has(x.user) || own(p) === x.k)) hit.set(x.user, x); });   // their own pick first, otherwise the other character that fits
+    const here = bare([...hit.values()].map(x => { const p = P.get(x.user), c = {level: x.level, job: x.job}; return !f ? p : own(p) === x.k ? {...p, ...c} : {...p, alt: {name: x.name, ...c}}; }));
     // and every other character Damage Check knows, by how its name starts (that reads only those rows)
-    const rest = await rows(`SELECT c.world, c.shown AS name, c.level, c.job, g.pid, 1 AS any, CASE WHEN b.a IS NULL THEN '' ELSE 'follow' END AS rel FROM chars c LEFT JOIN mlusers g ON g.user = 'c:' || c.world || '/' || c.name LEFT JOIN mlbuds b ON b.a = ?1 AND b.b = g.user
-      WHERE c.world IN (SELECT value FROM json_each(?2)) AND c.name >= ?3 AND c.name < ?3 || '~' AND (c.user IS NULL OR c.user != ?1) AND ${ML_ANY} ORDER BY LENGTH(c.name), c.name LIMIT 20`, me, J(WORLDS), t);
-    return out({ok: true, people: [...here, ...rest]}); }
+    const rest = f && f.here ? [] : await rows(`SELECT c.world, c.shown AS name, c.level, c.job, g.pid, 1 AS any, CASE WHEN b.a IS NULL THEN '' ELSE 'follow' END AS rel FROM chars c LEFT JOIN mlusers g ON g.user = 'c:' || c.world || '/' || c.name LEFT JOIN mlbuds b ON b.a = ?1 AND b.b = g.user
+      WHERE c.name >= ?3 AND c.name < ?3 || '~' AND (c.user IS NULL OR c.user != ?1) AND ${ML_ANY} AND ${fits} ${order} 21`, ...V);
+    return out({ok: true, more: L.length === 40 || rest.length > 20, people: [...here, ...rest.slice(0, 20)]}); }
   if (op === "buds"){   // your buddies, who asked, and who you may know: names is the in-game buddy list this browser has from the Your friends tile
     const names = (Array.isArray(b.names) ? b.names : []).filter(charName).slice(0, 200).map(n => n.toLowerCase()), world = WORLDS.includes(b.world) ? b.world : "windia";
     const ids = (await rows(`SELECT b AS id FROM mlbuds WHERE a = ?1 AND ok >= 0 UNION SELECT a FROM mlbuds WHERE b = ?1 AND ok >= 0`, me)).map(r => r.id), know = names.length ? (await rows("SELECT s.user AS id, s.world || '/' || s.name AS k, u.auto FROM mlstate s JOIN mlusers u ON u.user = s.user WHERE s.world = ?1 AND s.name IN (SELECT value FROM json_each(?2)) AND s.user != ?3", world, J(names), me)).filter(x => !mlAuto(JSON.parse(x.auto)).off.includes(x.k)).map(r => r.id) : [];
