@@ -130,7 +130,7 @@ export default {
     } catch (e) { return out({ok: false, error: String(e.message || e).slice(0, 120)}, 500); }
   },
   // the daily summary on Telegram (cron trigger set by the "Deploy workers" Action: 21:00 UTC = 22:00 in the Netherlands in winter)
-  async scheduled(ev, env, ctx){ if (ev.cron === RUN_CRON){ if (env.DB) await ensure(env).then(() => runWatch(env)).catch(e => console.log("runs", e.message)); return; }
+  async scheduled(ev, env, ctx){ if (ev.cron === RUN_CRON){ if (env.DB) await ensure(env).then(async () => { await runWatch(env); await fillAll(env); await checkNames(env); }).catch(e => console.log("runs", e.message)); return; }
     if (ev.cron === "* * * * *"){ if (env.DB && env.DISCORD_BOT_TOKEN) await (ensure(env).then(async () => { await paFlush(env); await lfTick(env); await env.DB.prepare("DELETE FROM partyforms WHERE t < ?").bind(Date.now() - 36e5).run(); await lfWatch(env); }).catch(e => console.log("party", e.message))); return; }
     if (env.DB && tgOn(env)) ctx.waitUntil(ensure(env).then(async () => tg(env, "🌙 Daily summary\n\n" + await tgStats(env), "daily")).catch(e => console.log("tg", e.message))); }
 };
@@ -225,6 +225,8 @@ const SWITCHES = [
   {k: "spot-left", topic: "Ads and Ko-fi", group: "Ads · both sites", name: "Ad spot on the left", when: "computers only", what: "The spot left of the page: the ads, or \"Your ad here\"."},
   {k: "spot-right", topic: "Ads and Ko-fi", group: "Ads · both sites", name: "Ad spot on the right", when: "computers only", what: "The spot right of the page: the ads, or \"Your ad here\"."},
   {k: "crdaily", topic: "Player levels", group: "Outside GitHub · both sites", name: "Daily ClassicRank refresh", when: "daily per visitor", what: "Refreshes a visitor's characters from ClassicRank when they open the site."},
+  {k: "fillall", topic: "Player levels", group: "Outside GitHub · both sites", name: "Take over all characters", when: "daily, just after 0:00 UTC", what: "Does what the button on the Ranking tab does: gives every scanned or saved character without a page its own page, and asks ClassicRank again for the names it didn't know."},
+  {k: "namecheck", topic: "Player levels", group: "Outside GitHub · both sites", name: "Check character names", when: "a day after every scan and new account", what: "Asks ClassicRank for the name. Not there, but one character with nearly the same name, the same job and about the same level and fame is: then it gets that name. Every change is in the Admin log, and Back to the scan on the Ranking tab undoes it for good."},
   {k: "mctexp", topic: "Player levels", group: "Outside GitHub · both sites", name: "Level and EXP from Maple Classic Tracker", when: "every minute while a player tracks", what: "Asks Maple Classic Tracker, by Discord id, for the level and EXP of a logged-in visitor who has the site open."},
   {k: "social", topic: "Maple Leaf", group: "Outside GitHub · both sites", name: "Maple Leaf automatic posts", when: "every few minutes", what: "Looks for new levels, guilds and training sessions of people on Maple Leaf (ClassicRank, 86Hub, Maple Classic Tracker) and makes their automatic posts."},
   {k: "mlnews", run: "Damagecheck-test/news", topic: "Maple Leaf", group: "Test site · GitHub Actions", name: "Maple Leaf daily news", when: "daily", what: "Makes the daily news post on Maple Leaf: Cozy Markets prices, the fastest climbers on ClassicRank and the maps most people train on. Shown on both sites."},
@@ -950,10 +952,10 @@ async function apiKey(req, env, user, origin, out){
   return r.meta.changes ? out({ok: true}) : out({ok: false, error: "too many"}, 429);
 }
 // typing mistakes between what is typed so far and the start of a name: a letter wrong, missing, extra or swapped with the next. l, 1 and I look alike, and so do O and 0
-function typoDist(t, name){
-  const f = s => s.replace(/[l1]/g, "i").replace(/0/g, "o"), a = f(t), b = f(name); let p2, p = Array.from({length: b.length + 1}, (_, j) => j);
+function typoDist(t, name, whole){   // whole: against all of the name, and rn looks like m
+  const f = s => (whole ? s.replace(/rn/g, "m") : s).replace(/[l1]/g, "i").replace(/0/g, "o"), a = f(t), b = f(name); let p2, p = Array.from({length: b.length + 1}, (_, j) => j);
   for (let i = 1; i <= a.length; i++){ const c = [i]; for (let j = 1; j <= b.length; j++){ c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1); } p2 = p; p = c; }
-  return Math.min(...p); }
+  return whole ? p[b.length] : Math.min(...p); }
 // the stats of every scan that counts. A report doesn't say which world or, without a login, whose it is: nothing when both worlds have that name, and once claimed only scans of the claimer or from before the claim
 async function charStats(env, c){
   if (await env.DB.prepare("SELECT 1 FROM chars WHERE name = ? AND world != ?").bind(c.name, c.world).first()) return [];
@@ -1087,6 +1089,61 @@ async function fillChars(env, user, hand){   // hand = the button on the Ranking
       WHERE c.lvby != 'cr' AND EXISTS (SELECT 1 FROM json_each(?2) q WHERE json_extract(q.value, '$.world') = c.world AND json_extract(q.value, '$.name') = c.name) AND ${of("l")} BETWEEN 1 AND c.level GROUP BY c.world, c.name, ${of("l")}`).bind(JSON.stringify(seen), J),
     db.prepare("INSERT OR REPLACE INTO charmiss (name, t) SELECT value, ?2 FROM json_each(?1)").bind(JSON.stringify(none), now)]);
   return {left, made: rows.length, none: none.map(n => [n, known.has(n)])};
+}
+// how a job of our own that runs on RUN_CRON did, for the admin page (Actions)
+const ranOwn = (env, k, res, why, more = {}) => env.DB.prepare("INSERT OR REPLACE INTO runs (k, t, res, why, run, state, key) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(k, Date.now(), res, why, more.run || null, more.state || null, more.key || null).run();
+/* "Take over older characters" by itself, once a day (Niels, 2 Jan): 100 characters each time RUN_CRON comes by, until there are none left. run = the day, key = what it did so far */
+async function fillAll(env){
+  const db = env.DB, run = new Date().toISOString().slice(0, 10); if (!env.CLASSICRANK_KEY || (await offKeys(env)).some(k => k === "fillall" || k === "scans")) return;
+  const was = await db.prepare("SELECT run, state, key FROM runs WHERE k = 'fillall'").first(), again = was && was.run === run; if (again && was.state !== "busy") return;
+  const n = again ? JSON.parse(was.key) : {made: 0, none: 0}, save = (res, state, why) => ranOwn(env, "fillall", res, why, {run, state, key: JSON.stringify(n)});
+  if (!again){ await db.prepare("DELETE FROM charmiss WHERE name != ''").run(); await save("success", "busy", "Started"); }
+  try {
+    for (let i = 0, left = 1; i < 5 && left; i++){ const f = await fillChars(env, null, true); if (f.off || f.busy) break; n.made += f.made; n.none += f.none.length; left = f.left;
+      await save("success", left ? "busy" : "done", `${n.made} new pages, ${n.none} names without a page${left ? `, ${left} to go` : ""}`); await nap(1000); }
+  } catch (e) { await save("failure", "busy", e.message + " (tried again within 15 minutes)"); }
+}
+/* ---------- a day after every scan and every new account: does ClassicRank know the name? (Niels, 2 Jan) ----------
+   Not there = probably misread. It only gets another name when exactly one character fits: at most one letter wrong, the same job, about the same level and fame (fame is in the scan.txt of the
+   debug repo). Tried on 60 names that are right, as if ClassicRank didn't have them: two wrong letters already gave a wrong one. namet = looked at; namok = decided, so a name put back stays. In doubt nothing happens: "Names to check" and the name field on the Ranking tab are for those.
+   shortcut: no beginners, and no 3rd jobs until ClassicRank has them */
+const NAME_WAIT = 864e5, CR_JOB = {fpwizard: "Wizard (Fire/Poison)", ilwizard: "Wizard (Ice/Lightning)"};
+const nameFits = (c, d) => { const a = c.name.toLowerCase(), b = d.name.toLowerCase(), n = typoDist(a, b, true), lv = Math.abs(d.level - c.lv);
+  if (a === b) return false; if (b.length > 3 && lv <= 1 && (/^[a-z]$/.test(a.slice(b.length)) && a.startsWith(b) || /^[a-z]$/.test(a.slice(0, -b.length)) && a.endsWith(b))) return true;   // one letter too many at an end, from the edge of the name box: also with a misread job or fame
+  return (/^(warrior|magician|bowman|thief)$/.test(c.job) || d.job === (CR_JOB[c.job] || HUB_JOBS[c.job])) && (n === 0 || n === 1 && a.length > 3 && c.fame != null && d.fame != null && Math.abs(d.fame - c.fame) <= 10); };
+async function crTwin(env, c){   // c = {name, job, lv, fame}: the one character on ClassicRank this must be, null = none or not sure, undefined = no room to ask now
+  const fam = Object.keys(FAM).find(f => FAM[f].test(c.job)), k = c.name.length < 6 ? 2 : c.name.length < 9 ? 3 : 4, at = i => Math.floor(i * c.name.length / k); if (!fam || !(c.lv >= 1)) return null;
+  const parts = Array.from({length: k}, (_, i) => c.name.slice(at(i), at(i + 1))).filter(s => s.length > 1), R = new Map(); if (!await crRoom(env, parts.length)) return undefined;   // one wrong letter leaves the other parts whole
+  for (const q of parts){ const t = await crGet(env, `/characters?q=${q}&family=${fam}&min_level=${Math.max(1, c.lv - 3)}&max_level=${c.lv + 5}&limit=500&fields=world,name,level,job,fame`); for (const d of t ? JSON.parse(t).data : []) if (nameFits(c, d)) R.set(d.name, d); await nap(1000); }
+  return R.size === 1 ? [...R.values()][0] : null; }
+async function checkNames(env){
+  const db = env.DB, now = Date.now(); if (!env.CLASSICRANK_KEY || !env.GH_TOKEN || !env.DEBUG_REPO || (await offKeys(env)).includes("namecheck")) return;
+  const S = (await db.prepare(`SELECT r.id, r.char, r.readas, r.user, r.t, r.vals, r.fix FROM reports r WHERE ${REAL} AND r.namet IS NULL AND r.namok IS NULL AND r.readas IS NULL AND r.t < ? ORDER BY r.t DESC LIMIT 40`).bind(now - NAME_WAIT).all()).results
+    .map(row => { const s = readScan(row.vals, row.fix) || {}; return {row, name: row.char, job: String(s.job), lv: s.lv}; });
+  const U = (await db.prepare("SELECT id, json_extract(data, '$.S.charName') AS name, json_extract(data, '$.S.char.job') AS job, json_extract(data, '$.S.level') AS lv, json_extract(data, '$.S.fame') AS fame FROM users WHERE namet IS NULL AND created < ? LIMIT 15").bind(now - NAME_WAIT).all()).results.map(u => ({...u, job: String(u.job), lv: +u.lv}));
+  const all = [...S, ...U], names = [...new Set(all.map(c => c.name).filter(charName).map(n => n.toLowerCase()))], seen = c => (c.row ? db.prepare("UPDATE reports SET namet = ? WHERE id = ?").bind(now, c.row.id) : db.prepare("UPDATE users SET namet = ? WHERE id = ?").bind(now, c.id)); if (!all.length) return;
+  const done = []; let n = 0;
+  try {
+    if (names.length && !await crRoom(env, 1)) return;
+    const t = names.length && await crGet(env, `/characters?names=${names.join(",")}&fields=name&limit=200`), known = new Set(t ? JSON.parse(t).data.map(d => String(d.name).toLowerCase()) : []), ok = c => !charName(c.name) || known.has(c.name.toLowerCase()), fine = all.filter(ok);
+    if (fine.length){ await db.batch(fine.map(seen)); n += fine.length; }
+    for (const c of all.filter(c => !ok(c)).slice(0, 3)){
+      if (c.row){ const f = await debugFile(env, `reports/${c.row.id}/scan.txt`); if (f.startsWith("(GitHub")) throw new Error(f); const m = /^Fame\s+(-?\d+)/m.exec(f); c.fame = m ? +m[1] : null; }
+      const d = await crTwin(env, c); if (d === undefined) break;
+      if (d && await nameTo(env, c, d, now)) done.push(`${c.name} → ${d.name}`);
+      await seen(c).run(); n++; }
+    if (done.length) await fixPages(db);
+    if (n) await ranOwn(env, "namecheck", "success", `${n} names checked, ${done.length ? "corrected: " + done.join(", ") : "nothing to correct"}`);
+  } catch (e) { await ranOwn(env, "namecheck", "failure", e.message + " (tried again within 15 minutes)"); }
+}
+async function nameTo(env, c, d, now){   // the scan and the account that has it under the same wrong name
+  const db = env.DB, low = c.name.toLowerCase(), row = c.row, id = row ? row.user || ((await db.prepare(`SELECT a.user FROM ${SAVED_SCANS} AND r.id = ? AND LOWER(a.name) = ? LIMIT 1`).bind(row.id, low).first()) || {}).user : c.id;
+  if (!row && await db.prepare("SELECT 1 FROM chars WHERE name = ? AND user != ?").bind(d.name.toLowerCase(), id).first()) return false;   // only saved, never scanned, and that character is somebody else's
+  const u = id && await db.prepare("SELECT data, updated FROM users WHERE id = ?").bind(id).first(), D = u && u.data ? JSON.parse(u.data) : {};
+  if (D.S && String(D.S.charName || "").toLowerCase() === low){ D.S.charName = d.name; D.t = now;   // the newest "t": devices take it over when they sync, as after a correction on the admin page
+    if (!(await db.prepare("UPDATE users SET data = ?, updated = ? WHERE id = ? AND updated IS ?").bind(JSON.stringify(D), now, id, u.updated).run()).meta.changes) throw new Error("an account was saved meanwhile"); }
+  if (row){ await renameScan(db, {...row, owner: id}, d.name); await db.prepare("UPDATE reports SET namok = 1 WHERE id = ?").bind(row.id).run(); }
+  await db.prepare("INSERT INTO audit (t, admin, action, target, detail) VALUES (?, '', 'namescan', ?, ?)").bind(now, d.name, `was ${c.name} (daily check: ${d.job}, Lv ${d.level}, fame ${d.fame} on ClassicRank)`).run(); return true;
 }
 async function putScores(req, env, user, out){
   const b = await readSmall(req) || {}, L = (Array.isArray(b.chars) ? b.chars : []).slice(0, 500).filter(c => c && cNum(c.score) > 0).map(c => ({world: String(c.world), name: String(c.name).toLowerCase(), t: +c.t, score: Math.round(c.score), v: cNum(c.scoreV, 999) || 1}));
@@ -2210,7 +2267,7 @@ async function ensure(env){
   try { await env.DB.prepare("ALTER TABLE chars ADD COLUMN hide TEXT").run(); } catch (e) {}   // already there
   try { await env.DB.prepare("ALTER TABLE mlbuds ADD COLUMN told INTEGER").run(); } catch (e) {}   // already there. 0 = said yes, and who asked hasn't seen that yet
   try { await env.DB.prepare("ALTER TABLE mlbuds ADD COLUMN ask TEXT").run(); } catch (e) {}   // already there. The character that was asked, of somebody who isn't on Maple Leaf yet
-  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "chars ADD COLUMN style TEXT", "reports ADD COLUMN fix TEXT", "reports ADD COLUMN readas TEXT", "reports ADD COLUMN namok INTEGER", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT", "suggestions ADD COLUMN about TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "kofi ADD COLUMN via TEXT", "kofi ADD COLUMN info TEXT", "kofi ADD COLUMN ok INTEGER", "kofilink ADD COLUMN name TEXT", "users ADD COLUMN handle TEXT", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
+  for (const q of ["chars ADD COLUMN lvby TEXT", "chars ADD COLUMN fault TEXT", "chars ADD COLUMN style TEXT", "reports ADD COLUMN fix TEXT", "reports ADD COLUMN readas TEXT", "reports ADD COLUMN namok INTEGER", "reports ADD COLUMN namet INTEGER", "users ADD COLUMN namet INTEGER", "medals ADD COLUMN fix TEXT", "suggestions ADD COLUMN ai TEXT", "suggestions ADD COLUMN about TEXT", "kofi RENAME COLUMN usd TO eur", "kofi ADD COLUMN user TEXT", "kofi ADD COLUMN mail TEXT", "kofi ADD COLUMN via TEXT", "kofi ADD COLUMN info TEXT", "kofi ADD COLUMN ok INTEGER", "kofilink ADD COLUMN name TEXT", "users ADD COLUMN handle TEXT", "banners ADD COLUMN name TEXT", "banners ADD COLUMN redo INTEGER"]) try { await env.DB.prepare("ALTER TABLE " + q).run(); } catch (e) {}   // already there
   await env.DB.batch([env.DB.prepare("CREATE INDEX IF NOT EXISTS kofi_user ON kofi(user)"), env.DB.prepare("CREATE INDEX IF NOT EXISTS suggestions_about ON suggestions(about)")]);
   try { await env.DB.batch([env.DB.prepare("INSERT INTO letters (sugg, admin, msg, t, readt) SELECT id, 1, reply, replyt, readt FROM suggestions WHERE reply IS NOT NULL"), env.DB.prepare("UPDATE suggestions SET reply = NULL WHERE reply IS NOT NULL")]); } catch (e) {}   // the single messages of the first hour (26 Dec); a new database never had them
   try { await oldLevels(env.DB); } catch (e) { console.log("old levels", e.message); }
