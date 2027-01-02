@@ -889,7 +889,7 @@ async function medals(req, env, user, out){
    GET /chars?world=&name=a&stats=1   {stats: [[ms, st], …]}: the stats of its scans over time, oldest first. Nothing for others when the claimer hides the stats or the levels
    POST /score {chars: [{world, name, t, score, scoreV}]}   … and sends it here. Only where there is none yet, only the claimer or an admin
    POST /hide {world, name, hide: [parts]}   what others don't get to see (CHAR_PARTS), only the claimer. The claimer still gets everything, with hide = the list
-   POST /unclaim {world, name}     let go of a character: the claimer or an admin */
+   POST /unclaim {world, name}     let go of a character: only the claimer, not an admin either (Niels, 2 Jan) */
 const CHAR_PARTS = {score: ["score", "scoreV"], stats: ["st"], gear: ["gear"], exp: ["exp"], build: ["build", "skill", "skillLv"], fame: ["fame"], levels: ["levels"], posts: []};   // part of the page → fields. Kept in chars.hide as ",score,gear,"
 const charHides = (r, k) => (r.hide || "").includes("," + k + ",");
 const CHARS_PUBLIC = true;   // Niels, 25 Dec: every scan may be public, old ones too. False = visitors only get characters claimed by an owner (ADMIN_IDS) and their own; admins get everything
@@ -1152,9 +1152,9 @@ async function putScores(req, env, user, out){
   return out({ok: true, n: r.meta.changes});
 }
 async function chars(url, env, user, out){
-  const q = k => url.searchParams.get(k), world = q("world"), adm = !!user && await isAdmin(env, user.id);
+  const q = k => url.searchParams.get(k), world = q("world");
   const full = r => { const {gearAt, gearLoose, ...d} = JSON.parse(r.data); if (!r.user || gearLoose) delete d.gear;   // equipment is only for a claimed character's page, and only what its claimer scanned; the admin page has the rest
-    const mine = !!user && r.user === user.id, hide = Object.keys(CHAR_PARTS).filter(k => charHides(r, k)), c = {...d, ...charRow(r), hide, mine, can: !!r.user && (adm || mine), open: r.level > 0 && !r.fault && (CHARS_PUBLIC || owners(env).includes(r.user)), fault: mine && r.fault || undefined};
+    const mine = !!user && r.user === user.id, hide = Object.keys(CHAR_PARTS).filter(k => charHides(r, k)), c = {...d, ...charRow(r), hide, mine, can: mine, open: r.level > 0 && !r.fault && (CHARS_PUBLIC || owners(env).includes(r.user)), fault: mine && r.fault || undefined};
     if (mine) c.score = r.score; else hide.forEach(k => CHAR_PARTS[k].forEach(f => delete c[f])); return c; };
   if (q("mine")){ if (!user) return out({ok: false, error: "not logged in"}, 401);
     try { await fillChars(env, user.id); } catch (e) { console.log("fill", e.message); }
@@ -1228,9 +1228,9 @@ async function hubPower(env){
 }
 async function unclaim(req, env, user, out){
   const b = await readSmall(req) || {};
-  const adm = await isAdmin(env, user.id) ? 1 : 0, bind = [String(b.world), String(b.name).toLowerCase(), adm, user.id];
-  const [, r] = await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO charfree (world, name, user) SELECT world, name, user FROM chars WHERE world = ?1 AND name = ?2 AND user IS NOT NULL AND (?3 OR user = ?4)").bind(...bind),
-    env.DB.prepare("UPDATE chars SET user = NULL, claimed = NULL, data = json_remove(data, '$.gear', '$.gearAt', '$.gearLoose') WHERE world = ?1 AND name = ?2 AND user IS NOT NULL AND (?3 OR user = ?4)").bind(...bind)]);
+  const bind = [String(b.world), String(b.name).toLowerCase(), user.id];
+  const [, r] = await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO charfree (world, name, user) SELECT world, name, user FROM chars WHERE world = ?1 AND name = ?2 AND user = ?3").bind(...bind),
+    env.DB.prepare("UPDATE chars SET user = NULL, claimed = NULL, data = json_remove(data, '$.gear', '$.gearAt', '$.gearLoose') WHERE world = ?1 AND name = ?2 AND user = ?3").bind(...bind)]);
   return r.meta.changes ? out({ok: true}) : out({ok: false, error: "not yours"}, 403);
 }
 async function hideParts(req, env, user, out){
@@ -2068,18 +2068,21 @@ async function mlGuild(env, worlds, name){
     L.push(...R); }
   return L;
 }
+// an admin may look at the page as the daily news sees it ({as: "news"}, the switch in the rail): only these calls, so nothing is posted or changed in its name (opening Activity does mark it as read)
+const ML_LOOK = ["me", "feed", "notes", "who", "find", "buds", "news"];
 async function social(req, env, user, origin, out){
   const raw = await req.text(); let b; try { b = raw.length > ML_PIC + 12000 ? null : JSON.parse(raw); } catch (e) {} if (!b || typeof b !== "object") return out({ok: false, error: raw.length > ML_PIC ? "too big" : "bad json"}, 400);
-  const db = env.DB, me = user.id, now = Date.now(), op = String(b.op), q = (s, ...v) => db.prepare(s).bind(...v), rows = async (s, ...v) => (await q(s, ...v).all()).results, bad = (error, st = 400) => out({ok: false, error}, st), J = JSON.stringify;
+  const db = env.DB, as = b.as !== undefined, me = as ? "news" : user.id, now = Date.now(), op = String(b.op), q = (s, ...v) => db.prepare(s).bind(...v), rows = async (s, ...v) => (await q(s, ...v).all()).results, bad = (error, st = 400) => out({ok: false, error}, st), J = JSON.stringify;
+  if (as && (b.as !== "news" || !await isAdmin(env, user.id))) return bad("not allowed", 403); if (as && !ML_LOOK.includes(op)) return bad("only looking", 403);
   let u = await q("SELECT * FROM mlusers WHERE user = ?", me).first();
   // who was asked is followed until the answer: what everyone may see
   const FOLLOW = ML_BUDS + " UNION SELECT b FROM mlbuds WHERE a = ?1 AND ok = 0";
   if (op === "me"){
-    let C = await mlChars(env, me); if (!C.length) try { await fillChars(env, me); C = await mlChars(env, me); } catch (e) { console.log("fill", e.message); }   // scanned before there were pages
+    let C = await mlChars(env, me); if (!C.length && !as) try { await fillChars(env, me); C = await mlChars(env, me); } catch (e) { console.log("fill", e.message); }   // scanned before there were pages
     if (u && C.length && !C.some(c => c.world === u.world && c.name === u.name)){ await q("UPDATE mlusers SET world = ?, name = ? WHERE user = ?", C[0].world, C[0].name, me).run(); u = {...u, world: C[0].world, name: C[0].name}; }   // that character isn't theirs any more
     if (u) await mlStart(env, me, C);
     const n = u && await q(`SELECT (SELECT COUNT(*) FROM mlbuds WHERE b = ?1 AND ok = 0) AS asks, (SELECT COUNT(*) FROM (${ML_NEWS}) x WHERE x.t > ?2) AS news, (SELECT COUNT(*) FROM (${ML_BUDS})) AS buds`, me, u.seen || 0).first();
-    return out({ok: true, chars: C, admin: await isAdmin(env, me), me: u && {pid: u.pid, world: u.world, name: u.name, bio: u.bio || "", see: u.see, auto: mlAuto(JSON.parse(u.auto)), ...n}});
+    return out({ok: true, chars: C, admin: await isAdmin(env, user.id), me: u && {pid: u.pid, world: u.world, name: u.name, bio: u.bio || "", see: u.see, auto: mlAuto(JSON.parse(u.auto)), ...n}});
   }
   if (op === "save"){   // make a profile, or change it
     const c = (await mlChars(env, me)).find(c => c.world === b.world && c.name === b.name); if (!c) return bad("scan this character first");
