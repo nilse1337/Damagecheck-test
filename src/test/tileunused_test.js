@@ -17,7 +17,7 @@ const mime={html:'text/html',js:'text/javascript',json:'application/json',webp:'
   if(!tel){await add.hover();assert.equal(await plus(p),0,n+': gone from the +');}
   if(tel)await add.tap();else await add.click();
   const L=await cards(p);assert(L.includes('mesos')&&L.includes('dmg'),n);for(const k of ['acc','exph','boss'])assert(!L.includes(k),n+': in use '+k);
-  await p.mouse.move(0,0);await shot('lijst');const c=p.locator('.tpcard[data-tilekind=mesos]');await at(c);if(tel)await c.tap();else await c.hover();
+  await p.mouse.move(0,0);await shot('lijst');assert(!/Now:/.test(await p.innerText('#tpList')));const em=await p.$$eval('#tpList .itic',e=>e.filter(x=>!x.querySelector('img')).length);assert.equal(em,0,n+': a picture everywhere');const cut=await p.$$eval('.tpcard small,.tpcard b',e=>e.filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>x.innerText));assert.deepEqual(cut,[]);const c=p.locator('.tpcard[data-tilekind=mesos]');await at(c);if(tel)await c.tap();else await c.hover();
   assert(!(await cards(p)).includes('mesos'),n+': gone after a mouse over');
   await p.reload();await p.waitForSelector('#summary .tadd',{state:'attached'});assert.equal(await plus(p),0,n+': the + stays without');
   await at(add);if(tel)await add.tap();else await add.click();const M=await cards(p);assert(!M.includes('mesos')&&M.includes('lvl'),n+': stays away');
