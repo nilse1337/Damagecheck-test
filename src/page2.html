@@ -3078,6 +3078,7 @@ html body #summary .tile.tile[data-tid] .th{padding-right:112px!important}
 #summary .tile[data-tid]:hover .tctl{opacity:.2;pointer-events:auto}#summary .tile[data-tid] .tctl:is(.live,:has(:focus-visible)){opacity:1;pointer-events:auto}@media (hover:hover){#summary .tile[data-tid] .tctl:hover{opacity:1}}#summary .tile.skipping .tctl{display:none}
 @media (hover:none){#summary .tctl{opacity:.2;pointer-events:auto}#summary .tctl button{height:34px;min-width:36px}}
 @media (max-width:1000px){html body #summary .tile.tadd:is([data-tileadd="l"],.txtra){display:none}}
+#summary .tile.unused .ti{position:relative;overflow:visible}#summary .tile.unused .ti::before{content:"!";position:absolute;left:-7px;top:-7px;z-index:1;box-sizing:border-box;width:16px;height:16px;border:1.5px solid #facc15;border-radius:50%;background:#1c1917;color:#facc15;font:900 11px/13px system-ui,sans-serif;text-align:center}
 #summary .tile[data-rnd] .ti{position:relative;overflow:visible}#summary .tile[data-rnd] .ti::after{content:"🎲";position:absolute;right:-7px;bottom:-7px;font-size:15px;line-height:1}#summary .tile.tnew{animation:tnew .45s cubic-bezier(.2,.9,.3,1.15)}@keyframes tnew{from{opacity:0;transform:scale(.88)}}
 #summary .tile.t-own .s b{white-space:nowrap}
 .xrows{display:grid;gap:5px;margin-top:auto;padding-top:8px}#summary :is(.xrows,.gcells){gap:1px;margin-top:10px;padding:0;border-radius:10px;overflow:hidden}#summary :is(.xrows,.gcells) > *{border-radius:0}#summary .frows > :last-child{border-radius:0 0 10px 10px}#summary .t-own .v{gap:5px}#summary .xrows + .gopts{margin-top:auto;padding-top:10px}.xrows > div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;padding:3px 10px;border-radius:9px;background:rgba(0,0,0,.24);font-size:13px}.xrows i.up{color:var(--good);font-style:normal}.xrows i.down{color:var(--bad);font-style:normal}
@@ -4330,6 +4331,14 @@ function setTiles(sm, html){
     old[i].replaceWith(n); if (was) tileFlow(n, was, box); });
   else { const L = nw.map(n => { const i = old.findIndex(o => o._src && o._src === n._src); return i < 0 ? n : old.splice(i, 1)[0]; }); old.forEach(o => o.remove()); sm.prepend(...L); }
 }
+/* a yellow ! on every tile you have not used yet; it goes for good once the mouse was on it (phones: a tap) or its list was open. Kept per kind of tile, in this browser only. A class, not in the tile's HTML: setTiles would draw the tile again */
+const TUSED_KEY = "dc_tused_v1"; let TUSED = []; try { TUSED = JSON.parse(localStorage.getItem(TUSED_KEY)) || []; } catch(e){}
+function tileMarks(use){
+  tilesOn().forEach(x => { const id = tileId(x), el = document.querySelector(`#summary .tile[data-tid="${id}"]`), k = tileSig(x).replace(/^mob:.*/, "mob"); if (!el || x.k === "ask") return;
+    if ((id === use || S.topList === (typeof x === "string" ? x : "x" + id)) && !TUSED.includes(k)){ TUSED.push(k); try { localStorage.setItem(TUSED_KEY, JSON.stringify(TUSED)); } catch(e){} }
+    el.classList.toggle("unused", !TUSED.includes(k)); });
+}
+["mouseover", "focusin"].forEach(t => $("summary").addEventListener(t, ev => { const el = ev.target.closest(".tile.unused"); if (el) tileMarks(el.dataset.tid); }));
 /* ---------- the scan box on the "Time to level up" tile: only your stat window ----------
    always there, so you can update your EXP: share the MapleStory screen, paste (click, then Ctrl+V), or open (or drop) a screenshot. Without screen sharing (phones) only the picture */
 let LV_SEL = false;   // where Ctrl+V goes: "tile" = that box, "char" = the character block (cbSel)
@@ -4899,7 +4908,7 @@ function renderSummary(){
   const TT = tilesOn(), freeT = TILE_MAX - TT.length, addTile = (side, x) => freeT ? `<button type="button" class="panel tile tadd${x ? " txtra" : ""}" data-tileadd="${side}"><span class="tplus" aria-hidden="true">+</span><b>Add your own tile</b><small>Room for ${freeT} more</small></button>` : '';
   const safe = t => { try { return xTile(t); } catch(e){ console.error(e); return plain(t, ` data-xt="${t.id}"`, "❔", "#8c9bb8", "This tile didn't load", "—", "Use Change to pick something else."); } };
   setTiles($("summary"), (tileOpen() === 1 ? addTile("l") : "") + TT.map(x => typeof x === "string" ? STD[x]() : safe(tileLive(x))).join("") + Array.from({length:tileOpen()}, (_, i) => addTile("r", i)).join(""));
-  if (!DRAG) deckApply(); tileResetBtn();   // (deckFit: the ResizeObserver above calls it; here it made every render lay out the page twice)
+  if (!DRAG) deckApply(); tileResetBtn(); tileMarks();   // (deckFit: the ResizeObserver above calls it; here it made every render lay out the page twice)
   const top = top5(pool, tg);
   const wkOf = m => ["fire","ice","lightning","holy","poison"].filter(k => k === "fire" ? m.fire === 1 : k === "ice" ? m.ice === 1 : !!(m.el && m.el[k] === 1));
   // the columns of the list, always in this order (the picked Priority only sorts and lights up its column; Level stands under the name). The names stand in a header row above the monsters (phones: under the number)
