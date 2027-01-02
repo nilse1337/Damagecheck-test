@@ -2,7 +2,7 @@
 // Needs miniflare@3; run: NODE_PATH=<folder with it> node src/test/social_test.js
 const {Miniflare, Response} = require("miniflare"), assert = require("assert"), crypto = require("crypto"), fs = require("fs"), path = require("path"), ROOT = path.join(__dirname, "../..");
 (async () => {
-  const src = fs.readFileSync(path.join(ROOT, "src/auth/worker.js"), "utf8").replace("if (now - mlAt < 6e4) return;", ""); const sha = s => crypto.createHash("sha256").update(s).digest("base64url"), O = "https://damagecheck.it";
+  const src = fs.readFileSync(path.join(ROOT, "src/auth/worker.js"), "utf8").replace("if (now - mlAt < 6e4) return;", "").replace("new Date(now).getUTCHours() < 1", "false"); const sha = s => crypto.createHash("sha256").update(s).digest("base64url"), O = "https://damagecheck.it";
   // a session on the tracker, step by step
   const mlStep = new Function("const ML_GAP = 20 * 60e3;" + src.match(/function mlStep[\s\S]*?\n}/)[0] + "return mlStep")(), M = 6e4, ob = (min, lv, exp, pct, name = "Ann") => ({name, lv, exp, pct, at: min * M});
   let g = null, s; for (const o of [ob(1, 30, 1000, 10), ob(6, 30, 3000, 30), ob(11, 31, 500, 4), ob(16, 31, 1000, 8)]){ s = mlStep(g, o, o.at); assert(!s.stop); g = s.g; }
@@ -10,14 +10,15 @@ const {Miniflare, Response} = require("miniflare"), assert = require("assert"), 
   assert(!mlStep(g, null, 30 * M).stop); assert.equal(mlStep(g, null, 37 * M).stop, g); s = mlStep(g, ob(50, 31, 2000, 16), 50 * M); assert(s.stop && s.g.sum === 0); assert(mlStep(g, ob(17, 9, 1, 1, "Bob"), 17 * M).stop);
 
   // the other sites, made up
-  const CR = {}, HUB = {}, MCT = {}, PAPER = {};
+  const CR = {}, HUB = {}, MCT = {}, PAPER = {}, RUNS = {n: 0};
   const net = async req => { const u = new URL(req.url), J = (o, st = 200) => new Response(JSON.stringify(o), {status: st});
     if (u.hostname === "classicrank.com") return J({data: (u.searchParams.get("names") || "").split(",").map(n => CR[n]).filter(Boolean)});
     if (u.hostname === "api.86hub.app"){ const p = u.pathname.replace("/api/public/v1", ""); return J(p === "/guilds" ? {items: [{id: 1, name: "Leafers", world: "windia", url: "x"}]} : p === "/guilds/1/members" ? {items: HUB.m || []} : {emblem: {background: 1001, backgroundColor: 2, mark: 2003, markColor: 4}}); }
+    if (u.pathname.endsWith("/news.yml/dispatches")){ RUNS.n++; return new Response(null, {status: 204}); }
     if (u.hostname === "nilse1337.github.io") return PAPER.d ? J(PAPER.d) : J({}, 404);
     if (u.hostname === "mapleclassictracker.app") return J(MCT[(await req.json()).discord_id] || {playing: false});
     return J({}, 404); };
-  const mf = new Miniflare({modules: true, script: src, compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, outboundService: net, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", CLASSICRANK_KEY: "k", HUB86_KEY: "k", MCT_KEY: "k"}}), db = await mf.getD1Database("DB");
+  const mf = new Miniflare({modules: true, script: src, compatibilityDate: "2024-09-23", d1Databases: {DB: "db"}, outboundService: net, bindings: {DISCORD_CLIENT_ID: "x", DISCORD_CLIENT_SECRET: "x", ADMIN_IDS: "11111", CLASSICRANK_KEY: "k", HUB86_KEY: "k", MCT_KEY: "k", STATREC_TOKEN: "k"}}), db = await mf.getD1Database("DB");
   for (const q of fs.readFileSync(path.join(ROOT, "src/auth/schema.sql"), "utf8").replace(/--.*$/gm, "").split(";").filter(x => x.trim())) await db.prepare(q).run();
   const go = async (p, body, id, o = {}) => { const r = await mf.dispatchFetch("https://a" + p, {method: body ? "POST" : "GET", headers: {Origin: O, ...(id ? {Authorization: "Bearer " + String(id)[0].repeat(30)} : {}), ...o}, body: body && JSON.stringify(body)}); return r.json(); };
   await go("/online"); const so = (id, op, b = {}) => go("/social", {op, ...b}, id), A = 22222, B = 33333, C = 44444, ADM = 11111;
@@ -67,8 +68,9 @@ const {Miniflare, Response} = require("miniflare"), assert = require("assert"), 
   // what is off stays off: one kind, one character, and everything (admin > Actions)
   await so(B, "save", {world: "windia", name: "Bobby", auto: {level: false}}); await scan(B, "Bobby", 47); await wait(); assert.equal((await own(B)).length, 2); assert((await db.prepare("SELECT data FROM mlstate WHERE name = 'bobby'").first()).data.includes("47"));
   // the daily news: every new day becomes one post of the site itself, a day that was removed stays away, and it can be switched off
-  { const dn = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), x = {items: [["Razor", "1332000", 5000, 90, 0]]}, news = async () => (await so(A, "feed", {who: "news"})).posts || [], tick = async () => { await db.prepare("DELETE FROM hub86 WHERE k = 'mltick'").run(); await go("/online"); await wait(); }, late = () => db.prepare("UPDATE hub86 SET t = 0 WHERE k = 'mlnews'").run();
-    await late(); PAPER.d = {[dn(3)]: x, [dn(2)]: x}; await tick(); r = await news(); assert.deepEqual(r.map(p => p.data.day), [dn(2), dn(3)]); assert(!r[0].own && /^has the news of \d+ /.test(r[0].line)); assert((await so(A, "feed", {who: "all"})).posts.some(p => p.kind === "news")); assert((await so(B, "note", {id: r[0].id, text: "wow"})).ok); assert.equal((await so(A, "bud", {pid: "news", on: true})).ok, false);
+  { const dn = n => new Date(Date.now() - (n * 24 + 7) * 36e5 - 6e5).toISOString().slice(0, 10), x = {items: [["Razor", "1332000", 5000, 90, 0]]}, news = async () => (await so(A, "feed", {who: "news"})).posts || [], tick = async () => { await db.prepare("DELETE FROM hub86 WHERE k = 'mltick'").run(); await go("/online"); await wait(); }, late = () => db.prepare("UPDATE hub86 SET t = 0 WHERE k = 'mlnews'").run();
+    await late(); PAPER.d = {[dn(3)]: x, [dn(2)]: x, [dn(0)]: x};   // dn(0): made already, but its time hasn't come
+     await tick(); r = await news(); assert.deepEqual(r.map(p => p.data.day), [dn(2), dn(3)]); assert(!r[0].own && /^has the news of \d+ /.test(r[0].line)); assert((await so(A, "feed", {who: "all"})).posts.some(p => p.kind === "news")); assert((await so(B, "note", {id: r[0].id, text: "wow"})).ok); assert.equal((await so(A, "bud", {pid: "news", on: true})).ok, false);
     { const x = await so(ADM, "del", {id: r[1].id}); assert(x.ok, x.error); } PAPER.d[dn(1)] = x; await tick(); assert.equal((await news()).length, 1);   // not asked again within 5 minutes
     await db.prepare("INSERT INTO offswitches (k) VALUES ('mlnews')").run();
     await late(); await tick(); assert.equal((await news()).length, 1); await db.prepare("DELETE FROM offswitches WHERE k = 'mlnews'").run(); await late(); await tick(); assert.deepEqual((await news()).map(p => p.data.day), [dn(1), dn(2)]);
@@ -78,7 +80,10 @@ const {Miniflare, Response} = require("miniflare"), assert = require("assert"), 
     { const as = (id, op, x = {}) => so(id, op, {as: "news", ...x}), n = (await news())[0].id; for (const op of ["me", "feed", "news", "post", "del"]) assert.equal((await as(A, op, {who: "all", id: n})).error, "not allowed", op); assert.equal((await so(ADM, "me", {as: A})).error, "not allowed");
       r = await as(ADM, "me"); assert(r.ok && r.admin && r.me.pid === "news"); assert.deepEqual(r.chars, []); assert((await as(ADM, "feed", {who: "news"})).posts.every(p => p.own)); assert((await as(ADM, "news")).news.some(x => x.what === "note")); assert((await as(ADM, "notes", {id: n})).ok);
       for (const op of ["save", "leave", "post", "edit", "del", "leaf", "note", "delnote", "bud", "block", "follow", "near", "quests", "report", "told", "x"]) assert.equal((await as(ADM, op, {id: n, text: "x", on: true, pid: a.pid})).error, "only looking", op); assert.equal((await news())[0].id, n); }
-    await so(A, "block", {pid: "news", on: true}); assert(!(await so(A, "feed", {who: "all"})).posts.some(p => p.kind === "news")); await so(A, "block", {pid: "news", on: false}); }
+    await so(A, "block", {pid: "news", on: true}); assert(!(await so(A, "feed", {who: "all"})).posts.some(p => p.kind === "news")); await so(A, "block", {pid: "news", on: false});
+    // the login Worker posts it and starts the Action by itself: once an hour, and not when the news of yesterday is there
+    { const day = new Date(Date.now() - 864e5).toISOString().slice(0, 10), cron = async () => (await mf.getWorker()).scheduled({cron: "7,22,37,52 * * * *"}), again = () => db.prepare("UPDATE hub86 SET t = 0 WHERE k = 'newsrun'").run(), n0 = (await news()).length; delete PAPER.d[day];
+      await cron(); assert.equal(RUNS.n, 1); await cron(); assert.equal(RUNS.n, 1); await again(); await cron(); assert.equal(RUNS.n, 2); await again(); PAPER.d[day] = x; await cron(); assert.equal(RUNS.n, 2); await late(); await cron(); assert((await news()).length <= n0 + 1); } }
   // suggestions: around your level and class, also who isn't here yet, never a buddy, a blocked person, an alt of somebody who is here, or an id
   for (const [i, n, l] of [["66666", "Farlow", 90], ["77777", "Gretel", 44], ["88888", "Hansel", 50]]){ await db.prepare("INSERT INTO users (id, name, updated, created) VALUES (?, 'Secretname', 0, 1)").bind(i).run(); await add(n, i, {level: l}); }
   await db.prepare("UPDATE chars SET lvby = 'scan', fault = NULL WHERE name IN ('farlow', 'gretel', 'hansel')").run(); r = await so(A, "near"); assert(r.ok, r.error); let names = r.near.map(p => p.name); assert(names.indexOf("Gretel") >= 0 && names.indexOf("Hansel") > names.indexOf("Gretel")); assert(!names.includes("Farlow") && !names.includes("Annalt")); assert(!/Secret|\d{5}|"at"/.test(JSON.stringify(r)));

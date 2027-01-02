@@ -2,7 +2,7 @@ name: Daily news of Maple Leaf
 
 on:
   schedule:
-    # after the day is over (UTC): everything of yesterday is in
+    # only a backup, GitHub starts this hours late: newsRun in src/auth/worker.js starts it from 1:00 UTC on
     - cron: "41 4 * * *"
   workflow_dispatch:
   push:
